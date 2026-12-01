@@ -22,21 +22,24 @@ diff_exclude = [
 [release.hooks]
 # No CI job runs the tests or builds a release: both happen on this Mac,
 # before the irreversible tag + push. press check (preflight) fails in
-# seconds where the signing keychain won't open or the notary login has
-# lapsed, before mint writes notes. scripts/gated passes at once a commit
-# whose tree scripts/gate recorded as passing every gate, or one that changes
-# only docs and the like since such a tree; anything else runs every gate in
-# full, the tests isolated, as CLAUDE.md requires. Then press prepare builds
-# what .press.toml names, the notifications' app and the binaries that embed
-# it, signed with this Mac's Developer ID and notarised, and keeps them, so a
+# seconds where the signing keychain won't open, the notary login has lapsed
+# or .press.toml, GitHub or the tap won't do, before mint writes notes.
+# scripts/gated passes at once a commit whose tree scripts/gate recorded as
+# passing every gate, or one that changes only docs and the like since such a
+# tree; anything else runs every gate in full, the tests isolated, as
+# CLAUDE.md requires. Then press run prepare builds what .press.toml names,
+# the notifications' app and the binaries that embed it, in a fresh worktree,
+# signed with this Mac's Developer ID and notarised, and keeps them, so a
 # failure about the binary, the certificate or Apple's answer stops the
-# release before its tag, with nothing public yet.
-preflight = ['press check']
-pre_tag = ['scripts/gated', 'press prepare']
-# Once the tag and the release are up: press upload uploads the kept binaries
-# to the release and moves the Homebrew formula on to them. mint only warns
-# when it fails, so press upload <version>, run by hand, finishes the release.
-post_release = ['press upload']
+# release before its tag, with nothing public yet. It stays last: mint
+# commits only the bookkeeping after it.
+preflight = ['press check "$MINT_NEW_VERSION"']
+pre_tag = ['scripts/gated', 'press run prepare "$MINT_NEW_VERSION"']
+# Once the tag and the release are up: press run publish uploads the kept
+# binaries to the release and moves the Homebrew formula on to them. mint
+# only warns when it fails, so press run publish <version>, run by hand,
+# finishes the release.
+post_release = ['press run publish "$MINT_NEW_VERSION"']
 
 [release]
 diff_exclude = ["testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", "internal/skill/SKILL.md", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml"]
