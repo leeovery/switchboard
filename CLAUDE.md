@@ -7,6 +7,8 @@ subscriptions, records every request, and shows where the usage stands, in a ter
 verbs that print JSON for agents, and through a skill that tells Claude about it.
 
 - `docs/design.md` is the design: what's built, why, the decided calls, and the backlog's index.
+- switchboard ships through press: its config is `.press.toml`, and an agent runs `press agent`
+  before changing its release.
 - `README.md` is the front page, and `docs/` the user's guide beside the design: the dashboard, how it works, commands, configuration, reference and troubleshooting. `ideas/` is the backlog, one idea a file.
 
 ## How it fits together
