@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -757,5 +758,41 @@ func TestAStubHangsForEachSessionTheLimitMoved(t *testing.T) {
 	ln, _ := l.line("personal")
 	if len(ln.stubs) != 9 || ln.rows != 9 {
 		t.Errorf("nine sessions moved, personal hangs %d stubs over %d rows, want 9 over 9, a jack for each stub", len(ln.stubs), ln.rows)
+	}
+}
+
+// The layout the board takes, after trying the spacings before it, is the
+// one laid at its step and spacing alone, whole: nothing of a try before it
+// is left in its calls, lines or stubs.
+func TestTheLayoutTakenIsTheOneLaidAtItsSpacingAlone(t *testing.T) {
+	stubbed := sat{on: sceneAt1442.on, stubs: map[string]int{"work": 2, "side": 1}}
+	twoWindows := boardLines{accounts: []string{"work", "personal", "side"}, windows: 2}
+	tests := []struct {
+		name          string
+		width, height int
+		patched       views.Patched
+		lines         boardLines
+		step          int
+		spacing       boardSpacing
+	}{
+		{name: "step 2 at 160 by 29", width: 160, height: 29, patched: patchedBy(stubbed), lines: threeLines, step: 2, spacing: boardSpacing{apart: 2, group: 1}},
+		{name: "step 3 at 160 by 24", width: 160, height: 24, patched: patchedBy(stubbed), lines: threeLines, step: 3, spacing: boardSpacing{apart: 2, group: 1}},
+		{name: "step 5 at 160 by 29", width: 160, height: 29, patched: patchedBy(tenAt1442), lines: tenLines, step: 5, spacing: boardSpacing{group: 1}},
+		{name: "step 5 at 138 by 15, the groups' blank rows giving way", width: 138, height: 15, patched: patchedBy(stubbed), lines: twoWindows, step: 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := viewRows(tt.height)
+			got := sessionsLaid(tt.width, rows, tt.patched, tt.lines)
+			k, fits := boardColumnsOf(tt.width, tt.lines.from())
+			want := boardLayout{columns: k, steady: steadyRoom(tt.width, tt.lines.labels), lanes: !fits, step: tt.step, keyAt: -1}
+			kept, _ := patchedLines(tt.patched, tt.lines.accounts)
+			want.layLines(kept, tt.lines, tt.spacing)
+			want.keyed(rows)
+			want = want.bend()
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("the layout is\n%+v\nwant\n%+v", got, want)
+			}
+		})
 	}
 }

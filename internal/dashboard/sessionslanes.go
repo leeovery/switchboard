@@ -326,7 +326,26 @@ func (b lanesBoard) eachFits(rows int) bool {
 
 // laned are the lanes drawn whole from row 0.
 func (b lanesBoard) laned() lanesShown {
-	s := lanesShown{c: growing(b.f.Width), filled: make(map[Ref]float64)}
+	return b.lanedOn(growing(b.f.Width))
+}
+
+// lanedHeld are the lanes drawn whole from row 0, as laned has them, but
+// only rows rows from first, those a view shows of them: every lane's line
+// is drawn, so the bars they fill are every lane's, but a call's row only
+// where it's among them, and only those rows a zone a click acts on. With
+// thousands of sessions running, drawing every call's row would cost each
+// frame far more than the rows it shows.
+func (b lanesBoard) lanedHeld(first, rows int) lanesShown {
+	s := b.lanedOn(growingHeld(b.f.Width, first, rows))
+	// A blank row held past the last drawn, as before calls whose rows
+	// aren't held, has no cells till grown, where the whole drawing has.
+	s.c.grow(first + rows)
+	return s
+}
+
+// lanedOn are the lanes drawn whole onto c from row 0.
+func (b lanesBoard) lanedOn(c *canvas) lanesShown {
+	s := lanesShown{c: c, filled: make(map[Ref]float64)}
 	b.drawLanes(&s, 0, b.lanes)
 	return s
 }
@@ -358,16 +377,14 @@ func (b lanesBoard) pagedIn(rows int) rowsPaged {
 // as the frame has them scrolled, as paged has them, and how many of their
 // rows are out of view, above and below, as USAGE says it.
 func (b lanesBoard) pagedShown() lanesShown {
-	whole := b.laned()
 	paged := b.paged()
 	from, to := paged.shown(b.f.Scroll)
-	s := lanesShown{c: growing(b.f.Width), filled: whole.filled, out: outOfView(from, paged.content-to, b.f.Width, usageRowsOut)}
-	s.c.paste(whole.c, from, 0, to-from)
-	for _, t := range whole.targets {
-		if t.Y >= from && t.Y < to {
-			t.Y -= from
-			s.targets = append(s.targets, t)
-		}
+	held := b.lanedHeld(from, to-from)
+	s := lanesShown{c: growing(b.f.Width), filled: held.filled, out: outOfView(from, paged.content-to, b.f.Width, usageRowsOut)}
+	s.c.paste(held.c, from, 0, to-from)
+	for _, t := range held.targets {
+		t.Y -= from
+		s.targets = append(s.targets, t)
 	}
 	return s
 }
@@ -445,8 +462,9 @@ func (b lanesBoard) drawLanes(s *lanesShown, y int, lanes []boardLane) int {
 // drawLane draws the lane onto s from row y: its line, as drawLine draws
 // it; then, where it has calls, or says none runs, the step's blank rows
 // before them, and its calls, a row each, each a zone a click chooses it by,
-// or where it says none runs, a row saying so in text.faint, where its first
-// call would be; and returns the row after its last.
+// those on rows the canvas holds, or where it says none runs, a row saying
+// so in text.faint, where its first call would be; and returns the row after
+// its last.
 func (b lanesBoard) drawLane(s *lanesShown, y int, l boardLane) int {
 	y = b.drawLine(s, y, l)
 	if l.saysNone || len(l.calls) > 0 {
@@ -457,8 +475,10 @@ func (b lanesBoard) drawLane(s *lanesShown, y int, l boardLane) int {
 		y++
 	}
 	for _, call := range l.calls {
-		b.callRow(s.c, y, call)
-		s.targets = append(s.targets, Target{Y: y, Width: b.f.Width, On: OnSession, Session: call.Session, Account: call.Account})
+		if s.c.holds(y) {
+			b.callRow(s.c, y, call)
+			s.targets = append(s.targets, Target{Y: y, Width: b.f.Width, On: OnSession, Session: call.Session, Account: call.Account})
+		}
 		y++
 	}
 	return y

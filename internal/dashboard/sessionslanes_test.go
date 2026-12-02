@@ -747,3 +747,73 @@ func TestPagingTheLanesDownAndUpShowsEveryRow(t *testing.T) {
 		t.Errorf("the lanes paged an account at a time %v and a row at a time %v, want both", paged[false], paged[true])
 	}
 }
+
+// Paged a row at a time, the lanes draw only the rows the view shows, yet
+// show at every scroll what drawing every lane whole shows of it: its rows
+// from as far down as the view is scrolled, cell for cell, the row chosen
+// picked out; the zones a click acts on; what's out of view; and every
+// lane's bars filled.
+func TestLanesPagedARowAtATimeShowWhatTheWholeDrawingShows(t *testing.T) {
+	doc, calls := unevenLanes(2, 30, 1, 5)
+	f := lanesFrame(52, 24, Look{}, calls)
+	f.SessionsTab.Chosen = Plug{Session: calls[12].Session, Account: calls[12].Account}
+	b := f.lanesOf(doc, routedAt, f.switchboardLaid(doc, routedAt))
+	if !b.byRows() {
+		t.Fatal("the lanes scroll an account at a time, want a row at a time, a lane of 30 sessions not fitting the view")
+	}
+	whole, paged := b.laned(), b.paged()
+	for offset := range b.scrolling(0).Most + 2 {
+		b.f.Scroll = offset
+		from, to := paged.shown(offset)
+		want := lanesShown{c: growing(f.Width), filled: whole.filled, out: outOfView(from, paged.content-to, f.Width, usageRowsOut)}
+		want.c.paste(whole.c, from, 0, to-from)
+		for _, tg := range whole.targets {
+			if tg.Y >= from && tg.Y < to {
+				tg.Y -= from
+				want.targets = append(want.targets, tg)
+			}
+		}
+		got := b.shown()
+		if !slices.EqualFunc(got.c.cells, want.c.cells, slices.Equal[[]cell]) {
+			t.Errorf("scrolled %d, the lanes show\n%s\nwant\n%s", offset, strings.Join(got.c.rows(Look{}), "\n"), strings.Join(want.c.rows(Look{}), "\n"))
+		}
+		if !slices.Equal(got.targets, want.targets) {
+			t.Errorf("scrolled %d, the targets are\n%+v\nwant\n%+v", offset, got.targets, want.targets)
+		}
+		if !slices.Equal(got.out, want.out) {
+			t.Errorf("scrolled %d, out of view reads %q, want %q", offset, got.out.plain(), want.out.plain())
+		}
+		if !maps.Equal(got.filled, want.filled) {
+			t.Errorf("scrolled %d, the bars filled are %v, want %v", offset, got.filled, want.filled)
+		}
+	}
+}
+
+// Paged a row at a time, the lanes make cells for no more rows than the view
+// shows, nor draw a session's row it doesn't, so a lane of thousands of
+// sessions costs a frame no more than a lane of hundreds.
+func TestLanesPagedARowAtATimeDrawOnlyTheRowsShown(t *testing.T) {
+	lanesOf := func(sessions int) lanesBoard {
+		doc, calls := unevenLanes(1, sessions, 2)
+		f := lanesFrame(52, 24, Look{}, calls)
+		f.Scroll = sessions / 2
+		return f.lanesOf(doc, routedAt, f.switchboardLaid(doc, routedAt))
+	}
+	few, many := lanesOf(300), lanesOf(3000)
+	from, to := many.paged().shown(many.f.Scroll)
+	held := many.lanedHeld(from, to-from)
+	withCells := 0
+	for _, row := range held.c.cells {
+		if row != nil {
+			withCells++
+		}
+	}
+	if withCells > to-from || len(held.targets) > to-from {
+		t.Errorf("showing %d rows of 3,000 sessions, the lanes make cells for %d rows and %d targets, want %d at the most", to-from, withCells, len(held.targets), to-from)
+	}
+	fewAllocs := testing.AllocsPerRun(3, func() { few.shown() })
+	manyAllocs := testing.AllocsPerRun(3, func() { many.shown() })
+	if manyAllocs > fewAllocs+100 {
+		t.Errorf("a frame of 3,000 sessions allocates %.0f times, of 300, %.0f; want them within 100, no session's row drawn out of view", manyAllocs, fewAllocs)
+	}
+}

@@ -212,6 +212,14 @@ func BenchmarkTheSwarmedDashboard(b *testing.B) {
 			h.deliver(h.update(frameMsg{gen: h.model.frames})...)
 		}
 	})
+	b.Run("a frame on Sessions' lanes", func(b *testing.B) {
+		h := w.onTab(b, dashboard.Sessions, false)
+		h.deliver(h.update(tea.WindowSizeMsg{Width: 71, Height: 42})...)
+		h.settled()
+		for b.Loop() {
+			h.deliver(h.update(frameMsg{gen: h.model.frames})...)
+		}
+	})
 	b.Run("a resize on Sessions' Switchboard", func(b *testing.B) {
 		h := w.onTab(b, dashboard.Sessions, false)
 		widths := []int{170, 160}

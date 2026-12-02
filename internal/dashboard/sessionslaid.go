@@ -270,20 +270,34 @@ const compactedStep = 5
 func sessionsLaid(width, rows int, patched views.Patched, lines boardLines) boardLayout {
 	k, fits := boardColumnsOf(width, lines.from())
 	l := boardLayout{columns: k, steady: steadyRoom(width, lines.labels), lanes: !fits, keyAt: -1}
+	kept, calls := patchedLines(patched, lines.accounts)
+	l.calls, l.lines = slices.Grow(l.calls, calls), slices.Grow(l.lines, len(kept))
 	for l.step = 1; l.step < compactedStep; l.step++ {
 		for apart := boardApartMost; apart >= l.gapAfter(); apart-- {
-			l.layLines(patched, lines, boardSpacing{apart: apart, group: 1})
+			l.layLines(kept, lines, boardSpacing{apart: apart, group: 1})
 			if l.keyed(rows) {
 				return l.bend()
 			}
 		}
 	}
-	l.layLines(patched, lines, boardSpacing{group: 1})
+	l.layLines(kept, lines, boardSpacing{group: 1})
 	if l.rows > rows {
-		l.layLines(patched, lines, boardSpacing{})
+		l.layLines(kept, lines, boardSpacing{})
 	}
 	l.keyed(rows)
 	return l.bend()
+}
+
+// patchedLines are the lines of the accounts given, by their ids, as patched
+// keeps them, in their order, and how many calls they hold between them.
+func patchedLines(patched views.Patched, accounts []string) ([]views.PatchedLine, int) {
+	kept := make([]views.PatchedLine, len(accounts))
+	calls := 0
+	for i, account := range accounts {
+		kept[i] = patched.Line(account)
+		calls += len(kept[i].Calls)
+	}
+	return kept, calls
 }
 
 // keyed has l's key where its lines and calls and the key under them fit a
@@ -330,12 +344,15 @@ func keyPlaced(rows, content, gap int) (int, bool) {
 // after the line above, or lower, as laid has it. At step 5, where the lines
 // scroll an account at a time, a group starts no higher than the row after
 // the line above, so each account's rows, from its first to its line's
-// last, as laidLine has them, start below the account above's.
-func (l *boardLayout) layLines(patched views.Patched, lines boardLines, spacing boardSpacing) {
-	l.calls, l.lines = nil, nil
+// last, as laidLine has them, start below the account above's. The lines
+// are kept, as patchedLines has them, in the order of lines' accounts; and
+// each laying out lays the calls and lines over the last's, in the same
+// storage, as the layout tries one spacing after another.
+func (l *boardLayout) layLines(kept []views.PatchedLine, lines boardLines, spacing boardSpacing) {
+	l.calls, l.lines = l.calls[:0], l.lines[:0]
 	group, next, end := 0, 0, 0
-	for _, account := range lines.accounts {
-		p := patched.Line(account)
+	for i, account := range lines.accounts {
+		p := kept[i]
 		if l.step == compactedStep {
 			group = max(group, end)
 		}
