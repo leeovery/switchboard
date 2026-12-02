@@ -96,8 +96,8 @@ func (r rowsHeld) meets(top, foot int) bool {
 	return r.rows > 0 && foot >= r.first && top < r.first+r.rows
 }
 
-// holds reports whether the canvas makes cells for the row y: every row, but
-// on one that holds only some.
+// holds reports whether the canvas makes cells for the row y, as it does for
+// every row but where it holds only some.
 func (c *canvas) holds(y int) bool {
 	return c.held == nil || c.held.holds(y)
 }

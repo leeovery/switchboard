@@ -336,11 +336,7 @@ func (b lanesBoard) laned() lanesShown {
 // thousands of sessions running, drawing every call's row would cost each
 // frame far more than the rows it shows.
 func (b lanesBoard) lanedHeld(first, rows int) lanesShown {
-	s := b.lanedOn(growingHeld(b.f.Width, first, rows))
-	// A blank row held past the last drawn, as before calls whose rows
-	// aren't held, has no cells till grown, where the whole drawing has.
-	s.c.grow(first + rows)
-	return s
+	return b.lanedOn(growingHeld(b.f.Width, first, rows))
 }
 
 // lanedOn are the lanes drawn whole onto c from row 0.
@@ -478,6 +474,10 @@ func (b lanesBoard) drawLane(s *lanesShown, y int, l boardLane) int {
 		if s.c.holds(y) {
 			b.callRow(s.c, y, call)
 			s.targets = append(s.targets, Target{Y: y, Width: b.f.Width, On: OnSession, Session: call.Session, Account: call.Account})
+		} else {
+			// The canvas still takes the row in, as drawing it would, so it
+			// ends where the whole drawing does.
+			s.c.grow(y + 1)
 		}
 		y++
 	}
