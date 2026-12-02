@@ -150,7 +150,8 @@ If `prefs.json` can't be read, see [Themes](themes.md) for what happens to it.
 A dashboard you leave alone for 10 minutes goes [calm](../glossary.md), and stops drawing up to 30
 frames a second for nobody. While calm, the dashboard redraws about once a second, so the numbers
 stay current. Each redraw shows whatever is mid-motion as it finds it, so a bar easing or a request
-on the cords moves in steps instead of smoothly.
+on the cords moves in steps instead of smoothly. Requests that arrive while calm show at the next
+redraw, so the Log takes in new lines once a second.
 
 Any of these ends calm at once:
 
