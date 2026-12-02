@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.7] - 2026-12-02
+
+✨ Added
+
+- Homebrew formula for macOS (Apple Silicon and Intel) — install with brew, then run `switchboard setup` to configure and `switchboard uninstall` to remove.
+
+🔧 Changed
+
+- The dashboard draws only the Switchboard rows on screen — with thousands of sessions running, each frame is much cheaper to render.
+- Updating the Switchboard view as sessions change is faster with many sessions and accounts.
+
 ## [1.3.6] - 2026-11-24
 
 🔧 Changed
