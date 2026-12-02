@@ -360,9 +360,10 @@ func TestAStaleStreamsTellingWhileCalmIsDropped(t *testing.T) {
 }
 
 // While calm, the screen stands still for what the stream tells till the
-// next redraw: View gives it as drawn when the first telling came, drawing
-// nothing afresh, on a page with nothing settling, which View would draw
-// whole each time, and behind a card, whose title row's clock ticks on.
+// next redraw: View gives it as drawn when the first telling came, however
+// many come after, drawing nothing afresh, on a page with nothing settling,
+// which View would draw whole each time, and behind a card, whose title
+// row's clock ticks on.
 func TestTheScreenStandsStillForWhatTheStreamTellsWhileCalm(t *testing.T) {
 	tests := []struct {
 		name string
@@ -386,6 +387,10 @@ func TestTheScreenStandsStillForWhatTheStreamTellsWhileCalm(t *testing.T) {
 			h.clock.now = h.clock.now.Add(time.Second)
 			if got := h.view(); got != before {
 				t.Errorf("a second after d28c's request was sent, the screen is\n%s\nwant it as it was\n%s", got, before)
+			}
+			h.hear(alter(told(router.StreamSent, "r2", "work", h.sinceStart()), func(e *router.StreamEvent) { e.Session = id7F3A }))
+			if got := h.view(); got != before {
+				t.Errorf("7f3a's request sent a second after d28c's, the screen is\n%s\nwant it as it was when d28c's came\n%s", got, before)
 			}
 			if allocs := testing.AllocsPerRun(10, func() { _ = h.model.View() }); allocs > 0 {
 				t.Errorf("held for the next redraw, View allocates %v times, want it drawing nothing", allocs)

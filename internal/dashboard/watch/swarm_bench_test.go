@@ -135,22 +135,23 @@ func (h *harness) swarmSent(n int) {
 		Session: swarmSession(swarmSessions - 1 - n%100), Model: "claude-opus-5-5", Account: swarmAccount})
 }
 
-// swarmBetween is how many requests the swarm tells between two ticks in
+// swarmBetween is how many requests the swarm tells between two redraws in
 // its benchmarks, several a second.
 const swarmBetween = 10
 
 // swarmSending has the request stream tell of a request of one of the
 // swarm's sessions sent at each turn of b's loop, as swarmSent does, the
 // screen drawn after each, as Bubble Tea draws it after every message. Every
-// swarmBetween turns the model goes back to how it stood before the first:
-// none of the requests ends, so what each turn costs would otherwise grow
-// with b.N as they pile up.
+// swarmBetween turns the model and the clock go back to how they stood
+// before the first: none of the requests ends, so what each turn costs would
+// otherwise grow with b.N as they pile up, and the clock, moving on with no
+// input, would take a dashboard not calm into calm on a long run.
 func (h *harness) swarmSending(b *testing.B) {
-	on := h.model
+	on, at := h.model, h.clock.now
 	n := 0
 	for b.Loop() {
 		if n++; n%swarmBetween == 0 {
-			h.model = on
+			h.model, h.clock.now = on, at
 		}
 		h.swarmSent(n)
 		_ = h.model.View()
@@ -228,6 +229,10 @@ func BenchmarkTheSwarmedDashboard(b *testing.B) {
 			h.swarmSending(b)
 		})
 	}
+	// While calm, each turn times a telling held, and its share of the one
+	// screen kept for every swarmBetween, as heldStill keeps it once a
+	// redraw; never the redraw itself, which builds Sessions as a request
+	// sent outside calm does.
 	b.Run("a request sent on Sessions' Switchboard while calm", func(b *testing.B) {
 		h := w.onTab(b, dashboard.Sessions, false)
 		h.swarmLook(w, running)
