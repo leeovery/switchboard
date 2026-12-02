@@ -9328,7 +9328,7 @@ second all day for nobody. Once 10 minutes pass without a key, a paste, a click,
 resize, any mouse message the dashboard receives counting, the dashboard is calm: no frame is drawn
 for motion. The tick each second still redraws, keeping the clock and the countdowns live, and so do
 every look at the router and every read, so the numbers stay current at about a redraw a second;
-only the motion stops, and what was mid-motion shows as the next redraw finds it. A request the
+only the motion stops, and what was mid-motion shows as the next redraw finds it. What the request
 stream tells while calm is taken in at once, the screen standing still, and drawn at the next
 redraw, a tick at the latest, with everything the stream told meanwhile, each number it changed
 brightening then. A redraw on Sessions builds every running session's calls, and a swarm tells

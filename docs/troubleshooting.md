@@ -31,6 +31,7 @@ order, then find your symptom in the table below.
 | An account reads `wrong token` | [An account's token or subscription](troubleshooting/tokens.md) |
 | An export fails, or shows `running` for long | [An export that fails](troubleshooting/exports.md) |
 | Notifications don't show, or show as Script Editor | [Notifications that don't show](troubleshooting/notifications.md) |
+| The dashboard keeps the Mac busy while you're away | [Running the dashboard](dashboard/running-it.md) |
 | The Log, or the session page, is slow to open | [The dashboard is slow to look back](troubleshooting/slow-pages.md) |
 | The wheel on Projects chooses the project above as your fingers move down | [The wheel on Projects runs against your fingers](troubleshooting/wheel.md) |
 | You want to read the logs, or change how much they hold | [The logs](troubleshooting/logs.md) |
