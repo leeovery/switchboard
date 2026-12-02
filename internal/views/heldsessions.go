@@ -638,10 +638,14 @@ func (f *feed) seal() {
 // request today that don't run, and every one where it's no longer wanted;
 // and of what a page tallies of a session it's no longer open on.
 func (f *feed) letGo() {
+	logged := make(map[string]bool, len(f.want.Log))
+	for _, id := range f.want.Log {
+		logged[id] = true
+	}
 	for id, s := range f.sessions {
 		list := f.want.List && (s.story.requests > 0 || f.running[id])
 		switch {
-		case !list && id != f.want.Page && !slices.Contains(f.want.Log, id):
+		case !list && id != f.want.Page && !logged[id]:
 			delete(f.sessions, id)
 			delete(f.gains, id)
 		case id != f.want.Page && s.page != nil:

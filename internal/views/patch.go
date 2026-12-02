@@ -101,11 +101,17 @@ func Patch(kept Patched, calls []Call, stubs map[string]int) Patched {
 // calls' order, its limit having moved stubs sessions off it, elsewhere
 // telling of a session gone from it whether it runs on another account now.
 func (l PatchedLine) patched(on []string, stubs int, elsewhere func(session string) bool) PatchedLine {
+	runs := make(map[string]bool, len(on))
+	for _, session := range on {
+		runs[session] = true
+	}
 	next := PatchedLine{Left: slices.Clone(l.Left)}
+	plugged := make(map[string]bool, len(on))
 	for _, c := range l.Calls {
 		switch {
-		case slices.Contains(on, c.Session):
+		case runs[c.Session]:
 			next.Calls = append(next.Calls, c)
+			plugged[c.Session] = true
 		case elsewhere(c.Session):
 			next.Left = append(next.Left, c)
 		}
@@ -118,17 +124,19 @@ func (l PatchedLine) patched(on []string, stubs int, elsewhere func(session stri
 		}
 		next.Left = next.Left[:cut]
 	}
+	j := next.jacks()
 	for _, session := range on {
-		if !slices.ContainsFunc(next.Calls, func(c Plugged) bool { return c.Session == session }) {
-			next.Calls = append(next.Calls, Plugged{Session: session, Jack: next.free()})
+		if !plugged[session] {
+			next.Calls = append(next.Calls, Plugged{Session: session, Jack: j.free()})
+			plugged[session] = true
 		}
 	}
 	next.inOrder()
 	for len(next.Stubs) < stubs {
-		next.Stubs = append(next.Stubs, next.free())
+		next.Stubs = append(next.Stubs, j.free())
 	}
 	next.Left = slices.DeleteFunc(next.Left, func(c Plugged) bool {
-		return next.taken(c.Jack) || slices.ContainsFunc(next.Calls, func(on Plugged) bool { return on.Session == c.Session })
+		return j.taken[c.Jack] || plugged[c.Session]
 	})
 	return next
 }
@@ -146,18 +154,33 @@ func (l PatchedLine) inOrder() {
 	}
 }
 
-// free is the line's first jack no call is plugged into, nor stub hangs
-// from.
-func (l PatchedLine) free() int {
-	jack := 0
-	for l.taken(jack) {
-		jack++
-	}
-	return jack
+// jacks are the jacks of a line a call is plugged into or a stub hangs
+// from, and the first that may be free. A look patching the line frees none,
+// and inOrder only reorders the calls' jacks, so the first free jack only
+// moves down the line.
+type jacks struct {
+	taken map[int]bool
+	first int
 }
 
-// taken reports whether a call is plugged into the jack, or a stub hangs
-// from it.
-func (l PatchedLine) taken(jack int) bool {
-	return slices.Contains(l.Stubs, jack) || slices.ContainsFunc(l.Calls, func(c Plugged) bool { return c.Jack == jack })
+// jacks are the jacks taken on l as it stands.
+func (l PatchedLine) jacks() *jacks {
+	j := &jacks{taken: make(map[int]bool, len(l.Calls)+len(l.Stubs))}
+	for _, c := range l.Calls {
+		j.taken[c.Jack] = true
+	}
+	for _, jack := range l.Stubs {
+		j.taken[jack] = true
+	}
+	return j
+}
+
+// free takes the line's first jack no call is plugged into, nor stub hangs
+// from, and returns it.
+func (j *jacks) free() int {
+	for j.taken[j.first] {
+		j.first++
+	}
+	j.taken[j.first] = true
+	return j.first
 }

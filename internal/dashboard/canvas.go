@@ -18,7 +18,11 @@ type canvas struct {
 	width int
 	cells [][]cell
 	grows bool
-	clip  *bounds
+	// held are the rows a canvas that grows makes cells for, where it makes
+	// them for only some: every other row it takes in stays without cells,
+	// and nothing drawn on it is drawn.
+	held *rowsHeld
+	clip *bounds
 	// traces are the traces drawn on the canvas, and on those within it,
 	// where it holds them to be painted at the scale they share once every
 	// one is drawn, as holdingTraces has it: nil where each is painted as
@@ -68,6 +72,30 @@ func growing(width int) *canvas {
 	return c
 }
 
+// growingHeld is a canvas width cells wide that grows down as it's drawn
+// on, as growing has it, but holds only rows rows from first, as a view
+// drawn whole and pasted a part at a time needs only the part shown.
+func growingHeld(width, first, rows int) *canvas {
+	c := growing(width)
+	c.held = &rowsHeld{first: first, rows: rows}
+	return c
+}
+
+// rowsHeld are rows rows from the row first.
+type rowsHeld struct {
+	first, rows int
+}
+
+// holds reports whether the row y is among them.
+func (r rowsHeld) holds(y int) bool {
+	return y >= r.first && y < r.first+r.rows
+}
+
+// meets reports whether any row from top to foot, both among them, is.
+func (r rowsHeld) meets(top, foot int) bool {
+	return foot >= r.first && top < r.first+r.rows
+}
+
 // heading marks the row at as a heading of the rows from first under it,
 // which a view drawn whole on the canvas and shown a row at a time shows
 // together, as rowsPaged has them.
@@ -89,6 +117,10 @@ func (c *canvas) height() int {
 // grow adds blank rows to the canvas until it's height rows tall.
 func (c *canvas) grow(height int) {
 	for len(c.cells) < height {
+		if c.held != nil && !c.held.holds(len(c.cells)) {
+			c.cells = append(c.cells, nil)
+			continue
+		}
 		row := make([]cell, c.width)
 		for i := range row {
 			row[i] = blank
@@ -115,7 +147,7 @@ func (c *canvas) at(x, y int) *cell {
 	if c.grows && x >= 0 && x < c.width {
 		c.grow(y + 1)
 	}
-	if x < 0 || x >= c.width || y < 0 || y >= len(c.cells) || c.clip != nil && !c.clip.holds(x, y) {
+	if x < 0 || x >= c.width || y < 0 || y >= len(c.cells) || c.cells[y] == nil || c.clip != nil && !c.clip.holds(x, y) {
 		return nil
 	}
 	return &c.cells[y][x]

@@ -69,9 +69,16 @@ func conversationMove(id string, accounts []string, listed []ListedSession) (led
 // seen again, as most are from look to look, is placed as it was: the
 // routing card prices its move afresh only once its place changes.
 func SamePlaces(a, b []status.Session) bool {
-	return len(a) == len(b) && !slices.ContainsFunc(a, func(s status.Session) bool {
-		i := slices.IndexFunc(b, func(t status.Session) bool { return t.ID == s.ID })
-		return i < 0 || !samePlace(s, b[i])
+	if len(a) != len(b) {
+		return false
+	}
+	first := make(map[string]int, len(b))
+	for i, t := range slices.Backward(b) {
+		first[t.ID] = i
+	}
+	return !slices.ContainsFunc(a, func(s status.Session) bool {
+		i, ok := first[s.ID]
+		return !ok || !samePlace(s, b[i])
 	})
 }
 

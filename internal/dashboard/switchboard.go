@@ -43,17 +43,20 @@ func (f Frame) boardDrawn(m status.Moment, laid boardLayout) boardDrawn {
 func (d boardDrawn) draw(c *canvas, top int) {
 	s := d.shownAt(d.f.Scroll)
 	c.right(d.f.Width, top, s.over)
-	c.paste(d.board(), s.first, top+s.lead, s.rows)
+	c.paste(d.board(s.first, s.rows), s.first, top+s.lead, s.rows)
 	c.right(d.f.Width, d.f.Height-underView, s.under)
 	d.key(c, top)
 }
 
-// board is the whole Switchboard drawn, its rows counted from its first: its
-// lines and their jacks, the stubs a limit hangs and the cords moves let go,
-// each call and its cord, or, with none, a row saying so in text.faint, and
-// the row chosen picked out.
-func (d boardDrawn) board() *canvas {
-	c := growing(d.f.Width)
+// board is the Switchboard drawn, its rows counted from its first, but only
+// rows rows from first, those a view shows of it: its lines and their jacks,
+// the stubs a limit hangs and the cords moves let go, each call and its cord,
+// or, with none, a row saying so in text.faint, and the row chosen picked
+// out. A call none of whose rows are among them isn't drawn at all, as with
+// thousands of sessions running, drawing every one would cost each frame far
+// more than the rows it shows.
+func (d boardDrawn) board(first, rows int) *canvas {
+	c := growingHeld(d.f.Width, first, rows)
 	d.lines.draw(c)
 	for _, ln := range d.laid.lines {
 		d.jacks(c, ln)
@@ -62,7 +65,9 @@ func (d boardDrawn) board() *canvas {
 		c.line(0, 0, line{{noSessionsRunning, faintInk}})
 	}
 	for _, call := range d.laid.calls {
-		d.call(c, call)
+		if c.held.meets(min(call.cord.from, call.cord.to), max(call.cord.from, call.cord.to)) {
+			d.call(c, call)
+		}
 	}
 	d.chosen(c)
 	return c
