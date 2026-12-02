@@ -414,7 +414,10 @@ func openedAfterMidnight(t *testing.T, list bool) afterMidnight {
 	if list {
 		a.h.model.view = dashboard.Sessions
 	}
+	// The clock moves on a day; the dashboard counts as touched at the moment
+	// it's opened, so it isn't calm.
 	a.h.clock.now = a.midnight.Add(3 * time.Second)
+	a.h.model.touched = a.h.clock.now
 	a.h.start()
 	if list {
 		a.h.keys(tabKey, tabKey, tabKey)

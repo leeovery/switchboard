@@ -136,6 +136,9 @@ func (t traffic) took(events []router.StreamEvent, held func(account string) boo
 	}
 	t.moves = shownDone(t.moves, t.placed)
 	t.due = t.dues()
+	if reached(t.due.seen, now) {
+		t.seen = maps.Clone(t.seen)
+	}
 	t.tidy(now)
 	return t
 }

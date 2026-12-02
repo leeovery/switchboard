@@ -273,13 +273,14 @@ func (m Model) heard(msg streamHeardMsg) (Model, tea.Cmd) {
 // the requests in flight as the watch joined it, as joined counts them, as
 // part of the join's first look, brightening nothing; then the rest, keeping
 // what the stream had told before them where they can change a number the
-// page draws, as numbering says, for compared to brighten each they change
-// once the message is taken in.
+// page draws, as numbering says, unless it's kept already of a message held
+// since the page was last built, as holds has it, for compared to brighten
+// each number they change once the page is built.
 func (m Model) told(events []router.StreamEvent, now time.Time) Model {
 	if n := joined(events); n > 0 {
 		m, events = m.took(events[:n], now), events[n:]
 	}
-	if m.numbering(events) {
+	if m.toldBefore == nil && m.numbering(events) {
 		m.toldBefore = &toldSoFar{traffic: m.traffic, traces: m.traces}
 	}
 	return m.took(events, now)
