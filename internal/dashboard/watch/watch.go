@@ -386,10 +386,11 @@ type Model struct {
 	stream  streaming
 	traffic traffic
 	traces  views.Traces
-	// toldBefore is what the stream had told before the message taken in
-	// told what can change a number the page draws, for compared to compare
-	// the numbers drawn of it with those drawn since: nil where it told
-	// nothing that can.
+	// toldBefore is what the stream had told before the message taken in,
+	// or the first held since the page was last built, as holds has it, told
+	// what can change a number the page draws, for compared to compare the
+	// numbers drawn of it with those drawn since: nil where none told
+	// anything that can.
 	toldBefore *toldSoFar
 	// sections are the Overview's sections shown, and by how its windows are
 	// grouped; and graphs Graphs' sections shown.
@@ -631,35 +632,37 @@ func (m Model) started() tea.Cmd {
 
 // Update notes the time a message came for input, which ends calm, as input
 // has it, and for the first message, then takes the message in, at that one
-// time, as taking has it, as take says, letting go the requests the stream
-// told of whose lines its readers have taken in, as letGo has it, building the
-// session's page open afresh, as relived says, and closing a session's card it
-// leaves no p for, as closing says, then has the watch read the router's
-// request stream while it wants it, and the ledger's days for Accounts,
-// Runway, Graphs, a session's page, the Log and its find, and Sessions, as
-// they want them, a day gone's fold for its hours, as readPastDay has it, and
-// the router's events for Detail's LATELY in a past period, as readPastLately
-// has it, Accounts' and Trends' pages built of them as accountsBuilt and
-// trendsBuilt have it, Detail's selection following its sessions, as followed
-// has it, Sessions, Runway and Graphs built at the look, as sessionsLooked and
-// runwayLooked have it, the ledger's tail followed whatever shows, as
-// followTail has it, and the Log's page built of what it holds, and only then,
-// price the moves the routing card would make while it wants them, and keep
-// the preferences changed, as keptPrefs has it. Then, of the page as it stands
-// at that moment, the one frame a look builds, it has the readings history's
-// tail read for Runway and Graphs, as readRunway has it, the router's events
-// for Runway's LATELY, as readLately has it, and notes the tab shown waiting
-// on a read, as waited has it, the page loading as that leaves it. Of that
-// page, its Overview's sections built once for each to share, it keeps the
-// Overview's layout, and takes the view back to its top where what its scroll
-// counts changed, as rescrolled has it, but for a frame, which takes nothing
-// in to lay it out afresh by, nor changes what it counts; brightens the
-// numbers what the stream told changed, as compared has it; and only then, so
-// the screen and its frames see the layout the page will draw and the numbers
-// it brightens, shows the page, drawing frames while anything on it moves. The
-// view is drawn again after each, which is all a note's lapsing asks. Last, it
-// notes how it stands for a restart onto an upgrade decided on, as noteRestart
-// has it.
+// time, as taking has it, as take says. What the request stream told while
+// calm goes no further, the screen standing as it was drawn till the next tick
+// draws it, as holds has it. Any other message it takes on, letting go the
+// requests the stream told of whose lines its readers have taken in, as letGo
+// has it, building the session's page open afresh, as relived says, and
+// closing a session's card it leaves no p for, as closing says, then has the
+// watch read the router's request stream while it wants it, and the ledger's
+// days for Accounts, Runway, Graphs, a session's page, the Log and its find,
+// and Sessions, as they want them, a day gone's fold for its hours, as
+// readPastDay has it, and the router's events for Detail's LATELY in a past
+// period, as readPastLately has it, Accounts' and Trends' pages built of them
+// as accountsBuilt and trendsBuilt have it, Detail's selection following its
+// sessions, as followed has it, Sessions, Runway and Graphs built at the look,
+// as sessionsLooked and runwayLooked have it, the ledger's tail followed
+// whatever shows, as followTail has it, and the Log's page built of what it
+// holds, and only then, price the moves the routing card would make while it
+// wants them, and keep the preferences changed, as keptPrefs has it. Then, of
+// the page as it stands at that moment, the one frame a look builds, it has
+// the readings history's tail read for Runway and Graphs, as readRunway has
+// it, the router's events for Runway's LATELY, as readLately has it, and notes
+// the tab shown waiting on a read, as waited has it, the page loading as that
+// leaves it. Of that page, its Overview's sections built once for each to
+// share, it keeps the Overview's layout, and takes the view back to its top
+// where what its scroll counts changed, as rescrolled has it, but for a frame,
+// which takes nothing in to lay it out afresh by, nor changes what it counts;
+// brightens the numbers what the stream told changed, as compared has it; and
+// only then, so the screen and its frames see the layout the page will draw
+// and the numbers it brightens, shows the page, drawing frames while anything
+// on it moves. The view is drawn again after each, which is all a note's
+// lapsing asks. Last, it notes how it stands for a restart onto an upgrade
+// decided on, as noteRestart has it.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	now := m.now()
 	m.taking = taking{at: now, moment: m.doc.HoldAt(now, m.cfg.Policy)}
@@ -667,6 +670,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.touched = now
 	}
 	next, cmd := m.take(msg)
+	if m.holds(msg, now) {
+		held := next.(Model)
+		held.taking = taking{}
+		return held, cmd
+	}
 	tuned, closed := next.(Model).letGo().relived(msg, now).closing()
 	tuned, stream := tuned.tune()
 	tuned, past := tuned.readPast()
@@ -1487,6 +1495,17 @@ const calmAfter = 10 * time.Minute
 // redraw.
 func (m Model) calm(now time.Time) bool {
 	return !m.cfg.NeverCalm && now.Sub(m.touched) >= calmAfter
+}
+
+// holds reports whether Update takes msg in at now and goes no further,
+// holding the rest for the next tick: what the request stream told while
+// calm, which a swarm tells several times a second, each telling otherwise
+// building every session's calls afresh. The tick builds the page of all it
+// told meanwhile, brightening the numbers it changed, as compared has it,
+// and whatever else the message would have built, as any look does.
+func (m Model) holds(msg tea.Msg, now time.Time) bool {
+	_, heard := msg.(streamHeardMsg)
+	return heard && m.calm(now)
 }
 
 // input reports whether msg is the user's input, which ends calm: a key, a

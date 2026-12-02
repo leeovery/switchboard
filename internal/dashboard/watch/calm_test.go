@@ -1,6 +1,7 @@
 package watch
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -224,21 +225,120 @@ func TestAPoolStartedAfreshStaysCalm(t *testing.T) {
 }
 
 // A request travelling a cord on Sessions, the motion drawn frame by frame,
-// draws no frame while calm, whatever the stream tells; a key, even one
-// Sessions takes no action on, ends calm and arms a frame for it in the same
-// Update.
+// draws no frame while calm, whatever the stream tells, nor is drawn till
+// the next tick; a key, even one Sessions takes no action on, ends calm,
+// draws it and arms a frame for it in the same Update.
 func TestARequestTravellingWhileCalmDrawsFramesOnlyOnceAKeyEndsCalm(t *testing.T) {
 	h := settledOnSessions(t)
 	h.leftUntil(start.Add(calmAfter))
 	h.settle()
 	h.hear(told(router.StreamSent, "r1", "work", h.sinceStart()))
-	if !h.model.shown.moving.Smooth {
-		t.Fatal("d28c's request sent, nothing travels the cords, want its pulse travelling")
+	if h.model.shown.moving.Smooth || d28cAsking(h) {
+		t.Fatal("calm, d28c's request sent is drawn before the next tick")
 	}
 	h.noFrame("calm, d28c's request sent")
 
 	h.press("z")
+	if !h.model.shown.moving.Smooth || !d28cAsking(h) {
+		t.Errorf("a key pressed, the screen is\n%s\nwant d28c asking, its pulse travelling", h.view())
+	}
 	if due := h.frameDue("a key pressed while d28c's pulse travels"); !due.Equal(h.clock.now.Add(frameEvery)) {
 		t.Errorf("a key pressed, a frame is armed for %s, want one frameEvery on, %s", due.Format(time.StampMilli), h.clock.now.Add(frameEvery).Format(time.StampMilli))
+	}
+}
+
+// d28cAsking reports whether the screen draws d28c's row asking, a request
+// of its sent.
+func d28cAsking(h *harness) bool {
+	h.t.Helper()
+	for line := range strings.Lines(h.view()) {
+		if strings.HasPrefix(line, "d28c") {
+			return strings.Contains(line, "asking")
+		}
+	}
+	h.t.Fatalf("the screen draws no row of d28c:\n%s", h.view())
+	return false
+}
+
+// What the request stream tells while calm is taken in at once, the watch
+// listening on, but neither builds Sessions nor draws till the next tick,
+// which draws it: a swarm's requests cost a redraw a second. Outside calm,
+// and with --no-calm, it's drawn at once.
+func TestARequestToldWhileCalmIsDrawnAtTheNextTick(t *testing.T) {
+	tests := []struct {
+		name      string
+		idle      time.Duration
+		neverCalm bool
+		held      bool
+	}{
+		{name: "under 10 minutes since the start", idle: calmAfter - 30*time.Second},
+		{name: "calm", idle: calmAfter, held: true},
+		{name: "hours without input, never calm", idle: 2 * time.Hour, neverCalm: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := settledOnSessions(t)
+			h.model.cfg.NeverCalm = tt.neverCalm
+			h.leftUntil(start.Add(tt.idle))
+			h.settle()
+			before, calls := h.view(), h.model.sessionsTab.shown.Calls
+			h.hear(told(router.StreamSent, "r1", "work", h.sinceStart()))
+			if !h.listening() {
+				t.Fatal("d28c's request sent, the watch no longer listens to the stream")
+			}
+			if !tt.held {
+				if !d28cAsking(h) {
+					t.Errorf("d28c's request sent, the screen is\n%s\nwant d28c asking at once", h.view())
+				}
+				return
+			}
+			if h.view() != before || !reflect.DeepEqual(h.model.sessionsTab.shown.Calls, calls) {
+				t.Errorf("calm, d28c's request sent, the screen is\n%s\nwant it as it was, Sessions built of it only at the next tick", h.view())
+			}
+			h.fire(h.lastTick())
+			if !d28cAsking(h) {
+				t.Errorf("the tick after d28c's request was sent, the screen is\n%s\nwant d28c asking", h.view())
+			}
+		})
+	}
+}
+
+// The tick that draws what the stream told while calm brightens every number
+// it changed since the page was last drawn, however many tellings changed
+// them: work's rate, changed by the first, as well as side's, by the second.
+func TestNumbersTheStreamChangedWhileCalmBrightenAtTheNextTick(t *testing.T) {
+	h := streamingOn(t, dashboard.Sections{})
+	h.settle()
+	h.leftUntil(start.Add(calmAfter))
+	sideRate := dashboard.Number{Kind: dashboard.NumberRate, Account: "side"}
+	before := h.view()
+	h.hear(told(router.StreamSent, "r1", "work", h.sinceStart()))
+	h.hear(alter(told(router.StreamSent, "r2", "side", h.sinceStart()), func(e *router.StreamEvent) { e.Session = id7F3A }))
+	if h.view() != before || len(h.brightened()) > 0 {
+		t.Fatalf("calm, two requests sent, the screen is\n%s\nbrightening %v, want it as it was till the next tick", h.view(), h.brightened())
+	}
+
+	h.fire(h.lastTick())
+	for _, n := range []dashboard.Number{workRate, sideRate} {
+		if got := h.brightened()[n]; got != 1 {
+			t.Errorf("the tick after, %+v, %q, is %v bright, want 1", n, h.drawnNumber(n), got)
+		}
+	}
+}
+
+// A stream that ends while calm is asked for again as ever: the watch never
+// goes without it for want of a redraw.
+func TestAStreamEndedWhileCalmIsAskedForAgain(t *testing.T) {
+	h := settledOnSessions(t)
+	h.leftUntil(start.Add(calmAfter))
+	h.settle()
+	h.endStream()
+	rejoin, ok := h.pendingRejoin()
+	if !ok {
+		t.Fatal("calm, the stream ended, no rejoin was armed")
+	}
+	h.fire(rejoin)
+	if h.opened() != 2 || !h.listening() {
+		t.Errorf("the rejoin opened the stream %d times in all, the watch listening: %t, want twice, listening", h.opened(), h.listening())
 	}
 }

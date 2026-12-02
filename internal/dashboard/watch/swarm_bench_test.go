@@ -135,6 +135,16 @@ func (h *harness) swarmSent(n int) {
 		Session: swarmSession(swarmSessions - 1 - n%100), Model: "claude-opus-5-5", Account: swarmAccount})
 }
 
+// swarmSending has the request stream tell of a request of one of the
+// swarm's sessions sent at each turn of b's loop, as swarmSent does.
+func (h *harness) swarmSending(b *testing.B) {
+	n := 0
+	for b.Loop() {
+		n++
+		h.swarmSent(n)
+	}
+}
+
 // onTab is the swarmed world's harness on the tab given, its first look
 // taken and everything it starts delivered.
 func (w busyWorld) onTab(tb testing.TB, view dashboard.View, list bool) *harness {
@@ -151,7 +161,8 @@ func (w busyWorld) onTab(tb testing.TB, view dashboard.View, list bool) *harness
 
 // BenchmarkTheSwarmedDashboard times the dashboard on the swarmed world:
 // the dashboard started, each tab opened and settled, a look on each, and
-// a request sent on each.
+// a request sent on each that reads the request stream, and on Sessions'
+// Switchboard while calm.
 func BenchmarkTheSwarmedDashboard(b *testing.B) {
 	w := newSwarmWorld(b, start)
 	running := w.swarmRunning()
@@ -198,14 +209,20 @@ func BenchmarkTheSwarmedDashboard(b *testing.B) {
 		})
 		b.Run("a request sent on "+tab.name, func(b *testing.B) {
 			h := w.onTab(b, tab.view, tab.list)
-			h.swarmLook(w, running)
-			n := 0
-			for b.Loop() {
-				n++
-				h.swarmSent(n)
+			if !h.model.wantsStream() {
+				b.Skipf("%s doesn't read the request stream", tab.name)
 			}
+			h.swarmLook(w, running)
+			h.swarmSending(b)
 		})
 	}
+	b.Run("a request sent on Sessions' Switchboard while calm", func(b *testing.B) {
+		h := w.onTab(b, dashboard.Sessions, false)
+		h.swarmLook(w, running)
+		h.leftUntil(h.model.touched.Add(calmAfter))
+		h.settled()
+		h.swarmSending(b)
+	})
 	b.Run("a frame on Sessions' Switchboard", func(b *testing.B) {
 		h := w.onTab(b, dashboard.Sessions, false)
 		for b.Loop() {
