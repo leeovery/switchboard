@@ -139,7 +139,7 @@ func (o dashboardOptions) commandLine(exe, config string) []string {
 	for _, flag := range []struct {
 		name string
 		set  bool
-	}{{probeFlag, o.probe}, {noNotifyFlag, o.noNotify}} {
+	}{{probeFlag, o.probe}, {noNotifyFlag, o.noNotify}, {noCalmFlag, o.noCalm}} {
 		if flag.set {
 			argv = append(argv, "--"+flag.name)
 		}

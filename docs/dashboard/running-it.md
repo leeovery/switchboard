@@ -2,7 +2,7 @@
 
 The dashboard shows one pool at a time, and every tab shows only the work done in that pool. It
 follows your config as you change it, and opens where you left it last time. This page covers
-pools, config changes and what the dashboard remembers.
+pools, config changes, what the dashboard remembers, and calm.
 
 ```bash
 # Open it on the pool the verbs act on
@@ -144,6 +144,14 @@ A file from before the History tab left opens on Trends, with YEAR shown too, an
 If that file kept no Tokens split of its own, Accounts takes the one History kept.
 
 If `prefs.json` can't be read, see [Themes](themes.md) for what happens to it.
+
+## Calm: no animation while you're away
+
+A dashboard you leave alone for 10 minutes goes [calm](../glossary.md). It stops drawing up to 30
+frames a second for nobody. Bars show a new reading at the next second instead of easing to it,
+and requests stop travelling the cords on Sessions. The numbers, the countdowns and the clock still
+redraw every second. Any key, click, wheel, paste or resize ends calm at once. If you keep the
+dashboard up on a screen, run `switchboard dashboard --no-calm` to keep the animation going.
 
 ## Related
 

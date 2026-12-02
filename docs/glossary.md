@@ -5,6 +5,11 @@ The words switchboard uses in a sense of its own. Every page uses them in this s
 **Account.** One Claude subscription that you've added to switchboard. You see it by its label,
 such as `work`, and commands name it by the id switchboard gives it, such as `b6s7`.
 
+**Calm.** The state of a dashboard left 10 minutes without input: a key, a paste, a click, the
+wheel or a resize. A calm dashboard draws no animation, but the numbers and the clock still
+redraw each second. Any input ends calm. `switchboard dashboard --no-calm` keeps a dashboard out
+of calm.
+
 **Cap.** The point where an account's reserve begins. With a reserve of 10%, the cap is at
 90% of each window.
 
