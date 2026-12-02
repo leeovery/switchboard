@@ -144,13 +144,13 @@ func (l PatchedLine) patched(on []string, stubs int, elsewhere func(session stri
 // inOrder has the line's calls hold the jacks they're plugged into in their
 // order, top to bottom: the first the least.
 func (l PatchedLine) inOrder() {
-	jacks := make([]int, len(l.Calls))
+	sorted := make([]int, len(l.Calls))
 	for i, c := range l.Calls {
-		jacks[i] = c.Jack
+		sorted[i] = c.Jack
 	}
-	slices.Sort(jacks)
+	slices.Sort(sorted)
 	for i := range l.Calls {
-		l.Calls[i].Jack = jacks[i]
+		l.Calls[i].Jack = sorted[i]
 	}
 }
 

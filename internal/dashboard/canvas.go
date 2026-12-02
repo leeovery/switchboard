@@ -93,7 +93,7 @@ func (r rowsHeld) holds(y int) bool {
 
 // meets reports whether any row from top to foot, both among them, is.
 func (r rowsHeld) meets(top, foot int) bool {
-	return foot >= r.first && top < r.first+r.rows
+	return r.rows > 0 && foot >= r.first && top < r.first+r.rows
 }
 
 // heading marks the row at as a heading of the rows from first under it,
