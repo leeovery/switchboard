@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-02
+
+✨ Added
+- Dashboard goes calm after 10 minutes without input — it stops drawing motion and redraws about once a second, and any key, paste, mouse or resize wakes it; `--no-calm` keeps motion drawn for a dashboard left up on a screen.
+
+🔧 Changed
+- Sessions view with thousands of running sessions draws faster — only the call rows in view are drawn each frame.
+
 ## [1.3.7] - 2026-12-02
 
 ✨ Added
