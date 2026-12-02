@@ -9326,20 +9326,21 @@ the `terminal` theme draws `bg.attention` as reverse video, as Themes says.
 **Calm** stops the frames of a dashboard left untouched, which would otherwise draw up to 30 a
 second all day for nobody. Once 10 minutes pass without a key, a paste, a click, the wheel or a
 resize, any mouse message the dashboard receives counting, the dashboard is calm: no frame is drawn
-for motion. The tick each second still redraws, keeping the clock and the countdowns live, and so
-do every look at the router and every read, so the numbers stay current at about a redraw a
-second; only the motion stops, and what was mid-motion shows as the next redraw finds it. A request
-the stream tells while calm is taken in at once but drawn at the next tick, with everything the
-stream told meanwhile, each number it changed brightening then. A redraw on Sessions builds every
-running session's calls, and a swarm tells several requests a second, so drawing each at once kept
-a calm dashboard busy: about 20 ms and 45 MB a request with 6,000 sessions running. Any input ends calm at once: it does what it always does, the 10 minutes count afresh
-from it, and frames come again from that moment wherever anything moves. The dashboard starts
-not calm, counting from its start. The 10 minutes are fixed, not a setting; nothing on screen says
-the dashboard is calm, nothing changes the frame rate outside it, and terminal focus plays no part.
-`switchboard dashboard --no-calm` keeps a dashboard out of calm however long it's left, for one
-kept up on a screen. A dashboard restarting onto an upgrade starts afresh, not calm, counting the
-10 minutes from its restart: that costs 10 minutes of motion once a release, and carrying the last
-input across the restart isn't worth a hidden flag.
+for motion. The tick each second still redraws, keeping the clock and the countdowns live, and so do
+every look at the router and every read, so the numbers stay current at about a redraw a second;
+only the motion stops, and what was mid-motion shows as the next redraw finds it. A request the
+stream tells while calm is taken in at once, the screen standing still, and drawn at the next
+redraw, a tick at the latest, with everything the stream told meanwhile, each number it changed
+brightening then. A redraw on Sessions builds every running session's calls, and a swarm tells
+several requests a second, so drawing each at once kept a calm dashboard busy: about 20 ms and 45 MB
+a request with 6,000 sessions running. Any input ends calm at once: it does what it always does, the
+10 minutes count afresh from it, and frames come again from that moment wherever anything moves. The
+dashboard starts not calm, counting from its start. The 10 minutes are fixed, not a setting; nothing
+on screen says the dashboard is calm, nothing changes the frame rate outside it, and terminal focus
+plays no part. `switchboard dashboard --no-calm` keeps a dashboard out of calm however long it's
+left, for one kept up on a screen. A dashboard restarting onto an upgrade starts afresh, not calm,
+counting the 10 minutes from its restart: that costs 10 minutes of motion once a release, and
+carrying the last input across the restart isn't worth a hidden flag.
 
 ### Themes
 

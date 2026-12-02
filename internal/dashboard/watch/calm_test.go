@@ -326,6 +326,74 @@ func TestNumbersTheStreamChangedWhileCalmBrightenAtTheNextTick(t *testing.T) {
 	}
 }
 
+// While calm, what the stream told is drawn at the next redraw, whatever
+// brings it: a look before the tick draws it as the tick would.
+func TestALookBeforeTheTickDrawsWhatTheStreamToldWhileCalm(t *testing.T) {
+	h := settledOnSessions(t)
+	h.leftUntil(start.Add(calmAfter))
+	h.hear(told(router.StreamSent, "r1", "work", h.sinceStart()))
+	if d28cAsking(h) {
+		t.Fatal("calm, d28c's request sent is drawn before the next redraw")
+	}
+	h.deliver(h.run(h.model.fetch(status.Read{}))...)
+	if !d28cAsking(h) {
+		t.Errorf("a look after d28c's request was sent, the screen is\n%s\nwant d28c asking", h.view())
+	}
+}
+
+// What a stream closed since tells, of an earlier generation, is dropped
+// while calm as ever: nothing taken in, nothing sent back, nothing drawn.
+func TestAStaleStreamsTellingWhileCalmIsDropped(t *testing.T) {
+	h := settledOnSessions(t)
+	h.leftUntil(start.Add(calmAfter))
+	before := h.view()
+	stale := streamHeardMsg{gen: h.model.stream.gen - 1, events: []router.StreamEvent{told(router.StreamSent, "r1", "work", h.sinceStart())}}
+	if back := h.update(stale); len(back) > 0 {
+		t.Errorf("a stale stream's telling sent back %v, want nothing", back)
+	}
+	if _, ok := toldOf(h.model.traffic, "r1"); ok {
+		t.Error("a stale stream's telling of r1 was taken in, want it dropped")
+	}
+	if h.view() != before {
+		t.Errorf("a stale stream's telling, the screen is\n%s\nwant it as it was", h.view())
+	}
+}
+
+// While calm, the screen stands still for what the stream tells till the
+// next redraw: View gives it as drawn when the first telling came, drawing
+// nothing afresh, on a page with nothing settling, which View would draw
+// whole each time, and behind a card, whose title row's clock ticks on.
+func TestTheScreenStandsStillForWhatTheStreamTellsWhileCalm(t *testing.T) {
+	tests := []struct {
+		name string
+		// open opens what the screen shows, before the dashboard is left alone.
+		open func(h *harness)
+	}{
+		{name: "a page with nothing settling", open: func(*harness) {}},
+		{name: "the routing card", open: func(h *harness) { h.press("p") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := streamingOn(t, dashboard.Sections{})
+			tt.open(h)
+			h.settle()
+			h.leftUntil(h.model.touched.Add(calmAfter))
+			if h.model.shown.drawn || !h.listening() {
+				t.Fatalf("the screen drawn by render: %t, the stream read: %t; want neither drawn nor unread", h.model.shown.drawn, h.listening())
+			}
+			before := h.view()
+			h.hear(told(router.StreamSent, "r1", "work", h.sinceStart()))
+			h.clock.now = h.clock.now.Add(time.Second)
+			if got := h.view(); got != before {
+				t.Errorf("a second after d28c's request was sent, the screen is\n%s\nwant it as it was\n%s", got, before)
+			}
+			if allocs := testing.AllocsPerRun(10, func() { _ = h.model.View() }); allocs > 0 {
+				t.Errorf("held for the next redraw, View allocates %v times, want it drawing nothing", allocs)
+			}
+		})
+	}
+}
+
 // A stream that ends while calm is asked for again as ever: the watch never
 // goes without it for want of a redraw.
 func TestAStreamEndedWhileCalmIsAskedForAgain(t *testing.T) {

@@ -135,13 +135,25 @@ func (h *harness) swarmSent(n int) {
 		Session: swarmSession(swarmSessions - 1 - n%100), Model: "claude-opus-5-5", Account: swarmAccount})
 }
 
+// swarmBetween is how many requests the swarm tells between two ticks in
+// its benchmarks, several a second.
+const swarmBetween = 10
+
 // swarmSending has the request stream tell of a request of one of the
-// swarm's sessions sent at each turn of b's loop, as swarmSent does.
+// swarm's sessions sent at each turn of b's loop, as swarmSent does, the
+// screen drawn after each, as Bubble Tea draws it after every message. Every
+// swarmBetween turns the model goes back to how it stood before the first:
+// none of the requests ends, so what each turn costs would otherwise grow
+// with b.N as they pile up.
 func (h *harness) swarmSending(b *testing.B) {
+	on := h.model
 	n := 0
 	for b.Loop() {
-		n++
+		if n++; n%swarmBetween == 0 {
+			h.model = on
+		}
 		h.swarmSent(n)
+		_ = h.model.View()
 	}
 }
 

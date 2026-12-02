@@ -218,6 +218,23 @@ func TestAMoveARefusalBringsShowsAsItsPulseComesHome(t *testing.T) {
 	}
 }
 
+// Taking events in leaves the traffic they're taken into as it was: a seat
+// whose sight goes as they come is let go of in a copy, as the page drawn of
+// that traffic, and what the stream had told before them, share its maps.
+func TestTakingEventsInLeavesTheTrafficBeforeAsItWas(t *testing.T) {
+	seat := views.Seat{Session: idD28C, Model: opus, Account: "work"}
+	before := traffic{seen: map[views.Seat]time.Time{seat: past(0)}}
+	before.due = before.dues()
+	after := before.took([]router.StreamEvent{told(router.StreamSent, "r1", "work", seenFor)}, heldNowhere, past(seenFor))
+
+	if _, ok := after.seen[seat]; ok {
+		t.Fatal("seenFor after d28c's seat was last seen, the traffic still sees it, want it let go")
+	}
+	if _, ok := before.seen[seat]; !ok {
+		t.Error("taking a request in let go of d28c's seat in the traffic it was taken into, want only in its own copy")
+	}
+}
+
 func TestAMoveNoRefusalBroughtShowsAtOnce(t *testing.T) {
 	tr := traffic{}.took([]router.StreamEvent{pinnedToSide(0)}, heldNowhere, past(0))
 
