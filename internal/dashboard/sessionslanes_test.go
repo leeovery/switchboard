@@ -773,6 +773,7 @@ func TestLanesPagedARowAtATimeShowWhatTheWholeDrawingShows(t *testing.T) {
 		{name: "a lane without calls between", calls: []int{2, 30, 0, 5}, height: 24},
 		{name: "the last lane without calls", calls: []int{2, 30, 1, 0}, height: 24},
 		{name: "no window every model shares, the last lane without calls", calls: []int{2, 30, 1, 0}, height: 24, unshared: true},
+		{name: "no window every model shares, the last lane with calls", calls: []int{2, 30, 1, 5}, height: 24, unshared: true},
 		{name: "no session running, in a view of two rows", calls: []int{0, 0, 0}, height: 13},
 	}
 	for _, tt := range tests {
