@@ -105,6 +105,9 @@ type Config struct {
 	// --probe has it, never reading the router's document: there's no router
 	// for a read that fails to have lost.
 	ProbeOnly bool
+	// NeverCalm keeps the dashboard out of calm however long it's left
+	// untouched, as --no-calm has it, for one kept up on a screen.
+	NeverCalm bool
 	Notifier  Notifier
 	// Notifications says which notifications the dashboard posts while it
 	// probes without the router: room again, and a window passing the
@@ -345,6 +348,10 @@ type Model struct {
 	framing  bool
 	frameDue time.Time
 	readings lastReads
+	// touched is when the user last gave input, as input has it, else when
+	// the dashboard took its first message, as it started: calm, as calm has
+	// it, counts from it.
+	touched time.Time
 
 	// choice is the theme or pair the user chose, and pair the themes it
 	// draws in; showing is the theme the screen is drawn in, the one in
@@ -622,40 +629,43 @@ func (m Model) started() tea.Cmd {
 	return tea.Batch(m.fetch(m.plan.full()), m.armTick(m.now()))
 }
 
-// Update takes in a message, at the one time it came, as taking has it, as
-// take says, letting go the requests the stream told of whose lines its
-// readers have taken in, as letGo has it, building the session's page open
-// afresh, as relived says, and closing a session's card it leaves no p for,
-// as closing says, then has the watch read the router's request stream
-// while it wants it, and the ledger's days for Accounts, Runway, Graphs, a
-// session's page, the Log and its find, and Sessions, as they want them, a
-// day gone's fold for its hours, as readPastDay has it, and the router's
-// events for Detail's LATELY in a past period, as readPastLately has it,
-// Accounts' and Trends' pages built of them as accountsBuilt and trendsBuilt
-// have it, Detail's selection following its sessions, as
-// followed has it, Sessions, Runway and Graphs built at the look, as
-// sessionsLooked and runwayLooked have it, the ledger's tail followed
-// whatever shows, as followTail has it, and the Log's page built of what it
-// holds, and only then, price the moves the routing card would make while it
-// wants them, and keep the preferences changed, as keptPrefs has it. Then,
-// of the page as it stands at that moment, the one frame a look builds, it
-// has the readings history's tail read for Runway and Graphs, as readRunway
-// has it, the router's events for Runway's LATELY, as readLately has it,
-// and notes the tab shown waiting on a read, as waited has it, the
-// page loading as that leaves it. Of that page, its
-// Overview's sections built once for each to share, it keeps the Overview's
-// layout, and takes the view back to its top where what its scroll counts
-// changed, as rescrolled has it, but for a frame, which takes nothing in to
-// lay it out afresh by, nor changes what it counts; brightens the numbers
-// what the stream told changed, as compared has it; and only then, so the
-// screen and its frames see the layout the page will draw and the numbers
-// it brightens, shows the page, drawing frames while anything on it moves.
-// The view is drawn again after each, which is all a note's lapsing asks.
-// Last, it notes how it stands for a restart onto an upgrade decided on, as
-// noteRestart has it.
+// Update notes the time a message came for input, which ends calm, as input
+// has it, and for the first message, then takes the message in, at that one
+// time, as taking has it, as take says, letting go the requests the stream
+// told of whose lines its readers have taken in, as letGo has it, building the
+// session's page open afresh, as relived says, and closing a session's card it
+// leaves no p for, as closing says, then has the watch read the router's
+// request stream while it wants it, and the ledger's days for Accounts,
+// Runway, Graphs, a session's page, the Log and its find, and Sessions, as
+// they want them, a day gone's fold for its hours, as readPastDay has it, and
+// the router's events for Detail's LATELY in a past period, as readPastLately
+// has it, Accounts' and Trends' pages built of them as accountsBuilt and
+// trendsBuilt have it, Detail's selection following its sessions, as followed
+// has it, Sessions, Runway and Graphs built at the look, as sessionsLooked and
+// runwayLooked have it, the ledger's tail followed whatever shows, as
+// followTail has it, and the Log's page built of what it holds, and only then,
+// price the moves the routing card would make while it wants them, and keep
+// the preferences changed, as keptPrefs has it. Then, of the page as it stands
+// at that moment, the one frame a look builds, it has the readings history's
+// tail read for Runway and Graphs, as readRunway has it, the router's events
+// for Runway's LATELY, as readLately has it, and notes the tab shown waiting
+// on a read, as waited has it, the page loading as that leaves it. Of that
+// page, its Overview's sections built once for each to share, it keeps the
+// Overview's layout, and takes the view back to its top where what its scroll
+// counts changed, as rescrolled has it, but for a frame, which takes nothing
+// in to lay it out afresh by, nor changes what it counts; brightens the
+// numbers what the stream told changed, as compared has it; and only then, so
+// the screen and its frames see the layout the page will draw and the numbers
+// it brightens, shows the page, drawing frames while anything on it moves. The
+// view is drawn again after each, which is all a note's lapsing asks. Last, it
+// notes how it stands for a restart onto an upgrade decided on, as noteRestart
+// has it.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	now := m.now()
 	m.taking = taking{at: now, moment: m.doc.HoldAt(now, m.cfg.Policy)}
+	if m.touched.IsZero() || input(msg) {
+		m.touched = now
+	}
 	next, cmd := m.take(msg)
 	tuned, closed := next.(Model).letGo().relived(msg, now).closing()
 	tuned, stream := tuned.tune()
@@ -1440,18 +1450,19 @@ func (m Model) framed(msg frameMsg) Model {
 }
 
 // nextFrame is how long after now what moves on screen next changes, and
-// whether anything does: nothing while a card is open, as the page behind it
-// stands still; else frameEvery while anything moves frame by frame on the
-// screen render drew at now: what travels the cords it draws, or on the
-// page, a bar easing to its reading, or a number brightened, or the cue on
-// an event, an account's state or a window's words, fading back; else as
-// soon as the shimmer down a cord steps on, on the clock's steps of it, or,
-// on Sessions with no session's page over it, a move yet to show shows,
-// putting its session on its new account.
+// whether anything does: nothing while calm, as calm has it, or while a card
+// is open, as the page behind it stands still; else frameEvery while
+// anything moves frame by frame on the screen render drew at now: what
+// travels the cords it draws, or on the page, a bar easing to its reading,
+// or a number brightened, or the cue on an event, an account's state or a
+// window's words, fading back; else as soon as the shimmer down a cord
+// steps on, on the clock's steps of it, or, on Sessions with no session's
+// page over it, a move yet to show shows, putting its session on its new
+// account.
 func (m Model) nextFrame(now time.Time) (time.Duration, bool) {
 	var next []time.Duration
 	switch moving := m.shown.moving; {
-	case m.open != nothingOpen:
+	case m.calm(now), m.open != nothingOpen:
 		return 0, false
 	case moving.Smooth:
 		return frameEvery, true
@@ -1465,6 +1476,27 @@ func (m Model) nextFrame(now time.Time) (time.Duration, bool) {
 		return 0, false
 	}
 	return slices.Min(next), true
+}
+
+// calmAfter is how long the dashboard goes without input before it's calm.
+const calmAfter = 10 * time.Minute
+
+// calm reports whether the dashboard is calm at now: left without input for
+// calmAfter, unless Config.NeverCalm keeps it out of calm. While calm, no
+// frame is drawn for motion; the tick each second, and every read, still
+// redraw.
+func (m Model) calm(now time.Time) bool {
+	return !m.cfg.NeverCalm && now.Sub(m.touched) >= calmAfter
+}
+
+// input reports whether msg is the user's input, which ends calm: a key, a
+// paste, anything of the mouse, or a resize.
+func input(msg tea.Msg) bool {
+	switch msg.(type) {
+	case tea.KeyMsg, tea.PasteMsg, tea.MouseMsg, tea.WindowSizeMsg:
+		return true
+	}
+	return false
 }
 
 // untilStep is how long after now the clock passes its next whole step of

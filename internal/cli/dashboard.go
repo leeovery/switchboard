@@ -33,12 +33,14 @@ const (
 const (
 	dashboardName = "dashboard"
 	noNotifyFlag  = "no-notify"
+	noCalmFlag    = "no-calm"
 	probeFlag     = "probe"
 )
 
 // dashboardOptions are the dashboard command's flags, and its interval.
 type dashboardOptions struct {
 	noNotify bool
+	noCalm   bool
 	probe    bool
 	pool     string
 	interval time.Duration
@@ -47,7 +49,7 @@ type dashboardOptions struct {
 func newDashboardCommand(a *app) *cobra.Command {
 	var opts dashboardOptions
 	cmd := &cobra.Command{
-		Use:   dashboardName + " [interval] [--no-notify] [--probe] [--pool ID]",
+		Use:   dashboardName + " [interval] [--no-notify] [--no-calm] [--probe] [--pool ID]",
 		Short: "Show a pool's accounts' usage as a dashboard, full screen",
 		Long:  dashboardLong,
 		Args:  opts.parseArgs,
@@ -61,6 +63,7 @@ func newDashboardCommand(a *app) *cobra.Command {
 		shown(c, args)
 	})
 	cmd.Flags().BoolVar(&opts.noNotify, noNotifyFlag, false, "post no desktop notifications without the router")
+	cmd.Flags().BoolVar(&opts.noCalm, noCalmFlag, false, "keep motion drawn however long the dashboard is left untouched")
 	cmd.Flags().BoolVar(&opts.probe, probeFlag, false, "probe every account, even while the router runs")
 	addPoolFlag(cmd, &opts.pool, "show the")
 	return cmd
@@ -135,6 +138,11 @@ without it, the dashboard posts its own of an account with room again and a
 window passing the warning, as the config's [notifications] asks, unless
 --no-notify, each led by the pool's label where there's more than one.
 
+Left 10 minutes without a key, a paste, the mouse or a resize, it's calm:
+it draws motion only as it redraws, about once a second, showing what's
+mid-motion as each redraw finds it. Any input ends it. --no-calm keeps it
+out of calm, for a dashboard kept up on a screen.
+
 The dashboard is drawn in the theme chosen in the picker, or the pair of
 tokyo-night-day for a light terminal and nord for a dark one, which the
 terminal is asked. Themes of your own are <slug>.theme files in
@@ -208,6 +216,7 @@ func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOption
 	graphs, keepGraphs := dashboard.GraphsKept(kept)
 	wc := watch.Config{
 		ProbeOnly:     opts.probe,
+		NeverCalm:     opts.noCalm,
 		Notifier:      notifier,
 		Notifications: cfg.Notifications,
 		Now:           a.Now,

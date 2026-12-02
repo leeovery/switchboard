@@ -31,10 +31,11 @@ import (
 
 func TestDashboard(t *testing.T) {
 	tests := []struct {
-		name         string
-		args         []string
-		wantInterval time.Duration
-		wantNotify   bool
+		name          string
+		args          []string
+		wantInterval  time.Duration
+		wantNotify    bool
+		wantNeverCalm bool
 	}{
 		{name: "every 30 minutes unless told", args: []string{"dashboard"}, wantInterval: 30 * time.Minute, wantNotify: true},
 		{name: "every interval in minutes", args: []string{"dashboard", "15m"}, wantInterval: 15 * time.Minute, wantNotify: true},
@@ -46,6 +47,8 @@ func TestDashboard(t *testing.T) {
 		{name: "without notifications", args: []string{"dashboard", "--no-notify"}, wantInterval: 30 * time.Minute, wantNotify: false},
 		{name: "without notifications, every interval", args: []string{"dashboard", "--no-notify", "1h"}, wantInterval: time.Hour, wantNotify: false},
 		{name: "with the interval before the flag", args: []string{"dashboard", "1h", "--no-notify"}, wantInterval: time.Hour, wantNotify: false},
+		{name: "never calm", args: []string{"dashboard", "--no-calm"}, wantInterval: 30 * time.Minute, wantNotify: true, wantNeverCalm: true},
+		{name: "never calm, without notifications, every interval", args: []string{"dashboard", "1h", "--no-calm", "--no-notify"}, wantInterval: time.Hour, wantNotify: false, wantNeverCalm: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,6 +60,9 @@ func TestDashboard(t *testing.T) {
 			}
 			if cfg.Interval != tt.wantInterval {
 				t.Errorf("interval = %v, want %v", cfg.Interval, tt.wantInterval)
+			}
+			if cfg.NeverCalm != tt.wantNeverCalm {
+				t.Errorf("never calm = %v, want %v", cfg.NeverCalm, tt.wantNeverCalm)
 			}
 			switch {
 			case tt.wantNotify && cfg.Notifier != deps.Notifier:

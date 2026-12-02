@@ -16,13 +16,14 @@ switchboard dashboard
 
 ```bash
 switchboard dashboard [interval] [--no-notify] \
-  [--probe] [--pool <id>]
+  [--no-calm] [--probe] [--pool <id>]
 ```
 
 | Flag | Default | What it does |
 |---|---|---|
 | `interval` | `30m` | How often it probes every account itself. |
 | `--no-notify` | | Posts no notifications while it probes itself. |
+| `--no-calm` | | Keeps the dashboard out of calm. |
 | `--probe` | | Probes every account, even while the router runs. |
 | `--pool <id>` | the pool the verbs act on | Shows the pool with that id. |
 
@@ -30,6 +31,9 @@ switchboard dashboard [interval] [--no-notify] \
   `15m` or `1h`, or a number of minutes. The least is `5m`.
 - **`--no-notify`** stops the notifications the dashboard posts when it probes without the router.
   See [Notifications](../notifications.md).
+- **`--no-calm`** keeps the animation going however long you leave the dashboard. Without it, the
+  dashboard goes calm after 10 minutes without input. Use it for a dashboard you keep up on a
+  screen. See [Running it](../dashboard/running-it.md).
 - **With `--probe`** there's no routing card, and `p` does nothing.
 
 The dashboard needs a terminal, and refuses to run without one.
@@ -87,6 +91,8 @@ switchboard dashboard 15m
 switchboard dashboard --probe
 # the Acme pool
 switchboard dashboard --pool q7mt
+# kept up on a screen, never calm
+switchboard dashboard --no-calm
 ```
 
 ## Related
