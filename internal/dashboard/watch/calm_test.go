@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/leeovery/switchboard/internal/dashboard"
+	"github.com/leeovery/switchboard/internal/router"
 	"github.com/leeovery/switchboard/internal/status"
 )
 
@@ -60,7 +61,7 @@ func TestFramesStopOnceCalm(t *testing.T) {
 		neverCalm bool
 		frames    bool
 	}{
-		{name: "input under 10 minutes ago", idle: calmAfter - 30*time.Second, frames: true},
+		{name: "under 10 minutes since the start", idle: calmAfter - 30*time.Second, frames: true},
 		{name: "10 minutes without input", idle: calmAfter},
 		{name: "hours without input", idle: 2 * time.Hour},
 		{name: "hours without input, never calm", idle: 2 * time.Hour, neverCalm: true, frames: true},
@@ -141,8 +142,11 @@ func TestAnyInputEndsCalm(t *testing.T) {
 				return ""
 			},
 		},
-		// A paste does nothing outside the Log's find but end calm.
+		// A paste does nothing outside the Log's find but end calm; nor do a
+		// button let go and a drag, which the dashboard takes no action on.
 		{name: "a paste", input: func(h *harness) tea.Msg { return tea.PasteMsg{Content: "work"} }},
+		{name: "a button let go", input: func(h *harness) tea.Msg { return tea.MouseReleaseMsg{X: 10, Y: 5, Button: tea.MouseLeft} }},
+		{name: "a drag", input: func(h *harness) tea.Msg { return tea.MouseMotionMsg{X: 10, Y: 5, Button: tea.MouseLeft} }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -216,5 +220,25 @@ func TestAPoolStartedAfreshStaysCalm(t *testing.T) {
 	}
 	if !h.model.calm(h.clock.now) {
 		t.Error("the pool shown started afresh with nothing given, the dashboard is no longer calm")
+	}
+}
+
+// A request travelling a cord on Sessions, the motion drawn frame by frame,
+// draws no frame while calm, whatever the stream tells; a key, even one
+// Sessions takes no action on, ends calm and arms a frame for it in the same
+// Update.
+func TestARequestTravellingWhileCalmDrawsFramesOnlyOnceAKeyEndsCalm(t *testing.T) {
+	h := settledOnSessions(t)
+	h.leftUntil(start.Add(calmAfter))
+	h.settle()
+	h.hear(told(router.StreamSent, "r1", "work", h.sinceStart()))
+	if !h.model.shown.moving.Smooth {
+		t.Fatal("d28c's request sent, nothing travels the cords, want its pulse travelling")
+	}
+	h.noFrame("calm, d28c's request sent")
+
+	h.press("z")
+	if due := h.frameDue("a key pressed while d28c's pulse travels"); !due.Equal(h.clock.now.Add(frameEvery)) {
+		t.Errorf("a key pressed, a frame is armed for %s, want one frameEvery on, %s", due.Format(time.StampMilli), h.clock.now.Add(frameEvery).Format(time.StampMilli))
 	}
 }

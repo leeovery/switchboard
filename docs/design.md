@@ -9333,8 +9333,10 @@ finds it. Any input ends calm at once: it does what it always does, the 10 minut
 from it, and frames come again from that moment wherever anything moves. The dashboard starts
 not calm, counting from its start. The 10 minutes are fixed, not a setting; nothing on screen says
 the dashboard is calm, nothing changes the frame rate outside it, and terminal focus plays no part.
-`switchboard dashboard --no-calm` keeps a dashboard kept up on a screen out of calm, however long
-it's left.
+`switchboard dashboard --no-calm` keeps a dashboard out of calm however long it's left, for one
+kept up on a screen. A dashboard restarting onto an upgrade starts afresh, not calm, counting the
+10 minutes from its restart: that costs 10 minutes of motion once a release, and carrying the last
+input across the restart isn't worth a hidden flag.
 
 ### Themes
 

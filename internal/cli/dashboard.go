@@ -139,9 +139,9 @@ window passing the warning, as the config's [notifications] asks, unless
 --no-notify, each led by the pool's label where there's more than one.
 
 Left 10 minutes without a key, a paste, the mouse or a resize, it's calm:
-it stops drawing motion, the bars easing and requests travelling, while the
-numbers and the clock still redraw each second. Any input ends it. --no-calm
-keeps it out of calm, for a dashboard kept up on a screen.
+it draws motion only as it redraws, about once a second, showing what's
+mid-motion as each redraw finds it. Any input ends it. --no-calm keeps it
+out of calm, for a dashboard kept up on a screen.
 
 The dashboard is drawn in the theme chosen in the picker, or the pair of
 tokyo-night-day for a light terminal and nord for a dark one, which the
