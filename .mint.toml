@@ -2,22 +2,8 @@
 # defaults are set; everything else rides on the defaults. Full key reference and
 # defaults: run `mint setup`.
 
-# Tracked churn that isn't user-facing release content, kept out of the AI
-# release-notes and commit diffs so they describe the CLI: agent config and
-# contributor rules, the design doc and its ideas, the test-isolation and
-# release tooling, lockfile noise, and test scaffolding. Tests and their golden
-# fixtures are the bulk of any change's diff, enough to crowd the behaviour out
-# of the notes.
-diff_exclude = [
-    '.claude/**',
-    'CLAUDE.md',
-    'docs/**',
-    'ideas/**',
-    'scripts/**',
-    'go.sum',
-    '**/*_test.go',
-    '**/testdata/**',
-]
+# Lockfile noise, kept out of every AI diff: release notes and commit messages.
+diff_exclude = ['go.sum']
 
 [release.hooks]
 # No CI job runs the tests or builds a release: both happen on this Mac,
@@ -45,5 +31,12 @@ post_release = [
     'brew update && brew upgrade leeovery/tools/switchboard',
 ]
 
+# Tracked churn that isn't user-facing release content, kept out of the
+# release-notes diff only, so commit messages still read it: agent config and
+# contributor rules, the design doc and its ideas, the test-isolation and
+# release tooling, and test scaffolding. Tests and their golden fixtures are
+# the bulk of any change's diff, enough to crowd the behaviour out of the
+# notes. The seven entries up to **/testdata/** are that set; the rest are
+# mint's record of the exclusion check's answers at past releases.
 [release]
-diff_exclude = ["testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", "internal/skill/SKILL.md", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml"]
+diff_exclude = [".claude/**", "CLAUDE.md", "docs/**", "ideas/**", "scripts/**", "**/*_test.go", "**/testdata/**", "testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", "internal/skill/SKILL.md", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml"]
