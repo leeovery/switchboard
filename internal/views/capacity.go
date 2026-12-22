@@ -51,17 +51,17 @@ const (
 
 // Capacity is Weeks' verdicts over the whole weeks the days span, each
 // replayed alone, as Weeks replays its last seven, those it can judge, every
-// account's week's peak known in it and its week ended: Weeks, how many there
-// are; Judged, their first days' dates, oldest first; Short, how many were
-// short, a week some account hit its limit, as the accounts stand;
-// WithOneFewer, how many a replay with an account fewer finds, dropping the
-// one whose loss makes the fewest short, left out with one account; and
-// WithOneMore, how many a replay with one more does. An account hits its
-// limit where its week's peak reaches its cap, as capOf has it. Verdict is
-// the headline, as Weeks words it. Where it's one more than you need, Drop is
-// that account, DropName names it and DropLabel is its label; and
-// WithTwoFewer, with three accounts or more, is how many a replay without it
-// and the one of the rest dropped as it was finds.
+// account's week's peak known in it and its week ended, and no account gone
+// since having worked in it: Weeks, how many there are; Judged, their first
+// days' dates, oldest first; Short, how many were short, a week some account
+// hit its limit, as the accounts stand; WithOneFewer, how many a replay with
+// an account fewer finds, dropping the one whose loss makes the fewest short,
+// left out with one account; and WithOneMore, how many a replay with one more
+// does. An account hits its limit where its week's peak reaches its cap, as
+// capOf has it. Verdict is the headline, as Weeks words it. Where it's one
+// more than you need, Drop is that account, DropName names it and DropLabel
+// is its label; and WithTwoFewer, with three accounts or more, is how many a
+// replay without it and the one of the rest dropped as it was finds.
 // Accounts are each configured account's verdict, in the config's order,
 // then every account's together.
 type Capacity struct {
@@ -97,10 +97,10 @@ type AccountVerdict struct {
 	WithoutIt   *int     `json:"without_it,omitempty"`
 }
 
-// capacityOf is Capacity over the weeks of placed that isWhole reports are
-// whole, of the accounts given, r their replay over them, their week the
-// window with the given key.
-func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
+// capacityOf is Capacity of the accounts given, r their replay over the weeks
+// judged, and each one's own verdict over those of placed that counts reports
+// count for it, their week the window with the given key.
+func capacityOf(placed []placedWeek, counts func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
 	c := Capacity{Weeks: len(r.weeks), Judged: r.dates(), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
 	without := make([]int, len(accounts))
 	for x := range accounts {
@@ -110,7 +110,7 @@ func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts co
 	c.Accounts = make([]AccountVerdict, 0, len(accounts)+1)
 	several := len(accounts) > 1
 	for x, a := range accounts {
-		v := recordOf(placed, isWhole, x, a, key).verdict(c.Verdict == OneMoreThanYouNeed && without[x] <= c.Short)
+		v := recordOf(placed, counts, x, a, key).verdict(c.Verdict == OneMoreThanYouNeed && without[x] <= c.Short)
 		v.Account, v.AccountName = a.ID, status.ConfiguredName(a)
 		if several {
 			v.WithoutIt = &without[x]
@@ -172,8 +172,9 @@ type replay struct {
 	usual int64
 }
 
-// replayed is a week Weeks replays: its first day's date; each account's week's peak in it, in the
-// config's order, and each one's cap at that peak, as capOf has it.
+// replayed is a week Weeks replays: its first day's date; each account's
+// week's peak in it, in the config's order; and each one's cap at that peak,
+// as capOf has it.
 type replayed struct {
 	week        string
 	peaks, caps []millionths
@@ -197,9 +198,10 @@ func replayOf(placed []placedWeek, isWhole func(week string) bool, accounts conf
 // one's peak of the window with the given key in the week, and its cap at
 // that peak, as capOf has it, reporting false where any's peak isn't known,
 // or its week hasn't ended: a week the replay can't judge, rather than one in
-// which that account had no room.
+// which that account had no room; and where an account gone worked in it, as
+// those given didn't do that week's work alone.
 func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool) {
-	if len(accounts) == 0 {
+	if len(accounts) == 0 || p.gone {
 		return replayed{}, false
 	}
 	week := replayed{week: p.week, peaks: make([]millionths, len(accounts)), caps: make([]millionths, len(accounts))}
@@ -211,6 +213,13 @@ func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool
 		week.peaks[i], week.caps[i] = peak.use, capOf(a, peak.reserve)
 	}
 	return week, true
+}
+
+// latest is the replay of the last n of its weeks, or of every one where
+// there are fewer.
+func (r replay) latest(n int) replay {
+	r.weeks = r.weeks[max(0, len(r.weeks)-n):]
+	return r
 }
 
 // dates are the first days' dates of the weeks replayed, as they're ordered.
@@ -415,12 +424,12 @@ type record struct {
 }
 
 // recordOf is the record of the account a, with index x, over the weeks of
-// placed that isWhole reports are whole and in which its week of the window
-// with the given key is known and ended.
-func recordOf(placed []placedWeek, isWhole func(week string) bool, x int, a config.Account, key string) record {
+// placed that counts reports count, and in which its week of the window with
+// the given key is known and ended.
+func recordOf(placed []placedWeek, counts func(week string) bool, x int, a config.Account, key string) record {
 	var rec record
 	for _, w := range placed {
-		if isWhole(w.week) {
+		if counts(w.week) {
 			rec = rec.plus(w.recordOf(x, a, key))
 		}
 	}

@@ -18,7 +18,7 @@ Weeks: two is one more than you need
   personal: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
   all accounts: room to spare together  ·  55% left at a reset, on average
   work is the one to drop
-  an estimate, from replaying the 3 whole weeks from 14 Sep with one account fewer or more
+  an estimate, from replaying 3 whole weeks since 14 Sep with one account fewer or more
 …
 ```
 
@@ -103,16 +103,26 @@ Then comes the verdict: whether you have as many accounts as your use needs.
 
 | You run | The verdict covers |
 |---|---|
-| `history` | The last seven whole weeks before this one, though the days go back only 30. |
+| `history` | The last seven whole weeks, though the days go back only 30. |
 | `history --since <when>` | The whole weeks in the days you asked for. |
 
 Thirty days hold only three or four whole weeks, and one unusual week could swing a verdict on so
-few. If one of the seven isn't whole, or wasn't recorded, `history` judges the rest. It never
-reaches further back to make up seven.
+few. Without `--since`, `history` looks at the eight weeks before this one, and judges the latest
+seven it can. The eighth is there because last week often isn't whole yet. If fewer than seven of
+the eight can be judged, it judges those.
 
-The verdict says how many weeks it's over, such as `short on 1 of 7 weeks`. Its last line names
-the first of them, such as `the 7 whole weeks from 17 Aug`. So the weeks listed above it can be
-fewer than the weeks it judges.
+The verdict says how many weeks it's over, such as `short on 1 of 7 weeks`. Its last line says
+when they begin, such as `7 whole weeks since 17 Aug`. So the weeks listed above it can be fewer
+than the weeks it judges.
+
+### After an account leaves
+
+A week isn't judged if an account that has since left worked in it. The accounts you have now
+didn't do that week's work alone. An account leaves if you remove it, or move it to another pool.
+
+So the verdict starts from few weeks after an account goes. The week it left in isn't judged
+either, so the first verdict comes once the next week is whole. If the account sent no requests in a
+week, that week still counts. Requests that no account answered don't matter.
 
 ### Weeks, and when a week is short
 
@@ -125,7 +135,7 @@ the next.
 | Placing | A week goes under the calendar week it began in, up to half-way in, or else the next. |
 | The running week | Always this week. Its peak is its highest so far, read from before the days asked for if its week began earlier. |
 | A short week | A week in which some account hit its cap: 100% less the highest `reserve` it had at its peak. Weeks from before reserves were recorded use the account's reserve now. |
-| A whole week | One in which every account's week is known and has ended. Only whole weeks are judged. |
+| A whole week | One in which every account's week is known and has ended. Only whole weeks are judged. An account that resets on a Thursday has last week's own week still running on a Wednesday, so last week isn't whole yet. |
 
 `week_starts` in the config sets the day calendar weeks begin on.
 
@@ -156,7 +166,8 @@ With three accounts or more, `one more than you need` also says `with two fewer:
 weeks would be short without the account it names and the next it would drop. If no whole week can be judged yet, `history` says
 `Weeks: not enough weeks yet`.
 
-Each account also gets a verdict over its own whole weeks, the first row that holds:
+Each account also gets a verdict, the first row that holds. Without `--since`, it's over the weeks
+judged above. With `--since`, it's over every whole week of its own in the days asked for:
 
 | Account verdict | When |
 |---|---|

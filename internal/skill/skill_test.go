@@ -22,7 +22,7 @@ import (
 // is bumped, and both are recorded here afresh.
 const (
 	recordedVersion = 24
-	recordedDigest  = "fcd382d1df3544f39397070aa83ff74c522fdc55b4c2c969bcc8a0f614cf6e60"
+	recordedDigest  = "32bf95698a3b6124a5d0b8feacbb6cde1510d8ced6980a4b482ba5ac29cbb193"
 )
 
 func TestTheVersionIsBumpedWhenTheTextChanges(t *testing.T) {

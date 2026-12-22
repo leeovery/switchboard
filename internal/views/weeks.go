@@ -3,6 +3,7 @@ package views
 import (
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/leeovery/switchboard/internal/config"
@@ -264,11 +265,13 @@ type peak struct {
 
 // placedWeek is a calendar week, by its first day, with what the configured
 // accounts' own weeks placed under it give, each account's in the config's
-// order: peaks, by window, and limits, by window.
+// order: peaks, by window, and limits, by window; and whether an account gone
+// worked in it, as Day's workedByAnother has it.
 type placedWeek struct {
 	week   string
 	peaks  []map[string]peak
 	limits []map[string]int
+	gone   bool
 }
 
 // place takes o, an own week of the account with the given index, of the
@@ -307,7 +310,8 @@ func (w weekly) placedWeeks(before, days []Day, accounts config.Accounts) []plac
 	weeks := make([]placedWeek, len(spans))
 	at := make(calendar, len(spans))
 	for i, s := range spans {
-		weeks[i] = placedWeek{week: s.key, peaks: make([]map[string]peak, len(accounts)), limits: make([]map[string]int, len(accounts))}
+		weeks[i] = placedWeek{week: s.key, peaks: make([]map[string]peak, len(accounts)), limits: make([]map[string]int, len(accounts)),
+			gone: slices.ContainsFunc(s.days, func(d Day) bool { return d.workedByAnother(accounts) })}
 		at[s.key] = &weeks[i]
 	}
 	var begun time.Time
@@ -321,6 +325,18 @@ func (w weekly) placedWeeks(before, days []Day, accounts config.Accounts) []plac
 		w.placeLimits(at, i, weeksOf, own, days)
 	}
 	return weeks
+}
+
+// workedByAnother reports whether an account that isn't among those given,
+// as one removed since, or in another pool now, worked that day: a request of
+// its counted, as used has it, ids compared ignoring case. The requests no
+// account answered are none's.
+func (d Day) workedByAnother(accounts config.Accounts) bool {
+	return slices.ContainsFunc(d.Accounts, func(a ledger.PricedAccount) bool {
+		return a.Account != "" &&
+			slices.ContainsFunc(a.Models, func(m ledger.PricedModel) bool { return used(m.ModelDay) }) &&
+			!slices.ContainsFunc(accounts, func(c config.Account) bool { return strings.EqualFold(c.ID, a.Account) })
+	})
 }
 
 // placePeaks places the own weeks given of the account with the given index,

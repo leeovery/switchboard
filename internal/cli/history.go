@@ -59,19 +59,19 @@ sessions and worth, what they'd have cost through the API, at the prices
 switchboard carries, or the config's [prices] where it gives them; then of
 each account, its sessions, those moved onto it and off it, the limits it
 reached, the times its weeks reset, and its windows' highest use: of an
-account that served no request that day, only where it reached a limit or
-one of its weeks reset. Requests are messages,
-whether they went upstream or the router answered them itself: Claude Code's
-quota checks and its counts of tokens are never among them. Today's is
-summarised from its lines, as far as it has gone. Then, where any of those
-days has requests, over them, each account's totals, its plan and its worth
-against it, as the dashboard's Accounts sets them side by side; each week's
-peaks, each account's own week, from one reset of its week to the next,
-placed under the calendar week it began nearest; and its verdicts on how
-many accounts the use needs, from replaying each whole week with an account
-fewer or more: the last seven whole weeks, though the days go back only 30,
-or with --since, those the days asked for hold. It reads the ledger's files,
-so it needs no router.
+account that served no request that day, only where it reached a limit or one
+of its weeks reset. Requests are messages, whether they went upstream or the
+router answered them itself: Claude Code's quota checks and its counts of
+tokens are never among them. Today's is summarised from its lines, as far as
+it has gone. Then, where any of those days has requests, over them, each
+account's totals, its plan and its worth against it, as the dashboard's
+Accounts sets them side by side; each week's peaks, each account's own week,
+from one reset of its week to the next, placed under the calendar week it
+began nearest; and its verdicts on how many accounts the use needs, from
+replaying each whole week with an account fewer or more: the last seven whole
+weeks, though the days go back only 30, or with --since, those the days asked
+for hold; never a week an account gone since, removed or moved to another
+pool, worked in. It reads the ledger's files, so it needs no router.
 
 --since starts at a day, as 2026-10-01, a time today, as 14:00, or how long
 ago, as 3h or 2d, the day it falls on.
@@ -89,16 +89,16 @@ it worked. ` + readingAPool + `
 
 ` + readingAKeptPool + `
 
-On a terminal, history prints its days as text. Anywhere else, as in a pipe
-or an agent's shell, it prints as JSON the summaries of the days asked for, as
+On a terminal, history prints its days as text. Anywhere else, as in a pipe or
+an agent's shell, it prints as JSON the summaries of the days asked for, as
 the ledger holds them, from the first it holds, or a pool's first day of work,
 so the last is today's, each model's worth in US dollars added, and what it
 leaves unpriced, with each day's worth by family; then, over those days, the
 year's grid of requests a day, each month's, each week's peaks and its tokens,
-each account's totals, its plan and its worth against it, and the capacity
-its verdicts are given from, over the weeks they judge, for an agent or a script to read; or, with
---windows, each account's windows' readings. --json prints the JSON, and --pretty the text, wherever
-stdout is.`,
+each account's totals, its plan and its worth against it, and the capacity its
+verdicts are given from, over the weeks they judge, for an agent or a script
+to read; or, with --windows, each account's windows' readings. --json prints
+the JSON, and --pretty the text, wherever stdout is.`,
 		Args: a.ledgerArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()

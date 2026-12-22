@@ -415,51 +415,66 @@ func (l *readLedger) Days(from time.Time) []ledger.Summary {
 	return l.held[i:]
 }
 
-// Asked to judge seven weeks, the capacity is over the last seven calendar
-// weeks before this one, those that are whole, whatever days are asked for;
+// augustOn are the first days of the seven weeks from 17 August to the one
+// before this, and trio the last three of them.
+var (
+	augustOn = []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"}
+	trio     = augustOn[4:]
+)
+
+// Asked to judge seven weeks, the capacity is over the latest seven that can
+// be judged, of the eight before this one, whatever days are asked for;
 // asked for none, over the whole weeks of those days, as every other block
-// always is. No more is read than the weeks judged need, with the week
-// before them that tells the resets.
+// always is. No more is read than those weeks, with the week before them
+// that tells the resets. Each account's verdict is over the same seven.
 func TestCapacityJudgesTheWeeksAskedFor(t *testing.T) {
 	// Work hit its limit in each of its first six weeks, from 10 August.
-	long := map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 0.6, 0.5}, "side": {0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.3, 0.1}}
-	short := map[string][]float64{"work": {1, 0.6, 0.5}, "side": {0.2, 0.3, 0.1}}
+	long := peaking(map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 0.6, 0.5}, "side": {0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.3, 0.1}})
+	short := peaking(map[string][]float64{"work": {1, 0.6, 0.5}, "side": {0.2, 0.3, 0.1}})
+	sideLater := peaking(map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 0.6, 0.5}, "side": {0.2, 0.3, 0.1}})
 	tests := []struct {
-		name  string
-		peaks map[string][]float64
-		from  string
-		weeks int
+		name   string
+		held   []ledger.Summary
+		from   string
+		weeks  int
+		starts time.Weekday
 		// wantRead is the first day asked of the ledger.
 		wantRead    string
 		wantJudged  []string
 		wantShort   int
 		wantVerdict string
 	}{
-		{name: "the days' own", peaks: long, from: "2026-09-08", wantRead: "2026-09-01", wantJudged: []string{"2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "the days' own", held: long, from: "2026-09-08", starts: time.Monday, wantRead: "2026-09-01", wantJudged: trio, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "seven, more than the days hold", held: long, from: "2026-09-08", weeks: views.VerdictWeeks, starts: time.Monday, wantRead: "2026-08-03", wantJudged: augustOn, wantShort: 5, wantVerdict: views.OneTooFew},
+		{name: "seven, fewer than the days hold", held: long, from: "2026-08-10", weeks: views.VerdictWeeks, starts: time.Monday, wantRead: "2026-08-03", wantJudged: augustOn, wantShort: 5, wantVerdict: views.OneTooFew},
+		{name: "seven, of three recorded", held: short, from: "2026-09-08", weeks: views.VerdictWeeks, starts: time.Monday, wantRead: "2026-08-03", wantJudged: trio, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "seven, side added three weeks ago", held: sideLater, from: "2026-09-08", weeks: views.VerdictWeeks, starts: time.Monday, wantRead: "2026-08-03", wantJudged: trio, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed},
 		{
-			name: "seven, more than the days hold", peaks: long, from: "2026-09-08", weeks: views.VerdictWeeks, wantRead: "2026-08-10",
-			wantJudged: []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 5, wantVerdict: views.OneTooFew,
+			// Last week's own weeks, begun on Thursday the 1st, still run.
+			name: "seven, the accounts' weeks resetting on Thursdays", held: thursdays(), from: "2026-09-08", weeks: views.VerdictWeeks, starts: time.Monday, wantRead: "2026-08-03",
+			wantJudged: []string{"2026-08-10", "2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21"}, wantShort: 0, wantVerdict: views.AboutRight,
 		},
 		{
-			name: "seven, fewer than the days hold", peaks: long, from: "2026-08-10", weeks: views.VerdictWeeks, wantRead: "2026-08-03",
-			wantJudged: []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 5, wantVerdict: views.OneTooFew,
-		},
-		{
-			name: "seven, of three recorded", peaks: short, from: "2026-09-08", weeks: views.VerdictWeeks, wantRead: "2026-08-10",
-			wantJudged: []string{"2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed,
+			name: "seven, weeks starting on Sundays", held: long, from: "2026-09-08", weeks: views.VerdictWeeks, starts: time.Sunday, wantRead: "2026-08-02",
+			wantJudged: []string{"2026-08-16", "2026-08-23", "2026-08-30", "2026-09-06", "2026-09-13", "2026-09-20", "2026-09-27"}, wantShort: 5, wantVerdict: views.OneTooFew,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			read := &readLedger{held: peaking(tt.peaks)}
+			read := &readLedger{held: tt.held}
 			in := input(nil)
-			in.Ledger, in.From, in.Accounts, in.VerdictWeeks = read, on(tt.from), workAndSide, tt.weeks
+			in.Ledger, in.From, in.Accounts, in.VerdictWeeks, in.WeekStarts = read, on(tt.from), workAndSide, tt.weeks, tt.starts
 
 			h := views.NewHistory(in)
 
 			c := h.Capacity
 			if !slices.Equal(c.Judged, tt.wantJudged) || c.Weeks != len(tt.wantJudged) || c.Short != tt.wantShort || c.Verdict != tt.wantVerdict {
 				t.Errorf("the capacity is %+v, want the weeks %q judged, %d short, %s", c, tt.wantJudged, tt.wantShort, tt.wantVerdict)
+			}
+			for _, v := range c.Accounts {
+				if v.Weeks != len(tt.wantJudged) {
+					t.Errorf("%q's verdict is over %d weeks, want the %d judged", v.Account, v.Weeks, len(tt.wantJudged))
+				}
 			}
 			if read.from != tt.wantRead {
 				t.Errorf("the ledger was read from %s, want %s", read.from, tt.wantRead)
@@ -469,6 +484,94 @@ func TestCapacityJudgesTheWeeksAskedFor(t *testing.T) {
 			h.Capacity = asAsked.Capacity
 			if got, want := jsonOf(t, h), jsonOf(t, asAsked); got != want {
 				t.Errorf("the blocks but the capacity are\n%s\nwant those of the days asked for\n%s", got, want)
+			}
+		})
+	}
+}
+
+// thursdays are days on which work's and side's weeks each reset at 10:00 on
+// a Thursday, from 6 August to 1 October, each at a peak of 60%.
+func thursdays() []ledger.Summary {
+	var resets []ledger.Summary
+	for at := on("2026-08-06"); !at.After(on("2026-10-01")); at = at.AddDate(0, 0, 7) {
+		date := at.Format(time.DateOnly)
+		w := windowsDay{resets: []ledger.Reset{reset("7d", date, "10:00", 0.6)}}
+		resets = append(resets, day(date, w.of("side"), w.of("work")))
+	}
+	return daysFrom("2026-08-03", resets...)
+}
+
+// alsoOn are days with the account's day given on each of the dates too.
+func alsoOn(days []ledger.Summary, a ledger.AccountDay, dates ...string) []ledger.Summary {
+	also := slices.Clone(days)
+	for i, d := range also {
+		if slices.Contains(dates, d.Day) {
+			also[i].Accounts = append(slices.Clone(d.Accounts), a)
+		}
+	}
+	return also
+}
+
+// inPool is the account's day, its work all in the pool with the given id.
+func inPool(a ledger.AccountDay, pool string) ledger.AccountDay {
+	a.Pool = pool
+	return a
+}
+
+// A week in which an account that isn't among those configured worked isn't
+// judged, as those left didn't do its work alone, over the days asked for
+// and the latest seven weeks alike. A pool's read has the pool's work alone,
+// so an account that worked in another never counts as gone, but one that
+// worked in it and is in another now does.
+func TestCapacityJudgesNoWeekAnAccountGoneWorkedIn(t *testing.T) {
+	// Work and side coped at 45% while a third worked too, and have each hit
+	// their limit since.
+	held := peaking(map[string][]float64{"work": {0.45, 0.45, 0.45, 0.45, 0.45, 1, 1, 1}, "side": {0.45, 0.45, 0.45, 0.45, 0.45, 1, 1, 1}})
+	until := []string{"2026-08-12", "2026-08-19", "2026-08-26", "2026-09-02", "2026-09-09"}
+	worked := account("team", sent("claude-opus-5-5", 1, inputUsage))
+	checked := account("team", ledger.ModelDay{Model: "claude-haiku-4-5", Checks: 3, Counts: 2})
+	pools := map[string]string{"work": "b2n8", "side": "b2n8", "team": "q7mt"}
+	dflt := views.PoolRead{ID: "b2n8", First: "b2n8", PoolOf: func(id string) (string, bool) { pool, ok := pools[id]; return pool, ok }}
+	tests := []struct {
+		name        string
+		days        []ledger.Summary
+		pool        views.PoolRead
+		wantJudged  []string
+		wantVerdict string
+	}{
+		{name: "one removed", days: alsoOn(held, worked, until...), wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one removed, a gap in the middle", days: alsoOn(held, worked, "2026-08-12", "2026-09-02", "2026-09-13"),
+			wantJudged: []string{"2026-08-17", "2026-08-24", "2026-09-14", "2026-09-21", "2026-09-28"}, wantVerdict: views.OneTooFew},
+		{name: "one removed that sent checks and counts alone", days: alsoOn(held, checked, until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "requests no account answered", days: alsoOn(held, account("", sent("claude-opus-5-5", 1, "")), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "one in another pool now, that worked in this one", days: alsoOn(held, inPool(worked, "b2n8"), until...), pool: dflt, wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one that worked in this pool before pools", days: alsoOn(held, worked, until...), pool: dflt, wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one that worked in another pool alone", days: alsoOn(held, inPool(worked, "q7mt"), until...), pool: dflt, wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := input(nil)
+			in.Ledger, in.Accounts = tt.pool.Days(ledgerOf(tt.days)), workAndSide
+			for _, asked := range []struct {
+				name  string
+				from  string
+				weeks int
+			}{
+				{name: "the days from 17 August", from: "2026-08-17"},
+				{name: "the latest seven", from: "2026-09-08", weeks: views.VerdictWeeks},
+			} {
+				in.From, in.VerdictWeeks = on(asked.from), asked.weeks
+				if c := views.NewHistory(in).Capacity; !slices.Equal(c.Judged, tt.wantJudged) || c.Verdict != tt.wantVerdict {
+					t.Errorf("over %s, the capacity is %+v, want the weeks %q judged, %s", asked.name, c, tt.wantJudged, tt.wantVerdict)
+				}
+			}
+			// This week and the seven before it.
+			page := views.NewPast(in, in.Ledger.Days(on("2026-08-10"))).WeeksOver(8)
+			if want := len(tt.wantJudged); page.All.Weeks != want {
+				t.Errorf("Accounts' verdict on every account is over %d weeks, want the %d judged", page.All.Weeks, want)
+			}
+			if got := page.Accounts[0].Weeks; got != len(augustOn) {
+				t.Errorf("Accounts' verdict on work is over %d weeks, want its own %d, whoever else worked in them", got, len(augustOn))
 			}
 		})
 	}

@@ -125,6 +125,9 @@ The peak of each week sits under its column, and the facts sit on the right. If 
 or too narrow for a week of bands, the weeks become a table instead. The table has a row an
 account, with the facts in two columns.
 
+The facts on `all accounts` leave out a week if an account that has since left worked in it. The
+accounts you have now didn't do that week's work alone.
+
 If a token expires within 30 days, or has expired, a line under the state says so. It names the
 command that makes a new one: `token expires 17 Nov 2026 · 21 days left — switchboard setup makes a
 new one`.

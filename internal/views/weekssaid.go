@@ -25,15 +25,15 @@ const (
 
 // Estimate says the verdicts are an estimate, and of which weeks, as those
 // judged may begin before those history lists: "an estimate, from replaying
-// the 7 whole weeks from 17 Aug with one account fewer or more".
+// 7 whole weeks since 17 Aug with one account fewer or more".
 func (c Capacity) Estimate() string {
 	weeks := prose.Counted(c.Weeks, "whole week")
 	if len(c.Judged) > 0 {
 		if first, ok := dayfile.Civil(c.Judged[0]); ok {
-			weeks += " from " + prose.DayMonth(first)
+			weeks += " since " + prose.DayMonth(first)
 		}
 	}
-	return "an estimate, from replaying the " + weeks + " with one account fewer or more"
+	return "an estimate, from replaying " + weeks + " with one account fewer or more"
 }
 
 // CountedWords count n of the thing a noun names, as prose.Counted counts

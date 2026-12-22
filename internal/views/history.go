@@ -40,9 +40,9 @@ type HistoryInput struct {
 	// From is when the days asked for start, and Now the time now: they're
 	// the local days from From's to today's, those the ledger holds.
 	From, Now time.Time
-	// VerdictWeeks is how many calendar weeks before this one a History's
-	// Capacity judges, those of them that are whole, whatever days are asked
-	// for: zero judges the whole weeks of the days asked for.
+	// VerdictWeeks is how many weeks a History's Capacity judges, the latest
+	// of those it can, whatever days are asked for: zero judges the whole
+	// weeks of the days asked for.
 	VerdictWeeks int
 	// Began is the start of the ledger's first day, as LedgerStart tells it,
 	// a pool's first day of work of a pool's days, as PoolRead's Start tells
@@ -120,21 +120,30 @@ func NewHistory(in HistoryInput) History {
 }
 
 // judgedFrom is the first day the verdicts judge from, as in's VerdictWeeks
-// has it, of the days asked for, from from to to.
+// has it, of the days asked for, from from to to: a calendar week further
+// back than it counts, as last week can't be judged while an account's own
+// week begun in it still runs.
 func (in HistoryInput) judgedFrom(from, to time.Time) time.Time {
 	if in.VerdictWeeks == 0 {
 		return from
 	}
-	return weeksTo(to.AddDate(0, 0, -7), in.WeekStarts, in.VerdictWeeks)
+	return weeksTo(to.AddDate(0, 0, -7), in.WeekStarts, in.VerdictWeeks+1)
 }
 
 // capacityFrom is the Capacity over the whole weeks of the days read from
-// first on.
+// first on; or, where in's VerdictWeeks says how many, over the latest of
+// those that can be judged, each account's own verdict over the same ones.
 func (in HistoryInput) capacityFrom(first time.Time, read []Day, p plans) Capacity {
 	before, days := lookingBack(read, first)
 	placed := weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, days, in.Accounts)
 	isWhole := wholeWeek(days, weekOf(dayfile.CivilOf(in.Now), in.WeekStarts))
-	return capacityOf(placed, isWhole, in.Accounts, replayOf(placed, isWhole, in.Accounts, p, in.WeekWindow), in.WeekWindow)
+	r := replayOf(placed, isWhole, in.Accounts, p, in.WeekWindow)
+	if in.VerdictWeeks == 0 {
+		return capacityOf(placed, isWhole, in.Accounts, r, in.WeekWindow)
+	}
+	r = r.latest(in.VerdictWeeks)
+	judged := r.dates()
+	return capacityOf(placed, func(week string) bool { return slices.Contains(judged, week) }, in.Accounts, r, in.WeekWindow)
 }
 
 // names name the accounts the days may name: those configured, removed, and
