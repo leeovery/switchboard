@@ -167,7 +167,7 @@ func (v view) reserved(id string) bool {
 // the given id, reporting false where none does.
 func (v view) limit(id string) (limit, bool) {
 	l := v.limited[id]
-	return l, l.holds(v.now, v.applies)
+	return l, l.Bars(v.now, v.applies)
 }
 
 // holding returns what holds the request back on the account with the given
@@ -179,7 +179,7 @@ func (v view) limit(id string) (limit, bool) {
 func (v view) holding(id string) (Hold, int) {
 	switch limit, limited := v.limit(id); {
 	case limited:
-		return HeldByLimit, limit.id
+		return HeldByLimit, limit.ID
 	case slices.Contains(v.refused, id):
 		return HeldByRefusal, 0
 	case v.reserved(id):
@@ -196,7 +196,7 @@ func (v view) holding(id string) (Hold, int) {
 func (v view) tried(id, why string) (Hold, int) {
 	switch limit, limited := v.limit(id); {
 	case why == status.WhyLimit && limited:
-		return HeldByLimit, limit.id
+		return HeldByLimit, limit.ID
 	case why == status.WhyRefused && slices.Contains(v.refused, id):
 		return HeldByRefusal, 0
 	}
@@ -273,7 +273,8 @@ func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool
 		return v.now.Truncate(time.Second).Add(time.Second), "", true
 	}
 	if reached, limited := v.limit(c.ID); limited {
-		until, last, known = reached.until, reached.last(v.applies), !reached.guessed
+		until, last = reached.Lifts(v.applies)
+		known = !reached.guessed
 	}
 	for _, w := range c.Windows {
 		switch {

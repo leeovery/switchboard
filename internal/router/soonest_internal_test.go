@@ -87,7 +87,13 @@ func atLimit(windows ...quota.Window) answer {
 // they're given.
 func outRouter(t *testing.T, tokens tokenstest.Files, pools config.Pools, reserves map[string]float64) *Router {
 	t.Helper()
-	cfg := testConfig(at(start), &stubProber{}, tokens.Read)
+	return outRouterAt(t, at(start), tokens, pools, reserves)
+}
+
+// outRouterAt is outRouter on now's time.
+func outRouterAt(t *testing.T, now func() time.Time, tokens tokenstest.Files, pools config.Pools, reserves map[string]float64) *Router {
+	t.Helper()
+	cfg := testConfig(now, &stubProber{}, tokens.Read)
 	cfg.Accounts = slices.Clone(config.Accounts(testConfigured))
 	if pools != nil {
 		cfg.Accounts, cfg.Pools = pooledAccounts(), pools
@@ -545,9 +551,7 @@ func TestARequestWithNoRoomStillFindsALimitLiftedByHand(t *testing.T) {
 }
 
 func TestALimitLiftedSinceTheRequestMetItHasTheClientToldToComeBackAtOnce(t *testing.T) {
-	r := outRouter(t, testTokens, nil, nil)
-	r.state.now = at(start.Add(300 * time.Millisecond))
-	r.proxy.chooser.(*scheduler).now = r.state.now
+	r := outRouterAt(t, at(start.Add(300*time.Millisecond)), testTokens, nil, nil)
 	readWindows(r, map[string][]quota.Window{"work": {used("7d", 0.5, day)}, "side": {used("7d", 0.5, 3*day)}})
 	// Work, tried first, is reset by hand, as a probe of it reads, before
 	// side, tried last, answers.
@@ -562,6 +566,21 @@ func TestALimitLiftedSinceTheRequestMetItHasTheClientToldToComeBackAtOnce(t *tes
 	w := route(t.Context(), r, "one")
 
 	checkTold(t, w, limitTold{claim: "other", reset: start.Add(time.Second)})
+}
+
+func TestAnAnswerNamingAWindowResetByHandSinceTellsOfTheOthersItNames(t *testing.T) {
+	r := outRouter(t, testTokens, nil, nil)
+	readWindows(r, map[string][]quota.Window{"work": {used("5h", 0.5, time.Hour), used("7d", 0.5, 3*day)}, "side": {spent("7d", 6*day)}})
+	// Work's week is reset by hand, as a probe reads it, before the request
+	// sent there is answered: its session alone holds it.
+	answering(r, map[string]answer{"work": func(req *http.Request) *http.Response {
+		readWindows(r, map[string][]quota.Window{"work": {used("7d", 0.01, 3*day)}})
+		return atLimit(spent("5h", time.Hour), spent("7d", 3*day))(req)
+	}})
+
+	w := route(t.Context(), r, "one")
+
+	checkTold(t, w, limitTold{claim: "five_hour", reset: start.Add(time.Hour)})
 }
 
 func TestWhatTheRouterRecordsIsTheUpstreamsAnswerNotTheOneTold(t *testing.T) {

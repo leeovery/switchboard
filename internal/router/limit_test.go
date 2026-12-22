@@ -143,11 +143,11 @@ func TestALimitReachedAfterOneLiftedEarlyHolds(t *testing.T) {
 	r.clock.advance(time.Minute)
 	spentAgain := fresh
 	spentAgain.Utilization, spentAgain.Status = 1, quota.StatusRejected
-	r.api.script(workToken, rejectedUntil(now.Add(3*time.Hour), spentAgain, weekOf(0.5, 24*time.Hour)))
+	r.api.script(workToken, rejectedUntil(spentAgain.ResetsAt, spentAgain, weekOf(0.5, 24*time.Hour)))
 	if got := r.ask(t, "two", opus, ""); got != "side" {
 		t.Fatalf("the request went to %s last, want side, work having rejected it again", got)
 	}
-	held := status.Limit{ID: 2, Windows: []string{"5h"}, Until: now.Add(3 * time.Hour)}
+	held := status.Limit{ID: 2, Windows: []string{"5h"}, Until: spentAgain.ResetsAt}
 	checkLimit(t, r.rt, "work", held)
 	events := r.rt.Status().Events
 	i := slices.IndexFunc(events, func(e status.Event) bool { return e.Kind == status.EventLimit && e.Limit == held.ID })

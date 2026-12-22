@@ -67,8 +67,8 @@ func (Provider) Classify(status int, h http.Header) quota.Outcome {
 	case status != http.StatusTooManyRequests || !carriesUsage(h):
 		return quota.Outcome{Verdict: quota.Served}
 	}
-	if rejected, until, reached := limitReached(h); reached {
-		return quota.Outcome{Verdict: quota.LimitReached, Rejected: rejected, LimitedUntil: until}
+	if limit, reached := limitReached(h); reached {
+		return limit
 	}
 	return quota.Outcome{Verdict: quota.Throttled, RetryAfter: retryAfter(h)}
 }
@@ -136,26 +136,35 @@ func carriesUsage(h http.Header) bool {
 // quota: the overall status is rejected, or a window's is, whatever else the
 // headers say of the window. Overage's status isn't a window's, and doesn't
 // count: it reads rejected on every account without extra usage, throttled or
-// not. It returns the keys of the windows rejected, in quota.Sort's order, and
-// until when, as far as the headers say: the overall reset, the rejecting
-// claim's; else the latest of the rejected windows' resets, as the account has
-// room only once each has reset; else zero.
-func limitReached(h http.Header) (rejected []string, until time.Time, reached bool) {
+// not. It returns the limit with the keys of the windows rejected, in
+// quota.Sort's order, each one's reset, and until when, as far as the headers
+// say: the overall reset, the rejecting claim's; else the latest of the
+// rejected windows' resets, as the account has room only once each has reset;
+// else zero.
+func limitReached(h http.Header) (quota.Outcome, bool) {
+	limit := quota.Outcome{Verdict: quota.LimitReached}
 	for key, f := range windowFields(h) {
 		if quota.Status(f.status) != quota.StatusRejected {
 			continue
 		}
-		rejected = append(rejected, key)
-		if reset := parseReset(f.reset); reset.After(until) {
-			until = reset
+		limit.Rejected = append(limit.Rejected, key)
+		reset := parseReset(f.reset)
+		if reset.IsZero() {
+			continue
+		}
+		if limit.Resets == nil {
+			limit.Resets = make(map[string]time.Time)
+		}
+		limit.Resets[key] = reset
+		if reset.After(limit.LimitedUntil) {
+			limit.LimitedUntil = reset
 		}
 	}
 	if overall := parseReset(h.Get(overallReset)); !overall.IsZero() {
-		until = overall
+		limit.LimitedUntil = overall
 	}
-	slices.SortFunc(rejected, quota.CompareKeys)
-	reached = len(rejected) > 0 || quota.Status(h.Get(overallStatus)) == quota.StatusRejected
-	return rejected, until, reached
+	slices.SortFunc(limit.Rejected, quota.CompareKeys)
+	return limit, len(limit.Rejected) > 0 || quota.Status(h.Get(overallStatus)) == quota.StatusRejected
 }
 
 // retryAfter reads the delay a Retry-After header gives in seconds, or zero

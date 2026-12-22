@@ -195,68 +195,76 @@ func (rs refusals) without(by string) refusals {
 	return slices.DeleteFunc(slices.Clone(rs), func(r refusal) bool { return r.by == by })
 }
 
-// limit is a limit an account reached: the windows the upstream named as
-// reached, if any, when the account is to have room again, the moment it was
-// set, and its identity, which it keeps while it holds, reached again. It
-// holds back the requests those windows count, or every request when they're
-// none, whatever the account's windows read: a rejection they don't show, or
-// that a reading from before it outweighs, holds as well as one they do.
-// guessed is set where the upstream didn't say until when.
+// limit is a limit an account reached, as the status document gives it, and
+// the moment it was set. It holds back the requests its windows count, or
+// every request when it names none, whatever the account's windows read: a
+// rejection they don't show, or that a reading from before it outweighs, holds
+// as well as one they do. guessed is set where the upstream didn't say until
+// when.
 type limit struct {
-	windows []string
-	until   time.Time
+	status.Limit
 	guessed bool
 	set     moment
-	id      int
 }
 
-// holds reports whether the limit holds back, at now, a request applies says
-// which windows count: it's in force, and it was reached in a window that
-// counts the request, or in none named.
-func (l limit) holds(now time.Time, applies func(key string) bool) bool {
-	return l.inForce(now) && (len(l.windows) == 0 || slices.ContainsFunc(l.windows, applies))
-}
-
-// last is the key of the last of the windows the limit was reached in that
-// count a request, as applies judges: they're in quota.Sort's order, so it's
-// the longest. It's "" where none does, or none was named.
-func (l limit) last(applies func(key string) bool) string {
-	for _, key := range slices.Backward(l.windows) {
-		if applies(key) {
-			return key
-		}
+// limitOf is the limit reached gives, as an answer to a request reaching it
+// at now says, in the windows given, of those it names. It lifts off each as
+// that window resets, or as the account has room again, by the answer, where
+// its reset isn't given. Where the account has room only after every window
+// named has reset, what holds it till then isn't named, so none lifts sooner.
+func limitOf(reached quota.Outcome, windows []string, now time.Time) limit {
+	until := reached.LimitedUntil
+	for _, reset := range reached.Resets {
+		until = score.Later(until, reset)
 	}
-	return ""
+	guessed := !until.After(now)
+	if guessed {
+		until = now.Add(limitedFor)
+	}
+	l := limit{Windows: windows, Until: until.UTC(), guessed: guessed}
+	named := status.Limit{Windows: reached.Rejected, Until: until, Resets: reached.Resets}
+	if last, _ := named.Lifts(anyWindow); last.Before(until) {
+		return l
+	}
+	l.Resets = maps.Clone(reached.Resets)
+	l.Until, _ = l.Lifts(anyWindow)
+	maps.DeleteFunc(l.Resets, func(key string, reset time.Time) bool {
+		return !slices.Contains(windows, key) || !reset.Before(l.Until)
+	})
+	return l
+}
+
+// anyWindow counts a window whatever its key.
+func anyWindow(string) bool {
+	return true
 }
 
 // inForce reports whether the limit is in force at now: it hasn't lifted.
 func (l limit) inForce(now time.Time) bool {
-	return now.Before(l.until)
+	return now.Before(l.Until)
 }
 
 // again reports whether a limit reached at now in windows is this one,
-// reached again: this one is in force, and they share a window, or either
-// names none, as a limit that names no window holds them all. A limit naming
-// only windows this one names none of is another.
+// reached again: this one is in force, and they share a window this one holds
+// still, or either names none, as a limit that names no window holds them all.
+// A limit naming only windows this one holds none of is another.
 func (l limit) again(windows []string, now time.Time) bool {
-	return l.inForce(now) && (len(l.windows) == 0 || len(windows) == 0 ||
-		slices.ContainsFunc(windows, func(key string) bool { return slices.Contains(l.windows, key) }))
+	return l.inForce(now) && (len(windows) == 0 || l.Bars(now, func(key string) bool { return slices.Contains(windows, key) }))
 }
 
 // liftedBy reports whether windows, read at a time off the answer to a request
 // sent at sent, show the limit lifted: the request was sent after the limit
 // was set, as the answer to one sent before may show room there was before
-// it, and each window that reached it read again, with room. A limit
-// reached in no window named can't be seen to lift in the windows: it lifts
-// in time, or once a request sent after it is answered with success, as
-// admits says.
+// it, and each window it holds still read again, with room. A limit reached in
+// no window named can't be seen to lift in the windows: it lifts in time, or
+// once a request sent after it is answered with success, as admits says.
 func (l limit) liftedBy(windows []quota.Window, at time.Time, sent moment) bool {
-	if len(l.windows) == 0 || sent <= l.set {
+	if len(l.Windows) == 0 || sent <= l.set {
 		return false
 	}
-	for _, key := range l.windows {
+	for _, key := range l.AsOf(at).Windows {
 		i := slices.IndexFunc(windows, func(w quota.Window) bool { return w.Key == key })
-		if i < 0 || !score.Available(windows[i:i+1], 0, func(string) bool { return true }, at) {
+		if i < 0 || !score.Available(windows[i:i+1], 0, anyWindow, at) {
 			return false
 		}
 	}
@@ -267,7 +275,7 @@ func (l limit) liftedBy(windows []quota.Window, at time.Time, sent moment) bool 
 // the account, shows the limit lifted: the limit was reached in no window
 // named, which holds back every request, and set before the request was sent.
 func (l limit) admits(sent moment) bool {
-	return len(l.windows) == 0 && sent > l.set
+	return len(l.Windows) == 0 && sent > l.set
 }
 
 // state is what the router knows of every account's usage, learnt from the
@@ -551,8 +559,8 @@ func (s *state) admitted(id string, sent moment) []LimitLifted {
 func (u *usage) liftedSince(id string, was []limit, now time.Time) []LimitLifted {
 	var lifted []LimitLifted
 	for _, l := range was {
-		if l.inForce(now) && !slices.ContainsFunc(u.reached, func(r limit) bool { return r.id == l.id }) {
-			lifted = append(lifted, LimitLifted{Account: id, Limit: l.id})
+		if l.inForce(now) && !slices.ContainsFunc(u.reached, func(r limit) bool { return r.ID == l.ID }) {
+			lifted = append(lifted, LimitLifted{Account: id, Limit: l.ID})
 		}
 	}
 	return lifted
@@ -831,40 +839,42 @@ func (s *state) takeBack(by string) []RefusalLifted {
 	return lifted
 }
 
-// limit notes that the account reached its limit, as the answer to a request
-// sent at sent says, in the windows named, if any, until until, or limitedFor
-// from now when that isn't to come, and returns the news of it. Reached while
-// a limit the account reached is in force, in a window it has been named in,
-// it's that limit reached again, which keeps its identity; any other is a new
-// limit, with an identity of its own. Either way it holds from now as this
+// reachLimit notes that the account reached its limit, as reached, the answer
+// to a request sent at sent, says, in the windows it names, if any, till when
+// limitOf has it lift off each, or limitedFor from now when that isn't to
+// come, and returns the news of it. Reached while a limit the account reached
+// holds a window it names, it's that limit reached again, which keeps its
+// identity; any other is a new limit, with an identity of its own. Either way
+// it holds from now as this
 // answer says, the upstream's latest word: one that doesn't say until when
 // extends a limit reached again. The answer to a request sent after it,
 // showing it lifted, lifts it sooner. It holds in the windows named but those
 // reset by hand since the request was sent, as sinceReset says, and when it
 // named some and none is left, it's no limit: it reports false, and the
 // account is as it was.
-func (s *state) limit(id string, windows []string, until time.Time, sent moment) (LimitReached, bool) {
+func (s *state) reachLimit(id string, reached quota.Outcome, sent moment) (LimitReached, bool) {
 	now := s.now().UTC()
-	guessed := !until.After(now)
-	if guessed {
-		until = now.Add(limitedFor)
-	}
 	set := s.mark()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u := s.usage[id]
-	kept := u.sinceReset(windows, sent)
-	if len(windows) > 0 && len(kept) == 0 {
-		return LimitReached{Account: id, Windows: slices.Clone(windows)}, false
+	kept := u.sinceReset(reached.Rejected, sent)
+	if len(reached.Rejected) > 0 && len(kept) == 0 {
+		return LimitReached{Account: id, Windows: slices.Clone(reached.Rejected)}, false
 	}
 	identity, again := u.reachedAgain(kept, now)
 	if !again {
 		s.limits++
 		identity = s.limits
 	}
-	u.limited = limit{windows: kept, until: until.UTC(), guessed: guessed, set: set, id: identity}
+	u.limited = limitOf(reached, kept, now)
+	u.limited.ID, u.limited.set = identity, set
 	u.noteReached(u.limited)
-	return LimitReached{Account: id, Windows: slices.Clone(kept), Until: u.limited.until, Limit: identity, Again: again}, true
+	news := LimitReached{Account: id, Windows: slices.Clone(kept), Until: u.limited.Until, Limit: identity, Again: again}
+	if back, _ := u.limited.Lifts(s.policy.IsShared); back.Before(news.Until) {
+		news.Back = back
+	}
+	return news, true
 }
 
 // reachedAgain returns the identity of the newest limit the account reached
@@ -874,7 +884,7 @@ func (u *usage) reachedAgain(windows []string, now time.Time) (int, bool) {
 	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool { return !l.inForce(now) })
 	for _, l := range slices.Backward(u.reached) {
 		if l.again(windows, now) {
-			return l.id, true
+			return l.ID, true
 		}
 	}
 	return 0, false
@@ -884,26 +894,32 @@ func (u *usage) reachedAgain(windows []string, now time.Time) (int, bool) {
 // has reached: as a new one, or as the one with its identity, named in its
 // windows too, set and holding as l is, so it lifts as l does.
 func (u *usage) noteReached(l limit) {
-	i := slices.IndexFunc(u.reached, func(r limit) bool { return r.id == l.id })
+	i := slices.IndexFunc(u.reached, func(r limit) bool { return r.ID == l.ID })
 	if i < 0 {
-		l.windows = slices.Clone(l.windows)
+		l.Windows, l.Resets = slices.Clone(l.Windows), maps.Clone(l.Resets)
 		u.reached = append(u.reached, l)
 		return
 	}
 	r := &u.reached[i]
-	for _, key := range l.windows {
-		if !slices.Contains(r.windows, key) {
-			r.windows = append(r.windows, key)
+	resets := make(map[string]time.Time)
+	maps.Copy(resets, r.Resets)
+	maps.DeleteFunc(resets, func(key string, reset time.Time) bool {
+		return slices.Contains(l.Windows, key) || !reset.Before(l.Until)
+	})
+	maps.Copy(resets, l.Resets)
+	for _, key := range l.Windows {
+		if !slices.Contains(r.Windows, key) {
+			r.Windows = append(r.Windows, key)
 		}
 	}
-	r.until, r.guessed, r.set = l.until, l.guessed, l.set
+	r.Until, r.Resets, r.set = l.Until, resets, l.set
 }
 
 // lift lifts the limit the account reached last, as it's seen to have lifted
 // before its time: a limit reached after is another.
 func (u *usage) lift() {
-	lifted := u.limited.id
-	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool { return l.id == lifted })
+	lifted := u.limited.ID
+	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool { return l.ID == lifted })
 	u.limited = limit{}
 }
 
@@ -1111,8 +1127,8 @@ func (u *usage) freed(policy score.Policy, now time.Time) (time.Time, bool) {
 	if u.refused.inForce(now) {
 		at = score.Later(at, u.refused.latest().until())
 	}
-	if u.limited.holds(now, policy.IsShared) {
-		at = score.Later(at, u.limited.until)
+	if until, _ := u.limited.Lifts(policy.IsShared); until.After(now) {
+		at = score.Later(at, until)
 	}
 	windows := u.current(policy, now)
 	for i, w := range windows {
@@ -1251,7 +1267,7 @@ func except(keys, others []string) []string {
 // read, for a request of a model of family, applies saying which windows count
 // it: a refusal in force holds it back, or a limit the account reached does.
 func (u *usage) barred(now time.Time, family string, applies func(key string) bool) bool {
-	return u.refuses(now, family) || u.limited.holds(now, applies)
+	return u.refuses(now, family) || u.limited.Bars(now, applies)
 }
 
 // refuses reports whether a refusal in force at now holds back a request of a
@@ -1266,7 +1282,7 @@ func (u *usage) refuses(now time.Time, family string) bool {
 // a limit it reached holds back the requests of every model, which shared
 // says the windows of.
 func (u *usage) shut(now time.Time, shared func(key string) bool) bool {
-	return u.turnedAway(now) || u.limited.holds(now, shared)
+	return u.turnedAway(now) || u.limited.Bars(now, shared)
 }
 
 // shutThen reports whether the account had no room at at, a moment gone, as
@@ -1274,7 +1290,7 @@ func (u *usage) shut(now time.Time, shared func(key string) bool) bool {
 // held back by its read refused only from when that began, as heldByReadAt
 // says, as the moments before it weren't.
 func (u *usage) shutThen(at time.Time, shared func(key string) bool) bool {
-	return u.refused.inForce(at) || u.heldByReadAt(at) || u.limited.holds(at, shared)
+	return u.refused.inForce(at) || u.heldByReadAt(at) || u.limited.Bars(at, shared)
 }
 
 // turnedAway reports whether the account's token is refused at now, holding
@@ -1351,7 +1367,7 @@ func (u *usage) spacedOff(now time.Time) bool {
 // reset since.
 func (u *usage) spent(policy score.Policy, now time.Time) bool {
 	windows := u.current(policy, now)
-	return u.limited.holds(now, policy.IsShared) || len(windows) > 0 && !score.Available(windows, 0, policy.IsShared, now)
+	return u.limited.Bars(now, policy.IsShared) || len(windows) > 0 && !score.Available(windows, 0, policy.IsShared, now)
 }
 
 // counting returns which windows count a request of model, by key: every
@@ -1423,7 +1439,7 @@ func (u *usage) take(windows []quota.Window, at time.Time, sent, taken moment) (
 // it holds, so its lifting is news, and a limit reached after it another.
 func (u *usage) liftReached(windows []quota.Window, at time.Time, sent moment) {
 	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool {
-		return l.id != u.limited.id && l.liftedBy(windows, at, sent)
+		return l.ID != u.limited.ID && l.liftedBy(windows, at, sent)
 	})
 }
 
@@ -1599,7 +1615,7 @@ func (s *state) standings(now time.Time) standings {
 // as last read, and hasn't reset since; and those are the windows that hold
 // it back, the limit's first.
 func (u *usage) standing(a account, policy score.Policy, now time.Time) standing {
-	limited := u.limited.holds(now, policy.IsShared)
+	limited := u.limited.Bars(now, policy.IsShared)
 	st, yearOf := u.statusOf(a, policy, now)
 	s := standing{
 		Account: st,
@@ -1609,7 +1625,7 @@ func (u *usage) standing(a account, policy score.Policy, now time.Time) standing
 		refused: u.turnedAway(now),
 	}
 	if limited {
-		s.held = slices.Clone(u.limited.windows)
+		s.held = u.limited.AsOf(now).Windows
 	}
 	for _, w := range st.Windows {
 		if !score.Available([]quota.Window{w}, a.Reserve, policy.IsShared, now) {
@@ -1645,9 +1661,7 @@ func (u *usage) statusOf(a account, policy score.Policy, now time.Time) (st stat
 	st = st.AsOf(policy, now)
 	st.Failures = slices.Clone(u.failures)
 	st.Error, st.RefusedRead = u.probeErr, u.refusedRead
-	if u.limited.inForce(now) {
-		st.Limit = status.Limit{ID: u.limited.id, Windows: slices.Clone(u.limited.windows), Until: u.limited.until}
-	}
+	st.Limit = u.limited.AsOf(now)
 	st.Refused = u.refusedStatus(now)
 	return st, yearOf
 }

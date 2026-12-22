@@ -2,6 +2,7 @@ package claude_test
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"net/http"
 	"reflect"
@@ -321,6 +322,14 @@ func TestProviderClassify(t *testing.T) {
 	limitUntil := func(unix int64, rejected ...string) quota.Outcome {
 		return quota.Outcome{Verdict: quota.LimitReached, Rejected: rejected, LimitedUntil: time.Unix(unix, 0).UTC()}
 	}
+	// resetting is limit, its window with the given key resetting at the Unix
+	// time given.
+	resetting := func(key string, unix int64, limit quota.Outcome) quota.Outcome {
+		resets := map[string]time.Time{key: time.Unix(unix, 0).UTC()}
+		maps.Copy(resets, limit.Resets)
+		limit.Resets = resets
+		return limit
+	}
 	tests := []struct {
 		name   string
 		status int
@@ -373,7 +382,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-7d_oi-status", "rejected",
 				"anthropic-ratelimit-unified-7d_oi-reset", "1790974800",
 			),
-			want: limitUntil(1790974800, "7d_oi"),
+			want: resetting("7d_oi", 1790974800, limitUntil(1790974800, "7d_oi")),
 		},
 		{
 			name:   "a limit until the overall reset, the rejecting claim's, over any window's",
@@ -384,7 +393,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-5h-status", "rejected",
 				"anthropic-ratelimit-unified-5h-reset", "1790974800",
 			),
-			want: limitUntil(1790619000, "5h"),
+			want: resetting("5h", 1790974800, limitUntil(1790619000, "5h")),
 		},
 		{
 			name:   "a limit until the rejected window's reset, not those with room",
@@ -395,7 +404,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-7d-status", "allowed",
 				"anthropic-ratelimit-unified-7d-reset", "1790974800",
 			),
-			want: limitUntil(1790619000, "5h"),
+			want: resetting("5h", 1790619000, limitUntil(1790619000, "5h")),
 		},
 		{
 			name:   "a limit until the latest of the rejected windows' resets",
@@ -406,7 +415,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-5h-status", "rejected",
 				"anthropic-ratelimit-unified-5h-reset", "1790619000",
 			),
-			want: limitUntil(1790974800, "5h", "7d"),
+			want: resetting("7d", 1790974800, resetting("5h", 1790619000, limitUntil(1790974800, "5h", "7d"))),
 		},
 		{
 			name:   "a limit until the reset of the rejected window that gives one",
@@ -416,7 +425,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-7d-status", "rejected",
 				"anthropic-ratelimit-unified-7d-reset", "1790974800",
 			),
-			want: limitUntil(1790974800, "5h", "7d"),
+			want: resetting("7d", 1790974800, limitUntil(1790974800, "5h", "7d")),
 		},
 		{
 			name:   "a limit whose overall reset can't be read, until the windows'",
@@ -427,7 +436,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-5h-status", "rejected",
 				"anthropic-ratelimit-unified-5h-reset", "1790619000",
 			),
-			want: limitUntil(1790619000, "5h"),
+			want: resetting("5h", 1790619000, limitUntil(1790619000, "5h")),
 		},
 		{
 			name:   "a 429 rejecting overage alone, which isn't a window",

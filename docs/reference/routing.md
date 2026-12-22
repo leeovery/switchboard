@@ -115,7 +115,8 @@ The table on [Limits and routing](../limits-and-routing.md) gives what the route
 refusal. These are the finer points:
 
 - **A limit keeps back only what it counts.** For example, a limit on the Fable week of an account
-  leaves the sessions there on other models where they are.
+  leaves the sessions there on other models where they are. If a limit names several windows, each
+  one lets go when it resets.
 - **An account comes back early** if a request sent since shows the limit has lifted. That
   happens after you reset a limit by hand on claude.ai.
 - **When every account in the pool is out,** the refusal Claude Code gets is one from Anthropic. The

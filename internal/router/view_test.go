@@ -222,7 +222,7 @@ func TestALimitLiftsOnAReadingShowingItsWindowsWithRoom(t *testing.T) {
 			clock.now = start.Add(time.Minute)
 
 			s.recordProbe("work", quota.Probe{Windows: tt.reading}, nil, s.mark(), readings.FromProbe)
-			if lifted := s.usage["work"].limited.until.IsZero(); lifted != tt.want {
+			if lifted := s.usage["work"].limited.Until.IsZero(); lifted != tt.want {
 				t.Errorf("the limit lifted: %v, want %v", lifted, tt.want)
 			}
 		})

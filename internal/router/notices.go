@@ -241,8 +241,8 @@ func (g *gathering) notice(accounts standings, now time.Time) notify.Notice {
 	for _, key := range g.Windows {
 		text.windows = append(text.windows, limited.windowName(key))
 	}
-	if g.Until.After(now) {
-		text.back = prose.Clock(now, g.Until)
+	if back := g.back(); back.After(now) {
+		text.back = prose.Clock(now, back)
 	}
 	message := func() string { return limited.led(accounts.title(g.Account) + " " + text.say(accounts.title)) }
 	if utf8.RuneCountInString(message()) > maxMessage {

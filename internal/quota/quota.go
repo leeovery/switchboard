@@ -220,6 +220,9 @@ type Outcome struct {
 	// in Sort's order, however little else the response says of them: none
 	// when only its overall verdict says so.
 	Rejected []string
+	// Resets holds, by key, when each window rejected resets, as far as the
+	// answer says.
+	Resets map[string]time.Time
 	// LimitedUntil is when an account whose limit is reached has room again,
 	// as far as the response says, or zero when it doesn't say.
 	LimitedUntil time.Time

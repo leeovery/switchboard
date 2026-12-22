@@ -158,7 +158,7 @@ func (rp *replay) settle(ctx context.Context, resp *http.Response) (*http.Respon
 	outcome := rp.p.provider.Classify(resp.StatusCode, resp.Header)
 	switch outcome.Verdict {
 	case quota.LimitReached:
-		return rp.limitReached(ctx, resp, outcome.Rejected, outcome.LimitedUntil)
+		return rp.limitReached(ctx, resp, outcome)
 	case quota.Throttled:
 		return rp.throttle(ctx, resp, outcome.RetryAfter)
 	case quota.Refused:
@@ -292,16 +292,16 @@ func (rp *replay) renewed() bool {
 	return changed
 }
 
-// limitReached bars an account whose limit the request reached in the
-// windows rejected, if any, until when the answer says, from the requests
-// those windows count, tells the request stream of it, and moves on from it,
-// when another account can take the request, holding the answer back. When
-// none can, the answer is the client's. A limit reached only in windows reset
-// by hand since the request was sent, as the state's limit says, is no limit:
-// the request goes out again on the account, after the reset, as again says,
-// where the answer is the account's as it now stands.
-func (rp *replay) limitReached(ctx context.Context, resp *http.Response, rejected []string, until time.Time) (*http.Response, bool, error) {
-	reached, ok := rp.p.state.limit(rp.ex.account.ID, rejected, until, rp.when)
+// limitReached bars an account whose limit the request reached, as limit, its
+// answer, says, from the requests its windows count, as the state's reachLimit
+// does, tells the request stream of it, and moves on from it, when another
+// account can take the request, holding the answer back. When none can, the
+// answer is the client's. A limit reached only in windows reset by hand since
+// the request was sent, as reachLimit says, is no limit: the request goes out
+// again on the account, after the reset, as again says, where the answer is
+// the account's as it now stands.
+func (rp *replay) limitReached(ctx context.Context, resp *http.Response, limit quota.Outcome) (*http.Response, bool, error) {
+	reached, ok := rp.p.state.reachLimit(rp.ex.account.ID, limit, rp.when)
 	if !ok {
 		logger.Info("limit from before a reset passed over", "id", rp.ex.id, "account", reached.Account, "windows", strings.Join(reached.Windows, ","))
 		discard(resp)
@@ -315,6 +315,11 @@ func (rp *replay) limitReached(ctx context.Context, resp *http.Response, rejecte
 	logger.Warn(news, "id", rp.ex.id, "account", reached.Account, "windows", strings.Join(reached.Windows, ","), "until", reached.Until)
 	rp.p.emit(reached)
 	limited := rp.ex.picked()
+	until := limit.LimitedUntil
+	if reached.Until.Before(until) {
+		// The answer's reset is that of a window reset by hand since.
+		until = reached.Until
+	}
 	if !rp.moveOn(ctx, whyLimit, until) {
 		return resp, false, nil
 	}

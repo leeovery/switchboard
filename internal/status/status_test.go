@@ -1040,7 +1040,9 @@ func TestDocumentJSON(t *testing.T) {
 				Sessions:    2,
 				Accounts: []status.Account{
 					{ID: "work", Label: "Work", TokenSet: true, Sessions: 2},
-					{ID: "side", Label: "Side", TokenSet: true, Limit: status.Limit{Windows: []string{"5h"}, Until: generated.Add(2 * time.Hour)}},
+					{ID: "side", Label: "Side", TokenSet: true, Limit: status.Limit{
+						Windows: []string{"5h", "7d_oi"}, Until: generated.Add(2 * time.Hour), Resets: map[string]time.Time{"5h": generated.Add(time.Hour)},
+					}},
 				},
 			},
 			want: `{
@@ -1074,9 +1076,13 @@ func TestDocumentJSON(t *testing.T) {
       "token_set": true,
       "limit": {
         "windows": [
-          "5h"
+          "5h",
+          "7d_oi"
         ],
-        "until": "2026-09-28T15:12:00Z"
+        "until": "2026-09-28T15:12:00Z",
+        "resets": {
+          "5h": "2026-09-28T14:12:00Z"
+        }
       }
     }
   ]
@@ -1852,6 +1858,40 @@ func TestAnAccountsPlanIsLeftOutWhereItIsntKnown(t *testing.T) {
 	}
 }
 
+// bothWindows is a limit of the session, which resets at session, and of the
+// Fable week, which holds for a day.
+func bothWindows(session time.Time) status.Limit {
+	return status.Limit{ID: 1, Windows: []string{"5h", "7d_oi"}, Until: built.Add(24 * time.Hour), Resets: map[string]time.Time{"5h": session}}
+}
+
+func TestALimitAsOfAMomentNamesTheWindowsItHoldsStill(t *testing.T) {
+	reset := built.Add(time.Hour)
+	limit := bothWindows(reset)
+	tests := []struct {
+		name  string
+		limit status.Limit
+		at    time.Time
+		want  status.Limit
+	}{
+		{name: "both", limit: limit, at: reset.Add(-time.Second), want: limit},
+		{name: "one since reset", limit: limit, at: reset, want: status.Limit{ID: 1, Windows: []string{"7d_oi"}, Until: limit.Until}},
+		{name: "both since reset", limit: limit, at: limit.Until},
+		{name: "naming no window", limit: status.Limit{ID: 1, Until: reset}, at: built, want: status.Limit{ID: 1, Until: reset}},
+		{name: "naming no window, since lifted", limit: status.Limit{ID: 1, Until: reset}, at: reset},
+		{
+			name: "from a router that gave no window's reset", limit: status.Limit{ID: 1, Windows: []string{"5h", "7d_oi"}, Until: limit.Until}, at: reset,
+			want: status.Limit{ID: 1, Windows: []string{"5h", "7d_oi"}, Until: limit.Until},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.limit.AsOf(tt.at); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("AsOf() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestShut(t *testing.T) {
 	later := built.Add(time.Hour)
 	tests := []struct {
@@ -1863,6 +1903,8 @@ func TestShut(t *testing.T) {
 		{name: "at a limit of a window every model shares", account: status.Account{Limit: status.Limit{Windows: []string{"5h"}, Until: later}}, want: true},
 		{name: "at a limit naming no window", account: status.Account{Limit: status.Limit{Until: later}}, want: true},
 		{name: "at a limit of a model's own window", account: status.Account{Limit: status.Limit{Windows: []string{"7d_oi"}, Until: later}}},
+		{name: "at a limit of the session and of a model's own window", account: status.Account{Limit: bothWindows(built.Add(time.Minute))}, want: true},
+		{name: "at such a limit, its session since reset", account: status.Account{Limit: bothWindows(built)}},
 		{name: "past its limit", account: status.Account{Limit: status.Limit{Windows: []string{"5h"}, Until: built}}},
 		{name: "its token refused", account: status.Account{Refused: status.Refusal{Until: later, Status: 401}}, want: true},
 		{name: "refused a model family alone", account: status.Account{Refused: status.Refusal{Until: later, Status: 403, Family: "fable"}}},

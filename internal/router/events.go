@@ -40,13 +40,24 @@ type SessionStarted struct {
 // holds, and a new limit takes afresh: one reached while none holds, or
 // naming windows the one that holds names none of. Again is set when it's
 // the limit that holds, reached again, which now holds as Windows and Until
-// say.
+// say. Back is when the account can take requests of some model again, where
+// that comes before Until, as the windows every model shares reset before a
+// model's own: zero where it doesn't.
 type LimitReached struct {
 	Account string
 	Windows []string
 	Until   time.Time
+	Back    time.Time
 	Limit   int
 	Again   bool
+}
+
+// back is when the account can take requests of some model again.
+func (e LimitReached) back() time.Time {
+	if e.Back.IsZero() {
+		return e.Until
+	}
+	return e.Back
 }
 
 // LimitLifted is the limit an account reached lifting on Account before its
@@ -265,6 +276,7 @@ func newLimitMoves(e LimitReached) *limitMoves {
 // perhaps, and until later. The news of a limit can come after the news of
 // it reached again, so it holds until the latest it's told of.
 func (m *limitMoves) join(e LimitReached) {
+	m.Back = score.Later(m.back(), e.back())
 	m.Windows, m.Until, _ = widen(m.Windows, m.Until, e.Windows, e.Until)
 }
 

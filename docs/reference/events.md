@@ -95,7 +95,7 @@ Once the move is done, an event of these kinds without a pool is in the first po
 | `held` | string | On `restart` only, why the binary the router would become refuses to start. That puts off the restart. It isn't a [hold](../glossary.md). |
 | `windows` | list of strings | The keys of the windows the event is of. |
 | `joined` | object | On `limit` or `cap`, when each window joined it after it began, by key. |
-| `until` | time | When a limit, cap, refusal or hold ends, or a window runs out or resets. |
+| `until` | time | When a limit, cap, refusal or hold ends, or a window runs out or resets. A limit in several windows ends when the last one resets. |
 | `since` | time | When the rate of a `pressure` event is measured from. On a `held` event of a hold from before this event existed, when the hold began. |
 
 | Kind | `reason` holds |

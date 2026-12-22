@@ -617,15 +617,70 @@ type Account struct {
 // count, or for any request when they're none, whatever its windows read. ID
 // is the limit's identity, which it keeps while it holds, as the router
 // counts its limits from 1 as it starts: its event gives it as its Limit.
+// Resets holds, by key, when the limit lifts off each window it lifts off
+// before Until, as that window resets first: a router from before it kept
+// them gives none, whose limit held every window it names till Until.
 type Limit struct {
-	ID      int       `json:"id,omitzero"`
-	Windows []string  `json:"windows,omitempty"`
-	Until   time.Time `json:"until"`
+	ID      int                  `json:"id,omitzero"`
+	Windows []string             `json:"windows,omitempty"`
+	Until   time.Time            `json:"until"`
+	Resets  map[string]time.Time `json:"resets,omitempty"`
 }
 
-// holds reports whether the limit still holds at now.
+// holds reports whether the limit still holds any of its windows at now.
 func (l Limit) holds(now time.Time) bool {
 	return l.Until.After(now)
+}
+
+// Lifts returns when the limit lifts off the requests applies says which
+// windows count, the last of those windows it names having reset, and the key
+// of that window, "" where it names none, so holds every request. It's zero
+// where it names none that counts them.
+func (l Limit) Lifts(applies func(key string) bool) (until time.Time, last string) {
+	if len(l.Windows) == 0 {
+		return l.Until, ""
+	}
+	for _, key := range l.Windows {
+		if !applies(key) {
+			continue
+		}
+		lifts, sooner := l.Resets[key]
+		if !sooner {
+			lifts = l.Until
+		}
+		if !lifts.Before(until) {
+			until, last = lifts, key
+		}
+	}
+	return until, last
+}
+
+// Bars reports whether the limit holds back, at now, the requests applies
+// says which windows count, as Lifts has it.
+func (l Limit) Bars(now time.Time, applies func(key string) bool) bool {
+	until, _ := l.Lifts(applies)
+	return until.After(now)
+}
+
+// AsOf is the limit as it stands at now, naming the windows it holds still:
+// zero once it has lifted off them all.
+func (l Limit) AsOf(now time.Time) Limit {
+	stands := l
+	stands.Windows = slices.DeleteFunc(slices.Clone(l.Windows), func(key string) bool { return !l.Bars(now, is(key)) })
+	if !l.holds(now) || len(stands.Windows) == 0 && len(l.Windows) > 0 {
+		return Limit{}
+	}
+	stands.Resets = maps.Clone(l.Resets)
+	maps.DeleteFunc(stands.Resets, func(_ string, lifts time.Time) bool { return !lifts.After(now) })
+	if len(stands.Resets) == 0 {
+		stands.Resets = nil
+	}
+	return stands
+}
+
+// is returns what reports whether a window's key is the one given.
+func is(key string) func(string) bool {
+	return func(other string) bool { return other == key }
 }
 
 // Refusal is the upstream refusing requests on an account, answering with
@@ -1014,8 +1069,7 @@ func (a Account) readPace(policy score.Policy, now time.Time) float64 {
 // limit holds back every request, as policy says which windows every model
 // shares.
 func (a Account) Shut(now time.Time, policy score.Policy) bool {
-	limited := a.Limit.holds(now) && (len(a.Limit.Windows) == 0 || slices.ContainsFunc(a.Limit.Windows, policy.IsShared))
-	return limited || a.turnedAway(now)
+	return a.Limit.Bars(now, policy.IsShared) || a.turnedAway(now)
 }
 
 // tokenRefused reports whether the upstream refuses the account's token at
