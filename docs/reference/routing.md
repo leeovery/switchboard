@@ -123,9 +123,11 @@ refusal. These are the finer points:
   limit it names, and the use of each window, become that account's too.
 - **The soonest time counts every account in the pool,** whether the request was tried there or
   not. If an account is at several limits, it counts from the last of them to reset. If a reserve
-  holds an account back, it counts from when the reserve lets go.
+  holds an account back, it counts from when the reserve lets go. So the time can be later than the
+  one Anthropic gave, which covers only the limit the request met.
 - **Some accounts don't count towards the soonest time:** one without a token, one that refused the
-  request, and one whose reset isn't known. If no time is sooner, the refusal goes on unchanged.
+  request, and one whose reset isn't known. If the refusal gives the soonest time already, it goes
+  on unchanged.
 - **A 403 never reaches Claude Code,** because Claude Code drops its login on one. The router
   sends the request on another account instead.
 - **A request that every account refused** says more about the request than about the accounts. No

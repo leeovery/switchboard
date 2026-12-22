@@ -20,6 +20,9 @@ const (
 	// overallReset is the header giving when the claim that decided the
 	// overall verdict resets, in Unix seconds.
 	overallReset = "anthropic-ratelimit-unified-reset"
+	// overageReset is the header giving when the account's extra usage resets,
+	// in Unix seconds.
+	overageReset = "anthropic-ratelimit-unified-overage-reset"
 	// representativeClaim is the header naming the window that decided the
 	// overall verdict, as claims has them.
 	representativeClaim = "anthropic-ratelimit-unified-representative-claim"
@@ -85,13 +88,15 @@ func (Provider) MarkLimited(h http.Header, until time.Time) {
 // reset and claim, the windows, which are l's in place of the account's own,
 // and Retry-After, where h has it. Claude Code words its message, and says
 // and waits for the reset, by the first three, and shows the windows' use.
-// What h says of extra usage stands.
+// What h says of extra usage stands, but its reset, which Claude Code shows in
+// place of the limit's where it's the sooner.
 func (p Provider) RestateLimit(h http.Header, l quota.Limit, now time.Time) {
 	dropWindows(h)
 	for _, w := range l.Windows {
 		setWindow(h, w)
 	}
 	p.MarkLimited(h, l.Until)
+	h.Del(overageReset)
 	h.Set(representativeClaim, cmp.Or(claims[l.Window], otherClaim))
 	if h.Get("Retry-After") != "" {
 		h.Set("Retry-After", strconv.FormatFloat(math.Ceil(max(l.Until.Sub(now), 0).Seconds()), 'f', 0, 64))

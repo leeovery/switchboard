@@ -1,6 +1,7 @@
 package router
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -32,9 +33,10 @@ type view struct {
 	// a limit they reached holds the request back, or the request has been
 	// tried on them.
 	barred []string
-	// met are the accounts, of those barred, whose limit the request has met,
-	// by id.
-	met []string
+	// met holds, by id, the accounts, of those barred, whose limit the request
+	// has met, each with when its answer said it has room again, as Attempt's
+	// Until has it.
+	met map[string]time.Time
 	// refused are the accounts, of those barred, that refused the request
 	// lately, or whose last read was refused, by id: they'd only refuse it
 	// again. readRefused holds, by id, why the API refused the last read of
@@ -54,11 +56,13 @@ type view struct {
 // without returns the view with the accounts the request has been tried on
 // barred as well.
 func (v view) without(tried []Attempt) view {
-	v.barred, v.met = slices.Clone(v.barred), slices.Clone(v.met)
+	met := make(map[string]time.Time)
+	maps.Copy(met, v.met)
+	v.barred, v.met = slices.Clone(v.barred), met
 	for _, a := range tried {
 		v.barred = append(v.barred, a.Account)
 		if a.Why == whyLimit {
-			v.met = append(v.met, a.Account)
+			v.met[a.Account] = a.Until
 		}
 	}
 	return v
@@ -254,9 +258,11 @@ func (v view) limitOf(c score.Candidate) (quota.Limit, bool) {
 
 // lifts returns when the last lifts of what keeps the request from c, a limit
 // it reached and the windows that leave it no room, and the key of the window
-// that does, "" where none is named. It reports false where that isn't known.
-// It never is of a refusal: the router tries c again at a time it sets, but
-// only c's token or its plan put right ends it.
+// that does, "" where none is named. While the limit the request met there is
+// in force, that's no sooner than its answer said, whatever else is known. It
+// reports false where that isn't known. It never is of a refusal: the router
+// tries c again at a time it sets, but only c's token or its plan put right
+// ends it.
 func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool) {
 	switch {
 	case slices.Contains(v.refused, c.ID):
@@ -278,13 +284,17 @@ func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool
 			until, last, known = w.ResetsAt, w.Key, true
 		}
 	}
+	if told := v.met[c.ID]; v.limited[c.ID].inForce(v.now) && told.After(score.Later(until, v.now)) {
+		until, known = told, true
+	}
 	return until, last, known
 }
 
 // lifted reports whether c has room for the request after all, the limit the
 // request met there having lifted since, as one reset by hand does.
 func (v view) lifted(c score.Candidate) bool {
-	return slices.Contains(v.met, c.ID) && !v.limited[c.ID].inForce(v.now) &&
+	_, met := v.met[c.ID]
+	return met && !v.limited[c.ID].inForce(v.now) &&
 		!slices.ContainsFunc(c.Windows, func(w quota.Window) bool { return v.keeps(c, w) })
 }
 

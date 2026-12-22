@@ -315,7 +315,7 @@ func (rp *replay) limitReached(ctx context.Context, resp *http.Response, rejecte
 	logger.Warn(news, "id", rp.ex.id, "account", reached.Account, "windows", strings.Join(reached.Windows, ","), "until", reached.Until)
 	rp.p.emit(reached)
 	limited := rp.ex.picked()
-	if !rp.moveOn(ctx, whyLimit) {
+	if !rp.moveOn(ctx, whyLimit, until) {
 		return resp, false, nil
 	}
 	rp.holdBack(limited, resp)
@@ -385,7 +385,7 @@ func (rp *replay) refusalOf(resp *http.Response) refusedError {
 // reached, as that's why no account was left, else answer.
 func (rp *replay) elsewhere(ctx context.Context, why string, answer error) (*http.Response, bool, error) {
 	switch {
-	case rp.moveOn(ctx, why):
+	case rp.moveOn(ctx, why, time.Time{}):
 		return nil, true, nil
 	case rp.limit != nil:
 		logger.Info("answering with the limit reached before", "id", rp.ex.id, "account", rp.limit.account)
@@ -449,12 +449,13 @@ func logRefused(verdict quota.Verdict, news Refused, reason string) {
 }
 
 // moveOn has the request go out next on another account, as the one it went
-// out on couldn't serve it, for the reason why. It reports false, having
-// said so, when no other account has room for it.
-func (rp *replay) moveOn(ctx context.Context, why string) bool {
+// out on couldn't serve it, for the reason why, until until where that's its
+// limit, as Attempt has them. It reports false, having said so, when no other
+// account has room for it.
+func (rp *replay) moveOn(ctx context.Context, why string, until time.Time) bool {
 	ex := rp.ex
 	from := ex.account.ID
-	ex.req.Tried = append(ex.req.Tried, Attempt{Account: from, Why: why})
+	ex.req.Tried = append(ex.req.Tried, Attempt{Account: from, Why: why, Until: until})
 	to, choice, ok := rp.p.next(ctx, ex.req)
 	if !ok {
 		ex.soonest = choice.Soonest

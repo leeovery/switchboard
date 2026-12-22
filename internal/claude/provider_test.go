@@ -541,6 +541,7 @@ func TestProviderRestateLimit(t *testing.T) {
 			"anthropic-ratelimit-unified-7d_oi-status", "rejected",
 			"anthropic-ratelimit-unified-7d_oi-surpassed-threshold", "1",
 			"anthropic-ratelimit-unified-overage-status", "rejected",
+			"anthropic-ratelimit-unified-overage-reset", "1790604000",
 			"anthropic-ratelimit-unified-overage-disabled-reason", "org_level_disabled",
 		)
 		if retryAfter != "" {

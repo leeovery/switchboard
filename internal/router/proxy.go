@@ -647,18 +647,19 @@ func (p *proxy) answered(ex *exchange) {
 
 // tellSoonest has resp, the answer at an account's limit that the client of
 // the routed request ex has, as no account can take the request, say when the
-// first can, where that's before the reset the answer gives. The answer's own
-// header stays the upstream's word, which the counting reads alongside, so the
-// client's is a copy.
+// first can, where the reset the answer gives is another: later than some other
+// account's, or sooner than its own account is let go by all that holds it. The
+// answer's own header stays the upstream's word, which the counting reads
+// alongside, so the client's is a copy.
 func (p *proxy) tellSoonest(ex *exchange, resp *http.Response) {
 	if ex.soonest == nil {
 		return
 	}
 	own := p.provider.Classify(resp.StatusCode, resp.Header).LimitedUntil
-	if !ex.soonest.Until.Before(own) {
+	if own.IsZero() || ex.soonest.Until.Equal(own) {
 		return
 	}
-	logger.Info("telling of a sooner reset in the pool", "id", ex.id, "account", ex.answering().account, "reset", own, "soonest", ex.soonest.Until)
+	logger.Info("telling of the soonest reset in the pool", "id", ex.id, "account", ex.answering().account, "reset", own, "soonest", ex.soonest.Until)
 	resp.Header = resp.Header.Clone()
 	p.provider.RestateLimit(resp.Header, *ex.soonest, p.now())
 }

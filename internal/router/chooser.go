@@ -103,6 +103,9 @@ type Attempt struct {
 	// Why says what went wrong on the account, as the reason for moving on
 	// from it gives it, such as "hit its limit".
 	Why string
+	// Until is, at its limit, when the account has room again, as its answer
+	// says: zero where it doesn't say.
+	Until time.Time
 }
 
 // remembered reports whether the request's session is remembered on the
