@@ -20,8 +20,9 @@ go build ./...
 ```
 
 While you work, run only the tests of what you changed, for example
-`scripts/test-isolated ./internal/views/...`. The whole suite costs hours of CPU. `scripts/gate`
-runs every gate on the whole module, and records a clean tree that passes.
+`scripts/test-isolated --quick ./internal/views/...`. `--quick` leaves the race detector off. Run
+them once without `--quick` before you open a pull request. `scripts/gate` runs every gate on the
+whole module, and records a clean tree that passes.
 
 ## Tests stay isolated
 
