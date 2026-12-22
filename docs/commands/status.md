@@ -18,8 +18,8 @@ h8rc · personal
 
 Σ pool
   Week    1.5 of 2 left · lasts the week, 15% to spare
-
-best next: b6s7 · work (primary)
+…
+best next: b6s7 · work
 from the router: healthy  ·  3 sessions  ·  routing automatically
 ```
 

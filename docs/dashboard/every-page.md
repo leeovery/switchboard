@@ -60,9 +60,13 @@ The status line says how the router stands, whatever a tab shows. It starts with
 | Status | Means |
 |---|---|
 | `● healthy` | The router is answering. |
+| `● unhealthy` | The router is answering, but it fails too many of the requests it routes, or can't tell its pools. See [Troubleshooting: the router](../troubleshooting/router.md). |
 | `■ the router isn't answering  ·  since 14:40:55` | The last view of the router stays on screen. |
 | `○ probed · router not running` | The dashboard reads the accounts itself. |
+| `○ probed · router unhealthy…` | Something answers in the router's place, but not as a router does. The reason follows. The dashboard reads the accounts itself. |
+| `○ probed, as asked` | You ran the dashboard with `--probe`, so it reads the accounts itself. |
 | `○ probed · router started before pools` | The config has pools, but the router started before them and doesn't route by them. Restart it. |
+| `! couldn't read usage: …  ·  next 14:45` | The last read failed, for the reason given. The time is the next try. |
 
 Then the line says:
 

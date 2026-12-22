@@ -31,12 +31,14 @@ routed until one has. As it starts, it:
 
 - makes the `tokens`, `history` and `ledger` folders private;
 - takes up the readings it recorded, so the rates behind pressure and the week forecasts carry on;
-- brings the Claude skill up to date.
+- brings the Claude skill and the shell files up to date;
+- puts the account ids and the pools back in a config that lost them;
+- trims `launchd.log`, if the service runs it.
 
 ## Changes it takes up at once
 
 Every 3 seconds, the router looks at its token files and its config. It takes these up within about
-3 seconds, with no restart:
+3 seconds, without waiting for a restart:
 
 | Change | What the router does |
 |---|---|
@@ -46,14 +48,15 @@ Every 3 seconds, the router looks at its token files and its config. It takes th
 | A `wrong token` account gets another token | It takes requests again, and the finding goes. |
 | A pool is added, edited or removed, or an account moves pool | Sessions are routed by the new pools. |
 | `[export] dir` changes | The next export goes to the new folder. |
-| An account leaves the config | Sessions still holding its token stay routed as the primary's sessions, for a week. |
+| An account leaves the config | Sessions still holding its token stay routed for a week, as sessions of the primary in its pool. |
 
 A single look that finds no token, for example while a file is being rewritten, keeps the token the
 account had.
 
-Any other config change, such as a new account, is taken up when the router restarts itself, once
-no request is in flight. `switchboard service restart` does it now. A router you run by hand with
-`serve` only logs that a restart is due.
+Any other config change, such as a new account, is taken up when the router restarts itself, once no
+request is in flight. Any valid change to the config makes that restart due, even one already taken
+up. `switchboard service restart` does it now. A router you run by hand with `serve` only logs that
+a restart is due.
 
 After your Mac wakes, the router sends its requests and probes on fresh connections, because a sleep
 can leave the old ones dead.
@@ -100,7 +103,8 @@ export starts while a restart is due, because the new router exports as it start
 | A restart put off then sees the config or binary change | The router asks again. |
 | The binary is from before this check | It can't answer. The router restarts into it, unless the running version refuses the config, which puts off the restart. |
 | The upgrade can't be copied in, for example on a full disk | It's logged once at warn. The restart stays due, and the router tries again at the next quiet moment. |
-| The binary isn't there, for example while `brew upgrade` moves the link | The router tries again for a couple of seconds, then exits. launchd starts it again. |
+| The Homebrew link isn't there, for example while `brew upgrade` moves it | The restart waits until the link is back. |
+| The router's own copy isn't there as it replaces itself | The router tries again for a couple of seconds, then exits for launchd to start it again. |
 | The router is told to stop while it waits | It stops then and there. |
 | The router runs by hand | It logs once that a restart is due, and `switchboard status` says to run `serve` again. |
 

@@ -1,8 +1,8 @@
 # The control API
 
 The commands and the dashboard talk to the router over `control.sock` in the state directory. Only
-its owner can read the socket. Every answer is JSON. The verbs are the stable way in: this page is
-for anyone who'd ask the router directly.
+its owner can read the socket. Every endpoint below answers in JSON. The verbs are the stable way
+in: this page is for anyone who'd ask the router directly.
 
 ```bash
 cd ~/.local/state/switchboard
@@ -42,9 +42,16 @@ curl -s --unix-socket control.sock \
   status document. With `"spaced": true`, it leaves out an account whose last read Anthropic
   refused, until that account's backoff ends.
 - **`GET /stream`** names the `pool` of each request, by id, if the config has pools.
-- **`POST /restart`** refuses with a 409, saying why, if the router can't restart. It can't if it
-  was run by hand, or if its binary refuses to start. Nor can it if the upgrade can't be copied in,
-  or an export is under way.
+- **`POST /restart`** refuses with a 409, saying why, if the router can't restart.
+
+The router can't restart in these cases:
+
+- it was run by hand;
+- the config isn't valid;
+- its binary isn't there, or refuses to start;
+- the config or the binary changed while the router checked them;
+- the upgrade can't be copied in;
+- an export is under way.
 
 ## `GET /health`
 
@@ -64,8 +71,8 @@ curl -s --unix-socket control.sock \
 
 - **`listen`** may differ from the address the config names now. It's empty until the proxy
   listens.
-- **`strips_own_headers`** decides whether `claude` sends the directory and the pool. See
-  [What `claude` sets](environment.md).
+- **`strips_own_headers`** decides whether `claude` sends the directory, the project, the pool and
+  the name of the terminal session. See [What `claude` sets](environment.md).
 - **A router from before pools** leaves `reports_pools` out. `claude` counts that router as down if
   the config has two pools or more.
 

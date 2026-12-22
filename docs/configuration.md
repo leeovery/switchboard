@@ -69,14 +69,17 @@ The router looks at the config every 3 seconds:
 |---|---|
 | A pool, or which pool an account is in | Taken up within about 3 seconds. |
 | `[export] dir` | Taken up within about 3 seconds. The next export goes to the new folder. |
-| Removing an account | Within about 3 seconds, sessions still on its token count as the primary's. |
+| Removing an account | Within about 3 seconds, sessions still on its token count as those of the primary in its pool. |
+| `when_router_down` | Taken up by the next `claude` you start. |
+| `week_starts`, `[usage] by` or `[prices]` | Taken up by the next command you run, and when the dashboard next opens. |
 | `[dashboard] nerd_font` | Taken up when the dashboard next opens. |
 | Anything else, such as a new account | Taken up when the router restarts. |
 | The file, and it doesn't load | The router keeps the config it has, and logs a warning. |
 
-The router restarts itself once no request is in flight. `switchboard service restart` does it
-now. A router you run by hand with `serve` only logs that a restart is due. How restarts work is on
-[Upgrades and restarts](upgrades-and-restarts.md).
+Any valid change makes a restart due, even one already taken up. The router restarts itself once no
+request is in flight. `switchboard service restart` does it now. A router you run by hand with
+`serve` only logs that a restart is due. How restarts work is on [Upgrades and
+restarts](upgrades-and-restarts.md).
 
 ## How switchboard reads the config
 
@@ -136,12 +139,13 @@ or with `accounts edit`.
 
 ### Why set the plan
 
-Switchboard can't read an account's plan from Anthropic, so `plan` is the only way it knows. It
-uses the plan in three places:
+Switchboard can't read an account's plan from Anthropic, so `plan` is the only way it knows. It uses
+the plan in four places:
 
 - It sets the plan's cost against what your use was worth at API prices.
 - It sizes the account in the forecast of where a week runs out.
 - It sizes the account when `history` replays a week.
+- It lets `setup` skip its Priming step if every account is on Ultra.
 
 A Max week counts as 5 Pro weeks, and an Ultra week as 10. An account without a `plan` shows its
 plan as `-`, and has no cost to set its worth against. It counts as the plan most of your accounts

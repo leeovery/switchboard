@@ -25,8 +25,10 @@ switchboard service restart
   that can take hours, and `switchboard status` and the dashboard say a restart is due meanwhile.
 - It runs the new version in the same process, and hands over the sockets it listens on. A request
   made meanwhile waits a moment, and a `claude` started meanwhile is still routed.
-- Some changes need no restart. The router takes up the pools, the pool of each account,
-  `[export] dir` and new tokens within about 3 seconds. Anything else waits for the restart.
+- Some changes don't wait for the restart. The router takes up the pools, the pool of each account,
+  `[export] dir` and new tokens within about 3 seconds. Anything else waits.
+- Any valid change to the config makes a restart due, even one already taken up. A new token makes
+  none.
 - A router you started by hand with `serve` only logs that a restart is due.
 - Before it restarts, the router asks the new version whether it can start from your config. If
   not, it puts off the restart and goes on running the old version.

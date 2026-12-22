@@ -28,6 +28,7 @@ removed ones included. It's how your record names an account long after you remo
       "first": true,
       "here": true,
       "written": {
+        "label": "Default",
         "primary": "b6s7",
         "primary_known": true
       }
@@ -162,5 +163,5 @@ accounts removed before by their ids.
 
 ## An account removed while no router ran
 
-An account that left the config while no router ran is marked removed by its id only, with no
-label. The next import that names it gives it its label.
+An account that left the config while no router ran is marked removed with its id as its `label`.
+The next import that names it gives it its own label.

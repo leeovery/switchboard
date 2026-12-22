@@ -74,14 +74,14 @@ router answering, it fails and says how to install the service.
 
 `setup` looks for the router in two places: where the service's plist keeps its state, and where
 your shell does. It also asks launchd whether it runs the router. In these cases `setup` leaves the
-service as it is and fails, saying why:
+service as it is, says why, and fails unless the table says otherwise:
 
 | If | Then |
 |---|---|
 | There's no plist `setup` can use, and a router answers or runs | Run `switchboard service install`. |
 | launchd has loaded a plist `setup` can't read | Run `switchboard service install`. |
 | A router run some other way answers | Stop that router, then run `switchboard service install`. |
-| Only the router where your shell keeps its state answers | Run `switchboard service install` from the shell the router should use. |
+| Only the router where your shell keeps its state answers | `setup` warns and carries on. Run `switchboard service install` from the shell the router should use. |
 | launchd runs a router that answers in neither place within 5 seconds | It may be starting, stopping, or keeping its state elsewhere. |
 | The plist sets `HOME` empty, with the state directory or config under it | Run `switchboard service install`. |
 
