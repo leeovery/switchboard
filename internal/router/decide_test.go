@@ -490,7 +490,12 @@ func TestDecideMovesASessionAtItsCompactionWhereAChoiceAfreshWouldSendItAndItsWe
 	pinSide := status.Pin{Accounts: []string{"side"}, Since: start.Add(-time.Hour)}
 	moveToSide := status.Pin{Accounts: []string{"side"}, Since: start.Add(-time.Hour), Move: true}
 	tests := []struct {
-		name    string
+		name string
+		// bound has the request ask for Sonnet, whose thinking is bound to
+		// the account that produced it, in place of Opus.
+		bound bool
+		// pin is the session's own.
+		pin     string
 		poolPin status.Pin
 		current *assignment
 		// rateUnknown has how fast each week has been used lately unknown.
@@ -537,6 +542,41 @@ func TestDecideMovesASessionAtItsCompactionWhereAChoiceAfreshWouldSendItAndItsWe
 			current: on("work", 2*time.Hour),
 			want:    decision{account: "side", reason: "rescored after 2h idle", afresh: true},
 		},
+		{
+			name:    "its model's thinking bound to its account, moved to side alike",
+			bound:   true,
+			current: on("work", 5*time.Minute),
+			want: decision{account: "side", reason: "compacted: side would reset with 5% of its week left", afresh: true,
+				compacted: true, move: score.Move{Verdict: score.Moves, To: "side"}},
+			wantLeft: 0.05,
+		},
+		{
+			name:    "its model's thinking bound to its account and its cache cold, chosen afresh alike",
+			bound:   true,
+			current: on("work", 2*time.Hour),
+			want:    decision{account: "side", reason: "rescored after 2h idle", afresh: true},
+		},
+		{
+			name:    "its model's thinking bound to its account, held there by its own pin",
+			bound:   true,
+			pin:     "work",
+			current: pinned(on("work", 5*time.Minute), "work"),
+			want:    decision{account: "work", reason: "pinned"},
+		},
+		{
+			name:    "its model's thinking bound to the account it went to as its own pin yielded, kept there while its cache is warm",
+			bound:   true,
+			pin:     "side",
+			current: pinned(on("work", 5*time.Minute), "side"),
+			want:    decision{account: "work", reason: "sticky", sticky: true},
+		},
+		{
+			name:    "its model's thinking bound to the account it went to as its own pin yielded, back on its pin once its cache is cold",
+			bound:   true,
+			pin:     "side",
+			current: pinned(on("work", 2*time.Hour), "side"),
+			want:    decision{account: "side", reason: "pinned"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -544,7 +584,10 @@ func TestDecideMovesASessionAtItsCompactionWhereAChoiceAfreshWouldSendItAndItsWe
 			for i := range accounts.candidates {
 				accounts.candidates[i].PerishableKnown = !tt.rateUnknown
 			}
-			req := Request{Session: "0b5c6f2e", Model: opus, Client: "work", Compacted: true}
+			req := Request{Session: "0b5c6f2e", Model: opus, Pin: tt.pin, Client: "work", Compacted: true}
+			if tt.bound {
+				req.Model, req.Bound = sonnet, true
+			}
 			s := situation{req: req, now: start, pin: tt.poolPin, current: *tt.current, assigned: true, accounts: accounts}
 			got := decide(s)
 			left := got.move.Left
@@ -1275,14 +1318,15 @@ const early = "early"
 // movedOnlyWhereKeptAtCompaction checks how s's request would be decided
 // were it the first after its session's compaction, early among the accounts,
 // and among the pool's pin's where there is one, and every account's week
-// known to have been quiet lately: where the session would stay where it is,
-// its model's thinking not bound to its account and its own pin not holding
-// it there, it moves to early instead, half early's week at risk, unless when
-// its own account's week resets isn't known, which leaves it where it is;
-// every other decision stands as it would without the compaction, judging
-// nothing.
+// known to have been quiet lately. Its model's thinking being bound to its
+// account holds it nowhere then, so it's decided as on any other model: where
+// the session would stay where it is, its own pin not holding it there, it
+// moves to early instead, half early's week at risk, unless when its own
+// account's week resets isn't known, which leaves it where it is; every other
+// decision stands as it would without the compaction, judging nothing.
 func movedOnlyWhereKeptAtCompaction(t *testing.T, s situation) {
 	t.Helper()
+	bound := s.req.Bound
 	s.accounts.candidates = append(slices.Clone(s.accounts.candidates), score.Candidate{ID: early, Windows: weekAt(0.5, 2*time.Hour)})
 	for i := range s.accounts.candidates {
 		s.accounts.candidates[i].PerishableKnown = true
@@ -1290,10 +1334,12 @@ func movedOnlyWhereKeptAtCompaction(t *testing.T, s situation) {
 	if len(s.pin.Accounts) > 0 {
 		s.pin.Accounts = append(slices.Clone(s.pin.Accounts), early)
 	}
+	s.req.Bound = false
 	want := decide(s)
+	s.req.Bound = bound
 	own, _ := s.accounts.candidate(s.current.Account)
 	switch {
-	case !want.sticky || s.req.Bound || s.req.Pin != "":
+	case !want.sticky || s.req.Pin != "":
 	case !weekResetKnown(own):
 		want.compacted, want.move = true, score.Move{Verdict: score.StaysUnknown, To: early, Left: 0.5}
 	default:

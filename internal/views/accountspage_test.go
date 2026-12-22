@@ -204,7 +204,7 @@ func TestThePeriodsVersionsAreTheTablesInItsOrder(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s/%s/%d/%s", v.Name, v.Family, v.Shade, strings.Join(v.IDs, ",")))
 	}
 	want := []string{
-		"Opus 5.5/opus/1/claude-opus-5-5",
+		"Opus 5.5/opus/2/claude-opus-5-5",
 		"Haiku 4.5/haiku/0/claude-haiku-4-5-20251001,claude-haiku-4-5",
 		"opus-9/opus/0/claude-opus-9",
 	}

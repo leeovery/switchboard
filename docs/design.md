@@ -125,16 +125,22 @@ Claude Code ──ANTHROPIC_BASE_URL──▶ switchboard ──▶ api.anthropi
   subscriptions aren't linked. A request from another account has them dropped before the model
   sees them, silently, and succeeds: the model carries on without that reasoning, and the next
   response may be slower and use more tokens. Claude Sonnet 5.5 keeps every earlier turn's
-  thinking in context, so a move loses all of it. Claude Fable 5.2's thinking, since it launched
-  on 9 November 2026, is bound the same way. Claude Opus 5.5's and Claude Fable 5.1's thinking
+  thinking in context, so a move loses all of it. The thinking of Claude Fable 5.2, Claude Mythos
+  5.2, Claude Opus 5.6, Claude Sonnet 5.6 and Claude Haiku 5.5 is bound the same way, as
+  Anthropic's page lists them, read on 22 December 2026. Claude Opus 5.5's and Claude Fable 5.1's
   isn't bound to an account.
-- On Claude Fable 5.1, Claude Opus 5.5 and Claude Sonnet 5.5, the API checks that nothing before
-  a thinking block, the system prompt, the tools and every earlier message, has changed since the
-  block was produced; for accounts created on or after 31 August 2026, a change is a 400 error.
-  On Claude Fable 5.2 it's a 400 error on every account, whatever its age.
-  The token switchboard swaps, the header it strips and the encodings it narrows aren't part of
-  that, and it edits nothing else, so its requests pass. Anything that wrote into the
-  conversation, such as a notice of a move, would fail it.
+- On Claude Fable 5.1, Claude Opus 5.5, Claude Sonnet 5.5 and Claude Haiku 5.5, the API checks that
+  nothing before a thinking block, the system prompt, the tools and every earlier message, has
+  changed since the block was produced; for accounts created on or after 31 August 2026, a change is
+  a 400 error. On Claude Fable 5.2, Claude Opus 5.6 and Claude Sonnet 5.6 it's a 400 error on every
+  account, whatever its age. The token switchboard swaps, the header it strips and the encodings it
+  narrows aren't part of that, and it edits nothing else, so its requests pass. Anything that wrote
+  into the conversation, such as a notice of a move, would fail it.
+- Claude Code writes its own summary when it compacts, so the messages that came before the turns
+  it keeps are gone. The thinking in a kept turn then fails that check, and has to be left out
+  ([If your own code summarizes or cuts older turns](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions),
+  read on 22 December 2026). So at the first request after its compaction the main conversation
+  has no earlier reasoning left to lose, whichever account it goes to.
 
 The spike measured cache isolation and the separate caches of models directly. Resuming a session
 on the same account read 35k tokens from cache; resuming it on a second account read nothing and
@@ -149,7 +155,8 @@ Hence: move a session only when its cache is already cold or its account can't s
 on a model whose thinking is bound to its account only when its account can't serve it. A busy
 session's cache never goes cold, so the first request after its compaction, which has only its
 system prompt and tools left to lose, is the moment to move it, should room elsewhere otherwise be
-lost (see Choosing an account).
+lost (see Choosing an account). That request has no reasoning left to lose either, so it's as free
+to move on a model whose thinking is bound as on any other.
 
 ## Choosing an account
 
@@ -220,20 +227,22 @@ lost (see Choosing an account).
    otherwise, in a 429, a refusal, another error or its client gone, leaves nothing remembered,
    unless another request of the session has been routed since, whose account stands: the quota
    check `--resume` sends as it starts goes under an id it never uses again, and refused, as on
-   Claude Opus 5.5 today (step 7), would otherwise be kept, and listed among the sessions, for a
-   week. A request the router knows for that quota check, `max_tokens` 1 and one message whose
-   content is `quota`, is never remembered, whatever its answer: on Claude Haiku it's answered with
-   success, and would otherwise claim the session's first account, and keep a `--resume` check's
-   throwaway id for a week. A session already remembered keeps its account whatever its requests end
-   in, but for a request every account it went out on refused, which leaves the session where it was
-   before (see Requests that need special handling).
+   Claude Opus 5.6 and Claude Opus 5.5 today (step 7), would otherwise be kept, and listed among the
+   sessions, for a week. A request the router knows for that quota check, `max_tokens` 1 and one
+   message whose content is `quota`, is never remembered, whatever its answer: on Claude Haiku it's
+   answered with success, and would otherwise claim the session's first account, and keep a
+   `--resume` check's throwaway id for a week. A session already remembered keeps its account
+   whatever its requests end in, but for a request every account it went out on refused, which
+   leaves the session where it was before (see Requests that need special handling).
 5. **Sticky:** the session stays on that account. It is only re-scored when:
    - it has been idle for more than an hour, the cache TTL, by the wall clock, which runs on while
      the Mac sleeps, so its cache is cold and a move costs nothing. Re-scoring prefers its own
      account, which another must beat by 20%, so near-equal accounts don't trade places; once one
      does, the choice is made as for a new session. A session on a model whose thinking is bound
-     to its account (Claude Sonnet 5.5 and Claude Fable 5.2 today; `internal/claude` keeps the
-     list) isn't re-scored for idling, as a move would lose its reasoning; or
+     to its account (Claude Opus 5.6, Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Fable 5.2 and
+     Claude Haiku 5.5 today; `internal/claude` keeps the list) isn't re-scored for idling, as a
+     move would lose its reasoning, unless the request is its first after a compaction, as when
+     someone compacts, leaves for more than an hour and comes back; or
    - its account can't serve the request. An account nothing has been read of counts as able, so
      neither a session nor a pin moves on no evidence.
 
@@ -246,7 +255,10 @@ lost (see Choosing an account).
    week's recent rate (step 3), would reach its reset with more than 2% of its week left above its
    reserve: room that would otherwise be lost. As the sessions moved add to that account's rate,
    the room at risk falls and the moves stop. A session on a model whose thinking is bound to its
-   account never moves for it, and nor does one its own pin holds. The compaction itself, which
+   account moves for it alike, as its main conversation has no earlier reasoning left to lose (see
+   Cache and thinking facts); one its own pin holds never does. One cost is known:
+   the session's subagents share its session key, so a move takes those running then too, and on
+   such a model they lose the reasoning they had made. The compaction itself, which
    reads the whole conversation from the cache, never moves, nor does the first request after a
    subagent's own compaction, which Claude Code marks alike, as the main conversation's cache is
    still warm. A move is a choice afresh, so it waits on the probes of the accounts whose usage is
@@ -276,9 +288,9 @@ lost (see Choosing an account).
    then the 429 is passed through. It never triggers a move, because moving would throw the cache
    away for nothing. A 429 without the usage headers, neither the overall status nor any window's,
    isn't throttling: it says nothing of the account's quota, but refuses the request itself, as
-   the API refuses the quota check Claude Code sends as it starts, on Claude Opus 5.5 today. Sent
-   again, the request would fare no better, so the 429 is passed through at once, as it came, with
-   nothing held against the account, for Claude Code to retry if it will.
+   the API refuses the quota check Claude Code sends as it starts, on Claude Opus 5.6 and Claude
+   Opus 5.5 today. Sent again, the request would fare no better, so the 429 is passed through at
+   once, as it came, with nothing held against the account, for Claude Code to retry if it will.
 8. **No forced return:** after the original account resets, the session isn't moved back; that
    would cost a cache rebuild for nothing. The idle rule brings it back when a move is free.
 9. **Pool exhausted:** when no account has room, switchboard first re-probes those whose readings
@@ -293,12 +305,15 @@ Each request's account is decided in this order:
 1. The session's own pin, while its account can serve it: the one `pin --session` gave it while it
    ran, else the one `run --account` gave it as it started; else the pin yields to the rest. A
    session that yielded stays where it went while its cache is warm, and goes back once it's
-   cold, unless its model's thinking is bound to the account it went to. A pin it's given while
-   it runs moves it on its next request, back to the account it yielded included.
+   cold, unless its model's thinking is bound to the account it went to, which holds it but at the
+   first request after its compaction. A pin it's given while it runs moves it on its next request,
+   back to the account it yielded included.
 2. A global pin set with `--move`, for a session assigned before it to an account the pin doesn't
    name: once each, to the best of the accounts it names, as step 4 chooses among them.
 3. The session's account, while its cache is warm, or for a model whose thinking is bound to it,
-   and the account can serve it.
+   and the account can serve it. At the first request after its compaction the thinking holds it
+   nowhere: its cache cold, it's chosen afresh, and warm, it moves where step 5 of Choosing an
+   account says.
 4. Afresh: the best candidate among the global pin's accounts, their reserves spent, while one can
    serve the request, else the best candidate among every account, as though nothing were pinned.
    Either way, those under pressure are set aside while another candidate isn't (see step 3 of
@@ -338,7 +353,7 @@ The routed line in the log gives the reason for each request's account, one of:
 | `pinned (global)` | One of the global pin's accounts, chosen afresh (step 4), as lines from before pools give it |
 | `new` | A new session's first account |
 | `unsessioned` | A request without a session id |
-| `rescored after <idle> idle` | A session idle past its cache's hour, chosen afresh, its model's thinking not bound to its account |
+| `rescored after <idle> idle` | A session idle past its cache's hour, chosen afresh, its model's thinking not bound to its account, or the request its first after a compaction |
 | `compacted: <id> would reset with <n>% of its week left` | A busy session's first request after its compaction, moved to `<id>`, the account chosen afresh, as `<id>`'s week resets before its own account's and would otherwise reset with `<n>`% of it unused above its reserve (step 5) |
 | `moved: <id> has no room` | The session's account, `<id>`, can't serve the request |
 | `moved: <id> is at its reserve`, `pin yields: <id> is at its reserve` | The same, as `<id>` has reached its reserve |
@@ -374,8 +389,8 @@ guard holds its list to the code's (the owner's call, 10 November 2026).
 | `pin auto --session <session>` | That one session's own pin cleared: in one pool, where it runs in several | Routed like any other from its next request |
 
 Where the table has a running session stay while its cache is warm, one on a model whose thinking
-is bound to its account stays while the account has room, however long it idles: see Choosing an
-account.
+is bound to its account stays while the account has room, however long it idles, but at the first
+request after its compaction: see Choosing an account.
 
 The global pin names one account or several, replacing any pin before it, and the router keeps
 them in the config's order, each once. A request it decides afresh goes to the best of them, by
@@ -5984,7 +5999,7 @@ way in, its splits and its footnote.
   period, which holds no today, none does; the total's are figures of the period Accounts counts
   over.
 - **The footnote,** under the rows, in `text.faint`: `worth: what the same tokens would cost through
-  the API, at its prices as of 7 Oct 2026`, the price table's date, 7 Oct 2026 for the built-in
+  the API, at its prices as of 22 Dec 2026`, the price table's date, 22 Dec 2026 for the built-in
   table and 1 Oct 2026 in the frames, whose fixtures inject a table dated as they were drawn, and
   split by model, `, each version at its own price` after it. The heads, the rows a row under them
   and the footnote a row under the rows are laid down the view as parts by flex: where the rows
@@ -10964,11 +10979,11 @@ from the first day a router that has it runs, so nothing before then is in it.
   tenth more on each token's price, on Claude 4.6 and later, where a request's shape asks for
   `inference_geo` `us`. Each price carries the day it took effect: each model's launch day, and the
   day a price of it changed, as Sonnet 5.5's cache reads did on 7 October 2026, checked against the
-  page again on 11 October and 17 November 2026; so a request can be priced as at its own day or at
-  today's prices, and the views price at today's unless their design says otherwise. Worth is
-  worked out as it's read and never stored, so a release with new prices prices the whole ledger
-  afresh. A model the table doesn't know has no worth, and is shown as unpriced, never as free, as
-  is a request that asked for an inference geo the table doesn't price its model in.
+  page again on 11 October, 17 November and 22 December 2026; so a request can be priced as at its
+  own day or at today's prices, and the views price at today's unless their design says otherwise.
+  Worth is worked out as it's read and never stored, so a release with new prices prices the whole
+  ledger afresh. A model the table doesn't know has no worth, and is shown as unpriced, never as
+  free, as is a request that asked for an inference geo the table doesn't price its model in.
   - Worth is counted in picodollars, a millionth of a millionth of a dollar, in a 64-bit integer,
     which holds some $9.2 million. A worth past it, a request's or a day's, or a sum of worth that
     would pass it as it's summed, a period's, an account's, every account's or a plan's against
@@ -11030,16 +11045,16 @@ from the first day a router that has it runs, so nothing before then is in it.
   gives it its colour. A row a version, by its ids as the price table holds them: its name,
   `Opus 5.5`, `Sonnet 4.5`, `Haiku 4.5`, `Fable 5.1`; its family, as `internal/claude` reads it from
   the id, `opus`; and its shade. Its rows go by family, Opus, Sonnet, Fable, then Haiku, and within
-  a family newest first, by the day each launched, so `Opus 5.5` comes before `Opus 5`. The four
+  a family newest first, by the day each launched, so `Opus 5.6` comes before `Opus 5.5`. The four
   families are drawn in `viz.family.1` to `viz.family.4`; a family with no hue of its own would draw
   in `text.muted` with its versions, in charts and tables alike. Mythos, which no subscription can
   use, is left out of both tables (the owner, 14 Oct 2026). The table assigns `viz.version.1` to
-  `viz.version.6` in its rows' order: Opus 5.5 and Opus 5, Sonnet 5.5 and Sonnet 5, Fable 5.2, and
-  Haiku 5.5, which took Haiku 4.5's as it was priced on 7 Oct 2026; a release that adds a version
-  assigns them afresh. A version without one draws in its family's colour, mixed 30% toward the
-  canvas when it's older than the family's newest (see Themes). A version the table doesn't name is shown by its id, `claude-` taken off, `opus-6`, in
-  its family's colour, or in `text.muted` where its family has none. Tables name versions; charts
-  keep to families.
+  `viz.version.6` in its rows' order: Opus 5.6 and Opus 5.5, Sonnet 5.6 and Sonnet 5.5, Fable 5.2,
+  and Haiku 5.5; a release that adds a version assigns them afresh, as Opus 5.6 and Sonnet 5.6 did,
+  which left Opus 5 and Sonnet 5 none. A version without one draws in its family's colour, mixed 30%
+  toward the canvas when it's older than the family's newest (see Themes). A version the table
+  doesn't name is shown by its id, `claude-` taken off, `opus-6`, in its family's colour, or in
+  `text.muted` where its family has none. Tables name versions; charts keep to families.
 - **Requests,** wherever a view or a command counts them, are a summary's `upstream` and `unsent`
   together: every message, the kind of request that spends quota, whether it went upstream or the
   router answered it itself. Claude Code's quota checks and the counts of tokens, which spend
@@ -11921,11 +11936,12 @@ which look back through the request ledger, the readings history and the router'
 without the router; `usage`, the user's printout of every account's windows, and `dashboard`, the
 user's live dashboard, which Claude points to rather than runs, as `status` gives it what they show;
 `pin`, to one account or the best of several, a pin its pool's; and `logs`; a move costs one slower
-turn, and a moved Claude Sonnet 5.5 or Claude Fable 5.2 session carries on without its earlier
-reasoning; artifacts always live on the session's pool's primary; and `switchboard --help` for the
-rest. With pools: a session's pool is in `$SWITCHBOARD_POOL`, which Claude passes as
-`--pool "$SWITCHBOARD_POOL"` to every verb that takes it, so it reads and acts on its own pool,
-named, the variable empty, and `--pool ""` no flag, outside a pool (see Reading a pool).
+turn, and a moved session on a model whose thinking is bound to its account, which the skill names,
+carries on without its earlier reasoning, but at a compaction; artifacts always live on the
+session's pool's primary; and `switchboard --help` for the rest. With pools: a session's pool is in
+`$SWITCHBOARD_POOL`, which Claude passes as `--pool "$SWITCHBOARD_POOL"` to every verb that takes
+it, so it reads and acts on its own pool, named, the variable empty, and `--pool ""` no flag,
+outside a pool (see Reading a pool).
 
 ## The session hook
 
@@ -12565,8 +12581,8 @@ fails as it is; one that parses has every problem reported at once:
   families it has been seen on (responses and probes reveal this), and to every model until it has
   been seen. A family is read from the model id: haiku, sonnet, opus or fable.
 - Whether a model's thinking is bound to the account that produced it is read from the model id
-  too, against the list in `internal/claude`: an id starting `claude-sonnet-5-5`, Claude Sonnet
-  5.5's, today.
+  too, against the list in `internal/claude`: an id starting `claude-opus-5-6`,
+  `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-fable-5-2` or `claude-haiku-5-5` today.
 
 ### Control API
 
@@ -13793,6 +13809,9 @@ any of it. Times are the Mac's, UTC+1.
   `syscall.Exec` keeps it. The Mac's Overview then drew 1.3.3's rule, `no Fable use` on an
   account held at its week's limit (the owner). Hence the restart onto an upgrade holds as Live
   updates says; what it carries back is still owed (see Checks owed).
+- **22 December 2026: the quota check on Claude Opus 5.6.** The API refuses the quota check Claude
+  Code sends as it starts on Claude Opus 5.6, as on Claude Opus 5.5, seen in requests. Hence step 7
+  of Choosing an account holds for both.
 
 ## Checks owed
 

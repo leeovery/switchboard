@@ -5,13 +5,15 @@ import "slices"
 // Pricing is the price table switchboard carries: every model on Anthropic's
 // pricing page, https://platform.claude.com/docs/en/about-claude/pricing, as
 // read on 7 October 2026, the day the ledger began recording, and checked on
-// 11 October and again on 17 November, but those the API had retired by then,
-// as no answer of theirs is in the ledger to price, and the Mythos models,
-// open only to verified organizations. Each model's prices are those it launched with, on
-// the day its release notes give, with a row more from each day one of them
-// changed, as Claude Sonnet 5.5's cache reads did on 7 October 2026. A cache
-// read is the page's own price, never worked out from the input's, as its
-// share of it differs from model to model. US-only inference costs a tenth
+// 11 October, 17 November and 22 December, but the Mythos models, open only to
+// verified organizations, and those the API had retired before the ledger
+// began, as no answer of theirs is in it to price. One retired since keeps its
+// rows, as Claude Sonnet 4.5 does, retired on 30 November 2026, for the
+// requests the ledger holds of it. Each model's prices are those it launched
+// with, on the day its release notes give, with a row more from each day one
+// of them changed, as Claude Sonnet 5.5's cache reads did on 7 October 2026. A
+// cache read is the page's own price, never worked out from the input's, as
+// its share of it differs from model to model. US-only inference costs a tenth
 // more on Claude 4.6 and later, and a web search $10 a thousand, beyond its
 // tokens, on every model. No long-context rate is kept: Claude 4.6 and later
 // price their whole context at their standard rates, but Claude Haiku 5.5,
@@ -25,16 +27,18 @@ import "slices"
 // April 2025. And it names the models' versions, a row each, by family, in
 // the order Families gives, Opus, Sonnet, Fable, then Haiku, and within a
 // family newest first, by the day each launched.
-var Pricing = Table{AsOf: "2026-11-17", Plans: plans, Versions: versions, Models: []Model{
+var Pricing = Table{AsOf: "2026-12-22", Plans: plans, Versions: versions, Models: []Model{
 	priced("2026-11-09", 8, 10, 16, 0.20, 40, usOnly, "claude-fable-5-2"),
 	priced("2026-09-01", 10, 12.50, 20, 0.25, 50, usOnly, "claude-fable-5-1"),
 	priced("2026-06-09", 10, 12.50, 20, 1, 50, usOnly, "claude-fable-5"),
+	priced("2026-12-21", 4, 5, 8, 0.20, 20, usOnly, "claude-opus-5-6"),
 	priced("2026-09-22", 4, 5, 8, 0.20, 20, usOnly, "claude-opus-5-5"),
 	priced("2026-07-24", 5, 6.25, 10, 0.50, 25, usOnly, "claude-opus-5"),
 	priced("2026-05-28", 5, 6.25, 10, 0.50, 25, usOnly, "claude-opus-4-8"),
 	priced("2026-04-16", 5, 6.25, 10, 0.50, 25, usOnly, "claude-opus-4-7"),
 	priced("2026-02-05", 5, 6.25, 10, 0.50, 25, usOnly, "claude-opus-4-6"),
 	priced("2025-11-24", 5, 6.25, 10, 0.50, 25, globalOnly, "claude-opus-4-5-20251101", "claude-opus-4-5"),
+	priced("2026-12-21", 2, 2.50, 4, 0.10, 10, usOnly, "claude-sonnet-5-6"),
 	priced("2026-09-28", 2, 2.50, 4, 0.20, 10, usOnly, "claude-sonnet-5-5").then("2026-10-07", 2, 2.50, 4, 0.10, 10),
 	priced("2026-06-30", 2, 2.50, 4, 0.20, 10, usOnly, "claude-sonnet-5"),
 	priced("2026-02-17", 3, 3.75, 6, 0.30, 15, usOnly, "claude-sonnet-4-6"),
@@ -52,12 +56,14 @@ var plans = []Plan{
 
 // versions are the version table's rows.
 var versions = shaded([]Version{
+	version("Opus 5.6", "claude-opus-5-6"),
 	version("Opus 5.5", "claude-opus-5-5"),
 	version("Opus 5", "claude-opus-5"),
 	version("Opus 4.8", "claude-opus-4-8"),
 	version("Opus 4.7", "claude-opus-4-7"),
 	version("Opus 4.6", "claude-opus-4-6"),
 	version("Opus 4.5", "claude-opus-4-5-20251101", "claude-opus-4-5"),
+	version("Sonnet 5.6", "claude-sonnet-5-6"),
 	version("Sonnet 5.5", "claude-sonnet-5-5"),
 	version("Sonnet 5", "claude-sonnet-5"),
 	version("Sonnet 4.6", "claude-sonnet-4-6"),

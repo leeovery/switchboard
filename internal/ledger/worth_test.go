@@ -69,7 +69,7 @@ func TestEachKindOfCountIsWorthItsPrice(t *testing.T) {
 }
 
 func TestEachModelIsPricedAsAnthropicsPricingPageGivesIt(t *testing.T) {
-	// The prices Anthropic's pricing page gave on 17 November 2026, as dollars
+	// The prices Anthropic's pricing page gave on 22 December 2026, as dollars
 	// a million tokens: of input, writing the cache for five minutes and for
 	// an hour, reading it, and output; Claude Haiku 5.5's for a prompt up to
 	// 100,000 tokens.
@@ -80,12 +80,14 @@ func TestEachModelIsPricedAsAnthropicsPricingPageGivesIt(t *testing.T) {
 		{ids: []string{"claude-fable-5-2"}, input: 8, write5m: 10, write1h: 16, read: 0.20, output: 40},
 		{ids: []string{"claude-fable-5-1"}, input: 10, write5m: 12.50, write1h: 20, read: 0.25, output: 50},
 		{ids: []string{"claude-fable-5"}, input: 10, write5m: 12.50, write1h: 20, read: 1, output: 50},
+		{ids: []string{"claude-opus-5-6"}, input: 4, write5m: 5, write1h: 8, read: 0.20, output: 20},
 		{ids: []string{"claude-opus-5-5"}, input: 4, write5m: 5, write1h: 8, read: 0.20, output: 20},
 		{ids: []string{"claude-opus-5"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-8"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-7"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-6"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-5-20251101", "claude-opus-4-5"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
+		{ids: []string{"claude-sonnet-5-6"}, input: 2, write5m: 2.50, write1h: 4, read: 0.10, output: 10},
 		{ids: []string{"claude-sonnet-5-5"}, input: 2, write5m: 2.50, write1h: 4, read: 0.10, output: 10},
 		{ids: []string{"claude-sonnet-5"}, input: 2, write5m: 2.50, write1h: 4, read: 0.20, output: 10},
 		{ids: []string{"claude-sonnet-4-6"}, input: 3, write5m: 3.75, write1h: 6, read: 0.30, output: 15},
@@ -156,7 +158,7 @@ func TestClaudeFable52IsPricedFromTheDayItLaunched(t *testing.T) {
 		want            float64
 	}{
 		{name: "the day it launched", date: "2026-11-09", want: launched},
-		{name: "the day the table was checked", date: "2026-11-17", want: launched},
+		{name: "the day the table was checked", date: "2026-12-22", want: launched},
 		{name: "the day it launched, in the US, a tenth more", date: "2026-11-09", geo: "us", want: launched * 1.1},
 	}
 	for _, tt := range tests {

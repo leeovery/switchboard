@@ -240,8 +240,8 @@ func (t *Theme) derive() {
 
 // versionSlots are the families viz.version.1 to viz.version.6 take their
 // hues from, as the version table assigns them, and which are older than
-// their family's newest: Opus 5.5 and Opus 5, Sonnet 5.5 and Sonnet 5, Fable
-// 5.1, and Haiku 5.5.
+// their family's newest: Opus 5.6 and Opus 5.5, Sonnet 5.6 and Sonnet 5.5,
+// Fable 5.2, and Haiku 5.5.
 var versionSlots = [...]struct {
 	family Token
 	older  bool

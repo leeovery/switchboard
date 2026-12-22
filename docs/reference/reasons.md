@@ -50,7 +50,7 @@ pass over one you don't know. In the forms below, `<id>` is the id of an account
 | `<reason>, <id> under pressure` | Any reason above, if passing over `<id>` changed the choice. |
 
 - **`bound`** keeps a session that has been idle past the cache hour, because the model's
-  thinking is bound to that account.
+  thinking is bound to that account. The first request after a compaction is never kept this way.
 - **`no account has room`** sends the request where the API will say why, or switchboard answers
   429 itself.
 - **`back where it was before its request`** puts the session back on the account it was on.

@@ -498,7 +498,7 @@ func TestTheVersionShownIsTheTablesWithItsShade(t *testing.T) {
 		version string
 		want    ledger.Version
 	}{
-		{version: "Opus 5.5", want: ledger.Version{Name: "Opus 5.5", Family: "opus", Shade: 1}},
+		{version: "Opus 5.5", want: ledger.Version{Name: "Opus 5.5", Family: "opus", Shade: 2}},
 		{version: "opus-9", want: ledger.Version{Name: "opus-9", Family: "opus"}},
 	}
 	for _, tt := range tests {

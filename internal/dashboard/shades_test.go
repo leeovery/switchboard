@@ -99,9 +99,9 @@ func TestAVersionIsDrawnInItsShade(t *testing.T) {
 		version ledger.Version
 		want    hue
 	}{
-		{version: version("claude-opus-5-5"), want: hue{token: theme.VizVersion1}},
-		{version: version("claude-opus-5"), want: hue{token: theme.VizVersion2}},
-		{version: version("claude-sonnet-5"), want: hue{token: theme.VizVersion4}},
+		{version: version("claude-opus-5-6"), want: hue{token: theme.VizVersion1}},
+		{version: version("claude-opus-5-5"), want: hue{token: theme.VizVersion2}},
+		{version: version("claude-sonnet-5-5"), want: hue{token: theme.VizVersion4}},
 		{version: version("claude-haiku-5-5"), want: hue{token: theme.VizVersion6}},
 		{version: version("claude-haiku-4-5"), want: hue{token: theme.VizFamily4, fade: theme.OlderFade}},
 		{version: version("claude-opus-4-8"), want: hue{token: theme.VizFamily1, fade: theme.OlderFade}},
@@ -119,7 +119,7 @@ func TestAVersionIsDrawnInItsShade(t *testing.T) {
 // An older version the version table gives no shade is drawn as the theme
 // draws an older one's: its family's hue mixed 30% toward the canvas, and its
 // steps from there; or, in the terminal theme, which mixes nothing, faint in
-// its family's colour, as the terminal theme draws Opus 5 and Sonnet 5.
+// its family's colour, as the terminal theme draws Opus 5.5 and Sonnet 5.5.
 func TestAnOlderVersionIsMixedTowardTheCanvasOrFaint(t *testing.T) {
 	haiku45, _ := ledger.Pricing.Version("claude-haiku-4-5")
 	older := versionHue(haiku45)
@@ -135,8 +135,8 @@ func TestAnOlderVersionIsMixedTowardTheCanvasOrFaint(t *testing.T) {
 		t.Error("Haiku 4.5 is drawn faint in nord, want it mixed toward the canvas instead")
 	}
 	term := Screen(builtin(t, theme.Terminal))
-	opus5, _ := ledger.Pricing.Version("claude-opus-5")
 	opus55, _ := ledger.Pricing.Version("claude-opus-5-5")
+	opus56, _ := ledger.Pricing.Version("claude-opus-5-6")
 	for _, tt := range []struct {
 		name  string
 		k     ink
@@ -145,8 +145,8 @@ func TestAnOlderVersionIsMixedTowardTheCanvasOrFaint(t *testing.T) {
 	}{
 		{name: "Haiku 4.5", k: older.ink(), faint: true, like: theme.VizFamily4},
 		{name: "Haiku 4.5's third step", k: stepInk(older, 3), faint: true, like: theme.VizFamily4},
-		{name: "Opus 5", k: versionHue(opus5).ink(), faint: true, like: theme.VizFamily1},
-		{name: "Opus 5.5", k: versionHue(opus55).ink(), like: theme.VizFamily1},
+		{name: "Opus 5.5", k: versionHue(opus55).ink(), faint: true, like: theme.VizFamily1},
+		{name: "Opus 5.6", k: versionHue(opus56).ink(), like: theme.VizFamily1},
 	} {
 		if got := term.faint(tt.k); got != tt.faint {
 			t.Errorf("in the terminal theme, %s is drawn faint: %v, want %v", tt.name, got, tt.faint)
