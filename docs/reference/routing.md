@@ -101,7 +101,7 @@ account heading for its limit.
   - a new session, and a request without a session;
   - a session chosen afresh after an idle hour;
   - a move after a compaction;
-  - a running session that a pin set with `--move` moves;
+  - a running session moved by a pin set with `--move`;
   - a session moved off an account that can't serve it, or whose own pin gives way.
 - **What stays:** every other running session, and a session with a pin of its own.
 

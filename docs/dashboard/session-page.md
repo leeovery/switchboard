@@ -45,7 +45,7 @@ of the turn says `loading…` until they're read.
 An open turn fills the rows there are as you open it:
 
 - the rows left under the turns, however many;
-- or, if the turns fill the screen, the rows under the turn, up to five requests.
+- or, if that's fewer, up to five under the turn itself.
 
 On a short screen, that's down to one. The number holds as new turns arrive, until you open the
 turn again or resize the screen. An account joining takes a row from the turns. The open turn
