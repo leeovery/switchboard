@@ -75,8 +75,8 @@ environment.
   with `defaults write`. If `install` can't read the LaunchAgent in place, they're lost, and
   `install` says so.
 - **A `HOME` it sets is dropped,** because launchd gives the router yours.
-- **`install` waits for the router** where the environment it writes keeps its state, and nowhere
-  else.
+- **`install` waits for the router** where the environment it writes keeps its state. If no router
+  answered before, it also takes one that answers where your shell keeps its state.
 
 ### Notifications
 

@@ -13,10 +13,12 @@ Tue 6 Oct 2026
 …
 Weeks: two is one more than you need
   as now: short on 1 of 3 weeks  ·  with one fewer: short on 1  ·  with one more: short on none
-  work: ends most weeks with room  ·  limit hit 1 of 3 weeks  ·  30% left at a reset, on average
-  personal: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average
+  work: ends most weeks with room  ·  limit hit 1 of 3 weeks  ·  30% left at a reset, on average  ·  without it, the rest: short on 1
+  personal: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
   all accounts: room to spare together  ·  55% left at a reset, on average
   work is the one to drop
+  an estimate, from replaying these weeks with one account fewer or more
+…
 ```
 
 ```bash
@@ -159,7 +161,7 @@ verdict:
 ## Windows
 
 `--windows` prints, in place of the days, a line each time a window changed its use, its reset or
-its status.
+its status. There's a line too when the reserve the router held the account to changed.
 
 ```console
 $ switchboard history --windows \

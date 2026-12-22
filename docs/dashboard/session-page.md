@@ -14,7 +14,8 @@ most.
 
 To open the page, do one of these:
 
-- Press `enter` on a session on [Sessions](sessions.md), or in Detail on [Accounts](accounts.md).
+- Press `enter` on a session on [Sessions](sessions.md), in Detail on [Accounts](accounts.md), or in
+  SESSIONS on [Projects](projects.md).
 - Press `s` on a line of [the Log](log.md).
 - Click a session row in SESSIONS on the [Overview](overview.md).
 
@@ -41,10 +42,10 @@ its details.
 The requests of a turn are read from the ledger as you open it. If that takes a moment, the foot
 of the turn says `loading…` until they're read.
 
-An open turn fills the rows there are as you open it, up to five requests:
+An open turn fills the rows there are as you open it:
 
-- the rows left under the turns;
-- or, if the turns fill the screen, the rows under the turn.
+- the rows left under the turns, however many;
+- or, if the turns fill the screen, the rows under the turn, up to five requests.
 
 On a short screen, that's down to one. The number holds as new turns arrive, until you open the
 turn again or resize the screen. An account joining takes a row from the turns. The open turn
@@ -67,10 +68,12 @@ On a short screen, the page keeps its rows for the turns. The other parts give w
 With a turn open, the page keeps five of its requests until the blank rows have gone. Then it
 shows fewer, down to one.
 
-| Height | Always shows |
-|---|---|
-| From 10 rows, or 11 on a phone | a turn |
-| From 13 rows, or 14 on a phone | a turn you've opened, whole |
+The fewest rows the page needs depend on how the tabs lay out:
+
+| Always shows | Wide screen | Phone, tabs on one row | Phone, tabs on two rows |
+|---|---|---|---|
+| A turn | 10 rows | 12 rows | 13 rows |
+| A turn you've opened, whole | 13 rows | 15 rows | 16 rows |
 
 ## Keys on the session page
 

@@ -111,8 +111,9 @@ plan ultra (was none), the primary in place of
 h8rc, reserve 2.5% (was none)
 ```
 
-The output is one line, wrapped here. If every value given is what the account has already, `edit`
-says so and writes nothing.
+The output is one line, wrapped here. If `--primary` moves the primary, a second line can say what
+the sessions running keep. If every value given is what the account has already, `edit` says so and
+writes nothing.
 
 ### Moving an account to another pool
 
@@ -183,8 +184,8 @@ deletes the token file and the token's `.taken` file.
 - **The only account can't be removed.**
 - **Removing the primary** says which account is the primary now.
 - **Removing the last account in a pool** says the pool has no accounts now.
-- **Sessions running on the removed token** stay routed as the primary's sessions, for a week.
-  `remove` says if the primary has no usable token.
+- **Sessions running on the removed token** stay routed for a week, as sessions of the primary in
+  the account's pool. `remove` says if that primary has no usable token.
 
 The router stops using the token of a removed account within about 3 seconds. If the token file
 can't be deleted, `remove` fails, and says why. Token files that are links are covered in

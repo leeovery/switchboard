@@ -38,8 +38,6 @@ such as a secrets manager or a dotfiles step:
 - Write a temporary file beside the token file, then rename it into place, as switchboard does.
 - A token file can be a link to a file kept elsewhere. Switchboard writes a new token through the
   link, to the file it leads to.
-- If a new account's token file already holds a usable token, `accounts add` adds the account
-  without asking for one.
 
 ## When switchboard reads them
 
@@ -148,7 +146,7 @@ A running session keeps the token it started with:
 | If | Then |
 |---|---|
 | You replace an account's token | Sessions started before still carry the old token. The router routes them as that account for 7 days. |
-| You remove an account | Sessions started on its token still carry it. The router routes them as sessions of the primary for 7 days. |
+| You remove an account | Sessions started on its token still carry it. The router routes them as sessions of the primary in the account's pool for 7 days. If that pool has no accounts left, that's the primary of the first pool. |
 
 The router keeps none of these tokens, only their SHA-256 hashes.
 
@@ -170,8 +168,8 @@ If you configure that account here, the token is its own, given to the wrong acc
 then says so, and names the command that gives it to that account:
 
 ```console
-$ switchboard accounts token work
-Error: the token is for another subscription, that of "Side" (side), an account configured here, so nothing is saved: it's that account's token, given the wrong one: give it side with switchboard accounts token side
+$ switchboard accounts token b6s7
+Error: the token is for another subscription, that of "Side" (h8rc), an account configured here, so nothing is saved: it's that account's token, given the wrong one: give it h8rc with switchboard accounts token h8rc
 ```
 
 ## Related

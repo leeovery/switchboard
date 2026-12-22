@@ -192,7 +192,7 @@ A release that summarises days in a new way summarises every kept day again, onc
   exception is a day that can't be summarised then, for example because a file can't be opened.
 - Until its turn comes, `history` and the dashboard work the day out from its lines as they read
   it, with the same figures.
-- A day whose lines are gone keeps the summary it had.
+- A day whose lines and readings are both gone keeps the summary it had.
 
 ## Kept for good
 

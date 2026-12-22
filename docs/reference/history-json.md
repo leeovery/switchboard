@@ -55,8 +55,8 @@ The windows of an account are its own, whatever pool it's in.
 
 | Blocks | Begin at |
 |---|---|
-| `days`, `year`, `months`, `tokens`, `removed` and `moved` | The first day of work in the pool, if that's after the days asked for begin |
-| `weeks`, `totals` and `plans` | The first day asked for |
+| `days`, `year`, `months`, `tokens`, `plans`, `removed` and `moved` | The first day of work in the pool, if that's after the days asked for begin |
+| `weeks`, `totals` and `capacity` | The first day asked for |
 
 ## `days`
 

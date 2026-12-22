@@ -27,13 +27,16 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
   every account at a moment. `views` builds each view's data from that, the router's sessions and
   request stream, and the recorded files: one function a view, read alike by the dashboard and the
   verbs. `prose` words every plain value.
-- **Showing it:** `dashboard` draws (Lip Gloss), `dashboard/watch` runs it (Bubble Tea), and
-  `theme` colours it. `cli` holds the commands, kept thin. `setup`, `accounts`, `service`,
-  `skill`, `sessionhook` and `shell` install and manage; `sessionhook` also answers Claude Code's
-  SessionStart hook, telling a session that didn't start through switchboard. `setuptoken` makes
-  an account's token by running `claude setup-token` on a terminal of its own and reading it off
-  the screen. `shell` writes switchboard's file for each shell and the line that loads it, and
-  asks the user's login shell which `claude` it runs.
+- **Its own files:** `identity` makes each account's and pool's id and keeps the accounts record,
+  `idmove` moves the record onto those ids and to pools, `routercopy` keeps the router's own copy of
+  the binary, and `filestate` tells whether a file has changed.
+- **Showing it:** `dashboard` draws (Lip Gloss), `dashboard/watch` runs it (Bubble Tea), `theme`
+  colours it, and `swipe` reads which way the Mac scrolls. `cli` holds the commands, kept thin.
+  `setup`, `accounts`, `service`, `skill`, `sessionhook` and `shell` install and manage;
+  `sessionhook` also answers Claude Code's SessionStart hook, telling a session that didn't start
+  through switchboard. `setuptoken` makes an account's token by running `claude setup-token` on a
+  terminal of its own and reading it off the screen. `shell` writes switchboard's file for each
+  shell and the line that loads it, and asks the user's login shell which `claude` it runs.
 - **One owner per fact.** Each fact is worked out once, in `status` or `views`, and every tab and
   verb reads it there, never again in a drawing package or a command. The guards hold it
   (`status/guard_test.go`, `views/guard_test.go`, `prose/guard_test.go`, built on
@@ -60,10 +63,11 @@ go build ./...
 ## House rules
 
 - **Go 1.27, standard library first.** A new dependency needs a stated reason in its PR. The
-  expected ones: `spf13/cobra` for commands; `charm.land/bubbletea/v2` and
-  `charm.land/lipgloss/v2` for the dashboard, with `charmbracelet/colorprofile`,
-  `charmbracelet/x/ansi` and `charmbracelet/x/term`; and `BurntSushi/toml` for config. No helper
-  or utility libraries: no `samber/*`, no `testify`, no `lo`.
+  expected ones: `spf13/cobra` for commands; `charm.land/bubbletea/v2` and `charm.land/lipgloss/v2`
+  for the dashboard, with `charmbracelet/colorprofile`, `charmbracelet/x/ansi` and
+  `charmbracelet/x/term`; `BurntSushi/toml` for config; `golang.org/x/sys` for the system calls
+  `syscall` lacks; and `golang.org/x/text` to compare folders as macOS does. No helper or utility
+  libraries: no `samber/*`, no `testify`, no `lo`.
 - **Layout:** `cmd/switchboard` holds `main`. Everything else lives under `internal/`, one package
   per concern.
 - **Tests:** the standard `testing` package, table-driven where cases differ only by data, and
@@ -133,10 +137,10 @@ notifications. Ever.
   `t.TempDir()`; set variables with `t.Setenv`.
 - **Every package with tests** runs them through `internal/testguard`, in a `TestMain` of that one
   statement: `func TestMain(m *testing.M) { os.Exit(testguard.Main(m)) }`. It gives the tests a
-  throwaway home, clears the `SWITCHBOARD_`, `CLAUDE_` and `ANTHROPIC_` variables, puts only stubs
-  of `claude`, `osascript`, `launchctl`, `tmux` and `open` on `PATH`, and lets transports dial
-  loopback alone. It fails the run, even when every test passed, where a stub ran, a dial was
-  blocked, or anything real of switchboard's or Claude Code's changed.
+  throwaway home, clears the `SWITCHBOARD_`, `CLAUDE_`, `ANTHROPIC_`, `TMUX`, `ZMX_` and proxy
+  variables, puts only stubs of `claude`, `osascript`, `launchctl`, `tmux` and `open` on `PATH`, and
+  lets transports dial loopback alone. It fails the run, even when every test passed, where a stub
+  ran, a dial was blocked, or anything real of switchboard's or Claude Code's changed.
 - **testguard's own tests read the module's source** and fail on: a package with tests but without
   that `TestMain`; a change to the environment outside `testguard`; a process started outside its
   allow-list; an `http.Transport` not cloned from `http.DefaultTransport`; `os/user`; or the

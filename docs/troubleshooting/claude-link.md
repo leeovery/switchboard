@@ -105,9 +105,10 @@ new terminal. That takes the switchboard folder off `PATH`.
 | fish | `config.fish` where fish reads it |
 | Any other | None |
 
-For bash with none of those files, `setup` makes `~/.bash_profile`. For another shell, it shows
-the bin directory to put first on `PATH` yourself. A startup file that's a link, such as one into
-your dotfiles, is written where the link leads. `setup` adds the line only once, ever.
+For bash with none of those files, `setup` makes `~/.bash_profile`. For another shell, it shows the
+bin directory to put first on `PATH` yourself. A startup file that's a link, such as one into your
+dotfiles, is written where the link leads. `setup` never adds a second copy of the line. If you take
+the line out, `setup` offers it again.
 
 `init.bash` is plain POSIX shell, so a `~/.profile` that `sh` reads too can load it. Its
 completions are in `completion.bash` beside it.

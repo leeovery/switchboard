@@ -53,11 +53,12 @@ that prefix off a request before it goes upstream.
 | `X-Switchboard-Dir` | The directory `claude` started in, with your home as `~`. |
 | `X-Switchboard-Project` | The project the session runs in, with your home as `~`. |
 | `X-Switchboard-Pool` | The id of the pool the session is in. The router routes its requests within it. |
+| `X-Switchboard-Name` | The name of the terminal session `claude` started in. |
 
 - **`X-Switchboard-Dir`** percent-encodes only what a header can't carry. That's a control
-  character, a byte past ASCII, a `%`, or a space at either end. `X-Switchboard-Project` is
-  encoded the same way.
+  character, a byte past ASCII, a `%`, or a space at either end. `X-Switchboard-Project` and
+  `X-Switchboard-Name` are encoded the same way.
 - **A request without `X-Switchboard-Pool`** comes from a session started before pools. The router
   routes it in the first pool.
-- **The directory, the project and the pool** go only to a router whose `GET /health` answer says
-  `strips_own_headers`. See [The control API](control-api.md).
+- **The directory, the project, the pool and the name** go only to a router whose `GET /health`
+  answer says `strips_own_headers`. See [The control API](control-api.md).

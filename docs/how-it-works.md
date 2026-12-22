@@ -60,21 +60,27 @@ What the router never touches:
   Claude Code holds: the token of the [primary](glossary.md) in its pool.
 
 On every request, the router also takes off switchboard's own headers, named `X-Switchboard-…`, so
-Anthropic never sees one. `switchboard run` uses them to pass a pin, and the folder a session
-started in.
+Anthropic never sees one. `switchboard run` uses them to pass a pin, and the folder, project, pool
+and [name](reference/environment.md) of a session.
 
 ## Reading the usage
 
-Every answer from Anthropic carries headers that say how full each window of the account is, and
+Anthropic's answers to messages carry headers that say how full each window of the account is, and
 when each resets:
 
 - the week that every model shares;
 - the 5-hour window, on Pro and Max plans, though verified Ultra plans don't have one;
 - a week of its own for some models, such as Fable.
 
-The router reads these off every answer, so knowing the usage costs nothing extra. Only a 429 that
-refuses the request itself carries none. Each answer gives the account's whole usage, from
-wherever it was used: your phone, claude.ai, or Claude Code run without switchboard.
+The router reads these off each answer, so knowing the usage costs nothing extra. An answer gives
+the account's usage from wherever it was used: your phone, claude.ai, or Claude Code run without
+switchboard. The week of one model comes only on that model's answers.
+
+These answers carry no usage:
+
+- a count of tokens;
+- a 400, for a request Anthropic can't read;
+- a 429 that refuses the request itself.
 
 Switchboard learns which windows an account has from the answers, never from the plan. If the
 answers stop reporting a 5-hour window, the router drops it for that account and logs
@@ -115,7 +121,7 @@ Other sessions never go through the router's choice at all:
 
 | What | Where it goes out |
 |---|---|
-| `switchboard run --direct` | On Claude Code's own login, whatever it's signed into. |
+| `switchboard run --direct` | On Claude Code's own login, whatever it's signed into. It's refused in the folders of a fenced pool. |
 | `when_router_down = "direct"` | On an account of its pool, without the router. |
 | `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` set | On the key, as if switchboard weren't there. |
 | A program whose `PATH` lacks the link | On Claude Code's own login. |

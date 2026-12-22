@@ -38,6 +38,9 @@ logs  prefs.json  state.json  tokens
 - **The shell files** are `init.zsh`, `init.bash`, `completion.bash` and `init.fish`.
 - **The router copy** is the switchboard binary the LaunchAgent runs. `service install` makes it.
   A router started from a LaunchAgent written before the copy existed moves over to it.
+- **`.switchboard.next`** sits beside the router copy while an upgrade waits to take its place.
+- **`.lock`** sits beside the router copy too. Two switchboards writing the copy take turns under
+  it.
 - **The notifications app** is written out by each release, and the router's notifications come
   from it. See [Notifications](../notifications.md).
 - **`.Switchboard.app.sum`** sits beside the app. It holds the SHA-256 of the zip the app was
@@ -65,6 +68,7 @@ the file a login bash reads, and terminals on macOS start a login bash.
 | File | What it holds |
 |---|---|
 | `state.json` | What the router keeps across a restart. See below. |
+| `state.json.corrupt-<time>` | A `state.json` that didn't read, set aside. The newest three are kept. |
 | `control.sock` | The socket of the [control API](control-api.md). |
 | `prefs.json` | What the dashboard remembers. Switchboard's own: its form can change in any release. |
 | `tokens/<id>` | Each account's token. See [Tokens](tokens.md). |
