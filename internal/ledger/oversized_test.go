@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -200,6 +201,43 @@ func TestAnOversizedDayIsBuiltAgainOnlyOnceWhatItWasBuiltFromChanges(t *testing.
 				}
 			})
 		}
+	}
+}
+
+// A day of more sessions than are folded at once is folded a batch at a time,
+// every session once; and one whose first batch is already too large to keep
+// is folded no further.
+func TestADaysSessionsAreFoldedInBatchesUntilTheyreTooLargeToKeep(t *testing.T) {
+	const sessions = 2*ledger.FoldAtOnce + 1
+	w := newLookupWorld(t)
+	lines := make([]ledger.Line, sessions)
+	for i := range lines {
+		lines[i] = askedBy(fmt.Sprint(i), fmt.Sprintf("s-%d", i), on(0, 9, 0))
+	}
+	w.file(0, lines...)
+	w.summarise()
+
+	w.digestEnded()
+
+	handed := make(map[string]int)
+	for _, day := range w.fold.days() {
+		for id := range day.sessions {
+			handed[id]++
+		}
+		if len(day.sessions) > ledger.FoldAtOnce || len(day.taken[dayOf(0)]) != sessions {
+			t.Errorf("a batch of %d sessions was handed on %d lines, want %d sessions at most, on every line of the day", len(day.sessions), len(day.taken[dayOf(0)]), ledger.FoldAtOnce)
+		}
+	}
+	again := slices.ContainsFunc(slices.Collect(maps.Values(handed)), func(times int) bool { return times != 1 })
+	if held := len(w.digestOf(0).Sessions); held != sessions || len(handed) != sessions || again {
+		t.Errorf("the digest holds %d sessions, of %d handed, one more than once %t; want %d, each once", held, len(handed), again, sessions)
+	}
+
+	removeDigests(t, w.dir)
+	fold := &folding{}
+	w.openedToMost(fold).DigestEnded(t.Context(), w.at)
+	if batches := fold.days(); len(batches) != 1 || !w.digestOf(0).Oversized {
+		t.Errorf("the day too large to keep was folded in %d batches, its digest oversized %t; want one, oversized", len(batches), w.digestOf(0).Oversized)
 	}
 }
 

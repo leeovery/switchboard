@@ -13,6 +13,9 @@ import (
 // SummariseAtOnce is how many days a round summarises again at most.
 const SummariseAtOnce = summariseAtOnce
 
+// FoldAtOnce is how many of a day's sessions its Digester is handed at once.
+const FoldAtOnce = foldAtOnce
+
 // SetLooked has a round call looked with the date of each day it summarises
 // once it has looked at the day's files, before it reads them, for tests of
 // what comes between the two.
