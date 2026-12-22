@@ -447,6 +447,17 @@ func TestProviderClassify(t *testing.T) {
 			header: header("anthropic-ratelimit-unified-status", "allowed", "anthropic-ratelimit-unified-grace-5h-status", "rejected", "retry-after", "7"),
 			want:   throttledAfter(7 * time.Second),
 		},
+		{
+			name:   "a limit whose only rejected key isn't a window, naming none",
+			status: http.StatusTooManyRequests,
+			header: header(
+				"anthropic-ratelimit-unified-status", "rejected",
+				"anthropic-ratelimit-unified-reset", "1790619000",
+				"anthropic-ratelimit-unified-5h-status", "allowed",
+				"anthropic-ratelimit-unified-slow-budget-status", "rejected",
+			),
+			want: limitUntil(1790619000),
+		},
 		{name: "a 429 without headers", status: http.StatusTooManyRequests, want: quota.Outcome{Verdict: quota.Served}},
 		{
 			name:   "a 429 without usage headers, asking for a wait and a retry",

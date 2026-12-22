@@ -4,7 +4,7 @@ description: Switchboard spreads Claude Code sessions across several Claude subs
 ---
 
 <!-- switchboard writes this file, and replaces it, edits and all, with each new version. -->
-<!-- switchboard skill version: 24 -->
+<!-- switchboard skill version: 25 -->
 
 `claude` runs through switchboard, a local router that spreads Claude Code sessions across several
 Claude subscriptions, which it calls accounts.
@@ -95,7 +95,7 @@ once it's done.
 A move to another account costs one slower turn while the cache rebuilds there. A Claude Opus 5.6,
 Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Fable 5.2 or Claude Haiku 5.5 session that moves also
 carries on without its earlier reasoning, though just after a compaction little or none of it is
-left to lose.
+left to lose. Switchboard counts a model it doesn't know yet as one of them.
 
 Artifacts and uploads always live on the primary account of the session's pool, whichever account
 the conversation is on.

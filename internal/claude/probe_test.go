@@ -563,6 +563,32 @@ func TestProbe(t *testing.T) {
 			wantErr:   "HTTP 403 · " + endedSubscription[:60],
 			wantAsked: []string{haiku, fable},
 		},
+		{
+			name: "a 403 for one model alone, falling back to the older",
+			replies: map[string]reply{
+				haiku:      withUsage(http.StatusOK, session, week),
+				fable:      apiError(http.StatusForbidden, "Not allowed"),
+				fableOlder: withUsage(http.StatusOK, session, week, fableWeek),
+			},
+			want: probed(
+				quota.Usage{Windows: []quota.Window{session, week, fableWeek}},
+				map[string][]string{"5h": {haiku, fableOlder}, "7d": {haiku, fableOlder}, "7d_oi": {fableOlder}},
+			),
+			wantAsked: []string{haiku, fable, fableOlder},
+		},
+		{
+			name: "a proxy's 401, falling back to the older",
+			replies: map[string]reply{
+				haiku:      withUsage(http.StatusOK, session, week),
+				fable:      proxied(apiError(http.StatusUnauthorized, "Invalid bearer token")),
+				fableOlder: withUsage(http.StatusOK, session, week, fableWeek),
+			},
+			want: probed(
+				quota.Usage{Windows: []quota.Window{session, week, fableWeek}},
+				map[string][]string{"5h": {haiku, fableOlder}, "7d": {haiku, fableOlder}, "7d_oi": {fableOlder}},
+			),
+			wantAsked: []string{haiku, fable, fableOlder},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -595,6 +621,38 @@ func probedIn(organization string, usage quota.Usage, models map[string][]string
 	p := probed(usage, models)
 	p.Organization = organization
 	return p
+}
+
+// An account's refusal is what its probe fails with, whichever of the base
+// family's models was given it, as it's what holds the account back.
+func TestAProbeFailsWithTheAccountsRefusalWhicheverModelWasGivenIt(t *testing.T) {
+	ended := apiError(http.StatusForbidden, endedSubscription)
+	overloaded := apiError(529, "Overloaded")
+	hangs := reply{hang: true}
+	tests := []struct {
+		name          string
+		first, second reply
+		wantAsked     []string
+	}{
+		{name: "the first timing out", first: hangs, second: ended, wantAsked: []string{fable, haiku, haikuNewer}},
+		{name: "the first overloaded", first: overloaded, second: ended, wantAsked: []string{fable, haiku, haikuNewer}},
+		{name: "the second would time out", first: ended, second: hangs, wantAsked: []string{fable, haiku}},
+		{name: "the second would be overloaded", first: ended, second: overloaded, wantAsked: []string{fable, haiku}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			api := newFakeAPI(t, map[string]reply{haiku: tt.first, haikuNewer: tt.second, fable: ended})
+			prober := &claude.Prober{Upstream: api.URL, Version: version, Timeout: 250 * time.Millisecond}
+
+			_, err := prober.Probe(t.Context(), token)
+			if got := quota.RefusalOf(err); got != quota.SubscriptionEnded {
+				t.Errorf("Probe() error %q says the API refused the read as %q, want %q", errorText(err), got, quota.SubscriptionEnded)
+			}
+			if got := api.asked(); !slices.Equal(got, slices.Sorted(slices.Values(tt.wantAsked))) {
+				t.Errorf("models probed = %v, want %v", got, tt.wantAsked)
+			}
+		})
+	}
 }
 
 func TestProbeAsksTheFamiliesAtOnce(t *testing.T) {
