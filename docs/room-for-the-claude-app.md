@@ -37,8 +37,8 @@ the primary is where you'll usually want one.
 - The dashboard marks each cap on the bars with `╎`, and shows `at its cap` with the time the
   account is back.
 - When the window resets, the account takes sessions again.
-- If only reserved room is left, the router leaves it alone, and Claude Code gets a limit refusal
-  from switchboard.
+- If only reserved room is left, the router leaves it alone. Claude Code shows the usual limit
+  message, with the time the first reserve lets go.
 - The Claude app can still use the reserved room, and take the account past its cap, as intended.
 
 ## Good to know

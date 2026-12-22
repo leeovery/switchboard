@@ -70,10 +70,8 @@ type decision struct {
 	noRoom bool
 	// reserved is set when the request goes out on no account, as every one
 	// it could fall back to is held back by its reserve alone, which the
-	// router never spends; back is when the first of them is let go, zero
-	// when that isn't known.
+	// router never spends.
 	reserved bool
-	back     time.Time
 	// closed is set when the request goes out on no account, as none in its
 	// pool will take it, and its client's account isn't in the pool.
 	closed bool
@@ -392,14 +390,9 @@ func (s situation) noRoom() decision {
 		d.account = id
 		return d
 	}
-	if s.accounts.reserving() {
-		d.reserved = true
-		if l := s.accounts.soonest(); l != nil {
-			d.back = l.Until
-		}
-		return d
-	}
 	switch {
+	case s.accounts.reserving():
+		d.reserved = true
 	case s.accounts.has(s.req.Client):
 		d.account = s.req.Client
 	case !s.accounts.pooled(s.req.Client):

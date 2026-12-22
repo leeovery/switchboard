@@ -74,19 +74,16 @@ func (Provider) Classify(status int, h http.Header) quota.Outcome {
 }
 
 // MarkLimited sets h's usage headers to say, as the API says it on a 429, that
-// the request is rejected for want of quota, until until when that's known:
-// the overall status rejected, and the overall reset. Claude Code reads a
-// limit, and when it lifts, off them, and so does Classify.
-func (Provider) MarkLimited(h http.Header, until time.Time) {
+// the request is rejected for want of quota: the overall status rejected, but
+// no claim, so Claude Code tries the request again a few times, then shows
+// the answer's message.
+func (Provider) MarkLimited(h http.Header) {
 	h.Set(overallStatus, string(quota.StatusRejected))
-	if !until.IsZero() {
-		h.Set(overallReset, strconv.FormatInt(until.Unix(), 10))
-	}
 }
 
-// RestateLimit has h, the headers of a 429 at its account's limit, give the
-// limit l instead, until l's Until, now being the time: the overall status,
-// reset and claim, the windows, which are l's in place of the account's own,
+// RestateLimit has h, the headers of a 429, give the limit l in place of any
+// they give, until l's Until, now being the time: the overall status, reset
+// and claim, the windows, which are l's in place of any account's own,
 // and Retry-After, where h has it. Claude Code words its message, and says
 // and waits for the reset, by the first three, and shows the windows' use.
 // What h says of extra usage stands, but its reset, which Claude Code shows in
@@ -96,7 +93,8 @@ func (p Provider) RestateLimit(h http.Header, l quota.Limit, now time.Time) {
 	for _, w := range l.Windows {
 		setWindow(h, w)
 	}
-	p.MarkLimited(h, l.Until)
+	p.MarkLimited(h)
+	h.Set(overallReset, strconv.FormatInt(l.Until.Unix(), 10))
 	h.Del(overageReset)
 	h.Set(representativeClaim, cmp.Or(claims[l.Window], otherClaim))
 	if h.Get("Retry-After") != "" {

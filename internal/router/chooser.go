@@ -148,10 +148,8 @@ type Choice struct {
 	// account the router can send on will take it.
 	NoRoom bool
 	// Reserved is set when the request goes out on no account, as every one
-	// it could fall back to is held back by its reserve alone. Back is when
-	// the first of them has room again, zero when that isn't known.
+	// it could fall back to is held back by its reserve alone.
 	Reserved bool
-	Back     time.Time
 	// Soonest is the limit of the account of the request's pool that can take
 	// the request soonest, when NoRoom is set, whether the request was tried
 	// there or not: nil where that isn't known of any.

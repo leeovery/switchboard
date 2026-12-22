@@ -453,32 +453,34 @@ func (p *proxy) unsendable(w http.ResponseWriter, ex *exchange, a account) {
 
 // reserved answers a request that no account can take without spending its
 // reserve, which the router never does, as the upstream answers one over its
-// account's limit: a 429, shaped as the API shapes its errors, whose usage
-// headers reject it until the first of those accounts has room again, as far
-// as that's known, as Claude Code reads a limit off them.
+// account's limit: a 429, shaped as the API shapes its errors, giving the
+// limit of the first of those accounts to have room again. Where it isn't
+// known when one does, it gives none, so Claude Code shows its message.
 func (p *proxy) reserved(w http.ResponseWriter, ex *exchange, choice Choice) {
 	ex.reason, ex.status = choice.Reason, http.StatusTooManyRequests
 	attrs := []any{"id", ex.id}
-	if !choice.Back.IsZero() {
-		attrs = append(attrs, "until", choice.Back)
+	if l := choice.Soonest; l != nil {
+		attrs = append(attrs, "until", l.Until)
+		p.provider.RestateLimit(w.Header(), *l, p.now())
+	} else {
+		p.provider.MarkLimited(w.Header())
 	}
 	logger.Warn("no account has room outside its reserve; answering 429", attrs...)
-	p.provider.MarkLimited(w.Header(), choice.Back)
 	writeError(w, ex.status, "rate_limit_error",
 		"switchboard: no account has room outside its reserve, which switchboard leaves unused but on the accounts pinned (switchboard pin <id>...)")
 }
 
 // closed answers a request that no account in its pool will take, its
 // client's account outside the pool, as the upstream answers one over its
-// account's limit, as reserved does, when it can go out again not known:
-// nothing goes out on another pool's account, its client's own token among
-// them. Where there are pools to tell apart, it names the pool. It says why,
-// as whyClosed has it, as the limit the answer reads as isn't. A request
-// whose client's account is outside its pool as it arrives strayed refuses,
-// so this answers one whose account left the pool between that check and a
-// choice, as the pools changed; or, with nothing changed, one on a token of
-// an account that has left the config, which strays lets in, as its pool, or
-// none known, is the request's, while its client's account is outside it:
+// account's limit: nothing goes out on another pool's account, its client's
+// own token among them. It gives no limit, as no reset puts right what keeps
+// the request off them, so Claude Code shows its message, which says why, as
+// whyClosed has it, and where there are pools to tell apart, names the pool. A
+// request whose client's account is outside its pool as it arrives strayed
+// refuses, so this answers one whose account left the pool between that check
+// and a choice, as the pools changed; or, with nothing changed, one on a token
+// of an account that has left the config, which strays lets in, as its pool,
+// or none known, is the request's, while its client's account is outside it:
 // the account its tokens went to, in another pool, or, as it holds its own
 // token still, the removed account itself, in none; and the request's pool
 // has none to fall back to.
@@ -488,7 +490,7 @@ func (p *proxy) closed(w http.ResponseWriter, ex *exchange, choice Choice) {
 	why := p.whyClosed(pools, ex.pool)
 	attrs := append([]any{"id", ex.id}, poolSaid(ex.pool)...)
 	logger.Warn("no account in the request's pool can take it; answering 429", append(attrs, "why", why)...)
-	p.provider.MarkLimited(w.Header(), time.Time{})
+	p.provider.MarkLimited(w.Header())
 	message := "switchboard: no account can take the request"
 	if pool := pools.shown(ex.pool); pool != "" {
 		message = "switchboard: no account in pool " + pool + " can take the request"

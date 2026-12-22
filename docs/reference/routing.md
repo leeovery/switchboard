@@ -122,6 +122,9 @@ refusal. These are the finer points:
 - **When every account in the pool is out,** the refusal Claude Code gets is one from Anthropic. The
   router changes its reset to the soonest time an account in the pool can take the request. The
   limit it names, and the use of each window, become that account's too.
+- **When only reserves are left,** nothing goes to Anthropic. The refusal is from switchboard, with
+  the same soonest time, and Claude Code shows it as a limit. If that time isn't known, Claude Code
+  shows an error from switchboard instead, which says why.
 - **The soonest time counts every account in the pool,** whether the request was tried there or
   not. If an account is at several limits, it counts from the last of them to reset. If a reserve
   holds an account back, it counts from when the reserve lets go. So the time can be later than the

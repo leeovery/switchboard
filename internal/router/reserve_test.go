@@ -118,6 +118,28 @@ func TestAPinSpendsItsAccountsReserve(t *testing.T) {
 	waitForLine(t, log, "msg=routed", "session=one", "account=side", `reason="moved: work is at its reserve"`)
 }
 
+// With no time to tell, a claim would have Claude Code say a limit is reached,
+// and nothing of why or till when: without one it shows the message.
+func TestWithNoRoomButInTheReservesAndNoResetKnownTheRoutersAnswerClaimsNoLimit(t *testing.T) {
+	r := newRouted(t, workPrimary, func(cfg *router.Config) { cfg.Accounts[2].Reserve = 0.1 })
+	atReserve := sessionAt(0.95)
+	atReserve.ResetsAt = time.Time{}
+	r.readsAs(workToken, atReserve, weekOf(0.5, 24*time.Hour))
+	r.readsAs(sideToken, atReserve, weekOf(0.5, 30*time.Hour))
+
+	resp := send(t, http.MethodPost, r.proxy+"/v1/messages", claudeCode(workToken), strings.NewReader(messages))
+	body := readAll(t, resp)
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("answered %d %s, want a 429", resp.StatusCode, body)
+	}
+	checkAPIError(t, body, "rate_limit_error", "switchboard: no account has room outside its reserve")
+	for name, want := range map[string]string{"Status": "rejected", "Reset": "", "Representative-Claim": "", "5h-Status": ""} {
+		if got := resp.Header.Get("Anthropic-Ratelimit-Unified-" + name); got != want {
+			t.Errorf("the 429's %s = %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestWithNoRoomButInTheReservesTheRouterAnswers429Itself(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, workPrimary, func(cfg *router.Config) { cfg.Accounts[2].Reserve = 0.1 })
@@ -133,9 +155,13 @@ func TestWithNoRoomButInTheReservesTheRouterAnswers429Itself(t *testing.T) {
 	}
 	checkAPIError(t, body, "rate_limit_error", "switchboard: no account has room outside its reserve")
 	wantHeaders := map[string]string{
-		"Anthropic-Ratelimit-Unified-Status": "rejected",
-		"Anthropic-Ratelimit-Unified-Reset":  strconv.FormatInt(session.ResetsAt.Unix(), 10),
-		"Content-Type":                       "application/json",
+		"Anthropic-Ratelimit-Unified-Status":               "rejected",
+		"Anthropic-Ratelimit-Unified-Reset":                strconv.FormatInt(session.ResetsAt.Unix(), 10),
+		"Anthropic-Ratelimit-Unified-Representative-Claim": "five_hour",
+		"Anthropic-Ratelimit-Unified-5h-Status":            "rejected",
+		"Anthropic-Ratelimit-Unified-5h-Reset":             strconv.FormatInt(session.ResetsAt.Unix(), 10),
+		"Anthropic-Ratelimit-Unified-7d-Status":            "allowed",
+		"Content-Type":                                     "application/json",
 	}
 	for name, want := range wantHeaders {
 		if got := resp.Header.Get(name); got != want {
