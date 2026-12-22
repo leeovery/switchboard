@@ -154,55 +154,106 @@ func TestHistorySaysTooFewWhereOneMoreWouldStillLeaveWeeksShort(t *testing.T) {
 	}
 }
 
-// The weeks an account removed since worked in aren't judged, with --since or
-// without, as work and side didn't cope with them alone: a gap where it
-// worked in the middle alone, the estimate's line saying how many weeks are
-// left and since when, and the JSON which.
-func TestHistoryJudgesNoWeekAnAccountRemovedWorkedIn(t *testing.T) {
+// lightThenShort are the Mondays from 10 August on, work and side each light
+// in the weeks to 6 September, and at their limits in each since.
+var lightThenShort = []mondayPeaks{
+	{day: 10, month: time.August, work: 0.1, side: 0.1},
+	{day: 17, month: time.August, work: 0.1, side: 0.1},
+	{day: 24, month: time.August, work: 0.1, side: 0.1},
+	{day: 31, month: time.August, work: 0.1, side: 0.1},
+	{day: 7, month: time.September, work: 0.1, side: 0.1},
+	{day: 14, month: time.September, work: 1, side: 1},
+	{day: 21, month: time.September, work: 1, side: 1},
+	{day: 28, month: time.September, work: 1, side: 1},
+	{day: 5, month: time.October, work: 1, side: 1},
+	{day: 12, month: time.October, work: 1, side: 1},
+}
+
+// recordRemoved has the accounts record keep team, removed on 1 October, and
+// home, which only another Mac configures.
+func recordRemoved(t *testing.T, deps cli.Deps) {
+	t.Helper()
+	state := stateDir(t, deps)
+	writeStateFile(t, state, "accounts.json", []byte(`{"version":1,"accounts":[`+
+		`{"id":"h7c2","label":"team","added":"2026-08-01T09:00:00Z","removed":"2026-10-01T16:00:00Z"},`+
+		`{"id":"p4m2","label":"home","added":"2026-08-01T09:00:00Z"}]}`+"\n"))
+	markMoved(t, state)
+}
+
+// The verdicts start again after the last week an account removed since
+// worked in, with --since or without: never on the weeks before it came,
+// which say nothing of how those left cope now. An account only another Mac
+// configures leaves them as they are.
+func TestHistorysVerdictStartsAgainOnceAnAccountIsRemoved(t *testing.T) {
+	worked := []string{"2026-09-09", "2026-09-16", "2026-09-23", "2026-09-30"}
+	const none = "\nWeeks: not enough weeks yet\n"
+	since := []string{"--since", "2026-08-10"}
+	oneWeek := []string{
+		"\nWeeks: two is one too few\n  as now: short on 1 of 1 week  ·  with one fewer: short on 1  ·  with one more: short on none\n",
+		"  work: hits its limit most weeks  ·  limit hit 1 of 1 week  ·  0% left at a reset, on average  ·  without it, the rest: short on 1\n",
+		"  an estimate, from replaying 1 whole week since 5 Oct with one account fewer or more\n",
+	}
 	tests := []struct {
-		name       string
-		worked     []string
-		wantText   []string
-		wantJudged []string
+		name   string
+		id     string
+		worked []string
+		now    time.Time
+		args   []string
+		want   []string
+		judged []string
 	}{
+		{name: "the week after it went", id: "h7c2", worked: worked, now: october(7, 13, 12, 0), want: []string{none}, judged: []string{}},
+		{name: "the week after it went, --since", id: "h7c2", worked: worked, now: october(7, 13, 12, 0), args: since, want: []string{none}, judged: []string{}},
+		{name: "once a whole week has passed", id: "h7c2", worked: worked, now: october(14, 13, 12, 0), want: oneWeek, judged: []string{"2026-10-05"}},
+		{name: "once a whole week has passed, --since", id: "h7c2", worked: worked, now: october(14, 13, 12, 0), args: since, want: oneWeek, judged: []string{"2026-10-05"}},
 		{
-			name:   "removed three weeks ago",
-			worked: []string{"2026-08-12", "2026-08-19", "2026-08-26", "2026-09-02", "2026-09-09"},
-			wantText: []string{"\nWeeks: two is one too few\n", "  as now: short on 3 of 3 weeks  ·  with one fewer: short on 3  ·  with one more: short on none\n",
-				"  an estimate, from replaying 3 whole weeks since 14 Sep with one account fewer or more\n"},
-			wantJudged: []string{"2026-09-14", "2026-09-21", "2026-09-28"},
+			name: "at work in the middle alone", id: "h7c2", worked: []string{"2026-09-09"}, now: october(7, 13, 12, 0),
+			want:   []string{"short on 3 of 3 weeks  ·", "limit hit 3 of 3 weeks  ·", "replaying 3 whole weeks since 14 Sep with"},
+			judged: []string{"2026-09-14", "2026-09-21", "2026-09-28"},
 		},
 		{
-			name:   "at work in the middle alone",
-			worked: []string{"2026-08-12", "2026-09-02", "2026-09-09"},
-			wantText: []string{"\nWeeks: two is one too few\n", "  as now: short on 3 of 5 weeks  ·",
-				"  an estimate, from replaying 5 whole weeks since 17 Aug with one account fewer or more\n"},
-			wantJudged: []string{"2026-08-17", "2026-08-24", "2026-09-14", "2026-09-21", "2026-09-28"},
+			name: "at work in the middle alone, --since", id: "h7c2", worked: []string{"2026-09-09"}, now: october(7, 13, 12, 0), args: since,
+			want:   []string{"short on 3 of 3 weeks  ·", "limit hit 3 of 3 weeks  ·", "replaying 3 whole weeks since 14 Sep with"},
+			judged: []string{"2026-09-14", "2026-09-21", "2026-09-28"},
+		},
+		{
+			name: "one only another Mac configures", id: "p4m2", worked: worked, now: october(7, 13, 12, 0),
+			want:   []string{"short on 4 of 7 weeks  ·", "limit hit 4 of 7 weeks  ·", "replaying 7 whole weeks since 17 Aug with"},
+			judged: []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"},
 		},
 	}
 	for _, tt := range tests {
-		for _, args := range [][]string{nil, {"--since", "2026-08-10"}} {
-			t.Run(strings.Join(append([]string{tt.name}, args...), " "), func(t *testing.T) {
-				deps := mondaysDeps(t, copedThenShort)
-				fileWork(t, deps, "h7c2", "", tt.worked...)
+		t.Run(tt.name, func(t *testing.T) {
+			deps, _ := ledgerDeps(t)
+			deps.Now = func() time.Time { return tt.now }
+			fileMondays(t, deps, slices.DeleteFunc(slices.Clone(lightThenShort), func(p mondayPeaks) bool {
+				return time.Date(2026, p.month, p.day, 0, 30, 0, 0, time.Local).After(tt.now)
+			}))
+			fileWork(t, deps, tt.id, "", tt.worked...)
+			recordRemoved(t, deps)
 
-				text := run(t, deps, append([]string{"history", "--pretty"}, args...)...)
-				for _, want := range tt.wantText {
-					if !strings.Contains(text.stdout, want) {
-						t.Errorf("switchboard history printed\n%s(%d, %s)\nwant it to say\n%s", text.stdout, text.code, text.stderr, want)
-					}
+			text := run(t, deps, append([]string{"history", "--pretty"}, tt.args...)...)
+			for _, want := range tt.want {
+				if !strings.Contains(text.stdout, want) {
+					t.Errorf("switchboard history printed\n%s(%d, %s)\nwant it to say\n%s", text.stdout, text.code, text.stderr, want)
 				}
-				if judged := capacityIn(t, run(t, deps, append([]string{"history", "--json"}, args...)...)).Judged; !slices.Equal(judged, tt.wantJudged) {
-					t.Errorf("switchboard history --json gives the weeks judged %q, want %q", judged, tt.wantJudged)
+			}
+			c := capacityIn(t, run(t, deps, append([]string{"history", "--json"}, tt.args...)...))
+			if !slices.Equal(c.Judged, tt.judged) {
+				t.Errorf("switchboard history --json gives the weeks judged %q, want %q", c.Judged, tt.judged)
+			}
+			for _, v := range c.Accounts {
+				if v.Weeks != c.Weeks {
+					t.Errorf("switchboard history --json gives %q's verdict over %d weeks, want the capacity's %d", v.Account, v.Weeks, c.Weeks)
 				}
-			})
-		}
+			}
+		})
 	}
 }
 
 // A pool's history judges the pool's weeks: side, in Default now, worked in
-// Acme until 9 September, so Acme's weeks to then aren't judged, though work
-// is alone there since; and Default's are, work never having worked there.
+// Acme until 9 September, so Acme's verdict starts after that week, work alone
+// there since; and Default's is over seven, work never having worked there.
 func TestHistoryOfAPoolJudgesTheWeeksItsAccountsNowDidAlone(t *testing.T) {
 	deps := pooledDeps(t, false)
 	fileMondays(t, deps, copedThenShort)

@@ -70,8 +70,9 @@ from one reset of its week to the next, placed under the calendar week it
 began nearest; and its verdicts on how many accounts the use needs, from
 replaying each whole week with an account fewer or more: the last seven whole
 weeks, though the days go back only 30, or with --since, those the days asked
-for hold; never a week an account gone since, removed or moved to another
-pool, worked in. It reads the ledger's files, so it needs no router.
+for hold; and in either, only those after the last week an account since
+removed, or moved to another pool, worked in. It reads the ledger's files, so
+it needs no router.
 
 --since starts at a day, as 2026-10-01, a time today, as 14:00, or how long
 ago, as 3h or 2d, the day it falls on.

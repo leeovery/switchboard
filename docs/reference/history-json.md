@@ -42,8 +42,8 @@ today last. The blocks from `weeks` on are on [a page of their own](history-acco
 `[prices]` keys are in [Configuration](../configuration.md).
 
 `capacity` judges the last seven whole weeks, which begin before the default 30 days. With
-`--since`, it judges the whole weeks in the days asked for. Neither judges a week in which an
-account that has since left worked.
+`--since`, it judges the whole weeks in the days asked for. Either way, it judges only the weeks
+since an account that has left last worked.
 
 ## One pool at a time
 

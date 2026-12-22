@@ -41,8 +41,8 @@ type HistoryInput struct {
 	// the local days from From's to today's, those the ledger holds.
 	From, Now time.Time
 	// VerdictWeeks is how many weeks a History's Capacity judges, the latest
-	// of those it can, whatever days are asked for: zero judges the whole
-	// weeks of the days asked for.
+	// of those it can, whatever days are asked for: zero judges every one it
+	// can of the days asked for.
 	VerdictWeeks int
 	// Began is the start of the ledger's first day, as LedgerStart tells it,
 	// a pool's first day of work of a pool's days, as PoolRead's Start tells
@@ -130,20 +130,48 @@ func (in HistoryInput) judgedFrom(from, to time.Time) time.Time {
 	return weeksTo(to.AddDate(0, 0, -7), in.WeekStarts, in.VerdictWeeks+1)
 }
 
-// capacityFrom is the Capacity over the whole weeks of the days read from
-// first on; or, where in's VerdictWeeks says how many, over the latest of
-// those that can be judged, each account's own verdict over the same ones.
+// capacityFrom is the Capacity, each account's own verdict among it, over one
+// set of weeks: the whole weeks of the days read from first on that can be
+// judged, after the last an account gone worked in, as goneUntil has it; the
+// latest of those alone, where in's VerdictWeeks says how many.
 func (in HistoryInput) capacityFrom(first time.Time, read []Day, p plans) Capacity {
 	before, days := lookingBack(read, first)
 	placed := weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, days, in.Accounts)
-	isWhole := wholeWeek(days, weekOf(dayfile.CivilOf(in.Now), in.WeekStarts))
-	r := replayOf(placed, isWhole, in.Accounts, p, in.WeekWindow)
-	if in.VerdictWeeks == 0 {
-		return capacityOf(placed, isWhole, in.Accounts, r, in.WeekWindow)
+	isWhole, gone := wholeWeek(days, weekOf(dayfile.CivilOf(in.Now), in.WeekStarts)), in.goneUntil(days)
+	r := replayOf(placed, func(week string) bool { return week > gone && isWhole(week) }, in.Accounts, p, in.WeekWindow)
+	if in.VerdictWeeks > 0 {
+		r = r.latest(in.VerdictWeeks)
 	}
-	r = r.latest(in.VerdictWeeks)
 	judged := r.dates()
 	return capacityOf(placed, func(week string) bool { return slices.Contains(judged, week) }, in.Accounts, r, in.WeekWindow)
+}
+
+// goneUntil is the first day's date of the last calendar week of days in
+// which an account gone worked: "" where none did. The accounts configured
+// did the work alone only since, so a verdict on weeks to then would be on
+// other accounts than there are now.
+func (in HistoryInput) goneUntil(days []Day) string {
+	for _, d := range slices.Backward(days) {
+		if slices.ContainsFunc(d.Accounts, func(a ledger.PricedAccount) bool { return in.gone(a.Account) && didWork(a) }) {
+			week, _ := weekKey(in.WeekStarts)(d)
+			return week
+		}
+	}
+	return ""
+}
+
+// gone reports whether the account with the given id has left those read:
+// removed, or in another pool now. One only another Mac configures, which
+// was never removed, hasn't, nor has an id nothing knows.
+func (in HistoryInput) gone(id string) bool {
+	_, moved := in.Moved.Of(id)
+	return moved || slices.ContainsFunc(in.Removed, func(a status.RemovedAccount) bool { return !a.Removed.IsZero() && strings.EqualFold(a.ID, id) })
+}
+
+// didWork reports whether the account's day holds a request counted, as used
+// has it.
+func didWork(a ledger.PricedAccount) bool {
+	return slices.ContainsFunc(a.Models, func(m ledger.PricedModel) bool { return used(m.ModelDay) })
 }
 
 // names name the accounts the days may name: those configured, removed, and

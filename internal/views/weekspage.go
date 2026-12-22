@@ -42,8 +42,7 @@ type WeeksRow struct {
 // Capacity counts short but in two kinds of week. This week's so far and
 // weeks not whole are marked too, though Weeks counts a limit in whole weeks
 // that have ended alone. A whole week where one account reached its cap while
-// another's peak isn't known, or one gone since worked, is marked, though
-// Capacity can't judge it.
+// another's peak isn't known is marked, though Capacity can't judge it.
 type WeekPeak struct {
 	Share *float64
 	Open  bool

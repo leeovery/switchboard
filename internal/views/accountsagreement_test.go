@@ -226,7 +226,9 @@ func TestDetailsLATELYTellsOnlyEventsLATELYTells(t *testing.T) {
 // builds it, and stood at the moment; history of the days the ledger holds
 // then, from the first of Detail's last eight weeks. Over those eight, each
 // row's peaks are history's and its facts history's verdict's, and its left
-// at its last reset history's, where history gives one.
+// at its last reset history's, where history gives one. An account with more
+// whole weeks of its own than history judges tells of them all in Detail,
+// and in history of those judged alone.
 func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 	const judged = 8
 	for _, am := range viewstest.AccountsMoments() {
@@ -242,7 +244,12 @@ func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 				if peaks, theirs := peaksRead(row.Peaks[shown:]), peaksRead(historysPeaks(history, i, weeks)); peaks != theirs {
 					t.Errorf("row %d's peaks are %s, history's %s", i, peaks, theirs)
 				}
-				if facts, theirs := factsRead(row.Facts(judged)), factsRead(history.Capacity.Accounts[i]); facts != theirs {
+				facts, verdict := row.Facts(judged), history.Capacity.Accounts[i]
+				own := i < len(page.Rows) && facts.Weeks > verdict.Weeks
+				if verdict.Weeks != history.Capacity.Weeks {
+					t.Errorf("row %d's verdict in history is over %d weeks, want the %d judged", i, verdict.Weeks, history.Capacity.Weeks)
+				}
+				if facts, theirs := factsRead(facts), factsRead(verdict); !own && facts != theirs {
 					t.Errorf("row %d's facts are %s, history's %s", i, facts, theirs)
 				}
 				if i == len(page.Rows) {

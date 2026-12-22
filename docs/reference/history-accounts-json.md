@@ -117,8 +117,10 @@ Each entry is a calendar week:
 | `history` | The latest seven whole weeks of the eight before this one, or fewer if fewer can be judged. |
 | `history --since <when>` | The whole weeks in the days asked for. |
 
-A week isn't judged if an account that has since been removed, or moved to another pool, sent
-requests in it. So `judged` can have gaps, and is short for some weeks after an account goes.
+If an account is removed, or moved to another pool, `capacity` judges only the weeks after the last
+one it sent requests in. `judged` is empty until one of those weeks is whole.
+
+One set of weeks, the one in `judged`, covers everything in `capacity`, with or without `--since`.
 
 Without `--since`, `judged` can name weeks the `weeks` block leaves out, because the default 30
 days don't reach them.
@@ -141,14 +143,12 @@ days don't reach them.
   `one more than you need`. The second account dropped is the one whose loss then makes the fewest
   weeks short.
 
-Each entry in `capacity.accounts` judges that account. Without `--since`, it's over the weeks in
-`judged`. With `--since`, it's over every whole week of its own in the days asked for. Those can be
-more than `judged` names, if another account's week isn't known, or one that has left worked then:
+Each entry in `capacity.accounts` judges that account over the same weeks:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `verdict` | string | The verdict on the account. See below. |
-| `weeks` | number | How many of its whole weeks it's judged on. |
+| `weeks` | number | How many whole weeks it judges, the same as `capacity.weeks`. |
 | `limits` | number | The weeks it hit its limit in, its peak at its cap. |
 | `left_at_reset` | number | What it had left at a reset, on average: left of its limit, not of its cap. |
 | `without_it` | number | How many weeks the rest would have been short without it. |

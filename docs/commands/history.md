@@ -117,12 +117,19 @@ than the weeks it judges.
 
 ### After an account leaves
 
-A week isn't judged if an account that has since left worked in it. The accounts you have now
-didn't do that week's work alone. An account leaves if you remove it, or move it to another pool.
+When an account leaves, the verdict starts again from the week after the last one it worked in. An
+account leaves if you remove it, or move it to another pool. Only since then have the accounts you
+have now done the work alone.
 
-So the verdict starts from few weeks after an account goes. The week it left in isn't judged
-either, so the first verdict comes once the next week is whole. If the account sent no requests in a
-week, that week still counts. Requests that no account answered don't matter.
+Until a whole week has passed since, `history` says `Weeks: not enough weeks yet`. For example, an
+account that last worked on Wed 30 Sep leaves the week of 5 Oct as the first one judged. With
+`--since`, the verdict starts from the same week.
+
+These don't start the verdict again:
+
+- an account that sent no requests in the weeks judged;
+- an account that only another Mac configures, brought in by `import`;
+- requests that no account answered.
 
 ### Weeks, and when a week is short
 
@@ -166,8 +173,7 @@ With three accounts or more, `one more than you need` also says `with two fewer:
 weeks would be short without the account it names and the next it would drop. If no whole week can be judged yet, `history` says
 `Weeks: not enough weeks yet`.
 
-Each account also gets a verdict, the first row that holds. Without `--since`, it's over the weeks
-judged above. With `--since`, it's over every whole week of its own in the days asked for:
+Each account also gets a verdict over the same weeks, the first row that holds:
 
 | Account verdict | When |
 |---|---|
