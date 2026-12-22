@@ -64,6 +64,9 @@ type Provider interface {
 	// the account that produced it, so a session on the model moved to
 	// another account carries on without its earlier reasoning.
 	ThinkingBound(model string) bool
+	// ThinkingKnown reports whether ThinkingBound knows the model, rather
+	// than takes it as bound for want of knowing.
+	ThinkingKnown(model string) bool
 	// Usage reads the usage a response's headers report: the account's
 	// windows, and its extra usage.
 	Usage(h http.Header) quota.Usage

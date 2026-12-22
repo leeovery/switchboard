@@ -108,6 +108,9 @@ type proxy struct {
 	// has said of the sessions refused as their token's account isn't in
 	// their pool, by that account: each is warned of once.
 	ignored, outside, left warned
+	// unfamiliar are the models the log has told of as ones whose thinking
+	// the provider doesn't know.
+	unfamiliar sync.Map
 }
 
 // exchange is one request on its way through the proxy, and what's known of
@@ -238,6 +241,7 @@ func (p *proxy) route(w http.ResponseWriter, r *http.Request, client sender) {
 	}
 	ex.req, ex.shape = p.request(r, body, ex, client.account)
 	defer p.done(r, ex)
+	p.noteUnfamiliar(ex.req.Model)
 	if p.strayed(w, ex, client) {
 		return
 	}
@@ -287,6 +291,18 @@ func (p *proxy) request(r *http.Request, body []byte, ex *exchange, client accou
 		Compacted: ex.hints.Class == ledger.ClassMain && ex.hints.Compacted != "",
 		Client:    client.ID,
 	}, shape
+}
+
+// noteUnfamiliar has the log tell, once a run, that the thinking of a model
+// the provider doesn't know is taken as tied to the account that made it.
+func (p *proxy) noteUnfamiliar(model string) {
+	if p.provider.ThinkingKnown(model) {
+		return
+	}
+	model = bounded(model)
+	if _, told := p.unfamiliar.LoadOrStore(model, true); !told {
+		logger.Info("model not known; its thinking is taken as tied to the account that made it", "model", model)
+	}
 }
 
 // namedPool returns the id of the pool a request whose header is h names, ""

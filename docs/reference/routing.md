@@ -62,6 +62,9 @@ On some models, thinking works only on the account that produced it:
 - Claude Fable 5.2
 - Claude Haiku 5.5
 
+Switchboard treats a model it doesn't know yet as one of these. The first time the router meets one,
+the log says `model not known; its thinking is taken as tied to the account that made it`.
+
 A session on one of these never moves for idling alone. At the first request after a compaction,
 the router treats it like a session on any other model.
 
