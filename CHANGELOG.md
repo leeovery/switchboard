@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-22
+
+History now judges how many accounts you need over more weeks of your use by default.
+
+✨ Added
+- History's JSON output lists which weeks its account verdicts were judged on.
+
+🔧 Changed
+- History's account verdicts now cover the last seven whole weeks unless you give `--since`, and its text output says how many weeks were judged and since when.
+- Setup's summary names each primary account by its label rather than its ID.
+
+🐛 Fixed
+- `accounts token` no longer saves a pasted or piped token when the API doesn't answer for it, so a token cut short can't replace a working one — try again in a moment.
+- History's account verdicts no longer count weeks up to the last one worked by an account you've since removed or moved to another pool.
+
 ## [1.5.0] - 2026-12-22
 
 Support for Claude Opus 5.6 and Sonnet 5.6, and account moves after compaction for sessions whose reasoning is tied to their account.
