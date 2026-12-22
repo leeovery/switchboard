@@ -137,10 +137,15 @@ Claude Code ──ANTHROPIC_BASE_URL──▶ switchboard ──▶ api.anthropi
   narrows aren't part of that, and it edits nothing else, so its requests pass. Anything that wrote
   into the conversation, such as a notice of a move, would fail it.
 - Claude Code writes its own summary when it compacts, so the messages that came before the turns
-  it keeps are gone. The thinking in a kept turn then fails that check, and has to be left out
+  it keeps are gone. The thinking in a kept turn then fails that check, and is to be left out
   ([If your own code summarizes or cuts older turns](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions),
-  read on 22 December 2026). So at the first request after its compaction the main conversation
-  has no earlier reasoning left to lose, whichever account it goes to.
+  read on 22 December 2026). On Claude Fable 5.2, Claude Opus 5.6 and Claude Sonnet 5.6 a failed
+  check is always a 400 error, so at the first request after its compaction the main conversation
+  has no earlier reasoning left to lose, whichever account it goes to. On Claude Sonnet 5.5 and
+  Claude Haiku 5.5 it may be one; where it isn't, the kept turns' thinking still reaches the model
+  on its own account, so a move then costs a few kept turns' reasoning at most
+  ([What each model does when the prefix check fails](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks),
+  read on 22 December 2026).
 
 The spike measured cache isolation and the separate caches of models directly. Resuming a session
 on the same account read 35k tokens from cache; resuming it on a second account read nothing and
@@ -151,12 +156,13 @@ wrote 44k. The thinking facts are Anthropic's:
 and
 [What's new in Claude Fable 5.2](https://platform.claude.com/docs/en/models/fable-5-2/whats-new-fable-5-2).
 
-Hence: move a session only when its cache is already cold or its account can't serve it, and one
-on a model whose thinking is bound to its account only when its account can't serve it. A busy
-session's cache never goes cold, so the first request after its compaction, which has only its
-system prompt and tools left to lose, is the moment to move it, should room elsewhere otherwise be
-lost (see Choosing an account). That request has no reasoning left to lose either, so it's as free
-to move on a model whose thinking is bound as on any other.
+Hence: move a session only when its cache is already cold or its account can't serve it, and one on
+a model whose thinking is bound to its account only when its account can't serve it, or at the first
+request after its compaction. A busy session's cache never goes cold, so the first request after its
+compaction, which has only its system prompt and tools left to lose, is the moment to move it,
+should room elsewhere otherwise be lost (see Choosing an account). That request has little or no
+reasoning left to lose either, so it's as free to move on a model whose thinking is bound as on any
+other.
 
 ## Choosing an account
 
@@ -255,10 +261,11 @@ to move on a model whose thinking is bound as on any other.
    week's recent rate (step 3), would reach its reset with more than 2% of its week left above its
    reserve: room that would otherwise be lost. As the sessions moved add to that account's rate,
    the room at risk falls and the moves stop. A session on a model whose thinking is bound to its
-   account moves for it alike, as its main conversation has no earlier reasoning left to lose (see
-   Cache and thinking facts); one its own pin holds never does. One cost is known:
-   the session's subagents share its session key, so a move takes those running then too, and on
-   such a model they lose the reasoning they had made. The compaction itself, which
+   account moves for it alike, as its main conversation has little or no earlier reasoning left to
+   lose (see Cache and thinking facts); one its own pin holds never does. One cost is known: a
+   session's account is kept by its id, its pool and the model, so a move takes the subagents
+   running then on the same model too, and where its thinking is bound they lose the reasoning they
+   had made. One on another model stays where it is, and keeps its own. The compaction itself, which
    reads the whole conversation from the cache, never moves, nor does the first request after a
    subagent's own compaction, which Claude Code marks alike, as the main conversation's cache is
    still warm. A move is a choice afresh, so it waits on the probes of the accounts whose usage is
@@ -13825,8 +13832,8 @@ What's built but hasn't been seen against the real thing:
   error, both taken for 2.
 
 - What a burst 429 looks like, and that it, or one at the edge of a limit, carries the usage
-  headers: passing a 429 without them through at once rests on one observation, the quota check
-  Claude Code sends on Claude Opus 5.5 (see Observed).
+  headers: passing a 429 without them through at once rests on two observations, the quota checks
+  Claude Code sends on Claude Opus 5.5 and Claude Opus 5.6 (see Observed).
 - Whether a reset made by hand clears a model's own week, such as Fable's: the one seen cleared
   the shared week and the 5-hour window, but Fable's week read 0% before it.
 - How far below the reading before it a 429, or any answer, can read a window's use with the same

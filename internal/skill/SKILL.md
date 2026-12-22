@@ -92,7 +92,7 @@ once it's done.
 
 A move to another account costs one slower turn while the cache rebuilds there. A Claude Opus 5.6,
 Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Fable 5.2 or Claude Haiku 5.5 session that moves also
-carries on without its earlier reasoning, unless it moves just after a compaction, when it has none
+carries on without its earlier reasoning, though just after a compaction little or none of it is
 left to lose.
 
 Artifacts and uploads always live on the primary account of the session's pool, whichever account

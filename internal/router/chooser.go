@@ -78,8 +78,8 @@ type Request struct {
 	Bound bool
 	// Compacted is set when the request is the first of its session's main
 	// conversation after Claude Code compacted it, which has little of its
-	// cache left to lose, and none of its earlier reasoning, Bound or not: the
-	// moment a busy session's move is judged, as decide says.
+	// cache left to lose, and little or none of its earlier reasoning, Bound or
+	// not: the moment a busy session's move is judged, as decide says.
 	Compacted bool
 	// Pin is the account the request is pinned to, as the session was
 	// launched with it, or "" when it isn't: a pin the session is given while

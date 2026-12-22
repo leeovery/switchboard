@@ -62,15 +62,15 @@ On some models, thinking works only on the account that produced it:
 - Claude Fable 5.2
 - Claude Haiku 5.5
 
-A session on one of these never moves for idling. It can move after a compaction, like any other
-session.
+A session on one of these never moves for idling alone. At the first request after a compaction,
+the router treats it like a session on any other model.
 
 ## Moving after a compaction
 
 A busy session never idles for an hour. Left there, it would stay on its account until that account
 ran out, while another week reset with room nobody used. A compaction is the cheap moment to move,
-because only the system prompt and tools have to be cached again. No earlier reasoning is lost
-either, because Claude Code has replaced those turns with its summary.
+because only the system prompt and tools have to be cached again. Little or no earlier reasoning is
+left to lose either, because Claude Code has replaced most of the conversation with its summary.
 
 At the first request after a compaction, the router looks at the account it would pick for a new
 session. The session moves there if both hold:
@@ -78,11 +78,12 @@ session. The session moves there if both hold:
 - that account's week resets before the week of the session's current account;
 - at its recent rate, that week would reset with more than 2% unused, above any reserve.
 
-If the session has also been idle for an hour, the idle rule applies instead, on every model. A
-session with a pin of its own stays on the pinned account.
+If the session has also been idle for an hour, the router scores it again instead, whichever model
+it's on. A session with a pin of its own stays on the pinned account.
 
-Subagents running at that moment move with their session. On the models listed above, they lose
-the reasoning they had made.
+Subagents running at that moment on the same model move with the session. If it's one of the models
+listed above, they lose the reasoning they had made. Subagents on another model stay where they
+are.
 
 ## Pressure
 

@@ -244,9 +244,12 @@ func (s situation) movesFree() bool {
 
 // losesReasoning reports whether a move would lose the session's reasoning:
 // its model's thinking is bound to its account, but at the first request
-// after its compaction. Claude Code's summary has replaced the messages that
-// came before the turns it keeps, so the API takes the thinking in those
-// turns on no account, its own included, and there's none left to lose.
+// after its compaction, when little or none is left. Claude Code's summary
+// has replaced the messages that came before the turns it keeps, so the
+// thinking in those turns fails the API's prefix check: a 400 error on some
+// models, on any account, and on Claude Sonnet 5.5 and Claude Haiku 5.5 one at
+// times, where the thinking otherwise still reaches the model on its own
+// account. A move then costs those two a few turns' reasoning at most.
 func (s situation) losesReasoning() bool {
 	return s.req.Bound && !s.req.Compacted
 }
