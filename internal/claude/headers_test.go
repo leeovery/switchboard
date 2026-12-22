@@ -63,9 +63,10 @@ func TestParseUsageReadsTheWindows(t *testing.T) {
 			},
 		},
 		{
-			name: "unknown windows discovered and labelled by key, unreadable lengths last",
+			name: "unknown windows discovered and labelled by key, whatever follows their length",
 			header: header(
-				"anthropic-ratelimit-unified-burst-utilization", "0.7",
+				"anthropic-ratelimit-unified-7d_new-utilization", "0.7",
+				"anthropic-ratelimit-unified-7d-new-utilization", "0.8",
 				"anthropic-ratelimit-unified-30d-utilization", "0.6",
 				"anthropic-ratelimit-unified-7d-utilization", "0.2",
 				"anthropic-ratelimit-unified-12h-utilization", "1.25",
@@ -74,9 +75,23 @@ func TestParseUsageReadsTheWindows(t *testing.T) {
 			want: []quota.Window{
 				{Key: "12h", Label: "12h", Utilization: 1.25, Status: quota.StatusRejected},
 				{Key: "7d", Label: "Week", Utilization: 0.2},
+				{Key: "7d_new", Label: "7d_new", Utilization: 0.7},
 				{Key: "30d", Label: "30d", Utilization: 0.6},
-				{Key: "burst", Label: "burst", Utilization: 0.7},
+				{Key: "7d-new", Label: "7d-new", Utilization: 0.8},
 			},
+		},
+		{
+			name: "a key that doesn't start with a length passed over",
+			header: header(
+				"anthropic-ratelimit-unified-grace-5h-utilization", "0.7",
+				"anthropic-ratelimit-unified-grace-5h-status", "rejected",
+				"anthropic-ratelimit-unified-slow-budget-utilization", "0.6",
+				"anthropic-ratelimit-unified-5-utilization", "0.5",
+				"anthropic-ratelimit-unified-5x-utilization", "0.4",
+				"anthropic-ratelimit-unified-d-utilization", "0.3",
+				"anthropic-ratelimit-unified-7d-utilization", "0.2",
+			),
+			want: []quota.Window{{Key: "7d", Label: "Week", Utilization: 0.2}},
 		},
 		{
 			name: "extra usage never a window, nor the headers that aren't windows",
@@ -289,6 +304,7 @@ func TestALedgerLinesLimitsGiveTheWindowsItsAnswersHeadersDid(t *testing.T) {
 		"7d-utilization": "0.93", "7d-reset": "1790974800",
 		"7d_oi-utilization":   "high",
 		"overage-utilization": "0.5", "overage-status": "rejected",
+		"grace-5h-utilization": "0.7", "slow-budget-utilization": "0.6",
 		"status": "allowed", "reset": "1790619000", "representative-claim": "five_hour",
 	}
 	want := []quota.Window{
@@ -445,6 +461,14 @@ func TestALedgerLinesLimitsGiveTheStatusItsAnswersHeadersDid(t *testing.T) {
 				t.Errorf("LimitStatus(%v) = %q, want %q", reply.Limits, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestALedgerLineKeepsTheUsageHeadersThatArentWindows(t *testing.T) {
+	h := header("anthropic-ratelimit-unified-grace-5h-utilization", "0.7", "anthropic-ratelimit-unified-slow-budget-status", "allowed")
+	want := map[string]string{"grace-5h-utilization": "0.7", "slow-budget-status": "allowed"}
+	if _, reply := (claude.Provider{}).Count(h, strings.NewReader(""), func(int) {}); !reflect.DeepEqual(reply.Limits, want) {
+		t.Errorf("Count() keeps the limits %v, want %v", reply.Limits, want)
 	}
 }
 

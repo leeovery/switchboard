@@ -441,6 +441,12 @@ func TestProviderClassify(t *testing.T) {
 			),
 			want: throttledAfter(7 * time.Second),
 		},
+		{
+			name:   "a 429 rejecting a key that isn't a window",
+			status: http.StatusTooManyRequests,
+			header: header("anthropic-ratelimit-unified-status", "allowed", "anthropic-ratelimit-unified-grace-5h-status", "rejected", "retry-after", "7"),
+			want:   throttledAfter(7 * time.Second),
+		},
 		{name: "a 429 without headers", status: http.StatusTooManyRequests, want: quota.Outcome{Verdict: quota.Served}},
 		{
 			name:   "a 429 without usage headers, asking for a wait and a retry",
