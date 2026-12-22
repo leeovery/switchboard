@@ -1892,6 +1892,27 @@ func TestALimitAsOfAMomentNamesTheWindowsItHoldsStill(t *testing.T) {
 	}
 }
 
+func TestWhenAnAccountIsBackFromALimit(t *testing.T) {
+	reset := built.Add(time.Hour)
+	tests := []struct {
+		name  string
+		limit status.Limit
+		want  time.Time
+	}{
+		{name: "as the session it names resets, before a model's own week", limit: bothWindows(reset), want: reset},
+		{name: "as it ends, where it names a model's own week alone", limit: status.Limit{Windows: []string{"7d_oi"}, Until: reset}, want: reset},
+		{name: "as it ends, where it names no window", limit: status.Limit{Until: reset}, want: reset},
+		{name: "as it ends, from a router that gave no window's reset", limit: status.Limit{Windows: []string{"5h", "7d_oi"}, Until: reset}, want: reset},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.limit.Back(policy.IsShared); !got.Equal(tt.want) {
+				t.Errorf("Back() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestShut(t *testing.T) {
 	later := built.Add(time.Hour)
 	tests := []struct {

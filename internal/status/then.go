@@ -81,17 +81,18 @@ func (s Span) heldFrom(w quota.Window) (time.Time, bool) {
 }
 
 // holds are the holds the router's event e, of a limit or a cap, tells, as
-// spans of no kind yet, each till e's until: of one naming no window, as a
-// limit can, one from when it began; else one each window it names, from
-// when that window came to be held by it, as joinedAt has it, as a window
-// can join a hold after it began.
+// spans of no kind yet: of one naming no window, as a limit can, one from when
+// it began till e's until; else one each window it names, from when that
+// window came to be held by it, as joinedAt has it, as a window can join a
+// hold after it began, till it lifts off the window, as a limit can sooner
+// than off another.
 func (e Event) holds() []Span {
 	if len(e.Windows) == 0 {
 		return []Span{{From: e.At, Until: e.Until}}
 	}
 	spans := make([]Span, len(e.Windows))
 	for i, key := range e.Windows {
-		spans[i] = Span{From: e.joinedAt(key), Until: e.Until, Windows: []string{key}}
+		spans[i] = Span{From: e.joinedAt(key), Until: e.LiftsOff(key), Windows: []string{key}}
 	}
 	return spans
 }
@@ -138,8 +139,8 @@ func (m Moment) Told(id string) []Span {
 
 // toldBy are the holds of the account with the given id that the router's
 // events tell, as the document gives them, newest first: each limit, and
-// each cap, as its holds have it, a span each window it names, till its
-// until, which the router brings forward as a limit lifts early, or the
+// each cap, as its holds have it, a span each window it names, till it lifts
+// off it, which the router brings forward as a limit lifts early, or the
 // account's room after the span's start, as roomAfter has it, where that
 // comes first, as a router from before kept a limit's until as it lifted
 // early, telling of the room alone; and each refusal of its token, till its

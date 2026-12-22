@@ -255,7 +255,7 @@ func (n *notifications) tell(ctx context.Context, done []*gathering) {
 	now := n.now()
 	accounts := n.state.standings(now)
 	for _, g := range done {
-		n.send(ctx, g.notice(accounts, now))
+		n.send(ctx, g.notice(accounts, n.state.policy.IsShared, now))
 	}
 }
 

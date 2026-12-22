@@ -224,16 +224,24 @@ func (v view) reserving() bool {
 }
 
 // soonest returns the limit of the account that can take the request soonest,
-// as limitOf has each: the first configured of those that can at once. It's
-// nil where that isn't known of any.
-func (v view) soonest() *quota.Limit {
-	var soonest *quota.Limit
+// as limitOf has each, the first configured of those that can at once, with
+// the ids of every account it's known of. It's nil where it's known of none.
+func (v view) soonest() *Soonest {
+	var soonest Soonest
 	for _, c := range v.candidates {
-		if l, ok := v.limitOf(v.found(c)); ok && (soonest == nil || l.Until.Before(soonest.Until)) {
-			soonest = &l
+		l, known := v.limitOf(v.found(c))
+		if !known {
+			continue
 		}
+		if len(soonest.Of) == 0 || l.Until.Before(soonest.Until) {
+			soonest.Limit = l
+		}
+		soonest.Of = append(soonest.Of, c.ID)
 	}
-	return soonest
+	if len(soonest.Of) == 0 {
+		return nil
+	}
+	return &soonest
 }
 
 // limitOf returns what keeps the request from c, as the request finds it,
@@ -258,11 +266,11 @@ func (v view) limitOf(c score.Candidate) (quota.Limit, bool) {
 
 // lifts returns when the last lifts of what keeps the request from c, a limit
 // it reached and the windows that leave it no room, and the key of the window
-// that does, "" where none is named. While the limit the request met there is
-// in force, that's no sooner than its answer said, whatever else is known. It
-// reports false where that isn't known. It never is of a refusal: the router
-// tries c again at a time it sets, but only c's token or its plan put right
-// ends it.
+// that does, "" where none is named. While the limit the request met there
+// holds it still, that's no sooner than its answer said, whatever else is
+// known. It reports false where that isn't known. It never is of a refusal:
+// the router tries c again at a time it sets, but only c's token or its plan
+// put right ends it.
 func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool) {
 	switch {
 	case slices.Contains(v.refused, c.ID):
@@ -274,7 +282,7 @@ func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool
 	}
 	if reached, limited := v.limit(c.ID); limited {
 		until, last = reached.Lifts(v.applies)
-		known = !reached.guessed
+		known = !until.Equal(reached.guessed)
 	}
 	for _, w := range c.Windows {
 		switch {
@@ -285,18 +293,27 @@ func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool
 			until, last, known = w.ResetsAt, w.Key, true
 		}
 	}
-	if told := v.met[c.ID]; v.limited[c.ID].inForce(v.now) && told.After(score.Later(until, v.now)) {
+	if told := v.met[c.ID]; v.meets(c.ID) && told.After(score.Later(until, v.now)) {
 		until, known = told, true
 	}
 	return until, last, known
 }
 
 // lifted reports whether c has room for the request after all, the limit the
-// request met there having lifted since, as one reset by hand does.
+// request met there holding it no longer, as one reset by hand doesn't.
 func (v view) lifted(c score.Candidate) bool {
 	_, met := v.met[c.ID]
-	return met && !v.limited[c.ID].inForce(v.now) &&
+	return met && !v.meets(c.ID) &&
 		!slices.ContainsFunc(c.Windows, func(w quota.Window) bool { return v.keeps(c, w) })
+}
+
+// meets reports whether the limit the request met on the account with the
+// given id holds it there still. One in windows none of which is known to
+// count the request does while it's in force, as it refused the request.
+func (v view) meets(id string) bool {
+	_, met := v.met[id]
+	l := v.limited[id]
+	return met && l.inForce(v.now) && (l.Bars(v.now, v.applies) || !slices.ContainsFunc(l.Windows, v.applies))
 }
 
 // keeps reports whether w, a window of c's, leaves c no room for the request.

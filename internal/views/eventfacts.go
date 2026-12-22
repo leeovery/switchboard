@@ -49,6 +49,9 @@ type eventFact struct {
 	// but those that joined it after it began, as a limit's or a cap's can,
 	// which joined has, so what's said of it at its start is what held then.
 	windows []string
+	// lifts are when a limit lifts off those windows, as liftsOf has them:
+	// nil for any other event.
+	lifts []windowsLift
 	// joined are the windows that joined the event after it began, in its
 	// order, each named as windows are, with when it joined.
 	joined []joinedWindow
@@ -70,6 +73,33 @@ type eventFact struct {
 type joinedWindow struct {
 	name string
 	at   time.Time
+}
+
+// windowsLift is when a limit lifts off windows, named as a sentence has
+// them: none where the limit names none.
+type windowsLift struct {
+	windows []string
+	at      time.Time
+}
+
+// liftsOf is when the limit e lifts off its windows with the given keys,
+// soonest first, those it lifts off together as one, in the order given.
+func (f *eventFacts) liftsOf(e status.Event, keys []string) []windowsLift {
+	if len(keys) == 0 {
+		return []windowsLift{{at: e.Until}}
+	}
+	var lifts []windowsLift
+	for _, key := range keys {
+		at := e.LiftsOff(key)
+		i := slices.IndexFunc(lifts, func(l windowsLift) bool { return l.at.Equal(at) })
+		if i < 0 {
+			i = len(lifts)
+			lifts = append(lifts, windowsLift{at: at})
+		}
+		lifts[i].windows = append(lifts[i].windows, f.windowOf(key))
+	}
+	slices.SortStableFunc(lifts, func(a, b windowsLift) int { return a.at.Compare(b.at) })
+	return lifts
 }
 
 // told takes in e, the next event of the run, as take does, and returns its
@@ -252,12 +282,17 @@ func (m *movedBy) moved() (count int, to string) {
 // take takes in e, the next event of the run, and returns its facts.
 func (f *eventFacts) take(e status.Event) eventFact {
 	fact := eventFact{runsOut: f.passedOver(e)}
+	var began []string
 	for _, key := range e.Windows {
 		if at, ok := e.Joined[key]; ok {
 			fact.joined = append(fact.joined, joinedWindow{name: f.windowOf(key), at: at})
 		} else {
+			began = append(began, key)
 			fact.windows = append(fact.windows, f.windowOf(key))
 		}
+	}
+	if e.Kind == status.EventLimit {
+		fact.lifts = f.liftsOf(e, began)
 	}
 	switch e.Kind {
 	case status.EventLimit, status.EventCap, status.EventRefused, status.EventHeld:

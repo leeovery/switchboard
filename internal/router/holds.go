@@ -49,9 +49,9 @@ func (r *recent) reached(e LimitReached, now time.Time) {
 	lift, lifted := r.lifts[e.Limit]
 	if h, ok := r.limitEvent(e.Limit, now); ok {
 		if lifted {
-			r.join(h, e.Windows, h.Until, h.Until)
+			r.joinLimit(h, endedBy(e.asLimit(), h.Until), h.Until)
 		} else {
-			r.join(h, e.Windows, e.Until, now)
+			r.joinLimit(h, e.asLimit(), now)
 		}
 		return
 	}
@@ -59,7 +59,7 @@ func (r *recent) reached(e LimitReached, now time.Time) {
 		return
 	}
 	r.limits[e.Account] = e.Limit
-	h := r.keep(happening{Kind: status.EventLimit, Account: e.Account, Windows: slices.Clone(e.Windows), Until: e.Until, Limit: e.Limit}, now)
+	h := r.keep(happening{Kind: status.EventLimit, Account: e.Account, Windows: slices.Clone(e.Windows), Until: e.Until, Resets: maps.Clone(e.Resets), Limit: e.Limit}, now)
 	if lifted {
 		h.liftedAt(score.Later(lift, h.At))
 	}
@@ -159,7 +159,8 @@ func (h *happening) lift(request string, now time.Time) {
 // or not the account has room between.
 func (h *happening) liftedAt(until time.Time) {
 	if h.Until.After(until) {
-		h.Until = until
+		l := endedBy(h.AsLimit(), until)
+		h.Until, h.Resets = l.Until, l.Resets
 		h.mark()
 	}
 }
@@ -227,7 +228,7 @@ func (r *recent) join(h *happening, windows []string, until, now time.Time) {
 	if len(h.Windows) > 0 {
 		for _, key := range windows {
 			if !slices.Contains(h.Windows, key) {
-				h.Joined = withJoined(h.Joined, key, now)
+				h.Joined = withTime(h.Joined, key, now)
 			}
 		}
 	}
@@ -237,14 +238,15 @@ func (r *recent) join(h *happening, windows []string, until, now time.Time) {
 	}
 }
 
-// withJoined is joined, made where it's nil, with the window with the given
-// key joining at at.
-func withJoined(joined map[string]time.Time, key string, at time.Time) map[string]time.Time {
-	if joined == nil {
-		joined = make(map[string]time.Time)
+// joinLimit is join, of a limit reached again as l says, which lifts off each
+// window as the later of the two does.
+func (r *recent) joinLimit(h *happening, l status.Limit, now time.Time) {
+	resets := reachedToo(h.AsLimit(), l).Resets
+	if !maps.EqualFunc(h.Resets, resets, time.Time.Equal) {
+		h.Resets = resets
+		h.mark()
 	}
-	joined[key] = at
-	return joined
+	r.join(h, l.Windows, l.Until, now)
 }
 
 // moved keeps a session's move at now, counting it among the sessions what

@@ -367,6 +367,10 @@ type Event struct {
 	// same run of the router as it began, within the days an event can
 	// change.
 	Until time.Time `json:"until,omitzero"`
+	// Resets holds, of a limit's, by key, when it lifts off each window it
+	// lifts off before Until, as the account's Limit gives them. A limit told
+	// of before events kept them gives none.
+	Resets map[string]time.Time `json:"resets,omitempty"`
 	// Since is when the rate an account came under pressure at is measured
 	// from, when it's its recent rate; or when a hold told late began, set
 	// on a hold only then, where the state file says.
@@ -408,8 +412,28 @@ func (e Event) Same(o Event) bool {
 	return e.ID == o.ID && e.At.Equal(o.At) && e.Kind == o.Kind && e.Account == o.Account && slices.Equal(e.Accounts, o.Accounts) && e.Pool == o.Pool &&
 		e.Session == o.Session && e.Model == o.Model && e.Dir == o.Dir && e.Project == o.Project && e.From == o.From && e.To == o.To &&
 		e.Reason == o.Reason && e.Held == o.Held && slices.Equal(e.Windows, o.Windows) && maps.EqualFunc(e.Joined, o.Joined, time.Time.Equal) && e.Until.Equal(o.Until) &&
+		maps.EqualFunc(e.Resets, o.Resets, time.Time.Equal) &&
 		e.Since.Equal(o.Since) && e.Count == o.Count && e.Limit == o.Limit && e.ForcedBy == o.ForcedBy && e.Reserve == o.Reserve &&
 		e.Status == o.Status && e.Family == o.Family && e.Move == o.Move && e.Force == o.Force && e.By == o.By
+}
+
+// AsLimit is what the router's event e, of a limit, tells of it, as the
+// account's Limit gives one: or of a cap, which holds each window it names
+// till its until.
+func (e Event) AsLimit() Limit {
+	return Limit{ID: e.Limit, Windows: e.Windows, Until: e.Until, Resets: e.Resets}
+}
+
+// LiftsOff is when the limit the event tells of lifts off the window with the
+// given key, one it names, as Limit's LiftsOff has it.
+func (e Event) LiftsOff(key string) time.Time {
+	return e.AsLimit().LiftsOff(key)
+}
+
+// Back is when the account is back from the limit the event tells of, as
+// Limit's Back has it.
+func (e Event) Back(shared func(key string) bool) time.Time {
+	return e.AsLimit().Back(shared)
 }
 
 // Fallback is why a document was built by probing though the router was
@@ -655,11 +679,28 @@ func (l Limit) Lifts(applies func(key string) bool) (until time.Time, last strin
 	return until, last
 }
 
+// LiftsOff returns when the limit lifts off the window with the given key: as
+// it ends, where it names none, and zero where it names others alone.
+func (l Limit) LiftsOff(key string) time.Time {
+	until, _ := l.Lifts(is(key))
+	return until
+}
+
 // Bars reports whether the limit holds back, at now, the requests applies
 // says which windows count, as Lifts has it.
 func (l Limit) Bars(now time.Time, applies func(key string) bool) bool {
 	until, _ := l.Lifts(applies)
 	return until.After(now)
+}
+
+// Back is when the account can take requests of some model again, as shared
+// says which windows every model shares: as the limit lifts off those it
+// names, before a model's own, or, where it names none of them, as it ends.
+func (l Limit) Back(shared func(key string) bool) time.Time {
+	if back, _ := l.Lifts(shared); !back.IsZero() {
+		return back
+	}
+	return l.Until
 }
 
 // AsOf is the limit as it stands at now, naming the windows it holds still:

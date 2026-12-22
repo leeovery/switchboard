@@ -3,7 +3,6 @@ package router
 import (
 	"time"
 
-	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -149,7 +148,7 @@ func (s situation) spending() view {
 // soonest is the limit of the account that can take the request soonest, as
 // the view's soonest has it, of the accounts as decide chooses among them: a
 // pin gives way at a limit, so every one in the pool counts, pinned or not.
-func (s situation) soonest() *quota.Limit {
+func (s situation) soonest() *Soonest {
 	return s.spending().soonest()
 }
 

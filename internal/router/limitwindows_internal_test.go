@@ -1,6 +1,7 @@
 package router
 
 import (
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/leeovery/switchboard/internal/claude"
 	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/quota"
+	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 )
 
@@ -26,6 +28,18 @@ func reachingEach(until time.Time, windows ...quota.Window) quota.Outcome {
 		}
 	}
 	return reached
+}
+
+// eachTill is a limit reached in the windows resets gives, by key, till each
+// resets, the account having room again as the last does.
+func eachTill(resets map[string]time.Time) quota.Outcome {
+	windows := make([]quota.Window, 0, len(resets))
+	var last time.Time
+	for _, key := range slices.Sorted(maps.Keys(resets)) {
+		windows = append(windows, quota.Window{Key: key, ResetsAt: resets[key]})
+		last = score.Later(last, resets[key])
+	}
+	return reachingEach(last, windows...)
 }
 
 // A 429 to a Fable request names side's session, back in an hour, and its
@@ -127,6 +141,16 @@ func TestWhenALimitLiftsOffEachWindowItNames(t *testing.T) {
 			want:    status.Limit{Windows: []string{"5h", "7d"}, Until: fableWeek.ResetsAt},
 		},
 		{
+			name:    "five minutes on, one whose reset is a moment past",
+			reached: reachingEach(fableWeek.ResetsAt, spent("5h", -2*time.Second), week, fableWeek),
+			want:    status.Limit{Windows: []string{"5h", "7d", "7d_oi"}, Until: fableWeek.ResetsAt, Resets: map[string]time.Time{"5h": start.Add(5 * time.Minute), "7d": week.ResetsAt}},
+		},
+		{
+			name:    "five minutes on, one whose reset is a moment past, beside one that resets sooner than that",
+			reached: reachingEach(start.Add(time.Minute), spent("5h", 0), spent("7d", time.Minute)),
+			want:    status.Limit{Windows: []string{"5h", "7d"}, Until: start.Add(5 * time.Minute), Resets: map[string]time.Time{"7d": start.Add(time.Minute)}},
+		},
+		{
 			name:        "but one reset by hand since the request was sent, the overall reset among it",
 			reached:     reachingEach(week.ResetsAt, session, week),
 			resetByHand: true,
@@ -186,6 +210,20 @@ func TestAWindowReachedAgainOnceALimitLiftedOffItIsAnotherLimits(t *testing.T) {
 	}
 }
 
+// The upstream's latest word on a window takes the place of the one before,
+// where it gives no reset of the window's own too.
+func TestALimitReachedAgainHoldsAWindowTillItsLatestReset(t *testing.T) {
+	clock := &testClock{now: start}
+	s := newTestState(clock)
+	s.reachLimit("work", eachTill(map[string]time.Time{"5h": start.Add(time.Hour), "7d_oi": start.Add(5 * day)}), s.mark())
+	s.limit("work", []string{"5h"}, start.Add(3*time.Hour), s.mark())
+
+	clock.now = start.Add(2 * time.Hour)
+	if got, _ := s.limit("work", []string{"5h"}, start.Add(3*time.Hour), s.mark()); got.Limit != 1 || !got.Again {
+		t.Errorf("reached past the session's first reset and before its latest, the limit is %+v, want the first reached again", got)
+	}
+}
+
 func TestALimitInSeveralWindowsLiftedByHandLifts(t *testing.T) {
 	reset := []quota.Window{used("5h", 0.01, 6*time.Hour), used("7d_oi", 0.01, 7*day)}
 	spentAgain := []quota.Window{spent("5h", 6*time.Hour), used("7d_oi", 0.01, 7*day)}
@@ -217,8 +255,8 @@ func TestALimitInSeveralWindowsLiftedByHandLifts(t *testing.T) {
 	}
 }
 
-// The notification says when the account is back as the dashboard does: once
-// nothing holds back every request.
+// The notification counts its own limit alone: the account is back once it
+// lifts off the windows every model shares.
 func TestALimitsNotificationSaysTheAccountIsBackOnceItTakesRequestsAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newNotifying(t, config.Notifications{Limits: true})

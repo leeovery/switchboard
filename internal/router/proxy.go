@@ -21,7 +21,6 @@ import (
 
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/prose"
-	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/redact"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/tokens"
@@ -131,7 +130,7 @@ type exchange struct {
 	answered pick
 	// soonest is the limit of the account that can take a routed request
 	// soonest, once no account is left to take it, as Choice's Soonest has it.
-	soonest *quota.Limit
+	soonest *Soonest
 	// from is the account a routed request's session was on before the
 	// request moved it: "" while it hasn't, and once its moves are taken
 	// back.
@@ -461,7 +460,7 @@ func (p *proxy) reserved(w http.ResponseWriter, ex *exchange, choice Choice) {
 	attrs := []any{"id", ex.id}
 	if l := choice.Soonest; l != nil {
 		attrs = append(attrs, "until", l.Until)
-		p.provider.RestateLimit(w.Header(), *l, p.now())
+		p.provider.RestateLimit(w.Header(), l.Limit, p.now())
 	} else {
 		p.provider.MarkLimited(w.Header())
 	}
@@ -649,21 +648,20 @@ func (p *proxy) answered(ex *exchange) {
 
 // tellSoonest has resp, the answer at an account's limit that the client of
 // the routed request ex has, as no account can take the request, say when the
-// first can, where the reset the answer gives is another: later than some other
-// account's, or sooner than its own account is let go by all that holds it. The
-// answer's own header stays the upstream's word, which the counting reads
-// alongside, so the client's is a copy.
+// first can, where that replaces the reset the answer gives. The answer's own
+// header stays the upstream's word, which the counting reads alongside, so the
+// client's is a copy.
 func (p *proxy) tellSoonest(ex *exchange, resp *http.Response) {
 	if ex.soonest == nil {
 		return
 	}
-	own := p.provider.Classify(resp.StatusCode, resp.Header).LimitedUntil
-	if own.IsZero() || ex.soonest.Until.Equal(own) {
+	account, own := ex.answering().account, p.provider.Classify(resp.StatusCode, resp.Header).LimitedUntil
+	if own.IsZero() || !ex.soonest.replaces(account, own) {
 		return
 	}
-	logger.Info("telling of the soonest reset in the pool", "id", ex.id, "account", ex.answering().account, "reset", own, "soonest", ex.soonest.Until)
+	logger.Info("telling of the soonest reset in the pool", "id", ex.id, "account", account, "reset", own, "soonest", ex.soonest.Until)
 	resp.Header = resp.Header.Clone()
-	p.provider.RestateLimit(resp.Header, *ex.soonest, p.now())
+	p.provider.RestateLimit(resp.Header, ex.soonest.Limit, p.now())
 }
 
 // refusedError is the upstream refusing a routed request on the account it

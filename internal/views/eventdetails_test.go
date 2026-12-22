@@ -139,6 +139,66 @@ func TestALimitsCardFollowsTheMovesOfItsOwnRun(t *testing.T) {
 	}
 }
 
+// A limit in several windows lifts off each as it resets, and new sessions
+// come back once those every model shares have, before a model's own.
+func TestALimitsCardSaysWhenItLiftsOffEachWindow(t *testing.T) {
+	at, sat := october(7, 14, 0), october(10, 14, 0)
+	tests := []struct {
+		name    string
+		windows []string
+		resets  map[string]time.Time
+		joined  map[string]time.Time
+		// happened are the card's items after its headline, till when it says
+		// new sessions go elsewhere, and then when it says the account resets.
+		happened []string
+		till     string
+		then     time.Time
+	}{
+		{
+			name: "its session's, then its Fable week's", windows: []string{"5h", "7d_oi"}, resets: map[string]time.Time{"5h": october(7, 19, 0)},
+			happened: []string{"its limit: its 5-hour and Fable week windows", "till: 19:00 · 5-hour", "and: Sat 14:00 · Fable week"},
+			till:     "till 19:00", then: october(7, 19, 0),
+		},
+		{
+			name: "its session's, then its weeks' together", windows: []string{"7d", "7d_oi", "5h"}, resets: map[string]time.Time{"5h": october(7, 19, 0)},
+			happened: []string{"its limit: its week, Fable week and 5-hour windows", "till: 19:00 · 5-hour", "and: Sat 14:00 · week and Fable week"},
+			till:     "till Sat 14:00", then: sat,
+		},
+		{
+			name: "its Fable week's, which its session joined", windows: []string{"7d_oi", "5h"}, resets: map[string]time.Time{"5h": october(7, 19, 0)}, joined: map[string]time.Time{"5h": october(7, 15, 0)},
+			happened: []string{"its limit: its Fable week window", "and: 5-hour · joined 15:00", "till: 19:00 · 5-hour", "and: Sat 14:00 · Fable week"},
+			till:     "till 19:00", then: october(7, 19, 0),
+		},
+		{
+			name: "its Fable week's alone", windows: []string{"7d_oi"},
+			happened: []string{"its limit: its Fable week window", "till: Sat 14:00"},
+			till:     "till Sat 14:00", then: sat,
+		},
+		{
+			name: "filed before events kept resets", windows: []string{"5h", "7d_oi"},
+			happened: []string{"its limit: its 5-hour and Fable week windows", "till: Sat 14:00"},
+			till:     "till Sat 14:00", then: sat,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := status.Event{ID: 1, At: at, Kind: status.EventLimit, Account: "work", Windows: tt.windows, Until: sat, Resets: tt.resets, Joined: tt.joined}
+			run := october(7, 8, 0)
+			read := views.ReadEvents(nil, at, at).Look(liveAt([]status.Event{e}, at), run)
+			d, ok := views.LogEvents(views.LogEventSources{From: at, Events: read, Now: at}).Details(views.EventKey{Run: run, ID: 1}, views.LogRead{})
+			if !ok || d.Followed == nil || d.Then == nil {
+				t.Fatalf("the limit's details are %+v, want what happened, how the account stood and what followed", d)
+			}
+			if got, want := itemsSaid(d.Happened), append([]string{"event: work reached its limit"}, tt.happened...); !slices.Equal(got, want) {
+				t.Errorf("the card's items are %q, want %q", got, want)
+			}
+			if d.Followed.Till != tt.till || !d.Then.Resets.Equal(tt.then) {
+				t.Errorf("new sessions go elsewhere %q, and the account resets %v; want %q, and %v", d.Followed.Till, d.Then.Resets, tt.till, tt.then)
+			}
+		})
+	}
+}
+
 // Each kind's card says what happened as its headline, then the items the
 // kind carries, worded as the Events table words them.
 func TestEachKindsDetailsSayWhatHappened(t *testing.T) {

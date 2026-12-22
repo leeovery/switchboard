@@ -382,6 +382,79 @@ func TestAnAnswerWhoseAccountIsHeldPastItsResetTellsOfTheSoonestAccount(t *testi
 	}
 }
 
+// Where it isn't known when the answer's own account can take the request, its
+// answer's reset is the latest its client is told of: another account's sooner
+// one takes its place, and a later one never does.
+func TestAnAnswerWhoseAccountIsBackAtATimeUnknownIsNeverToldOfALaterReset(t *testing.T) {
+	side := []quota.Window{used("5h", 0.5, 4*time.Hour), spent("7d", 6*day)}
+	tests := []struct {
+		name string
+		// work is work's windows as last read, and answered those its answer
+		// gives, refusing set where another request finds its token refused
+		// meanwhile. Side's are as given, and personal refuses the request
+		// where it's tried.
+		work, answered, side []quota.Window
+		refusing             bool
+		wantSent             []string
+		// want is what the client is told of, zero for the answer as it came.
+		want limitTold
+	}{
+		{name: "its reset two seconds past", answered: []quota.Window{spent("5h", -2*time.Second)}, side: side, wantSent: []string{"work"}},
+		{name: "its reset now", answered: []quota.Window{spent("5h", 0)}, side: side, wantSent: []string{"work"}},
+		{name: "its reset two seconds on, which is known", answered: []quota.Window{spent("5h", 2*time.Second)}, side: side, wantSent: []string{"work"}},
+		{
+			name: "its week spent till a time unknown", side: side, wantSent: []string{"work"},
+			work: []quota.Window{unresetting(spent("7d", 0))}, answered: []quota.Window{spent("5h", 3*time.Hour)},
+		},
+		{
+			name: "its week spent till a time unknown, another account back sooner", side: []quota.Window{spent("7d", 2*time.Hour)}, wantSent: []string{"work"},
+			work: []quota.Window{unresetting(spent("7d", 0))}, answered: []quota.Window{spent("5h", 3*time.Hour)},
+			want: limitTold{claim: "seven_day", reset: start.Add(2 * time.Hour)},
+		},
+		{name: "its token refused meanwhile", answered: []quota.Window{spent("5h", 3*time.Hour)}, side: side, refusing: true, wantSent: []string{"work"}},
+		{
+			name:     "its answer held back while another was tried at its limit, whose reset is known",
+			work:     []quota.Window{used("7d", 0.5, day)},
+			answered: []quota.Window{spent("5h", 0)}, side: []quota.Window{used("7d", 0.5, 3*day)},
+			wantSent: []string{"work", "side", "personal"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := outRouter(t, poolTokens, nil, nil)
+			personal := []quota.Window{spent("7d", 6*day)}
+			if len(tt.wantSent) > 1 {
+				personal = []quota.Window{used("7d", 0.5, 5*day)}
+			}
+			work := append([]quota.Window{used("5h", 0.5, time.Hour)}, tt.work...)
+			readWindows(r, map[string][]quota.Window{"work": work, "side": tt.side, "personal": personal})
+			upstream := answering(r, map[string]answer{
+				"work": func(req *http.Request) *http.Response {
+					if tt.refusing {
+						r.state.refuse("work", http.StatusUnauthorized, someRequest, r.state.mark())
+					}
+					return atLimit(tt.answered...)(req)
+				},
+				"side":     atLimit(spent("7d", 3*day)),
+				"personal": forbidden,
+			})
+
+			w := route(t.Context(), r, "one")
+
+			if sent := upstream.sent(); !slices.Equal(sent, tt.wantSent) {
+				t.Fatalf("the request went out on %q, want %q", sent, tt.wantSent)
+			}
+			if tt.want != (limitTold{}) {
+				checkTold(t, w, tt.want)
+				return
+			}
+			if want := limitHeader(tt.answered...); w.Code != http.StatusTooManyRequests || !reflect.DeepEqual(w.Header(), want) {
+				t.Errorf("answered %d with header\n%v\nwant the upstream's 429 as it came\n%v", w.Code, w.Header(), want)
+			}
+		})
+	}
+}
+
 func TestALimitAnswerThatSaysTheSoonestOrNoResetGoesAsItCame(t *testing.T) {
 	own := []quota.Window{used("5h", 0.5, 4*time.Hour), spent("7d", 2*day)}
 	tests := []struct {
@@ -625,10 +698,13 @@ func TestTheSoonestLimitIsWhatHoldsTheRequestBackThere(t *testing.T) {
 	tests := []struct {
 		name string
 		read []quota.Window
-		// limits are those work reached, each in the windows given, and told
-		// the reset the request's own answer gave, zero for none.
+		// limits are those work reached, each in the windows given, off each
+		// of which it lifts as resets says, and told the reset the request's
+		// own answer gave, zero for none. It's judged after since.
 		limits []LimitReached
+		resets map[string]time.Time
 		told   time.Time
+		after  time.Duration
 		want   *quota.Limit
 	}{
 		{
@@ -692,6 +768,28 @@ func TestTheSoonestLimitIsWhatHoldsTheRequestBackThere(t *testing.T) {
 			want: &quota.Limit{Until: start.Add(time.Hour), Window: "5h", Windows: []quota.Window{spent("5h", time.Hour), used("7d", 0.01, 7*day)}},
 		},
 		{
+			name:   "none known, of a limit in a window whose reset is a moment past, beside one that doesn't count the request",
+			read:   []quota.Window{used("5h", 0.9, time.Hour), used("7d_oi", 0.9, 3*day)},
+			limits: []LimitReached{{Windows: []string{"5h", "7d_oi"}, Until: start.Add(3 * day)}},
+			resets: map[string]time.Time{"5h": start.Add(-time.Second), "7d_oi": start.Add(3 * day)},
+		},
+		{
+			name:   "none left, its limit holding on in a window that doesn't count the request",
+			read:   []quota.Window{spent("5h", time.Hour), used("7d", 0.9, 3*day), used("7d_oi", 0.9, 3*day)},
+			limits: []LimitReached{{Windows: []string{"5h", "7d_oi"}, Until: start.Add(3 * day)}},
+			resets: map[string]time.Time{"5h": start.Add(time.Hour), "7d_oi": start.Add(3 * day)},
+			told:   start.Add(3 * day), after: time.Hour,
+			want: &quota.Limit{Until: start.Add(time.Hour + time.Second), Windows: []quota.Window{{Key: "5h", Label: "Session"}, used("7d", 0.9, 3*day)}},
+		},
+		{
+			name:   "a window spent since, whatever its own answer gave, its limit holding on in one that doesn't count the request",
+			read:   []quota.Window{spent("5h", time.Hour), spent("7d", 2*day), used("7d_oi", 0.9, 3*day)},
+			limits: []LimitReached{{Windows: []string{"5h", "7d_oi"}, Until: start.Add(3 * day)}},
+			resets: map[string]time.Time{"5h": start.Add(time.Hour), "7d_oi": start.Add(3 * day)},
+			told:   start.Add(3 * day), after: time.Hour,
+			want: &quota.Limit{Until: start.Add(2 * day), Window: "7d", Windows: []quota.Window{{Key: "5h", Label: "Session"}, spent("7d", 2*day)}},
+		},
+		{
 			name: "none left, its window reset since it was read: from the next second",
 			read: []quota.Window{spent("7d", -time.Minute)},
 			told: start.Add(3 * day),
@@ -703,13 +801,20 @@ func TestTheSoonestLimitIsWhatHoldsTheRequestBackThere(t *testing.T) {
 			r := newTestRouter(t, at(start), &stubProber{})
 			readWindows(r, map[string][]quota.Window{"work": tt.read})
 			for _, l := range tt.limits {
-				r.state.limit("work", l.Windows, l.Until, r.state.mark())
+				reached := quota.Outcome{Verdict: quota.LimitReached, Rejected: l.Windows, LimitedUntil: l.Until, Resets: tt.resets}
+				r.state.reachLimit("work", reached, r.state.mark())
 			}
 
-			got := r.state.view("", opus, start).without([]Attempt{{Account: "work", Why: whyLimit, Until: tt.told}}).soonest()
+			got := r.state.view("", opus, start.Add(tt.after)).without([]Attempt{{Account: "work", Why: whyLimit, Until: tt.told}}).soonest()
 
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("soonest() = %+v, want %+v", got, tt.want)
+			if tt.want == nil {
+				if got != nil {
+					t.Errorf("soonest() = %+v, want none known", got)
+				}
+				return
+			}
+			if want := (&Soonest{Limit: *tt.want, Of: []string{"work"}}); !reflect.DeepEqual(got, want) {
+				t.Errorf("soonest() = %+v, want %+v", got, want)
 			}
 		})
 	}

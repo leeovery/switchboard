@@ -135,6 +135,21 @@ func (r Request) attempt(id string) (Attempt, bool) {
 	return r.Tried[i], true
 }
 
+// Soonest is the limit of the account that can take a request soonest, of
+// those it's known of, whose ids are Of's.
+type Soonest struct {
+	quota.Limit
+	Of []string
+}
+
+// replaces reports whether the client of the answer of the account with the
+// given id, at its limit till own, is told of s instead. A sooner time always
+// is. A later one is only where that account is among s's: its own time is
+// then no sooner than s's, whatever its answer says.
+func (s *Soonest) replaces(account string, own time.Time) bool {
+	return s.Until.Before(own) || s.Until.After(own) && slices.Contains(s.Of, account)
+}
+
 // Choice is the account a request goes out on, and briefly why, for the log.
 type Choice struct {
 	Account string
@@ -150,10 +165,10 @@ type Choice struct {
 	// Reserved is set when the request goes out on no account, as every one
 	// it could fall back to is held back by its reserve alone.
 	Reserved bool
-	// Soonest is the limit of the account of the request's pool that can take
-	// the request soonest, when NoRoom is set, whether the request was tried
-	// there or not: nil where that isn't known of any.
-	Soonest *quota.Limit
+	// Soonest is when an account of the request's pool can take the request,
+	// when NoRoom is set, whether the request was tried there or not: nil
+	// where that isn't known of any.
+	Soonest *Soonest
 	// Closed is set when the request goes out on no account, as none in its
 	// pool will take it, and its client's account, which it would fall back
 	// to last, isn't in the pool: switchboard answers it as at a limit,

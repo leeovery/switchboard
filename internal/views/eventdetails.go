@@ -98,10 +98,10 @@ type AccountThen struct {
 	// event read them, in the order of care: none where no line read tells.
 	Windows []WindowThen
 	// Resets is when what the event tells of resets: a cap's last window, a
-	// limit lifting, a window a prime started; else the first window the
-	// event names, or else the shortest of Windows, as quota orders them,
-	// the 5-hour where it was read, as they read it. It's zero where that
-	// isn't known.
+	// limit as the account is back, a window a prime started; else the first
+	// window the event names, or else the shortest of Windows, as quota orders
+	// them, the 5-hour where it was read, as they read it. It's zero where
+	// that isn't known.
 	Resets time.Time
 	// Sessions counts the sessions whose requests went out on it in the hour
 	// before.
@@ -277,7 +277,7 @@ func (d detailing) happened() []DetailItem {
 	case status.EventLimit:
 		items.add("its limit", d.windowsWords())
 		d.joinedItems(&items)
-		items.add("till", d.timeWords(e.Until))
+		d.liftItems(&items)
 	case status.EventRefused:
 		if e.Status != 0 {
 			items.add("answer", valued(strconv.Itoa(e.Status)))
@@ -403,6 +403,23 @@ func (d detailing) joinedItems(items *itemList) {
 	}
 }
 
+// liftItems add an item to items for each time the limit the event tells of
+// lifts off windows of its, soonest first: "till", when, and, where there are
+// several, off which, as "19:00 · 5-hour", those after the first named "and".
+func (d detailing) liftItems(items *itemList) {
+	named := eventFacts{name: d.table.names}
+	lifts := named.liftsOf(d.event, d.event.Windows)
+	name := "till"
+	for _, l := range lifts {
+		value := d.timeWords(l.at)
+		if len(lifts) > 1 {
+			value = append(value, saidWords(" · "+prose.List(l.windows))...)
+		}
+		items.add(name, value)
+		name = "and"
+	}
+}
+
 // capWords say a cap as its line does: "95% of its 5-hour window", its use
 // as capUse has it, drawn as a window's is; its windows alone without a
 // reserve.
@@ -415,13 +432,22 @@ func (d detailing) capWords() DetailWords {
 }
 
 // followedTill says till when new sessions go elsewhere after the event, as
-// Followed's Till has it: of a hold, till it lifted; of any other, till its
-// until.
+// Followed's Till has it: of a hold, till it lifted; of a limit, till the
+// account is back; of any other, till its until.
 func (d detailing) followedTill() string {
-	if d.event.Kind == status.EventHeld {
+	switch d.event.Kind {
+	case status.EventHeld:
 		return status.HeldTill(d.row.At, d.fact.lifted)
+	case status.EventLimit:
+		return status.Till(d.row.At, d.back())
 	}
 	return status.Till(d.row.At, d.event.Until)
+}
+
+// back is when the account is back from the limit the event tells of, taking
+// requests of some model again.
+func (d detailing) back() time.Time {
+	return d.event.Back(claude.Policy().IsShared)
 }
 
 // timeWords say a time, as prose.Dated says it beside the event: none for
@@ -611,7 +637,9 @@ func (d detailing) then(id string) *AccountThen {
 func (d detailing) resets(windows []WindowThen) time.Time {
 	e := d.event
 	switch {
-	case !e.Until.IsZero() && (e.Kind == status.EventCap || e.Kind == status.EventLimit || e.Kind == status.EventPrimed):
+	case !e.Until.IsZero() && e.Kind == status.EventLimit:
+		return d.back()
+	case !e.Until.IsZero() && (e.Kind == status.EventCap || e.Kind == status.EventPrimed):
 		return e.Until
 	case len(windows) == 0:
 		return time.Time{}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
+	"github.com/leeovery/switchboard/internal/status"
 )
 
 // Event is news from the router that something outside it may want to act
@@ -40,24 +41,20 @@ type SessionStarted struct {
 // holds, and a new limit takes afresh: one reached while none holds, or
 // naming windows the one that holds names none of. Again is set when it's
 // the limit that holds, reached again, which now holds as Windows and Until
-// say. Back is when the account can take requests of some model again, where
-// that comes before Until, as the windows every model shares reset before a
-// model's own: zero where it doesn't.
+// say. Resets is when it lifts off each window it lifts off before Until, by
+// key, as the status document's Limit gives them.
 type LimitReached struct {
 	Account string
 	Windows []string
 	Until   time.Time
-	Back    time.Time
+	Resets  map[string]time.Time
 	Limit   int
 	Again   bool
 }
 
-// back is when the account can take requests of some model again.
-func (e LimitReached) back() time.Time {
-	if e.Back.IsZero() {
-		return e.Until
-	}
-	return e.Back
+// asLimit is the limit reached, as the status document gives one.
+func (e LimitReached) asLimit() status.Limit {
+	return status.Limit{ID: e.Limit, Windows: e.Windows, Until: e.Until, Resets: e.Resets}
 }
 
 // LimitLifted is the limit an account reached lifting on Account before its
@@ -276,8 +273,41 @@ func newLimitMoves(e LimitReached) *limitMoves {
 // perhaps, and until later. The news of a limit can come after the news of
 // it reached again, so it holds until the latest it's told of.
 func (m *limitMoves) join(e LimitReached) {
-	m.Back = score.Later(m.back(), e.back())
-	m.Windows, m.Until, _ = widen(m.Windows, m.Until, e.Windows, e.Until)
+	l := reachedToo(m.asLimit(), e.asLimit())
+	m.Windows, m.Until, m.Resets = l.Windows, l.Until, l.Resets
+}
+
+// limitIn is the limit in windows till until, which lifts off each window as
+// lifts says, where that's sooner.
+func limitIn(windows []string, until time.Time, lifts func(key string) time.Time) status.Limit {
+	l := status.Limit{Windows: windows, Until: until}
+	for _, key := range windows {
+		if at := lifts(key); at.Before(until) {
+			l.Resets = withTime(l.Resets, key, at)
+		}
+	}
+	return l
+}
+
+// reachedToo is l, reached again as more says while it holds: in the windows
+// of both, lifting off each as the later of them does.
+func reachedToo(l, more status.Limit) status.Limit {
+	windows, until, _ := widen(l.Windows, l.Until, more.Windows, more.Until)
+	return limitIn(windows, until, func(key string) time.Time { return score.Later(l.LiftsOff(key), more.LiftsOff(key)) })
+}
+
+// endedBy is l, ending at end where it would hold past it.
+func endedBy(l status.Limit, end time.Time) status.Limit {
+	return limitIn(l.Windows, score.Earlier(l.Until, end), l.LiftsOff)
+}
+
+// withTime is times, made where it's nil, with at as key's.
+func withTime(times map[string]time.Time, key string, at time.Time) map[string]time.Time {
+	if times == nil {
+		times = make(map[string]time.Time)
+	}
+	times[key] = at
+	return times
 }
 
 // widen returns windows with each of more that isn't among them after them,
