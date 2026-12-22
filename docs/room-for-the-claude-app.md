@@ -38,14 +38,16 @@ the primary is where you'll usually want one.
   account is back.
 - When the window resets, the account takes sessions again.
 - If only reserved room is left, the router leaves it alone. Claude Code shows the usual limit
-  message, with the time the first reserve lets go.
+  message, with the soonest time any account in the pool is back.
 - The Claude app can still use the reserved room, and take the account past its cap, as intended.
 
 ## Good to know
 
-- A pin spends the reserve, because a pin is your choice rather than the router's. If every other
-  account is out and you need the room, run `switchboard pin b6s7 --move`. To hand the sessions
-  back to the router, run `switchboard pin auto`.
+- The limit message for a reserve looks the same as a real limit's. If the dashboard shows an
+  account `at its cap`, the reserve is what's holding it. Pinning that account spends the reserve,
+  because a pin is your choice rather than the router's. If you need the room, run
+  `switchboard pin b6s7 --move`. To hand the sessions back to the router, run
+  `switchboard pin auto`.
 - The router reads usage off each answer, so one large turn can go a point or two past the cap
   before the router sees it.
 - A session that bypasses the router can spend the reserve. That covers `switchboard run --direct`,
