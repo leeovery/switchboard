@@ -20,6 +20,10 @@ Each of these is worked out from the lines of one day. They're in
 All four are safe to delete. The router writes them again on its next round, or when it next
 starts. Until then, the dashboard reads the lines instead, which is slower but shows the same.
 
+A day with a great many sessions, around 13,000 or more, stays slower for good. Its digest would
+be too large to read, so the router writes a small one that says so. The dashboard reads the lines
+of that day instead.
+
 ## The session page is slow to open
 
 A parts file is damaged, but the size didn't change, so nothing notices until a page reads it. The

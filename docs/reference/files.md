@@ -127,6 +127,9 @@ change in any release.
 - Deleting one is safe. Until the router writes it again, the lines of the day are read instead.
 - If a parts file is missing or damaged, the session page rests on an older digest, or reads the
   lines of the session whole.
+- A digest or a head holds at most 64 MiB, uncompressed. A day with more than that, at around
+  13,000 sessions for a digest, gets a small file that only says so. The lines of that day are read
+  instead.
 
 ## Compressed and damaged files
 

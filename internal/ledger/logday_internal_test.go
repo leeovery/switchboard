@@ -201,7 +201,7 @@ func TestADayHeadThatCantBeWrittenWholeIsntWritten(t *testing.T) {
 func TestADayHeadThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	stored := dayHeadOf(digested, 40, `[{"id":"one"}]`).stored()
 	file := func(s storedDayHead) []byte {
-		data, err := gzippedJSON(s)
+		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -332,7 +332,7 @@ func TestADayHeadsFieldsThatDontReadFailAsTheWholeReadDoes(t *testing.T) {
 	envelope := stored
 	envelope.Version = logdayVersion + 1
 	file := func(s storedDayHead) []byte {
-		data, err := gzippedJSON(s)
+		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
 			t.Fatal(err)
 		}

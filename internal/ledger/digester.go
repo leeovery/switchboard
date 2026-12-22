@@ -375,14 +375,20 @@ func (d *digesting) due(dates []string, view writerLook) bool {
 // head current, as digestGrounds.current says; each session its day names
 // with an entry; and each entry resting on exactly the days naming its
 // session up to its own, as restsOnEach says, each keeping the lines it did,
-// as digestGrounds.restsOn says. What standing adds to these, that none of
-// its day's lines, nor its neighbours', arrived on another's, it doesn't
-// ask: a digest of a day where some did never stands, and building it again
-// changes nothing.
+// as digestGrounds.restsOn says. An oversized day's, which holds no entries,
+// holds while the days its sessions ran on are as they were. What standing
+// adds to these, that none of its day's lines, nor its neighbours', arrived
+// on another's, it doesn't ask: a digest of a day where some did never
+// stands, and building it again changes nothing.
 func holds(digest Digest, dates []string, view writerLook) bool {
 	grounds := digestGrounds{kept: view.kept}
 	named, _ := view.day(digest.Head.Day).named()
-	if !grounds.current(digest.Head.against()) || !digest.entering(named) {
+	switch {
+	case !grounds.current(digest.Head.against()):
+		return false
+	case digest.Oversized:
+		return maps.Equal(digest.RestsOn, restsOnFor(dates, view))
+	case !digest.entering(named):
 		return false
 	}
 	asked := newSessionsLookup(view.days, view).namingEach(dates, nil, wanting(make(map[string]bool), slices.Collect(maps.Keys(digest.Sessions))))
@@ -392,6 +398,22 @@ func holds(digest Digest, dates []string, view writerLook) bool {
 		}
 	}
 	return true
+}
+
+// restsOnFor returns the days naming one of the sessions the last of the days
+// with the given dates names, up to it, by their dates, as view finds them,
+// with the lines each keeps: what the last day's digest rests on, whichever
+// of its sessions it can fold.
+func restsOnFor(dates []string, view writerLook) map[string]int {
+	named, _ := view.day(dates[len(dates)-1]).named()
+	wanted := wanting(make(map[string]bool), named)
+	on := make(map[string]int)
+	for _, date := range dates {
+		if len(view.naming(date, wanted)) > 0 {
+			on[date], _ = view.kept(date)
+		}
+	}
+	return on
 }
 
 // entering reports whether the digest holds an entry of each of the sessions
@@ -416,6 +438,9 @@ type judgement struct {
 // judgementOf returns the judgement of digest, its file as file looks at it.
 func judgementOf(digest Digest, file fs.FileInfo) judgement {
 	on := map[string]bool{digest.Head.Day: true}
+	for date := range digest.RestsOn {
+		on[date] = true
+	}
 	for _, e := range digest.Sessions {
 		for date := range e.RestsOn {
 			on[date] = true
@@ -464,7 +489,8 @@ func (d *digesting) forget(date string, was, is writtenDay) {
 // build builds the digest of the local day with the given date, the last of
 // dates, those from where the ledger begins, and its sessions' parts, as
 // digestOf does, view finding the days, and writes them, as writeDigest
-// does, judging the digest not due from then on. It writes none where ctx
+// does, judging the digest not due from then on; or, where no reader would
+// read it, an oversized day's in its place. It writes none where ctx
 // ended first, or the day's summary or its files look otherwise once it's
 // built than as view found them, as they changed while it was built, so it's
 // due again. Where it can't be built, or written, that's warned of, as
@@ -477,7 +503,10 @@ func (d *digesting) build(ctx context.Context, dates []string, view writerLook, 
 	case ctx.Err() != nil || !d.days.lookAt(date).same(looked):
 		return
 	case err == nil:
-		digest, err = d.days.writeDigest(digest, parts)
+		head := digest.Head
+		if digest, err = d.days.writeDigest(digest, parts); errors.Is(err, errStoredTooLarge) {
+			digest, err = d.days.writeDigest(Digest{Head: head, Oversized: true, RestsOn: restsOnFor(dates, view)}, nil)
+		}
 	}
 	if err != nil {
 		d.warned.warn(d.days.logger, date, looked, "can't digest a day of the request ledger", "error", err)
@@ -487,7 +516,7 @@ func (d *digesting) build(ctx context.Context, dates []string, view writerLook, 
 	if file := d.days.digestInfo(date); file != nil {
 		d.judged[date] = judgementOf(digest, file)
 	}
-	d.days.logger.Info("digested a day of the request ledger", "day", date, "sessions", len(digest.Sessions))
+	d.days.logger.Info("digested a day of the request ledger", "day", date, "sessions", len(digest.Sessions), "oversized", digest.Oversized)
 }
 
 // digestOf returns the digest of the local day with the given date, the last

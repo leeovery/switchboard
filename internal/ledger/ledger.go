@@ -13,6 +13,7 @@ package ledger
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -568,8 +569,9 @@ func (l *Ledger) overdue(day dueDay) bool {
 // days are the ledger's days where they lie, in its directory: their lines,
 // and their summaries beside them, summarised with the readings history, and
 // the accounts' caps, what can't be done with them logged; what gives the
-// first pool's id, as FirstPool says, nil for none; and what places each
-// account's day of no work in a pool, as IdlePools says, nil for none.
+// first pool's id, as FirstPool says, nil for none; what places each
+// account's day of no work in a pool, as IdlePools says, nil for none; and
+// most, where a test sets it, the storedMax its files are kept to.
 type days struct {
 	files     *dayfile.Files
 	history   History
@@ -577,6 +579,13 @@ type days struct {
 	logger    *slog.Logger
 	firstPool func() string
 	idlePools func(account string) (string, bool)
+	most      int64
+}
+
+// storedMost is the most a digest's file, or a day head's, is inflated to as
+// it's read, and holds as it's written.
+func (d days) storedMost() int64 {
+	return cmp.Or(d.most, storedMax)
 }
 
 // errNotTheDaysSummary is the error of a summary held of a day that doesn't

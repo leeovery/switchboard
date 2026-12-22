@@ -262,7 +262,7 @@ func TestADigestsHeadIsReadWithoutItsSessions(t *testing.T) {
 func TestADigestsHeadThatDoesntReadFailsAsTheWholeReadDoes(t *testing.T) {
 	stored := storedOf(Digest{Head: headOf(digested, 40)})
 	file := func(s storedDigest) []byte {
-		data, err := gzippedJSON(s)
+		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -345,6 +345,31 @@ func TestADigestIsWrittenGzippedAsItsStoredFormTheUsersAlone(t *testing.T) {
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("the digest's file is %v, %v; want it the user's alone, 0600", info.Mode().Perm(), err)
+	}
+}
+
+// An oversized day's digest is its head and what it rests on, its version the
+// digests' negated, and reads back as it was written.
+func TestAnOversizedDaysDigestIsStoredAsItsHeadAndWhatItRestsOn(t *testing.T) {
+	d := digestDays(t)
+	head := headOf(digested, 42)
+	digest := Digest{Head: head, Oversized: true, RestsOn: map[string]int{before: 7, digested: 42}}
+
+	if _, err := d.writeDigest(digest, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(digestFile(d.files.Dir, digested))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf(`{"version":-%d,"body":%d,"day":%q,"from":%d,"to":%d,"summary_lines":42,"lines":42,"rests_on":{%q:7,%q:42}}`+"\n",
+		digestVersion, statesVersion, digested, head.Start.UnixNano(), head.End.UnixNano(), before, digested)
+	if got := string(gunzipped(t, data)); got != want {
+		t.Errorf("the oversized day's digest is stored as\n%s\nwant\n%s", got, want)
+	}
+	if read, err := d.digest(digested, statesVersion); err != nil || !reflect.DeepEqual(read, digest) {
+		t.Errorf("digest(%q) = %+v, %v; want %+v, as it was written", digested, read, err, digest)
 	}
 }
 
@@ -512,7 +537,7 @@ func TestAPartIsBuiltOfItsPartAndItsTimesEachAMemberOfItsOwn(t *testing.T) {
 func TestADigestThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	stored := storedOf(Digest{Head: headOf(digested, 40), Sessions: map[string]DigestEntry{"one": {State: json.RawMessage(`{"dir":"~/api"}`)}}})
 	file := func(s storedDigest) []byte {
-		data, err := gzippedJSON(s)
+		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
 			t.Fatal(err)
 		}

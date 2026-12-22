@@ -34,10 +34,22 @@ const (
 	// digest-<date>.json.gz.
 	digestPrefix, digestSuffix = "digest-", ".json.gz"
 	// storedMax is the most a digest's file, or a day head's, is inflated to
-	// as it's read: a busy day's digest runs to a few megabytes, and a file
-	// made by hand to inflate past it mustn't be read whole into memory.
+	// as it's read, and holds as it's written: a busy day's digest runs to a
+	// few megabytes, and one of a great many sessions, or made by hand,
+	// mustn't be read whole into memory. days.most lowers it for tests.
 	storedMax = 64 << 20
 )
+
+// envelopeOf is the version a file of the envelope version given names. An
+// oversized day's names it negated: no release reads that as its own but
+// those that know it, so an older one never takes the day to have had no
+// sessions, and raising the version raises both.
+func envelopeOf(version int, oversized bool) int {
+	if oversized {
+		return -version
+	}
+	return version
+}
 
 // digestFile is where the ledger in dir keeps the digest of the local day
 // with the given date.
@@ -63,11 +75,17 @@ func (d days) digestInfo(date string) fs.FileInfo {
 // says. It's derived and disposable, as the day's lines stay the truth: it
 // stands only while what it was built from does, as digestGrounds.stands
 // says, and a reader of one that doesn't, or of none, reads the day's lines
-// instead, slower, but alike.
+// instead, slower, but alike. So does a reader of an Oversized day's, whose
+// sessions would inflate past storedMax: it holds none of them, nor any
+// parts, and is written so the day isn't digested again at every start.
 type Digest struct {
 	Head DigestHead
 	// Sessions are the sessions' entries, by their ids.
 	Sessions map[string]DigestEntry
+	// Oversized is set where the day's sessions are too many to keep, and
+	// RestsOn is then what they'd have rested on, as restsOnFor gives it.
+	Oversized bool
+	RestsOn   map[string]int
 }
 
 // DigestHead is what a digest says of its day, as it was built: Body, the
@@ -141,9 +159,9 @@ type PartRef struct {
 
 // storedDigest is a digest as its file holds it, gzipped: the version of the
 // envelope it was written in, its head, its day's bounds as nanoseconds
-// since the Unix epoch, and its sessions' entries, by their ids, zeros left
-// out. The entries come last, as digestHeadIn reads the head alone by
-// stopping at them.
+// since the Unix epoch, what an oversized day's rests on, and its sessions'
+// entries, by their ids, zeros left out. The entries come last, as
+// digestHeadIn reads the head alone by stopping at them.
 type storedDigest struct {
 	Version      int                    `json:"version"`
 	Body         int                    `json:"body"`
@@ -155,6 +173,7 @@ type storedDigest struct {
 	Early        int                    `json:"early,omitzero"`
 	Late         int                    `json:"late,omitzero"`
 	PartsSize    int64                  `json:"parts_size,omitzero"`
+	RestsOn      map[string]int         `json:"rests_on,omitzero"`
 	Sessions     map[string]storedEntry `json:"sessions,omitzero"`
 }
 
@@ -189,8 +208,8 @@ type storedPart struct {
 func storedOf(digest Digest) storedDigest {
 	h := digest.Head
 	return storedDigest{
-		Version: digestVersion, Body: h.Body, Day: h.Day, From: h.Start.UnixNano(), To: h.End.UnixNano(),
-		SummaryLines: h.SummaryLines, Lines: h.Lines, Early: h.Early, Late: h.Late, PartsSize: h.PartsSize,
+		Version: envelopeOf(digestVersion, digest.Oversized), Body: h.Body, Day: h.Day, From: h.Start.UnixNano(), To: h.End.UnixNano(),
+		SummaryLines: h.SummaryLines, Lines: h.Lines, Early: h.Early, Late: h.Late, PartsSize: h.PartsSize, RestsOn: digest.RestsOn,
 		Sessions: entriesAs(digest.Sessions, DigestEntry.stored),
 	}
 }
@@ -202,8 +221,13 @@ func (s storedDigest) digest() Digest {
 			Body: s.Body, Day: s.Day, Start: time.Unix(0, s.From), End: time.Unix(0, s.To),
 			SummaryLines: s.SummaryLines, Lines: s.Lines, Early: s.Early, Late: s.Late, PartsSize: s.PartsSize,
 		},
-		Sessions: entriesAs(s.Sessions, storedEntry.entry),
+		Sessions: entriesAs(s.Sessions, storedEntry.entry), Oversized: s.oversized(), RestsOn: s.RestsOn,
 	}
+}
+
+// oversized reports whether s is of an oversized day, as its version says.
+func (s storedDigest) oversized() bool {
+	return s.Version == envelopeOf(digestVersion, true)
 }
 
 // stored is e as a digest's file holds it.
@@ -289,7 +313,8 @@ func listAs[From, To any](list []From, as func(From) To) []To {
 // between the two, is held beside a parts file of another size than its head
 // records, so its day is due, or its parts don't read, by their CRC. It
 // returns the digest as written. It fails where its day isn't a date, or a
-// session's state isn't a JSON value, writing nothing.
+// session's state isn't a JSON value, and with errStoredTooLarge where no
+// reader would read it, writing nothing.
 func (d days) writeDigest(digest Digest, parts map[stateKey]builtPart) (Digest, error) {
 	date := digest.Head.Day
 	if _, _, ok := dayfile.Day(date); !ok {
@@ -297,7 +322,7 @@ func (d days) writeDigest(digest Digest, parts map[stateKey]builtPart) (Digest, 
 	}
 	file, refs := partsFileOf(parts)
 	digest = digest.pointedAt(refs, int64(len(file)))
-	data, err := gzippedJSON(storedOf(digest))
+	data, err := gzippedJSON(storedOf(digest), d.storedMost())
 	if err != nil {
 		return Digest{}, fmt.Errorf("digest of %s: %w", date, err)
 	}
@@ -335,16 +360,31 @@ func refAt(refs map[stateKey]PartRef, key stateKey) *PartRef {
 }
 
 // gzippedJSON is v as JSON, a line of its own, its strings as they're given,
-// none of their characters escaped for HTML, as one gzip member.
-func gzippedJSON(v any) ([]byte, error) {
+// none of their characters escaped for HTML, as one gzip member: failing with
+// errStoredTooLarge where it runs past most bytes, as storedIn does.
+func gzippedJSON(v any, most int64) ([]byte, error) {
 	var data bytes.Buffer
 	w := gzip.NewWriter(&data)
-	enc := json.NewEncoder(w)
+	enc := json.NewEncoder(&boundedWriter{to: w, left: most})
 	enc.SetEscapeHTML(false)
 	if err := errors.Join(enc.Encode(v), w.Close()); err != nil {
 		return nil, err
 	}
 	return data.Bytes(), nil
+}
+
+// boundedWriter writes to to, left bytes at most, failing with
+// errStoredTooLarge, writing nothing, once given more.
+type boundedWriter struct {
+	to   io.Writer
+	left int64
+}
+
+func (w *boundedWriter) Write(p []byte) (int, error) {
+	if w.left -= int64(len(p)); w.left < 0 {
+		return 0, errStoredTooLarge
+	}
+	return w.to.Write(p)
 }
 
 // errNotTheDaysDigest is the error of a digest held of a day that doesn't
@@ -365,7 +405,7 @@ var errDigestOutdated = errors.New("a digest of another version")
 // another version, as every one is after a release raising either, or of
 // another day, are never read; and it reads none of the sessions' states.
 func (d days) digest(date string, body int) (Digest, error) {
-	return d.digestRead(date, body, digestHeadIn, storedIn[storedDigest])
+	return d.digestRead(date, body, digestHeadIn, storedIn[storedDigest](d.storedMost()))
 }
 
 // digestHead returns the head of the digest the ledger holds of the local
@@ -422,7 +462,7 @@ func (s storedDigest) judged(date string, body int, err error) error {
 	switch {
 	case err != nil:
 		return fmt.Errorf("%w: %w", errNotTheDaysDigest, err)
-	case s.Version != digestVersion || s.Body != body:
+	case s.Version != digestVersion && !s.oversized(), s.Body != body:
 		return fmt.Errorf("%w: version %d, its states' %d", errDigestOutdated, s.Version, s.Body)
 	case s.Day != date:
 		return fmt.Errorf("%w: it's of %q", errNotTheDaysDigest, s.Day)
@@ -431,29 +471,31 @@ func (s storedDigest) judged(date string, body int, err error) error {
 }
 
 // errStoredTooLarge is the error of a digest's file, or a day head's, that
-// inflates past storedMax.
-var errStoredTooLarge = fmt.Errorf("inflates past %d bytes", storedMax)
+// inflates past what's read of one, storedMax.
+var errStoredTooLarge = errors.New("inflates past the most that's read of it")
 
-// storedIn returns the S r holds, gzipped JSON, as its file holds it: read to
-// its end, so a file cut short, or damaged, fails as its gzip trailer is
-// checked, whatever its JSON reads as; and failing with errStoredTooLarge,
-// having inflated no more than storedMax and a byte, where it inflates past
-// that.
-func storedIn[S any](r io.Reader) (S, error) {
-	var stored S
-	members, err := gzip.NewReader(r)
-	if err != nil {
+// storedIn returns a read of the S a reader holds, gzipped JSON, as its file
+// holds it: read to its end, so a file cut short, or damaged, fails as its
+// gzip trailer is checked, whatever its JSON reads as; and failing with
+// errStoredTooLarge, having inflated no more than most and a byte, where it
+// inflates past that.
+func storedIn[S any](most int64) func(io.Reader) (S, error) {
+	return func(r io.Reader) (S, error) {
+		var stored S
+		members, err := gzip.NewReader(r)
+		if err != nil {
+			return stored, err
+		}
+		data, err := io.ReadAll(io.LimitReader(members, most+1))
+		switch {
+		case err != nil:
+			return stored, err
+		case int64(len(data)) > most:
+			return stored, errStoredTooLarge
+		}
+		err = json.Unmarshal(data, &stored)
 		return stored, err
 	}
-	data, err := io.ReadAll(io.LimitReader(members, storedMax+1))
-	switch {
-	case err != nil:
-		return stored, err
-	case len(data) > storedMax:
-		return stored, errStoredTooLarge
-	}
-	err = json.Unmarshal(data, &stored)
-	return stored, err
 }
 
 // digestSessions is the name a digest's file keeps its sessions' entries

@@ -122,9 +122,10 @@ func (d days) rowsHeld(date string, size int64) bool {
 // head, of other lines. It judges neither the chunks' counts, as counted
 // does for a reader alone, nor the chunks themselves, each judged as it's
 // read, by its CRC, as RowChunk reads it, so one damaged in a file as long
-// reads as none.
+// reads as none. An oversized day's head, which points at no rows, stands
+// without them, to be built no more: dayHead gives a reader none of one.
 func (d days) rowsStand(g digestGrounds, head DayHead) bool {
-	return g.dayHeadStands(head) && head.Rows.Count == head.Lines && d.rowsHeld(head.Day, head.Rows.Size)
+	return g.dayHeadStands(head) && (head.Oversized || head.Rows.Count == head.Lines) && d.rowsHeld(head.Day, head.Rows.Size)
 }
 
 // DayRows returns the rows of the head the ledger holds of the local day
