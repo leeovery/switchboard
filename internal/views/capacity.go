@@ -49,11 +49,11 @@ const (
 	RoomLeft     = 25
 )
 
-// Capacity is Weeks' verdicts over the whole weeks the days span, each
-// replayed alone, as Weeks replays its last seven, those it can judge, every
-// account's week's peak known in it and its week ended: Weeks, how many there
-// are; Judged, their first days' dates, oldest first; Short, how many were
-// short, a week some account hit its limit, as the accounts stand;
+// Capacity is Weeks' verdicts over one set of weeks, those judged, each
+// replayed alone: of the whole weeks history or the dashboard gives it, those
+// every account's week's peak is known in, its week ended: Weeks, how many
+// there are; Judged, their first days' dates, oldest first; Short, how many
+// were short, a week some account hit its limit, as the accounts stand;
 // WithOneFewer, how many a replay with an account fewer finds, dropping the
 // one whose loss makes the fewest short, left out with one account; and
 // WithOneMore, how many a replay with one more does. An account hits its
@@ -78,14 +78,16 @@ type Capacity struct {
 	DropName     status.AccountName `json:"-"`
 }
 
-// AccountVerdict is Weeks' verdict on an account, over the whole weeks its
-// week's peak is known in, its week ended, Weeks: how many it hit its limit
-// in, Limits; the share its weeks had left at their resets, on average,
-// LeftAtReset; and how many of the weeks Capacity judges the rest would have
-// been short in without it, WithoutIt, left out with one account. Of every
-// account together, All, its verdict is Accounts', over the weeks Capacity
-// judges: its limits the weeks some account hit its limit in, and its share
-// left every account's weeks', on average.
+// AccountVerdict is Weeks' verdict on an account, over Weeks weeks: in
+// history's Capacity, those it judges, the same for every account; on the
+// dashboard, the account's own whole weeks, its week's peak known in each and
+// its week ended. Limits is how many of them it hit its limit in;
+// LeftAtReset, the share its weeks had left at their resets, on average; and
+// WithoutIt, how many of the weeks Capacity judges the rest would have been
+// short in without it, left out with one account. Of every account together,
+// All, its verdict is Accounts', over the weeks Capacity judges: its limits
+// the weeks some account hit its limit in, and its share left every account's
+// weeks', on average.
 type AccountVerdict struct {
 	Account string `json:"account,omitempty"`
 	status.AccountName
@@ -98,8 +100,10 @@ type AccountVerdict struct {
 }
 
 // capacityOf is Capacity of the accounts given, r their replay over the weeks
-// judged, and each one's own verdict over those of placed that counts reports
-// count for it, their week the window with the given key.
+// judged. The accounts' own verdicts are all over the weeks of placed that
+// counts reports counted, one set given for every account: history's are the
+// weeks judged, the dashboard's every whole one, of which each account's are
+// those its week of the window with the given key is known and ended in.
 func capacityOf(placed []placedWeek, counts func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
 	c := Capacity{Weeks: len(r.weeks), Judged: r.dates(), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
 	without := make([]int, len(accounts))

@@ -734,6 +734,30 @@ func TestHistorysTextCountsOneAsOne(t *testing.T) {
 	}
 }
 
+// The estimate's line names the first week judged with its year where that
+// isn't this one, as in January by default, or over a long --since.
+func TestHistorysEstimateNamesTheYearOfAWeekInAnother(t *testing.T) {
+	tests := []struct {
+		name  string
+		now   time.Time
+		first string
+		want  string
+	}{
+		{name: "this year", now: ledgerNow, first: "2026-08-17", want: "replaying 7 whole weeks since 17 Aug with"},
+		{name: "in January", now: time.Date(2027, time.January, 6, 13, 12, 0, 0, time.Local), first: "2026-11-16", want: "replaying 7 whole weeks since 16 Nov 2026 with"},
+		{name: "over a long --since", now: ledgerNow, first: "2025-10-06", want: "replaying 7 whole weeks since 6 Oct 2025 with"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			history := views.History{Days: aDayOfARequest, Capacity: views.Capacity{Weeks: 7, Judged: []string{tt.first}, Verdict: "about right"}}
+			var out bytes.Buffer
+			if err := cli.WriteHistory(&out, history, status.Names{}, ledger.Pricing, tt.now, tt.now); err != nil || !strings.Contains(out.String(), tt.want) {
+				t.Errorf("history printed\n%s(%v)\nwant it to say %q", out.String(), err, tt.want)
+			}
+		})
+	}
+}
+
 func TestHistorysTotalsSetTheirThousandsApart(t *testing.T) {
 	history := views.History{Days: aDayOfARequest, Totals: views.Totals{Accounts: []views.AccountTotals{
 		{Account: "work", Requests: 12345, Sessions: 1240}, {All: true, Requests: 12345, Sessions: 1240},

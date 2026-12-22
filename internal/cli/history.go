@@ -236,7 +236,7 @@ func writeHistory(out io.Writer, history views.History, names status.Namer, pric
 	if err := writeTables(out, tables, now, true); err != nil {
 		return err
 	}
-	if err := writeBlocks(out, history, prices); err != nil {
+	if err := writeBlocks(out, history, prices, now); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(out, "\nworth is what they'd have cost through the API, %s\n", at)

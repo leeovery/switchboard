@@ -127,8 +127,9 @@ account that last worked on Wed 30 Sep leaves the week of 5 Oct as the first one
 
 These don't start the verdict again:
 
-- an account that sent no requests in the weeks judged;
+- an account that last worked before the weeks `history` looks at;
 - an account that only another Mac configures, brought in by `import`;
+- work an account did on another Mac after the day you removed it here;
 - requests that no account answered.
 
 ### Weeks, and when a week is short
@@ -142,7 +143,11 @@ the next.
 | Placing | A week goes under the calendar week it began in, up to half-way in, or else the next. |
 | The running week | Always this week. Its peak is its highest so far, read from before the days asked for if its week began earlier. |
 | A short week | A week in which some account hit its cap: 100% less the highest `reserve` it had at its peak. Weeks from before reserves were recorded use the account's reserve now. |
-| A whole week | One in which every account's week is known and has ended. Only whole weeks are judged. An account that resets on a Thursday has last week's own week still running on a Wednesday, so last week isn't whole yet. |
+| A whole week | One in which every account's week is known and has ended. Only whole weeks are judged. |
+
+Last week can take a few days to be whole. Say an account resets on Thursdays, and today is
+Wednesday. The week it began last Thursday is still running, so it shows under this week. Once the
+account resets tomorrow, that week goes under last week, and last week can be judged.
 
 `week_starts` in the config sets the day calendar weeks begin on.
 

@@ -522,8 +522,9 @@ func inPool(a ledger.AccountDay, pool string) ledger.AccountDay {
 // those left did the work alone only from then: over the days asked for and
 // the latest seven weeks alike, each account's own verdict and every
 // account's over the same weeks. An account gone is one removed, or in
-// another pool now: never one only another Mac configures, nor an id nothing
-// knows. A pool's read has the pool's work alone, so an account that worked
+// another pool now, and one removed by its work until that day alone, as what
+// it did after was on another Mac: never one only another Mac configures, nor
+// an id nothing knows. A pool's read has the pool's work alone, so an account that worked
 // in another never counts as gone.
 func TestCapacityStartsAfterTheLastWeekAnAccountGoneWorkedIn(t *testing.T) {
 	// Work and side coped at 45% until 13 September, and have each hit their
@@ -531,30 +532,38 @@ func TestCapacityStartsAfterTheLastWeekAnAccountGoneWorkedIn(t *testing.T) {
 	held := peaking(map[string][]float64{"work": {0.45, 0.45, 0.45, 0.45, 0.45, 1, 1, 1}, "side": {0.45, 0.45, 0.45, 0.45, 0.45, 1, 1, 1}})
 	until := []string{"2026-08-12", "2026-08-19", "2026-08-26", "2026-09-02", "2026-09-09"}
 	request := sent("claude-opus-5-5", 1, inputUsage)
-	team := account(removedTeam.ID, request)
-	checked := account(removedTeam.ID, ledger.ModelDay{Model: "claude-haiku-4-5", Checks: 3, Counts: 2})
+	// Team was removed on Monday 5 October, and spare on 9 September, though
+	// another Mac has it still.
+	removed := status.RemovedAccounts{
+		{ID: "h7c2", Label: "team", Removed: onAt("2026-10-05", "16:00").UTC()}, {ID: "r4n8", Label: "spare", Removed: onAt("2026-09-09", "16:00").UTC()}, elsewhereHome,
+	}
+	team := account("h7c2", request)
+	checked := account("h7c2", ledger.ModelDay{Model: "claude-haiku-4-5", Checks: 3, Counts: 2})
 	acmes := status.MovedAccounts{{ID: "team2", Label: "team 2", Pool: "q7mt", PoolLabel: "Acme"}}
 	pools := map[string]string{"work": "b2n8", "side": "b2n8", "team2": "q7mt"}
 	dflt := views.PoolRead{ID: "b2n8", First: "b2n8", PoolOf: func(id string) (string, bool) { pool, ok := pools[id]; return pool, ok }}
 	tests := []struct {
 		name        string
+		starts      time.Weekday
 		days        []ledger.Summary
 		pool        views.PoolRead
 		wantJudged  []string
 		wantVerdict string
 	}{
-		{name: "one removed", days: alsoOn(held, team, until...), wantJudged: trio, wantVerdict: views.OneTooFew},
-		{name: "one removed, named in another case", days: alsoOn(held, account("H7C2", request), until...), wantJudged: trio, wantVerdict: views.OneTooFew},
-		{name: "one removed, at work in the middle alone", days: alsoOn(held, team, "2026-09-02", "2026-09-13"), wantJudged: trio, wantVerdict: views.OneTooFew},
-		{name: "one removed, at work on the last day of last week", days: alsoOn(held, team, "2026-10-04")},
-		{name: "one removed, at work this week", days: alsoOn(held, team, "2026-10-05")},
-		{name: "one removed that sent checks and counts alone", days: alsoOn(held, checked, until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
-		{name: "requests no account answered", days: alsoOn(held, account("", request), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
-		{name: "one only another Mac configures", days: alsoOn(held, account(elsewhereHome.ID, request), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
-		{name: "an id nothing knows", days: alsoOn(held, account("zzzz", request), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
-		{name: "one in another pool now, that worked in this one", days: alsoOn(held, inPool(account("team2", request), "b2n8"), until...), pool: dflt, wantJudged: trio, wantVerdict: views.OneTooFew},
-		{name: "one in another pool now, that worked in this one before pools", days: alsoOn(held, account("team2", request), until...), pool: dflt, wantJudged: trio, wantVerdict: views.OneTooFew},
-		{name: "one that worked in another pool alone", days: alsoOn(held, inPool(account("team2", request), "q7mt"), until...), pool: dflt, wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "one removed", starts: time.Monday, days: alsoOn(held, team, until...), wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one removed, named in another case", starts: time.Monday, days: alsoOn(held, account("H7C2", request), until...), wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one removed, at work in the middle alone", starts: time.Monday, days: alsoOn(held, team, "2026-09-02", "2026-09-13"), wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one removed, at work on the last day of last week", starts: time.Monday, days: alsoOn(held, team, "2026-10-04")},
+		{name: "one removed, at work until a Sunday weeks start on", starts: time.Sunday, days: alsoOn(held, team, "2026-09-13"), wantJudged: []string{"2026-09-20", "2026-09-27"}, wantVerdict: views.OneTooFew},
+		{name: "one removed, at work until that day here and since on another Mac", starts: time.Monday, days: alsoOn(held, account("r4n8", request), "2026-09-02", "2026-09-09", "2026-09-16", "2026-09-30", "2026-10-06"), wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one removed, at work this week", starts: time.Monday, days: alsoOn(held, team, "2026-10-05")},
+		{name: "one removed that sent checks and counts alone", starts: time.Monday, days: alsoOn(held, checked, until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "requests no account answered", starts: time.Monday, days: alsoOn(held, account("", request), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "one only another Mac configures", starts: time.Monday, days: alsoOn(held, account(elsewhereHome.ID, request), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "an id nothing knows", starts: time.Monday, days: alsoOn(held, account("zzzz", request), until...), wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
+		{name: "one in another pool now, that worked in this one", starts: time.Monday, days: alsoOn(held, inPool(account("team2", request), "b2n8"), until...), pool: dflt, wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one in another pool now, that worked in this one before pools", starts: time.Monday, days: alsoOn(held, account("team2", request), until...), pool: dflt, wantJudged: trio, wantVerdict: views.OneTooFew},
+		{name: "one that worked in another pool alone", starts: time.Monday, days: alsoOn(held, inPool(account("team2", request), "q7mt"), until...), pool: dflt, wantJudged: augustOn, wantVerdict: views.OneMoreThanYouNeed},
 	}
 	for _, tt := range tests {
 		for _, asked := range []struct {
@@ -566,8 +575,8 @@ func TestCapacityStartsAfterTheLastWeekAnAccountGoneWorkedIn(t *testing.T) {
 		} {
 			t.Run(tt.name+", "+asked.name, func(t *testing.T) {
 				in := input(nil)
-				in.Ledger, in.Accounts, in.Removed, in.Moved = tt.pool.Days(ledgerOf(tt.days)), workAndSide, status.RemovedAccounts{removedTeam, elsewhereHome}, acmes
-				in.From, in.VerdictWeeks = on(asked.from), asked.weeks
+				in.Ledger, in.Accounts, in.Removed, in.Moved = tt.pool.Days(ledgerOf(tt.days)), workAndSide, removed, acmes
+				in.From, in.VerdictWeeks, in.WeekStarts = on(asked.from), asked.weeks, tt.starts
 
 				c := views.NewHistory(in).Capacity
 

@@ -42,8 +42,8 @@ today last. The blocks from `weeks` on are on [a page of their own](history-acco
 `[prices]` keys are in [Configuration](../configuration.md).
 
 `capacity` judges the last seven whole weeks, which begin before the default 30 days. With
-`--since`, it judges the whole weeks in the days asked for. Either way, it judges only the weeks
-since an account that has left last worked.
+`--since`, it judges the whole weeks in the days asked for. Either way, if an account is removed, or
+moved to another pool, it judges only the weeks after the last one that account sent requests in.
 
 ## One pool at a time
 
@@ -61,7 +61,7 @@ The windows of an account are its own, whatever pool it's in.
 |---|---|
 | `days`, `year`, `months`, `tokens`, `plans`, `removed` and `moved` | The first day of work in the pool, if that's after the days asked for begin |
 | `weeks` and `totals` | The first day asked for |
-| `capacity` | The first day asked for with `--since`, or else the first of the eight weeks before this one |
+| `capacity` | The first day asked for with `--since`, or else the first of the eight weeks before this one. Later, if an account was removed or moved: the week after the last one it sent requests in |
 
 ## `days`
 

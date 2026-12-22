@@ -152,7 +152,7 @@ func (in HistoryInput) capacityFrom(first time.Time, read []Day, p plans) Capaci
 // other accounts than there are now.
 func (in HistoryInput) goneUntil(days []Day) string {
 	for _, d := range slices.Backward(days) {
-		if slices.ContainsFunc(d.Accounts, func(a ledger.PricedAccount) bool { return in.gone(a.Account) && didWork(a) }) {
+		if slices.ContainsFunc(d.Accounts, func(a ledger.PricedAccount) bool { return in.gone(a.Account, d.Day) && didWork(a) }) {
 			week, _ := weekKey(in.WeekStarts)(d)
 			return week
 		}
@@ -160,12 +160,18 @@ func (in HistoryInput) goneUntil(days []Day) string {
 	return ""
 }
 
-// gone reports whether the account with the given id has left those read:
-// removed, or in another pool now. One only another Mac configures, which
-// was never removed, hasn't, nor has an id nothing knows.
-func (in HistoryInput) gone(id string) bool {
-	_, moved := in.Moved.Of(id)
-	return moved || slices.ContainsFunc(in.Removed, func(a status.RemovedAccount) bool { return !a.Removed.IsZero() && strings.EqualFold(a.ID, id) })
+// gone reports whether the work of the account with the given id on the day
+// with the given date is that of one that has left those read since: in
+// another pool now, or removed on that local day or after. Work after its
+// removal is another Mac's, as an import brings it, so it doesn't count, nor
+// does that of an account only another Mac configures, which was never
+// removed, or of an id nothing knows.
+func (in HistoryInput) gone(id, day string) bool {
+	if _, moved := in.Moved.Of(id); moved {
+		return true
+	}
+	removed, ok := in.Removed.Of(id)
+	return ok && !removed.Removed.IsZero() && day <= dayfile.DateOf(removed.Removed)
 }
 
 // didWork reports whether the account's day holds a request counted, as used
