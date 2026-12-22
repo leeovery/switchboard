@@ -164,5 +164,4 @@ starts belongs to switchboard, so the hook stays quiet.
 - **Upgrades and restarts.** The router restarts itself, and refuses no request. See
   [Upgrades and restarts](upgrades-and-restarts.md).
 - **Everything else:** [Commands](commands.md), [Configuration](configuration.md),
-  [Reference](reference.md) and [Troubleshooting](troubleshooting.md). Contributors will find
-  every rule and its reasons in [the design](design.md).
+  [Reference](reference.md) and [Troubleshooting](troubleshooting.md).

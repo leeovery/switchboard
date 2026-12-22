@@ -52,7 +52,6 @@ Find the page for what you want to do. Each line says what the page answers.
   logs are.
 - [Glossary](glossary.md): what pool, primary, reserve and the other terms mean.
 
-## Design, for contributors
+## For contributors
 
-- [The design](design.md): how switchboard is built, the calls behind it, and the backlog.
 - [Contributing](../CONTRIBUTING.md): the gates every change passes.

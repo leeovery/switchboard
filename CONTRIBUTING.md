@@ -1,9 +1,8 @@
 # Contributing
 
-Switchboard is written in Go, for macOS. Before you change anything, read two files:
-
-- [CLAUDE.md](CLAUDE.md): the house rules, test isolation, and the rules for writing the docs.
-- [The design](docs/design.md): what's built, why, and the backlog.
+Switchboard is written in Go, for macOS. Before you change anything, read
+[CLAUDE.md](CLAUDE.md): how the packages fit together, the house rules, test isolation, and the
+rules for writing the docs.
 
 ## The gates
 

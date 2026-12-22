@@ -6,10 +6,12 @@ Switchboard is a local router for Claude Code. It spreads sessions across severa
 subscriptions, records every request, and shows where the usage stands, in a terminal dashboard, in
 verbs that print JSON for agents, and through a skill that tells Claude about it.
 
-- `docs/design.md` is the design: what's built, why, the decided calls, and the backlog's index.
+- The design is kept with Ledger, in `.ledger/`: `product.md` is the index of what's decided, area by area.
+  `specs/built/design.md` is the spec switchboard was built from until 1.5.0, in detail and frozen. Where it
+  differs from a decision or the code, the decision or the code holds.
 - switchboard ships through press: its config is `.press.toml`, and an agent runs `press agent`
   before changing its release.
-- `README.md` is the front page, and `docs/` the user's guide beside the design: the dashboard, how it works, commands, configuration, reference and troubleshooting. `ideas/` is the backlog, one idea a file.
+- `README.md` is the front page, and `docs/` the user's guide: the dashboard, how it works, commands, configuration, reference and troubleshooting. What might be built is in `.ledger/roadmap.md`.
 
 ## How it fits together
 
