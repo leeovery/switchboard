@@ -75,8 +75,8 @@ fewer or more. It reads the ledger's files, so it needs no router.
 ago, as 3h or 2d, the day it falls on.
 
 --windows prints, in place of the days, each account's windows over those
-days: a line each time a window's use, its reset or its status changed, as
-the readings history holds it.
+days: a line each time a window's use, its reset or its status changed, or
+the reserve the router held its account to, as the readings history holds it.
 
 It shows one pool's history: its work as each request recorded its pool at
 the time, work from before pools the first pool's, and the windows, plans
