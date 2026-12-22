@@ -107,8 +107,14 @@ func TestTheReachsPeaksAndFactsAreWeeks(t *testing.T) {
 	if last := page.Rows[0].Reached[7]; !last.Open {
 		t.Errorf("work's last column is %+v, want this week's, still running", last)
 	}
-	if got, want := page.All.Reaching.Limits, weeks.Capacity.Short; !page.All.Reaching.All || got != want {
-		t.Errorf("all accounts were short on %d weeks, want Weeks' short, %d", got, want)
+	capped := 0
+	for _, p := range page.All.Reached {
+		if p.AtCap && !p.Open {
+			capped++
+		}
+	}
+	if got := page.All.Reaching.Limits; !page.All.Reaching.All || got == 0 || got != capped {
+		t.Errorf("all accounts were short on %d weeks, want the whole weeks their peaks are marked at their cap in, %d", got, capped)
 	}
 }
 

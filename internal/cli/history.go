@@ -239,9 +239,9 @@ func writeTables(out io.Writer, tables []dayTable, now time.Time, first bool) er
 	return nil
 }
 
-// pricedAt says which prices worth is at, as "at its prices as of 7 Oct
-// 2026", and the config's, where any of them stand in place of the table's.
-// It fails for a table whose date isn't one.
+// pricedAt says which prices worth is at, as "at its prices as of" the
+// table's day, and the config's, where any of them stand in place of the
+// table's. It fails for a table whose date isn't one.
 func pricedAt(prices ledger.Table) (string, error) {
 	asOf, ok := dayfile.Civil(prices.AsOf)
 	if !ok {

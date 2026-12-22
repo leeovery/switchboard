@@ -13,10 +13,11 @@ import (
 // ROUTING says it, and Accounts' Detail and Sessions' lines with it.
 type RoutingKind int
 
-// The kinds, in the order of precedence an account's is said in: the first
-// that holds is the one said. A hold on some models' requests alone holds
-// only where nothing holds the account back from every request, as its words
-// say other models still come here.
+// The kinds, one of which is said of an account: the first that holds, in the
+// order routing and heldRouting judge them, which isn't the order here. A
+// hold on some models' requests alone holds only where nothing holds the
+// account back from every request, as its words say other models still come
+// here.
 const (
 	// RoutingTokenless is an account without a usable token.
 	RoutingTokenless RoutingKind = iota + 1

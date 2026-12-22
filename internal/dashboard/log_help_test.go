@@ -83,6 +83,21 @@ func TestLogHelpExplainsEveryColumnByItsHead(t *testing.T) {
 	}
 }
 
+// Help says all the find matches a session by, and that esc has a paused
+// table follow before it clears a filter.
+func TestLogHelpSaysWhatTheFindMatchesAndWhatEscDoesFirst(t *testing.T) {
+	find, _ := logHelpPart("FIND")
+	said := strings.Join(plainLines(find.says), " ")
+	for _, want := range []string{
+		"by its id's start, its name or its directory's name",
+		"esc has a paused table follow again, then clears a filter",
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("help says of the find %q, want it to say %q", said, want)
+		}
+	}
+}
+
 // Help says what the ledger never keeps, in the words a request's details
 // say it.
 func TestLogHelpSaysWhatTheLedgerNeverKeeps(t *testing.T) {

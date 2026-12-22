@@ -46,9 +46,10 @@ func (f Frame) logHelp() []helpPart {
 		{
 			heading: "FIND",
 			says: []line{
-				said("`/` finds a session by its id's start or its directory's name, today's first, then back a day at a time " +
-					"through the days the ledger keeps. `↑` and `↓` pick among those it finds, and `enter` shows the one picked's " +
-					"lines alone, in both tables; `esc` cancels it. With a filter on and nothing open, `esc` clears it."),
+				said("`/` finds a session by its id's start, its name or its directory's name, today's first, then back a day at a " +
+					"time through the days the ledger keeps. `↑` and `↓` pick among those it finds, and `enter` shows the one picked's " +
+					"lines alone, in both tables; `esc` cancels it. With nothing open, `esc` has a paused table " +
+					"follow again, then clears a filter."),
 			},
 		},
 		{
@@ -113,7 +114,7 @@ var logColumnMeans = map[LogColumn]string{
 	LogSession:   "its session's id, and the last part of its directory",
 	LogModel:     "the model it asked for",
 	LogOn:        "the account whose answer the client got",
-	LogStatus:    "its answer's status, bold red from 400",
+	LogStatus:    "its answer's status, bold red where the request failed",
 	LogFirst:     "the time to its answer's first byte",
 	LogTook:      "its whole time",
 	LogRead:      "the tokens it read from the cache",

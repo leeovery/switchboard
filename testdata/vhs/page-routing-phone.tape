@@ -1,5 +1,5 @@
 # The page-routing-phone fixture, the routing card on a phone, p having
-# opened it, 2 picked personal and m ticked, full screen at its 52 × 36, as
+# opened it, personal ticked, and m, full screen at its 52 × 36, as
 # capturetool runs it.
 # Run from the repository's root: vhs testdata/vhs/page-routing-phone.tape
 

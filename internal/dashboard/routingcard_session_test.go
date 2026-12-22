@@ -56,8 +56,7 @@ func TestASessionsRowNamesItAndWhereItRuns(t *testing.T) {
 	tests := []struct {
 		name    string
 		session RoutingSession
-		// width is the row's cells: 75, the card's content at its natural
-		// width, where it's 0.
+		// width is the row's cells: 75 where it's 0.
 		width int
 		// left is what the row says from its start, and right what it says
 		// at its end.
