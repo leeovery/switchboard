@@ -12,6 +12,7 @@ priming 08:00-23:00: work at 04:10 and side at 06:40
 | Probe or prime | Value |
 |---|---|
 | What a probe sends | One request for each model family, Haiku and Fable, each capped at one output token |
+| A model that doesn't answer | The next of its family is tried: Haiku 5.5 after Haiku 4.5, and older Fables after the newest. No other is tried if Anthropic refuses the token or the subscription. |
 | An account unread for | 5 minutes, then the router probes it on its rounds |
 | Before a week resets | One probe in the last 5 minutes, unless something read that week then |
 | A probe that reads nothing | Tried again after 2 minutes, then twice as long each time, up to 30 minutes |
@@ -100,8 +101,7 @@ For a day that starts at 08:00:
 
 ## Primes
 
-A prime is a probe sent to an account whose 5-hour window isn't running. If the newest Fable
-doesn't answer, the Fable request falls back to the one before.
+A prime is a probe sent to an account whose 5-hour window isn't running.
 
 | If | Then |
 |---|---|

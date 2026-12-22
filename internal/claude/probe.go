@@ -73,12 +73,12 @@ type reading struct {
 
 // Probe reads an account's usage: it probes the model families concurrently
 // and merges what they report, noting which models reported each window, and
-// whether any of its requests was answered with success. A family that owns a
-// window and reads nothing is reported as a failure, unless another family
-// read that window anyway. Probe fails only when no family reads anything,
-// with the base family's error, as ProbeModel gives it, the probe it gives
-// then naming the organization alone. Its organization is the one the first
-// answer to name one names, whether that answer read a window or not.
+// whether any of its requests was answered with success. A family that reads
+// nothing is reported as a failure, unless another family read the window
+// it's probed for. Probe fails only when no family reads anything, with the
+// base family's error, as ProbeModel gives it, the probe it gives then naming
+// the organization alone. Its organization is the one the first answer to
+// name one names, whether that answer read a window or not.
 func (p *Prober) Probe(ctx context.Context, token string) (quota.Probe, error) {
 	readings := make([]reading, len(families))
 	var wg sync.WaitGroup
@@ -89,15 +89,16 @@ func (p *Prober) Probe(ctx context.Context, token string) (quota.Probe, error) {
 	return combine(readings)
 }
 
-// probeFamily tries the family's models in order until one reports usage,
-// keeping the organization the first answer to name one names.
+// probeFamily tries the family's models in order until one reports usage, or
+// the API refuses the account itself, as it would for any model. It keeps the
+// organization the first answer to name one names.
 func (p *Prober) probeFamily(ctx context.Context, token string, f family) reading {
 	var r reading
 	organization := ""
 	for _, model := range f.models {
 		r = p.read(ctx, token, model)
 		organization = cmp.Or(organization, r.organization)
-		if r.err == nil {
+		if r.err == nil || quota.RefusalOf(r.err) != "" {
 			break
 		}
 	}
@@ -124,7 +125,7 @@ func combine(readings []reading) (quota.Probe, error) {
 		return quota.Probe{Organization: probe.Organization}, readings[0].err
 	}
 	for i, f := range families {
-		if r := readings[i]; r.err != nil && f.window != "" && !hasWindow(probe.Windows, f.window) {
+		if r := readings[i]; r.err != nil && !hasWindow(probe.Windows, f.window) {
 			probe.Failures = append(probe.Failures, quota.Failure{Label: f.label, Window: f.window, Error: r.err.Error()})
 		}
 	}

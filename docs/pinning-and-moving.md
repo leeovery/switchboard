@@ -52,7 +52,8 @@ switchboard skill runs the same `pin` commands for it.
   about 40 times a warm turn. The routing card shows the cost before you apply, such as `≈ $6.20`.
 - On some models, a session that moves loses its earlier reasoning, which works only on the account
   that made it. These are Claude Opus 5.6, Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Fable 5.2
-  and Claude Haiku 5.5. Just after a compaction, little or none of it is left to lose.
+  and Claude Haiku 5.5. Switchboard counts a model it doesn't know yet as one of them. Just after a
+  compaction, little or none of the reasoning is left to lose.
 - With pools, each pool has a pin of its own, and it steers only that pool. A pin goes to the pool
   the named accounts are in, and you can't pin a session to an account outside its pool.
 - A pin spends the named account's reserve. The router never spends a reserve, but a pin is your
