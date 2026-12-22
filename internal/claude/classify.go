@@ -2,6 +2,7 @@ package claude
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"math"
 	"net/http"
@@ -99,7 +100,7 @@ func (p Provider) RestateLimit(h http.Header, l quota.Limit, now time.Time) {
 	h.Del(overageReset)
 	h.Set(representativeClaim, cmp.Or(claims[l.Window], otherClaim))
 	if h.Get("Retry-After") != "" {
-		h.Set("Retry-After", strconv.FormatFloat(math.Ceil(max(l.Until.Sub(now), 0).Seconds()), 'f', 0, 64))
+		h.Set("Retry-After", strconv.FormatInt(int64((max(l.Until.Sub(now), 0)+time.Second-1)/time.Second), 10))
 	}
 }
 
@@ -116,7 +117,7 @@ func dropWindows(h http.Header) {
 // that isn't known.
 func setWindow(h http.Header, w quota.Window) {
 	prefix := limitsPrefix + w.Key + "-"
-	h.Set(prefix+"utilization", strconv.FormatFloat(w.Utilization, 'f', -1, 64))
+	h.Set(prefix+"utilization", fmt.Sprint(w.Utilization))
 	if !w.ResetsAt.IsZero() {
 		h.Set(prefix+"reset", strconv.FormatInt(w.ResetsAt.Unix(), 10))
 	}
