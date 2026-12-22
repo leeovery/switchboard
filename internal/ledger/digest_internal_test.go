@@ -12,6 +12,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -262,14 +263,14 @@ func TestADigestsHeadIsReadWithoutItsSessions(t *testing.T) {
 func TestADigestsHeadThatDoesntReadFailsAsTheWholeReadDoes(t *testing.T) {
 	stored := storedOf(Digest{Head: headOf(digested, 40)})
 	file := func(s storedDigest) []byte {
-		data, err := gzippedJSON(s)
+		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return data
 	}
-	envelope := stored
-	envelope.Version = digestVersion + 1
+	envelope, oversized := stored, stored
+	envelope.Version, oversized.Version = digestVersion+1, -(digestVersion + 1)
 	tests := []struct {
 		name string
 		// file is what the ledger holds as the day's digest: nil for none.
@@ -279,6 +280,7 @@ func TestADigestsHeadThatDoesntReadFailsAsTheWholeReadDoes(t *testing.T) {
 	}{
 		{name: "none held", file: nil, body: statesVersion, want: fs.ErrNotExist},
 		{name: "of another version of the envelope", file: file(envelope), body: statesVersion, want: errDigestOutdated},
+		{name: "an oversized day's of another version of the envelope", file: file(oversized), body: statesVersion, want: errDigestOutdated},
 		{name: "of another version of the states", file: file(stored), body: statesVersion + 1, want: errDigestOutdated},
 		{name: "another day's", file: file(storedOf(Digest{Head: headOf(before, 7)})), body: statesVersion, want: errNotTheDaysDigest},
 		{name: "cut short within its head", file: gzippedText(t, `{"version":1,"body":3,"day":"2026-10-05","from":`), body: statesVersion, want: errNotTheDaysDigest},
@@ -345,6 +347,31 @@ func TestADigestIsWrittenGzippedAsItsStoredFormTheUsersAlone(t *testing.T) {
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("the digest's file is %v, %v; want it the user's alone, 0600", info.Mode().Perm(), err)
+	}
+}
+
+// An oversized day's digest is its head and what it rests on, its version the
+// digests' negated, and reads back as it was written.
+func TestAnOversizedDaysDigestIsStoredAsItsHeadAndWhatItRestsOn(t *testing.T) {
+	d := digestDays(t)
+	head := headOf(digested, 42)
+	digest := Digest{Head: head, Oversized: true, RestsOn: map[string]int{before: 7, digested: 42}}
+
+	if _, err := d.writeDigest(digest, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(digestFile(d.files.Dir, digested))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf(`{"version":-%d,"body":%d,"day":%q,"from":%d,"to":%d,"summary_lines":42,"lines":42,"rests_on":{%q:7,%q:42}}`+"\n",
+		digestVersion, statesVersion, digested, head.Start.UnixNano(), head.End.UnixNano(), before, digested)
+	if got := string(gunzipped(t, data)); got != want {
+		t.Errorf("the oversized day's digest is stored as\n%s\nwant\n%s", got, want)
+	}
+	if read, err := d.digest(digested, statesVersion); err != nil || !reflect.DeepEqual(read, digest) {
+		t.Errorf("digest(%q) = %+v, %v; want %+v, as it was written", digested, read, err, digest)
 	}
 }
 
@@ -512,15 +539,15 @@ func TestAPartIsBuiltOfItsPartAndItsTimesEachAMemberOfItsOwn(t *testing.T) {
 func TestADigestThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	stored := storedOf(Digest{Head: headOf(digested, 40), Sessions: map[string]DigestEntry{"one": {State: json.RawMessage(`{"dir":"~/api"}`)}}})
 	file := func(s storedDigest) []byte {
-		data, err := gzippedJSON(s)
+		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return data
 	}
 	whole := file(stored)
-	envelope := stored
-	envelope.Version = digestVersion + 1
+	envelope, oversized := stored, stored
+	envelope.Version, oversized.Version = digestVersion+1, -(digestVersion + 1)
 	damaged := bytes.Clone(whole)
 	damaged[len(damaged)/2] ^= 0xff
 	plain := gunzipped(t, whole)
@@ -533,6 +560,7 @@ func TestADigestThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	}{
 		{name: "none held", file: nil, body: statesVersion, want: fs.ErrNotExist},
 		{name: "of another version of the envelope", file: file(envelope), body: statesVersion, want: errDigestOutdated},
+		{name: "an oversized day's of another version of the envelope", file: file(oversized), body: statesVersion, want: errDigestOutdated},
 		{name: "of another version of the states", file: whole, body: statesVersion + 1, want: errDigestOutdated},
 		{name: "another day's", file: file(storedOf(Digest{Head: headOf(before, 7)})), body: statesVersion, want: errNotTheDaysDigest},
 		{name: "cut short within its JSON", file: whole[:len(whole)/2], body: statesVersion, want: errNotTheDaysDigest},
@@ -626,8 +654,8 @@ func TestADigestInflatingPastItsMostFailsUnread(t *testing.T) {
 
 	_, err = d.digest(digested, statesVersion)
 
-	if !errors.Is(err, errNotTheDaysDigest) || !errors.Is(err, errStoredTooLarge) {
-		t.Errorf("digest(%q, %d) of a file inflating past %d bytes failed with %v, want %v, as %v", digested, statesVersion, storedMax, err,
+	if !errors.Is(err, errNotTheDaysDigest) || !errors.Is(err, errStoredTooLarge) || !strings.Contains(err.Error(), strconv.Itoa(storedMax)) {
+		t.Errorf("digest(%q, %d) of a file inflating past %d bytes failed with %v, want %v, as %v, the bytes named", digested, statesVersion, storedMax, err,
 			errNotTheDaysDigest, errStoredTooLarge)
 	}
 }

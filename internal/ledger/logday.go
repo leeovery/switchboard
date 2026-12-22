@@ -67,7 +67,8 @@ func (d days) dayHeadInfo(date string) fs.FileInfo {
 // as the head was built, as restingOn records them, none where none did;
 // Rows, where its rows lie, as DayRows has them; and Side, the side, a
 // JSON value of its builder's, carried as it's given, its insignificant
-// spaces aside.
+// spaces aside. Oversized is set where the two would inflate past storedMax:
+// the head holds neither then, and the day's lines are read instead.
 type DayHead struct {
 	Body         int
 	Day          string
@@ -77,6 +78,7 @@ type DayHead struct {
 	RestsOn      map[string]int
 	Rows         DayRows
 	Side         json.RawMessage
+	Oversized    bool
 }
 
 // against is what h was built against.
@@ -127,7 +129,7 @@ type storedDayHead struct {
 // writes.
 func (h DayHead) stored() storedDayHead {
 	return storedDayHead{
-		Version: logdayVersion, Body: h.Body, Day: h.Day, From: h.Start.UnixNano(), To: h.End.UnixNano(),
+		Version: envelopeOf(logdayVersion, h.Oversized), Body: h.Body, Day: h.Day, From: h.Start.UnixNano(), To: h.End.UnixNano(),
 		SummaryLines: h.SummaryLines, Lines: h.Lines, RestsOn: h.RestsOn, RowsSize: h.Rows.Size, Rows: h.Rows.Count, Side: h.Side,
 		Chunks: listAs(h.Rows.Chunks, RowsChunk.stored),
 	}
@@ -138,8 +140,13 @@ func (s storedDayHead) dayHead() DayHead {
 	return DayHead{
 		Body: s.Body, Day: s.Day, Start: time.Unix(0, s.From), End: time.Unix(0, s.To),
 		SummaryLines: s.SummaryLines, Lines: s.Lines, RestsOn: s.RestsOn,
-		Rows: DayRows{Size: s.RowsSize, Count: s.Rows, Chunks: listAs(s.Chunks, storedChunk.chunk)}, Side: s.Side,
+		Rows: DayRows{Size: s.RowsSize, Count: s.Rows, Chunks: listAs(s.Chunks, storedChunk.chunk)}, Side: s.Side, Oversized: s.oversized(),
 	}
+}
+
+// oversized reports whether s is of an oversized day, as its version says.
+func (s storedDayHead) oversized() bool {
+	return s.Version == envelopeOf(logdayVersion, true)
 }
 
 // writeDay writes head as the head of its day, whole, the user's alone, over
@@ -160,7 +167,7 @@ func (s storedDayHead) dayHead() DayHead {
 func (d days) writeDay(head DayHead, chunks []BuiltChunk) (DayHead, error) {
 	file, rows := rowsFileOf(chunks)
 	head.Rows = rows
-	data, err := head.file()
+	data, err := head.file(d.storedMost())
 	if err != nil {
 		return DayHead{}, err
 	}
@@ -171,12 +178,13 @@ func (d days) writeDay(head DayHead, chunks []BuiltChunk) (DayHead, error) {
 }
 
 // file is h's file, as stored keeps it, gzipped. It fails where its day
-// isn't a date, or its side, or a chunk's meta, isn't a JSON value.
-func (h DayHead) file() ([]byte, error) {
+// isn't a date, or its side, or a chunk's meta, isn't a JSON value; and with
+// errStoredTooLarge where it would inflate past most bytes.
+func (h DayHead) file(most int64) ([]byte, error) {
 	if _, _, ok := dayfile.Day(h.Day); !ok {
 		return nil, fmt.Errorf("head of %q: not a date", h.Day)
 	}
-	data, err := gzippedJSON(h.stored())
+	data, err := gzippedJSON(h.stored(), most)
 	if err != nil {
 		return nil, fmt.Errorf("head of %s: %w", h.Day, err)
 	}
@@ -187,6 +195,10 @@ func (h DayHead) file() ([]byte, error) {
 // read as the day's head, as one cut short or damaged, or of another day.
 var errNotTheDaysHead = errors.New("not the day's head")
 
+// errDayHeadOversized is the error of an oversized day's head, which holds
+// neither side nor rows for its reader.
+var errDayHeadOversized = errors.New("a day head too large to keep")
+
 // errDayHeadOutdated is the error of a day head held of a day that's of
 // another version of the envelope than the ledger writes, or of the side
 // than its reader wants, as one another release wrote.
@@ -195,12 +207,17 @@ var errDayHeadOutdated = errors.New("a day head of another version")
 // dayHead returns the head the ledger holds of the local day with the given
 // date, its side and rows of the version body: failing with fs.ErrNotExist
 // where it holds none; with errDayHeadOutdated where it's of another
-// version, of the envelope or the side; and with errNotTheDaysHead where it
-// doesn't read as the day's head. Its fields but its side and its rows'
-// chunks are judged first, as sidelessHead judges them, so the side and
-// chunks of one of another version, or of another day, are never read.
+// version, of the envelope or the side; with errDayHeadOversized where it's
+// an oversized day's; and with errNotTheDaysHead where it doesn't read as
+// the day's head. Its fields but its side and its rows' chunks are judged
+// first, as sidelessHead judges them, so the side and chunks of one of
+// another version, or of another day, are never read.
 func (d days) dayHead(date string, body int) (DayHead, error) {
-	return d.dayHeadRead(date, body, dayHeadIn, storedIn[storedDayHead])
+	head, err := d.dayHeadRead(date, body, dayHeadIn, storedIn[storedDayHead](d.storedMost()))
+	if err == nil && head.Oversized {
+		return DayHead{}, errDayHeadOversized
+	}
+	return head, err
 }
 
 // sidelessHead returns the head the ledger holds of the local day with the
@@ -240,7 +257,7 @@ func (s storedDayHead) judged(date string, body int, err error) error {
 	switch {
 	case err != nil:
 		return fmt.Errorf("%w: %w", errNotTheDaysHead, err)
-	case s.Version != logdayVersion || s.Body != body:
+	case s.Version != logdayVersion && !s.oversized(), s.Body != body:
 		return fmt.Errorf("%w: version %d, its side's %d", errDayHeadOutdated, s.Version, s.Body)
 	case s.Day != date:
 		return fmt.Errorf("%w: it's of %q", errNotTheDaysHead, s.Day)
@@ -364,7 +381,9 @@ func (d *digesting) logdayDue(ctx context.Context, dates []string, now time.Time
 // otherwise than it did as the head was last built, or found to stand; its
 // rows file is looked at, never read, so one damaged but as long leaves it
 // not due; and a day whose lines can't be told isn't due, as no head built
-// of it would stand.
+// of it would stand. Nor is one written past storedMax, as releases to 1.5.1
+// wrote one of some 110,000 sessions: as its side goes unread here, it stays,
+// its day's lines read instead, until its day changes.
 func (d *digesting) headDue(date string, view writerLook) bool {
 	day := view.day(date)
 	if _, known := day.kept(); day.look.none || !known {
@@ -422,7 +441,8 @@ func (d *digesting) settle(date string, around digestsBeside) {
 
 // buildHead builds the head of the local day with the given date and its
 // rows, at now, as headOf does, view finding the day, and writes them, as
-// writeDay does, holding the head as seen from then on, settled as the
+// writeDay does, or, where no reader would read them, an oversized day's head
+// in their place, holding the head as seen from then on, settled as the
 // digests beside its day look as it's written. It writes none where ctx
 // ended first, or the day's summary or its files look otherwise once it's
 // built than as view found them, as they changed while it was built, so it's
@@ -435,7 +455,11 @@ func (d *digesting) buildHead(ctx context.Context, date string, view writerLook,
 	case ctx.Err() != nil || !d.days.lookAt(date).same(day.look):
 		return
 	case err == nil:
-		head, err = d.days.writeDay(head, chunks)
+		oversized := head
+		oversized.Side, oversized.Oversized = nil, true
+		if head, err = d.days.writeDay(head, chunks); errors.Is(err, errStoredTooLarge) {
+			head, err = d.days.writeDay(oversized, nil)
+		}
 	}
 	if err != nil {
 		d.headsWarned.warn(d.days.logger, date, day.look, "can't build the request ledger's head of a day", "error", err)
@@ -446,7 +470,7 @@ func (d *digesting) buildHead(ctx context.Context, date string, view writerLook,
 		around := d.days.digestsBeside(date)
 		d.see(date, file, head, &around)
 	}
-	d.days.logger.Info("built the head of a day of the request ledger", "day", date, "lines", head.Lines, "chunks", len(head.Rows.Chunks))
+	d.days.logger.Info("built the head of a day of the request ledger", "day", date, "lines", head.Lines, "chunks", len(head.Rows.Chunks), "oversized", head.Oversized)
 }
 
 // headOf returns the head of the local day with the given date, at now, view
