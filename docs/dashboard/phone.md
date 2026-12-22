@@ -29,7 +29,7 @@ What a phone shows follows from its width. Each of these happens at that width i
   2. the words, to their short form;
   3. the name column.
 - **Overview, ROUTING and SESSIONS:** each account and each session takes two rows. That happens
-  wherever one row doesn't fit: under 83 columns, with a name column of 16.
+  wherever one row doesn't fit: under 81 columns, with names such as `personal`.
 - **Overview, LATELY:** it comes under COMING UP, as it does wherever the two don't fit side by
   side, under 95 columns.
 - **Runway:** COMING UP and LATELY stack, and give way in turn as the rows run short, for example

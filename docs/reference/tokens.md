@@ -169,7 +169,7 @@ then says so, and names the command that gives it to that account:
 
 ```console
 $ switchboard accounts token b6s7
-Error: the token is for another subscription, that of "Side" (h8rc), an account configured here, so nothing is saved: it's that account's token, given the wrong one: give it h8rc with switchboard accounts token h8rc
+Error: the token is for another subscription, that of "Side" (q4tx), an account configured here, so nothing is saved: it's that account's token, given the wrong one: give it q4tx with switchboard accounts token q4tx
 ```
 
 ## Related

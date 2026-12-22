@@ -47,7 +47,7 @@ curl -s --unix-socket control.sock \
 The router can't restart in these cases:
 
 - it was run by hand;
-- the config isn't valid;
+- the config isn't valid, by the rules of the new version after an upgrade;
 - its binary isn't there, or refuses to start;
 - the config or the binary changed while the router checked them;
 - the upgrade can't be copied in;

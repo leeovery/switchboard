@@ -107,8 +107,8 @@ Detail shows one account, or all of them, chosen from a list on the left. It fil
 - **USAGE:** the windows now.
 - **The period:** requests, limits, plan, worth and extra usage.
 - **BY MODEL:** the use by model.
-- **The weeks:** as many as fit across the screen. They reach back over the whole period, and at
-  least six weeks if those fit. The rule above them names them: `the last nine weeks`.
+- **The weeks:** as many as fit across the screen, so the whole period shows only if it fits. The
+  rule above them names them: `the last nine weeks`.
 - **WORTH:** what the use was worth at API prices over the period, with the peak.
 - **SESSIONS:** the sessions on the account now.
 - **LATELY:** every event the router reports, down to the key line. The rest scrolls, as

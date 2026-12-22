@@ -123,7 +123,8 @@ That happens in these cases:
 
 - the config can't be read, and the router doesn't answer;
 - no account has a usable token, and the config has no pools, or only one without a fence;
-- `claude` would go direct, but can't find where the router keeps its state.
+- `claude` would go direct, but can't find where the router keeps its state, and the config has no
+  pools.
 
 ### With an API key
 
