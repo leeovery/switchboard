@@ -4,7 +4,7 @@ description: Switchboard spreads Claude Code sessions across several Claude subs
 ---
 
 <!-- switchboard writes this file, and replaces it, edits and all, with each new version. -->
-<!-- switchboard skill version: 23 -->
+<!-- switchboard skill version: 24 -->
 
 `claude` runs through switchboard, a local router that spreads Claude Code sessions across several
 Claude subscriptions, which it calls accounts.
@@ -70,8 +70,9 @@ once it's done.
   `switchboard history`, through the ledger and the readings history, the last 30 days, each
   account's requests by model, with their usage, sessions and `worth`, `unpriced` naming what that
   leaves out, and its moves, the limits it reached and its windows' highest use, then over those
-  days each account's totals, its plan and its worth against it, each week's peaks, and whether
-  there are as many accounts as the use needs, or with `--windows`, each window's readings; or
+  days each account's totals, its plan and its worth against it, each week's peaks, and over the
+  last seven whole weeks, or those of the days `--since` gives, whether there are as many accounts
+  as the use needs, or with `--windows`, each window's readings; or
   `switchboard events`, the router's events, a JSON object a line: sessions started and moved,
   limits, caps, refusals, holds, primes and pins. `--since` reaches back to a day, a time today or
   a while ago: `2026-10-01`, `14:00`, `2d`.

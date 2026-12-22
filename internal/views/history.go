@@ -40,6 +40,10 @@ type HistoryInput struct {
 	// From is when the days asked for start, and Now the time now: they're
 	// the local days from From's to today's, those the ledger holds.
 	From, Now time.Time
+	// VerdictWeeks is how many calendar weeks before this one a History's
+	// Capacity judges, those of them that are whole, whatever days are asked
+	// for: zero judges the whole weeks of the days asked for.
+	VerdictWeeks int
 	// Began is the start of the ledger's first day, as LedgerStart tells it,
 	// a pool's first day of work of a pool's days, as PoolRead's Start tells
 	// it, for a Past, and NewHistory, to count the days from: zero where
@@ -85,17 +89,21 @@ const lookBack = 7
 // do, as a pool's read holds the ledger's days before the pool began, which
 // aren't its; the accounts' weeks, totals and plans are over every day
 // asked for, as the dashboard's Weeks and Accounts are, as an account's
-// windows are its own, whatever pool it worked in.
+// windows are its own, whatever pool it worked in; and the verdicts are over
+// the weeks in's VerdictWeeks says, for which alone days before those asked
+// for are read.
 func NewHistory(in HistoryInput) History {
 	from, to := dayfile.CivilOf(in.From), dayfile.CivilOf(in.Now)
 	asked, today := from.Format(time.DateOnly), to.Format(time.DateOnly)
 	v := versions{table: in.Prices, family: in.Family}
 	p := plans{accounts: in.Accounts, table: in.Prices}
-	before, all := splitAt(pricedDays(in.Ledger.Days(in.From.AddDate(0, 0, -lookBack)), in, today, v), asked)
+	judged := in.judgedFrom(from, to)
+	earlier := max(0, int(from.Sub(judged)/(24*time.Hour)))
+	read := pricedDays(in.Ledger.Days(in.From.AddDate(0, 0, -earlier-lookBack)), in, today, v)
+	before, all := lookingBack(read, from)
 	placed := weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, all, in.Accounts)
 	counted := countedFrom(asked, all, in.Began)
 	_, days := splitAt(all, counted)
-	isWhole := wholeWeek(all, weekOf(to, in.WeekStarts))
 	last, whole := askedPeriod(from, to, in.WeekStarts)
 	return History{
 		Days:     days,
@@ -105,10 +113,28 @@ func NewHistory(in HistoryInput) History {
 		Tokens:   tokensOf(days, p, in.names(), v, counted, in.WeekStarts),
 		Totals:   accountTotalsOf(before, all, in.Accounts, movedNamed(in.Moved, all), v),
 		Plans:    plansOf(all, p, pricedOver(asked, last.Format(time.DateOnly), counted, whole)),
-		Capacity: capacityOf(placed, isWhole, in.Accounts, replayOf(placed, isWhole, in.Accounts, p, in.WeekWindow), in.WeekWindow),
+		Capacity: in.capacityFrom(judged, read, p),
 		Removed:  removedNamed(in.Removed, days),
 		Moved:    movedNamed(in.Moved, days),
 	}
+}
+
+// judgedFrom is the first day the verdicts judge from, as in's VerdictWeeks
+// has it, of the days asked for, from from to to.
+func (in HistoryInput) judgedFrom(from, to time.Time) time.Time {
+	if in.VerdictWeeks == 0 {
+		return from
+	}
+	return weeksTo(to.AddDate(0, 0, -7), in.WeekStarts, in.VerdictWeeks)
+}
+
+// capacityFrom is the Capacity over the whole weeks of the days read from
+// first on.
+func (in HistoryInput) capacityFrom(first time.Time, read []Day, p plans) Capacity {
+	before, days := lookingBack(read, first)
+	placed := weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, days, in.Accounts)
+	isWhole := wholeWeek(days, weekOf(dayfile.CivilOf(in.Now), in.WeekStarts))
+	return capacityOf(placed, isWhole, in.Accounts, replayOf(placed, isWhole, in.Accounts, p, in.WeekWindow), in.WeekWindow)
 }
 
 // names name the accounts the days may name: those configured, removed, and
@@ -176,6 +202,14 @@ func splitAt(days []Day, date string) (before, from []Day) {
 		return days, nil
 	}
 	return days[:i], days[i:]
+}
+
+// lookingBack splits days, in order, at the day first, as dayfile.Civil gives
+// a day: those of the lookBack days before it, and it and those after.
+func lookingBack(days []Day, first time.Time) (before, from []Day) {
+	before, from = splitAt(days, first.Format(time.DateOnly))
+	_, before = splitAt(before, first.AddDate(0, 0, -lookBack).Format(time.DateOnly))
+	return before, from
 }
 
 // wholeWeek reports whether a calendar week, by its first day's date, is

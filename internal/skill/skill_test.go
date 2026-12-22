@@ -21,8 +21,8 @@ import (
 // to SKILL.md fails TestTheVersionIsBumpedWhenTheTextChanges until its version
 // is bumped, and both are recorded here afresh.
 const (
-	recordedVersion = 23
-	recordedDigest  = "95c2e99a4a586ea122defe8d9a6a48b0e9ce6257ad8400e97cbcf77bf75ba279"
+	recordedVersion = 24
+	recordedDigest  = "fcd382d1df3544f39397070aa83ff74c522fdc55b4c2c969bcc8a0f614cf6e60"
 )
 
 func TestTheVersionIsBumpedWhenTheTextChanges(t *testing.T) {

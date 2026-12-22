@@ -69,7 +69,9 @@ against it, as the dashboard's Accounts sets them side by side; each week's
 peaks, each account's own week, from one reset of its week to the next,
 placed under the calendar week it began nearest; and its verdicts on how
 many accounts the use needs, from replaying each whole week with an account
-fewer or more. It reads the ledger's files, so it needs no router.
+fewer or more: the last seven whole weeks, though the days go back only 30,
+or with --since, those the days asked for hold. It reads the ledger's files,
+so it needs no router.
 
 --since starts at a day, as 2026-10-01, a time today, as 14:00, or how long
 ago, as 3h or 2d, the day it falls on.
@@ -94,7 +96,7 @@ so the last is today's, each model's worth in US dollars added, and what it
 leaves unpriced, with each day's worth by family; then, over those days, the
 year's grid of requests a day, each month's, each week's peaks and its tokens,
 each account's totals, its plan and its worth against it, and the capacity
-its verdicts are given from, for an agent or a script to read; or, with
+its verdicts are given from, over the weeks they judge, for an agent or a script to read; or, with
 --windows, each account's windows' readings. --json prints the JSON, and --pretty the text, wherever
 stdout is.`,
 		Args: a.ledgerArgs,
@@ -152,11 +154,23 @@ func (h historyAsked) accounts() config.Accounts {
 	return h.cfg.Accounts.InPool(h.pool.ID)
 }
 
+// verdictWeeks is how many weeks history's verdicts are over, given --since's
+// value: those its days hold, as zero says, where it's given one, else
+// views.VerdictWeeks, as one unusual week can swing the three or four that
+// the default days hold.
+func verdictWeeks(given string) int {
+	if given == "" {
+		return views.VerdictWeeks
+	}
+	return 0
+}
+
 // history prints the ledger's days of the pool named from the one given on,
-// else the last 30, priced at today's prices, and the blocks over them. It
-// reads the days once, through a reader, which reads the readings history
-// ahead once for each run of days it summarises, by the time it was asked
-// at, so a run across midnight places every day against one today.
+// else the last 30, priced at today's prices, and the blocks over them, the
+// verdicts over the weeks verdictWeeks says. It reads the days once, through
+// a reader, which reads the readings history ahead once for each run of days
+// it summarises, by the time it was asked at, so a run across midnight places
+// every day against one today.
 func (a *app) history(ctx context.Context, out io.Writer, given, pool string, asJSON bool) error {
 	asked, err := a.askHistory(ctx, given, pool)
 	if err != nil {
@@ -168,7 +182,7 @@ func (a *app) history(ctx context.Context, out io.Writer, given, pool string, as
 	history := views.NewHistory(views.HistoryInput{
 		Ledger: days, From: asked.from, Now: asked.now, Began: began, Prices: prices, Accounts: asked.accounts(), Removed: removed,
 		Moved: asked.pool.moved(asked.cfg), WeekStarts: asked.cfg.WeekStarts, WeekWindow: claude.WeekWindow, Family: claude.Provider{}.Family,
-		PoolLabel: status.PoolLabels(asked.cfg.Pools, record),
+		PoolLabel: status.PoolLabels(asked.cfg.Pools, record), VerdictWeeks: verdictWeeks(given),
 	})
 	if asJSON {
 		return writeJSON(out, historyDocument{Pool: asked.pool.ID, PoolLabel: asked.pool.Label, PricesAsOf: prices.AsOf, PricesFromConfig: prices.Overridden, History: history})

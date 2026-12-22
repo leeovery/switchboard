@@ -1,8 +1,9 @@
 # `switchboard history`: what your use was worth
 
 `history` sums up each day of your record, prices it at API prices, and sets that against what your
-plans cost. It then judges whether you have as many accounts as your use needs. It covers the last
-30 days unless `--since` says otherwise, and works without the router.
+plans cost. It covers the last 30 days unless `--since` says otherwise, and works without the
+router. It then judges whether you have as many accounts as your use needs, over the last seven
+whole weeks.
 
 ```console
 $ switchboard history --since 2026-09-14
@@ -17,7 +18,7 @@ Weeks: two is one more than you need
   personal: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
   all accounts: room to spare together  ·  55% left at a reset, on average
   work is the one to drop
-  an estimate, from replaying these weeks with one account fewer or more
+  an estimate, from replaying the 3 whole weeks from 14 Sep with one account fewer or more
 …
 ```
 
@@ -94,8 +95,24 @@ Under the days, `history` shows totals over all of them:
 
 - a column for each account, and one for every account together. Each column gives requests,
   sessions, moves, limits, time at a cap, worth against the plan, and use by model;
-- the peak of each week, for each account;
-- whether you have as many accounts as your use needs.
+- the peak of each week, for each account.
+
+Then comes the verdict: whether you have as many accounts as your use needs.
+
+### Which weeks are judged
+
+| You run | The verdict covers |
+|---|---|
+| `history` | The last seven whole weeks before this one, though the days go back only 30. |
+| `history --since <when>` | The whole weeks in the days you asked for. |
+
+Thirty days hold only three or four whole weeks, and one unusual week could swing a verdict on so
+few. If one of the seven isn't whole, or wasn't recorded, `history` judges the rest. It never
+reaches further back to make up seven.
+
+The verdict says how many weeks it's over, such as `short on 1 of 7 weeks`. Its last line names
+the first of them, such as `the 7 whole weeks from 17 Aug`. So the weeks listed above it can be
+fewer than the weeks it judges.
 
 ### Weeks, and when a week is short
 
@@ -202,7 +219,8 @@ the pool now.
 switchboard history --since 7d
 # today, as far as it has gone
 switchboard history --json | jq '.days[-1]'
-# whether you have as many accounts as you need
+# whether you have as many accounts as you need,
+# over the last seven whole weeks
 switchboard history --json | jq '.capacity'
 # every reading of every window today
 switchboard history --windows --since 14:00

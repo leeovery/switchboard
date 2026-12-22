@@ -52,19 +52,21 @@ const (
 // Capacity is Weeks' verdicts over the whole weeks the days span, each
 // replayed alone, as Weeks replays its last seven, those it can judge, every
 // account's week's peak known in it and its week ended: Weeks, how many there
-// are; Short, how many were short, a week some account hit its limit, as the
-// accounts stand; WithOneFewer, how many a replay with an account fewer
-// finds, dropping the one whose loss makes the fewest short, left out with
-// one account; and WithOneMore, how many a replay with one more does. An
-// account hits its limit where its week's peak reaches its cap, as capOf has
-// it. Verdict is the headline, as Weeks words it. Where it's one more than
-// you need, Drop is that account, DropName names it and DropLabel is its
-// label; and WithTwoFewer, with three accounts or more, is how many a replay
-// without it and the one of the rest dropped as it was finds.
+// are; Judged, their first days' dates, oldest first; Short, how many were
+// short, a week some account hit its limit, as the accounts stand;
+// WithOneFewer, how many a replay with an account fewer finds, dropping the
+// one whose loss makes the fewest short, left out with one account; and
+// WithOneMore, how many a replay with one more does. An account hits its
+// limit where its week's peak reaches its cap, as capOf has it. Verdict is
+// the headline, as Weeks words it. Where it's one more than you need, Drop is
+// that account, DropName names it and DropLabel is its label; and
+// WithTwoFewer, with three accounts or more, is how many a replay without it
+// and the one of the rest dropped as it was finds.
 // Accounts are each configured account's verdict, in the config's order,
 // then every account's together.
 type Capacity struct {
 	Weeks        int                `json:"weeks"`
+	Judged       []string           `json:"judged"`
 	Short        int                `json:"short"`
 	WithOneFewer *int               `json:"with_one_fewer,omitempty"`
 	WithTwoFewer *int               `json:"with_two_fewer,omitempty"`
@@ -99,7 +101,7 @@ type AccountVerdict struct {
 // whole, of the accounts given, r their replay over them, their week the
 // window with the given key.
 func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
-	c := Capacity{Weeks: len(r.weeks), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
+	c := Capacity{Weeks: len(r.weeks), Judged: r.dates(), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
 	without := make([]int, len(accounts))
 	for x := range accounts {
 		without[x] = r.count(func(week replayed) bool { return r.shortWithout(week, x) })
@@ -170,9 +172,10 @@ type replay struct {
 	usual int64
 }
 
-// replayed is a week Weeks replays: each account's week's peak in it, in the
+// replayed is a week Weeks replays: its first day's date; each account's week's peak in it, in the
 // config's order, and each one's cap at that peak, as capOf has it.
 type replayed struct {
+	week        string
 	peaks, caps []millionths
 }
 
@@ -199,7 +202,7 @@ func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool
 	if len(accounts) == 0 {
 		return replayed{}, false
 	}
-	week := replayed{peaks: make([]millionths, len(accounts)), caps: make([]millionths, len(accounts))}
+	week := replayed{week: p.week, peaks: make([]millionths, len(accounts)), caps: make([]millionths, len(accounts))}
 	for i, a := range accounts {
 		peak, ok := p.peaks[i][key]
 		if !ok || !peak.known || peak.open {
@@ -208,6 +211,15 @@ func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool
 		week.peaks[i], week.caps[i] = peak.use, capOf(a, peak.reserve)
 	}
 	return week, true
+}
+
+// dates are the first days' dates of the weeks replayed, as they're ordered.
+func (r replay) dates() []string {
+	dates := make([]string, len(r.weeks))
+	for i, week := range r.weeks {
+		dates[i] = week.week
+	}
+	return dates
 }
 
 // sizesOf are the accounts' sizes in Pro weeks, as the replay weighs them,

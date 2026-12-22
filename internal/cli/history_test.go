@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -81,7 +82,7 @@ Weeks: two is one more than you need
   side: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
   all accounts: room to spare together  ·  55% left at a reset, on average
   work is the one to drop
-  an estimate, from replaying these weeks with one account fewer or more
+  an estimate, from replaying the 3 whole weeks from 14 Sep with one account fewer or more
 ` + historyPricedAt
 	got := run(t, deps, "history", "--pretty", "--since", "2026-09-14")
 	if !strings.HasSuffix(got.stdout, want) || got.code != 0 {
@@ -111,6 +112,96 @@ func TestHistorySaysTooFewWhereOneMoreWouldStillLeaveWeeksShort(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil || got.code != 0 || doc.Capacity.Verdict != "too few" {
 		t.Errorf("switchboard history --json gives the verdict %q (%v, %d), want too few", doc.Capacity.Verdict, err, got.code)
+	}
+}
+
+// Given no --since, the verdicts are over the last seven whole weeks, though
+// the 30 days hold three; everything else history prints is as it is of the
+// same days asked for with --since, whose verdicts are over the weeks they
+// hold.
+func TestHistoryJudgesSevenWholeWeeksUnlessDaysAreAskedFor(t *testing.T) {
+	// Work hit its limit in each week from the 10th of August to the 20th of
+	// September. With one more account, its peaks would fall by a third.
+	deps := mondaysDeps(t, []mondayPeaks{
+		{day: 10, month: time.August, work: 0.7, side: 0.4},
+		{day: 17, month: time.August, work: 1, side: 0.2},
+		{day: 24, month: time.August, work: 1, side: 0.2},
+		{day: 31, month: time.August, work: 1, side: 0.2},
+		{day: 7, month: time.September, work: 1, side: 0.2},
+		{day: 14, month: time.September, work: 1, side: 0.2},
+		{day: 21, month: time.September, work: 1, side: 0.2},
+		{day: 28, month: time.September, work: 0.6, side: 0.3},
+		{day: 5, month: time.October, work: 0.5, side: 0.1},
+	})
+	const verdicts = "\nWeeks: "
+	tests := []struct {
+		name        string
+		args        []string
+		want        string
+		wantWeeks   int
+		wantJudged  string
+		wantVerdict string
+	}{
+		{
+			name: "no --since: the last seven",
+			want: `two is one too few
+  as now: short on 5 of 7 weeks  ·  with one fewer: short on 5  ·  with one more: short on none
+  work: hits its limit most weeks  ·  limit hit 5 of 7 weeks  ·  13% left at a reset, on average  ·  without it, the rest: short on 5
+  side: barely used  ·  limit hit 0 of 7 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 6
+  all accounts: room to spare together  ·  46% left at a reset, on average
+  an estimate, from replaying the 7 whole weeks from 17 Aug with one account fewer or more
+`,
+			wantWeeks: 7, wantJudged: "2026-08-17", wantVerdict: "one too few",
+		},
+		{
+			name: "the same days given", args: []string{"--since", "2026-09-08"},
+			want: `two is one more than you need
+  as now: short on 1 of 3 weeks  ·  with one fewer: short on 1  ·  with one more: short on none
+  work: ends most weeks with room  ·  limit hit 1 of 3 weeks  ·  30% left at a reset, on average  ·  without it, the rest: short on 1
+  side: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
+  all accounts: room to spare together  ·  55% left at a reset, on average
+  work is the one to drop
+  an estimate, from replaying the 3 whole weeks from 14 Sep with one account fewer or more
+`,
+			wantWeeks: 3, wantJudged: "2026-09-14", wantVerdict: "one more than you need",
+		},
+	}
+	var above []string
+	var others []map[string]json.RawMessage
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text := run(t, deps, append([]string{"history", "--pretty"}, tt.args...)...)
+			blocks, judged, _ := strings.Cut(text.stdout, verdicts)
+			if judged != tt.want+historyPricedAt || text.code != 0 {
+				t.Errorf("switchboard history printed\n%s(%d, %s)\nwant its verdicts\n%s", text.stdout, text.code, text.stderr, tt.want)
+			}
+			above = append(above, blocks)
+
+			got := run(t, deps, append([]string{"history", "--json"}, tt.args...)...)
+			var doc map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil || got.code != 0 {
+				t.Fatalf("switchboard history --json = %+v (%v), want the blocks", got, err)
+			}
+			var c views.Capacity
+			if err := json.Unmarshal(doc["capacity"], &c); err != nil {
+				t.Fatal(err)
+			}
+			if c.Weeks != tt.wantWeeks || len(c.Judged) != tt.wantWeeks || c.Judged[0] != tt.wantJudged || c.Verdict != tt.wantVerdict || c.Accounts[0].Weeks != tt.wantWeeks {
+				t.Errorf("the JSON's capacity = %+v, want %d weeks judged from %s, %s", c, tt.wantWeeks, tt.wantJudged, tt.wantVerdict)
+			}
+			delete(doc, "capacity")
+			others = append(others, doc)
+		})
+	}
+	if len(above) != 2 || above[0] != above[1] {
+		t.Errorf("above the verdicts, history prints\n%s\nwant the same with --since and without", strings.Join(above, "\nand\n"))
+	}
+	if len(others) != 2 || !reflect.DeepEqual(others[0], others[1]) {
+		t.Errorf("history --json's other blocks are\n%s\nwant the same with --since and without", others)
+	}
+	windows, given := run(t, deps, "history", "--windows"), run(t, deps, "history", "--windows", "--since", "2026-09-08")
+	if windows != given || windows.code != 0 {
+		t.Errorf("history --windows = %+v, want what it prints of the same days given, %+v", windows, given)
 	}
 }
 
@@ -156,7 +247,7 @@ func TestHistoryJSONGivesEachWeeksPeaksAndTheCapacity(t *testing.T) {
 			`{"week":"2026-09-21","accounts":[{"account":"work","label":"work","peaks":{"7d":0.6}},{"account":"side","label":"side","peaks":{"7d":0.3}},{"all":true,"peaks":{"7d":0.45}}]},` +
 			`{"week":"2026-09-28","accounts":[{"account":"work","label":"work","peaks":{"7d":0.5}},{"account":"side","label":"side","peaks":{"7d":0.1}},{"all":true,"peaks":{"7d":0.3}}]},` +
 			`{"week":"2026-10-05","accounts":[{"account":"work","label":"work","peaks":{"7d":0.41},"open":["7d"],"limits":{"5h":1}},{"account":"side","label":"side","open":["7d"]},{"all":true,"peaks":{"7d":0.41},"open":["7d"]}]}]`)},
-		{block: "capacity", got: doc.Capacity, want: json.RawMessage(`{"weeks":3,"short":1,"with_one_fewer":1,"with_one_more":0,"drop":"work","drop_label":"work",` +
+		{block: "capacity", got: doc.Capacity, want: json.RawMessage(`{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_fewer":1,"with_one_more":0,"drop":"work","drop_label":"work",` +
 			`"verdict":"one more than you need","accounts":[` +
 			`{"account":"work","label":"work","verdict":"ends most weeks with room","weeks":3,"limits":1,"left_at_reset":0.3,"without_it":1},` +
 			`{"account":"side","label":"side","verdict":"barely used","weeks":3,"limits":0,"left_at_reset":0.8,"without_it":2},` +

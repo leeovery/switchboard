@@ -112,9 +112,18 @@ Each entry is a calendar week:
 
 `capacity` judges the whole weeks in which the week of every account is known and has ended.
 
+| You run | It judges |
+|---|---|
+| `history` | The last seven whole weeks before this one, or those recorded if there are fewer. |
+| `history --since <when>` | The whole weeks in the days asked for. |
+
+Without `--since`, `judged` can name weeks the `weeks` block leaves out, because the default 30
+days don't reach them.
+
 | Field | Type | Meaning |
 |---|---|---|
 | `weeks` | number | How many whole weeks it judges. |
+| `judged` | list of strings | The first day of each week it judges, oldest first. Empty if there are none yet. |
 | `short` | number | How many of them were short. |
 | `with_one_fewer` | number | How many would have been short with one account fewer. |
 | `with_one_more` | number | How many would have been short with one account more. |
@@ -129,7 +138,8 @@ Each entry is a calendar week:
   `one more than you need`. The second account dropped is the one whose loss then makes the fewest
   weeks short.
 
-Each entry in `capacity.accounts` judges the whole weeks of that account:
+Each entry in `capacity.accounts` judges the whole weeks of that account, in the same period. An
+account can have more of them than `judged` names, if another account's week isn't known:
 
 | Field | Type | Meaning |
 |---|---|---|

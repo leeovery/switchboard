@@ -318,8 +318,9 @@ func dayFirst(date string) string {
 
 // writeCapacity writes Weeks' verdicts: the headline, as views.Headline says
 // it; how many weeks were short as the accounts stand, with one fewer and
-// with one more; each account's verdict, every account's last; and the one
-// to drop, where there's one; or that there are no whole weeks to judge yet.
+// with one more; each account's verdict, every account's last; the one to
+// drop, where there's one; and which weeks they're an estimate from; or that
+// there are no whole weeks to judge yet.
 func writeCapacity(out io.Writer, c views.Capacity) error {
 	if c.Weeks == 0 {
 		_, err := fmt.Fprintln(out, "\nWeeks: "+views.NotEnoughWeeks)
@@ -338,7 +339,7 @@ func writeCapacity(out io.Writer, c views.Capacity) error {
 	if c.DropName.Label != "" {
 		lines = append(lines, "  "+views.ToDrop(c.DropName.Said()))
 	}
-	lines = append(lines, "  "+views.EstimateOfOneFewerOrMore)
+	lines = append(lines, "  "+c.Estimate())
 	_, err := fmt.Fprintln(out, strings.Join(lines, "\n"))
 	return err
 }

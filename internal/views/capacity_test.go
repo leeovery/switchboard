@@ -63,7 +63,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// 3 weeks short. With one more, none.
 			name: "about right", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 0.6, 0.5, 0.5, 0.4, 0.7, 0.4}, "side": {0.5, 0.5, 0.6, 0.3, 0.3, 0.2, 0.5}},
-			want: `{"weeks":7,"short":1,"with_one_fewer":3,"with_one_more":0,"verdict":"about right","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_fewer":3,"with_one_more":0,"verdict":"about right","accounts":[` +
 				`{"account":"work","label":"work","verdict":"plenty to spare most weeks","weeks":7,"limits":1,"left_at_reset":0.4142857142857143,"without_it":3},` +
 				`{"account":"side","label":"side","verdict":"plenty to spare most weeks","weeks":7,"limits":0,"left_at_reset":0.5857142857142857,"without_it":3},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":1,"left_at_reset":0.5}]}`,
@@ -71,7 +71,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 		{
 			name: "one too few: short on 4 or more of 7, and one more would halve it", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 1, 1, 1, 0.5, 0.6, 1}, "side": {1, 0.9, 1, 0.8, 0.4, 0.5, 0.9}},
-			want: `{"weeks":7,"short":5,"with_one_fewer":6,"with_one_more":0,"verdict":"one too few","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":5,"with_one_fewer":6,"with_one_more":0,"verdict":"one too few","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":5,"left_at_reset":0.12857142857142856,"without_it":6},` +
 				`{"account":"side","label":"side","verdict":"ends most weeks with room","weeks":7,"limits":2,"left_at_reset":0.21428571428571427,"without_it":6},` +
 				`{"all":true,"verdict":"little to spare together","weeks":7,"limits":5,"left_at_reset":0.17142857142857143}]}`,
@@ -87,7 +87,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			accounts: config.Accounts{{ID: "work", Plan: "ultra"}, {ID: "side", Plan: "max"}, {ID: "spare", Plan: "pro"}},
 			peaks: map[string][]float64{"work": {0.5, 0.6, 0.4, 0.5, 0.6, 0.5, 0.4}, "side": {0.2, 0.2, 0.3, 0.2, 0.2, 0.3, 0.2},
 				"spare": {0.05, 0.1, 0, 0.05, 0.1, 0.05, 0}},
-			want: `{"weeks":7,"short":0,"with_one_fewer":0,"with_two_fewer":0,"with_one_more":0,"drop":"spare","drop_label":"spare","verdict":"one more than you need","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":0,"with_two_fewer":0,"with_one_more":0,"drop":"spare","drop_label":"spare","verdict":"one more than you need","accounts":[` +
 				`{"account":"work","label":"work","verdict":"plenty to spare most weeks","weeks":7,"limits":0,"left_at_reset":0.5,"without_it":5},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":7,"limits":0,"left_at_reset":0.7714285714285715,"without_it":0},` +
 				`{"account":"spare","label":"spare","verdict":"could go","weeks":7,"limits":0,"left_at_reset":0.95,"without_it":0},` +
@@ -99,7 +99,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// none, so it isn't given.
 			name: "a tie in the replay: the account used less is dropped", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 0.6, 1, 0.5, 1, 0.7, 0.4}, "side": {0.2, 0.3, 0.1, 0.2, 0.3, 0.1, 0.2}},
-			want: `{"weeks":7,"short":3,"with_one_fewer":3,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":3,"with_one_fewer":3,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":3,"left_at_reset":0.2571428571428571,"without_it":3},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":7,"limits":0,"left_at_reset":0.8,"without_it":3},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":3,"left_at_reset":0.5285714285714286}]}`,
@@ -110,7 +110,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// drop, nor one that could go.
 			name: "short most weeks, one fewer no worse: one too few", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 1}, "side": {0, 0, 0, 0, 0, 0, 0}},
-			want: `{"weeks":7,"short":7,"with_one_fewer":7,"with_one_more":0,"verdict":"one too few","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":7,"with_one_fewer":7,"with_one_more":0,"verdict":"one too few","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":7,"left_at_reset":0,"without_it":7},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":7,"limits":0,"left_at_reset":1,"without_it":7},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":7,"left_at_reset":0.5}]}`,
@@ -122,7 +122,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// worse.
 			name: "short every week, one more short on 4 of 7: too few, none to drop", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {2, 2, 2, 2, 1, 1, 1}, "side": {0, 0, 0, 0, 0, 0, 0}},
-			want: `{"weeks":7,"short":7,"with_one_fewer":7,"with_one_more":4,"verdict":"too few","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":7,"with_one_fewer":7,"with_one_more":4,"verdict":"too few","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":7,"left_at_reset":0,"without_it":7},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":7,"limits":0,"left_at_reset":1,"without_it":7},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":7,"left_at_reset":0.5}]}`,
@@ -132,7 +132,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// 3, which doesn't halve it: too few, and still none to drop.
 			name: "short on 4 of 7, one more not halving it: too few, none to drop", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {2, 2, 2, 1, 0.5, 0.5, 0.5}, "side": {0, 0, 0, 0, 0, 0, 0}},
-			want: `{"weeks":7,"short":4,"with_one_fewer":4,"with_one_more":3,"verdict":"too few","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":4,"with_one_fewer":4,"with_one_more":3,"verdict":"too few","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":4,"left_at_reset":0.21428571428571427,"without_it":4},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":7,"limits":0,"left_at_reset":1,"without_it":4},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":4,"left_at_reset":0.6071428571428571}]}`,
@@ -141,7 +141,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// Short on 4 of 7, and one more would leave 2, exactly half.
 			name: "short on 4 of 7, one more halving it: one too few", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {2, 2, 1, 1, 0.5, 0.5, 0.5}, "side": {0, 0, 0, 0, 0, 0, 0}},
-			want: `{"weeks":7,"short":4,"with_one_fewer":4,"with_one_more":2,"verdict":"one too few","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":4,"with_one_fewer":4,"with_one_more":2,"verdict":"one too few","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":4,"left_at_reset":0.21428571428571427,"without_it":4},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":7,"limits":0,"left_at_reset":1,"without_it":4},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":4,"left_at_reset":0.6071428571428571}]}`,
@@ -152,7 +152,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// Counted as one, side's loss would short none.
 			name: "an account on no plan counts as the plan most of the others have", accounts: config.Accounts{{ID: "work", Plan: "ultra"}, {ID: "side"}},
 			peaks: map[string][]float64{"work": {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5}, "side": {0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6}},
-			want: `{"weeks":7,"short":0,"with_one_fewer":7,"with_one_more":0,"verdict":"about right","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":7,"with_one_more":0,"verdict":"about right","accounts":[` +
 				`{"account":"work","label":"work","verdict":"plenty to spare most weeks","weeks":7,"limits":0,"left_at_reset":0.5,"without_it":7},` +
 				`{"account":"side","label":"side","verdict":"plenty to spare most weeks","weeks":7,"limits":0,"left_at_reset":0.4,"without_it":7},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":0,"left_at_reset":0.45}]}`,
@@ -163,7 +163,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// the 4 before, which work's own verdict counts.
 			name: "weeks some account's peak isn't known in", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 1, 1, 1, 0.5, 0.4, 0.3}, "side": {0.2, 0.3, 0.1}},
-			want: `{"weeks":3,"short":0,"with_one_fewer":0,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
+			want: `{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":0,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":4,"left_at_reset":0.2571428571428571,"without_it":0},` +
 				`{"account":"side","label":"side","verdict":"barely used","weeks":3,"limits":0,"left_at_reset":0.8,"without_it":0},` +
 				`{"all":true,"verdict":"room to spare together","weeks":3,"limits":0,"left_at_reset":0.7}]}`,
@@ -171,7 +171,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 		{
 			name: "one account: none fewer, and none without it", accounts: workAlone,
 			peaks: map[string][]float64{"work": {1, 1, 1, 1, 0.5, 0.2, 0.3}},
-			want: `{"weeks":7,"short":4,"with_one_more":0,"verdict":"one too few","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":4,"with_one_more":0,"verdict":"one too few","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":7,"limits":4,"left_at_reset":0.2857142857142857},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":4,"left_at_reset":0.2857142857142857}]}`,
 		},
@@ -179,7 +179,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// 3 limits of 7 is 1 of 2: most weeks.
 			name: "two weeks: the thresholds of 7 in proportion", accounts: workAlone,
 			peaks: map[string][]float64{"work": {1, 0.3}},
-			want: `{"weeks":2,"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
+			want: `{"weeks":2,"judged":["2026-09-21","2026-09-28"],"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":2,"limits":1,"left_at_reset":0.35},` +
 				`{"all":true,"verdict":"room to spare together","weeks":2,"limits":1,"left_at_reset":0.35}]}`,
 		},
@@ -187,7 +187,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 			// 1 of 3 is fewer than 3 of 7.
 			name: "three weeks: the thresholds of 7 in proportion", accounts: workAlone,
 			peaks: map[string][]float64{"work": {1, 0.3, 0.2}},
-			want: `{"weeks":3,"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
+			want: `{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
 				`{"account":"work","label":"work","verdict":"plenty to spare most weeks","weeks":3,"limits":1,"left_at_reset":0.5},` +
 				`{"all":true,"verdict":"room to spare together","weeks":3,"limits":1,"left_at_reset":0.5}]}`,
 		},
@@ -217,7 +217,7 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 			// Work's cap is 95%: at 96% it hit it, at 94% it didn't.
 			name: "a reserved account peaking past its cap is short, and short of it isn't", accounts: config.Accounts{reserved("work")},
 			peaks: map[string][]float64{"work": {0.96, 0.94, 0.5}},
-			want: `{"weeks":3,"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
+			want: `{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
 				`{"account":"work","label":"work","verdict":"ends most weeks with room","weeks":3,"limits":1,"left_at_reset":0.2},` +
 				`{"all":true,"verdict":"little to spare together","weeks":3,"limits":1,"left_at_reset":0.2}]}`,
 		},
@@ -227,7 +227,7 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 			// without a reserve, rises to 96%, short of its limit.
 			name: "a replay without an account hands a reserved one no load past its cap", accounts: config.Accounts{{ID: "work"}, reserved("side")},
 			peaks: map[string][]float64{"work": slices.Repeat([]float64{0.46}, 7), "side": slices.Repeat([]float64{0.5}, 7)},
-			want: `{"weeks":7,"short":0,"with_one_fewer":0,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
+			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":0,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
 				`{"account":"work","label":"work","verdict":"plenty to spare most weeks","weeks":7,"limits":0,"left_at_reset":0.54,"without_it":7},` +
 				`{"account":"side","label":"side","verdict":"plenty to spare most weeks","weeks":7,"limits":0,"left_at_reset":0.5,"without_it":0},` +
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":0,"left_at_reset":0.52}]}`,
@@ -237,7 +237,7 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 			// of its limit.
 			name: "a replay with one more judges a reserved account at its cap", accounts: config.Accounts{reserved("work")},
 			peaks: map[string][]float64{"work": {1.9, 0.5}},
-			want: `{"weeks":2,"short":1,"with_one_more":1,"verdict":"about right","accounts":[` +
+			want: `{"weeks":2,"judged":["2026-09-21","2026-09-28"],"short":1,"with_one_more":1,"verdict":"about right","accounts":[` +
 				`{"account":"work","label":"work","verdict":"hits its limit most weeks","weeks":2,"limits":1,"left_at_reset":0.25},` +
 				`{"all":true,"verdict":"room to spare together","weeks":2,"limits":1,"left_at_reset":0.25}]}`,
 		},
@@ -386,7 +386,7 @@ func TestCapacityReplaysOnlyWholeWeeksTheDaysSpan(t *testing.T) {
 			days: daysFrom("2026-09-21", day("2026-09-23", account("work", sent("claude-opus-5-5", 1, inputUsage)))),
 		},
 	}
-	want := `{"weeks":0,"short":0,"with_one_fewer":0,"with_one_more":0,"accounts":[` +
+	want := `{"weeks":0,"judged":[],"short":0,"with_one_fewer":0,"with_one_more":0,"accounts":[` +
 		`{"account":"work","label":"work","weeks":0,"limits":0,"without_it":0},{"account":"side","label":"side","weeks":0,"limits":0,"without_it":0},{"all":true,"weeks":0,"limits":0}]}`
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -394,6 +394,81 @@ func TestCapacityReplaysOnlyWholeWeeksTheDaysSpan(t *testing.T) {
 			in.Accounts = workAndSide
 			if got := jsonOf(t, views.NewHistory(in).Capacity); got != want {
 				t.Errorf("the capacity is\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
+// readLedger is a ledger as the real one reads: Days gives the summaries it
+// holds from the day asked for, which it notes.
+type readLedger struct {
+	held []ledger.Summary
+	from string
+}
+
+func (l *readLedger) Days(from time.Time) []ledger.Summary {
+	l.from = from.Format(time.DateOnly)
+	i := slices.IndexFunc(l.held, func(s ledger.Summary) bool { return s.Day >= l.from })
+	if i < 0 {
+		return nil
+	}
+	return l.held[i:]
+}
+
+// Asked to judge seven weeks, the capacity is over the last seven calendar
+// weeks before this one, those that are whole, whatever days are asked for;
+// asked for none, over the whole weeks of those days, as every other block
+// always is. No more is read than the weeks judged need, with the week
+// before them that tells the resets.
+func TestCapacityJudgesTheWeeksAskedFor(t *testing.T) {
+	// Work hit its limit in each of its first six weeks, from 10 August.
+	long := map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 0.6, 0.5}, "side": {0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.3, 0.1}}
+	short := map[string][]float64{"work": {1, 0.6, 0.5}, "side": {0.2, 0.3, 0.1}}
+	tests := []struct {
+		name  string
+		peaks map[string][]float64
+		from  string
+		weeks int
+		// wantRead is the first day asked of the ledger.
+		wantRead    string
+		wantJudged  []string
+		wantShort   int
+		wantVerdict string
+	}{
+		{name: "the days' own", peaks: long, from: "2026-09-08", wantRead: "2026-09-01", wantJudged: []string{"2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed},
+		{
+			name: "seven, more than the days hold", peaks: long, from: "2026-09-08", weeks: views.VerdictWeeks, wantRead: "2026-08-10",
+			wantJudged: []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 5, wantVerdict: views.OneTooFew,
+		},
+		{
+			name: "seven, fewer than the days hold", peaks: long, from: "2026-08-10", weeks: views.VerdictWeeks, wantRead: "2026-08-03",
+			wantJudged: []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 5, wantVerdict: views.OneTooFew,
+		},
+		{
+			name: "seven, of three recorded", peaks: short, from: "2026-09-08", weeks: views.VerdictWeeks, wantRead: "2026-08-10",
+			wantJudged: []string{"2026-09-14", "2026-09-21", "2026-09-28"}, wantShort: 1, wantVerdict: views.OneMoreThanYouNeed,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			read := &readLedger{held: peaking(tt.peaks)}
+			in := input(nil)
+			in.Ledger, in.From, in.Accounts, in.VerdictWeeks = read, on(tt.from), workAndSide, tt.weeks
+
+			h := views.NewHistory(in)
+
+			c := h.Capacity
+			if !slices.Equal(c.Judged, tt.wantJudged) || c.Weeks != len(tt.wantJudged) || c.Short != tt.wantShort || c.Verdict != tt.wantVerdict {
+				t.Errorf("the capacity is %+v, want the weeks %q judged, %d short, %s", c, tt.wantJudged, tt.wantShort, tt.wantVerdict)
+			}
+			if read.from != tt.wantRead {
+				t.Errorf("the ledger was read from %s, want %s", read.from, tt.wantRead)
+			}
+			in.VerdictWeeks = 0
+			asAsked := views.NewHistory(in)
+			h.Capacity = asAsked.Capacity
+			if got, want := jsonOf(t, h), jsonOf(t, asAsked); got != want {
+				t.Errorf("the blocks but the capacity are\n%s\nwant those of the days asked for\n%s", got, want)
 			}
 		})
 	}
