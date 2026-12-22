@@ -30,6 +30,7 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/dashboard"
 	"github.com/leeovery/switchboard/internal/dashboard/watch"
+	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/theme"
 )
@@ -69,6 +70,8 @@ type Fixture struct {
 	// frame pins them otherwise than the frames' usual, as a session's story's
 	// frames do: zero for the usual.
 	scale float64
+	// prices are the table it's drawn at: drawnPrices where it's unset.
+	prices *ledger.Table
 	// loading has its last key's reads still under way, what they're for
 	// saying it's loading, as underWay has them.
 	loading bool

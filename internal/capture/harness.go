@@ -167,7 +167,7 @@ func (f Fixture) config(size watch.Size, now func() time.Time) watch.Config {
 		Size:       size,
 		View:       f.view,
 		Log:        f.log,
-		Prices:     drawnPrices,
+		Prices:     *cmp.Or(f.prices, &drawnPrices),
 		TraceScale: cmp.Or(f.scale, framesTraceScale),
 		LedgerKeep: framesKeep,
 		Pool:       f.pool,
