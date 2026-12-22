@@ -33,10 +33,11 @@ post_release = [
 
 # Tracked churn that isn't user-facing release content, kept out of the
 # release-notes diff only, so commit messages still read it: agent config and
-# contributor rules, the design doc and its ideas, the test-isolation and
-# release tooling, and test scaffolding. Tests and their golden fixtures are
-# the bulk of any change's diff, enough to crowd the behaviour out of the
-# notes. The seven entries up to **/testdata/** are that set; the rest are
-# mint's record of the exclusion check's answers at past releases.
+# contributor rules, the design record, the design doc and its ideas, the
+# test-isolation and release tooling, and test scaffolding. Tests and their
+# golden fixtures are the bulk of any change's diff, enough to crowd the
+# behaviour out of the notes. The nine entries up to **/testdata/** are that
+# set; the rest are mint's record of the exclusion check's answers at past
+# releases.
 [release]
-diff_exclude = [".claude/**", "CLAUDE.md", "docs/**", "ideas/**", "scripts/**", "**/*_test.go", "**/testdata/**", "testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", "internal/skill/SKILL.md", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml"]
+diff_exclude = [".claude/**", "CLAUDE.md", ".ledger/**", ".ledger.toml", "docs/**", "ideas/**", "scripts/**", "**/*_test.go", "**/testdata/**", "testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", "internal/skill/SKILL.md", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml"]
