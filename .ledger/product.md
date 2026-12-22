@@ -1,41 +1,41 @@
-# Product
-
-Switchboard is a local router for Claude Code. It spreads sessions across several Claude subscriptions, records every request, and shows where the usage stands: in a terminal dashboard, in commands that print JSON for agents, and through a skill that tells Claude about it. It runs on macOS only, and is released and in use.
-
-Its design until now is in `docs/design.md`, one file whose sections are named below, and what a user sees is in the other docs, indexed in `docs/README.md`. `CLAUDE.md` maps the packages.
-
-## Routing
-
-How a request gets its account: `docs/design.md` (Cache and thinking facts the design rests on, Choosing an account, Pinning, Requests that need special handling, Reserves, Forecasting run-outs, Priming), `docs/how-it-works.md`, `docs/limits-and-routing.md`, `docs/pinning-and-moving.md`, `docs/staggered-resets.md` and `docs/reference/routing.md`.
-
-## Accounts and pools
-
-The accounts, their identity, tokens and plans, the primary, and pools: `docs/design.md` (The primary account, Pools, Account identity, Accounts and tokens), `docs/pools.md`, `docs/room-for-the-claude-app.md` and `docs/configuration.md`.
-
-## Setup and running
-
-Installing, launching, the router looking after itself, and what switchboard adds to Claude Code: `docs/design.md` (Setup, Health, The router looking after itself, The skill, The session hook, Uninstall, What doesn't go through the router), `docs/upgrades-and-restarts.md` and `docs/claude-and-switchboard.md`.
-
-## The record of use
-
-The request ledger, the readings, prices and worth, and taking them to another Mac: `docs/design.md` (The request ledger, Export and import, Logging), `docs/your-record.md`, `docs/several-macs.md` and `docs/reference/ledger.md`. This is switchboard's own record of requests, and nothing to do with this design record.
-
-## Dashboard
-
-What each tab shows and how it's drawn: `docs/design.md` (Dashboard), `docs/dashboard.md` and `docs/dashboard/`. The signed-off frames are in `testdata/vhs/reference/`.
-
-## Commands
-
-What each command does and prints, for a person and for an agent: `docs/design.md` (Commands), `docs/commands.md`, `docs/commands/` and `docs/reference.md`.
-
-## Notifications
-
-`docs/design.md` (Notifications) and `docs/notifications.md`.
-
-## Releases
-
-Built, signed and shipped from the owner's Mac: `docs/design.md` (Signing), `.press.toml`, `.mint.toml` and `CLAUDE.md`.
-
-## Plan
-
-What was built when, what's still to check, and the backlog: `docs/design.md` (Milestones, Observed, Checks owed, Backlog) and `CHANGELOG.md`.
+L1:7b017c31:6j73u70XIC8nVXSev_KNU9nhkocRXHMhfA
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:e0Ju_RQ89J3OWfNUY13eUbZ3t7WsCMFecoMnsvYTSk82UvPxhjZx7y0XrXny7cVl3yWEZULWOXlmGrbNJff-us-2ogfdmHS8KPO6u2X0tMYX1biD1cNwFMnUOO8AwtC3rgi2EEvucAim5--iF3HQq53feQnLSYSn05i9WpKvyu6hcU6l9a3IIZWIjaqBhXJ72Ipylm6NICGDf1x2EHTIBXXExyMGw0XGSeXH57zIrjk8zusf0shruOYuoPya569nbXjNlpT2ofKAykZQCGGjJiReZ5_DEl2wnAf8BohaLDf3BNVZODIdX8kTe-M5ppoe07fnw1Ua3aoQkzd1KE5-WlcEhOtADCM354WVpeIEVYtvEttAEC_cTjq24-1ENdarORC_1EIVsjRyjo3SFdbvQ-Bczs5Op3Aqj4Mn65eLCIs2If2TrESdrknDVIKVUI19pdkAdQ
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:dwTzzHf1U2tasQzCKS8iy3uqnazShJImjWcaKV2RgY_p69_RBvUDiZDPLCYu74YKm9w_HRTK7G-IjVcf-QeF4zMhsSj8dQXzBW27e2TpL1l4u_1aA5URLK8FwrOu-pjRixAOv87g1eQvBZBfQu_e9Fla5UlsHc-c55nS0Nwrf7BjOpzxzXJ-o9ZPhlIbNnYuEtVjd3R25P7rzDmUhpSTQuXWA6Ho-klQy-HBeXpD1yGOgT5W8BfF8Oq8CaaBTxY9DWSuwjaWbSP1Kxv9
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:gqXBEgGunAh5lXEUV4XYmTo9O8RADj_qpTI
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:RB-zZ2YYlRC3cyNIMjSTPz33WlFhS7WmQMIUkb7Rhxi9B50FXB2jmLiUtXNEm0MokwAxhZ7A6eo4Zs-yonqr1ib8DN_iSXV3MHuEph4kr9g_U-pvLeei-zg1bPKL4GC6QRDmqpcLYpEwrzZZTXHUigNlsqhcwoDlYeL1exuILoBqQX0HRDdjljK3kIk70lQ_RwbPV98e6B8Hsz1wZMn9VSKdBfaSOfi41dzd7IVzLmj7KiZdauAEZhMmv60hwDdbbBD-slPYZoxKxeoOMr3MAzlG_Zvj8mnbpuzobTBzgVOdwZcvkjhWQ40IJdME5a0VMHDNhr3Otejt14E6uxadXVjBjC5-F_jVVWUgB0pXG9khFlpH-Dtog_u2kSZAcMqctrlWpr7o4qrsepEoj8vJIXKnQKU4AH6vAgmcr_EFl9cRtSMDb8DAgieijbaiNZh3fACULRGp5ESBjOR3UZ3JdAxLoqHekxtwzYo5gg
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:ebSIq4vv6OuUqQ-3eji67j6yqpwUCWCZmQVBw3BtjTFm-figgA
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:cP1zlYVmqJ7d9o7eByZOYvgWqHQ0NoSPDAdZxCwEPrxbUxlOXl86Tq-OUQ5qnnnIGSkdviVGqX6Gy3jC2c93scf5oKmqmX4Vye8gIO4XFJAE5RgXMI8TKi_FbqRrD4Fz6tiD-ILNpgvf2VpZIY6XLgJgpmHEms58uIC78vvs1xMbwFp_Kt2HEIrq9OMMh1d8TzfmJ-9Y_fOoCbmiWbvZQPEFqmmoPX9EyZoX9fWUBbSfROzwj2i4-wMtF7bzZQ8AdLq7ewA6p0_Do_yZtIJ-txzYHUIV-yNnS1FG7jF1Dkd2qAQ_qQaeC6Q2rK2JsmC_SzG68YLDieyJXhsYOw
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:fGyNm9Il00RkQVNkQMfuydxFybibnESSZqVvQZd-f5cBPSwr
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:TmDURLy4c9gsknKoFlfrNvFhtCE_YyqqCrWhNRKkRmU1V9KTAs7Ama3OmsiNKaFocIMstwVOcrPpeVhmG91om5V4xKSBPLb6x776Dwh-JCnn6tVAACRelm1QPQ6JY2y42tTwT4fyL0BWiK1xe_-eIU5zhTUPwUha0mqrXe0W5M6laHmzjVJHY-NQ6nOhuTTdVEOq-si0wfv-2ZF-8uyZzahnfQVep_BmMEOivJIwfQ23mdhAN-A5L5EuCPj-bNqZN-Ct4zlY0rzbsY-iyRF20FsWWgcnmyGR_bstS7l-HT_WpOCxFBmENm2r2YK-OMxHLfXY1ulDs-YqRwZhcWNAWRGWTsysQOMrLQIsgaOSSl_HPRbJ6ISnSHdA66ax9wYrcN-CTqeI0pPfyU6NDpD1Pk-VG8KyjKVO5sdvEHq1vDy4afwJFo8
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:jG5WkO3SSxc2tThSY2DlM6RcGNFGKyYaOwo05axFyXLg2SPf
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:2u62yQWNH-fa3yNQD60PerxSxQSqaEx1z_qiviO_XowQ909CtPQ5V5NZO3L3h-v8HQblnxUUolbUS3PORZrxXjS7alPnu_0xx2Cx2A1XZoXrKXhCPu7o6Vhquuzf7R-GTzR2g_mBIGV1V-jTGbCfUGi4cOiH4H6NhbbM1M-IoNM8PYvoiFw3uh221NJ_0Dvkj3Vntz5QCx1sKE4o-M542mWWbaYqEBQY_aUxj7XoC3EsWVDJtI7o-bnu79lzRfuOlfQiSlwsTP-dMMehgViTpBIvODqvwiIgECo3_B5qo0EB0teabg0mtoKdSnKwLFOGjSCHkN4w8PPjOrKjXeMZpJZYmJXSG0hzJ4FRZGNfKTYx1KUGUC7T8pD1Ax10Y6z_cJDPXeGFNlrkANDjbfRlJU5AYpY6VuHrxPHmNR35GKCBpuZJjGVvk4n-3ET_
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:X0BxC_XpTzDUGEJThqTvI-6Z8onyUc4rSOxDJQ
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:4IZb7DrK7lcr67ZRm5eivquEdj5UCE6Fbj7ZWz4-wtYKNXxuv9PGNGyDgfWbaTstHT-BoF4K0_cai7xXor8degsqRbZvp2n-BS0xRuk7vtNUCk2ks_c8hxZg5ucnmmr2x5kTYx1EhUbIToE_txBy6CGXySEpnLxLwZNCDsMr_hCRSkxrbKUe-32q3ep4I8Cv5cPMqjPYOxas4WdPlrdvv-FpGYsS7zAqHO3wVcXaqYnmI97hK-Ax-g
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:zT51MWX2u8-g_XcNKRiL-loV85oe7QjA84Jy
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:b9s7xxWEVXXe9P4l26LHV9vbv3_G2w0LR2IXb_tPL3I4hMODaMC2XAqMTKm9gu-6YJmJeMLvL9FqrQ9o75dOoei7dJAfy3fc4o0zwCSrrZowj9bmM2UiN7BsJEXKnVFmTdaIIqe6lcN3EDMf2Vl8zCgrKX3WmL0rbzugsmQ_4WNKaW-MrljSMpTO3SQZYkoPRO-4qvd-TT45N0-br1aq1_IswoYB395E0TOghA
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:jmwdrVtfkN6VrlkTYNRB0uELkT6V_ZkYDWcL1fQaD64
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:sZ0Lgn1iNJXW7ZSK5QRYNxRWI7FnchH68ObQoF7n7ArUbQYWQExCasEk8QBDqW7yeb77MFBgUakOPAXuOH100j1y6SCDKcOTe0V6XfE
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:zValB66qHOyHzub-0iQCK9kalU_LPjEiw5vg
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:utE5yTckrZPCjZ11O5x2EgDx9B6LiztSHOpxYvCU_plOdc-bcH5TqXVQvnMKCDDQXKrAVkK_zakTYHh8MVmN8EbvPTr0pLwz8duZQe8DPWjUB4xKbNWSLEqWd0PytDn3bU8rFivAgJpyzpAdQos4EEu6OciAZ9-jXAglpZU43ANog2vdBqufqg
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:KTPqzJpABe3xu2aToXEqAIjGaNvyeUo
+L1:7b017c31:btP7AyYDbVlmOxzQJ42Dng
+L1:7b017c31:E3v0xFWgKE5mg2nBZlDvJHGY7QA0vaTlqThl9uWnwjJHVIHO5KHml6WUX6lD4usn8W3aXMbTBkh0HzpjfwNGwJibkqvWeqF4-HjzuOmlwHOUFNTN-7HPfAwBL8wO-VFWPIhNYki6btvk-Y4NTRxTCYATgc9DdHl7RR5qSaVf9254lJtzX4-0kcRJlXbQM2OX1LsARGjI0DObWHuZGDg
