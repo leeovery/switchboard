@@ -201,9 +201,11 @@ func (rs refusals) without(by string) refusals {
 // holds back the requests those windows count, or every request when they're
 // none, whatever the account's windows read: a rejection they don't show, or
 // that a reading from before it outweighs, holds as well as one they do.
+// guessed is set where the upstream didn't say until when.
 type limit struct {
 	windows []string
 	until   time.Time
+	guessed bool
 	set     moment
 	id      int
 }
@@ -213,6 +215,18 @@ type limit struct {
 // counts the request, or in none named.
 func (l limit) holds(now time.Time, applies func(key string) bool) bool {
 	return l.inForce(now) && (len(l.windows) == 0 || slices.ContainsFunc(l.windows, applies))
+}
+
+// last is the key of the last of the windows the limit was reached in that
+// count a request, as applies judges: they're in quota.Sort's order, so it's
+// the longest. It's "" where none does, or none was named.
+func (l limit) last(applies func(key string) bool) string {
+	for _, key := range slices.Backward(l.windows) {
+		if applies(key) {
+			return key
+		}
+	}
+	return ""
 }
 
 // inForce reports whether the limit is in force at now: it hasn't lifted.
@@ -831,7 +845,8 @@ func (s *state) takeBack(by string) []RefusalLifted {
 // account is as it was.
 func (s *state) limit(id string, windows []string, until time.Time, sent moment) (LimitReached, bool) {
 	now := s.now().UTC()
-	if !until.After(now) {
+	guessed := !until.After(now)
+	if guessed {
 		until = now.Add(limitedFor)
 	}
 	set := s.mark()
@@ -847,7 +862,7 @@ func (s *state) limit(id string, windows []string, until time.Time, sent moment)
 		s.limits++
 		identity = s.limits
 	}
-	u.limited = limit{windows: kept, until: until.UTC(), set: set, id: identity}
+	u.limited = limit{windows: kept, until: until.UTC(), guessed: guessed, set: set, id: identity}
 	u.noteReached(u.limited)
 	return LimitReached{Account: id, Windows: slices.Clone(kept), Until: u.limited.until, Limit: identity, Again: again}, true
 }
@@ -881,7 +896,7 @@ func (u *usage) noteReached(l limit) {
 			r.windows = append(r.windows, key)
 		}
 	}
-	r.until, r.set = l.until, l.set
+	r.until, r.guessed, r.set = l.until, l.guessed, l.set
 }
 
 // lift lifts the limit the account reached last, as it's seen to have lifted
@@ -1189,11 +1204,11 @@ func (s *state) viewing(pool, model string, now time.Time) view {
 			}
 			v.readRefused[a.ID] = readRefusal{cause: status.RefusedRead(u.refusedRead), since: u.refusedSince}
 		}
-		if u.limited.holds(now, applies) {
+		if u.limited.inForce(now) {
 			if v.limited == nil {
-				v.limited = make(map[string]int)
+				v.limited = make(map[string]limit)
 			}
-			v.limited[a.ID] = u.limited.id
+			v.limited[a.ID] = u.limited
 		}
 	}
 	return v

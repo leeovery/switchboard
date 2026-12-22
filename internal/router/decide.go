@@ -3,6 +3,7 @@ package router
 import (
 	"time"
 
+	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -130,7 +131,7 @@ type decision struct {
 // take the request, says what held the request back there, as forcedOff
 // does.
 func decide(s situation) decision {
-	s.accounts = s.accounts.spend(s.req.Pin).spend(s.pin.Accounts...)
+	s.accounts = s.spending()
 	d := s.choose()
 	if s.compacted(d) {
 		d = s.atCompaction(d)
@@ -139,6 +140,19 @@ func decide(s situation) decision {
 		d.reason = status.PassingOver(d.reason, d.passedOver)
 	}
 	return d
+}
+
+// spending is the view of the accounts with the reserves of those the
+// session's own pin and the pool's name spent.
+func (s situation) spending() view {
+	return s.accounts.spend(s.req.Pin).spend(s.pin.Accounts...)
+}
+
+// soonest is the limit of the account that can take the request soonest, as
+// the view's soonest has it, of the accounts as decide chooses among them: a
+// pin gives way at a limit, so every one in the pool counts, pinned or not.
+func (s situation) soonest() *quota.Limit {
+	return s.spending().soonest()
 }
 
 // atCompaction judges moving the session from where d keeps it, at the first
@@ -378,8 +392,11 @@ func (s situation) noRoom() decision {
 		d.account = id
 		return d
 	}
-	if back, held := s.accounts.letGo(); held {
-		d.reserved, d.back = true, back
+	if s.accounts.reserving() {
+		d.reserved = true
+		if l := s.accounts.soonest(); l != nil {
+			d.back = l.Until
+		}
 		return d
 	}
 	switch {

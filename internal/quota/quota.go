@@ -225,6 +225,20 @@ type Outcome struct {
 	LimitedUntil time.Time
 }
 
+// Limit is what keeps an account from taking a request, as the account's own
+// answer refusing the request at its limit would say it.
+type Limit struct {
+	// Until is when the account can take the request, the last of what keeps
+	// it from doing so having lifted.
+	Until time.Time
+	// Window is the key of the window that lifts last, "" where that isn't
+	// known.
+	Window string
+	// Windows are the account's windows that count the request, as last read,
+	// those that keep it from the request rejected.
+	Windows []Window
+}
+
 // Tokens are the tokens an answer counted, as its closing usage gives them:
 // the input it read afresh, the output it wrote, and the input it read from
 // the prompt cache, and wrote to it.

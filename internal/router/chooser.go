@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"time"
+
+	"github.com/leeovery/switchboard/internal/quota"
 )
 
 // Chooser picks the account a routed request goes out on.
@@ -147,6 +149,10 @@ type Choice struct {
 	// the first of them has room again, zero when that isn't known.
 	Reserved bool
 	Back     time.Time
+	// Soonest is the limit of the account of the request's pool that can take
+	// the request soonest, when NoRoom is set, whether the request was tried
+	// there or not: nil where that isn't known of any.
+	Soonest *quota.Limit
 	// Closed is set when the request goes out on no account, as none in its
 	// pool will take it, and its client's account, which it would fall back
 	// to last, isn't in the pool: switchboard answers it as at a limit,

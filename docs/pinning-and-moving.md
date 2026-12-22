@@ -41,7 +41,8 @@ switchboard skill runs the same `pin` commands for it.
   both are out.
 - When every pinned account is out, the router picks among all the accounts in the pool as if
   nothing were pinned.
-- A pinned session that hits a limit moves to another account, rather than fail.
+- A pinned session that hits a limit moves to another account, rather than fail. If every account
+  is out, Claude Code shows the soonest reset in the pool, not the pinned account's.
 - A pin of one session beats its pool's pin. Add `--force` to clear those single-session pins as
   well.
 - A pin stands until you change it, and through router restarts.

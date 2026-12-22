@@ -76,6 +76,10 @@ type Provider interface {
 	// over its account's limit, until until, or until a time unknown when
 	// that's zero, as the client reads a limit off them.
 	MarkLimited(h http.Header, until time.Time)
+	// RestateLimit rewrites h, the headers of an answer refusing a request at
+	// its account's limit, to give l instead, another account's, as of now:
+	// each part the client reads of a limit agrees with the others.
+	RestateLimit(h http.Header, l quota.Limit, now time.Time)
 	// ErrorMessage returns the message of the error a response's body holds,
 	// with token and anything else shaped like one hidden, or "" when it
 	// holds none.

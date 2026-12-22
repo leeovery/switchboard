@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -31,6 +32,9 @@ type view struct {
 	// a limit they reached holds the request back, or the request has been
 	// tried on them.
 	barred []string
+	// met are the accounts, of those barred, whose limit the request has met,
+	// by id.
+	met []string
 	// refused are the accounts, of those barred, that refused the request
 	// lately, or whose last read was refused, by id: they'd only refuse it
 	// again. readRefused holds, by id, why the API refused the last read of
@@ -38,18 +42,25 @@ type view struct {
 	// read comes back clean, and since when.
 	refused     []string
 	readRefused map[string]readRefusal
-	// limited holds, by id, the identity of the limit that holds the request
-	// back on each account, of those barred, where a limit does.
-	limited map[string]int
+	// limited holds, by id, the limit in force on each account under one,
+	// whether or not it counts the request, as limit says.
+	limited map[string]limit
 	// spending are the accounts, by id, whose reserve the request may spend,
 	// as a pin names them: a pin is the user's, and runs its account to its
 	// limit, where the reserve holds back the router's own choices.
 	spending []string
 }
 
-// without returns the view with the accounts given barred as well.
-func (v view) without(ids []string) view {
-	v.barred = slices.Concat(v.barred, ids)
+// without returns the view with the accounts the request has been tried on
+// barred as well.
+func (v view) without(tried []Attempt) view {
+	v.barred, v.met = slices.Clone(v.barred), slices.Clone(v.met)
+	for _, a := range tried {
+		v.barred = append(v.barred, a.Account)
+		if a.Why == whyLimit {
+			v.met = append(v.met, a.Account)
+		}
+	}
 	return v
 }
 
@@ -148,6 +159,13 @@ func (v view) reserved(id string) bool {
 		score.Available(c.Windows, 0, v.applies, v.now) && !score.Available(c.Windows, c.Reserve, v.applies, v.now)
 }
 
+// limit returns the limit that holds the request back on the account with
+// the given id, reporting false where none does.
+func (v view) limit(id string) (limit, bool) {
+	l := v.limited[id]
+	return l, l.holds(v.now, v.applies)
+}
+
 // holding returns what holds the request back on the account with the given
 // id, and the identity of the limit, where that's what does: a limit it
 // reached, else its refusing the request lately, else its reserve alone. It
@@ -155,9 +173,9 @@ func (v view) reserved(id string) bool {
 // windows leave it no room. A hold of its read refused is unable's to put
 // first, as it says why.
 func (v view) holding(id string) (Hold, int) {
-	switch limit, limited := v.limited[id]; {
+	switch limit, limited := v.limit(id); {
 	case limited:
-		return HeldByLimit, limit
+		return HeldByLimit, limit.id
 	case slices.Contains(v.refused, id):
 		return HeldByRefusal, 0
 	case v.reserved(id):
@@ -172,9 +190,9 @@ func (v view) holding(id string) (Hold, int) {
 // limited; its refusing the request, where the view has it refusing; and
 // nothing otherwise, as of a request left for a new token.
 func (v view) tried(id, why string) (Hold, int) {
-	switch limit, limited := v.limited[id]; {
+	switch limit, limited := v.limit(id); {
 	case why == status.WhyLimit && limited:
-		return HeldByLimit, limit
+		return HeldByLimit, limit.id
 	case why == status.WhyRefused && slices.Contains(v.refused, id):
 		return HeldByRefusal, 0
 	}
@@ -195,22 +213,84 @@ func (v view) heldByRead(id string) readRefusal {
 	return v.readRefused[id]
 }
 
-// letGo reports whether any account is held back from the request by its
-// reserve alone, and returns when the first of them is let go, as far as
-// that's known, or zero when it isn't known of any.
-func (v view) letGo() (time.Time, bool) {
-	var soonest time.Time
-	held := false
-	for _, c := range v.open() {
-		if !v.reserved(c.ID) {
-			continue
-		}
-		held = true
-		if at, ok := score.LetGo(c.Windows, c.Reserve, v.applies, v.now); ok && (soonest.IsZero() || at.Before(soonest)) {
-			soonest = at
+// reserving reports whether any account is held back from the request by its
+// reserve alone.
+func (v view) reserving() bool {
+	return slices.ContainsFunc(v.ids(), v.reserved)
+}
+
+// soonest returns the limit of the account that can take the request soonest,
+// as limitOf has each: the first configured of those that can at once. It's
+// nil where that isn't known of any.
+func (v view) soonest() *quota.Limit {
+	var soonest *quota.Limit
+	for _, c := range v.candidates {
+		if l, ok := v.limitOf(v.found(c)); ok && (soonest == nil || l.Until.Before(soonest.Until)) {
+			soonest = &l
 		}
 	}
-	return soonest, held
+	return soonest
+}
+
+// limitOf returns what keeps the request from c, as the request finds it,
+// whether it has been tried there or not. It reports false where it isn't
+// known when c can take it.
+func (v view) limitOf(c score.Candidate) (quota.Limit, bool) {
+	until, last, known := v.lifts(c)
+	l := quota.Limit{Until: until, Window: last}
+	for _, w := range c.Windows {
+		switch {
+		case !v.applies(w.Key) || w.ResetBy(v.now):
+			continue
+		case w.Key == last:
+			w.ResetsAt, w.Status = until, quota.StatusRejected
+		case v.keeps(c, w):
+			w.Status = quota.StatusRejected
+		}
+		l.Windows = append(l.Windows, w)
+	}
+	return l, known
+}
+
+// lifts returns when the last lifts of what keeps the request from c, a limit
+// it reached and the windows that leave it no room, and the key of the window
+// that does, "" where none is named. It reports false where that isn't known.
+// It never is of a refusal: the router tries c again at a time it sets, but
+// only c's token or its plan put right ends it.
+func (v view) lifts(c score.Candidate) (until time.Time, last string, known bool) {
+	switch {
+	case slices.Contains(v.refused, c.ID):
+		return time.Time{}, "", false
+	case v.lifted(c):
+		// The API gives a reset in whole seconds: the next is the soonest that
+		// isn't past.
+		return v.now.Truncate(time.Second).Add(time.Second), "", true
+	}
+	if reached, limited := v.limit(c.ID); limited {
+		until, last, known = reached.until, reached.last(v.applies), !reached.guessed
+	}
+	for _, w := range c.Windows {
+		switch {
+		case !v.keeps(c, w):
+		case w.ResetsAt.IsZero():
+			return time.Time{}, "", false
+		case !w.ResetsAt.Before(until):
+			until, last, known = w.ResetsAt, w.Key, true
+		}
+	}
+	return until, last, known
+}
+
+// lifted reports whether c has room for the request after all, the limit the
+// request met there having lifted since, as one reset by hand does.
+func (v view) lifted(c score.Candidate) bool {
+	return slices.Contains(v.met, c.ID) && !v.limited[c.ID].inForce(v.now) &&
+		!slices.ContainsFunc(c.Windows, func(w quota.Window) bool { return v.keeps(c, w) })
+}
+
+// keeps reports whether w, a window of c's, leaves c no room for the request.
+func (v view) keeps(c score.Candidate, w quota.Window) bool {
+	return score.Keeps(w, c.Reserve, v.applies, v.now)
 }
 
 // pick returns the account a request chosen afresh goes to, of those known to

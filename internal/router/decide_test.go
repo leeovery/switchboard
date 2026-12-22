@@ -470,7 +470,7 @@ func TestDecide(t *testing.T) {
 			if tt.bound {
 				req.Model, req.Bound = sonnet, true
 			}
-			s := situation{req: req, now: start, pinnedAt: tt.pinnedAt, pin: tt.poolPin, accounts: known(tt.work, tt.side).without(req.tried())}
+			s := situation{req: req, now: start, pinnedAt: tt.pinnedAt, pin: tt.poolPin, accounts: known(tt.work, tt.side).without(req.Tried)}
 			if tt.current != nil {
 				s.current, s.assigned = *tt.current, true
 			}
@@ -992,7 +992,7 @@ func TestChoosingAfreshBetweenNearEqualsFavoursTheSessionResettingSoonest(t *tes
 			if tt.unsessioned {
 				req.Session = ""
 			}
-			s := situation{req: req, now: start, accounts: accounts.without(req.tried())}
+			s := situation{req: req, now: start, accounts: accounts.without(req.Tried)}
 			if tt.current != nil {
 				s.current, s.assigned = *tt.current, true
 			}

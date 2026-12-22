@@ -457,6 +457,7 @@ func (rp *replay) moveOn(ctx context.Context, why string) bool {
 	ex.req.Tried = append(ex.req.Tried, Attempt{Account: from, Why: why})
 	to, choice, ok := rp.p.next(ctx, ex.req)
 	if !ok {
+		ex.soonest = choice.Soonest
 		logger.Warn("no account left to try", "id", ex.id, "attempts", ex.attempts)
 		return false
 	}

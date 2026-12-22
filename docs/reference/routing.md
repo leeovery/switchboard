@@ -118,6 +118,14 @@ refusal. These are the finer points:
   leaves the sessions there on other models where they are.
 - **An account comes back early** if a request sent since shows the limit has lifted. That
   happens after you reset a limit by hand on claude.ai.
+- **When every account in the pool is out,** the refusal Claude Code gets is one from Anthropic. The
+  router changes its reset to the soonest time an account in the pool can take the request. The
+  limit it names, and the use of each window, become that account's too.
+- **The soonest time counts every account in the pool,** whether the request was tried there or
+  not. If an account is at several limits, it counts from the last of them to reset. If a reserve
+  holds an account back, it counts from when the reserve lets go.
+- **Some accounts don't count towards the soonest time:** one without a token, one that refused the
+  request, and one whose reset isn't known. If no time is sooner, the refusal goes on unchanged.
 - **A 403 never reaches Claude Code,** because Claude Code drops its login on one. The router
   sends the request on another account instead.
 - **A request that every account refused** says more about the request than about the accounts. No

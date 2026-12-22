@@ -21,6 +21,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/prose"
+	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/redact"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/tokens"
@@ -128,6 +129,9 @@ type exchange struct {
 	// limit the request reached, its answer held back, where every account
 	// after refused it. It's zero while it is.
 	answered pick
+	// soonest is the limit of the account that can take a routed request
+	// soonest, once no account is left to take it, as Choice's Soonest has it.
+	soonest *quota.Limit
 	// from is the account a routed request's session was on before the
 	// request moved it: "" while it hasn't, and once its moves are taken
 	// back.
@@ -525,12 +529,13 @@ func (p *proxy) whyClosed(pools *poolTable, pool string) string {
 
 // next asks the chooser which account a request goes out on after those it
 // has been tried on, as rechosen has it, and returns it with the choice,
-// which says why. It reports false when none other has room for it.
+// which says why. It reports false when none other has room for it, the
+// choice then saying when one can take it.
 func (p *proxy) next(ctx context.Context, req Request) (account, Choice, bool) {
 	choice := p.rechosen(ctx, req, p.chooser.Choose(ctx, req))
 	a, ok := p.accounts.byID(choice.Account)
 	if _, tried := req.attempt(a.ID); choice.NoRoom || !ok || !a.hasToken() || tried {
-		return account{}, Choice{}, false
+		return account{}, choice, false
 	}
 	return a, choice, true
 }
@@ -579,6 +584,7 @@ func (p *proxy) forward(w http.ResponseWriter, r *http.Request, ex *exchange) {
 			if ex.routed() {
 				p.answered(ex)
 				p.count(ex, resp)
+				p.tellSoonest(ex, resp)
 			}
 			return nil
 		},
@@ -637,6 +643,24 @@ func (p *proxy) answered(ex *exchange) {
 	if ex.succeeded() {
 		p.chooser.Answered(ex.req, ex.account.ID, ex.reason)
 	}
+}
+
+// tellSoonest has resp, the answer at an account's limit that the client of
+// the routed request ex has, as no account can take the request, say when the
+// first can, where that's before the reset the answer gives. The answer's own
+// header stays the upstream's word, which the counting reads alongside, so the
+// client's is a copy.
+func (p *proxy) tellSoonest(ex *exchange, resp *http.Response) {
+	if ex.soonest == nil {
+		return
+	}
+	own := p.provider.Classify(resp.StatusCode, resp.Header).LimitedUntil
+	if !ex.soonest.Until.Before(own) {
+		return
+	}
+	logger.Info("telling of a sooner reset in the pool", "id", ex.id, "account", ex.answering().account, "reset", own, "soonest", ex.soonest.Until)
+	resp.Header = resp.Header.Clone()
+	p.provider.RestateLimit(resp.Header, *ex.soonest, p.now())
 }
 
 // refusedError is the upstream refusing a routed request on the account it
