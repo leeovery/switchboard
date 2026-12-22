@@ -212,8 +212,7 @@ func (p Past) Accounts(period Period) AccountsPage {
 	in := p.in
 	span := period.spanAt(dayfile.CivilOf(in.Now), in.WeekStarts)
 	first := span.first
-	before, days := splitAt(p.days, first.Format(time.DateOnly))
-	_, before = splitAt(before, first.AddDate(0, 0, -lookBack).Format(time.DateOnly))
+	before, days := lookingBack(p.days, first)
 	days, _ = splitAt(days, span.last.AddDate(0, 0, 1).Format(time.DateOnly))
 	totals := accountTotalsOf(before, days, in.Accounts, nil, p.versions())
 	known := plans{accounts: in.Accounts, table: in.Prices}
