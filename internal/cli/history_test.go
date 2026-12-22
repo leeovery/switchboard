@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,14 @@ type mondayPeaks struct {
 func mondaysDeps(t *testing.T, mondays []mondayPeaks) cli.Deps {
 	t.Helper()
 	deps, _ := ledgerDeps(t)
+	fileMondays(t, deps, mondays)
+	return deps
+}
+
+// fileMondays writes the summaries of the Mondays given to the request ledger
+// in deps' state directory.
+func fileMondays(t *testing.T, deps cli.Deps, mondays []mondayPeaks) {
+	t.Helper()
 	for _, p := range mondays {
 		at := time.Date(2026, p.month, p.day, 0, 30, 0, 0, time.Local)
 		date := at.Format(time.DateOnly)
@@ -50,13 +59,44 @@ func mondaysDeps(t *testing.T, mondays []mondayPeaks) cli.Deps {
 			return ledger.AccountDay{Account: id, SessionIDs: []string{}, Rise: map[string]float64{"7d": 0}, MinutesAtCap: new(0), MinutesAtLimit: new(0),
 				Resets: []ledger.Reset{{Window: "7d", At: at.UTC(), Before: before}}}
 		}
-		data, err := json.Marshal(ledger.Summary{Version: 2, Day: date, Accounts: []ledger.AccountDay{reset("side", p.side), reset("work", p.work)}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		writeStateFile(t, ledger.Dir(stateDir(t, deps)), "day-"+date+".json", append(data, '\n'))
+		fileSummary(t, deps, date, reset("side", p.side), reset("work", p.work))
 	}
-	return deps
+}
+
+// fileSummary writes the summary of the day with the given date, of the
+// accounts given, to the request ledger in deps' state directory.
+func fileSummary(t *testing.T, deps cli.Deps, date string, accounts ...ledger.AccountDay) {
+	t.Helper()
+	data, err := json.Marshal(ledger.Summary{Version: 2, Day: date, Accounts: accounts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeStateFile(t, ledger.Dir(stateDir(t, deps)), "day-"+date+".json", append(data, '\n'))
+}
+
+// fileWork writes a request of the account with the given id, in the pool
+// given, to the request ledger in deps' state directory, on each day with the
+// dates given.
+func fileWork(t *testing.T, deps cli.Deps, id, pool string, dates ...string) {
+	t.Helper()
+	for _, date := range dates {
+		fileSummary(t, deps, date, ledger.AccountDay{Account: id, Pool: pool, SessionIDs: []string{},
+			Models: []ledger.ModelDay{{Model: "claude-opus-5-5", Upstream: 1}}})
+	}
+}
+
+// copedThenShort are the Mondays from 10 August on, work and side each at 45%
+// in the weeks to 13 September, and at their limits in the three since.
+var copedThenShort = []mondayPeaks{
+	{day: 10, month: time.August, work: 0.45, side: 0.45},
+	{day: 17, month: time.August, work: 0.45, side: 0.45},
+	{day: 24, month: time.August, work: 0.45, side: 0.45},
+	{day: 31, month: time.August, work: 0.45, side: 0.45},
+	{day: 7, month: time.September, work: 0.45, side: 0.45},
+	{day: 14, month: time.September, work: 0.45, side: 0.45},
+	{day: 21, month: time.September, work: 1, side: 1},
+	{day: 28, month: time.September, work: 1, side: 1},
+	{day: 5, month: time.October, work: 1, side: 1},
 }
 
 func TestHistoryPrintsEachWeeksPeaksAndWeeksVerdicts(t *testing.T) {
@@ -81,7 +121,7 @@ Weeks: two is one more than you need
   side: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
   all accounts: room to spare together  ·  55% left at a reset, on average
   work is the one to drop
-  an estimate, from replaying these weeks with one account fewer or more
+  an estimate, from replaying 3 whole weeks since 14 Sep with one account fewer or more
 ` + historyPricedAt
 	got := run(t, deps, "history", "--pretty", "--since", "2026-09-14")
 	if !strings.HasSuffix(got.stdout, want) || got.code != 0 {
@@ -111,6 +151,230 @@ func TestHistorySaysTooFewWhereOneMoreWouldStillLeaveWeeksShort(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil || got.code != 0 || doc.Capacity.Verdict != "too few" {
 		t.Errorf("switchboard history --json gives the verdict %q (%v, %d), want too few", doc.Capacity.Verdict, err, got.code)
+	}
+}
+
+// lightThenShort are the Mondays from 10 August on, work and side each light
+// in the weeks to 6 September, and at their limits in each since.
+var lightThenShort = []mondayPeaks{
+	{day: 10, month: time.August, work: 0.1, side: 0.1},
+	{day: 17, month: time.August, work: 0.1, side: 0.1},
+	{day: 24, month: time.August, work: 0.1, side: 0.1},
+	{day: 31, month: time.August, work: 0.1, side: 0.1},
+	{day: 7, month: time.September, work: 0.1, side: 0.1},
+	{day: 14, month: time.September, work: 1, side: 1},
+	{day: 21, month: time.September, work: 1, side: 1},
+	{day: 28, month: time.September, work: 1, side: 1},
+	{day: 5, month: time.October, work: 1, side: 1},
+	{day: 12, month: time.October, work: 1, side: 1},
+}
+
+// recordRemoved has the accounts record keep team, removed on 1 October, and
+// home, which only another Mac configures.
+func recordRemoved(t *testing.T, deps cli.Deps) {
+	t.Helper()
+	state := stateDir(t, deps)
+	writeStateFile(t, state, "accounts.json", []byte(`{"version":1,"accounts":[`+
+		`{"id":"h7c2","label":"team","added":"2026-08-01T09:00:00Z","removed":"2026-10-01T16:00:00Z"},`+
+		`{"id":"p4m2","label":"home","added":"2026-08-01T09:00:00Z"}]}`+"\n"))
+	markMoved(t, state)
+}
+
+// The verdicts start again after the last week an account removed since
+// worked in, with --since or without: never on the weeks before it came,
+// which say nothing of how those left cope now. An account only another Mac
+// configures leaves them as they are.
+func TestHistorysVerdictStartsAgainOnceAnAccountIsRemoved(t *testing.T) {
+	worked := []string{"2026-09-09", "2026-09-16", "2026-09-23", "2026-09-30"}
+	const none = "\nWeeks: not enough weeks yet\n"
+	since := []string{"--since", "2026-08-10"}
+	oneWeek := []string{
+		"\nWeeks: two is one too few\n  as now: short on 1 of 1 week  ·  with one fewer: short on 1  ·  with one more: short on none\n",
+		"  work: hits its limit most weeks  ·  limit hit 1 of 1 week  ·  0% left at a reset, on average  ·  without it, the rest: short on 1\n",
+		"  an estimate, from replaying 1 whole week since 5 Oct with one account fewer or more\n",
+	}
+	tests := []struct {
+		name   string
+		id     string
+		worked []string
+		now    time.Time
+		args   []string
+		want   []string
+		judged []string
+	}{
+		{name: "the week after it went", id: "h7c2", worked: worked, now: october(7, 13, 12, 0), want: []string{none}, judged: []string{}},
+		{name: "the week after it went, --since", id: "h7c2", worked: worked, now: october(7, 13, 12, 0), args: since, want: []string{none}, judged: []string{}},
+		{name: "once a whole week has passed", id: "h7c2", worked: worked, now: october(14, 13, 12, 0), want: oneWeek, judged: []string{"2026-10-05"}},
+		{name: "once a whole week has passed, --since", id: "h7c2", worked: worked, now: october(14, 13, 12, 0), args: since, want: oneWeek, judged: []string{"2026-10-05"}},
+		{
+			name: "at work in the middle alone", id: "h7c2", worked: []string{"2026-09-09"}, now: october(7, 13, 12, 0),
+			want:   []string{"short on 3 of 3 weeks  ·", "limit hit 3 of 3 weeks  ·", "replaying 3 whole weeks since 14 Sep with"},
+			judged: []string{"2026-09-14", "2026-09-21", "2026-09-28"},
+		},
+		{
+			name: "at work in the middle alone, --since", id: "h7c2", worked: []string{"2026-09-09"}, now: october(7, 13, 12, 0), args: since,
+			want:   []string{"short on 3 of 3 weeks  ·", "limit hit 3 of 3 weeks  ·", "replaying 3 whole weeks since 14 Sep with"},
+			judged: []string{"2026-09-14", "2026-09-21", "2026-09-28"},
+		},
+		{
+			name: "one only another Mac configures", id: "p4m2", worked: worked, now: october(7, 13, 12, 0),
+			want:   []string{"short on 4 of 7 weeks  ·", "limit hit 4 of 7 weeks  ·", "replaying 7 whole weeks since 17 Aug with"},
+			judged: []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			deps, _ := ledgerDeps(t)
+			deps.Now = func() time.Time { return tt.now }
+			fileMondays(t, deps, slices.DeleteFunc(slices.Clone(lightThenShort), func(p mondayPeaks) bool {
+				return time.Date(2026, p.month, p.day, 0, 30, 0, 0, time.Local).After(tt.now)
+			}))
+			fileWork(t, deps, tt.id, "", tt.worked...)
+			recordRemoved(t, deps)
+
+			text := run(t, deps, append([]string{"history", "--pretty"}, tt.args...)...)
+			for _, want := range tt.want {
+				if !strings.Contains(text.stdout, want) {
+					t.Errorf("switchboard history printed\n%s(%d, %s)\nwant it to say\n%s", text.stdout, text.code, text.stderr, want)
+				}
+			}
+			c := capacityIn(t, run(t, deps, append([]string{"history", "--json"}, tt.args...)...))
+			if !slices.Equal(c.Judged, tt.judged) {
+				t.Errorf("switchboard history --json gives the weeks judged %q, want %q", c.Judged, tt.judged)
+			}
+			for _, v := range c.Accounts {
+				if v.Weeks != c.Weeks {
+					t.Errorf("switchboard history --json gives %q's verdict over %d weeks, want the capacity's %d", v.Account, v.Weeks, c.Weeks)
+				}
+			}
+		})
+	}
+}
+
+// A pool's history judges the pool's weeks: side, in Default now, worked in
+// Acme until 9 September, so Acme's verdict starts after that week, work alone
+// there since; and Default's is over seven, work never having worked there.
+func TestHistoryOfAPoolJudgesTheWeeksItsAccountsNowDidAlone(t *testing.T) {
+	deps := pooledDeps(t, false)
+	fileMondays(t, deps, copedThenShort)
+	fileWork(t, deps, "side", "q7mt", "2026-08-12", "2026-08-19", "2026-08-26", "2026-09-02", "2026-09-09")
+	fileWork(t, deps, "work", "q7mt", "2026-08-13", "2026-08-20", "2026-08-27", "2026-09-03", "2026-09-10", "2026-09-17")
+	tests := []struct {
+		pool, wantFirst string
+		wantWeeks       int
+	}{
+		{pool: "q7mt", wantFirst: "2026-09-14", wantWeeks: 3},
+		{pool: "b2n8", wantFirst: "2026-08-17", wantWeeks: 7},
+	}
+	for _, tt := range tests {
+		t.Run(tt.pool, func(t *testing.T) {
+			c := capacityIn(t, run(t, deps, "history", "--json", "--pool", tt.pool))
+			if c.Weeks != tt.wantWeeks || len(c.Judged) != tt.wantWeeks || c.Judged[0] != tt.wantFirst {
+				t.Errorf("switchboard history --pool %s judges %d weeks, %q, want %d from %s", tt.pool, c.Weeks, c.Judged, tt.wantWeeks, tt.wantFirst)
+			}
+		})
+	}
+}
+
+// capacityIn is the capacity history's JSON gives.
+func capacityIn(t *testing.T, got result) views.Capacity {
+	t.Helper()
+	var doc struct {
+		Capacity views.Capacity `json:"capacity"`
+	}
+	if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil || got.code != 0 {
+		t.Fatalf("switchboard history --json = %+v (%v), want the capacity", got, err)
+	}
+	return doc.Capacity
+}
+
+// Given no --since, the verdicts are over the last seven whole weeks, though
+// the 30 days hold three; everything else history prints is as it is of the
+// same days asked for with --since, whose verdicts are over the weeks they
+// hold.
+func TestHistoryJudgesSevenWholeWeeksUnlessDaysAreAskedFor(t *testing.T) {
+	// Work hit its limit in each week from the 10th of August to the 20th of
+	// September. With one more account, its peaks would fall by a third.
+	deps := mondaysDeps(t, []mondayPeaks{
+		{day: 10, month: time.August, work: 0.7, side: 0.4},
+		{day: 17, month: time.August, work: 1, side: 0.2},
+		{day: 24, month: time.August, work: 1, side: 0.2},
+		{day: 31, month: time.August, work: 1, side: 0.2},
+		{day: 7, month: time.September, work: 1, side: 0.2},
+		{day: 14, month: time.September, work: 1, side: 0.2},
+		{day: 21, month: time.September, work: 1, side: 0.2},
+		{day: 28, month: time.September, work: 0.6, side: 0.3},
+		{day: 5, month: time.October, work: 0.5, side: 0.1},
+	})
+	const verdicts = "\nWeeks: "
+	tests := []struct {
+		name        string
+		args        []string
+		want        string
+		wantWeeks   int
+		wantJudged  string
+		wantVerdict string
+	}{
+		{
+			name: "no --since: the last seven",
+			want: `two is one too few
+  as now: short on 5 of 7 weeks  ·  with one fewer: short on 5  ·  with one more: short on none
+  work: hits its limit most weeks  ·  limit hit 5 of 7 weeks  ·  13% left at a reset, on average  ·  without it, the rest: short on 5
+  side: barely used  ·  limit hit 0 of 7 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 6
+  all accounts: room to spare together  ·  46% left at a reset, on average
+  an estimate, from replaying 7 whole weeks since 17 Aug with one account fewer or more
+`,
+			wantWeeks: 7, wantJudged: "2026-08-17", wantVerdict: "one too few",
+		},
+		{
+			name: "the same days given", args: []string{"--since", "2026-09-08"},
+			want: `two is one more than you need
+  as now: short on 1 of 3 weeks  ·  with one fewer: short on 1  ·  with one more: short on none
+  work: ends most weeks with room  ·  limit hit 1 of 3 weeks  ·  30% left at a reset, on average  ·  without it, the rest: short on 1
+  side: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
+  all accounts: room to spare together  ·  55% left at a reset, on average
+  work is the one to drop
+  an estimate, from replaying 3 whole weeks since 14 Sep with one account fewer or more
+`,
+			wantWeeks: 3, wantJudged: "2026-09-14", wantVerdict: "one more than you need",
+		},
+	}
+	var above []string
+	var others []map[string]json.RawMessage
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text := run(t, deps, append([]string{"history", "--pretty"}, tt.args...)...)
+			blocks, judged, _ := strings.Cut(text.stdout, verdicts)
+			if judged != tt.want+historyPricedAt || text.code != 0 {
+				t.Errorf("switchboard history printed\n%s(%d, %s)\nwant its verdicts\n%s", text.stdout, text.code, text.stderr, tt.want)
+			}
+			above = append(above, blocks)
+
+			got := run(t, deps, append([]string{"history", "--json"}, tt.args...)...)
+			var doc map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil || got.code != 0 {
+				t.Fatalf("switchboard history --json = %+v (%v), want the blocks", got, err)
+			}
+			var c views.Capacity
+			if err := json.Unmarshal(doc["capacity"], &c); err != nil {
+				t.Fatal(err)
+			}
+			if c.Weeks != tt.wantWeeks || len(c.Judged) != tt.wantWeeks || c.Judged[0] != tt.wantJudged || c.Verdict != tt.wantVerdict || c.Accounts[0].Weeks != tt.wantWeeks {
+				t.Errorf("the JSON's capacity = %+v, want %d weeks judged from %s, %s", c, tt.wantWeeks, tt.wantJudged, tt.wantVerdict)
+			}
+			delete(doc, "capacity")
+			others = append(others, doc)
+		})
+	}
+	if len(above) != 2 || above[0] != above[1] {
+		t.Errorf("above the verdicts, history prints\n%s\nwant the same with --since and without", strings.Join(above, "\nand\n"))
+	}
+	if len(others) != 2 || !reflect.DeepEqual(others[0], others[1]) {
+		t.Errorf("history --json's other blocks are\n%s\nwant the same with --since and without", others)
+	}
+	windows, given := run(t, deps, "history", "--windows"), run(t, deps, "history", "--windows", "--since", "2026-09-08")
+	if windows != given || windows.code != 0 {
+		t.Errorf("history --windows = %+v, want what it prints of the same days given, %+v", windows, given)
 	}
 }
 
@@ -156,7 +420,7 @@ func TestHistoryJSONGivesEachWeeksPeaksAndTheCapacity(t *testing.T) {
 			`{"week":"2026-09-21","accounts":[{"account":"work","label":"work","peaks":{"7d":0.6}},{"account":"side","label":"side","peaks":{"7d":0.3}},{"all":true,"peaks":{"7d":0.45}}]},` +
 			`{"week":"2026-09-28","accounts":[{"account":"work","label":"work","peaks":{"7d":0.5}},{"account":"side","label":"side","peaks":{"7d":0.1}},{"all":true,"peaks":{"7d":0.3}}]},` +
 			`{"week":"2026-10-05","accounts":[{"account":"work","label":"work","peaks":{"7d":0.41},"open":["7d"],"limits":{"5h":1}},{"account":"side","label":"side","open":["7d"]},{"all":true,"peaks":{"7d":0.41},"open":["7d"]}]}]`)},
-		{block: "capacity", got: doc.Capacity, want: json.RawMessage(`{"weeks":3,"short":1,"with_one_fewer":1,"with_one_more":0,"drop":"work","drop_label":"work",` +
+		{block: "capacity", got: doc.Capacity, want: json.RawMessage(`{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_fewer":1,"with_one_more":0,"drop":"work","drop_label":"work",` +
 			`"verdict":"one more than you need","accounts":[` +
 			`{"account":"work","label":"work","verdict":"ends most weeks with room","weeks":3,"limits":1,"left_at_reset":0.3,"without_it":1},` +
 			`{"account":"side","label":"side","verdict":"barely used","weeks":3,"limits":0,"left_at_reset":0.8,"without_it":2},` +
@@ -463,10 +727,34 @@ func TestHistorysTextCountsOneAsOne(t *testing.T) {
 	if err := cli.WriteHistory(&out, history, status.Names{}, ledger.Pricing, october(7, 0, 0, 0), ledgerNow); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"$200/mo · 1 plan\n", "1 day ", "Weeks: one is about right", "short on none of 1 week  ·", "limit hit 1 of 1 week  ·"} {
+	for _, want := range []string{"$200/mo · 1 plan\n", "1 day ", "Weeks: one is about right", "short on none of 1 week  ·", "from replaying 1 whole week with", "limit hit 1 of 1 week  ·"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("history printed\n%s\nwant it to say %q", out.String(), want)
 		}
+	}
+}
+
+// The estimate's line names the first week judged with its year where that
+// isn't this one, as in January by default, or over a long --since.
+func TestHistorysEstimateNamesTheYearOfAWeekInAnother(t *testing.T) {
+	tests := []struct {
+		name  string
+		now   time.Time
+		first string
+		want  string
+	}{
+		{name: "this year", now: ledgerNow, first: "2026-08-17", want: "replaying 7 whole weeks since 17 Aug with"},
+		{name: "in January", now: time.Date(2027, time.January, 6, 13, 12, 0, 0, time.Local), first: "2026-11-16", want: "replaying 7 whole weeks since 16 Nov 2026 with"},
+		{name: "over a long --since", now: ledgerNow, first: "2025-10-06", want: "replaying 7 whole weeks since 6 Oct 2025 with"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			history := views.History{Days: aDayOfARequest, Capacity: views.Capacity{Weeks: 7, Judged: []string{tt.first}, Verdict: "about right"}}
+			var out bytes.Buffer
+			if err := cli.WriteHistory(&out, history, status.Names{}, ledger.Pricing, tt.now, tt.now); err != nil || !strings.Contains(out.String(), tt.want) {
+				t.Errorf("history printed\n%s(%v)\nwant it to say %q", out.String(), err, tt.want)
+			}
+		})
 	}
 }
 

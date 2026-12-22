@@ -714,6 +714,65 @@ func TestAccountsTokenTakesATokenGiven(t *testing.T) {
 	}
 }
 
+// A token given that the API doesn't answer for isn't saved, however it's
+// given: the account keeps the token it had, and when it was taken, or still
+// has none.
+func TestAccountsTokenRefusesAGivenTokenTheAPIDoesntAnswerFor(t *testing.T) {
+	const why = "the API didn't answer for the token (HTTP 529 · Overloaded), so nothing is saved: "
+	hidden := func(io.Reader) (func() ([]byte, error), bool) {
+		return func() ([]byte, error) { return []byte(madeUnanswered), nil }, true
+	}
+	ways := []struct {
+		name   string
+		args   []string
+		hidden func(io.Reader) (func() ([]byte, error), bool)
+		input  string
+		prompt string
+	}{
+		{name: "--paste at a terminal", args: []string{"--paste"}, hidden: hidden, prompt: "Paste side's token, from claude setup-token run while signed in to that subscription (it won't show): \n"},
+		{name: "--paste, stdin piped", args: []string{"--paste"}, hidden: cli.HiddenInput, input: madeUnanswered + "\n"},
+		{name: "stdin piped", hidden: cli.HiddenInput, input: madeUnanswered + "\n"},
+	}
+	for _, way := range ways {
+		given := func(t *testing.T, deps cli.Deps) result {
+			t.Helper()
+			deps.TerminalInput = func(io.Reader) bool { return way.prompt != "" }
+			deps.Hidden = way.hidden
+			return runWithInput(t, deps, way.input, append([]string{"accounts", "token", "side"}, way.args...)...)
+		}
+		t.Run("over a token, "+way.name, func(t *testing.T) {
+			deps := makingDeps(t, newOrganizationsAPI(t), &fakeTokenMaker{}, &opener{}, &opener{})
+			writeToken(t, deps, "side", madeSide)
+			taken := tokenPath(t, deps, "side") + ".taken"
+			record := "taken 2026-03-02T14:05:00Z\nsha256 " + strings.Repeat("0", 64) + "\n"
+			if err := os.WriteFile(taken, []byte(record), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			got := given(t, deps)
+
+			if want := (result{stderr: way.prompt + "Error: " + why + "side keeps the token it had, so give it again in a moment\n", code: 1}); got != want {
+				t.Errorf("switchboard accounts token side = %+v, want %+v", got, want)
+			}
+			checkTokenFile(t, deps, "side", madeSide+"\n")
+			if now := readFile(t, taken); now != record {
+				t.Errorf("side's date record reads\n%s\nwant it as it was\n%s", now, record)
+			}
+		})
+		t.Run("over none, "+way.name, func(t *testing.T) {
+			deps := makingDeps(t, newOrganizationsAPI(t), &fakeTokenMaker{}, &opener{}, &opener{})
+			removeToken(t, deps, "side")
+
+			got := given(t, deps)
+
+			if want := (result{stderr: way.prompt + "Error: " + why + "side still has no token, so give it again in a moment\n", code: 1}); got != want {
+				t.Errorf("switchboard accounts token side = %+v, want %+v", got, want)
+			}
+			checkNoTokenFile(t, deps, "side")
+		})
+	}
+}
+
 // sameAsPersonal is what accounts add and token fail with, given a token of
 // personal's subscription.
 const sameAsPersonal = "Error: personal has that subscription already, so nothing is saved: " +

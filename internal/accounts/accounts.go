@@ -162,14 +162,6 @@ type Registry struct {
 	Random io.Reader
 }
 
-// Taken is how an account came by its token.
-type Taken struct {
-	// Unchecked is why the API didn't answer whether it takes the token the
-	// user gave, which is saved all the same, as Checked.Why says: nil when
-	// it did.
-	Unchecked error
-}
-
 // Checked is what the API answered of a token it didn't refuse.
 type Checked struct {
 	// Unchecked is set when the API didn't answer whether it takes the token.
@@ -182,13 +174,28 @@ type Checked struct {
 	Organization string
 }
 
-// taken is how an account came by the token the user gave, which the API
-// answered for as checked says.
-func taken(checked Checked) Taken {
-	if !checked.Unchecked {
-		return Taken{}
+// UnansweredError is what taking a token the user gave, or adding an account
+// with any, fails with where the API didn't answer for it, as Why says,
+// wrapped with what that leaves.
+type UnansweredError struct {
+	Why string
+}
+
+// Error says the API didn't answer for the token, why, and that nothing is
+// saved.
+func (e *UnansweredError) Error() string {
+	return "the API didn't answer for the token (" + e.Why + "), so nothing is saved"
+}
+
+// Answered fails with an UnansweredError where the API didn't answer for the
+// token: one the user gave, pasted or piped in, is saved only once it has, as
+// the start of a token has the shape of a whole one, so a paste cut short
+// would take a working token's place. One switchboard made is whole.
+func (c Checked) Answered() error {
+	if c.Unchecked {
+		return &UnansweredError{Why: c.Why}
 	}
-	return Taken{Unchecked: errors.New(checked.Why)}
+	return nil
 }
 
 // Check asks the API at the config's upstream whether it takes the token, as
@@ -209,11 +216,11 @@ func (r Registry) Check(ctx context.Context, token tokens.Token) (Checked, error
 
 // SetToken replaces the token of the account with the given id, which cfg
 // configures, with the one the user gives, unless the API refuses it, or
-// it's another account's subscription's, or another subscription's than the
-// account's, as replace has it.
-func (r Registry) SetToken(ctx context.Context, cfg *config.Config, id string) (Taken, error) {
+// doesn't answer for it, or it's another account's subscription's, or another
+// subscription's than the account's, as replace has it.
+func (r Registry) SetToken(ctx context.Context, cfg *config.Config, id string) error {
 	if _, err := configured(cfg, id); err != nil {
-		return Taken{}, err
+		return err
 	}
 	return r.take(ctx, id, cfg.Upstream)
 }
@@ -447,24 +454,33 @@ func sameFile(a, b string) bool {
 
 // take has the user give the account's token, and saves it to the account's
 // token file, with its record, unless the API at upstream refuses it, or
-// it's another account's subscription's, or another subscription's than the
-// account's, as replace has it.
-func (r Registry) take(ctx context.Context, id, upstream string) (Taken, error) {
+// doesn't answer for it, or it's another account's subscription's, or another
+// subscription's than the account's, as replace has it.
+func (r Registry) take(ctx context.Context, id, upstream string) error {
 	token, err := r.Input.read(id)
 	if err != nil {
-		return Taken{}, err
+		return err
 	}
 	checked, err := r.check(ctx, upstream, token)
 	if err != nil {
-		return Taken{}, err
+		return err
+	}
+	if err := checked.Answered(); err != nil {
+		return fmt.Errorf("%w: %s, so give it again in a moment", err, r.stillHas(id))
 	}
 	if err := r.unheld(ctx, id, checked.Organization); err != nil {
-		return Taken{}, err
+		return err
 	}
-	if err := r.replace(ctx, id, token, checked); err != nil {
-		return Taken{}, err
+	return r.replace(ctx, id, token, checked)
+}
+
+// stillHas says what the account with the given id is left with where a token
+// given isn't saved: the token it had, whatever its file holds, or none.
+func (r Registry) stillHas(id string) string {
+	if _, err := r.Tokens.Read(id); errors.Is(err, tokens.ErrMissing) {
+		return id + " still has no token"
 	}
-	return taken(checked), nil
+	return id + " keeps the token it had"
 }
 
 // unheld fails with a *SameSubscriptionError where an account other than the

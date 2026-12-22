@@ -49,22 +49,24 @@ const (
 	RoomLeft     = 25
 )
 
-// Capacity is Weeks' verdicts over the whole weeks the days span, each
-// replayed alone, as Weeks replays its last seven, those it can judge, every
-// account's week's peak known in it and its week ended: Weeks, how many there
-// are; Short, how many were short, a week some account hit its limit, as the
-// accounts stand; WithOneFewer, how many a replay with an account fewer
-// finds, dropping the one whose loss makes the fewest short, left out with
-// one account; and WithOneMore, how many a replay with one more does. An
-// account hits its limit where its week's peak reaches its cap, as capOf has
-// it. Verdict is the headline, as Weeks words it. Where it's one more than
-// you need, Drop is that account, DropName names it and DropLabel is its
-// label; and WithTwoFewer, with three accounts or more, is how many a replay
-// without it and the one of the rest dropped as it was finds.
+// Capacity is Weeks' verdicts over one set of weeks, those judged, each
+// replayed alone: of the whole weeks history or the dashboard gives it, those
+// every account's week's peak is known in, its week ended: Weeks, how many
+// there are; Judged, their first days' dates, oldest first; Short, how many
+// were short, a week some account hit its limit, as the accounts stand;
+// WithOneFewer, how many a replay with an account fewer finds, dropping the
+// one whose loss makes the fewest short, left out with one account; and
+// WithOneMore, how many a replay with one more does. An account hits its
+// limit where its week's peak reaches its cap, as capOf has it. Verdict is
+// the headline, as Weeks words it. Where it's one more than you need, Drop is
+// that account, DropName names it and DropLabel is its label; and
+// WithTwoFewer, with three accounts or more, is how many a replay without it
+// and the one of the rest dropped as it was finds.
 // Accounts are each configured account's verdict, in the config's order,
 // then every account's together.
 type Capacity struct {
 	Weeks        int                `json:"weeks"`
+	Judged       []string           `json:"judged"`
 	Short        int                `json:"short"`
 	WithOneFewer *int               `json:"with_one_fewer,omitempty"`
 	WithTwoFewer *int               `json:"with_two_fewer,omitempty"`
@@ -76,14 +78,16 @@ type Capacity struct {
 	DropName     status.AccountName `json:"-"`
 }
 
-// AccountVerdict is Weeks' verdict on an account, over the whole weeks its
-// week's peak is known in, its week ended, Weeks: how many it hit its limit
-// in, Limits; the share its weeks had left at their resets, on average,
-// LeftAtReset; and how many of the weeks Capacity judges the rest would have
-// been short in without it, WithoutIt, left out with one account. Of every
-// account together, All, its verdict is Accounts', over the weeks Capacity
-// judges: its limits the weeks some account hit its limit in, and its share
-// left every account's weeks', on average.
+// AccountVerdict is Weeks' verdict on an account, over Weeks weeks: in
+// history's Capacity, those it judges, the same for every account; on the
+// dashboard, the account's own whole weeks, its week's peak known in each and
+// its week ended. Limits is how many of them it hit its limit in;
+// LeftAtReset, the share its weeks had left at their resets, on average; and
+// WithoutIt, how many of the weeks Capacity judges the rest would have been
+// short in without it, left out with one account. Of every account together,
+// All, its verdict is Accounts', over the weeks Capacity judges: its limits
+// the weeks some account hit its limit in, and its share left every account's
+// weeks', on average.
 type AccountVerdict struct {
 	Account string `json:"account,omitempty"`
 	status.AccountName
@@ -95,11 +99,13 @@ type AccountVerdict struct {
 	WithoutIt   *int     `json:"without_it,omitempty"`
 }
 
-// capacityOf is Capacity over the weeks of placed that isWhole reports are
-// whole, of the accounts given, r their replay over them, their week the
-// window with the given key.
-func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
-	c := Capacity{Weeks: len(r.weeks), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
+// capacityOf is Capacity of the accounts given, r their replay over the weeks
+// judged. The accounts' own verdicts are all over the weeks of placed that
+// counts reports counted, one set given for every account: history's are the
+// weeks judged, the dashboard's every whole one, of which each account's are
+// those its week of the window with the given key is known and ended in.
+func capacityOf(placed []placedWeek, counts func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
+	c := Capacity{Weeks: len(r.weeks), Judged: r.dates(), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
 	without := make([]int, len(accounts))
 	for x := range accounts {
 		without[x] = r.count(func(week replayed) bool { return r.shortWithout(week, x) })
@@ -108,7 +114,7 @@ func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts co
 	c.Accounts = make([]AccountVerdict, 0, len(accounts)+1)
 	several := len(accounts) > 1
 	for x, a := range accounts {
-		v := recordOf(placed, isWhole, x, a, key).verdict(c.Verdict == OneMoreThanYouNeed && without[x] <= c.Short)
+		v := recordOf(placed, counts, x, a, key).verdict(c.Verdict == OneMoreThanYouNeed && without[x] <= c.Short)
 		v.Account, v.AccountName = a.ID, status.ConfiguredName(a)
 		if several {
 			v.WithoutIt = &without[x]
@@ -170,9 +176,11 @@ type replay struct {
 	usual int64
 }
 
-// replayed is a week Weeks replays: each account's week's peak in it, in the
-// config's order, and each one's cap at that peak, as capOf has it.
+// replayed is a week Weeks replays: its first day's date; each account's
+// week's peak in it, in the config's order; and each one's cap at that peak,
+// as capOf has it.
 type replayed struct {
+	week        string
 	peaks, caps []millionths
 }
 
@@ -199,7 +207,7 @@ func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool
 	if len(accounts) == 0 {
 		return replayed{}, false
 	}
-	week := replayed{peaks: make([]millionths, len(accounts)), caps: make([]millionths, len(accounts))}
+	week := replayed{week: p.week, peaks: make([]millionths, len(accounts)), caps: make([]millionths, len(accounts))}
 	for i, a := range accounts {
 		peak, ok := p.peaks[i][key]
 		if !ok || !peak.known || peak.open {
@@ -208,6 +216,22 @@ func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool
 		week.peaks[i], week.caps[i] = peak.use, capOf(a, peak.reserve)
 	}
 	return week, true
+}
+
+// latest is the replay of the last n of its weeks, or of every one where
+// there are fewer.
+func (r replay) latest(n int) replay {
+	r.weeks = r.weeks[max(0, len(r.weeks)-n):]
+	return r
+}
+
+// dates are the first days' dates of the weeks replayed, as they're ordered.
+func (r replay) dates() []string {
+	dates := make([]string, len(r.weeks))
+	for i, week := range r.weeks {
+		dates[i] = week.week
+	}
+	return dates
 }
 
 // sizesOf are the accounts' sizes in Pro weeks, as the replay weighs them,
@@ -403,12 +427,12 @@ type record struct {
 }
 
 // recordOf is the record of the account a, with index x, over the weeks of
-// placed that isWhole reports are whole and in which its week of the window
-// with the given key is known and ended.
-func recordOf(placed []placedWeek, isWhole func(week string) bool, x int, a config.Account, key string) record {
+// placed that counts reports count, and in which its week of the window with
+// the given key is known and ended.
+func recordOf(placed []placedWeek, counts func(week string) bool, x int, a config.Account, key string) record {
 	var rec record
 	for _, w := range placed {
-		if isWhole(w.week) {
+		if counts(w.week) {
 			rec = rec.plus(w.recordOf(x, a, key))
 		}
 	}

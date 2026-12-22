@@ -226,7 +226,10 @@ func TestDetailsLATELYTellsOnlyEventsLATELYTells(t *testing.T) {
 // builds it, and stood at the moment; history of the days the ledger holds
 // then, from the first of Detail's last eight weeks. Over those eight, each
 // row's peaks are history's and its facts history's verdict's, and its left
-// at its last reset history's, where history gives one.
+// at its last reset history's, where history gives one. An account with more
+// whole weeks of its own than history judges tells of them all in Detail,
+// as many as history's weeks give it a peak of, ended, of those the ledger
+// holds from their first day, with what those left.
 func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 	const judged = 8
 	for _, am := range viewstest.AccountsMoments() {
@@ -242,7 +245,16 @@ func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 				if peaks, theirs := peaksRead(row.Peaks[shown:]), peaksRead(historysPeaks(history, i, weeks)); peaks != theirs {
 					t.Errorf("row %d's peaks are %s, history's %s", i, peaks, theirs)
 				}
-				if facts, theirs := factsRead(row.Facts(judged)), factsRead(history.Capacity.Accounts[i]); facts != theirs {
+				facts, verdict := row.Facts(judged), history.Capacity.Accounts[i]
+				own := i < len(page.Rows) && facts.Weeks > verdict.Weeks
+				if verdict.Weeks != history.Capacity.Weeks {
+					t.Errorf("row %d's verdict in history is over %d weeks, want the %d judged", i, verdict.Weeks, history.Capacity.Weeks)
+				}
+				if own {
+					begun := slices.IndexFunc(weeks, func(week string) bool { return week >= history.Days[0].Day })
+					verdict = ownFacts(historysPeaks(history, i, weeks[begun:]), facts.Limits)
+				}
+				if facts, theirs := factsRead(facts), factsRead(verdict); facts != theirs {
 					t.Errorf("row %d's facts are %s, history's %s", i, facts, theirs)
 				}
 				if i == len(page.Rows) {
@@ -254,6 +266,23 @@ func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ownFacts are the facts of an account's own weeks of the peaks given, those
+// known and ended: how many, and what they left, on average, with the limits
+// given, which history's weeks don't give.
+func ownFacts(peaks []views.WeekPeak, limits int) views.AccountVerdict {
+	v, left := views.AccountVerdict{Limits: limits}, 0.0
+	for _, p := range peaks {
+		if p.Share != nil && !p.Open {
+			v.Weeks++
+			left += max(1-*p.Share, 0)
+		}
+	}
+	if v.Weeks > 0 {
+		v.LeftAtReset = new(left / float64(v.Weeks))
+	}
+	return v
 }
 
 // heldHistory is history at the moment am, of the days the ledger holds then

@@ -112,9 +112,23 @@ Each entry is a calendar week:
 
 `capacity` judges the whole weeks in which the week of every account is known and has ended.
 
+| You run | It judges |
+|---|---|
+| `history` | The latest seven whole weeks of the eight before this one, or fewer if fewer can be judged. |
+| `history --since <when>` | The whole weeks in the days asked for. |
+
+If an account is removed, or moved to another pool, `capacity` judges only the weeks after the last
+one it sent requests in. `judged` is empty until one of those weeks is whole.
+
+One set of weeks, the one in `judged`, covers everything in `capacity`, with or without `--since`.
+
+Without `--since`, `judged` can name weeks the `weeks` block leaves out, because the default 30
+days don't reach them.
+
 | Field | Type | Meaning |
 |---|---|---|
 | `weeks` | number | How many whole weeks it judges. |
+| `judged` | list of strings | The first day of each week it judges, oldest first. Empty if there are none yet. |
 | `short` | number | How many of them were short. |
 | `with_one_fewer` | number | How many would have been short with one account fewer. |
 | `with_one_more` | number | How many would have been short with one account more. |
@@ -129,12 +143,12 @@ Each entry is a calendar week:
   `one more than you need`. The second account dropped is the one whose loss then makes the fewest
   weeks short.
 
-Each entry in `capacity.accounts` judges the whole weeks of that account:
+Each entry in `capacity.accounts` judges that account over the same weeks:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `verdict` | string | The verdict on the account. See below. |
-| `weeks` | number | How many whole weeks the account has. |
+| `weeks` | number | How many whole weeks it judges, the same as `capacity.weeks`. |
 | `limits` | number | The weeks it hit its limit in, its peak at its cap. |
 | `left_at_reset` | number | What it had left at a reset, on average: left of its limit, not of its cap. |
 | `without_it` | number | How many weeks the rest would have been short without it. |

@@ -246,7 +246,8 @@ one with claude setup-token, run while signed in to that subscription. Away
 from a terminal, it reads the token from stdin. A token given is checked
 with the API before it's saved: one the API refuses isn't, nor one whose
 subscription is another account's already, the other accounts' tokens checked
-then to know theirs; and one the API doesn't answer for is, with a warning.`,
+then to know theirs, nor one the API doesn't answer for, as a token cut short
+as it was copied looks like a whole one. The account keeps the token it had.`,
 		Args: oneAccount,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.idGiven(args[0]); err != nil {
@@ -502,7 +503,7 @@ func (a *app) replaceToken(cmd *cobra.Command, id string) error {
 	if err != nil {
 		return err
 	}
-	taken, err := registry.SetToken(cmd.Context(), cfg, id)
+	err = registry.SetToken(cmd.Context(), cfg, id)
 	if other, ok := errors.AsType[*accounts.OtherSubscriptionError](err); ok {
 		if other.OtherConfigured {
 			return fmt.Errorf("%w: give it %s with %s", err, other.OtherID, a.command("accounts token", other.OtherID))
@@ -512,7 +513,6 @@ func (a *app) replaceToken(cmd *cobra.Command, id string) error {
 	if err != nil {
 		return a.notConfigured(err, id, findTheID)
 	}
-	warnUnchecked(cmd.ErrOrStderr(), taken.Unchecked)
 	_, err = io.WriteString(cmd.OutOrStdout(), "saved "+id+"'s token\n")
 	return err
 }
@@ -903,14 +903,6 @@ func (a *app) tokenInput(stdin io.Reader, stderr io.Writer) accounts.Input {
 		return accounts.Input{Hidden: hidden, Prompt: stderr}
 	}
 	return accounts.Input{Piped: stdin}
-}
-
-// warnUnchecked tells w when the API didn't answer whether it takes the token
-// taken, as unchecked says why, which was saved all the same.
-func warnUnchecked(w io.Writer, unchecked error) {
-	if unchecked != nil {
-		launch.Warn(w, "couldn't check the token with the API", unchecked, "saved it all the same")
-	}
 }
 
 // foreignTokens reports, of an account by its id, whether the router found

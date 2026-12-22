@@ -1,8 +1,9 @@
 # `switchboard history`: what your use was worth
 
 `history` sums up each day of your record, prices it at API prices, and sets that against what your
-plans cost. It then judges whether you have as many accounts as your use needs. It covers the last
-30 days unless `--since` says otherwise, and works without the router.
+plans cost. It covers the last 30 days unless `--since` says otherwise, and works without the
+router. It then judges whether you have as many accounts as your use needs, over the last seven
+whole weeks.
 
 ```console
 $ switchboard history --since 2026-09-14
@@ -17,7 +18,7 @@ Weeks: two is one more than you need
   personal: barely used  ·  limit hit 0 of 3 weeks  ·  80% left at a reset, on average  ·  without it, the rest: short on 2
   all accounts: room to spare together  ·  55% left at a reset, on average
   work is the one to drop
-  an estimate, from replaying these weeks with one account fewer or more
+  an estimate, from replaying 3 whole weeks since 14 Sep with one account fewer or more
 …
 ```
 
@@ -94,8 +95,42 @@ Under the days, `history` shows totals over all of them:
 
 - a column for each account, and one for every account together. Each column gives requests,
   sessions, moves, limits, time at a cap, worth against the plan, and use by model;
-- the peak of each week, for each account;
-- whether you have as many accounts as your use needs.
+- the peak of each week, for each account.
+
+Then comes the verdict: whether you have as many accounts as your use needs.
+
+### Which weeks are judged
+
+| You run | The verdict covers |
+|---|---|
+| `history` | The last seven whole weeks, though the days go back only 30. |
+| `history --since <when>` | The whole weeks in the days you asked for. |
+
+Thirty days hold only three or four whole weeks, and one unusual week could swing a verdict on so
+few. Without `--since`, `history` looks at the eight weeks before this one, and judges the latest
+seven it can. The eighth is there because last week often isn't whole yet. If fewer than seven of
+the eight can be judged, it judges those.
+
+The verdict says how many weeks it's over, such as `short on 1 of 7 weeks`. Its last line says
+when they begin, such as `7 whole weeks since 17 Aug`. So the weeks listed above it can be fewer
+than the weeks it judges.
+
+### After an account leaves
+
+When an account leaves, the verdict starts again from the week after the last one it worked in. An
+account leaves if you remove it, or move it to another pool. Only since then have the accounts you
+have now done the work alone.
+
+Until a whole week has passed since, `history` says `Weeks: not enough weeks yet`. For example, an
+account that last worked on Wed 30 Sep leaves the week of 5 Oct as the first one judged. With
+`--since`, the verdict starts from the same week.
+
+These don't start the verdict again:
+
+- an account that last worked before the weeks `history` looks at;
+- an account that only another Mac configures, brought in by `import`;
+- work an account did on another Mac after the day you removed it here;
+- requests that no account answered.
 
 ### Weeks, and when a week is short
 
@@ -109,6 +144,10 @@ the next.
 | The running week | Always this week. Its peak is its highest so far, read from before the days asked for if its week began earlier. |
 | A short week | A week in which some account hit its cap: 100% less the highest `reserve` it had at its peak. Weeks from before reserves were recorded use the account's reserve now. |
 | A whole week | One in which every account's week is known and has ended. Only whole weeks are judged. |
+
+Last week can take a few days to be whole. Say an account resets on Thursdays, and today is
+Wednesday. The week it began last Thursday is still running, so it shows under this week. Once the
+account resets tomorrow, that week goes under last week, and last week can be judged.
 
 `week_starts` in the config sets the day calendar weeks begin on.
 
@@ -139,7 +178,7 @@ With three accounts or more, `one more than you need` also says `with two fewer:
 weeks would be short without the account it names and the next it would drop. If no whole week can be judged yet, `history` says
 `Weeks: not enough weeks yet`.
 
-Each account also gets a verdict over its own whole weeks, the first row that holds:
+Each account also gets a verdict over the same weeks, the first row that holds:
 
 | Account verdict | When |
 |---|---|
@@ -202,7 +241,8 @@ the pool now.
 switchboard history --since 7d
 # today, as far as it has gone
 switchboard history --json | jq '.days[-1]'
-# whether you have as many accounts as you need
+# whether you have as many accounts as you need,
+# over the last seven whole weeks
 switchboard history --json | jq '.capacity'
 # every reading of every window today
 switchboard history --windows --since 14:00

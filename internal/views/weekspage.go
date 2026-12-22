@@ -73,8 +73,7 @@ func Peak(share float64, open bool) string {
 func (p Past) weeksOver(n int, last time.Time) WeeksPage {
 	in := p.in
 	this, first := weekOf(dayfile.CivilOf(in.Now), in.WeekStarts), weeksTo(last, in.WeekStarts, n)
-	before, days := splitAt(p.days, first.Format(time.DateOnly))
-	_, before = splitAt(before, first.AddDate(0, 0, -lookBack).Format(time.DateOnly))
+	before, days := lookingBack(p.days, first)
 	lastDate := last.Format(time.DateOnly)
 	placed := slices.DeleteFunc(weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, days, in.Accounts),
 		func(w placedWeek) bool { return w.week > lastDate })

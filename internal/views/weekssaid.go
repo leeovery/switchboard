@@ -12,20 +12,30 @@ import (
 
 // What the capacity verdicts say, each once, as history's text says it:
 // where no whole week can be judged yet; the labels of what the replays
-// found, as the accounts stand, with one fewer, two fewer or one more; what
-// the rest find without an account; and
-// that the verdicts are an estimate, as many accounts' form words it, and as
-// few accounts'.
+// found, as the accounts stand, with one fewer, two fewer or one more; and
+// what the rest find without an account.
 const (
-	NotEnoughWeeks           = "not enough weeks yet"
-	ReplayAsNow              = "as now: "
-	ReplayOneFewer           = "with one fewer: "
-	ReplayTwoFewer           = "with two fewer: "
-	ReplayOneMore            = "with one more: "
-	WithoutTheRest           = "without it, the rest: "
-	EstimateOfReplays        = "an estimate, from replaying these weeks"
-	EstimateOfOneFewerOrMore = EstimateOfReplays + " with one account fewer or more"
+	NotEnoughWeeks = "not enough weeks yet"
+	ReplayAsNow    = "as now: "
+	ReplayOneFewer = "with one fewer: "
+	ReplayTwoFewer = "with two fewer: "
+	ReplayOneMore  = "with one more: "
+	WithoutTheRest = "without it, the rest: "
 )
+
+// Estimate says the verdicts are an estimate, and of which weeks, as those
+// judged may begin before those history lists: "an estimate, from replaying
+// 7 whole weeks since 17 Aug with one account fewer or more", the first of
+// them named at now, as prose.DayMonthAt names a day.
+func (c Capacity) Estimate(now time.Time) string {
+	weeks := prose.Counted(c.Weeks, "whole week")
+	if len(c.Judged) > 0 {
+		if first, ok := dayfile.Civil(c.Judged[0]); ok {
+			weeks += " since " + prose.DayMonthAt(now, first)
+		}
+	}
+	return "an estimate, from replaying " + weeks + " with one account fewer or more"
+}
 
 // CountedWords count n of the thing a noun names, as prose.Counted counts
 // it, the count a figure: "1,240", then " requests".

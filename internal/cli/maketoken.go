@@ -169,7 +169,7 @@ func (m *makingSaid) ended(cmd *cobra.Command, id string, t setup.Tokened) error
 	case setup.TokenSaved:
 		if t.Checked.Unchecked {
 			m.mu.Lock()
-			warnUnchecked(m.errOut, errors.New(t.Checked.Why))
+			launch.Warn(m.errOut, "couldn't check the token with the API", errors.New(t.Checked.Why), "saved it all the same")
 			m.mu.Unlock()
 		}
 		m.lines("saved " + id + "'s token")

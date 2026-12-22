@@ -344,9 +344,8 @@ func TestSetToken(t *testing.T) {
 			user := &user{atTerminal: tt.atTerminal, gives: sideToken}
 			api := &fakeAPI{}
 
-			taken, err := w.registry(user, api).SetToken(t.Context(), w.load(t), "side")
-			if err != nil || taken != (accounts.Taken{}) {
-				t.Fatalf("SetToken() = %+v, %v, want the token taken and checked", taken, err)
+			if err := w.registry(user, api).SetToken(t.Context(), w.load(t), "side"); err != nil {
+				t.Fatalf("SetToken() error = %v, want the token taken and checked", err)
 			}
 			w.checkToken(t, "side", sideToken)
 			w.checkTaken(t, "side", sideToken, now)
@@ -361,34 +360,48 @@ func TestSetToken(t *testing.T) {
 	}
 }
 
-func TestSetTokenWhenTheAPIDoesntSayYes(t *testing.T) {
-	unanswered := errors.New("timed out after 5s")
+// A token the API refuses, or doesn't answer for, isn't saved, piped in or
+// typed, as a token cut short has the shape of a whole one: the account keeps
+// the token it had, and when it was taken, or still has none.
+func TestSetTokenSavesNothingTheAPIDoesntSayYesTo(t *testing.T) {
+	const unansweredErr = "the API didn't answer for the token (timed out after 5s), so nothing is saved: "
+	earlier := now.Add(-24 * time.Hour)
 	tests := []struct {
 		name   string
 		answer error
-		// wantUnchecked is why the token went unchecked, as Taken says.
-		wantUnchecked string
-		wantErr       string
-		wantToken     string
-		// wantAt is when the token in the file was taken, as its record says:
-		// zero where that isn't known.
-		wantAt time.Time
+		// had is the token the account has: none where it's "".
+		had     string
+		wantErr string
 	}{
-		{name: "refusing the token, which isn't saved", answer: refusal{}, wantErr: refusedErr, wantToken: "test-token-stale"},
-		{name: "not answering, the token saved all the same", answer: unanswered, wantUnchecked: unanswered.Error(), wantToken: sideToken, wantAt: now},
+		{name: "refusing the token", answer: refusal{}, had: "test-token-stale", wantErr: refusedErr},
+		{name: "not answering, for an account with a token", answer: errors.New("timed out after 5s"), had: "test-token-stale", wantErr: unansweredErr + "side keeps the token it had, so give it again in a moment"},
+		{name: "not answering, for an account without one", answer: errors.New("timed out after 5s"), wantErr: unansweredErr + "side still has no token, so give it again in a moment"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			w := newWorld(t, withSide)
-			w.writeToken(t, "side", "test-token-stale", 0o600)
+		for _, by := range users {
+			t.Run(tt.name+", "+by.name, func(t *testing.T) {
+				w := newWorld(t, withSide)
+				if tt.had != "" {
+					if err := w.tokens().Write("side", tokenOf(t, tt.had), earlier); err != nil {
+						t.Fatal(err)
+					}
+				}
 
-			taken, err := w.registry(&user{gives: sideToken}, &fakeAPI{err: tt.answer}).SetToken(t.Context(), w.load(t), "side")
-			if errorText(taken.Unchecked) != tt.wantUnchecked || errorText(err) != tt.wantErr {
-				t.Errorf("SetToken() = %+v, %v, want unchecked %q, %q", taken, err, tt.wantUnchecked, tt.wantErr)
-			}
-			w.checkToken(t, "side", tt.wantToken)
-			w.checkTaken(t, "side", tt.wantToken, tt.wantAt)
-		})
+				err := w.registry(&user{atTerminal: by.atTerminal, gives: sideToken}, &fakeAPI{err: tt.answer}).SetToken(t.Context(), w.load(t), "side")
+				_, unanswered := errors.AsType[*accounts.UnansweredError](err)
+				if errorText(err) != tt.wantErr || unanswered == errors.Is(err, accounts.ErrRefused) {
+					t.Errorf("SetToken() error = %v, want %q, an UnansweredError where the API didn't answer", err, tt.wantErr)
+				}
+				w.checkConfig(t, withSide)
+				w.checkNoRecord(t)
+				if tt.had == "" {
+					w.checkNoToken(t, "side")
+					return
+				}
+				w.checkToken(t, "side", tt.had)
+				w.checkTaken(t, "side", tt.had, earlier)
+			})
+		}
 	}
 }
 
@@ -413,11 +426,9 @@ func (o *others) of(_ context.Context, id string) (accounts.Organizations, error
 // is another account's, saving nothing, and saved where it's of an
 // organization of its own, or none is known.
 func TestATokenGivenIsComparedWithTheOtherAccounts(t *testing.T) {
-	unanswered := errors.New("timed out after 5s")
 	failed := errors.New("the config can't be read")
 	tests := []struct {
-		name   string
-		answer error
+		name string
 		// organization is the one the API names the token in.
 		organization string
 		others       others
@@ -428,16 +439,15 @@ func TestATokenGivenIsComparedWithTheOtherAccounts(t *testing.T) {
 		{name: "an organization of its own", organization: "org-side", others: others{organizations: accounts.Organizations{"work": "org-work", "personal": ""}}, wantAsked: true},
 		{name: "its own organization, the account's", organization: "org-side", others: others{organizations: accounts.Organizations{"side": "org-side"}}, wantAsked: true},
 		{name: "no organization named", others: others{organizations: accounts.Organizations{"work": ""}}},
-		{name: "the API not answering", answer: unanswered, others: others{organizations: accounts.Organizations{"work": ""}}},
 		{name: "the other accounts' not known", organization: "org-work", others: others{err: failed}, wantErr: "compare the token with the other accounts': " + failed.Error(), wantAsked: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld(t, withSide)
-			r := w.registry(&user{gives: sideToken}, &fakeAPI{err: tt.answer, organization: tt.organization})
+			r := w.registry(&user{gives: sideToken}, &fakeAPI{organization: tt.organization})
 			r.Others = tt.others.of
 
-			_, err := r.SetToken(t.Context(), w.load(t), "side")
+			err := r.SetToken(t.Context(), w.load(t), "side")
 
 			if errorText(err) != tt.wantErr {
 				t.Fatalf("taking side's token: %v, want %q", err, tt.wantErr)
@@ -523,7 +533,7 @@ func TestAReplacedTokenMustBeForTheAccountsOrganization(t *testing.T) {
 		replace func(t *testing.T, w *world, r accounts.Registry, id, organization string) error
 	}{
 		{name: "given", replace: func(t *testing.T, w *world, r accounts.Registry, id, _ string) error {
-			_, err := r.SetToken(t.Context(), w.load(t), id)
+			err := r.SetToken(t.Context(), w.load(t), id)
 			return err
 		}},
 		{name: "checked", replace: func(t *testing.T, _ *world, r accounts.Registry, id, organization string) error {
@@ -562,7 +572,7 @@ func TestSetTokenRefusesAnAccountNotConfigured(t *testing.T) {
 	user := &user{gives: sideToken}
 	api := &fakeAPI{}
 
-	_, err := w.registry(user, api).SetToken(t.Context(), w.load(t), "side")
+	err := w.registry(user, api).SetToken(t.Context(), w.load(t), "side")
 	if want := `account "side" is not configured`; err == nil || err.Error() != want || !errors.Is(err, config.ErrNotConfigured) {
 		t.Errorf("SetToken() error = %v, want %q", err, want)
 	}
@@ -1159,20 +1169,18 @@ func TestTheTokenGivenNeverShows(t *testing.T) {
 		t.Fatalf("AddChecked() error = %v, want the API's not answering said", unanswered)
 	}
 	typed := w.registry(&user{gives: sideToken}, &fakeAPI{err: quoting})
-	retaken, retakeErr := typed.SetToken(t.Context(), w.load(t), "side")
-	if retakeErr != nil {
-		t.Fatal(retakeErr)
+	retaken := typed.SetToken(t.Context(), w.load(t), "side")
+	if _, ok := errors.AsType[*accounts.UnansweredError](retaken); !ok {
+		t.Fatalf("SetToken() error = %v, want the API's not answering said", retaken)
 	}
 	_, refuseErr := w.registry(&user{}, &fakeAPI{err: quotingRefusal{}}).Check(t.Context(), token)
 	if !errors.Is(refuseErr, accounts.ErrRefused) {
 		t.Errorf("Check() error = %v, want the token refused", refuseErr)
 	}
-	for _, why := range []string{checked.Why, errorText(retaken.Unchecked)} {
-		if !strings.HasPrefix(why, "HTTP 500") {
-			t.Errorf("why the token went unchecked = %q, want the API's failure", why)
-		}
+	if !strings.HasPrefix(checked.Why, "HTTP 500") {
+		t.Errorf("why the token went unchecked = %q, want the API's failure", checked.Why)
 	}
-	checkNoneOfTheToken(t, sideToken, checked.Why, errorText(unanswered), errorText(retaken.Unchecked), errorText(refuseErr), log.String())
+	checkNoneOfTheToken(t, sideToken, checked.Why, errorText(unanswered), errorText(retaken), errorText(refuseErr), log.String())
 }
 
 // checkNoneOfTheToken checks that none of what's shown holds the token, or

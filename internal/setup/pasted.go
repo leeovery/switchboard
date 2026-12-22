@@ -128,9 +128,7 @@ func boxDrawing(r rune) bool {
 }
 
 // pastedUnanswered is why a pasted token the API didn't answer for, as why
-// says, isn't saved: a token cut short, as a copy of its first row alone, has
-// a setup token's shape, and saved unchecked would take a working token's
-// place.
+// says, isn't saved, as accounts.Checked's Answered has it.
 func pastedUnanswered(why string) string {
 	return "the API didn't answer (" + why + "), so it isn't saved: paste it again in a moment"
 }

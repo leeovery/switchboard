@@ -33,13 +33,17 @@ switchboard history --json | jq \
 | `tokens` | list of objects | The tokens of each week. |
 | `totals` | object | The totals of each account. |
 | `plans` | list of objects | What each plan cost against what it was worth. |
-| `capacity` | object | Whether you have the right number of accounts. |
+| `capacity` | object | Whether you have the right number of accounts, over the last seven whole weeks by default. |
 | `removed` | list of objects | The removed accounts the days name. |
 | `moved` | list of objects | The accounts the days name that are in another pool now: each one's `id` and `label`, and that pool's `pool` and `pool_label`. |
 
-Each block covers the days asked for, since the ledger began, oldest first, with today last. The
-blocks from `weeks` on are on [a page of their own](history-accounts-json.md). The `[prices]` keys
-are in [Configuration](../configuration.md).
+Each block but `capacity` covers the days asked for, since the ledger began, oldest first, with
+today last. The blocks from `weeks` on are on [a page of their own](history-accounts-json.md). The
+`[prices]` keys are in [Configuration](../configuration.md).
+
+`capacity` judges the last seven whole weeks, which begin before the default 30 days. With
+`--since`, it judges the whole weeks in the days asked for. Either way, if an account is removed, or
+moved to another pool, it judges only the weeks after the last one that account sent requests in.
 
 ## One pool at a time
 
@@ -56,7 +60,8 @@ The windows of an account are its own, whatever pool it's in.
 | Blocks | Begin at |
 |---|---|
 | `days`, `year`, `months`, `tokens`, `plans`, `removed` and `moved` | The first day of work in the pool, if that's after the days asked for begin |
-| `weeks`, `totals` and `capacity` | The first day asked for |
+| `weeks` and `totals` | The first day asked for |
+| `capacity` | The first day asked for with `--since`, or else the first of the eight weeks before this one. Later, if an account was removed or moved: the week after the last one it sent requests in |
 
 ## `days`
 
