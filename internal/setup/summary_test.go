@@ -179,6 +179,12 @@ func TestTheAccountsLine(t *testing.T) {
 		{name: "a second pool: each primary by its label, never its id", review: setup.Review{Pools: pooled, First: "b2n8", Accounts: []setup.Reviewed{
 			{ID: "b6s7", Label: "work", Primary: true, Pool: "b2n8", Token: working}, {ID: "m2x7", Label: "personal", Primary: true, Pool: "q7mt", Token: working},
 		}}, want: "2, all working · Default's primary: work · Acme's primary: personal"},
+		{name: "a primary's label made safe to show", review: setup.Review{Accounts: []setup.Reviewed{
+			{ID: "b6s7", Label: "work\n\x1b[2Jlaptop", Primary: true, Token: working},
+		}}, want: "1, working · primary: " + prose.Clean("work\n\x1b[2Jlaptop")},
+		{name: "a second pool: each primary's label made safe to show", review: setup.Review{Pools: pooled, First: "b2n8", Accounts: []setup.Reviewed{
+			{ID: "b6s7", Label: "work\nlaptop", Primary: true, Pool: "b2n8", Token: working}, {ID: "m2x7", Label: "personal\tlaptop", Primary: true, Pool: "q7mt", Token: working},
+		}}, want: "2, all working · Default's primary: work laptop · Acme's primary: personal laptop"},
 		{name: "a second pool, one without a primary: a warning, saying which", review: setup.Review{Pools: pooled, First: "b2n8", Unmarked: true, Accounts: []setup.Reviewed{
 			{ID: "work", Primary: true, Pool: "b2n8", Token: working}, {ID: "acme1", Pool: "q7mt", Token: working}, {ID: "acme2", Pool: "q7mt", Token: working},
 		}}, mark: setup.Warning, want: "3, all working · Default's primary: work · Acme has no primary"},
