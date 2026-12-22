@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-22
+
+Support for Claude Opus 5.6 and Sonnet 5.6, and account moves after compaction for sessions whose reasoning is tied to their account.
+
+✨ Added
+- Claude Opus 5.6 and Sonnet 5.6 are now named and priced, and their sessions stay on their account while it has room, even after idling, to preserve their reasoning.
+
+🔧 Changed
+- Sessions on models whose reasoning is tied to an account can now move at the first request after a compaction, when little or none of that reasoning is left to lose.
+
+🐛 Fixed
+- Idle Claude Haiku 5.5 sessions are no longer moved to another account while their own has room, which lost their earlier reasoning.
+
 ## [1.4.1] - 2026-12-02
 
 🔧 Changed
