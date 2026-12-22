@@ -1,7 +1,6 @@
 # The page-routing fixture, the routing card over the Overview of the auto
-# world, p having opened it, 2 and 3 picked personal and side, and m ticked,
-# the page faded behind it, full screen at its 160 × 40, as capturetool runs
-# it.
+# world, p having opened it, personal and side ticked, and m, the page faded
+# behind it, full screen at its 160 × 40, as capturetool runs it.
 # Run from the repository's root: vhs testdata/vhs/page-routing.tape
 
 Set Shell "bash"

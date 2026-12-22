@@ -48,7 +48,7 @@ func TestDoneSaysEachStepsLineAsTheWalkLeftIt(t *testing.T) {
 	h := walkedToDone(t, linkLeft, config.Day{Start: 8 * time.Hour, End: 23 * time.Hour})
 	rows := h.rows()
 	for y, want := range map[int]string{
-		6:  "  ✓  Accounts             3, all working · primary: work",
+		6:  "  ✓  Accounts             3, all working · primary: Work",
 		8:  "  ✓  Priming              on, 08:00–23:00",
 		10: "  ✓  Service              installed · router healthy",
 		12: "  !  claude link          created, but it isn't first on your PATH. Add this line to ~/.zshrc:",
@@ -75,7 +75,7 @@ func TestDonesAccountsLineReadsTheReviewTheAccountsPageChecked(t *testing.T) {
 		t.Errorf("the status line counts %q, want %q", got, want)
 	}
 	got := page.Lines()[0]
-	if want := "3, 2 working · primary: work, with 5% reserved for the Claude apps"; got.Mark != setup.Warning || got.Detail != want {
+	if want := "3, 2 working · primary: Work, with 5% reserved for the Claude apps"; got.Mark != setup.Warning || got.Detail != want {
 		t.Errorf("Done's Accounts line is %+v\nwant a warning, saying %q, as the status line counts", got.Said, want)
 	}
 }
@@ -178,7 +178,7 @@ func TestEnterAndQAtDone(t *testing.T) {
 
 func TestTheSummaryIsWhereTheWalkStands(t *testing.T) {
 	const (
-		accounts = "Accounts 3, all working · primary: work"
+		accounts = "Accounts 3, all working · primary: Work"
 		priming  = "Priming on, 08:00–23:00"
 		service  = "Service installed · router healthy"
 		link     = "claude link created · your shell runs it"

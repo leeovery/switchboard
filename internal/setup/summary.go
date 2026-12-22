@@ -130,14 +130,14 @@ func (r Review) primariesSaid() string {
 }
 
 // primarySaid says the primary of accounts, one pool's, after lead, by its
-// id, with what's reserved on it for the Claude apps where apps says
-// they're its, and any is; else none, as given.
+// label, as Name has it, with what's reserved on it for the Claude apps where
+// apps says they're its, and any is; else none, as given.
 func primarySaid(lead, none string, accounts []Reviewed, apps bool) string {
 	i := slices.IndexFunc(accounts, func(a Reviewed) bool { return a.Primary })
 	if i < 0 {
 		return " · " + none
 	}
-	said := " · " + lead + accounts[i].ID
+	said := " · " + lead + accounts[i].Name()
 	if reserve := accounts[i].Reserve; apps && reserve > 0 {
 		said += ", with " + prose.PercentSet(reserve) + " reserved for the Claude apps"
 	}

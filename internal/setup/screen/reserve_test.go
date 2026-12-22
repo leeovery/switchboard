@@ -233,7 +233,7 @@ func TestDoneSaysTheReserveSaved(t *testing.T) {
 	h.typeIn("5%")
 	h.pressAndDeliver("enter")
 	lines := h.model.summary().Lines()
-	if len(lines) == 0 || !strings.Contains(lines[0].Detail, "primary: work, with 5% reserved for the Claude apps") {
+	if len(lines) == 0 || !strings.Contains(lines[0].Detail, "primary: Work, with 5% reserved for the Claude apps") {
 		t.Errorf("Done's Accounts line reads %+v, want the primary's reserve, 5%%", lines)
 	}
 }

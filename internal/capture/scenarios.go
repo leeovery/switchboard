@@ -32,10 +32,11 @@ func scenarios() []Scenario {
 // the first 3 seconds; side's sessions asking every second and a half or
 // so, and personal's, 41e0 and 9c2e, every 4; and b3e9 starting on side,
 // the best, at 2.5, shown at the look by 5. demo/routing.tape presses p at
-// 9, 3 at 10.5, m at 12, the card counting 41e0 and 9c2e to move, and enter
-// at 14.5, pinning new and running sessions to side: neither asks again till
-// then, when 41e0's next request, at 17, and 9c2e's, at 21, each go to side,
-// a move shown at each of the looks by 20 and 25, and the tape hides at 27.
+// 9, ↓ three times then space at 10.5, ticking side, m at 12, the card
+// counting 41e0 and 9c2e to move, and enter at 14.5, pinning new and running
+// sessions to side: neither asks again till then, when 41e0's next request,
+// at 17, and 9c2e's, at 21, each go to side, a move shown at each of the
+// looks by 20 and 25, and the tape hides at 27.
 // 9c2e asks clear of the look at 20, which a cue on it races.
 var routingCues = []cue{
 	asks(1.2, idDB8A, opus, brief),

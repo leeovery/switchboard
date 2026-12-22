@@ -1,5 +1,5 @@
 # The routing-move-160 fixture, the routing card over the Overview of the
-# auto world, p having opened it, 2 picked personal and m ticked, the page
+# auto world, p having opened it, personal ticked, and m, the page
 # faded behind it, full screen at its 160 × 37, as capturetool runs it.
 # Run from the repository's root: vhs testdata/vhs/routing-move-160.tape
 

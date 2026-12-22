@@ -209,9 +209,6 @@ func checkWindowAgainstStatus(t *testing.T, doc status.Document, a status.Accoun
 			want.Unheld = unheldKindOf(a, want, runsOut, now)
 		}
 		want.RunsOutAhead = want.RunsOut || (want.Held || want.WithAccount) && want.Unheld == status.WindowRunsOut
-		if share, ok := dashboardProjected(want.Kind, out.Projection); ok {
-			want.Projected = &share
-		}
 		want.Unused = !want.Shared && want.Unheld != status.WindowStale && !want.HeldAsOwn && !want.Capped && want.Used == 0
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -262,23 +259,6 @@ func primeOf(doc status.Document, id string) time.Time {
 		return time.Time{}
 	}
 	return doc.Prime.Slots[i].Next
-}
-
-// dashboardProjected is the share a window of the given kind, heading as p
-// says, is heading for by its reset, as the dashboard's standing.projected
-// has it: all of it where it runs out; none while it's held at its limit or
-// not started, or where p says nothing.
-func dashboardProjected(kind status.WindowKind, p score.Projection) (float64, bool) {
-	switch {
-	case kind == status.WindowLimited || kind == status.WindowNotStarted:
-		return 0, false
-	case p.Kind == score.RunsOut:
-		return 1, true
-	case p.Kind == score.OnPace:
-		return p.AtReset, true
-	default:
-		return 0, false
-	}
 }
 
 // windowKeysOf are the keys of doc's accounts' windows, and those a probe
@@ -816,8 +796,8 @@ func TestAMomentsPoolIsWorkedOutOnceForEveryCopy(t *testing.T) {
 
 // A window runs out where a view says so only where nothing before running
 // out holds, the first of the kinds that holds winning: a limit, a refused
-// token or a failed read says more than its projection, which it keeps for
-// the bar's projected fill. It runs out ahead, as a timeline draws it, where
+// token or a failed read says more than its projection, which it keeps in
+// Out. It runs out ahead, as a timeline draws it, where
 // it runs out once a limit holding it lifts, judged by the same kinds, as
 // its Unheld kind says: a stale window runs out nowhere ahead either.
 func TestAWindowRunsOutWhereNothingBeforeItHolds(t *testing.T) {
@@ -914,8 +894,8 @@ func TestARunOutTheClockHasReachedIsNone(t *testing.T) {
 			if a.Routing.Kind != status.RoutingPressed || !slices.Equal(a.Routing.Clauses, clauses) {
 				t.Errorf("Routing = %+v, want under pressure, saying %q", a.Routing, clauses)
 			}
-			if !runsOut && (w.Out != status.RunOut{} || w.Projected != nil) {
-				t.Errorf("the session heads to %+v, projected %v; want nowhere", w.Out, w.Projected)
+			if !runsOut && w.Out != (status.RunOut{}) {
+				t.Errorf("the session heads to %+v, want nowhere", w.Out)
 			}
 		})
 	}

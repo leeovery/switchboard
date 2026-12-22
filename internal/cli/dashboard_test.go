@@ -110,7 +110,7 @@ func TestDashboardHelpSaysWhatTheKeysWordsDont(t *testing.T) {
 		{page: "Accounts", next: "Projects:", says: "< and > step it back and on in time, and n goes back to now"},
 		{page: "Runway", next: "Trends:", says: "← steps back to this week, then a week at a time, and → on again to the live view"},
 		{page: "Trends", next: "Log:", says: "w, o, g, h, y, m and d show and hide WEEK, POOL, GLANCE, WHEN YOU WORK, YEAR, BY MONTH and"},
-		{page: "Log", next: "a session's page:", says: "/ finds a session by its id's start or its directory's name"},
+		{page: "Log", next: "a session's page:", says: "/ finds a session by its id's start, its name or its directory's name"},
 		{page: "a session's page", next: "The Overview's sections", says: "esc goes back where the page was opened from"},
 	}
 	for _, tt := range tests {
