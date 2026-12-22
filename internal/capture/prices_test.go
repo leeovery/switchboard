@@ -2,6 +2,7 @@ package capture
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -40,7 +41,10 @@ func TestTheFramesPricesAreASampleEveryModelAlike(t *testing.T) {
 // before any world asks for it: no row runs past the terminal, and no
 // version's name is cut.
 func TestNoPageBreaksOnTheModelsPricedToday(t *testing.T) {
-	today := standingIn(ledger.Pricing)
+	today, err := standingIn(ledger.Pricing)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range Names() {
 		f := fixture(t, name)
 		if !f.watched() {
@@ -62,6 +66,27 @@ func TestNoPageBreaksOnTheModelsPricedToday(t *testing.T) {
 	}
 }
 
+func TestATodaysModelNoPageWouldDrawIsAnError(t *testing.T) {
+	tests := []struct {
+		name    string
+		version ledger.Version
+		want    string
+	}{
+		{"a family no fixture asks for", ledger.Version{IDs: []string{"claude-verse-1"}, Name: "Verse 1", Family: "verse"}, "the family verse"},
+		{"a version without a price", ledger.Version{IDs: []string{"claude-opus-9"}, Name: "Opus 9", Family: "opus"}, "claude-opus-9"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			table := ledger.Pricing
+			table.Versions = slices.Concat([]ledger.Version{tt.version}, table.Versions)
+
+			if _, err := standingIn(table); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("standingIn with %s = %v, want an error naming %q", tt.version.Name, err, tt.want)
+			}
+		})
+	}
+}
+
 // cutVersion is the first of the versions' names the row cuts short, as it's
 // cut, as "Sonnet 5…", or "" where it cuts none.
 func cutVersion(row string, versions []ledger.Version) string {
@@ -77,8 +102,9 @@ func cutVersion(row string, versions []ledger.Version) string {
 
 // standingIn is the table given with each family's newest versions, and their
 // prices, given the ids of those the fixtures' worlds ask for, newest for
-// newest.
-func standingIn(table ledger.Table) ledger.Table {
+// newest. It's an error for the table to hold a family no world asks for, as
+// no page would draw it, or a version it doesn't price.
+func standingIn(table ledger.Table) (ledger.Table, error) {
 	asked := make(map[string][][]string)
 	for _, v := range drawnVersions {
 		if slices.ContainsFunc(v.IDs, func(id string) bool { return slices.Contains(versionOrder, id) }) {
@@ -87,14 +113,21 @@ func standingIn(table ledger.Table) ledger.Table {
 	}
 	stood := ledger.Table{AsOf: table.AsOf, Plans: table.Plans}
 	for _, v := range table.Versions {
-		ids := asked[v.Family]
+		ids, ok := asked[v.Family]
+		if !ok {
+			return ledger.Table{}, fmt.Errorf("%s is of the family %s, which no fixture asks for: have one ask for it, or pass the family over here", v.Name, v.Family)
+		}
 		if len(ids) == 0 {
 			continue
 		}
+		priced := slices.IndexFunc(table.Models, func(m ledger.Model) bool { return slices.Contains(m.IDs, v.IDs[0]) })
+		if priced < 0 {
+			return ledger.Table{}, fmt.Errorf("the table names %s, %s, but doesn't price it", v.IDs[0], v.Name)
+		}
 		asked[v.Family] = ids[1:]
-		m := table.Models[slices.IndexFunc(table.Models, func(m ledger.Model) bool { return slices.Contains(m.IDs, v.IDs[0]) })]
+		m := table.Models[priced]
 		v.IDs, m.IDs = ids[0], ids[0]
 		stood.Versions, stood.Models = append(stood.Versions, v), append(stood.Models, m)
 	}
-	return stood
+	return stood, nil
 }
