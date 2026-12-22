@@ -298,12 +298,8 @@ type WindowNow struct {
 	// holds it: At zero where it doesn't before it resets, as once it has
 	// reset since it was read. Its Heading is where it's heading, as the
 	// document's project says, and nowhere once Now has reached where it
-	// runs out. A bar's projection goes by it.
+	// runs out.
 	Out RunOut
-	// Projected is the share of it it's heading for by its reset at Now, as
-	// a bar's projection fills to: all of it where it runs out at its limit;
-	// nil where nothing says, and while it's held or not started.
-	Projected *float64
 	// HeldAsOwn is set where a limit holds it as its own, as standing's
 	// holds says: one the router's limit names, or one read spent; not where
 	// a limit naming no window holds it, as it holds every window alike.
@@ -797,7 +793,7 @@ func (m Moment) windowNow(s windowStates, w judged, name WindowName) WindowNow {
 		wn.Back, wn.Since = wn.At, m.doc.reachedIn(a, w.window, m.Now)
 	}
 	wn.Capped, wn.CappedAsRead = s.capped(key), m.doc.reserveHolds(a) && slices.Contains(a.AtReserve, key)
-	wn.RunsOut, wn.Out, wn.Projected = wn.Kind == WindowRunsOut, w.out, projected(wn.Kind, w.out.Projection)
+	wn.RunsOut, wn.Out = wn.Kind == WindowRunsOut, w.out
 	wn.RunsOutAhead = wn.Unheld == WindowRunsOut
 	wn.HeldAsOwn = s.stood.holds(key)
 	wn.Unused = !wn.Shared && !wn.readStale() && !wn.shows()
@@ -822,24 +818,6 @@ func (w WindowNow) readStale() bool {
 // lacks, as WindowNone, or a model's own it hasn't used, as Unused.
 func (w WindowNow) Without() bool {
 	return w.Kind == WindowNone || w.Unused
-}
-
-// projected is the share of a window of the given kind, heading as p says,
-// that it's heading for by its reset, as a bar's projection fills to: all of
-// it where it runs out; nil where p says nothing, and while it's held at its
-// limit or not started.
-func projected(kind WindowKind, p score.Projection) *float64 {
-	if kind == WindowLimited || kind == WindowNotStarted {
-		return nil
-	}
-	switch p.Kind {
-	case score.RunsOut:
-		return new(1.0)
-	case score.OnPace:
-		return new(p.AtReset)
-	default:
-		return nil
-	}
 }
 
 // windowNames are the windows of doc's accounts, and those a probe of one

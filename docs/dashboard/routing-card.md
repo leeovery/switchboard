@@ -35,6 +35,7 @@ You can't pick an account that can't take a session. That's an account:
 
 - at a limit;
 - whose token is refused;
+- whose subscription has ended, which reads `subscription lapsed`;
 - with no token;
 - holding the token of another subscription, which reads `wrong token`.
 
@@ -62,8 +63,8 @@ alone. Use it to pin the session to an account, or back to `auto`. It has no `m`
 ## Good to know
 
 - **Accounts show by their labels.** They aren't numbered, here or on any tab.
-- **A removed account leaves the card within about 3 seconds.** The router takes it out of its
-  pool, and sessions still on its token count as the primary's.
+- **A removed account leaves the card within about 3 seconds.** The router takes it out of its pool,
+  and sessions still on its token count as the primary's there.
 - **A new account joins the card once the router restarts.** Until then, Accounts and Trends show
   it by its label only. [Upgrades and restarts](../upgrades-and-restarts.md) says when the router
   restarts.

@@ -4,54 +4,31 @@ import (
 	"slices"
 	"time"
 
-	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/dayfile"
-	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// WeeksPage is Weeks as the dashboard draws it: the eight weeks to this one,
-// by their first days; each account's peaks in them and its verdict, and
-// every account's; and the capacity verdict over the last 7 whole weeks.
+// WeeksPage is the weeks Accounts' views draw: a run of weeks, by their
+// first days; and each account's peaks in them and its verdict over them, and
+// every account's.
 type WeeksPage struct {
-	// Weeks are the eight weeks' first days' dates, oldest first, this week
-	// last.
+	// Weeks are the weeks' first days' dates, oldest first.
 	Weeks []string
 	// Accounts are each configured account's row, in the config's order,
 	// and All every account's, each week the mean of their peaks.
 	Accounts []WeeksRow
 	All      WeeksRow
-	Capacity Capacity
-	// Window is the key of the window a week long the peaks are of, as
-	// internal/claude names it.
-	Window string
-	// ShortEach are the accounts, by id, in the config's order, that hit
-	// their limit in each week Capacity counts short, where the same ones
-	// did each time: none where they differed, or none was short.
-	ShortEach []string
-	// SameWeeks is set where the replay without Capacity's Drop finds short
-	// the very weeks short as the accounts stand, and some are; and
-	// NoneShortWithout where it finds none short that weren't already. Each
-	// is unset where none is named to drop.
-	SameWeeks, NoneShortWithout bool
-	// DropPrice is what the plan of Capacity's Drop costs a month, as of
-	// today: nil where its plan isn't known, or none is named to drop.
-	DropPrice *ledger.Picodollars
 
-	// past is what the page was built of, for At to build it afresh.
+	// past is what the page was built of.
 	past Past
 }
 
 // WeeksRow is an account's row of Weeks, or every account's: its verdict, as
-// Capacity gives it, and its peak in each of the eight weeks, as Weeks lists
-// them. Of an account, its verdict's AccountName names it, and Primary
-// marks the primary; and Used is what it used of its weeks its
-// verdict is over, their peaks' mean: nil where none is known.
+// Capacity gives it, and its peak in each of the weeks, as Weeks lists them.
+// Of an account, its verdict's AccountName names it.
 type WeeksRow struct {
 	AccountVerdict
-	Primary bool
-	Used    *float64
-	Peaks   []WeekPeak
+	Peaks []WeekPeak
 
 	// told is what each of the page's weeks tells of it, as its peaks are
 	// placed, as Weeks' facts sum them: none of a week not whole.
@@ -91,9 +68,8 @@ func Peak(share float64, open bool) string {
 // them as Weeks places them, the resets of the days lookBack before them
 // telling the week still running as they begin, then those after dropped,
 // so each of the n before this week is whole, at its peak as the reset after
-// it filed it; and the capacity verdict over those of the n that are whole.
-// Weeks' own page is of eight to this one; Compare's WEEKS reaches over as
-// many as its period has, to its last week.
+// it filed it; and the verdicts over those of the n that are whole.
+// Compare's WEEKS reaches over as many as its period has, to its last week.
 func (p Past) weeksOver(n int, last time.Time) WeeksPage {
 	in := p.in
 	this, first := weekOf(dayfile.CivilOf(in.Now), in.WeekStarts), weeksTo(last, in.WeekStarts, n)
@@ -103,30 +79,19 @@ func (p Past) weeksOver(n int, last time.Time) WeeksPage {
 	placed := slices.DeleteFunc(weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, days, in.Accounts),
 		func(w placedWeek) bool { return w.week > lastDate })
 	isWhole := wholeWeek(days, this)
-	pl := plans{accounts: in.Accounts, table: in.Prices}
-	j := judgingOf(placed, isWhole, in.Accounts, pl, in.WeekWindow)
-	page := WeeksPage{
-		Weeks:    weekDates(first, n),
-		Capacity: j.capacity(),
-		Window:   in.WeekWindow,
-		past:     p,
-	}
+	r := replayOf(placed, isWhole, in.Accounts, plans{accounts: in.Accounts, table: in.Prices}, in.WeekWindow)
+	verdicts := capacityOf(placed, isWhole, in.Accounts, r, in.WeekWindow).Accounts
+	page := WeeksPage{Weeks: weekDates(first, n), past: p}
 	byWeek, placedBy := make(map[string]Week, len(placed)), make(map[string]placedWeek, len(placed))
 	for i, w := range weeksOf(placed, in.Accounts) {
 		byWeek[w.Week], placedBy[w.Week] = w, placed[i]
 	}
-	tells := page.toldOf(placedBy, isWhole, j.r)
-	for x, a := range in.Accounts {
-		row := WeeksRow{AccountVerdict: page.Capacity.Accounts[x], Primary: a.Primary, Peaks: page.peaksOf(byWeek, placedBy, x), told: tells[x]}
-		if rec := j.records[x]; rec.weeks > 0 {
-			used := meanOf(rec.used, rec.weeks)
-			row.Used = &used
-		}
-		page.Accounts = append(page.Accounts, row)
+	tells := page.toldOf(placedBy, isWhole, r)
+	for x := range in.Accounts {
+		page.Accounts = append(page.Accounts, WeeksRow{AccountVerdict: verdicts[x], Peaks: page.peaksOf(byWeek, placedBy, x), told: tells[x]})
 	}
 	all := len(in.Accounts)
-	page.All = WeeksRow{AccountVerdict: page.Capacity.Accounts[all], Peaks: page.peaksOf(byWeek, placedBy, all), told: tells[all]}
-	page.judge(j.r, pl, dayfile.DateOf(in.Now))
+	page.All = WeeksRow{AccountVerdict: verdicts[all], Peaks: page.peaksOf(byWeek, placedBy, all), told: tells[all]}
 	return page
 }
 
@@ -148,9 +113,9 @@ func (page WeeksPage) toldOf(placed map[string]placedWeek, isWhole func(week str
 			continue
 		}
 		for x, a := range accounts {
-			tells[x][i] = w.recordOf(x, a, page.Window).told()
+			tells[x][i] = w.recordOf(x, a, page.past.in.WeekWindow).told()
 		}
-		if week, judged := w.judged(accounts, page.Window); judged {
+		if week, judged := w.judged(accounts, page.past.in.WeekWindow); judged {
 			tells[len(accounts)][i] = r.toldOf(week)
 		}
 	}
@@ -170,10 +135,10 @@ func (page WeeksPage) peaksOf(byWeek map[string]Week, placed map[string]placedWe
 			continue
 		}
 		a := w.Accounts[x]
-		if share, known := a.Peaks[page.Window]; known {
+		if share, known := a.Peaks[page.past.in.WeekWindow]; known {
 			peaks[i].Share, peaks[i].AtCap = &share, page.atCap(placed[date], x)
 		}
-		peaks[i].Open = slices.Contains(a.Open, page.Window)
+		peaks[i].Open = slices.Contains(a.Open, page.past.in.WeekWindow)
 	}
 	return peaks
 }
@@ -184,7 +149,7 @@ func (page WeeksPage) peaksOf(byWeek map[string]Week, placed map[string]placedWe
 func (page WeeksPage) atCap(w placedWeek, x int) bool {
 	accounts := page.past.in.Accounts
 	reached := func(j int) bool {
-		peak, ok := w.peaks[j][page.Window]
+		peak, ok := w.peaks[j][page.past.in.WeekWindow]
 		return ok && peak.known && peak.atCap(accounts[j])
 	}
 	if x < len(accounts) {
@@ -196,23 +161,4 @@ func (page WeeksPage) atCap(w placedWeek, x int) bool {
 		}
 	}
 	return false
-}
-
-// judge gives what the verdict says beside its counts, of the replay r of
-// the accounts on the plans pl: who was short each time; and where one is
-// named to drop, how the weeks short without it compare with now's, and its
-// plan's price on the day with the date today.
-func (page *WeeksPage) judge(r replay, pl plans, today string) {
-	for _, x := range r.shortEach() {
-		page.ShortEach = append(page.ShortEach, pl.accounts[x].ID)
-	}
-	drop := slices.IndexFunc(pl.accounts, func(a config.Account) bool { return a.ID == page.Capacity.Drop })
-	if drop < 0 {
-		return
-	}
-	page.SameWeeks, page.NoneShortWithout = r.without(drop)
-	if plan, ok := pl.of(page.Capacity.Drop); ok {
-		price := plan.Price(today)
-		page.DropPrice = &price
-	}
 }

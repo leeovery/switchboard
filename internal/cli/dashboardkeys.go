@@ -39,7 +39,7 @@ var keysSaid = map[string]string{
 		"shown for one account between the accounts.",
 	"Log": "end, or esc, follows the newest line again while the table is paused; enter opens the chosen " +
 		"line's details, and s its session's page; f sets the columns and which lines show; / finds a session " +
-		"by its id's start or its directory's name; and esc, with a filter on, clears it.",
+		"by its id's start, its name or its directory's name; and esc, with a filter on, clears it.",
 	"a session's page": "esc goes back where the page was opened from, or closes the open turn; enter " +
 		"opens the chosen turn into its requests, or the chosen request's details.",
 }

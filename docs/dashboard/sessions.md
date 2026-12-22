@@ -122,6 +122,6 @@ windows of the account depend on the height:
 | `<` `>` | On the List only, steps the period back and on in time. |
 | `-` `+` | On the List only, changes the length of the period. |
 | `n` | On the List only, goes back to now. |
-| `j` `k` | Scroll the List a row. |
+| `j` `k` | Scroll the List a row, or the Switchboard if it doesn't fit. |
 
 The keys every page shares are on [Every page](every-page.md).

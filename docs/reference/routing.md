@@ -101,8 +101,9 @@ account heading for its limit.
   - a new session, and a request without a session;
   - a session chosen afresh after an idle hour;
   - a move after a compaction;
+  - a running session moved by a pin set with `--move`;
   - a session moved off an account that can't serve it, or whose own pin gives way.
-- **What stays:** running sessions, and a session with a pin of its own.
+- **What stays:** every other running session, and a session with a pin of its own.
 
 An account without a 5-hour window is never under pressure. When every account is under pressure,
 pressure changes nothing. Use outside the router shows only when the router next reads the
@@ -157,7 +158,9 @@ judges it.
 | One day to under six | The day only, such as `out ~Tue` |
 | Six to seven days, on the weekday of today | The day and the date, such as `out ~Thu 12 Nov` |
 
-Past a day, the run-out shows the day only, because a forecast that far out can miss by a day.
+Past a day, the run-out shows the day only, because a forecast that far out can miss by a day. How
+much busier the pool could get before it runs out is its margin, on
+[Runway](../dashboard/runway.md).
 
 ## Related
 

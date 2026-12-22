@@ -50,9 +50,10 @@ The new Mac has no config, so `import` lays down the config from the folder. The
 1. Run `switchboard setup`. The Accounts step lists every account without a token, because the
    export holds none. Press `t` on each account to make its token.
 2. Once the router has started and finished its first upgrade steps, which takes moments, run
-   `switchboard import ~/Dropbox/switchboard` again. Until then, `import` answers `the history
-   waits on its move onto the accounts' new ids: import once it's done`. Then `import` prints
-   what it took in, such as `imported 1 folder: 27 days added, 3 merged`.
+   `switchboard import ~/Dropbox/switchboard` again. Until then, `import` says what it waits on,
+   such as `the history waits on its move onto the accounts' new ids: the router is making it; try
+   again once it's done`. Then `import` prints what it took in, such as `imported 1 folder: 27 days
+   added, 3 merged`.
 
 If `[export] dir` names a folder on the new Mac, the new Mac goes on exporting. If not, `import`
 warns. The router then exports nothing until that folder, or the folder it goes in, is there.

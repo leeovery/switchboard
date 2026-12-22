@@ -42,8 +42,8 @@ no request is in flight. To restart it now, run `switchboard service restart`.
 ## An upgrade not taken up because the disk is full
 
 Before it restarts, the router copies the new version in beside its own copy. If it can't, it
-carries on as it is, and `switchboard status` shows `restart due (upgraded)`. Its log says why
-once, at warn.
+carries on as it is, and `switchboard status` still shows `restart due since Mon 14:02 (upgraded)`.
+The dashboard shows `restart due (upgraded)`. The router's log says why once, at warn.
 
 ```bash
 # Check for room on the disk

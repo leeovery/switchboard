@@ -77,10 +77,11 @@ work and side have used Fable this week, and personal hasn't.
 |---|---|
 | An account has used the Fable week | Its bar, percentage and words. |
 | A limit names an account's Fable week | The FABLE section, even at 0%, with that account's bar and words, such as `limit · back Sun`. |
-| The FABLE section shows, and a limit or the cap keeps an account from every request until the Fable week resets | That account's words, such as `limit · back Sun` or `at cap · back Sun`, used or not, side by side or stacked. |
-| The FABLE section shows, and a limit that names no window holds an account | That account's words, such as `limit · back 15:54`, even if the limit lifts before the Fable week resets. |
-| An account hasn't used the Fable week, side by side | `no Fable use`, or `no use` if room is short or USAGE is by account. |
-| An account hasn't used the Fable week, stacked | Nothing: the account is left out of the FABLE section, unless a hold keeps it from every request until the Fable week resets. |
+| The FABLE section shows, and a limit or the cap keeps an account that used it from every request until the Fable week resets | That account's words, such as `limit · back Sun` or `at cap · back Sun`. |
+| The FABLE section shows, and a limit that names no window holds an account that used it | That account's words, such as `limit · back 15:54`, even if the limit lifts before the Fable week resets. |
+| An account hasn't used the Fable week, side by side | `no Fable use`, or `no use` if room is short or USAGE is by account, whatever limit or cap holds the account. |
+| An account hasn't used the Fable week, stacked | Nothing: the account is left out of the FABLE section. |
+| The FABLE section shows, and an account at 0% has a refused token, or its last read failed or was refused | `token refused`, `subscription lapsed` or `not read since 14:20`, in place of the two rows above. Stacked, the account keeps its row. |
 | No account has used the Fable week, and no limit names it | No FABLE section at all. |
 
 The section goes once the Fable week of every account resets to 0 and no limit names it. It
@@ -221,7 +222,7 @@ as those in the stills.
 | Part | Wide | Narrow |
 |---|---|---|
 | USAGE | Windows side by side from 84 columns with two windows, each bar at least 12 cells. With rows to spare, the windows stack instead, a section each at the full width. | The windows stack, as `usage` stacks them. |
-| ROUTING and SESSIONS | One row an account and one row a session, from 83 columns with a name column of 16. | Two rows each. |
+| ROUTING and SESSIONS | One row an account and one row a session, from 81 columns. | Two rows each. |
 | COMING UP and LATELY | Side by side, from 95 columns. | LATELY goes under COMING UP. |
 
 - **The name column** is as wide as the longest name, up to 24 cells of label, if the screen has

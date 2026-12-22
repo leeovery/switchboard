@@ -74,6 +74,8 @@ puts `pool_label` after it too.
   | Letters, digits, `.`, `-` and `_`, up to 64 characters | `<repository>/.claude/worktrees/<name>` |
   | Segments of those, `/` apart, as `feature/auth` | The segments joined by `+`, as `feature+auth` |
   | A pull request, as `#123`, or anything else | The folder `claude` started in |
+- **Every other text** is cut to 200 bytes.
+- **A list,** such as `tried`, `betas` or `tools`, keeps its first 32 entries.
 - **`name` came in after `schema` 1,** and keeps it at 1. A reader that doesn't know `name`
   passes over it.
 
@@ -232,6 +234,8 @@ Beside those, `shape` holds each of these settings the request gave:
 | `answer` | object | The answer the client got. See below. |
 | `usage` | object | The closing usage of the answer, as the API gave it, field for field. |
 | `limits` | object | The `anthropic-ratelimit-unified-*` headers of the answer, with the prefix taken off. |
+
+`usage` is left out if it runs past 8 KiB. `limits` holds 64 headers at most, and `blocks` 32 kinds.
 
 `answer` holds these:
 

@@ -122,8 +122,9 @@ switchboard: couldn't read the config (…) — starting claude without it
 That happens in these cases:
 
 - the config can't be read, and the router doesn't answer;
-- no account has a usable token;
-- `claude` would go direct, but can't find where the router keeps its state.
+- no account has a usable token, and the config has no pools, or only one without a fence;
+- `claude` would go direct, but can't find where the router keeps its state, and the config has no
+  pools.
 
 ### With an API key
 
@@ -143,9 +144,9 @@ there: the router address, the custom headers, and the hint setting.
 | If the inner `claude` | It |
 |---|---|
 | Has an API key | Leaves out what switchboard set. |
-| Starts without switchboard | Keeps the session's routing, because the session's router still runs. |
+| Starts without switchboard, for example with no config or token | Keeps the session's routing, because the session's router still runs. If a pool is fenced, that's only inside the session's own pool. |
 | Points at a gateway of its own | Leaves out what switchboard set. |
-| Found the router down, or had no config or token | Leaves out what switchboard set. |
+| Found the router down | Leaves out what switchboard set. |
 
 When it keeps the routing, the line on stderr ends
 `— starting claude through this session's router`. What you set yourself stays, your own custom
@@ -184,6 +185,7 @@ Inside a pool, the rules above narrow to the pool:
 | `--account` | Must name an account of the pool. |
 | Direct | Goes out only on the pool's accounts. |
 | Claude Code's own login | Refused inside a fence, and inside a session of a fenced pool. |
+| No account of the pool has a usable token | `claude` starts nothing, unless the config has one pool only and it isn't fenced. |
 
 - **Routed,** the router is told the pool in a header, and `SWITCHBOARD_POOL` holds its id for the
   skill.

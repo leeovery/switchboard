@@ -68,6 +68,8 @@ log. You don't need to do anything. The files are listed in
 |---|---|
 | `another Mac exported it before switchboard made account ids` | Upgrade that Mac, let the move finish there, and export again. |
 | `its accounts record hasn't synced yet` | Import again once the sync is done. |
+| `its config hasn't synced yet` | Import again once the sync is done. |
+| `its config doesn't read` | The copy of the config in that folder is damaged. Export again on that Mac. |
 | `it holds an export without its export.json` | Export again on that Mac, or wait for the sync. |
 | `its accounts record doesn't read` | The `accounts.json` in that folder is damaged. Export again on that Mac. |
 | `there's nothing to import in <dir>: each Mac's folder in it was passed over` | See the reason named above each folder. |

@@ -95,6 +95,7 @@ func NewHistory(in HistoryInput) History {
 	placed := weeklyOf(in.WeekWindow, in.WeekStarts, in.Now).placedWeeks(before, all, in.Accounts)
 	counted := countedFrom(asked, all, in.Began)
 	_, days := splitAt(all, counted)
+	isWhole := wholeWeek(all, weekOf(to, in.WeekStarts))
 	last, whole := askedPeriod(from, to, in.WeekStarts)
 	return History{
 		Days:     days,
@@ -104,7 +105,7 @@ func NewHistory(in HistoryInput) History {
 		Tokens:   tokensOf(days, p, in.names(), v, counted, in.WeekStarts),
 		Totals:   accountTotalsOf(before, all, in.Accounts, movedNamed(in.Moved, all), v),
 		Plans:    plansOf(all, p, pricedOver(asked, last.Format(time.DateOnly), counted, whole)),
-		Capacity: capacityOf(placed, wholeWeek(all, weekOf(to, in.WeekStarts)), in.Accounts, p, in.WeekWindow),
+		Capacity: capacityOf(placed, isWhole, in.Accounts, replayOf(placed, isWhole, in.Accounts, p, in.WeekWindow), in.WeekWindow),
 		Removed:  removedNamed(in.Removed, days),
 		Moved:    movedNamed(in.Moved, days),
 	}

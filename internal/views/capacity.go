@@ -96,34 +96,9 @@ type AccountVerdict struct {
 }
 
 // capacityOf is Capacity over the weeks of placed that isWhole reports are
-// whole, of the accounts given, their plans p, their week the window with the
-// given key.
-func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, p plans, key string) Capacity {
-	return judgingOf(placed, isWhole, accounts, p, key).capacity()
-}
-
-// judging is what Weeks judges the accounts by: the accounts, the replay,
-// and each account's record, in the config's order.
-type judging struct {
-	accounts config.Accounts
-	r        replay
-	records  []record
-}
-
-// judgingOf is what Weeks judges by over the weeks of placed that isWhole
-// reports are whole, of the accounts given, their plans p, their week the
+// whole, of the accounts given, r their replay over them, their week the
 // window with the given key.
-func judgingOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, p plans, key string) judging {
-	j := judging{accounts: accounts, r: replayOf(placed, isWhole, accounts, p, key), records: make([]record, len(accounts))}
-	for x := range accounts {
-		j.records[x] = recordOf(placed, isWhole, x, accounts[x], key)
-	}
-	return j
-}
-
-// capacity is Capacity of the accounts judged.
-func (j judging) capacity() Capacity {
-	r, accounts := j.r, j.accounts
+func capacityOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
 	c := Capacity{Weeks: len(r.weeks), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
 	without := make([]int, len(accounts))
 	for x := range accounts {
@@ -133,7 +108,7 @@ func (j judging) capacity() Capacity {
 	c.Accounts = make([]AccountVerdict, 0, len(accounts)+1)
 	several := len(accounts) > 1
 	for x, a := range accounts {
-		v := j.records[x].verdict(c.Verdict == OneMoreThanYouNeed && without[x] <= c.Short)
+		v := recordOf(placed, isWhole, x, a, key).verdict(c.Verdict == OneMoreThanYouNeed && without[x] <= c.Short)
 		v.Account, v.AccountName = a.ID, status.ConfiguredName(a)
 		if several {
 			v.WithoutIt = &without[x]
@@ -274,7 +249,12 @@ func (r replay) count(short func(week replayed) bool) int {
 // shortAsNow reports whether some account hit its limit in the week, its peak
 // at its cap.
 func (r replay) shortAsNow(week replayed) bool {
-	return r.shortIn(week) != nil
+	for x, use := range week.peaks {
+		if use >= week.caps[x] {
+			return true
+		}
+	}
+	return false
 }
 
 // shortWithout reports whether the week would have been short without the
@@ -296,52 +276,6 @@ func (r replay) shortWithout(week replayed, dropped ...int) bool {
 		}
 	}
 	return false
-}
-
-// shortIn are the indexes of the accounts that hit their limit in the week,
-// their peaks at their caps.
-func (r replay) shortIn(week replayed) []int {
-	var short []int
-	for x, use := range week.peaks {
-		if use >= week.caps[x] {
-			short = append(short, x)
-		}
-	}
-	return short
-}
-
-// shortEach are the indexes of the accounts short in each week short as the
-// accounts stand, where the same ones were each time: none where they
-// differed, or none was short.
-func (r replay) shortEach() []int {
-	var each []int
-	for _, week := range r.weeks {
-		short := r.shortIn(week)
-		switch {
-		case short == nil:
-		case each == nil:
-			each = short
-		case !slices.Equal(short, each):
-			return nil
-		}
-	}
-	return each
-}
-
-// without compares the weeks a replay without the account with index x
-// finds short with those short as the accounts stand: same, where they're
-// the very weeks, and some are short; and noneNew, where none it finds short
-// wasn't already.
-func (r replay) without(x int) (same, noneNew bool) {
-	same, noneNew = true, true
-	some := false
-	for _, week := range r.weeks {
-		was, is := r.shortAsNow(week), r.shortWithout(week, x)
-		same = same && was == is
-		noneNew = noneNew && (was || !is)
-		some = some || was
-	}
-	return same && some, noneNew
 }
 
 // shortWithOneMore reports whether the week would have been short with one

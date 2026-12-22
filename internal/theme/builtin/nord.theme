@@ -7,10 +7,10 @@
 # invented: text.muted and text.subtle, between its bright greys and its dark
 # ones, and bg.attention, a faint blend of its yellow into the canvas,
 # settled by eye. The bars fill along the dashboard's ramp from before
-# themes: Nord's Aurora green, yellow, orange and red. History's families,
-# versions and days take the shades its frames are drawn in: Opus in Nord's
-# darkest Frost, an older version a darker blend of its family's hue, and the
-# days stepping up Frost to a pale ice.
+# themes: Nord's Aurora green, yellow, orange and red. The model
+# families, versions and days take the shades the frames are drawn in: Opus in
+# Nord's darkest Frost, an older version a darker blend of its family's hue,
+# and the days stepping up Frost to a pale ice.
 
 # Text, bright to faint.
 text.primary = #ECEFF4

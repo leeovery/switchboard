@@ -85,15 +85,15 @@ router has taken it up.
 
 | Words | When they show |
 |---|---|
+| `no 5-hour limit` | The account has no 5-hour window, such as a verified Ultra account. It shows in place of the bar, or as `no limit` if room is short. |
+| `no Fable use` | The account hasn't used the Fable week, and no limit names that week. It shows in place of the bar, or as `no use` if room is short, whatever limit or cap holds the account. |
 | `limit · back 15:54` | Claude's limit is in force on the window. It also shows on another window if a limit keeps the account from every request until that window resets. |
 | `limit` | Claude's limit is in force on the window, and Anthropic refused the account's last read, so no time brings the account back. Only a clean read does. |
+| `not started` | The 5-hour window hasn't started yet. |
 | `at cap · back 17:10` | The window has reached the cap, so the router keeps the account back. It also shows on another window if the cap keeps the account from every request until that window resets. |
 | `out ~16:05` | The window runs out before it resets. Within a day, the time shows. |
 | `out ~Sat` | It runs out more than a day ahead, so the day shows only, because a forecast days out can miss by a day. |
 | `out ~Thu 12 Nov` | It runs out on the same weekday as today, a week on, so the date shows. |
-| `no 5-hour limit` | The account has no 5-hour window, such as a verified Ultra account. It shows in place of the bar, or as `no limit` if room is short. |
-| `no Fable use` | The account hasn't used the Fable week. It shows in place of the bar, or as `no use` if room is short. |
-| `not started` | The 5-hour window hasn't started yet. |
 | `19%/day till Sun 21:00` | Otherwise, the allowance: how much you can spend an hour or a day and still last to the reset. |
 | `34% till 16:30` | In place of the allowance, under an hour from the 5-hour window's reset, or under a day from a week's reset: the room itself. |
 
@@ -131,20 +131,20 @@ pinned ones while the pool's pin is set. It shows if there's more than one accou
 The week and the 5-hour window show for every account that has them, used or not. The Fable
 week shows only if an account has used it.
 
-`usage` learns which windows an account has from the API's answers, never from its plan. A
-verified Ultra account reports no 5-hour window. Stacked, a window leaves out an account that
-doesn't have it. The Fable section also leaves out an account that hasn't used it. The
-exception is an account that a limit or the cap keeps from every request until the Fable week
-resets: its row shows that hold.
+`usage` learns which windows an account has from the API's answers, never from its plan. A verified
+Ultra account reports no 5-hour window. Stacked, a window leaves out an account that doesn't have
+it. The Fable section also leaves out an account that hasn't used it, but for the
+exceptions in the table.
 
 | If | `usage` |
 |---|---|
 | No account has a window | Leaves the window out. |
 | No account has used the Fable week, and no limit names it | Leaves the Fable week out. |
 | A limit names an account's Fable week | Shows the Fable week, even at 0%. |
-| The Fable week shows, and a limit or the cap keeps an account from every request until the Fable week resets | That account's Fable row reads `limit · back Sun` or `at cap · back Sun`. |
-| The Fable week shows, and a limit that names no window holds an account | That account's Fable row reads `limit · back 15:54`, even if the limit lifts before the Fable week resets. |
-| The Fable week shows, and an account's last read failed | That account's Fable row shows as last read. |
+| The Fable week shows, and an account hasn't used it | That account reads `no Fable use`, whatever limit or cap holds it. Stacked, its row is left out. |
+| The Fable week shows, and a limit or the cap keeps an account that used it from every request until the Fable week resets | That account's Fable row reads `limit · back Sun` or `at cap · back Sun`. |
+| The Fable week shows, and a limit that names no window holds an account that used it | That account's Fable row reads `limit · back 15:54`, even if the limit lifts before the Fable week resets. |
+| The Fable week shows, and an account has a refused token, or its last read failed or was refused | That account's Fable row shows as last read, even at 0%, with `token refused`, `subscription lapsed` or `not read since 14:20`. Stacked, it keeps its row. |
 | An account isn't read yet | Keeps its rows, because it may have any window. |
 
 ### A token near the end of its year

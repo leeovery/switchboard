@@ -13,7 +13,7 @@ priming 08:00-23:00: work at 04:10 and side at 06:40
 |---|---|
 | What a probe sends | One request for each model family, Haiku and Fable, each capped at one output token |
 | An account unread for | 5 minutes, then the router probes it on its rounds |
-| Before a week resets | One probe in the last 5 minutes, unless something read the account then |
+| Before a week resets | One probe in the last 5 minutes, unless something read that week then |
 | A probe that reads nothing | Tried again after 2 minutes, then twice as long each time, up to 30 minutes |
 | The retries end | Once a probe reads the account, or the account goes out on another token |
 | A probe due while the Mac slept | Sent within a minute of waking |
@@ -22,9 +22,9 @@ priming 08:00-23:00: work at 04:10 and side at 06:40
 
 ## Probes
 
-Every answer the router relays carries the whole usage of its account. So an account in use
-through the router is always current. The router reads the other accounts itself, around the
-clock, whether a dashboard is open or not.
+Each answer to a message carries the usage of its account, so an account in use through the router
+stays current. The week of one model comes only on that model's answers. The router reads the other
+accounts itself, around the clock, whether a dashboard is open or not.
 
 A probe is a request, so probing an idle account starts its 5-hour window, if it has one. The
 router never probes an account whose 5-hour window has lapsed, except in these cases:
@@ -55,10 +55,11 @@ answer, a probe or a prime:
 | Anthropic refused its last read: its subscription ended, or its token was refused | Probes it at any hour, on the backoff for a probe that reads nothing. A renewal shows within 30 minutes. A new session's choice doesn't probe it any sooner, nor does the dashboard after a window resets. `R` on the dashboard does, and so do `status --refresh` and `usage --refresh`. |
 | Anything else | Probes it. |
 
-The router also probes each account once in the 5 minutes before a week resets. That way the last
-use of the week is read before it goes. If that probe starts a lapsed window, the account's next
-prime is skipped, and the schedule settles back by itself. When these needs pull against each
-other, routing comes first, then accurate readings, then priming.
+The router also probes each account once in the 5 minutes before a week resets, unless something
+read that week then. That way the last use of the week is read before it goes. An account busy on
+Opus is still probed before its Fable week resets. If that probe starts a lapsed window, the
+account's next prime is skipped, and the schedule settles back by itself. When these needs pull
+against each other, routing comes first, then accurate readings, then priming.
 
 How each account's probes went outlasts a restart, in `state.json`. A restarted router waits
 out the backoff as though it had run on. An account given another token while the router was
@@ -68,7 +69,7 @@ stopped starts afresh.
 
 Some commands probe every account, because you asked them to:
 
-- `usage --probe` and `dashboard --probe`;
+- `usage --probe`, `status --probe` and `dashboard --probe`;
 - `usage`, `status` or `dashboard` while the router is down.
 
 `accounts add`, `accounts token` and `setup` probe the token they're given, to check it. `setup`
@@ -82,7 +83,8 @@ usable token and a 5-hour window, in the order of the config.
 1. Resets fall every 5 hours divided by N. The first falls half a step after the day starts.
 2. Each account is primed five hours before its first reset. That time is the account's slot.
 3. Each slot is taken back to the ten-minute mark it falls in, and its resets move back with it.
-4. Each prime goes out 5 seconds after its slot. The Mac's clock runs a little ahead of the API. The 5 seconds land the prime within the ten minutes of the slot.
+4. Each prime goes out 5 seconds after its slot. The Mac's clock may run a little ahead of the API.
+   The 5 seconds land the prime within the ten minutes of the slot.
 
 Anthropic takes the start of every window back to its ten-minute mark, so the schedule shows where
 each window really starts. With two accounts, the first is primed at 04:10 and resets at 09:10,
@@ -104,7 +106,7 @@ doesn't answer, the Fable request falls back to the one before.
 | If | Then |
 |---|---|
 | The account's answers carry no 5-hour window | It gets no slot, and the router spreads the schedule over the rest. The log says `no window to prime`. |
-| Every account lacks a 5-hour window | `setup` skips its Priming step and says why. |
+| The `plan` of every account is `ultra` | `setup` skips its Priming step and says why. |
 | The window is already running, for example after a late night | No prime. The slot shifts for the day. |
 | A prime reads nothing, or doesn't start the window | It's logged as a warning, and sent again 5 minutes later. |
 | A limit or a spent week keeps the account back from every request, or the router refused its token | It isn't primed while it stays that way. |

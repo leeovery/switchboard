@@ -78,11 +78,13 @@ direct on the pool's accounts, as `when_router_down` says.
 None of the accounts in the pool can take it, and nothing falls back to another pool. What follows
 the `;` says why for each account, for example `account m4zq: …`.
 
-| If an account says | Then |
+| If it says | Then |
 |---|---|
 | `taken up when the router restarts` | Wait, or run `switchboard service restart`. |
-| A problem, such as a token | Give the account what it lacks. |
-| A limit | Wait for a window to reset. Nothing falls back to another pool. |
+| A problem with a token | Give the account a token, as the message says. |
+| `subscription lapsed` or `token refused` | See [Troubleshooting: an account's token or subscription](tokens.md). |
+| `the upstream refused it lately` | Wait. The router tries the account again within ten minutes. |
+| `the pool has no accounts` | Add an account to the pool, or move one in. |
 
 An account taken up when the router restarts was added since the router started. The router
 restarts itself to take it up once no request is in flight. `switchboard service restart` does it

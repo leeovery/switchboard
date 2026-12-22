@@ -219,7 +219,7 @@ func TestTheRoomAWindowHasAheadByItsProjection(t *testing.T) {
 
 // At every hard moment, the room ahead agrees with the moment's own
 // projection: the room now at Now, its floor where it runs out, at Out.At,
-// and the room Projected leaves at its reset where it lasts; at its cap, the
+// and the room its heading leaves at its reset where it lasts; at its cap, the
 // room its cap leaves; held by a limit, none till it has room again, at Back,
 // and held with its account by its cap, the room its use leaves till its
 // account is back, At, then as the course of the kind it's once that lifts,
@@ -242,7 +242,7 @@ func TestTheRoomAheadAgreesWithTheMomentsProjection(t *testing.T) {
 // against the moment's projection of it.
 func checkRoomAhead(t *testing.T, m status.Moment, a status.AccountNow, w status.WindowNow) {
 	t.Helper()
-	runs, lasts := w.Kind == status.WindowRunsOut, w.Kind == status.WindowOpen && w.Projected != nil
+	runs, lasts := w.Kind == status.WindowRunsOut, w.Kind == status.WindowOpen && w.Out.Kind == score.OnPace
 	drawn := runs || lasts || w.Kind == status.WindowCapped || w.Kind == status.WindowLimited
 	expect := func(at time.Time, want float64, what string) {
 		t.Helper()
@@ -261,7 +261,7 @@ func checkRoomAhead(t *testing.T, m status.Moment, a status.AccountNow, w status
 		expect(w.Next, 1-a.Floor, "at its reset")
 	}
 	if lasts {
-		expect(w.Next, 1-*w.Projected, "at its reset")
+		expect(w.Next, 1-w.Out.AtReset, "at its reset")
 	}
 	held := w.Held || w.WithAccount
 	switch {

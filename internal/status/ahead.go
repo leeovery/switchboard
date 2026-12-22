@@ -24,8 +24,7 @@ import (
 //     back, else none, and keeps that till its reset; it's at the floor from
 //     the start where Out.At is no later.
 //   - An open one falls straight to the room its heading leaves it at its
-//     reset, where that heads on pace there: what Projected fills to, which
-//     the moment gives no window a limit holds.
+//     reset, where that heads on pace there.
 //   - One at its cap keeps the room its cap leaves till its reset.
 //   - One a limit holds has none till it has room again, at Back: as the
 //     limit lifts, or the refusal of its token ends, where that's later, and
