@@ -167,7 +167,7 @@ first, all at once, which takes up to about 10 seconds.
 | If | What `token` does |
 |---|---|
 | The token is for another subscription | Saves nothing, and names the account that has it. If that account is configured here, it says to give the token to that account. |
-| The API doesn't answer | Saves the token unchecked, with a warning. |
+| The API doesn't answer | Saves the token it made unchecked, with a warning. |
 | The token was made but not read or saved | Shows it, and fails. Paste it with `--paste`. |
 | Nothing is saved for another reason | Says why, and fails. |
 
@@ -198,8 +198,16 @@ Otherwise they read it from stdin. To make a token yourself, run `claude setup-t
 in to that subscription.
 
 Neither saves a token the API refuses, one another account has, or one you interrupt. If the API
-doesn't answer, `add` saves nothing, because it can't know the id, while `token` saves it with a
-warning.
+doesn't answer, neither saves anything, and both fail. A token cut short as you copied it looks
+like a whole one, so only the API can tell them apart. `token` says what the account is left with,
+on one line, wrapped here:
+
+```text
+Error: the API didn't answer for the token
+(HTTP 529 · Overloaded), so nothing is saved:
+b6s7 keeps the token it had, so give it again
+in a moment
+```
 
 A token is good for a year from when it's saved. See [Tokens](../reference/tokens.md) for how
 switchboard keeps the date. If an account reads `wrong token`, see

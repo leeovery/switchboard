@@ -159,6 +159,8 @@ The router keeps none of these tokens, only their SHA-256 hashes.
 | The account's subscription isn't known yet | The token's subscription is taken as the account's own. |
 | The API names no subscription for the token | The token is saved. |
 | The token is for another subscription | Nothing is saved. |
+| The API doesn't answer for a token you pasted or piped in | Nothing is saved. The account keeps the token it had, and its date. |
+| The API doesn't answer for a token `accounts token` made | The token is saved, with a warning. It's whole, and good for a year. |
 
 The message for another subscription is `the token is for another subscription, so nothing is
 saved: add it as an account of its own`. It names the account that has the token, if this Mac has

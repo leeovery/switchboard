@@ -86,18 +86,6 @@ func (e *ConfiguredError) Error() string {
 	return "the token is for " + prose.Quoted(e.Label) + " (" + e.ID + "), configured already, so nothing is saved"
 }
 
-// UnansweredError is what adding an account fails with where the API didn't
-// answer for its token, as Why says: an account isn't added until its
-// organization is known.
-type UnansweredError struct {
-	Why string
-}
-
-// Error says the API didn't answer, so nothing is saved, and to try again.
-func (e *UnansweredError) Error() string {
-	return "the API didn't answer for the token (" + e.Why + "), so nothing is saved: an account is added only once it has, to know its subscription, so try again"
-}
-
 // Add registers an account, with the token the user gives, as AddChecked
 // does: the account, its id not yet known, checked first, as CheckNew checks
 // it, the token taken and checked with the API at the config's upstream, and
@@ -181,8 +169,8 @@ func (r Registry) known(ctx context.Context, checked Checked) (Organizations, er
 // ahead of the config, which a later add or remove puts right, as an account
 // the record has and the config hasn't comes back when it's added again.
 func (r Registry) AddChecked(ctx context.Context, adding Adding, token tokens.Token, checked Checked, known Organizations, answer Answer) (Added, error) {
-	if checked.Unchecked {
-		return Added{}, &UnansweredError{Why: checked.Why}
+	if err := checked.Answered(); err != nil {
+		return Added{}, fmt.Errorf("%w: an account is added only once it has, to know its subscription, so try again", err)
 	}
 	record, err := r.Record.Read()
 	if err != nil {

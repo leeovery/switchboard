@@ -451,7 +451,7 @@ func (s *Setup) save(ctx context.Context, f TokenFor, token tokens.Token, pasted
 		return Tokened{}, err
 	}
 	id := f.Account.ID
-	if pasted && checked.Unchecked {
+	if pasted && checked.Answered() != nil {
 		logger.Info("the API didn't answer for a token pasted, so it isn't saved", f.Logged("error", checked.Why)...)
 		return Tokened{Result: TokenUnanswered, Why: pastedUnanswered(checked.Why)}, nil
 	}

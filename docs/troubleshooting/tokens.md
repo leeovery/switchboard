@@ -2,7 +2,7 @@
 
 Each account has a token file, and the API says which subscription a token is for. This page covers
 an account whose subscription has ended, whose token is refused, or whose token belongs to another
-subscription.
+subscription. It also covers a token you pasted that switchboard didn't save.
 
 ## An account reads `subscription lapsed`
 
@@ -58,6 +58,24 @@ switchboard accounts token b6s7
 A read that fails for another reason, such as a timeout or an overloaded API, holds nothing back. The
 account keeps taking sessions on its last reading. Such a read doesn't lift a hold either: only a
 clean read does.
+
+## A token you pasted isn't saved
+
+`switchboard accounts token` fails with `the API didn't answer for the token`. You pasted the
+token, or piped it in, and the API didn't say whether it takes it. The message gives the reason,
+such as `HTTP 529 · Overloaded`.
+
+Nothing is saved. The account keeps the token it had, or still has none. A token cut short as you
+copied it looks like a whole one, so switchboard saves a token you give only once the API has
+answered.
+
+```bash
+# Give the token again in a moment
+switchboard accounts token b6s7 --paste
+```
+
+If switchboard makes the token itself, it saves the token even if the API doesn't answer, with a
+warning.
 
 ## An account reads `wrong token`
 
