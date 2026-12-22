@@ -49,8 +49,8 @@ viz.family.2 = #88C0D0
 viz.family.3 = #B48EAD
 viz.family.4 = #D8DEE9
 
-# The versions' shades: Opus 5.5 and Opus 5, Sonnet 5.5 and Sonnet 5, Fable
-# 5.1, and Haiku 5.5.
+# The versions' shades: Opus 5.6 and Opus 5.5, Sonnet 5.6 and Sonnet 5.5,
+# Fable 5.2, and Haiku 5.5.
 viz.version.1 = #5E81AC
 viz.version.2 = #45648C
 viz.version.3 = #88C0D0

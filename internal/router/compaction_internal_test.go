@@ -114,11 +114,11 @@ func TestTheFirstRequestAfterACompactionMovesItsSessionWhereAChoiceAfreshWouldSe
 			wantOn:     "work", wantReason: reasonSticky,
 		},
 		{
-			name:       "after its compaction, on a model whose thinking is bound to its account: not judged",
+			name:       "after its compaction, on a model whose thinking is bound to its account: moves alike",
 			headers:    afterCompaction(ledger.ClassMain, "auto"),
 			model:      sonnet,
 			sideResets: sideSooner,
-			wantOn:     "work", wantReason: reasonSticky,
+			wantOn:     "side", wantReason: compactedToSide,
 		},
 		{
 			name:       "after its compaction, held by its own pin: not judged",

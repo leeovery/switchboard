@@ -69,7 +69,7 @@ func TestEachKindOfCountIsWorthItsPrice(t *testing.T) {
 }
 
 func TestEachModelIsPricedAsAnthropicsPricingPageGivesIt(t *testing.T) {
-	// The prices Anthropic's pricing page gave on 17 November 2026, as dollars
+	// The prices Anthropic's pricing page gave on 22 December 2026, as dollars
 	// a million tokens: of input, writing the cache for five minutes and for
 	// an hour, reading it, and output; Claude Haiku 5.5's for a prompt up to
 	// 100,000 tokens.
@@ -80,12 +80,14 @@ func TestEachModelIsPricedAsAnthropicsPricingPageGivesIt(t *testing.T) {
 		{ids: []string{"claude-fable-5-2"}, input: 8, write5m: 10, write1h: 16, read: 0.20, output: 40},
 		{ids: []string{"claude-fable-5-1"}, input: 10, write5m: 12.50, write1h: 20, read: 0.25, output: 50},
 		{ids: []string{"claude-fable-5"}, input: 10, write5m: 12.50, write1h: 20, read: 1, output: 50},
+		{ids: []string{"claude-opus-5-6"}, input: 4, write5m: 5, write1h: 8, read: 0.20, output: 20},
 		{ids: []string{"claude-opus-5-5"}, input: 4, write5m: 5, write1h: 8, read: 0.20, output: 20},
 		{ids: []string{"claude-opus-5"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-8"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-7"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-6"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
 		{ids: []string{"claude-opus-4-5-20251101", "claude-opus-4-5"}, input: 5, write5m: 6.25, write1h: 10, read: 0.50, output: 25},
+		{ids: []string{"claude-sonnet-5-6"}, input: 2, write5m: 2.50, write1h: 4, read: 0.10, output: 10},
 		{ids: []string{"claude-sonnet-5-5"}, input: 2, write5m: 2.50, write1h: 4, read: 0.10, output: 10},
 		{ids: []string{"claude-sonnet-5"}, input: 2, write5m: 2.50, write1h: 4, read: 0.20, output: 10},
 		{ids: []string{"claude-sonnet-4-6"}, input: 3, write5m: 3.75, write1h: 6, read: 0.30, output: 15},
@@ -144,25 +146,38 @@ func TestClaudeSonnet55sCacheReadsCostLessFromTheDayTheirPriceFell(t *testing.T)
 	}
 }
 
-func TestClaudeFable52IsPricedFromTheDayItLaunched(t *testing.T) {
+func TestEachModelLaunchedSinceNovemberIsPricedFromTheDayItLaunched(t *testing.T) {
 	// A million tokens of each kind: of input, written to the cache for five
 	// minutes and for an hour, read from it, and of output.
 	tokens := `{"input_tokens":1000000,"cache_creation_input_tokens":2000000,` +
 		`"cache_creation":{"ephemeral_5m_input_tokens":1000000,"ephemeral_1h_input_tokens":1000000},` +
 		`"cache_read_input_tokens":1000000,"output_tokens":1000000}`
-	launched := 8 + 10 + 16 + 0.20 + 40
 	tests := []struct {
-		name, date, geo string
-		want            float64
+		id, launched string
+		want         float64
 	}{
-		{name: "the day it launched", date: "2026-11-09", want: launched},
-		{name: "the day the table was checked", date: "2026-11-17", want: launched},
-		{name: "the day it launched, in the US, a tenth more", date: "2026-11-09", geo: "us", want: launched * 1.1},
+		{id: "claude-fable-5-2", launched: "2026-11-09", want: 8 + 10 + 16 + 0.20 + 40},
+		{id: "claude-opus-5-6", launched: "2026-12-21", want: 4 + 5 + 8 + 0.20 + 20},
+		{id: "claude-sonnet-5-6", launched: "2026-12-21", want: 2 + 2.50 + 4 + 0.10 + 10},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := worthOf(t, ledger.Pricing, "claude-fable-5-2", tt.geo, tokens, tt.date); got.Cost != dollars(tt.want) {
-				t.Errorf("on Claude Fable 5.2, %s is worth %s, want $%v", tokens, got.Cost.Cents(), tt.want)
+		t.Run(tt.id, func(t *testing.T) {
+			// A day before a model's first prices is priced at those, so its
+			// worth alone doesn't say which day they're from.
+			i := slices.IndexFunc(ledger.Pricing.Models, func(m ledger.Model) bool { return slices.Contains(m.IDs, tt.id) })
+			if i < 0 {
+				t.Fatalf("the price table has no %s", tt.id)
+			}
+			if from := ledger.Pricing.Models[i].Prices[0].From; from != tt.launched {
+				t.Errorf("%s is priced from %s, want %s, the day it launched", tt.id, from, tt.launched)
+			}
+			for _, date := range []string{tt.launched, ledger.Pricing.AsOf} {
+				if got := worthOf(t, ledger.Pricing, tt.id, "", tokens, date); got.Cost != dollars(tt.want) {
+					t.Errorf("on %s, %s is worth %s, want $%v", date, tokens, got.Cost.Cents(), tt.want)
+				}
+				if got := worthOf(t, ledger.Pricing, tt.id, "us", tokens, date); got.Cost != dollars(tt.want*1.1) {
+					t.Errorf("on %s, in the US, %s is worth %s, want $%v, a tenth more", date, tokens, got.Cost.Cents(), tt.want*1.1)
+				}
 			}
 		})
 	}

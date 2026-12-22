@@ -11,6 +11,8 @@ func TestProviderThinkingBound(t *testing.T) {
 		model string
 		want  bool
 	}{
+		{model: "claude-opus-5-6", want: true},
+		{model: "claude-sonnet-5-6", want: true},
 		{model: "claude-sonnet-5-5", want: true},
 		{model: "claude-sonnet-5-5-20260915", want: true},
 		{model: "claude-sonnet-5", want: false},
@@ -19,6 +21,7 @@ func TestProviderThinkingBound(t *testing.T) {
 		{model: "claude-fable-5-2", want: true},
 		{model: "claude-fable-5-1", want: false},
 		{model: "claude-fable-5", want: false},
+		{model: "claude-haiku-5-5", want: true},
 		{model: "claude-haiku-4-5-20251001", want: false},
 		{model: "sonnet", want: false},
 		{model: "", want: false},

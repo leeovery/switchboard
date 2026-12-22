@@ -55,8 +55,10 @@ claude ──▶ switchboard ──▶ Anthropic
 - A move costs a cold cache. A prompt cache belongs to one account, so the first turn after a move
   writes the whole conversation into a new cache. That turn is slower, and costs around 40 times a
   warm turn, which is why sessions stay put.
-- A Claude Sonnet 5.5 or Claude Fable 5.2 session stays on its account however long it idles,
-  because its earlier reasoning works only there. It moves only at a limit, a refusal or a pin.
+- On some models, earlier reasoning works only on the account that produced it. These are Claude
+  Opus 5.6, Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Fable 5.2 and Claude Haiku 5.5. A session
+  on one stays put however long it idles. It moves only at a limit, a refusal, a pin or a
+  compaction.
 - Two more rules spread the load. If the sessions on one account would use up its 5-hour window
   before it resets, new sessions go to another account. After Claude Code compacts a
   conversation, the session can move to an account whose week would otherwise reset with room

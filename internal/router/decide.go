@@ -105,7 +105,7 @@ type decision struct {
 //     account, assigned before a pin that moves running sessions: once each,
 //     while one of them has room.
 //  3. The session's account, while it has room and its cache there is warm,
-//     or its model's thinking is bound to it, which a move would lose.
+//     or a move would lose its reasoning, as losesReasoning says.
 //  4. Afresh: the best of the pool's pin's accounts while one has room, else
 //     the account whose quota most needs using, of every account; either
 //     way, a session that has idled keeps to its own account unless another
@@ -157,11 +157,11 @@ func (s situation) atCompaction(d decision) decision {
 }
 
 // compacted reports whether d keeps the session on its account at the first
-// request of its main conversation after its compaction, where a move would
-// cost it neither its reasoning, as its model's thinking isn't bound to its
-// account, nor its own pin's say: the moment a busy session's move is judged.
+// request of its main conversation after its compaction, its own pin not
+// holding it there: the moment a busy session's move is judged, whether or
+// not its model's thinking is bound, as losesReasoning says.
 func (s situation) compacted(d decision) bool {
-	return s.req.Compacted && d.sticky && !s.req.Bound && s.req.Pin == ""
+	return s.req.Compacted && d.sticky && s.req.Pin == ""
 }
 
 // choose chooses as decide does, but for saying which account a choice passed
@@ -237,15 +237,26 @@ func (s situation) keepable() bool {
 }
 
 // movesFree reports whether the session can move at no cost: its cache has
-// gone cold, and a move loses none of its reasoning, as its model's thinking
-// isn't bound to its account.
+// gone cold, and a move loses none of its reasoning.
 func (s situation) movesFree() bool {
-	return !s.current.warm(s.now) && !s.req.Bound
+	return !s.current.warm(s.now) && !s.losesReasoning()
+}
+
+// losesReasoning reports whether a move would lose the session's reasoning:
+// its model's thinking is bound to its account, but at the first request
+// after its compaction, when little or none is left. Claude Code's summary
+// has replaced the messages that came before the turns it keeps, so the
+// thinking in those turns fails the API's prefix check: a 400 error on some
+// models, on any account, and on Claude Sonnet 5.5 and Claude Haiku 5.5 one at
+// times, where the thinking otherwise still reaches the model on its own
+// account. A move then costs those two a few turns' reasoning at most.
+func (s situation) losesReasoning() bool {
+	return s.req.Bound && !s.req.Compacted
 }
 
 // keep keeps the session on its account: sticky while its cache there is
-// warm, and bound once it's cold, kept only for its model's thinking, which
-// is bound to the account.
+// warm, and bound once it's cold, kept only for the reasoning a move would
+// lose.
 func (s situation) keep() decision {
 	reason := reasonSticky
 	if !s.current.warm(s.now) {
