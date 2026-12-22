@@ -31,7 +31,8 @@ import guard test fails if anything `cmd/switchboard` builds ever does.
 A capture is a render of the code, so it goes stale as the code moves on, and nothing checks it
 against a baseline: tapes and captures are written as a stage proceeds, committed while it's
 reviewed, so the reviewer opens the frame the implementer did, and cleared at the milestone's
-sign-off. `vhs` writes no GIF unless a tape names an `Output`, and these name none.
+sign-off. There are none now. `vhs` writes no GIF unless a
+tape names an `Output`, which these don't.
 
 `reference/` is kept: it's the snapshots capture's tests hold the code to. Its
 `.txt` and `.ansi` are what each frame's fixture draws, written by the capture tool (see
@@ -132,7 +133,7 @@ The fixture runs full screen, at the size the terminal gives, until `q`. An empt
 router takes an order and changes nothing, and the clock stands still at the fixture's moment, so
 nothing moves of itself. A fixture named after a frame draws that frame, at its size. Stage 7
 deleted milestone 5's cards' `accounts-*`, stage 12 its Sessions' `sessions-*` and storyboards,
-and stage 13 its Runway's `runway-day-*` and `runway-week-3`, with their tapes.
+and stage 13 its Runway's `runway-day-*` and `runway-week-3`.
 
 Stage 7's, `overview-*` and `routing-*`, draw the Overview's frames and the routing card's over it,
 each over its frame's world with the keys that reach it: `overview-by-account-160` with `b`,
@@ -144,18 +145,16 @@ with `p`, `routing-two-160` with `p`, personal's row and side's picked, each rea
 picked with `space`, and `routing-move-160` with `p`, personal's picked and `m`, over the auto
 world, which lists the Overview's six sessions, so the card's cost is the moving set's, priced from
 the world's ledger as the watch prices it; and `routing-limit-160` with `p` and side's picked, over
-routing's world of a limit, where the router lists all six on side. Tapes of their names screenshot
-`overview-default-160`, `overview-by-account-160`, `overview-everything-216x106`,
-`overview-phone-52` and `routing-move-160`, to judge by eye.
+routing's world of a limit, where the router lists all six on side.
 
-Stage 6's, `page-*`, draw the page as it's built, to judge by eye where no frame draws it yet, each
-with a tape of its name: `page-routing`, the routing card over the Overview of the auto world at 160
-× 40, `p` having opened it, personal and side picked and `m` ticked, the page faded behind it;
-`page-routing-phone`, the card on a phone, 52 × 36, personal picked and `m` ticked, saying what the
-move costs; `page-help-scrolled`, the help over the Overview on a terminal 16 rows tall, scrolled
-down three rows with `j`; and `page-not-answering`, the auto world's router gone as `R` reads it,
-the status line saying so and since when, and `p pin` faint on the key line. Each is drawn over the
-auto world, its records and the sessions its router lists.
+Stage 6's, `page-*`, draw the page as it's built, to judge by eye where no frame draws it yet:
+`page-routing`, the routing card over the Overview of the auto world at 160 × 40, `p` having opened
+it, personal and side picked and `m` ticked, the page faded behind it; `page-routing-phone`, the
+card on a phone, 52 × 36, personal picked and `m` ticked, saying what the move costs;
+`page-help-scrolled`, the help over the Overview on a terminal 16 rows tall, scrolled down three
+rows with `j`; and `page-not-answering`, the auto world's router gone as `R` reads it, the status
+line saying so and since when, and `p pin` faint on the key line. Each is drawn over the auto world,
+its records and the sessions its router lists.
 
 Where no frame draws them, these draw a page shorter or otherwise than the frames, to judge by eye
 with `--print`, each over the auto world: `page-routing-160x16`, the routing card as `p` opens it on
@@ -176,12 +175,9 @@ its router gone at 14:40:55, as the fixture's settling finds it with `R` then. T
 panel: `log-events-filter-160`, over Events, with `]` and `f`; and `log-requests-filter-160`, over
 Requests, with `f`, then `→` and `↓` twelve times, the cursor on d28c's row. The find:
 `log-requests-filtered-160`, d28c's lines alone, found with `/ d28c` and `enter`, `worth` shown as
-its preferences keep it. The page as stage 6 built it, `page-log`, went with its tapes as they came
-to draw it. Tapes of their names screenshot `log-requests-160`, `log-events-160`,
-`log-not-live-160`, `log-event-details-160`, `log-request-details-160`, `log-events-filter-160`,
-`log-requests-filter-160` and `log-requests-filtered-160`, to judge by eye. Where no frame draws
-them, `page-log-find` draws the find open on Requests, `/ sw` typed, and `page-log-help` HELP · LOG
-over them, each with a tape of its name.
+its preferences keep it. The page as stage 6 built it, `page-log`, went as they came to draw it.
+Where no frame draws them, `page-log-find` draws the find open on Requests, `/ sw` typed, and
+`page-log-help` HELP · LOG over them.
 
 Stage 10's, `session-*`, draw a session's page, reached from the Overview through the Log:
 `shift-tab`, then the find, `/` and the session's id, `enter` to filter the Log to its lines, `↑` to
@@ -192,7 +188,7 @@ ever shows an ended session. Over the auto world: `session-moved-160` and, on a 
 to its day. Over f41a's world, `resumed`: `session-resumed-160`, f41a's, come back this morning. And
 `routing-session-160`, the routing card over 9c2e's page, with `p` and side's row picked. Each pins
 its story's scale at 8 requests a minute, as its frame draws it, where the Overview's traces are
-pinned at 16. Tapes of `session-moved-160` and `session-phone-52` screenshot them, to judge by eye.
+pinned at 16.
 
 Stage 11's, `accounts-*`, draw Accounts' frames, Accounts reached from the Overview with `tab`, on
 Compare as it opens: `accounts-compare-160` over the auto world, `accounts-compare-bad-hour-160`
@@ -204,8 +200,7 @@ work chosen; and `accounts-detail-limit-160`, over the bad hour's world, with `�
 times to side, `→` into its SESSIONS and `↓` to d28c. With one account, `accounts-detail-one-160`,
 over work alone's world as Accounts' frame of it has it, Detail alone, as `tab` reaches it. On a
 phone, `accounts-phone-compare-52` with `tab`, and `accounts-phone-detail-52` with `tab`, `]` and
-`↓`, work. Tapes of `accounts-compare-160` and `accounts-detail-sessions-160` screenshot them, to
-judge by eye.
+`↓`, work.
 
 Stage 12's, `sessions-*`, draw Sessions' frames, Sessions reached from the Overview with `tab`
 three times: `sessions-switchboard-160` and, on a phone, `sessions-phone-52`, as it opens, on the
@@ -218,8 +213,7 @@ keeps the order the look saw and the stream opens again on what it tells then:
 `sessions-ten-accounts-160`, `sessions-one-account-160` and `sessions-pinned-160`, looked at a
 minute before; and `sessions-refused-160` and `sessions-moved-160`, at 16:05:41 and 16:05:42,
 looked at at 14:42:07. Where no frame draws it, `page-sessions-120x30` draws the Switchboard on a
-terminal 120 × 30, to judge by eye. Tapes of `sessions-switchboard-160`, `sessions-moved-160`,
-`sessions-list-160` and `page-sessions-120x30` screenshot them.
+terminal 120 × 30, to judge by eye.
 
 Stage 13's, `runway-*`, draw Runway's frames, Runway reached from the Overview with `tab` four
 times, over the auto world: `runway-week-160` and, on a phone, `runway-phone-52`, as it opens, on
@@ -227,8 +221,7 @@ the week; `runway-173x53`, `runway-108x44` and `runway-73x61` at the owner's siz
 COMING UP on the first and under it on the others; and `runway-stepped-back-160` with `←` twice,
 this week from its first day, then the week before. `runway-ten-accounts-160` draws the week over
 ten accounts'. `runway-collapsed-160`, `runway-collapsed-108x43`, at an iPad's 108 × 43, and on a
-phone `runway-phone-collapsed-52` draw the week with `a`, the account column collapsed. A tape of
-`runway-week-160` screenshots it, to judge by eye.
+phone `runway-phone-collapsed-52` draw the week with `a`, the account column collapsed.
 
 Those since, with no stage of their own:
 
@@ -292,9 +285,8 @@ From the repository's root, as the tapes' paths are from there:
 vhs testdata/vhs/<name>.tape
 ```
 
-It writes the PNG its `Screenshot` names. A fixture's tape, such as `runway-week-160.tape`, runs it
-through `go run`, so the first run waits on a build; it waits for the frame with `Wait+Screen`
-rather than sleeping a guess.
+It writes the PNG its `Screenshot` names. A fixture's tape runs it through `go run`, so the first run
+waits on a build; it waits for the frame with `Wait+Screen` rather than sleeping a guess.
 
 ### Gotcha 1: the sandbox
 
@@ -348,9 +340,9 @@ Set CursorBlink false
 Set Theme { "name": "nord", "background": "#2E3440", "foreground": "#D8DEE9", ... }
 ```
 
-Copy the `Theme` from a tape: Nord's canvas as the terminal's background, its `text.tertiary` as
-the foreground, and Nord's own sixteen colours, so a dashboard that paints no background of its own
-shows on the frames' canvas.
+The `Theme` in full, as in the whole tape under Adding a fixture, has Nord's canvas as the terminal's
+background, its `text.tertiary` as the foreground, and Nord's own sixteen colours, so a dashboard that
+paints no background of its own shows on the frames' canvas.
 
 The settings came from the Paper frames the dashboard was first built to, a terminal of 9 × 20 px
 cells, JetBrains Mono at 15px, under a 30px title bar, the grid 24px in and 16px down from it, and
@@ -428,6 +420,34 @@ to the frame's, cell for cell.
 2. Check what it draws with `--print`. Once it's right, write its frame with
    `go run ./cmd/capturetool --frames testdata/vhs/reference <name>`: from then on, the test holds
    it to its frame.
-3. To judge it by eye too, write its tape, modelled on `runway-week-160.tape`, its `Width` and
-   `Height` from the fixture's size, as the calibrated settings say; clear the tape and its capture
-   at the milestone's sign-off. Leave the fixture.
+3. To judge it by eye too, write its tape, as the one below, its `Width` and `Height` from the
+   fixture's size, as the calibrated settings say; clear the tape and its capture at the milestone's
+   sign-off. Leave the fixture.
+
+A whole tape, `runway-week-160.tape`, for the fixture of that name:
+
+```
+Set Shell "bash"
+Set FontFamily "JetBrains Mono"
+Set FontSize 15
+Set LetterSpacing 0
+Set LineHeight 1
+# 160 columns: 160 × 9 + 65. 37 rows: 37 × 20 + 72.
+Set Width 1505
+Set Height 812
+Set Padding 16
+Set WindowBar Colorful
+Set WindowBarSize 30
+Set CursorBlink false
+Set Theme { "name": "nord", "background": "#2E3440", "foreground": "#D8DEE9", "cursor": "#2E3440", "selection": "#434C5E", "black": "#3B4252", "red": "#BF616A", "green": "#A3BE8C", "yellow": "#EBCB8B", "blue": "#81A1C1", "magenta": "#B48EAD", "cyan": "#88C0D0", "white": "#E5E9F0", "brightBlack": "#4C566A", "brightRed": "#BF616A", "brightGreen": "#A3BE8C", "brightYellow": "#EBCB8B", "brightBlue": "#81A1C1", "brightMagenta": "#B48EAD", "brightCyan": "#8FBCBB", "brightWhite": "#ECEFF4" }
+Set WaitTimeout 2m
+
+Hide
+Type "go run ./cmd/capturetool --fixture runway-week-160"
+Enter
+Wait+Screen /14:42/
+Show
+Sleep 500ms
+Screenshot "testdata/vhs/runway-week-160.png"
+Sleep 500ms
+```
