@@ -10,6 +10,8 @@
 # run.
 # Arguments go on to go test, as in: scripts/test-isolated -run TestStatus;
 # packages named, as ./internal/views/..., are run in place of every package.
+# --quick, which goes first, leaves the race detector off, for while you're
+# working, and says so at the end, on stderr: it's never the gate.
 #
 # The variables that can hold real tokens, or lead to the real tmux server or
 # a proxy, are unset before anything runs. Each run first proves the sandbox
@@ -32,34 +34,66 @@ renice 10 -p $$ >/dev/null 2>&1 || true
 limit=60m
 
 # capture's tests run without the race detector. They draw every fixture at
-# every size, which the detector makes about ten times dearer, some 70
-# core-minutes a run against 8 (measured 3 Nov 2026), and what they draw is the
-# watch model, whose own tests keep the detector.
+# every size, some 15 core-minutes a run (measured 22 Dec 2026), which the
+# detector makes about nine times dearer (measured 3 Nov 2026), and what they
+# draw is the watch model, whose own tests keep the detector.
 capture=$(cd "$repo" && go list -m)/internal/capture
 
+quick=false
+if [ "${1-}" = --quick ]; then
+	quick=true
+	shift
+fi
+
+# takes_path reports whether the argument is a flag of go test's whose value,
+# a path or a command, is the argument after it.
+takes_path() {
+	case ${1/#--/-} in
+	-coverprofile | -cpuprofile | -memprofile | -blockprofile | -mutexprofile | -trace | -outputdir) return 0 ;;
+	-o | -exec | -toolexec | -overlay | -modfile | -pgo | -pkgdir) return 0 ;;
+	esac
+	return 1
+}
+
+refuse() {
+	echo "test-isolated: $1" >&2
+	exit 2
+}
+
 # flags are the arguments for go test but the packages named, as
-# ./internal/views/...: an argument naming a directory of the module, with /...
-# or without, and not a flag's value, as -coverprofile ./c.out has. Every
-# package runs unless some are named.
+# ./internal/views/...: a directory of the module, with /... or without, and
+# not a flag's value, as -coverprofile ./c.out has. Every package runs unless
+# some are named, so one mistyped is refused, never passed on.
 flags=()
 named=()
+before=
 for arg in "$@"; do
+	if takes_path "$before"; then
+		flags+=("$arg")
+		before=
+		continue
+	fi
+	before=$arg
 	case $arg in
+	--quick) refuse "--quick goes first, before every other argument" ;;
 	./*)
-		if [[ -d $repo/${arg%/...} ]]; then
-			named+=("$arg")
-			continue
-		fi
+		[[ -d $repo/${arg%/...} ]] || refuse "$arg isn't a directory of the module"
+		named+=("$arg")
 		;;
+	*) flags+=("$arg") ;;
 	esac
-	flags+=("$arg")
 done
 
-# raced are the packages that run under the race detector, unraced capture's.
+# raced are the packages that run under the race detector, unraced capture's,
+# or every one with --quick.
 packages=$(cd "$repo" && go list "${named[@]:-./...}")
 raced=()
 unraced=()
 while IFS= read -r package; do
+	if "$quick"; then
+		unraced+=("$package")
+		continue
+	fi
 	case $package in
 	"$capture" | "$capture"/*) unraced+=("$package") ;;
 	*) raced+=("$package") ;;
@@ -67,14 +101,21 @@ while IFS= read -r package; do
 done <<<"$packages"
 
 # run_tests runs the tests through the command given, the sandbox or none:
-# the race detector's packages, then capture's, failing where either does.
+# the race detector's packages, then the rest, failing where either does.
+# macOS's own bash, 3.2, takes an empty list for an unset variable, so flags
+# is expanded only when it holds any.
 run_tests() {
 	local status=0
 	if ((${#raced[@]})); then
-		"$@" go test -race -count=1 -timeout "$limit" "${flags[@]}" "${raced[@]}" || status=1
+		"$@" go test -race -count=1 -timeout "$limit" ${flags[@]+"${flags[@]}"} "${raced[@]}" || status=1
 	fi
 	if ((${#unraced[@]})); then
-		"$@" go test -count=1 -timeout "$limit" "${flags[@]}" "${unraced[@]}" || status=1
+		"$@" go test -count=1 -timeout "$limit" ${flags[@]+"${flags[@]}"} "${unraced[@]}" || status=1
+	fi
+	if "$quick"; then
+		local outcome=passed
+		[ "$status" = 0 ] || outcome=failed
+		echo "test-isolated: the tests $outcome with --quick, the race detector off: this isn't the gate" >&2
 	fi
 	return "$status"
 }
