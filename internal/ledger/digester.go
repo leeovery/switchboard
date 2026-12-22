@@ -670,8 +670,8 @@ func (d *digesting) foldSome(ctx context.Context, build DigestBuilder, head Dige
 			given[id] = f
 			size += int64(len(f.State))
 		}
-		if size > d.days.storedMost() {
-			return nil, errStoredTooLarge
+		if most := d.days.storedMost(); size > most {
+			return nil, tooLargeFor(most)
 		}
 	}
 	return given, nil

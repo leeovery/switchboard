@@ -381,7 +381,9 @@ func (d *digesting) logdayDue(ctx context.Context, dates []string, now time.Time
 // otherwise than it did as the head was last built, or found to stand; its
 // rows file is looked at, never read, so one damaged but as long leaves it
 // not due; and a day whose lines can't be told isn't due, as no head built
-// of it would stand.
+// of it would stand. Nor is one written past storedMax, as releases to 1.5.1
+// wrote one of some 110,000 sessions: as its side goes unread here, it stays,
+// its day's lines read instead, until its day changes.
 func (d *digesting) headDue(date string, view writerLook) bool {
 	day := view.day(date)
 	if _, known := day.kept(); day.look.none || !known {

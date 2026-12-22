@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/leeovery/switchboard/internal/ledger"
@@ -45,8 +46,16 @@ func (w *lookupWorld) openedToMost(fold ledger.Digester) *ledger.Ledger {
 // returning the dates of the days it digested, and how many heads it built.
 func (w *lookupWorld) digestAfresh() (digested []string, heads int) {
 	w.t.Helper()
+	return w.digestAfreshTo(oversizedMost)
+}
+
+// digestAfreshTo is digestAfresh, the ledger's files kept to most bytes.
+func (w *lookupWorld) digestAfreshTo(most int64) (digested []string, heads int) {
+	w.t.Helper()
 	fold := &folding{}
-	w.openedToMost(fold).DigestEnded(w.t.Context(), w.at)
+	l := w.opened(fold)
+	l.SetStoredMost(most)
+	l.DigestEnded(w.t.Context(), w.at)
 	return datesOf(fold.days()), len(fold.sides())
 }
 
@@ -70,29 +79,45 @@ func (w *lookupWorld) isOversized(t *testing.T) {
 		t.Errorf("the digest of the crowded day is oversized %t, of %d sessions, resting on %v; want it oversized, of none, resting on %v",
 			digest.Oversized, len(digest.Sessions), digest.RestsOn, want)
 	}
-	for _, path := range []string{partsPath(w.dir, 0), rowsPath(w.dir, 0)} {
-		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("%s is held, looked at: %v; want none of an oversized day", path, err)
+	isSmall(t, digestPath(w.dir, 0), partsPath(w.dir, 0))
+	isSmall(t, logdayPath(w.dir, 0), rowsPath(w.dir, 0))
+}
+
+// isSmall fails t where the file at path, a digest's or a day head's, isn't
+// an oversized day's, or the one at beside, what it would point at, is held.
+func isSmall(t *testing.T, path, beside string) {
+	t.Helper()
+	if _, err := os.Stat(beside); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("%s is held, looked at: %v; want none of an oversized day", beside, err)
+	}
+	if version := versionAt(t, path); version >= 0 {
+		t.Errorf("%s is of version %d; want one below 0, as an older release knows none of, so it reads the day's lines", path, version)
+	}
+	for _, held := range []string{"sessions", "side", "chunks"} {
+		if _, ok := storedAt(t, path)[held]; ok {
+			t.Errorf("%s holds %s, want none", path, held)
 		}
 	}
-	for _, path := range []string{digestPath(w.dir, 0), logdayPath(w.dir, 0)} {
-		var stored map[string]json.RawMessage
-		if err := json.Unmarshal(gunzippedFile(t, path), &stored); err != nil {
-			t.Fatal(err)
-		}
-		var version int
-		if err := json.Unmarshal(stored["version"], &version); err != nil {
-			t.Fatal(err)
-		}
-		if version >= 0 {
-			t.Errorf("%s is of version %d; want one below 0, as an older release knows none of, so it reads the day's lines", path, version)
-		}
-		for _, held := range []string{"sessions", "side", "chunks"} {
-			if _, ok := stored[held]; ok {
-				t.Errorf("%s holds %s, want none", path, held)
-			}
-		}
+}
+
+// storedAt is what the digest or day head at path holds, by its keys.
+func storedAt(t *testing.T, path string) map[string]json.RawMessage {
+	t.Helper()
+	var stored map[string]json.RawMessage
+	if err := json.Unmarshal(gunzippedFile(t, path), &stored); err != nil {
+		t.Fatal(err)
 	}
+	return stored
+}
+
+// versionAt is the version the digest or day head at path names.
+func versionAt(t *testing.T, path string) int {
+	t.Helper()
+	version, err := strconv.Atoi(string(storedAt(t, path)["version"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return version
 }
 
 // A day whose digest and head would inflate past what's read of one is built
@@ -112,6 +137,90 @@ func TestAnOversizedDayIsBuiltOnce(t *testing.T) {
 		if digested, heads := w.digestAfresh(); len(digested) > 0 || heads > 0 {
 			t.Errorf("a ledger opened afresh digested %q, and built %d heads; want nothing built again", digested, heads)
 		}
+	}
+}
+
+// A digest, or a day head, of exactly the most that's read of one is written
+// whole and read, and one of a byte more is written small, never as one its
+// reader refuses: so no ledger opened afresh builds either again. A digest's
+// states alone are within its most here, so the write itself tells it's past.
+func TestADayIsOversizedFromTheByteItsReaderRefuses(t *testing.T) {
+	whole := newLookupWorld(t)
+	crowdedDays(whole)
+	whole.digestEnded()
+	digestSize, headSize := int64(len(gunzippedFile(t, digestPath(whole.dir, 0)))), int64(len(gunzippedFile(t, logdayPath(whole.dir, 0))))
+	var states int64
+	for _, e := range whole.digestOf(0).Sessions {
+		states += int64(len(e.State))
+	}
+	if states >= headSize || headSize >= digestSize {
+		t.Fatalf("the states are of %d bytes, the head %d and the digest %d; want each below the next", states, headSize, digestSize)
+	}
+	tests := []struct {
+		name                      string
+		most                      int64
+		smallDigest, smallDayHead bool
+	}{
+		{name: "the digest's size", most: digestSize},
+		{name: "a byte below the digest's size", most: digestSize - 1, smallDigest: true},
+		{name: "the head's size", most: headSize, smallDigest: true},
+		{name: "a byte below the head's size", most: headSize - 1, smallDigest: true, smallDayHead: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newLookupWorld(t)
+			crowdedDays(w)
+
+			w.digestAfreshTo(tt.most)
+
+			if small := versionAt(t, digestPath(w.dir, 0)) < 0; small != tt.smallDigest {
+				t.Errorf("read to %d bytes, a digest of %d is written small %t, want %t", tt.most, digestSize, small, tt.smallDigest)
+			}
+			if small := versionAt(t, logdayPath(w.dir, 0)) < 0; small != tt.smallDayHead {
+				t.Errorf("read to %d bytes, a head of %d is written small %t, want %t", tt.most, headSize, small, tt.smallDayHead)
+			}
+			f := w.follower()
+			f.SetStoredMost(tt.most)
+			if base, want := f.SessionsAsOf([]string{"crowd-7"}, dayOf(1), nil, nil)["crowd-7"].BaseDate(), dayOf(0); (base == want) == tt.smallDigest {
+				t.Errorf("crowd-7 rests on the state of %q, want on the digest's of %s %t", base, want, !tt.smallDigest)
+			}
+			if _, ok := f.DaySide(dayOf(0), sideBody); ok == tt.smallDayHead {
+				t.Errorf("DaySide(%s) is read %t, want %t", dayOf(0), ok, !tt.smallDayHead)
+			}
+			if digested, heads := w.digestAfreshTo(tt.most); len(digested) > 0 || heads > 0 {
+				t.Errorf("a ledger opened afresh digested %q, and built %d heads; want nothing built again", digested, heads)
+			}
+		})
+	}
+}
+
+// A day found too large only once a session is read again whole, its state
+// before the day not to be rested on, is written small as any other is.
+func TestADayTooLargeOnceASessionIsReadWholeIsOversized(t *testing.T) {
+	w := newLookupWorld(t)
+	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
+	long := make([]ledger.Line, 400)
+	for i := range long {
+		long[i] = askedBy(fmt.Sprintf("long-%d", i), "one", on(0, 9, 0))
+	}
+	w.file(0, long...)
+	w.summarise()
+	fold := &folding{}
+	fold.refuse("one")
+
+	w.openedToMost(fold).DigestEnded(t.Context(), w.at)
+
+	var bases []string
+	for _, day := range fold.days() {
+		if day.date == dayOf(0) {
+			bases = append(bases, day.sessions["one"].base)
+		}
+	}
+	if want := []string{dayOf(-3), ""}; !slices.Equal(bases, want) {
+		t.Errorf("the session was handed resting on %q, want %q: its state, then none", bases, want)
+	}
+	if digest := w.digestOf(0); !digest.Oversized || digest.Head.Lines != len(long) {
+		t.Errorf("the digest of %s is oversized %t, of %d lines; want it oversized, of %d", dayOf(0), digest.Oversized, digest.Head.Lines, len(long))
 	}
 }
 
@@ -151,9 +260,9 @@ func TestAnOversizedDayOfASessionThatCantBeFoldedIsBuiltOnce(t *testing.T) {
 	}
 }
 
-// An oversized day is built again once what it was built from changes, by the
-// ledger that built it and by one opened afresh, and by neither for a change
-// after it; and once it's no longer oversized, it's kept as any day is.
+// An oversized day is built again, once, where what it was built from
+// changes, by the ledger that built it and by one opened afresh, and by
+// neither for a change after it, or its days compressed.
 func TestAnOversizedDayIsBuiltAgainOnlyOnceWhatItWasBuiltFromChanges(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -171,6 +280,12 @@ func TestAnOversizedDayIsBuiltAgainOnlyOnceWhatItWasBuiltFromChanges(t *testing.
 		}},
 		{name: "a late line under the day after", change: func(w *lookupWorld) {
 			w.file(1, askedBy("late", "one", on(1, 12, 0)))
+		}},
+		{name: "an earlier day one of its sessions ran on pruned", digest: true, change: func(w *lookupWorld) {
+			removeFile(w.t, w.dir, "requests-"+dayOf(-2)+".jsonl")
+		}},
+		{name: "every day compressed", change: func(w *lookupWorld) {
+			compressAll(t, w.dir)
 		}},
 	}
 	for _, tt := range tests {
@@ -198,6 +313,10 @@ func TestAnOversizedDayIsBuiltAgainOnlyOnceWhatItWasBuiltFromChanges(t *testing.
 				}
 				if !w.digestOf(0).Oversized {
 					t.Error("the day's digest isn't an oversized day's, want it still one")
+				}
+				l.DigestEnded(t.Context(), w.at)
+				if again, _ := w.digestAfresh(); slices.Contains(append(again, datesOf(fold.days())...), dayOf(0)) {
+					t.Error("the oversized day was digested again with nothing changed since, want it left")
 				}
 			})
 		}

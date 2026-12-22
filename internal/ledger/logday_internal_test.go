@@ -208,8 +208,8 @@ func TestADayHeadThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 		return data
 	}
 	whole := file(stored)
-	envelope := stored
-	envelope.Version = logdayVersion + 1
+	envelope, oversized := stored, stored
+	envelope.Version, oversized.Version = logdayVersion+1, -(logdayVersion + 1)
 	damaged := bytes.Clone(whole)
 	damaged[len(damaged)/2] ^= 0xff
 	tests := []struct {
@@ -221,6 +221,7 @@ func TestADayHeadThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	}{
 		{name: "none held", file: nil, body: sideVersion, want: fs.ErrNotExist},
 		{name: "of another version of the envelope", file: file(envelope), body: sideVersion, want: errDayHeadOutdated},
+		{name: "an oversized day's of another version of the envelope", file: file(oversized), body: sideVersion, want: errDayHeadOutdated},
 		{name: "of another version of the side", file: whole, body: sideVersion + 1, want: errDayHeadOutdated},
 		{name: "another day's", file: file(dayHeadOf(before, 7, `[]`).stored()), body: sideVersion, want: errNotTheDaysHead},
 		{name: "cut short within its JSON", file: whole[:len(whole)/2], body: sideVersion, want: errNotTheDaysHead},
@@ -329,8 +330,8 @@ func TestADayHeadsFieldsAreReadWithoutItsSide(t *testing.T) {
 // version.
 func TestADayHeadsFieldsThatDontReadFailAsTheWholeReadDoes(t *testing.T) {
 	stored := dayHeadOf(digested, 40, `[]`).stored()
-	envelope := stored
-	envelope.Version = logdayVersion + 1
+	envelope, oversized := stored, stored
+	envelope.Version, oversized.Version = logdayVersion+1, -(logdayVersion + 1)
 	file := func(s storedDayHead) []byte {
 		data, err := gzippedJSON(s, storedMax)
 		if err != nil {
@@ -347,6 +348,7 @@ func TestADayHeadsFieldsThatDontReadFailAsTheWholeReadDoes(t *testing.T) {
 	}{
 		{name: "none held", file: nil, body: sideVersion, want: fs.ErrNotExist},
 		{name: "of another version of the envelope", file: file(envelope), body: sideVersion, want: errDayHeadOutdated},
+		{name: "an oversized day's of another version of the envelope", file: file(oversized), body: sideVersion, want: errDayHeadOutdated},
 		{name: "of another version of the side", file: file(stored), body: sideVersion + 1, want: errDayHeadOutdated},
 		{name: "another day's", file: file(dayHeadOf(before, 7, `[]`).stored()), body: sideVersion, want: errNotTheDaysHead},
 		{name: "cut short before its side", file: gzippedText(t, `{"version":1,"body":7,"day":"2026-10-05","from":`), body: sideVersion, want: errNotTheDaysHead},

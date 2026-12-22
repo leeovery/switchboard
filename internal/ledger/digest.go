@@ -37,6 +37,8 @@ const (
 	// as it's read, and holds as it's written: a busy day's digest runs to a
 	// few megabytes, and one of a great many sessions, or made by hand,
 	// mustn't be read whole into memory. days.most lowers it for tests.
+	// Raising it means raising digestVersion and logdayVersion too, or a day
+	// written as too large before stays so.
 	storedMax = 64 << 20
 )
 
@@ -365,7 +367,7 @@ func refAt(refs map[stateKey]PartRef, key stateKey) *PartRef {
 func gzippedJSON(v any, most int64) ([]byte, error) {
 	var data bytes.Buffer
 	w := gzip.NewWriter(&data)
-	enc := json.NewEncoder(&boundedWriter{to: w, left: most})
+	enc := json.NewEncoder(&boundedWriter{to: w, most: most})
 	enc.SetEscapeHTML(false)
 	if err := errors.Join(enc.Encode(v), w.Close()); err != nil {
 		return nil, err
@@ -373,16 +375,16 @@ func gzippedJSON(v any, most int64) ([]byte, error) {
 	return data.Bytes(), nil
 }
 
-// boundedWriter writes to to, left bytes at most, failing with
+// boundedWriter writes to to, most bytes at most, failing with
 // errStoredTooLarge, writing nothing, once given more.
 type boundedWriter struct {
-	to   io.Writer
-	left int64
+	to          io.Writer
+	most, given int64
 }
 
 func (w *boundedWriter) Write(p []byte) (int, error) {
-	if w.left -= int64(len(p)); w.left < 0 {
-		return 0, errStoredTooLarge
+	if w.given += int64(len(p)); w.given > w.most {
+		return 0, tooLargeFor(w.most)
 	}
 	return w.to.Write(p)
 }
@@ -471,8 +473,13 @@ func (s storedDigest) judged(date string, body int, err error) error {
 }
 
 // errStoredTooLarge is the error of a digest's file, or a day head's, that
-// inflates past what's read of one, storedMax.
-var errStoredTooLarge = errors.New("inflates past the most that's read of it")
+// inflates past what's read of one, as tooLargeFor gives it.
+var errStoredTooLarge = errors.New("inflates too large to be read")
+
+// tooLargeFor is errStoredTooLarge of a file of which most bytes are read.
+func tooLargeFor(most int64) error {
+	return fmt.Errorf("%w: past %d bytes", errStoredTooLarge, most)
+}
 
 // storedIn returns a read of the S a reader holds, gzipped JSON, as its file
 // holds it: read to its end, so a file cut short, or damaged, fails as its
@@ -491,7 +498,7 @@ func storedIn[S any](most int64) func(io.Reader) (S, error) {
 		case err != nil:
 			return stored, err
 		case int64(len(data)) > most:
-			return stored, errStoredTooLarge
+			return stored, tooLargeFor(most)
 		}
 		err = json.Unmarshal(data, &stored)
 		return stored, err
