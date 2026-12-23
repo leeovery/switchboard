@@ -9,35 +9,23 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The session of the names' tests.
 const namedID = "0b5c6f2e-0000-4000-8000-000000000001"
 
-// periodSession is a session of the period, in dir, its project named as
-// given, started in the terminal session given.
 func periodSession(dir, project, terminal string) views.PeriodSession {
 	return views.PeriodSession{Session: namedID, Dir: dir, Name: terminal, ProjectName: project}
 }
 
-// twin is s, shown alike with another row of its list.
 func twin(s views.PeriodSession) views.PeriodSession {
 	s.Twinned = true
 	return s
 }
 
-// A session is named in its cells: on the List, its project in a column of
-// its own, padded so the names line up, in text.muted, then its name in
-// text.secondary, a worktree's marked only under a Nerd Font, a twin's id
-// after it in text.subtle; under its project, its name alone. Each is cut
-// with an ellipsis to its cells, a twin's id kept whole while its name
-// keeps a cell.
 func TestASessionIsNamedAfterItsProjectOnTheListAndAloneUnderItsProject(t *testing.T) {
 	inWorktree := "~/Code/switchboard/.claude/worktrees/fix-login"
 	id := status.ShownID(namedID)
 	tests := []struct {
-		name string
-		s    views.PeriodSession
-		// projectCells are the cells the List gives projects, none under a
-		// project; and nerdFont whether the font draws Nerd Font's glyphs.
+		name         string
+		s            views.PeriodSession
 		projectCells int
 		nerdFont     bool
 		cells        int
@@ -129,9 +117,6 @@ func TestASessionIsNamedAfterItsProjectOnTheListAndAloneUnderItsProject(t *testi
 	}
 }
 
-// The List gives its projects the widest project's cells, cut to leave the
-// widest name its cells, 14 at the most, and 6 at the least; none where no
-// session has a project.
 func TestTheListGivesItsProjectsTheirWidestLeavingTheNamesTheirs(t *testing.T) {
 	tests := []struct {
 		name                   string
@@ -154,10 +139,6 @@ func TestTheListGivesItsProjectsTheirWidestLeavingTheNamesTheirs(t *testing.T) {
 	}
 }
 
-// The session page's heading names the session after its id as one phrase:
-// its project, a dot and its name, the project cut first; the one alone
-// where the other's none; and its directory's name where it names neither,
-// as while it loads.
 func TestTheSessionPagesHeadingNamesItsProjectThenItsName(t *testing.T) {
 	tests := []struct {
 		name         string

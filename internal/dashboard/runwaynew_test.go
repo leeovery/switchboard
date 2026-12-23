@@ -11,9 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// newLane is work's lane, new in the view since the time given over the
-// columns given, nothing known of them, with room after them, and the
-// stretches given.
 func newLane(since time.Time, columns int, stretches ...views.LaneStretch) laidLane {
 	ln := laneWith(stretches...)
 	ln.Cells = slices.Concat(make([]views.Cell, columns), slices.Repeat([]views.Cell{views.CellRoom}, 136-columns))
@@ -21,10 +18,6 @@ func newLane(since time.Time, columns int, stretches ...views.LaneStretch) laidL
 	return ln
 }
 
-// A lane new in the view is dotted before its account's first reading, ┈ in
-// text.faint along its row from the lanes' first column, and the same
-// without colour, as its dots tell it from ━ alone; its first column read is
-// drawn as known; a lane that isn't new is blank there.
 func TestALaneNewInTheViewIsDottedFaintBeforeItsFirstReading(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -56,11 +49,6 @@ func TestALaneNewInTheViewIsDottedFaintBeforeItsFirstReading(t *testing.T) {
 	}
 }
 
-// What's said of a new stretch, in text.muted from its first column, as the
-// lane's other quiet words are, never text.faint, hard to read on a phone, is
-// "new since" its first reading, as a stretch's start is told against now,
-// its weekday on a day not today's; "new" where the stretch is too narrow for
-// that; and nothing where it's too narrow even for "new".
 func TestANewStretchSaysSinceWhenNarrowingToFit(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -92,11 +80,6 @@ func TestANewStretchSaysSinceWhenNarrowingToFit(t *testing.T) {
 	}
 }
 
-// The words of a new stretch never meet the lane's other words: those keep
-// their place, and what's said of the new stretch gives way, ending
-// phraseGap before them, "new" where "new since" doesn't, nothing where
-// neither does. With the account column collapsed, they start phraseGap
-// after the use, as the lane's other words do.
 func TestANewStretchsWordsGiveWayToTheLanesOthers(t *testing.T) {
 	tl := runwayLive().Timeline
 	out := func(first int) views.LaneStretch {
@@ -135,9 +118,6 @@ func TestANewStretchsWordsGiveWayToTheLanesOthers(t *testing.T) {
 	}
 }
 
-// A new lane's dots fade as the lane does, for an account the pool leaves
-// out, as its other cells do, but are never dimmed as the past, as they're
-// faint already.
 func TestANewLanesDotsFadeAsTheLaneDoes(t *testing.T) {
 	f := runwayShowing(runwayLive())
 	f.Look = Screen(builtin(t, "nord"))
@@ -152,8 +132,6 @@ func TestANewLanesDotsFadeAsTheLaneDoes(t *testing.T) {
 	}
 }
 
-// The legend keys a lane's dots, ┈ new, where a lane is new in the view,
-// last, after the week's resets; and never where none is.
 func TestTheLegendKeysANewLanesDotsWhereALaneHasThem(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	drawn := views.Drawn{Cells: []views.Cell{views.CellRoom}, Resets: true}

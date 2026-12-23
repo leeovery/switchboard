@@ -2,18 +2,10 @@ package dashboard
 
 import "strconv"
 
-// helpName is the name of the page help explains, as HELP · <PAGE> names
-// it: Session on a session's page, else the tab's, as the title row names
-// it.
 func (f Frame) helpName() string {
 	return f.Shown().Title()
 }
 
-// sessionHelp are a session's page's parts as help explains them, after its
-// keys, in the page's order: STORY, its scale, its moves and what they cached
-// again, and its folds; the accounts it ran on, their ≈ points and worth at
-// API prices; and TURNS, what a turn is and how its row reads; each with a
-// key to its marks, drawn as the page draws them.
 func sessionHelp() []helpPart {
 	return []helpPart{
 		{

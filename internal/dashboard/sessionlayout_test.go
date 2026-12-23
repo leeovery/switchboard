@@ -19,17 +19,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A session's page heads itself in the wide chrome's form from 100 columns,
-// a phone's under them, as the chrome does, and lays its rows out by its
-// parts. As its rows run short, the story's last column row gives way
-// first, while fewer than eight turns fit; then the turns, to three, or with
-// a turn open, none, as it keeps its natural; then the story, folded to its
-// heading under the wide chrome and left out under a phone's, its blank row
-// with it; then the accounts, to a row saying how many more; then the blank
-// rows, the one under TURNS' heading first and the one under the page's
-// heading last; then the turns, to one, or with a turn open, to it whole;
-// then, one at a time, the accounts' row, the story's heading and the now
-// rows; and below that it's the chrome alone. The turns take the rest.
 func TestASessionsPageLaysOutItsRowsAtEachSize(t *testing.T) {
 	tests := []struct {
 		name                 string
@@ -209,19 +198,11 @@ func TestASessionsPageLaysOutItsRowsAtEachSize(t *testing.T) {
 	}
 }
 
-// sweptWidths and sweptHeights are the sizes the sweep of a session's page's
-// heights lays it out at: a phone upright and on its side, an iPad, and a
-// desktop, each from 8 rows to 70.
 var (
 	sweptWidths  = []int{52, 73, 108, 138, 173}
 	sweptHeights = [2]int{8, 70}
 )
 
-// pageGiven is what a session's page's layout has given way, as its rows
-// read: its story's last column row, its story, its accounts, as many of
-// its accounts' rows as are counted, rather than listed, and each blank row,
-// in the order they give way; then, the turns at their least, the accounts'
-// row, the story's heading and the now rows, and the rows those took.
 type pageGiven struct {
 	storyRow, story, counted      bool
 	hidden                        int
@@ -230,8 +211,6 @@ type pageGiven struct {
 	lastBack                      int
 }
 
-// givenOf is what the layout l of a session's page that ran on the accounts
-// given has given way.
 func givenOf(l sessionLayout, accounts int) pageGiven {
 	staysLeft := accounts > 0 && l.accounts+l.more == 0
 	g := pageGiven{
@@ -267,7 +246,6 @@ func givenOf(l sessionLayout, accounts int) pageGiven {
 	return g
 }
 
-// blanksGone is how many of the page's blank rows have given way.
 func (g pageGiven) blanksGone() int {
 	n := 0
 	for _, gone := range g.blanks {
@@ -278,9 +256,6 @@ func (g pageGiven) blanksGone() int {
 	return n
 }
 
-// blanksInOrder reports whether the page's blank rows gave way in their
-// order, none before one ahead of it, but the one under its story where it
-// went with the story, left out under a phone's chrome.
 func (g pageGiven) blanksInOrder(wide bool) bool {
 	gone := g.blanks[:]
 	if g.story && !wide {
@@ -290,8 +265,6 @@ func (g pageGiven) blanksInOrder(wide bool) bool {
 	return kept < 0 || !slices.Contains(gone[kept:], true)
 }
 
-// storyBack are the rows the story whole at its least would take back from
-// the turns, its blank row among them on a phone, where it's left out.
 func storyBack(wide bool) int {
 	if wide {
 		return storyLeast(wide) - foldedStoryRows
@@ -299,21 +272,6 @@ func storyBack(wide bool) int {
 	return storyLeast(wide) + 1
 }
 
-// A session's page gives way in its order as its rows run short, swept from
-// 70 rows to 8 at a phone's widths and the wide chrome's, with one account
-// and with many, with no turn open and with one: its story's last column
-// row while fewer than eight turns fit beside it; the story only where,
-// whole at its least, it would leave fewer than three turns, or four with
-// one open; its accounts only where, each listed, they would; the blank
-// rows, in their order, only where the turns are down to that; the turns
-// under it only where every blank row has given way, down to one, or with
-// one open, its row, its heads, a request and its foot; and only then, one
-// at a time, the accounts' row, the story's heading and the now rows, each
-// only where, shown, it would leave the turns short of their least. Nothing
-// gives way that a taller frame gave back, its rows from its heading to the
-// row over the key line are all laid, and it's the chrome alone only where
-// its least, the heading, TURNS, its heads, the turns' least and how many
-// more, doesn't fit.
 func TestASessionsPageGivesWayInItsOrder(t *testing.T) {
 	for _, width := range sweptWidths {
 		for _, accounts := range []int{1, 2, 4, 10} {
@@ -344,9 +302,6 @@ func TestASessionsPageGivesWayInItsOrder(t *testing.T) {
 	}
 }
 
-// turnsFloors are the turns a page keeps for while its story, its accounts
-// and its blank rows give way, and its turns' least, with a turn open where
-// open says: one open at its natural, and whole.
 func turnsFloors(open bool) (floor, least int) {
 	if open {
 		return turnsNatural, openRows
@@ -354,11 +309,6 @@ func turnsFloors(open bool) (floor, least int) {
 	return leastTurns, 1
 }
 
-// orderBroken are the rules of the order of giving way the layout l, of a
-// session that ran on the accounts given, breaks, as g has given way, and
-// taller, a row taller, gave way, its turns kept at floor while its story,
-// its accounts and its blank rows give way, and at least while the
-// accounts' row, the story's heading and the now rows do.
 func orderBroken(l sessionLayout, g, taller pageGiven, accounts, floor, least int) []string {
 	gone := g.blanksGone()
 	back := g.hidden + gone + g.lastBack
@@ -392,8 +342,6 @@ func orderBroken(l sessionLayout, g, taller pageGiven, accounts, floor, least in
 	return broken
 }
 
-// blanksOf is how many blank rows the layout l has to give way: all five,
-// but the one under the story where it's left out under a phone's chrome.
 func blanksOf(l sessionLayout) int {
 	if !l.story && !l.wide {
 		return 4
@@ -401,12 +349,6 @@ func blanksOf(l sessionLayout) int {
 	return 5
 }
 
-// Within one arrangement, a taller frame never shows fewer turns, accounts,
-// rows of its story's columns or requests of a turn open at a time: swept
-// from 8 rows to 70, at a phone's widths, the wide chrome's and 160, of
-// thirteen turns with none open, and with the newest, the seventh and the
-// oldest open, wherever the story, the accounts and the blank rows stand as
-// they did a row shorter.
 func TestATallerPageNeverShowsLess(t *testing.T) {
 	t.Parallel()
 	type shows struct {
@@ -437,14 +379,6 @@ func TestATallerPageNeverShowsLess(t *testing.T) {
 	}
 }
 
-// A turn open shows its requests at their natural, five at a time, or more
-// where the turns have rows spare, while the page keeps its story or its
-// accounts' list whole, and a taller page never shows it fewer at a time,
-// but where the story comes back, re-laid to five, or the now rows do, two
-// rows given back whole for the one the turns had spare, one fewer, all else
-// as it was. Swept from 8 rows to 70, at a phone's widths, the wide
-// chrome's and 160, of one turn, three and thirteen, on one account, two
-// and four.
 func TestATallerPageNeverShowsATurnOpenFewerRequests(t *testing.T) {
 	t.Parallel()
 	for _, turns := range []int{1, 3, 13} {
@@ -472,11 +406,6 @@ func TestATallerPageNeverShowsATurnOpenFewerRequests(t *testing.T) {
 	}
 }
 
-// fewerBroken says how a page laid out as l, a row taller than shorter,
-// breaks the rule of when it may show a turn open fewer requests at a time,
-// by the fewer given, now showing requests: "" where the story came back
-// and it shows five, or the now rows came back and it shows one fewer, its
-// story, its accounts' count and its blank rows as they were.
 func fewerBroken(shorter, l sessionLayout, accounts, fewer, requests int) string {
 	was, is := givenOf(shorter, accounts), givenOf(l, accounts)
 	switch {
@@ -496,10 +425,6 @@ func fewerBroken(shorter, l sessionLayout, accounts, fewer, requests int) string
 	return ""
 }
 
-// No rows lie blank under a fold: wherever a session's page has given any
-// of its parts way, its turns fill every row from the newest's to the one
-// over the key line, as a session's of thirteen turns draws them, with none
-// open and with its twelfth open, swept from 8 rows to 70.
 func TestNoRowsLieBlankUnderASessionsFold(t *testing.T) {
 	for _, open := range []bool{false, true} {
 		for _, width := range sweptWidths {
@@ -527,9 +452,6 @@ func TestNoRowsLieBlankUnderASessionsFold(t *testing.T) {
 	}
 }
 
-// The page heads itself as the chrome does: in the wide chrome's form
-// wherever the chrome's tabs share the title's row, and a phone's wherever
-// they take a row of their own.
 func TestASessionsPageHeadsItselfAsTheChromeDoes(t *testing.T) {
 	for width := 20; width <= 230; width++ {
 		f := Frame{Width: width, Height: 40, View: Sessions}
@@ -539,14 +461,10 @@ func TestASessionsPageHeadsItselfAsTheChromeDoes(t *testing.T) {
 	}
 }
 
-// layoutOf is how the frame lays out the page of a session that ran on the
-// accounts given, heading itself as chromeWide has it, with a turn open
-// where the frame's session has one.
 func (f Frame) layoutOf(accounts int) sessionLayout {
 	return f.sessionLayout(accounts, f.chromeWide(), f.Session != nil && f.Session.Open != 0)
 }
 
-// drawnRows are the rows d draws, as text.
 func drawnRows(d sessionDrawn) []string {
 	c := newCanvas(d.Width, d.Height)
 	d.draw(c)
@@ -557,10 +475,6 @@ func drawnRows(d sessionDrawn) []string {
 	return rows
 }
 
-// The chrome decides the page's heading and its story's heading alone: with
-// the page heading itself as the wide chrome does at every width, from 40
-// columns to 220, its now rows, its story under its heading or label, its
-// accounts, TURNS and its turns read as they do under the chrome's own.
 func TestTheChromeDecidesNothingButTheHeadings(t *testing.T) {
 	t.Parallel()
 	shown := moved()
@@ -589,9 +503,6 @@ func TestTheChromeDecidesNothingButTheHeadings(t *testing.T) {
 	}
 }
 
-// What a session's page says takes its wide form where its own parts fit,
-// switching once as the frame widens, never at the chrome's breakpoint: its
-// now rows, and a move's label in the story.
 func TestASessionsContentFormsSwitchOnceWhereTheyFit(t *testing.T) {
 	t.Parallel()
 	shown := moved()
@@ -623,10 +534,6 @@ func TestASessionsContentFormsSwitchOnceWhereTheyFit(t *testing.T) {
 	}
 }
 
-// nowStates are the sessions a page's now rows are held in: running, moved
-// with its why, idle, ended, pinned, its pin yielding, resumed, today and
-// the day before, ended having moved on a day after its start's, and ended
-// with models enough that row 7 sets where they switch.
 func nowStates() []struct {
 	name  string
 	shown *SessionShown
@@ -662,13 +569,6 @@ func nowStates() []struct {
 	}
 }
 
-// The now rows take their wide form only where every part of each fits
-// whole at its least, and switch once: so in every state, with short names
-// and long, wherever they're wide, row 6 says what the session's doing,
-// where it runs and why whole, and at its right one of the forms of when it
-// started, whole, three cells or more apart, never a fuller one as the frame
-// narrows; and row 7 its account's windows whole, or once it's over, its
-// models and how long they're kept.
 func TestTheNowRowsWideFormCutsNothing(t *testing.T) {
 	t.Parallel()
 	for _, world := range pageWorlds {
@@ -712,10 +612,6 @@ func TestTheNowRowsWideFormCutsNothing(t *testing.T) {
 	}
 }
 
-// The now rows take their wide form from a width each session's own words
-// set, cell for cell, and nothing else moves it: not where new sessions go,
-// ▲ on whichever account or none, nor ◆ on whichever, nor the clock a day,
-// a week or a year on, its times' days with it.
 func TestTheNowRowsSwitchWhereTheSessionsWordsSay(t *testing.T) {
 	t.Parallel()
 	wideFrom := map[string][2]int{
@@ -747,9 +643,8 @@ func TestTheNowRowsSwitchWhereTheSessionsWordsSay(t *testing.T) {
 								return pageFrame(t, shown, width, 37).At(doc, now).sessionDrawn(doc, now).nowWide
 							}
 							want := wideFrom[state.name][w]
-							// Each world, state and ▲ is swept from 40 columns once; at
-							// the other ◆s and days, the rows are held to switching at
-							// the same width, and swept only to say where they don't.
+							// Each world, state and ▲ is swept once; the other ◆s and days are only held
+							// to switching at the same width.
 							switched := want
 							if primary == "work" && later == 0 || wideAt(want-1) || !wideAt(want) {
 								switched = firstWide(wideAt)
@@ -766,8 +661,6 @@ func TestTheNowRowsSwitchWhereTheSessionsWordsSay(t *testing.T) {
 	}
 }
 
-// firstWide is the narrowest width from 40 to 220 columns that wideAt
-// reports wide, 0 where none is.
 func firstWide(wideAt func(width int) bool) int {
 	for width := 40; width <= 220; width++ {
 		if wideAt(width) {
@@ -777,10 +670,6 @@ func firstWide(wideAt func(width int) bool) int {
 	return 0
 }
 
-// Row 6's right takes its fullest form where it fits beside the left as
-// it's said now, its times as they are, not at their widest: so a session
-// resumed today says when it started whole at 140 columns. And at every
-// width its form is the same whatever the session's doing.
 func TestRow6sRightIsAsFullAsTheWordsSaidNowLeaveRoomFor(t *testing.T) {
 	t.Parallel()
 	d, drawn := pageDrawn(pageFrame(t, resumed(), 140, 37), pageDoc())
@@ -813,10 +702,6 @@ func TestRow6sRightIsAsFullAsTheWordsSaidNowLeaveRoomFor(t *testing.T) {
 	}
 }
 
-// At 138 columns a session resumed today says when it started and resumed
-// whole beside where it runs, its right measured with the marks its name
-// carries; with ▲ moved onto its account too, its row never runs past the
-// frame, and the switch to the short form stays where it was.
 func TestRow6sRightCountsTheMarksItsNameCarries(t *testing.T) {
 	d, drawn := pageDrawn(pageFrame(t, resumed(), 138, 30), pageDoc())
 	if row := strings.TrimRight(string(drawn[d.l.now]), " "); !d.nowWide || !strings.HasSuffix(row, "the most room    started yesterday 16:40 · resumed 09:12") {
@@ -843,10 +728,6 @@ func TestRow6sRightCountsTheMarksItsNameCarries(t *testing.T) {
 	}
 }
 
-// Row 7 decides the switch where it's the longer row: a session with
-// little to say on row 6, with long names, its windows whole, and an ended
-// one with many models, those models and how long their lines are kept
-// whole, wherever the rows are wide.
 func TestRow7IsWholeWhereItDecidesTheSwitch(t *testing.T) {
 	plain := quiet()
 	plain.Page.Goes, plain.Page.Started = nil, time.Time{}
@@ -885,10 +766,6 @@ func TestRow7IsWholeWhereItDecidesTheSwitch(t *testing.T) {
 	}
 }
 
-// A session resumed the day before is wide at 160 columns, each part
-// measured for its own kind, its started part whole in its fullest form;
-// and narrower, its started part gives way to how it has run alone before
-// the rows take their short form.
 func TestASessionResumedTheDayBeforeIsWideAt160(t *testing.T) {
 	overnight := nowStates()[6].shown
 	d, drawn := pageDrawn(pageFrame(t, overnight, 160, 37), pageDoc())
@@ -901,8 +778,6 @@ func TestASessionResumedTheDayBeforeIsWideAt160(t *testing.T) {
 	}
 }
 
-// Rows 6 and 7 name an account at a label's most, cut with … past it, and
-// keep its marks: so a label longer still leaves their rows on the frame.
 func TestTheNowRowsNameAnAccountAtALabelsMost(t *testing.T) {
 	long := strings.Repeat("s", 60)
 	doc := pageLabelled("work", "personal", long)
@@ -928,8 +803,6 @@ func TestTheNowRowsNameAnAccountAtALabelsMost(t *testing.T) {
 	}
 }
 
-// turnColumnOf is the column of a session's turns d lays out as part p,
-// and whether it shows.
 func (d sessionDrawn) turnColumnOf(p turnPart) (turnColumn, bool) {
 	i := slices.IndexFunc(d.turnColumns, func(col turnColumn) bool { return col.part == p })
 	if i < 0 {
@@ -938,8 +811,6 @@ func (d sessionDrawn) turnColumnOf(p turnPart) (turnColumn, bool) {
 	return d.turnColumns[i], true
 }
 
-// turnText is what row says in the column of a session's turns d lays out
-// as part p, without the blanks either side: nothing where it doesn't show.
 func turnText(row []rune, d sessionDrawn, p turnPart) string {
 	col, ok := d.turnColumnOf(p)
 	if !ok {
@@ -948,8 +819,6 @@ func turnText(row []rune, d sessionDrawn, p turnPart) string {
 	return strings.TrimSpace(string(row[col.x:col.end()]))
 }
 
-// stayText is what row says in the part p of an account's row as d lays it
-// out, without the blanks either side: nothing where it doesn't show.
 func stayText(row []rune, d sessionDrawn, p stayPart) string {
 	i := slices.IndexFunc(d.stayColumns, func(col stayColumn) bool { return col.part == p })
 	if i < 0 {
@@ -959,14 +828,10 @@ func stayText(row []rune, d sessionDrawn, p stayPart) string {
 	return strings.TrimSpace(string(row[col.x : col.x+col.width]))
 }
 
-// pageLaid is the page f draws of doc at the frames' now, as it lays it
-// out, for a test that reads none of it drawn.
 func pageLaid(f Frame, doc status.Document) sessionDrawn {
 	return f.At(doc, sessionNow).sessionDrawn(doc, sessionNow)
 }
 
-// pageDrawn is the page f draws of doc at the frames' now, as it lays it
-// out, and drawn, as text, a row a slice of runes as wide as the frame.
 func pageDrawn(f Frame, doc status.Document) (sessionDrawn, [][]rune) {
 	at := f.At(doc, sessionNow)
 	c := at.page(doc, sessionNow)
@@ -977,8 +842,6 @@ func pageDrawn(f Frame, doc status.Document) (sessionDrawn, [][]rune) {
 	return at.sessionDrawn(doc, sessionNow), rows
 }
 
-// pageLabelled is the frames' document, its accounts named as long as a label
-// is drawn at its most, or as the one given.
 func pageLabelled(labels ...string) status.Document {
 	doc := pageDoc()
 	for i := range doc.Accounts {
@@ -987,8 +850,6 @@ func pageLabelled(labels ...string) status.Document {
 	return doc
 }
 
-// The worlds the turns' and the accounts' rows are held in at every width:
-// the frames', and one of long names, a label at its most among them.
 var pageWorlds = []struct {
 	name string
 	doc  func() status.Document
@@ -999,13 +860,6 @@ var pageWorlds = []struct {
 	}},
 }
 
-// A session's turns take one form at every width: their number, start,
-// length, requests, worth and accounts always; and as the frame narrows,
-// tools leaves first, then ↑ asking, read, written and out, in that order;
-// then the start, the length and the requests narrow to their short heads,
-// and last the accounts to a label's least. From 40 columns, what's kept
-// fits; and wherever tools shows, its row runs to the last column, tools
-// taking what's left, so no gap lies mid-row.
 func TestATurnsColumnsLeaveInTheirOrder(t *testing.T) {
 	kept := []turnPart{turnNumber, turnStarted, turnTook, turnRequests, turnWorth, turnOn}
 	leaving := []turnPart{turnTools, turnAsking, turnRead, turnWritten, turnOut}
@@ -1040,11 +894,6 @@ func TestATurnsColumnsLeaveInTheirOrder(t *testing.T) {
 	}
 }
 
-// As the frame widens, a session's turns never show fewer columns, nor a
-// narrower one, tools and on among them, nor a shorter name of the
-// accounts a turn went to, nor any figure cut, held from 40 columns to 220,
-// with short names and long, over a turn running, turns with tools and one
-// without.
 func TestATurnsRowNeverSaysLessAsTheFrameWidens(t *testing.T) {
 	shown := moved()
 	shown.Page.Turns[3].Tools = nil
@@ -1086,17 +935,6 @@ func TestATurnsRowNeverSaysLessAsTheFrameWidens(t *testing.T) {
 	}
 }
 
-// An account's row keeps its name, its points and its worth at every width,
-// its windows before its other figures, and its figures before its name: as
-// the frame narrows, its points' words go short, then its name narrows to a
-// label's least, then its requests leave, then its time there, then its
-// points' windows leave from the end, down to one, each only where the row
-// has no cell spare, and each step in turn, none skipped that its bounds
-// leave room for. Where its requests or its time have left, what they free
-// goes back to the name and the points in their turns. As the frame widens,
-// no part leaves, nor does a name read shorter, but where a part comes back:
-// the points and the name give it back the cells they took while it was
-// gone.
 func TestAnAccountsRowGivesWayInItsOrder(t *testing.T) {
 	t.Parallel()
 	for _, world := range pageWorlds {
@@ -1155,11 +993,6 @@ func TestAnAccountsRowGivesWayInItsOrder(t *testing.T) {
 	}
 }
 
-// stayStep is the furthest step an account's row has given way to as d lays
-// it out at width, as the turns name them, 0 where it's given way to none,
-// failing t where it's given way out of its order, or narrows a part with a
-// cell spare. Where its requests or its time have left, the name and the
-// points' words may take back what they gave.
 func stayStep(t *testing.T, world string, width int, d sessionDrawn) int {
 	t.Helper()
 	shown := map[stayPart]stayColumn{}
@@ -1213,12 +1046,6 @@ func stayStep(t *testing.T, world string, width int, d sessionDrawn) int {
 	return step
 }
 
-// An account's row lays out the same whatever its figures say, its parts and
-// each one's cells set by what it can say at its most, and each row shows as
-// many windows as fit at their most, so rows with as many windows show as
-// many at one width: with short names and a 26-cell one, at every width,
-// before its first point and after, at 1 to 1,234 points of each window,
-// and worth a cent to its bound.
 func TestAnAccountsRowHoldsStillAsItsFiguresChange(t *testing.T) {
 	t.Parallel()
 	docs := map[string]status.Document{"short names": pageDoc(), "a 26-cell name": pageLabelled("work-team-plan-for-the-org", "personal", "side")}
@@ -1273,7 +1100,6 @@ func TestAnAccountsRowHoldsStillAsItsFiguresChange(t *testing.T) {
 	}
 }
 
-// windowsShown are how many windows each account's row d draws shows.
 func windowsShown(d sessionDrawn, drawn [][]rune) []int {
 	shown := make([]int, d.l.accounts)
 	for i := range shown {
@@ -1284,12 +1110,6 @@ func windowsShown(d sessionDrawn, drawn [][]rune) []int {
 	return shown
 }
 
-// A model's own window the session used is measured with those listed,
-// listed or not, as which windows it used is a fact of the session, not a
-// figure: with Fable's week unlisted, as no account has used it this week, a
-// row that took points of it says them whole wherever its bound fits; and
-// where no account took any, the row is measured by the windows listed
-// alone.
 func TestAnAccountsRowMeasuresTheWindowsTheSessionUsed(t *testing.T) {
 	used := resumed()
 	used.Page.Accounts[1].Points = map[string]int{"5h": 9, "7d": 1, "7d_oi": 2}
@@ -1310,14 +1130,6 @@ func TestAnAccountsRowMeasuresTheWindowsTheSessionUsed(t *testing.T) {
 	}
 }
 
-// An account's row keeps every part in its column, the blanks between
-// them blank but for the name's marks, which end a cell into the gap after
-// it, a cell before what follows, as a column of names has them; and its
-// worth whole at the right, stayGap cells after what
-// comes before it, its points past their most, 1,234 of every window, or of
-// the widest alone, and its requests and worth at their most and past it,
-// saying so, "99,999+ requests" and "$9999.99+", never cut: at every width,
-// even below the row's leasts, where the points give way, never the worth.
 func TestAnAccountsPartsKeepToTheirColumns(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
@@ -1362,15 +1174,10 @@ func TestAnAccountsPartsKeepToTheirColumns(t *testing.T) {
 	}
 }
 
-// pointsSessions are the frames' sessions whose accounts' rows say points.
 func pointsSessions() map[string]*SessionShown {
 	return map[string]*SessionShown{"moved": moved(), "quiet": quiet(), "ended": ended(), "resumed": resumed()}
 }
 
-// An account's row keeps its windows before its requests and its time
-// there, and its requests before its name: with the frames' names and with
-// a 26-cell one, from 58 columns up, every account's row says every window
-// it took, uncut, and from 129 up, its requests whole too.
 func TestAnAccountsWindowsComeBeforeItsRequests(t *testing.T) {
 	t.Parallel()
 	docs := map[string]status.Document{"short names": pageDoc(), "a 26-cell name": pageLabelled("work-team-plan-for-the-org", "personal", "side")}
@@ -1393,11 +1200,6 @@ func TestAnAccountsWindowsComeBeforeItsRequests(t *testing.T) {
 	}
 }
 
-// Where an account's name is cut short of its natural, its row holds no
-// cell spare: its points' column runs to its worth's, and the cells blank in
-// it are only what's kept for its figures at their most, fewer than one
-// window takes at its least in the row of an account that took every window
-// listed.
 func TestNoAccountsNameIsCutBesideBlankCells(t *testing.T) {
 	t.Parallel()
 	for _, world := range pageWorlds {
@@ -1429,8 +1231,6 @@ func TestNoAccountsNameIsCutBesideBlankCells(t *testing.T) {
 	}
 }
 
-// stayColumnOf is the part p of an account's row as d lays it out, and
-// whether it shows.
 func (d sessionDrawn) stayColumnOf(p stayPart) (stayColumn, bool) {
 	i := slices.IndexFunc(d.stayColumns, func(col stayColumn) bool { return col.part == p })
 	if i < 0 {
@@ -1439,9 +1239,6 @@ func (d sessionDrawn) stayColumnOf(p stayPart) (stayColumn, bool) {
 	return d.stayColumns[i], true
 }
 
-// The short now rows give every name one width, the same in both rows and
-// whatever the session's doing or however long it has run, so an account
-// reads one way and holds still as the session works.
 func TestTheShortNowRowsGiveTheirNamesOneWidth(t *testing.T) {
 	t.Parallel()
 	doings := []views.Activity{
@@ -1493,7 +1290,6 @@ func TestTheShortNowRowsGiveTheirNamesOneWidth(t *testing.T) {
 	}
 }
 
-// sideNamed is how row names side-hustle-consulting: the word it starts.
 func sideNamed(row string) string {
 	for word := range strings.FieldsSeq(row) {
 		if strings.HasPrefix(word, "side-") {
@@ -1503,10 +1299,6 @@ func sideNamed(row string) string {
 	return ""
 }
 
-// ↑ asking keeps its cells on the page of a session that can still ask,
-// between turns as while one runs, so tools holds still as they come and
-// go; on an ended session's, which never asks, it has none, and tools takes
-// them.
 func TestOnlyASessionThatCanAskKeepsAskingsCells(t *testing.T) {
 	t.Parallel()
 	over := moved()
@@ -1531,9 +1323,6 @@ func TestOnlyASessionThatCanAskKeepsAskingsCells(t *testing.T) {
 	}
 }
 
-// A time the now rows say is never cut part-way: in every state, with
-// short names and long, at every width, each time where says is whole on
-// its row, or gone, where even the row's leasts can't hold it.
 func TestTheNowRowsNeverCutATime(t *testing.T) {
 	t.Parallel()
 	for _, world := range pageWorlds {
@@ -1557,11 +1346,6 @@ func TestTheNowRowsNeverCutATime(t *testing.T) {
 	}
 }
 
-// The short form's names narrow toward a label's least before a date, a
-// figure or the why is cut: at 73 columns, with long names, an ended
-// session says when it moved and why whole, a pin yielding says why whole,
-// and an idle session where it runs and since when, each name cut short
-// instead, to no fewer than a label's least.
 func TestTheShortNowRowsNarrowTheirNamesFirst(t *testing.T) {
 	states := nowStates()
 	tests := []struct {
@@ -1587,8 +1371,6 @@ func TestTheShortNowRowsNarrowTheirNamesFirst(t *testing.T) {
 	}
 }
 
-// A turn's worth is whole at every width to its bound, and past it says so:
-// unpriced, part unpriced, $999.99, and past it, $999.99+.
 func TestATurnsWorthIsWholeToItsBound(t *testing.T) {
 	shown := moved()
 	plus := worthOf(11411)
@@ -1610,9 +1392,6 @@ func TestATurnsWorthIsWholeToItsBound(t *testing.T) {
 	}
 }
 
-// From 40 columns to 52, in every session the frames draw, a turn's figures
-// are whole, and a move between the frames' accounts is named whole: where
-// on would narrow, the gaps narrow first, once, to one blank.
 func TestANarrowTurnsRowKeepsItsFiguresAndMovesWhole(t *testing.T) {
 	sessions := []*SessionShown{moved(), quiet(), ended(), resumed()}
 	for width := 40; width <= 52; width++ {
@@ -1641,8 +1420,6 @@ func TestANarrowTurnsRowKeepsItsFiguresAndMovesWhole(t *testing.T) {
 	}
 }
 
-// A turn's tools leave whole from the end, each with its count, never cut
-// part-way but for the first where even it doesn't fit.
 func TestATurnsToolsLeaveWhole(t *testing.T) {
 	shown := moved()
 	shown.Page.Turns[0].Tools = []views.ToolCalls{{Tool: "mcp__server__a_tool_named_long", Times: 3}, {Tool: "Read", Times: 2}}
@@ -1665,8 +1442,6 @@ func TestATurnsToolsLeaveWhole(t *testing.T) {
 	}
 }
 
-// No row of a session's page reads "……", a cut landing right after a name
-// cut short ending at the name's own ellipsis.
 func TestNoRowReadsADoubledEllipsis(t *testing.T) {
 	t.Parallel()
 	for _, world := range pageWorlds {
@@ -1683,8 +1458,6 @@ func TestNoRowReadsADoubledEllipsis(t *testing.T) {
 	}
 }
 
-// namesShrank reports whether a turn's on shows a name in fewer cells now
-// than it did then, or names more or fewer.
 func namesShrank(then, now []int) bool {
 	if len(then) != len(now) {
 		return true
@@ -1697,8 +1470,6 @@ func namesShrank(then, now []int) bool {
 	return false
 }
 
-// namesShown are the cells of each name on shows, the first and the last,
-// an ellipsis that cuts one not counted.
 func namesShown(on string) []int {
 	names := strings.Split(strings.ReplaceAll(on, moveArrow, moveArrowTight), moveArrowTight)
 	shown := make([]int, 0, 2)
@@ -1708,10 +1479,6 @@ func namesShown(on string) []int {
 	return shown
 }
 
-// A move's second name gives way before read, written and out leave: its
-// arrow narrowed, then cut with …, its first name whole, down to
-// moveToLeast cells; and while any of them shows, it's cut no further. One
-// account's name stays whole until they've left.
 func TestAMovesSecondNameGivesWayBeforeTheDetails(t *testing.T) {
 	doc := pageLabelled("work-team-plan", "personal-research", "side-hustle-consulting")
 	cut := 0

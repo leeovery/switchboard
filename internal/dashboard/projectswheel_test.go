@@ -2,10 +2,6 @@ package dashboard
 
 import "testing"
 
-// A turn of the wheel over the list chooses the project before or after the
-// one chosen, the selection let go, and brings ↑ and ↓ back to the list from
-// SESSIONS; at the list's ends it moves no choice, changing nothing from the
-// list, and only where ↑ and ↓ act from SESSIONS.
 func TestWheeledChoosesThroughTheListAndComesBackFromSessions(t *testing.T) {
 	rows := projectRows(5)
 	page := chosenPage(chosenSessions())

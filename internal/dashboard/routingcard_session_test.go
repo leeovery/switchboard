@@ -12,13 +12,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionRouted is 9c2e, the session routing-session-160's card routes: in
-// ~/Code/website, on personal, the router sending it to side were its own
-// pin cleared.
 var sessionRouted = RoutingSession{ID: "9c2e47b1-0d5a-4e83-b6f2-8a1c3e9d0f57", Dir: "~/Code/website", On: "personal", Auto: "side"}
 
-// sessionCard is the session's card of the frames' world, 9c2e's, nothing
-// picked, and changed as given.
 func sessionCard(change func(*RoutingCard)) RoutingCard {
 	return routedCard(func(r *RoutingCard) {
 		r.Mode, r.Session = ThisSession, sessionRouted
@@ -56,10 +51,8 @@ func TestASessionsRowNamesItAndWhereItRuns(t *testing.T) {
 	tests := []struct {
 		name    string
 		session RoutingSession
-		// width is the row's cells: 75 where it's 0.
-		width int
-		// left is what the row says from its start, and right what it says
-		// at its end.
+		// A width of 0 is 75.
+		width       int
 		left, right string
 	}{
 		{name: "its id, its directory's name, the directory, and where it runs", session: sessionRouted,

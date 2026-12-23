@@ -13,14 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// laneCells is a lane of the cells given, one a column, then room to the
-// timeline's last of 136 columns.
 func laneCells(cells ...views.Cell) []views.Cell {
 	return slices.Concat(cells, slices.Repeat([]views.Cell{views.CellRoom}, 136-len(cells)))
 }
 
-// drawnLane is the canvas f draws the lane ln on, as runwayLanes draws it,
-// its lanes from framesLanesFrom.
 func drawnLane(f Frame, ln laidLane) *canvas {
 	c := newCanvas(f.Width, 20)
 	f.runwayLanes(c, runwayLaid{m: status.Moment{Now: routedAt}, x: framesLanesFrom, lanes: []laidLane{ln}})
@@ -64,9 +60,6 @@ func TestALaneDrawsEachColumnAsItsAccountStoodThen(t *testing.T) {
 	}
 }
 
-// A stretch its account can't take sessions through, out at its limit or at
-// its cap, is the heavy ━ in its own ink, recorded before now's column and
-// forecast after it alike.
 func TestALanesStretchWithoutRoomIsAHeavyLineRecordedOrForecast(t *testing.T) {
 	f := runwayShowing(runwayLive())
 	f.Look = Screen(builtin(t, "nord"))
@@ -96,9 +89,6 @@ func TestALanesStretchWithoutRoomIsAHeavyLineRecordedOrForecast(t *testing.T) {
 	}
 }
 
-// Every lane starts at the lanes' first column, a stretch without room as a
-// bar does: at the edge with the account column collapsed, and after the
-// label column with it shown.
 func TestALanesLineStartsWhereItsBarsDo(t *testing.T) {
 	doc := runwayDoc(2)
 	for _, collapsed := range []bool{true, false} {
@@ -128,7 +118,6 @@ func TestALanesLineStartsWhereItsBarsDo(t *testing.T) {
 	}
 }
 
-// firstOf is the first column of row y holding glyph, -1 where none does.
 func firstOf(c *canvas, y int, glyph string) int {
 	for x := range c.width {
 		if c.at(x, y).glyph == glyph {
@@ -138,10 +127,6 @@ func firstOf(c *canvas, y int, glyph string) int {
 	return -1
 }
 
-// A lane's past, each column before now's, keeps 45% of its colour; a lane
-// stale or out of the pool keeps 35% of its, the two compounding, and its
-// past 45% of that; a refused token's lane isn't faded for its stale use, as
-// it draws the refusal. Where the look can't blend, nothing's dimmed.
 func TestALanesPastIsDimmedAndAStaleOrOutOfThePoolLaneFaded(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	canvas := nord.Canvas()
@@ -222,13 +207,6 @@ func TestALaneMarksEachResetOfTheViewsWindowItHas(t *testing.T) {
 	}
 }
 
-// Each lane is headed by its account's name, cut to the label column, its
-// marks kept, and under it, its use of the view's window from the
-// second column: live, its share, bold in its level's colour and numbered;
-// stepped back, the highest the days read, so too, or —; not read, why,
-// always short, so the column holds still as an account goes stale, at its
-// most too, its subscription ended and its token refused in red; and out of
-// the pool, the whole label faint.
 func TestEachLaneIsHeadedByItsNameAndItsUseOfTheViewsWindow(t *testing.T) {
 	work := accountName{label: "work"}
 	stale := views.Use{Key: "5h", Used: 0.95, Read: true, Stale: true, StaleCause: status.StaleFailed, ReadAt: routedClock(1, 14, 20)}
@@ -320,12 +298,6 @@ func TestEachLaneIsHeadedByItsNameAndItsUseOfTheViewsWindow(t *testing.T) {
 	}
 }
 
-// With the account column collapsed, a lane has no label column, no name and
-// no marks: it starts at column 0, at every width, and its row carries
-// nothing but the lane. Under its first column, from column 0, its use of
-// the view's window, the figure the expanded label gives, in its ink; or — in
-// text.faint where the expanded label words why there's none; out of the
-// pool, faint, as the expanded label is.
 func TestACollapsedLaneStartsAtColumnZeroUnmarkedItsUseUnderItsStart(t *testing.T) {
 	work := accountName{label: "work"}
 	personal := accountName{label: "personal", primary: true}
@@ -389,13 +361,10 @@ func TestACollapsedLaneStartsAtColumnZeroUnmarkedItsUseUnderItsStart(t *testing.
 	}
 }
 
-// usedFigure is the ink of a share used of an account's window, bold in its
-// level's colour and numbered as its use.
 func usedFigure(used float64, account, key string) ink {
 	return usedInk(used, ink{token: theme.VizRamp1, bold: true}).numbered(Number{Kind: NumberUsed, Account: account, Of: key})
 }
 
-// cmpOr is n, or else where it's none.
 func cmpOr(n, otherwise int) int {
 	if n == 0 {
 		return otherwise
@@ -403,8 +372,6 @@ func cmpOr(n, otherwise int) int {
 	return n
 }
 
-// textAt is the text along row y from column x, cells long or to the
-// canvas's edge, its blanks at the end left off.
 func textAt(c *canvas, x, y, cells int) string {
 	var text []rune
 	for i := range min(cells, c.width-x) {
@@ -416,10 +383,6 @@ func textAt(c *canvas, x, y, cells int) string {
 	return string(text)
 }
 
-// Now's column is picked out on bg.subtle from the axis's first row down to
-// the pool's lane's last row, under every cell without a surface of its own, where
-// the timeline has a now: on a week gone, nothing; nor where the look can't
-// blend, as it can't dim the past either; nor where nothing fits.
 func TestNowsColumnIsPickedOutDownToThePoolsLane(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	fitted := runwayFit{fits: true, axis: 6, lanes: 10, apart: 3, shown: 3, pool: 19}
@@ -462,11 +425,6 @@ func TestNowsColumnIsPickedOutDownToThePoolsLane(t *testing.T) {
 	}
 }
 
-// Runway's lanes are those the fit shows of the lanes' accounts the moment
-// has, in the lanes' order, each on the row the fit gives it, with its
-// account as the moment has it and its name as the moment labels it, the
-// whole name faint where the pool leaves it out; none before the watch
-// builds them, nor where nothing fits.
 func TestRunwaysLanesAreThoseTheFitShowsOnItsRows(t *testing.T) {
 	m := status.Moment{Accounts: []status.AccountNow{
 		{ID: "work", Label: "work", Place: 1}, {ID: "personal", Label: "personal", Place: 2, OutOfPool: true}, {ID: "side", Label: "side", Place: 3},
@@ -505,8 +463,6 @@ func TestRunwaysLanesAreThoseTheFitShowsOnItsRows(t *testing.T) {
 	}
 }
 
-// Now's column runs down to the pool's lane's last row, or without a pool's
-// lane, to the last lane shown's words.
 func TestNowsColumnRunsDownToThePoolsLaneOrTheLastLanesShown(t *testing.T) {
 	tests := []struct {
 		name string

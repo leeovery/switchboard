@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// sessionHelping is help open over a session's page, opened from the
-// Overview, at width columns, tall enough to show it whole, listing keys.
 func sessionHelping(width int, keys ...Key) Card {
 	f := frameOf(width, 400)
 	f.Session = &SessionShown{}

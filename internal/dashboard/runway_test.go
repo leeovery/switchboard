@@ -14,18 +14,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// runwayAt is Thursday 1 October 2026, 14:42, in the machine's own zone, as
-// the watch tells the time, with weeks starting on Monday the 28th.
 func runwayAt() time.Time { return time.Date(2026, 10, 1, 14, 42, 0, 0, time.Local) }
 
-// civilDay is the day given as dayfile.Civil gives one.
 func civilDay(month time.Month, day int) time.Time {
 	return time.Date(2026, month, day, 0, 0, 0, 0, time.UTC)
 }
 
-// The preferences keep whether Runway's account column is collapsed, and
-// read back so, and collapsing it again expands it; never a step back, so a
-// week stepped back to, kept and read again, is the live view.
 func TestThePreferencesKeepRunwaysAccountColumnAndNeverAStepBack(t *testing.T) {
 	if got := RunwayKept(theme.RunwayPrefs{}); got.Collapsed || !got.Back.IsZero() {
 		t.Errorf("with nothing kept, Runway is %+v; want the live view, expanded", got)
@@ -42,9 +36,6 @@ func TestThePreferencesKeepRunwaysAccountColumnAndNeverAStepBack(t *testing.T) {
 	}
 }
 
-// Runway's heading is its name, and stepped back, the days it shows, faint:
-// nothing at its right, no window between < and > to click, its rule running
-// to the frame's last column, as Sessions' does.
 func TestRunwaysHeadingNamesTheDaysSteppedBackToAndNoWindow(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -94,8 +85,6 @@ func TestLeftStepsBackAWeekAtATimeAndRightOnToTheLiveView(t *testing.T) {
 	}
 }
 
-// steppedOnce is r stepped by by at runwayAt(), failing the test where it
-// stays.
 func steppedOnce(t *testing.T, r RunwayShown, by int) RunwayShown {
 	t.Helper()
 	next, changed := r.Stepped(by, runwayAt(), time.Monday)
@@ -105,9 +94,6 @@ func steppedOnce(t *testing.T, r RunwayShown, by int) RunwayShown {
 	return next
 }
 
-// A week stepped back to stays itself as the clock passes into the next:
-// this week becomes last week, so → steps on to the new this week before the
-// live view.
 func TestAWeekSteppedBackToStaysItselfAsTheClockPassesIntoTheNext(t *testing.T) {
 	before := time.Date(2026, 10, 4, 23, 50, 0, 0, time.Local)
 	r, _ := RunwayShown{}.Stepped(-1, before, time.Monday)
@@ -122,18 +108,8 @@ func TestAWeekSteppedBackToStaysItselfAsTheClockPassesIntoTheNext(t *testing.T) 
 	}
 }
 
-// framesLanesFrom is the column the tests draw Runway's lanes from, as the
-// screen lays it for the frames' accounts: after "personal ◆", ▲'s cells
-// kept, and nameGap.
 const framesLanesFrom = 14
 
-// Runway's label column takes the widest of its labels whole, and its gap,
-// at every width, and the lanes take the rest to the edge. Expanded, the
-// widest of the names, ▲'s cells kept on every account, then nameGap, or of
-// the uses under them, as wide as "week 100%", each label whole up to 24
-// cells, a label past that cut, its marks and gap beside it; narrower only
-// where the frame is, to a label's 8. Collapsed, there's no label column:
-// the lanes start at column 0, whatever the width and the labels.
 func TestRunwaysLabelColumnTakesItsWidestLabelAndTheLanesTheRest(t *testing.T) {
 	work := accountName{label: "work"}
 	personal := accountName{label: "personal", primary: true}
@@ -179,9 +155,6 @@ func TestRunwaysLabelColumnTakesItsWidestLabelAndTheLanesTheRest(t *testing.T) {
 	}
 }
 
-// The lanes hold still as ▲ moves between the accounts, as routing picks
-// another for new sessions, expanded and collapsed, at every width: the label
-// column keeps ▲'s cells on every account.
 func TestRunwaysLanesHoldStillAsTheMarkOfNewSessionsMoves(t *testing.T) {
 	named := func(best int) []accountName {
 		names := []accountName{{label: "work"}, {label: "personal", primary: true}, {label: "side"}}
@@ -220,20 +193,11 @@ func TestRunwaysTimelineIsTheLiveViewsOrTheWeekSteppedBacksAcrossItsColumns(t *t
 	}
 }
 
-// runwayFramed is Runway of the frames' moment views' RunwayMoments name as
-// given, as the frames draw its world: new sessions going to side, ▲ on it,
-// and its days' summaries filing no reset of a window that read nothing, as
-// the ledger files none; its timeline, lanes, COMING UP and LATELY built at
-// the look, as the watch builds them; in nord, 160 by 37. It gives the frame
-// and the document it's drawn of, at the moment's now. Runway shows the
-// week alone, so a moment judging another window has no frame.
 func runwayFramed(t *testing.T, name string) (Frame, status.Document, time.Time) {
 	t.Helper()
 	return runwayFramedAt(t, name, 160, 37)
 }
 
-// runwayFramedAt is Runway of the moment named as runwayFramed has it, on a
-// terminal width columns wide and height rows tall.
 func runwayFramedAt(t *testing.T, name string, width, height int) (Frame, status.Document, time.Time) {
 	t.Helper()
 	moments := viewstest.RunwayMoments()
@@ -259,8 +223,7 @@ func runwayFramedAt(t *testing.T, name string, width, height int) (Frame, status
 	return f, doc, rm.Now
 }
 
-// filed are the days given as the ledger files them: no reset of a window
-// whose run read nothing, as nothing was open to reset.
+// The ledger files no reset of a window whose run read nothing.
 func filed(days []ledger.Summary) []ledger.Summary {
 	days = slices.Clone(days)
 	for i := range days {
@@ -272,9 +235,6 @@ func filed(days []ledger.Summary) []ledger.Summary {
 	return days
 }
 
-// Each account's use of the week under its name is a number a look reads,
-// which brightens as it changes, as is the pool's room under Σ pool; so is
-// the highest a week gone read, which never changes, and it has no room.
 func TestTheUseUnderEachNameIsANumberALookReads(t *testing.T) {
 	tests := []struct {
 		moment string

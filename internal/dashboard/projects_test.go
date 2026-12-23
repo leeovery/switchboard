@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// projectRowOf is a project's row of the list, named as given, its last
-// request at 14:33 on routedAt's day, all its worth opus's.
 func projectRowOf(name string, sessions, requests, cents int) views.ProjectRow {
 	return views.ProjectRow{
 		Path: "/work/Code/" + name, Name: name, Sessions: sessions, Requests: requests, Worth: worthOf(cents),
@@ -24,8 +22,7 @@ func projectRowOf(name string, sessions, requests, cents int) views.ProjectRow {
 	}
 }
 
-// projectRows are n projects' rows, the one worth most first, the first
-// named with seventeen cells, to be cut.
+// The first name is 17 cells, so that it's cut.
 func projectRows(n int) []views.ProjectRow {
 	rows := []views.ProjectRow{projectRowOf("agentic-workflows", 12, 2059, 23900)}
 	for i := 1; i < n; i++ {
@@ -34,8 +31,6 @@ func projectRows(n int) []views.ProjectRow {
 	return rows
 }
 
-// projectSessionOf is a session of the chosen project, on work, doing as
-// given, started at started and ended on the date given, "" where it runs.
 func projectSessionOf(id string, doing views.Activity, started time.Time, endedOn string) views.PeriodSession {
 	s := listedSession{id: id, dir: "~/Code/agentic-workflows", on: "work", doing: doing, started: started, requests: 40, worth: 1200}.listed()
 	if endedOn != "" {
@@ -44,16 +39,10 @@ func projectSessionOf(id string, doing views.Activity, started time.Time, endedO
 	return views.PeriodSession{ListedSession: s, EndedOn: endedOn}
 }
 
-// endedOn is a session's Activity having ended on the day days before
-// routedAt's, at the time given.
 func endedOn(days, hour, minute int) views.Activity {
 	return views.Activity{Doing: views.Ended, Since: routedClock(1, hour, minute).AddDate(0, 0, -days)}
 }
 
-// chosenSessions are the chosen project's sessions, as the List orders
-// them: one running, started yesterday; then one ended today; two
-// yesterday, the later started the day before; one on Tuesday; and one ten
-// days before.
 func chosenSessions() []views.PeriodSession {
 	return []views.PeriodSession{
 		projectSessionOf("d28c5e17", answering, yesterdayClock(15, 8), ""),
@@ -65,9 +54,6 @@ func chosenSessions() []views.PeriodSession {
 	}
 }
 
-// chosenPage is the page of the first of projectRows, this week by day,
-// Thursday's peak, three days to come; on two versions and three accounts;
-// its sessions those given.
 func chosenPage(sessions []views.PeriodSession) views.ProjectPage {
 	half, third := 0.5, 1.0/3
 	page := views.ProjectPage{ProjectRow: projectRowOf("agentic-workflows", 12, 2059, 23900), Sessions: sessions}
@@ -86,8 +72,6 @@ func chosenPage(sessions []views.PeriodSession) views.ProjectPage {
 	return page
 }
 
-// projectsFrame is a frame width by height showing Projects in nord this
-// week, of the rows given, the one at chosen chosen, its page project.
 func projectsFrame(t *testing.T, width, height int, rows []views.ProjectRow, chosen int, project *views.ProjectPage) Frame {
 	t.Helper()
 	f := frameOf(width, height)
@@ -96,15 +80,11 @@ func projectsFrame(t *testing.T, width, height int, rows []views.ProjectRow, cho
 	return f
 }
 
-// projectsShownOf is Projects of the rows given, the one at chosen chosen,
-// its page project.
 func projectsShownOf(rows []views.ProjectRow, chosen int, project *views.ProjectPage) ProjectsShown {
 	page := views.ProjectsPage{Rows: rows, All: views.ProjectTotals{Sessions: 27, Requests: 5410, Worth: worthOf(63500)}}
 	return ProjectsShown{Chosen: rows[chosen].Path, Page: &page, Project: project}
 }
 
-// With no session in the period, the list says so as the List does, the
-// period in its words.
 func TestTheProjectsListOfNoSessionsSaysSoAsTheListDoes(t *testing.T) {
 	for _, tt := range []struct {
 		period views.Period
@@ -123,10 +103,6 @@ func TestTheProjectsListOfNoSessionsSaysSoAsTheListDoes(t *testing.T) {
 	}
 }
 
-// The list's columns give way as it narrows: the bar narrows to its least
-// first, so wherever a column comes back as the list widens the bar is at
-// its least; requests leave, then last, and only then is the name cut; the
-// bar never leaves.
 func TestTheProjectsListsColumnsGiveWayInTheirOrder(t *testing.T) {
 	rows := projectRows(3)
 	whole := len(rows[0].Name)
@@ -162,16 +138,6 @@ func TestTheProjectsListsColumnsGiveWayInTheirOrder(t *testing.T) {
 	}
 }
 
-// As rows run short, Projects gives way in its order: WORTH BY's columns
-// squeeze from worthRows to worthRowsLeast; then the list gives rows back
-// from its third to listBeforeLeaving; only then do the sections leave, ON
-// ACCOUNTS first, then BY MODEL, then WORTH BY; and with them gone the list
-// takes up to its third again, giving way to two. Each step comes only where
-// it must, the height a row taller filling the view with SESSIONS at its
-// least. SESSIONS keeps three of its lines while anything else can give way.
-// Wide, BY MODEL and ON ACCOUNTS lie beside WORTH BY, which keeps the rows
-// squeezing wouldn't free, and BY MODEL never leaves without WORTH BY, as
-// that frees none.
 func TestProjectsGivesWayInItsOrder(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	for _, n := range []int{35, 6, 3} {
@@ -242,12 +208,6 @@ func TestProjectsGivesWayInItsOrder(t *testing.T) {
 	}
 }
 
-// roomierStep is the step a notch roomier than g in the order Projects gives
-// way in, of the list's third and the least it gives rows back to: WORTH BY's
-// columns a row taller, the list at its third; the list a row longer, with
-// every section; a section more, the list at its least; or, every section
-// gone, the list a row longer, short of its third. false where g is
-// whole, or the list at its fewest.
 func roomierStep(l projectsLaid, g projectsGiving, third, least int) (projectsGiving, bool) {
 	switch {
 	case g.kept == projectSections && g.list == third:
@@ -262,9 +222,6 @@ func roomierStep(l projectsLaid, g projectsGiving, third, least int) (projectsGi
 	return projectsGiving{list: least, kept: 1, chart: worthRowsLeast}, true
 }
 
-// fitsWhole reports whether Projects given way as g fits the view's rows at
-// the page's most, SESSIONS at its least: as fits has it, with a section
-// kept; else with nothing between the numbers and SESSIONS.
 func fitsWhole(l projectsLaid, g projectsGiving) bool {
 	if g.kept > 0 {
 		return l.fits(g)
@@ -272,9 +229,6 @@ func fitsWhole(l projectsLaid, g projectsGiving) bool {
 	return l.aboveOf(g.list, l.most.numbers)+sessionsLeast <= l.f.viewRows()
 }
 
-// spareAtMost are the rows l leaves spare given way as g at the page's
-// most: the view's, past what's above the sections, the sections kept and
-// a blank row before them, and SESSIONS at its least.
 func spareAtMost(l projectsLaid, g projectsGiving) int {
 	taken := l.aboveOf(g.list, l.most.numbers) + sessionsLeast
 	if g.kept > 0 {
@@ -283,11 +237,6 @@ func spareAtMost(l projectsLaid, g projectsGiving) int {
 	return l.f.viewRows() - taken
 }
 
-// The form the sections lie in, the list's lines, WORTH BY's columns' rows
-// and the sections kept are the page's, never the chosen project's: as the
-// choice moves among projects of more and fewer versions, accounts, numbers
-// and sessions, and of a version's name wide enough to lie otherwise on its own,
-// they hold still at every size.
 func TestProjectsHoldsStillAsTheChoiceMoves(t *testing.T) {
 	type laidOut struct {
 		form projectForm
@@ -333,11 +282,6 @@ func TestProjectsHoldsStillAsTheChoiceMoves(t *testing.T) {
 	}
 }
 
-// givingStage is the stage of giving way g is at, of the list's third and
-// the least it gives rows back to: whole; squeezed, WORTH BY's columns
-// squeezed, the list at its third; list shrunk, the list under its third;
-// kept and the sections kept, the list at its least; and list under, past
-// its least.
 func givingStage(g projectsGiving, third, least int) string {
 	switch {
 	case g.list < least:
@@ -352,9 +296,6 @@ func givingStage(g projectsGiving, third, least int) string {
 	return "whole"
 }
 
-// checkProjectsDrawnAsLaid checks that rows draw Projects as l lays it out:
-// each section shown that's kept, WORTH BY's peak under its columns' rows,
-// and SESSIONS' heading on the row laid for it.
 func checkProjectsDrawnAsLaid(t *testing.T, at string, rows []string, l projectsLaid) {
 	t.Helper()
 	for i, h := range []string{"WORTH BY DAY", "BY MODEL", "ON ACCOUNTS"} {
@@ -370,10 +311,6 @@ func checkProjectsDrawnAsLaid(t *testing.T, at string, rows []string, l projects
 	}
 }
 
-// On the owner's iPad, 35 projects at 114 by 48, a project on five accounts
-// shows every section, WORTH BY squeezing to keep ON ACCOUNTS, the list at
-// its third; where, the list's third taken whatever it cost below, ON
-// ACCOUNTS left.
 func TestProjectsOnAnIPadShowsEverySection(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	third := 0.2
@@ -388,9 +325,6 @@ func TestProjectsOnAnIPadShowsEverySection(t *testing.T) {
 	}
 }
 
-// bucketedPage is chosenPage with WORTH BY in n buckets of the unit given,
-// and where weeks are given, by week in as many beside them, as of the last
-// 12 weeks.
 func bucketedPage(unit views.BucketUnit, n, weeks int) views.ProjectPage {
 	buckets := func(unit views.BucketUnit, n int) views.WorthBy {
 		by := views.WorthBy{Unit: unit, Peak: 0}
@@ -407,10 +341,6 @@ func bucketedPage(unit views.BucketUnit, n, weeks int) views.ProjectPage {
 	return page
 }
 
-// The chosen project lies wide, on a MacBook, at every period, and middling
-// on an iPad; 12 weeks are by day where a cell for each of their days fits
-// the cells WORTH BY takes as the sections lie, the left half's wide, else
-// by week.
 func TestTheChosenProjectLiesWideAtEveryPeriodOnAMacBook(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	drawn := func(width int, page views.ProjectPage) projectDrawn {
@@ -448,9 +378,6 @@ func TestTheChosenProjectLiesWideAtEveryPeriodOnAMacBook(t *testing.T) {
 	}
 }
 
-// Over 12 months WORTH BY is by week where a cell for each week fits the
-// cells it takes, else by month, as on a narrow screen, its heading saying
-// which.
 func TestTwelveMonthsAreByMonthWhereTheirWeeksDontFit(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	page := bucketedPage(views.ByWeek, 53, 0)
@@ -473,9 +400,6 @@ func TestTwelveMonthsAreByMonthWhereTheirWeeksDontFit(t *testing.T) {
 	}
 }
 
-// The list shows its projects in a third of the view's rows, the line
-// saying how many more among them, and scrolls only as far as it must to
-// keep the chosen in view.
 func TestTheProjectsListTakesAThirdOfTheRowsAndScrollsToTheChosen(t *testing.T) {
 	rows := projectRows(30)
 	page := chosenPage(chosenSessions())
@@ -512,10 +436,6 @@ func TestTheProjectsListTakesAThirdOfTheRowsAndScrollsToTheChosen(t *testing.T) 
 	}
 }
 
-// SESSIONS' columns give way as it narrows: the session's narrows to its
-// least first, so wherever a column comes back as it widens the session's is
-// at its least; then model leaves, then started, then requests; worth never
-// leaves, nor on.
 func TestSessionsColumnsGiveWayInTheirOrder(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	m := frameOf(173, 53).Moment(framedDoc(nil, nil), routedAt)
@@ -546,14 +466,6 @@ func TestSessionsColumnsGiveWayInTheirOrder(t *testing.T) {
 	}
 }
 
-// SESSIONS fills the width at every width from the phone's, of short
-// account names and long, 5b19 on side: the session's column takes every
-// cell past the others' naturals, so the last column ends at the frame's
-// edge; its natural is its least, 11, as its names, by their ids, are
-// shorter, and it grows past that only beside on whole; and wherever every
-// column shows, each other but on keeps its width, as at 220, flush to the
-// right, on narrowing toward its least to keep them, as the List's does
-// (the owner's call, 19 November 2026).
 func TestSessionsFillsTheWidthItsSessionColumnTakingTheSpare(t *testing.T) {
 	sessions := chosenSessions()
 	sessions[1].Account = "side"
@@ -586,9 +498,6 @@ func TestSessionsFillsTheWidthItsSessionColumnTakingTheSpare(t *testing.T) {
 	}
 }
 
-// Of short sessions, named by their ids, and 5b19 on side-hustle-consulting,
-// 22 cells, SESSIONS holds on whole at 85, model left, and at 104 and 108,
-// the session taking the cells left past its least.
 func TestSessionsHoldsALongAccountWholeBesideShortSessions(t *testing.T) {
 	sessions := chosenSessions()
 	sessions[1].Account = "side"
@@ -628,12 +537,7 @@ func TestSessionsHoldsALongAccountWholeBesideShortSessions(t *testing.T) {
 	}
 }
 
-// SESSIONS' session column takes its natural, its widest name whole, before
-// on takes cells past its least, so where the row can't hold both whole,
-// the name reads whole and side-hustle-consulting is cut: an ended
-// session's name of 16 cells, as measured, at 94; a running worktree's, of
-// 18 and its tree under Nerd Font, 20, at 99; and an ended worktree's, of 16
-// and its tree, 18, as measured with its marks, at 97.
+// Under Nerd Font a worktree's tree adds 2 cells to its name.
 func TestSessionsTakesItsWidestNameWholeBeforeOnGrows(t *testing.T) {
 	const tree = "~/Code/agentic-workflows/.claude/worktrees/"
 	tests := []struct {
@@ -686,9 +590,6 @@ func TestSessionsTakesItsWidestNameWholeBeforeOnGrows(t *testing.T) {
 	}
 }
 
-// SESSIONS groups the sessions ended under a rule for the day they ended:
-// today, yesterday, a weekday within the week, else the day and its date;
-// the sessions running over the first, under none.
 func TestSessionsRulesNameTheDayTheirSessionsEnded(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	f := projectsFrame(t, 173, 60, projectRows(3), 0, &page)
@@ -709,9 +610,6 @@ func TestSessionsRulesNameTheDayTheirSessionsEnded(t *testing.T) {
 	}
 }
 
-// Where SESSIONS has room for a line alone under its heads, no day's rule
-// shows, as a rule shows with the first session under it or not at all:
-// scrolled to each line, it shows a session.
 func TestSessionsOfALineShowsNoRuleAlone(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	f := projectsFrame(t, 160, 20, projectRows(6), 0, &page)
@@ -729,13 +627,6 @@ func TestSessionsOfALineShowsNoRuleAlone(t *testing.T) {
 	}
 }
 
-// Where SESSIONS' sessions don't all fit, its last row says how many are out
-// of view, as the List says them, from column 2, scrolled anywhere: the
-// sessions before the first it shows and after the last, its rules not
-// counted; but only where its page keeps two sessions over it, however far
-// it's scrolled, so it never costs a session at SESSIONS' least. Where its
-// sessions all fit, it says nothing. Each height is held to whichever it
-// draws, and the test to drawing both.
 func TestSessionsSaysHowManySessionsAreOutOfView(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	doc := framedDoc(nil, nil)
@@ -784,8 +675,6 @@ func TestSessionsSaysHowManySessionsAreOutOfView(t *testing.T) {
 	}
 }
 
-// outOfViewSaid is how the List says how many sessions are out of view,
-// above and below.
 func outOfViewSaid(above, below int) string {
 	counted := func(mark string, n int) string {
 		return fmt.Sprintf("%s %d more session%s", mark, n, map[bool]string{true: "s"}[n != 1])
@@ -799,8 +688,6 @@ func outOfViewSaid(above, below int) string {
 	return counted("▲", above) + " · " + counted("▼", below)
 }
 
-// Where no line of SESSIONS fits under its heading and heads, SESSIONS
-// shows nothing, no heading without what's under it.
 func TestSessionsWithoutRoomForALineShowsNothing(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	f := projectsFrame(t, 80, 18, projectRows(6), 0, &page)
@@ -813,9 +700,6 @@ func TestSessionsWithoutRoomForALineShowsNothing(t *testing.T) {
 	}
 }
 
-// The ended sessions measured as the watch builds the page draw the frame
-// as measuring them at each frame draws it; a measure of another page is
-// passed over; and the sessions running are measured as they say now.
 func TestSessionsMeasuredDrawAsMeasuredAtEachFrame(t *testing.T) {
 	sessions := chosenSessions()
 	sessions[0] = projectSessionOf("d28c5e17", idleFor(5*time.Second), yesterdayClock(15, 8), "")
@@ -839,9 +723,6 @@ func TestSessionsMeasuredDrawAsMeasuredAtEachFrame(t *testing.T) {
 	}
 }
 
-// A session's started gives its day where it began on another than the one
-// it ended on, or, of one running, today; and an ended session's state says
-// when it ended.
 func TestSessionsStartedGivesItsDayWhereItBeganOnAnother(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	f := projectsFrame(t, 173, 60, projectRows(3), 0, &page)
@@ -863,9 +744,6 @@ func TestSessionsStartedGivesItsDayWhereItBeganOnAnother(t *testing.T) {
 	}
 }
 
-// A bar of eighths is as long against the largest as its worth is, at least
-// an eighth of any worth; its full cells split among its parts, and a
-// part-filled last cell its eighth block in the last part's hue.
 func TestABarOfEighthsEndsInItsLastPartsBlock(t *testing.T) {
 	for _, tt := range []struct {
 		w, largest ledger.Picodollars
@@ -889,12 +767,6 @@ func TestABarOfEighthsEndsInItsLastPartsBlock(t *testing.T) {
 	}
 }
 
-// Each help of a tab with the dial says how the heading's readout names the
-// period and what its keys do: - and + its length, keeping the last day, =
-// as +; < and > back and on in time, to either end, each sign faint where
-// it stops and taking a click; and n back to now; and that the tabs share
-// it. Accounts' and
-// Projects' say how the periods run besides.
 func TestEachDialsHelpSaysWhatItsKeysDo(t *testing.T) {
 	const (
 		periodsRun = "a period is a length and the day it ends on. Today is that day, this week its week, 30 days and 12 " +
@@ -931,7 +803,6 @@ func TestEachDialsHelpSaysWhatItsKeysDo(t *testing.T) {
 	}
 }
 
-// Projects' help says the order the page gives way in as rows run short.
 func TestProjectsHelpSaysTheOrderItGivesWayIn(t *testing.T) {
 	var said []string
 	for _, p := range projectsHelp() {
@@ -946,8 +817,6 @@ func TestProjectsHelpSaysTheOrderItGivesWayIn(t *testing.T) {
 	}
 }
 
-// The chosen row is lit where ↑ and ↓ act, the list's or SESSIONS', and
-// the other's, marked ▸, is bold on no surface.
 func TestTheChosenRowIsLitOnlyWhereUpAndDownAct(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	for _, inSessions := range []bool{false, true} {
@@ -972,8 +841,6 @@ func TestTheChosenRowIsLitOnlyWhereUpAndDownAct(t *testing.T) {
 	}
 }
 
-// A project's row names it by its name, bold; the sessions with no
-// directory's, and those of temporary folders, by their words, faint.
 func TestARowOfNoPathIsNamedByItsWordsFaint(t *testing.T) {
 	tests := []struct {
 		name string
@@ -993,8 +860,6 @@ func TestARowOfNoPathIsNamedByItsWordsFaint(t *testing.T) {
 	}
 }
 
-// The chosen project's head gives its path, but temporary folders', which
-// has none, as no directory's has none.
 func TestTheHeadOfTemporaryFoldersGivesNoPath(t *testing.T) {
 	temporary := views.ProjectRow{Path: status.TemporaryFolders, Sessions: 4, Requests: 4, Worth: worthOf(400)}
 	rows := append(projectRows(2), temporary)

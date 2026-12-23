@@ -13,10 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// listedSession is a session as the List's frames list it, at routedAt: its
-// id, directory and account; what it's doing; when it started; its requests
-// today and their worth, in cents; its mark; and the cost in cents of the
-// move from work at its cap that brought it to side, 0 for none.
 type listedSession struct {
 	id, dir, on string
 	doing       views.Activity
@@ -27,7 +23,6 @@ type listedSession struct {
 	moved       int64
 }
 
-// listed is the session as the List has it, one ended ending as it did.
 func (s listedSession) listed() views.ListedSession {
 	l := views.ListedSession{
 		Session: s.id, Dir: s.dir, Account: s.on, Model: opus, Running: s.doing.Doing != views.Ended,
@@ -42,9 +37,6 @@ func (s listedSession) listed() views.ListedSession {
 	return l
 }
 
-// logged is the session as the List's log rows it: as the List has it, one
-// ended on the day it ended, by routedAt's clock, of no project and started
-// outside every terminal session, so its row names it by its id alone.
 func (s listedSession) logged() views.PeriodSession {
 	l := s.listed()
 	if l.Running {
@@ -53,17 +45,12 @@ func (s listedSession) logged() views.PeriodSession {
 	return views.PeriodSession{ListedSession: l, EndedOn: l.Ended.Format(time.DateOnly)}
 }
 
-// placed is the session as logged has it, in its directory's project, named
-// by its last part as Projects names a repository's row, and started in the
-// terminal session given, "" for none.
 func (s listedSession) placed(name string) views.PeriodSession {
 	l := s.logged()
 	l.ProjectName, l.Name = path.Base(s.dir), name
 	return l
 }
 
-// movedBy is the routing of a move from the account given for the reason
-// given, which cost the cents given, 0 for none, as the List's story has it.
 func movedBy(reason, from string, moved int64) views.RoutingSaid {
 	facts := status.Facts{From: from, To: "side"}
 	r := views.RoutingSaid{Words: status.RoutingWords(reason, facts), Brief: status.BriefWords(reason, facts), From: from}
@@ -73,8 +60,6 @@ func movedBy(reason, from string, moved int64) views.RoutingSaid {
 	return r
 }
 
-// idleFor is a session idle the time given at routedAt; endedAt one ended
-// at the time given that day; and the others what each does.
 func idleFor(d time.Duration) views.Activity {
 	return views.Activity{Doing: views.Idle, Since: routedAt.Add(-d)}
 }
@@ -88,15 +73,12 @@ var (
 	answering = views.Activity{Doing: views.Answering}
 )
 
-// yesterdayClock is the time given the day before routedAt.
 func yesterdayClock(hour, minute int) time.Time {
 	return routedClock(1, hour, minute).AddDate(0, 0, -1)
 }
 
-// framedList is today's log of the List sessions-list-160 and
-// sessions-list-phone-52 drew, at 14:42:07: six running, the oldest started
-// first, and eight ended today, the latest ended first. 8a2c's move came
-// yesterday, so the List gives it no routing, where the frames draw one.
+// 8a2c's move came yesterday, so the List gives it no routing, though the
+// frames draw one.
 func framedList() *views.SessionLog {
 	sessions := []listedSession{
 		{"db8a71e3", "~/Code/infra", "side", idleFor(50 * time.Second), yesterdayClock(15, 8), 126, 1137, views.MarkMoved, 66},
@@ -122,8 +104,6 @@ func framedList() *views.SessionLog {
 	return &log
 }
 
-// listFrame is a frame width by height showing Sessions' List of the log
-// given, in nord.
 func listFrame(t *testing.T, width, height int, log *views.SessionLog) Frame {
 	t.Helper()
 	f := frameOf(width, height)
@@ -135,14 +115,10 @@ func listFrame(t *testing.T, width, height int, log *views.SessionLog) Frame {
 	return f
 }
 
-// listOf is today's log of the sessions given, summing them as its period
-// line does.
 func listOf(sessions ...listedSession) *views.SessionLog {
 	return logOver(views.LengthToday.Now(), sessions...)
 }
 
-// listedLog is today's log of the sessions given as the List has them, one
-// ended on the day it ended, by routedAt's clock, as logged has it.
 func listedLog(sessions ...views.ListedSession) *views.SessionLog {
 	log := views.SessionLog{Period: views.LengthToday.Now()}
 	for _, l := range sessions {
@@ -156,13 +132,10 @@ func listedLog(sessions ...views.ListedSession) *views.SessionLog {
 	return &log
 }
 
-// placedList is today's log of the sessions given, as placed has them.
 func placedList(sessions ...views.PeriodSession) *views.SessionLog {
 	return &views.SessionLog{Period: views.LengthToday.Now(), Sessions: sessions, All: views.ProjectTotals{Sessions: len(sessions)}}
 }
 
-// logOver is the log of the sessions given over the period given, summing
-// them as its period line does.
 func logOver(period views.Period, sessions ...listedSession) *views.SessionLog {
 	log := views.SessionLog{Period: period}
 	cents := 0
@@ -175,21 +148,8 @@ func logOver(period views.Period, sessions ...listedSession) *views.SessionLog {
 	return &log
 }
 
-// d28cMoved is d28c, asking on side, which a move from work at its cap
-// brought there for $1.82.
 var d28cMoved = listedSession{"d28c5e17", "~/Code/switchboard", "side", asking, routedClock(1, 12, 2), 445, 4820, views.MarkAsking, 182}
 
-// The List's columns narrow in one narrowing, from column 2, 2 cells apart,
-// of d28c alone, switchboard d28c a session of 16 cells: routing, cut as the
-// Log cuts it, its cost kept whole, to the last column down to 24 cells, at
-// 114 columns beside the session at its natural, and left below; worth, at
-// 88, and started, at 79, beside the session at its natural; and model as
-// the leasts don't fit.
-// What's past the leasts goes to the session, to its natural, its project
-// and name whole, at most 29, then to on, its natural the widest account's
-// name; then where routing shows, to routing, and where it's left, to the
-// session, so the last column ends at the row's end and nothing floats short
-// of it.
 func TestTheListsColumnsByWidth(t *testing.T) {
 	whole := "  session           on        model      state        started          requests    worth"
 	moved := "↑ switchboard d28c  side      opus-5-5   asking       12:02                 445   $48.20"
@@ -252,13 +212,8 @@ func TestTheListsColumnsByWidth(t *testing.T) {
 	}
 }
 
-// listLeaving are the List's columns that leave, in the order they leave.
 var listLeaving = []listPart{listRouting, listWorth, listStarted, listModel}
 
-// listLeasts are the List's columns' leasts as the design gives them, of the
-// naturals given: the session its id and 6 of its directory; on its natural,
-// 14 at the most; model, started and worth their widths, or their widest
-// said where it's past them; and the others their widths.
 func listLeasts(n listNaturals) map[listPart]int {
 	return map[listPart]int{
 		listSession: 11, listOn: min(n.on, 14), listModel: max(9, n.model), listState: 11,
@@ -266,11 +221,6 @@ func listLeasts(n listNaturals) map[listPart]int {
 	}
 }
 
-// At every width from 52 to 220, of short account names and long, of
-// sessions with no name measured, short ones and long, and of models and
-// worths within their columns' leasts and past them, the List's columns are
-// laid out as listLaidAsDesigned has them, and widen as listWidensSteadily
-// has them.
 func TestTheListsColumnsLeaveInTheirOrder(t *testing.T) {
 	sessions := []listNaturals{{}, {project: len("switchboard"), name: len("d28c")}, {project: 24, name: 14}}
 	said := []listNaturals{{}, {model: len("sonnet-5-5"), worth: len("$126.75+")}, {model: len("opus-5-5-preview"), worth: len("$11549.04+")}}
@@ -291,10 +241,6 @@ func TestTheListsColumnsLeaveInTheirOrder(t *testing.T) {
 	}
 }
 
-// listSessionCells are the cells of the List's session column as the
-// design gives them, of the naturals given: whole, its project and name a
-// cell apart, or its name alone of no project; and its natural, that, at
-// least 11 and at most 29.
 func listSessionCells(n listNaturals) (whole, natural int) {
 	whole = n.name
 	if n.project > 0 {
@@ -303,11 +249,6 @@ func listSessionCells(n listNaturals) (whole, natural int) {
 	return whole, min(29, max(whole, 11))
 }
 
-// listWidensSteadily says how the List's columns, a cell wider than before,
-// narrow a name: the session and on never, but where a column comes back,
-// and then together by exactly the cells it and its gap take, less the cell
-// the frame widened by. The session and on are its first two columns, as
-// they never leave.
 func listWidensSteadily(before, after []listColumn) []string {
 	back := 0
 	for _, col := range after {
@@ -328,20 +269,6 @@ func listWidensSteadily(before, after []listColumn) []string {
 	return nil
 }
 
-// listLaidAsDesigned says how the List's columns at width, of the naturals
-// given, break the design: they start at column 2, 2 cells apart, each at least its
-// least; they leave in the order routing, worth, started, model, the
-// session, on, state and requests never; routing only while the leasts and
-// the session and on whole don't fit, worth and started while the leasts
-// and the session whole don't, and model while the leasts don't; what's
-// past the leasts goes to the session, to its natural, before on takes a
-// cell past its least; neither worth nor started shows beside a session cut
-// short of its natural; routing, where it shows, ends at the last column,
-// beside on whole and the session at its natural or past it, its whole
-// before routing takes a cell past its least, and where it's left, on is
-// whole before the session takes the spare past its natural, no other
-// column past its natural, so the last ends at the last column; and model
-// and worth, wherever they show, are whole.
 func listLaidAsDesigned(width int, n listNaturals) []string {
 	on := n.on
 	whole, natural := listSessionCells(n)
@@ -390,9 +317,6 @@ func listLaidAsDesigned(width int, n listNaturals) []string {
 	return wrong
 }
 
-// listReturns are the cells a column that left needs to show again, on's
-// natural on and the session's natural: its least; worth and started the
-// session's natural past its least too; and routing on's whole as well.
 func listReturns(leasts map[listPart]int, p listPart, on, natural int) int {
 	switch p {
 	case listRouting:
@@ -403,21 +327,16 @@ func listReturns(leasts map[listPart]int, p listPart, on, natural int) int {
 	return leasts[p]
 }
 
-// listCut reports whether the column, where it's shown, is narrower than
-// its widest said, natural.
 func listCut(shown map[listPart]listColumn, p listPart, natural int) bool {
 	col, ok := shown[p]
 	return ok && col.width < natural
 }
 
-// hasPart reports whether the column is among those shown.
 func hasPart(shown map[listPart]listColumn, p listPart) bool {
 	_, ok := shown[p]
 	return ok
 }
 
-// longListDoc is framedDoc, its accounts named at length: work-team-plan,
-// personal-research and side-hustle-consulting.
 func longListDoc() status.Document {
 	doc := framedDoc(nil, nil)
 	long := map[string]string{"work": "work-team-plan", "personal": "personal-research", "side": "side-hustle-consulting"}
@@ -427,15 +346,6 @@ func longListDoc() status.Document {
 	return doc
 }
 
-// Of long names, the List holds every name whole where it fits: at 108,
-// routing left, the 19 cells past the leasts give the session its 29, its
-// projects a column of 24, the widest cut, and its names whole, and on one
-// more, 15, so work-team-plan is whole; at 73, worth and started left too,
-// the session takes the 10 cells left, the project cut before the name, and
-// on holds its 14, work-team-plan still whole; and at 138, routing still
-// left, and 173, on as wide as the widest name, every name whole, the
-// session past its 29 to hold the widest project whole beside the widest
-// name, and at 138 past that, to the row's end.
 func TestTheListHoldsLongNamesWholeWhereTheyFit(t *testing.T) {
 	infra := listedSession{"db8a71e3", "~/Code/infra-terraform-modules", "side", idleFor(50 * time.Second), yesterdayClock(15, 8), 126, 1137, views.MarkMoved, 0}
 	docs := listedSession{"3d7a8e12", "~/Code/docs-site-getting-started", "work", endedAt(10, 15), routedClock(1, 9, 40), 12, 84, views.NoMark, 0}
@@ -474,11 +384,6 @@ func TestTheListHoldsLongNamesWholeWhereTheyFit(t *testing.T) {
 	}
 }
 
-// Of a short session, api auth, 8 cells, on side-hustle-consulting, 22, the
-// session's natural is its least, 11, so the row holds on whole sooner: at
-// 85, routing and worth left, on cut to keep started, as the narrowing has
-// it; at 90, worth back, on cut to keep it; and at 104 and 108 on whole, the
-// session taking the cells left past it.
 func TestTheListHoldsALongAccountWholeBesideShortSessions(t *testing.T) {
 	api := listedSession{"7f3a5c90", "~/Code/api", "side", idleFor(50 * time.Second), routedClock(1, 12, 47), 126, 1137, views.NoMark, 0}
 	tests := []struct {
@@ -520,8 +425,6 @@ func TestTheListHoldsALongAccountWholeBesideShortSessions(t *testing.T) {
 	}
 }
 
-// labelledListDoc is framedDoc, each account labelled unlike its id:
-// work as north, personal as south and side as east.
 func labelledListDoc() status.Document {
 	doc := framedDoc(nil, nil)
 	labels := map[string]string{"work": "north", "personal": "south", "side": "east"}
@@ -531,11 +434,6 @@ func labelledListDoc() status.Document {
 	return doc
 }
 
-// The List's routing says each reason in a word or two, as its BriefSaid
-// says it, after the account the session left, each account named by its
-// label, never its id: the account the session went to is on's, and the
-// full reason the session's page's and the Log's. A move's cost follows,
-// whole.
 func TestTheListsRoutingSaysWhyInAWordOrTwoNamingEachAccountByItsLabel(t *testing.T) {
 	capped := status.ReasonMovedOff + "work " + status.WhyReserve
 	tests := []struct {
@@ -579,9 +477,6 @@ func TestTheListsRoutingSaysWhyInAWordOrTwoNamingEachAccountByItsLabel(t *testin
 	}
 }
 
-// Worth and model take what their widest says whole, an estimate's +
-// counted, before routing grows: at 160 and 200, sonnet-5-5 and a worth past
-// $100 of which part is unpriced show whole beside a compaction's move.
 func TestTheListsWorthAndModelAreWholeBeforeRoutingGrows(t *testing.T) {
 	big := d28cMoved.listed()
 	big.Model, big.Worth = sonnet, views.Worth{Amount: cents(54904), Unpriced: []string{"claude-opus-9"}}
@@ -605,10 +500,6 @@ func TestTheListsWorthAndModelAreWholeBeforeRoutingGrows(t *testing.T) {
 	}
 }
 
-// The List's columns hold still: no natural comes from the rows shown, so
-// they're the same scrolled as not, and as a session with a longer
-// directory, on an account of a longer name, arrives. Model's and worth's
-// come from every session the List holds, those out of view too.
 func TestTheListsColumnsHoldStill(t *testing.T) {
 	doc := longListDoc()
 	arrives := listedSession{"f00d4e21", "~/Code/a-directory-named-at-great-length", "an-account-named-at-great-length", answering, routedClock(1, 14, 40), 3, 21, views.MarkAnswering, 0}
@@ -628,11 +519,6 @@ func TestTheListsColumnsHoldStill(t *testing.T) {
 	}
 }
 
-// What a session is doing is said as its Activity's State says it, in its
-// ink: asking and answering bold accent.key; a refusal bold
-// state.destructive; throttled text.subtle, as the Switchboard has it; idle
-// and ended text.muted; and what's in flight as last known, the router not
-// answering, as it was, in text.subtle, not bold, its mark too.
 func TestTheListsStateIsInkedByWhatItsDoing(t *testing.T) {
 	stale := func(a views.Activity) views.Activity {
 		a.Stale = true
@@ -679,9 +565,6 @@ func TestTheListsStateIsInkedByWhatItsDoing(t *testing.T) {
 	}
 }
 
-// The List's lines are its sessions in its order, those running first,
-// then, under the ended rule, those ended today, the rule only where any
-// did; and with none, words saying so, and its today line saying none.
 func TestTheListsLinesAndItsEndedRule(t *testing.T) {
 	db8a := listedSession{"db8a71e3", "~/Code/infra", "side", idleFor(50 * time.Second), yesterdayClock(15, 8), 126, 1137, views.MarkMoved, 66}
 	b519 := listedSession{"5b19d3e7", "~/Code/mobile", "personal", endedAt(11, 21), routedClock(1, 10, 2), 38, 312, views.NoMark, 0}
@@ -724,9 +607,6 @@ func TestTheListsLinesAndItsEndedRule(t *testing.T) {
 	}
 }
 
-// The ended rule runs from column 2 to the last, its words in text.subtle
-// and its rule in border; the words saying there are no sessions are in
-// text.faint.
 func TestTheEndedRuleAndTheEmptyListsInks(t *testing.T) {
 	ended := listedSession{"5b19d3e7", "~/Code/mobile", "personal", endedAt(11, 21), routedClock(1, 10, 2), 38, 312, views.NoMark, 0}
 	f := listFrame(t, 120, 37, listOf(ended))
@@ -745,12 +625,6 @@ func TestTheEndedRuleAndTheEmptyListsInks(t *testing.T) {
 	}
 }
 
-// The period line sums the period's sessions from column 0, as the key line
-// is, on the row over it while all show: today's as the today line did, the
-// period by its name; on one row where it fits, as at 80 columns; else broken
-// after the requests, the worth on the row over the key line, the rest on the
-// row above. Where none of the worth is priced, it says so, with no "at API
-// prices".
 func TestThePeriodLine(t *testing.T) {
 	unpriced := listOf(d28cMoved)
 	unpriced.All.Worth = views.Worth{Unpriced: []string{"no_usage"}}
@@ -790,9 +664,6 @@ func TestThePeriodLine(t *testing.T) {
 	}
 }
 
-// The period line's inks: its period in text.subtle, the counts in
-// text.secondary, the worth bold text.secondary, and the rest in
-// text.muted.
 func TestThePeriodLinesInks(t *testing.T) {
 	f := listFrame(t, 160, 37, framedList())
 	c := f.page(framedDoc(nil, nil), routedAt)
@@ -803,9 +674,6 @@ func TestThePeriodLinesInks(t *testing.T) {
 	}
 }
 
-// A session the List lists that made no request today, as one running on
-// from yesterday past midnight, counts 0 requests, and its worth is — in
-// text.faint; one whose start isn't known has none said.
 func TestASessionOfNoRequestsTodayAndOfNoKnownStart(t *testing.T) {
 	quiet := listedSession{"db8a71e3", "~/Code/infra", "side", idleFor(9 * time.Minute), time.Time{}, 0, 0, views.NoMark, 0}
 	f := listFrame(t, 160, 37, listOf(quiet))
@@ -820,12 +688,6 @@ func TestASessionOfNoRequestsTodayAndOfNoKnownStart(t *testing.T) {
 	}
 }
 
-// The List's session and account are cut with … to their cells: the
-// session's project to what its name leaves, 14 cells of it at the most,
-// the project 6 at the least, the name then cut to the rest; an account to
-// the widest name configured, so one not configured is cut to it. Where the
-// row has room, at 160, the session grows to hold both whole; at 108, short
-// of that, what it grows by goes to the project, the name held at its 14.
 func TestTheListCutsItsCellsToTheirWidths(t *testing.T) {
 	long := listedSession{"d28c5e17", "~/Code/a-project-named-at-length", "an-account-named-at-length", asking, routedClock(1, 12, 2), 445, 4820, views.MarkAsking, 0}
 	tests := []struct {
@@ -847,9 +709,6 @@ func TestTheListCutsItsCellsToTheirWidths(t *testing.T) {
 	}
 }
 
-// The List's lines run down to its period line, the row over the key line,
-// while they all show: at 160 by 24, fifteen rows, from 7 to 21, show all
-// fifteen, so they don't scroll, and nothing says any is out of view.
 func TestTheListRunsDownToItsPeriodLine(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 24, framedList())
@@ -864,12 +723,8 @@ func TestTheListRunsDownToItsPeriodLine(t *testing.T) {
 	}
 }
 
-// Past a screen, the List's lines scroll a row at a time under its heads,
-// which hold, as its period line does, a row up over the row saying how many
-// sessions are out of view, as Detail's list says its accounts: at 160 by
-// 23, thirteen rows, from 7 to 19, show fifteen lines, so they scroll two
-// rows, and no further, however far they're asked to; a page down is twelve
-// of them, as the rule passed over is no row scrolled of its own.
+// At 160 by 23, 13 rows show 15 lines, so 2 rows scroll. A page down is 12, as
+// the rule passed over is no row of its own.
 func TestTheListScrollsUnderItsHeads(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 23, framedList())
@@ -898,9 +753,6 @@ func TestTheListScrollsUnderItsHeads(t *testing.T) {
 	}
 }
 
-// The mark saying how many sessions are out of view is in Detail's list's
-// inks: its marks accent.key, its counts text.muted and the gap between
-// them text.faint.
 func TestTheListsMarkIsInDetailsInks(t *testing.T) {
 	f := listFrame(t, 160, 23, framedList())
 	f.Scroll = 1
@@ -912,9 +764,6 @@ func TestTheListsMarkIsInDetailsInks(t *testing.T) {
 	}
 }
 
-// The List never ends a page on its ended rule: at 160 by 17, seven rows,
-// the page that would end on it ends over it, six rows paged, so PgDn goes
-// on from the rule, the first session ended under it.
 func TestTheListEndsNoPageOnItsEndedRule(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 17, framedList())
@@ -935,10 +784,6 @@ func TestTheListEndsNoPageOnItsEndedRule(t *testing.T) {
 	}
 }
 
-// A List of a single row, as at 160 by 11, never shows its ended rule, as
-// the rule is shown with the first session under it or not at all: it pages
-// a session at a time through every one, the first ended straight after the
-// last running. Two rows show the rule again, with that session under it.
 func TestTheListOfARowShowsNoEndedRule(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	list := framedList()
@@ -962,10 +807,6 @@ func TestTheListOfARowShowsNoEndedRule(t *testing.T) {
 	}
 }
 
-// At the view's least, at 52 by 15 on a phone, the dial under the heading,
-// the period line keeps both its rows, its worth on the second, and the
-// List keeps a row, paging a session at a time, with no room to say how
-// many are out of view.
 func TestThePeriodLineKeepsBothRowsAtTheListsLeast(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	list := framedList()
@@ -982,9 +823,6 @@ func TestThePeriodLineKeepsBothRowsAtTheListsLeast(t *testing.T) {
 	}
 }
 
-// The session chosen is lit on bg.selection across the width, its glyphs
-// and their inks as they were; nothing is, with none chosen, or with the one
-// chosen scrolled out of view.
 func TestTheSessionChosenIsLitAcrossTheWidth(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	tests := []struct {
@@ -1021,9 +859,6 @@ func TestTheSessionChosenIsLitAcrossTheWidth(t *testing.T) {
 	}
 }
 
-// A click on a session's row on the List chooses it, and opens the one
-// chosen: each row in view is a target across the width, by its session,
-// on no account; the heads, the ended rule and the today line are none.
 func TestAClickOnTheListsRowChoosesItsSession(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 23, framedList())
@@ -1046,8 +881,6 @@ func TestAClickOnTheListsRowChoosesItsSession(t *testing.T) {
 	}
 }
 
-// Till the watch has built the List, as before its first read lands, it
-// draws nothing, scrolls nowhere, and nothing on it takes a click.
 func TestTheListUnbuiltDrawsNothing(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 37, nil)
@@ -1067,24 +900,14 @@ func TestTheListUnbuiltDrawsNothing(t *testing.T) {
 	}
 }
 
-// septemberClock is the time given on a day of September, the month before
-// routedAt's.
 func septemberClock(day, hour, minute int) time.Time {
 	return time.Date(2026, 9, day, hour, minute, 0, 0, time.UTC)
 }
 
-// endedAtOn is a session ended at the time given.
 func endedAtOn(at time.Time) views.Activity {
 	return views.Activity{Doing: views.Ended, Since: at}
 }
 
-// The log lists the sessions running first, with no rule, then those ended
-// under a rule for the day they ended, newest first: today, yesterday, a
-// weekday within the six days before today, else the weekday and its date.
-// Within a day, state reads when it ended, and started its time alone where
-// it started that day, else its day as the rules name days, then its time;
-// and the started column is as wide as the widest start of the log, a date
-// of two figures with its weekday and its time.
 func TestTheLogGroupsEndedSessionsUnderTheirDaysRules(t *testing.T) {
 	b519 := listedSession{"5b19d3e7", "~/Code/mobile", "personal", endedAt(11, 21), routedClock(1, 10, 2), 38, 312, views.NoMark, 0}
 	e5d7 := listedSession{"5e7d0a3b", "~/Code/api", "side", endedAt(0, 41), yesterdayClock(23, 47), 17, 128, views.NoMark, 0}
@@ -1126,9 +949,6 @@ func TestTheLogGroupsEndedSessionsUnderTheirDaysRules(t *testing.T) {
 	}
 }
 
-// The started column is as wide as the widest start of the whole log, out
-// of view or in it, measured once as the watch builds the log or as it's
-// drawn: so it's alike at the top and scrolled to the foot.
 func TestTheListsStartedIsAsWideAsTheWholeLogsWidest(t *testing.T) {
 	log := heldDay()
 	wide := listedSession{"47bf2a90", "~/Code/switchboard", "personal", endedAtOn(septemberClock(21, 18, 22)), septemberClock(20, 23, 0), 240, 2490, views.NoMark, 0}
@@ -1155,15 +975,10 @@ func TestTheListsStartedIsAsWideAsTheWholeLogsWidest(t *testing.T) {
 	}
 }
 
-// heldDay is a log over 30 days of d28c running, ten sessions ended
-// yesterday and three on Tuesday, a rule over each day's.
 func heldDay() *views.SessionLog {
 	return daysLog(10, 3)
 }
 
-// daysLog is a log over 30 days of d28c running, then of as many sessions
-// ended on each day back from yesterday as given, a rule over each day's,
-// their ids counting up from a000.
 func daysLog(perDay ...int) *views.SessionLog {
 	sessions := []listedSession{d28cMoved}
 	n := 0
@@ -1178,11 +993,6 @@ func daysLog(perDay ...int) *views.SessionLog {
 	return logOver(views.LengthThirtyDays.Now(), sessions...)
 }
 
-// Rows paged a row at a time reveal a row from its place, at the offset
-// nearest where they are that shows it, the one above where two are as
-// near, as trying each offset in turn finds it: every session's row of the
-// List, from every offset, its rules held over its rows, and held in place
-// of them, as USAGE holds its windows'.
 func TestRowsRevealARowAtTheNearestOffsetThatShowsIt(t *testing.T) {
 	nearest := func(p rowsPaged, at, r int) int {
 		for d := range p.most() + 1 {
@@ -1214,10 +1024,6 @@ func TestRowsRevealARowAtTheNearestOffsetThatShowsIt(t *testing.T) {
 	}
 }
 
-// Paged down from the top, and up from the foot, the List shows every one
-// of its sessions either way, at every height, its rules held over them:
-// a page up from under a rule held over its first row goes on from the row
-// over the rule, the rule having shown.
 func TestTheListPagesThroughEverySessionEitherWay(t *testing.T) {
 	for _, log := range []*views.SessionLog{heldDay(), daysLog(10, 1, 8), daysLog(1, 1, 1, 6)} {
 		lines := sessionLines(log.Sessions)
@@ -1244,12 +1050,6 @@ func TestTheListPagesThroughEverySessionEitherWay(t *testing.T) {
 	}
 }
 
-// Scrolled past a day's rule into its sessions, the rule is held over the
-// List's first row while any of the day's sessions shows there, so the day
-// always shows, the rows under it a row fewer, so it hides none of them: of
-// any of a day's sessions at the top, its last, and a day's only one. The
-// mark says how many sessions are out of view each way, the click on the
-// first session's row under the rule.
 func TestADaysRuleStaysAtTheTopWhileItsSessionsScrollUnderIt(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	tests := []struct {
@@ -1303,10 +1103,6 @@ func TestADaysRuleStaysAtTheTopWhileItsSessionsScrollUnderIt(t *testing.T) {
 	}
 }
 
-// A row scrolled is a page another than the one before: as a rule held over
-// a day's first session draws the page alike to the one the rule starts,
-// the rule is never an offset of its own, so no row scrolled draws the page
-// it scrolled from.
 func TestEveryRowTheListScrollsDrawsAnotherPage(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 16, daysLog(10, 1, 8))
@@ -1322,8 +1118,6 @@ func TestEveryRowTheListScrollsDrawsAnotherPage(t *testing.T) {
 	}
 }
 
-// The period's readout shows at the heading's right while the List shows,
-// the rule ending three cells before it, and leaves with the Switchboard.
 func TestTheDialShowsOnTheListAlone(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	f := listFrame(t, 160, 37, logOver(views.LengthThirtyDays.Now()))

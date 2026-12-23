@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The axis has now over now's column, from the cell before it, where the
-// timeline has a now; under it, the days; and under them, a rule across the
-// lanes, ticked.
 func TestRunwaysAxisHasNowOverItsColumnAndARuleUnderItsLabels(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -41,9 +38,6 @@ func TestRunwaysAxisHasNowOverItsColumnAndARuleUnderItsLabels(t *testing.T) {
 	}
 }
 
-// Where now's column is the lanes' first and the lanes start at column 0, as
-// collapsed on this week just after it starts, now reads whole from column
-// 0, never cut at the frame's edge.
 func TestNowReadsWholeWhereItsColumnIsTheFirstAtTheFramesEdge(t *testing.T) {
 	shown := RunwayShown{
 		Back: civilDay(9, 28), Timeline: views.Stepped(civilDay(9, 28), time.Date(2026, 9, 28, 0, 5, 0, 0, time.UTC), time.Monday, 160),
@@ -58,8 +52,6 @@ func TestNowReadsWholeWhereItsColumnIsTheFirstAtTheFramesEdge(t *testing.T) {
 	}
 }
 
-// A week stepped back to, which has no now, has its days ticked by its own
-// clock, as now's time zone has them.
 func TestAWeekSteppedBackToIsToldByItsOwnClock(t *testing.T) {
 	newYork, err := time.LoadLocation("America/New_York")
 	if err != nil {
@@ -104,8 +96,6 @@ func TestTheWeeksAxisPicksOutTodayWhereTheTimelineHasANow(t *testing.T) {
 	}
 }
 
-// The week's axis ticks each day's quarters where a day spans 12 columns,
-// and names each day where it clears the name before by five cells.
 func TestTheWeeksAxisTicksQuartersAndNamesDaysAsTheWidthAllows(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -154,8 +144,7 @@ func TestTheWeeksAxisTicksEachDaysStartAndNoQuarterBeforeItWhereTheClocksGoForwa
 	if err != nil {
 		t.Fatalf("load America/Santiago: %v", err)
 	}
-	// Chile's clocks went from 00:00 to 01:00 on Sunday 6 September 2026: a
-	// week of hours, from noon on the 4th.
+	// Chile's clocks went from 00:00 to 01:00 on Sunday 6 September 2026.
 	tl := views.LiveTimeline(time.Date(2026, 9, 5, 12, 0, 0, 0, santiago), 168)
 	c := newCanvas(168, 2)
 	weekdays(c, tl, 0, 0)
@@ -177,8 +166,6 @@ func TestTheWeeksAxisTicksEachDaysStartAndNoQuarterBeforeItWhereTheClocksGoForwa
 	}
 }
 
-// labelAt is the label on the canvas's top row that starts in column col:
-// none where that's blank.
 func labelAt(c *canvas, col int) string {
 	var label strings.Builder
 	for ; col < c.width && c.at(col, 0).glyph != " "; col++ {
@@ -187,11 +174,6 @@ func labelAt(c *canvas, col int) string {
 	return label.String()
 }
 
-// Runway's axis starts on the row under its heading, as its first row,
-// holding now alone, keeps the lanes off it: with no blank row between, at
-// every size and form, the phone's, the account column collapsed and the
-// lanes scrolled; and while the forecast is learning, the line saying so
-// takes that row, then a blank row, then the axis.
 func TestRunwaysAxisStartsOnTheRowUnderItsHeading(t *testing.T) {
 	learning := []string{learningLine[0].text, "", "now"}
 	tests := []struct {
@@ -235,9 +217,6 @@ func TestRunwaysAxisStartsOnTheRowUnderItsHeading(t *testing.T) {
 	}
 }
 
-// Every tab with a heading row but Runway leaves a blank row under it, its
-// view starting on the row after, wide and on a phone; Runway's starts on
-// the row under it.
 func TestEveryTabButRunwayLeavesABlankRowUnderItsHeading(t *testing.T) {
 	for _, width := range []int{160, 52} {
 		for _, v := range Views() {

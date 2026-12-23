@@ -19,12 +19,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionNow is when the frames of a session's page are drawn: Thursday 1
-// October 2026, 14:42:07, in a zone an hour east of UTC.
 var sessionNow = time.Date(2026, 10, 1, 14, 42, 7, 0, time.FixedZone("BST", 60*60))
 
-// at is the time on the day the frames are drawn, at the clock given, or
-// the day before, where yesterday says.
 func at(hour, minute int) time.Time {
 	return time.Date(2026, 10, 1, hour, minute, 0, 0, sessionNow.Location())
 }
@@ -33,21 +29,15 @@ func yesterdayAt(hour, minute int) time.Time {
 	return at(hour, minute).AddDate(0, 0, -1)
 }
 
-// worthOf is a worth of the cents given.
 func worthOf(cents int) views.Worth {
 	amount := ledger.Picodollars(cents) * 10_000_000_000
 	return views.Worth{Amount: &amount}
 }
 
-// pageWindow is a window of the frames' accounts, used so far, resetting
-// three hours after the frames are drawn.
 func pageWindow(key, label string, used float64) quota.Window {
 	return quota.Window{Key: key, Label: label, Utilization: used, ResetsAt: sessionNow.Add(3 * time.Hour).UTC()}
 }
 
-// pageAccount is an account of the frames, labelled as its id, its windows
-// read a minute before they're drawn: the 5-hour, the week and Fable's week
-// used as given.
 func pageAccount(id string, session, week, fable float64) status.Account {
 	return status.Account{
 		ID: id, Label: id, TokenSet: true, FetchedAt: sessionNow.Add(-time.Minute).UTC(),
@@ -55,13 +45,10 @@ func pageAccount(id string, session, week, fable float64) status.Account {
 	}
 }
 
-// pageDoc is the router's document as the frames draw it: work, personal,
-// the primary, and side, where new sessions go.
 func pageDoc() status.Document {
 	return pageDocChanged()
 }
 
-// pageDocChanged is pageDoc, changed as given before it's worked out.
 func pageDocChanged(change ...func(*status.Document)) status.Document {
 	personal := pageAccount("personal", 0.39, 0.66, 0)
 	personal.Primary = true
@@ -75,10 +62,6 @@ func pageDocChanged(change ...func(*status.Document)) status.Document {
 	return doc.WorkedOut(claudeLike)
 }
 
-// turnRow is a turn as a frame's row has it: its number, its start, how
-// many minutes it took, none while it's going, its requests, its tools, as
-// pairs of a tool and its times, the tokens it read, wrote and put out, its
-// worth in cents, and the accounts it went to.
 type turnRow struct {
 	n                  int
 	started            time.Time
@@ -90,7 +73,6 @@ type turnRow struct {
 	on                 []string
 }
 
-// turn is the turn the row gives, at the frames' now.
 func (r turnRow) turn() views.Turn {
 	t := views.Turn{Turn: r.n, Started: r.started, Requests: r.requests, Read: r.read, Written: r.written, Out: r.out, Worth: worthOf(r.cents), Accounts: r.on}
 	if r.took > 0 {
@@ -102,7 +84,6 @@ func (r turnRow) turn() views.Turn {
 	return t
 }
 
-// turnsOf are the turns of the rows, newest first.
 func turnsOf(rows ...turnRow) []views.Turn {
 	turns := make([]views.Turn, len(rows))
 	for i, r := range rows {
@@ -111,8 +92,6 @@ func turnsOf(rows ...turnRow) []views.Turn {
 	return turns
 }
 
-// moved is d28c's page as session-moved-160 draws it: asking, on side
-// since its move off work at its cap at 14:31.
 func moved() *SessionShown {
 	page := views.SessionPage{
 		Session: "d28c5e17-3a9b-4f60-8c21-7e4d9b0a6f13", Dir: "/home/dev/Code/switchboard", Account: "side", Model: opus,
@@ -146,8 +125,6 @@ func moved() *SessionShown {
 	return &SessionShown{Page: page, Turn: 13, Home: "/home/dev"}
 }
 
-// quiet is 9c2e's page as session-quiet-160 draws it: idle 9 minutes on
-// personal, where it started, its ten turns all in view.
 func quiet() *SessionShown {
 	page := views.SessionPage{
 		Session: "9c2e41b7-0d6a-4c3e-9f18-2b7a5e0c8d94", Dir: "/home/dev/Code/website", Account: "personal", Model: opus,
@@ -173,8 +150,6 @@ func quiet() *SessionShown {
 	return &SessionShown{Page: page, Turn: 10, Home: "/home/dev"}
 }
 
-// ended is b9c4's page as session-ended-160 draws it: over since 18:47
-// yesterday, having moved off work at its cap at 16:02.
 func ended() *SessionShown {
 	page := views.SessionPage{
 		Session: "b9c40d2e-5f71-4a8b-b3c6-91e7d0f4a258", Dir: "/home/dev/Code/switchboard", Account: "side", Model: opus,
@@ -211,8 +186,6 @@ func ended() *SessionShown {
 	return &SessionShown{Page: page, Turn: 16, Home: "/home/dev"}
 }
 
-// resumed is f41a's page as session-resumed-160 draws it: answering on
-// personal, where it was rescored after a night's idle on side.
 func resumed() *SessionShown {
 	page := views.SessionPage{
 		Session: "f41a7c3d-2e8b-4d05-a6f9-0c3b1e8d7a52", Dir: "/home/dev/Code/api", Account: "personal", Model: opus,
@@ -251,9 +224,6 @@ func resumed() *SessionShown {
 	return &SessionShown{Page: page, Turn: 21, Home: "/home/dev"}
 }
 
-// The row under a session's turns counts the turns out of view above them
-// wherever both counts fit, its keys given way first, at every width from
-// 30 columns to 220: "▲ 1 more turn   ·   ▼ 7 more turns" at 52.
 func TestASessionsTurnsCountThoseAboveWhereverBothCountsFit(t *testing.T) {
 	for width := 30; width <= 220; width++ {
 		shown := moved()
@@ -271,9 +241,6 @@ func TestASessionsTurnsCountThoseAboveWhereverBothCountsFit(t *testing.T) {
 	}
 }
 
-// pageFrame is a frame of the session's page shown, in a terminal of the
-// size given, in nord, over the Log: its turn open, where it has one, showing
-// as many requests at a time as RequestsFit has it, as the watch opens it.
 func pageFrame(t *testing.T, shown *SessionShown, width, height int) Frame {
 	t.Helper()
 	f := frameOf(width, height)
@@ -284,22 +251,15 @@ func pageFrame(t *testing.T, shown *SessionShown, width, height int) Frame {
 	return f
 }
 
-// pageText is the page f draws, of the frames' document at their now, as
-// text, each row without the blanks at its end.
 func pageText(f Frame) []string {
 	return textOf(f.Draw(pageDoc(), sessionNow))
 }
 
-// pageCanvas is the page f draws, of the frames' document at their now, on
-// its canvas, for its inks.
 func pageCanvas(f Frame) *canvas {
 	doc := pageDoc()
 	return f.At(doc, sessionNow).page(doc, sessionNow)
 }
 
-// ranOn is the session given as it ran on n accounts the config doesn't
-// have, so each is named by its id, unnumbered: a few requests on each, one
-// after the other.
 func ranOn(shown *SessionShown, n int) *SessionShown {
 	shown.Page.Accounts = nil
 	for i := range n {
@@ -311,26 +271,15 @@ func ranOn(shown *SessionShown, n int) *SessionShown {
 	return shown
 }
 
-// A session's page heads itself in the wide chrome's form from 100 columns,
-// its right parts ending at the last column, and a phone's under them, as
-// the chrome does; its turns take one form at every width, their columns
-// leaving as it narrows; and below its least rows, it's the chrome alone.
-// Its accounts take a row each while three turns fit beside them, then, once
-// the story has given way, give way to a row saying how many more; and with
-// the turns at their least, that row, the story's heading and the now rows
-// give way in turn.
 func TestASessionsPageAtEachSize(t *testing.T) {
 	tests := []struct {
 		name          string
 		shown         *SessionShown
 		width, height int
 		want          map[int]string
-		// ends are rows that end as given, at endAt, or the last column where
-		// it's none.
-		ends  map[int]string
-		endAt int
-		// blank are rows drawn blank, from the first given to the second.
-		blank [2]int
+		ends          map[int]string
+		endAt         int
+		blank         [2]int
 	}{
 		{
 			name: "200 wide: the rows' right parts at the last column, tools at its most, the spare trailing", shown: moved(), width: 200, height: 37,
@@ -452,11 +401,6 @@ func TestASessionsPageAtEachSize(t *testing.T) {
 	}
 }
 
-// Row 7 says a window the session's account has no limit in, as usage says
-// it in full, in text.subtle, in place of its name and percentage; and its
-// least holds room for those words wherever an account of the moment lacks
-// the window, whether or not the session's account does, so the row holds
-// still as the session moves.
 func TestRowSevenSaysAWindowItsAccountLacksInPlaceOfItsFigure(t *testing.T) {
 	f := pageFrame(t, moved(), 160, 37)
 	lacking := pageDocChanged(usageLacking("side"))
@@ -478,12 +422,6 @@ func TestRowSevenSaysAWindowItsAccountLacksInPlaceOfItsFigure(t *testing.T) {
 	}
 }
 
-// Where the now rows are wide, row 6 says where it runs and why whole, its
-// right part whole; row 7's models leave whole from the end three cells
-// before the windows; and an account's points take their short words where
-// the wide don't fit whole, and leave whole windows from the end where they
-// wouldn't fit at their most, 999+ points each, two cells before its worth's
-// column, as wide as its widest.
 func TestANarrowWidePageCutsItsRowsBeforeTheirRightParts(t *testing.T) {
 	shown := resumed()
 	shown.Page.Goes = append(shown.Page.Goes, views.SessionModel{Model: haiku, Account: "side"})
@@ -520,12 +458,6 @@ func TestANarrowWidePageCutsItsRowsBeforeTheirRightParts(t *testing.T) {
 	}
 }
 
-// What the session's doing leads row 6, bold, in its own ink; and while a
-// request of it waits for its answer, asking, or throttled or refused, to go
-// out again, the newest turn's row ends in ↑ asking, but
-// never while its answer streams, or it idles. What's in flight as last
-// known, the router not answering, is said as it was, in text.subtle, not
-// bold: leading row 6, and ending the newest turn's row where it waited.
 func TestTheNewestTurnAsksWhileTheSessionWaits(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -571,9 +503,6 @@ func TestTheNewestTurnAsksWhileTheSessionWaits(t *testing.T) {
 	}
 }
 
-// The turn chosen is lit on bg.selection across its columns, to the end of
-// on, short of ↑ asking's, its words bold, at every width. No other turn is
-// lit.
 func TestTheTurnChosenIsLit(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -607,9 +536,6 @@ func TestTheTurnChosenIsLit(t *testing.T) {
 	}
 }
 
-// The turns scroll within their rows, as far as leaves them full, the row
-// under them saying how many are out of view each way, and how to scroll to
-// them.
 func TestATurnsScrollWithinTheirRows(t *testing.T) {
 	tests := []struct {
 		scroll int
@@ -631,12 +557,6 @@ func TestATurnsScrollWithinTheirRows(t *testing.T) {
 	}
 }
 
-// A turn's on names the accounts it went to in its cells, each at a
-// label's most: each in turn where they fit, the arrows narrowing to →
-// before any name is cut, then two moves or more as their first and last,
-// … between; then cut, the arrow kept narrow: a move's second name, its
-// first whole, down to moveToLeast cells, else both as movedCells shares
-// the room; and where the first would keep under two cells, it alone.
 func TestATurnsAccountsFitItsOnColumn(t *testing.T) {
 	tests := []struct {
 		accounts []string
@@ -675,11 +595,6 @@ func TestATurnsAccountsFitItsOnColumn(t *testing.T) {
 	}
 }
 
-// A turn's on takes its natural from the accounts configured, never those
-// the session ran on: the widest name, a label's, at most labelMost; and
-// past it, where there are two or more, a move's arrow and the second widest
-// name. A record may name an account no longer configured, so on's natural
-// is never under labelLeast.
 func TestATurnsOnIsAsWideAsTheAccountsConfiguredSay(t *testing.T) {
 	long := strings.Repeat("x", labelMost+6)
 	tests := []struct {
@@ -706,10 +621,6 @@ func TestATurnsOnIsAsWideAsTheAccountsConfiguredSay(t *testing.T) {
 	}
 }
 
-// A turn's row keeps its figures whole at every width from 40 columns to
-// 220, at their bounds: its number in as many cells as the newest's, so turn
-// 1005 reads apart from turn 5; its length to "999m…", going, and "999m"
-// once over; and its requests to "9,999".
 func TestATurnsRowKeepsItsFiguresWholeAtTheirBounds(t *testing.T) {
 	shown := moved()
 	shown.Page.Turns = turnsOf(
@@ -735,8 +646,6 @@ func TestATurnsRowKeepsItsFiguresWholeAtTheirBounds(t *testing.T) {
 	}
 }
 
-// A session's page names an account by its label wherever it names it, its
-// story among its parts, where the config gives one other than its id.
 func TestASessionsPageNamesItsAccountsByTheirLabels(t *testing.T) {
 	doc := pageDoc()
 	doc.Accounts[0].Label = "office"
@@ -753,10 +662,6 @@ func TestASessionsPageNamesItsAccountsByTheirLabels(t *testing.T) {
 	}
 }
 
-// A session's page names an account the pool leaves out faint on its row,
-// as the Overview does, and one in the pool in its own inks; and its heading
-// names the account it runs on so, its label faint where the pool leaves it
-// out.
 func TestASessionsPageNamesAnAccountOutOfThePoolFaint(t *testing.T) {
 	pinnedTo := func(id string) status.Document {
 		return pageDocChanged(func(d *status.Document) {
@@ -792,10 +697,6 @@ func TestASessionsPageNamesAnAccountOutOfThePoolFaint(t *testing.T) {
 	}
 }
 
-// A session's page's heading names it by its directory: one with none by
-// its id alone; a long one cut from its start with …, its name kept whole.
-// A phone names it by its id and its directory's name. Each holds here with
-// its rule, whatever its length, as one ─.
 func TestASessionsHeadingNamesItByItsDirectory(t *testing.T) {
 	long := "/home/dev/Code/clients/acme-corporation/platform/services/reconciliation/workers/nightly/billing"
 	tests := []struct {
@@ -827,10 +728,6 @@ func TestASessionsHeadingNamesItByItsDirectory(t *testing.T) {
 	}
 }
 
-// A session's heading draws its id and its directory's name bold
-// text.primary, and the directory, as wide pages show it, in text.muted, the
-// tone of a heading's quieter words: SESSION   d28c   switchboard
-// ~/Code/switchboard.
 func TestASessionsHeadingsInks(t *testing.T) {
 	f := pageFrame(t, moved(), 160, 37)
 	c, y := pageCanvas(f), f.layoutOf(len(moved().Page.Accounts)).heading
@@ -856,9 +753,6 @@ func TestASessionsHeadingsInks(t *testing.T) {
 	}
 }
 
-// Where a session's requests name no prompt, TURNS says why it has no
-// turns, in text.faint, where its rows would be (C14); with no request at
-// all, it says nothing.
 func TestTURNSSaysWhyASessionHasNoTurns(t *testing.T) {
 	for _, width := range []int{160, 52} {
 		shown := quiet()
@@ -875,9 +769,6 @@ func TestTURNSSaysWhyASessionHasNoTurns(t *testing.T) {
 	}
 }
 
-// Row 7 draws nothing at its right where the document lacks the account the
-// session runs on, as one the config has since dropped: its models alone,
-// with the whole row to them.
 func TestRow7DrawsNoWindowsOfAnAccountTheDocumentLacks(t *testing.T) {
 	shown := moved()
 	shown.Page.Account = "gone"
@@ -888,9 +779,6 @@ func TestRow7DrawsNoWindowsOfAnAccountTheDocumentLacks(t *testing.T) {
 	}
 }
 
-// The short two rows of now say a pin's move as its views do, short, the
-// second cut with … to leave how it has run whole at its right: its own pin
-// moving it, and its pin yielding, which the hard moments don't hold.
 func TestTheShortNowRowsSayAPinsMoveShort(t *testing.T) {
 	tests := []struct {
 		name, reason, from, to string
@@ -915,8 +803,6 @@ func TestTheShortNowRowsSayAPinsMoveShort(t *testing.T) {
 	}
 }
 
-// Once it's over, the short rows of now say it ended, then where it ran, short,
-// and how long it ran.
 func TestAnEndedSessionsShortNowRows(t *testing.T) {
 	rows := pageText(pageFrame(t, ended(), 52, 33))
 	if rows[9] != "ended yesterday 18:47" {
@@ -927,9 +813,6 @@ func TestAnEndedSessionsShortNowRows(t *testing.T) {
 	}
 }
 
-// A click on a turn's row shown chooses it: a target each, over the row,
-// as the turns are scrolled; none of the tab's heading row under the page,
-// and none of the page under the chrome alone.
 func TestASessionsPageTargetsItsTurnsShown(t *testing.T) {
 	shown := moved()
 	shown.Scroll = 2
@@ -958,9 +841,6 @@ func TestASessionsPageTargetsItsTurnsShown(t *testing.T) {
 	}
 }
 
-// A session's page open over the Log draws as over a Log not read yet: the
-// state line the Log draws under its table once it's read is none of the
-// page's, whose row it would be says how many more turns there are.
 func TestASessionsPageOverTheLogDrawsNoneOfTheLogsStateLine(t *testing.T) {
 	tests := []struct {
 		width, height int
@@ -983,8 +863,6 @@ func TestASessionsPageOverTheLogDrawsNoneOfTheLogsStateLine(t *testing.T) {
 	}
 }
 
-// A session's page open over the Log takes a click as the page does: on its
-// turns, never on the lines of the Log's table behind it.
 func TestASessionsPageOverTheLogTargetsNoneOfTheLogsLines(t *testing.T) {
 	f := pageFrame(t, moved(), 160, 37)
 	f.Log = cardPage(40)
@@ -1002,10 +880,6 @@ func TestASessionsPageOverTheLogTargetsNoneOfTheLogsLines(t *testing.T) {
 	}
 }
 
-// Nothing of the view under a session's page moves, nor is a bar eased on
-// it, nor a number the request stream changes; row 7's windows are the
-// account's own numbers, and its accounts' points the session's, which
-// brighten as a look changes them, and move the frame while they settle.
 func TestWhatMovesOnASessionsPage(t *testing.T) {
 	doc := threeRouted()
 	f := frameOf(160, 40)

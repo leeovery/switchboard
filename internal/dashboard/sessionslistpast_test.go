@@ -11,12 +11,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pastWidths are the widths the List's rules of a period gone are held at:
-// a phone's, Blink's, an iPad's and a wide terminal's.
 var pastWidths = []int{52, 73, 108, 160}
 
-// listStepsBack is the period of the length given stepped back from now the
-// number of times given, as < steps it at routedAt, weeks starting on Monday.
 func listStepsBack(t *testing.T, length views.Length, times int) views.Period {
 	t.Helper()
 	p := length.Now()
@@ -29,9 +25,6 @@ func listStepsBack(t *testing.T, length views.Length, times int) views.Period {
 	return p
 }
 
-// pastFrame is a frame width cells wide showing Sessions' List of the log
-// given, of the period given gone, its dial as the watch builds it at
-// routedAt.
 func pastFrame(t *testing.T, width int, period views.Period, log *views.SessionLog) Frame {
 	t.Helper()
 	log.Period = period
@@ -43,18 +36,10 @@ func pastFrame(t *testing.T, width int, period views.Period, log *views.SessionL
 	return f
 }
 
-// wentOn is the session as last week's log rows one that went on after it:
-// leading, with no day it ended, its activity over at its last request in
-// the period, as views' listedEnded has it.
 func wentOn(s listedSession) views.PeriodSession {
 	return views.PeriodSession{ListedSession: s.listed(), WentOn: true}
 }
 
-// lastWeeksLog is last week's log at routedAt: 7e2a, which started on Fri 25
-// Sep, its last request of the week that day, and went on after the week,
-// first; then ae31, ended on Sun 27 Sep,
-// started that day; then under Sat 26 Sep, 9c04, started the day before,
-// and 3b17, started on Wed 23 Sep, more than six days before today.
 func lastWeeksLog() *views.SessionLog {
 	sessions := []views.PeriodSession{
 		wentOn(listedSession{"7e2a41c0", "~/Code/api", "work", endedAtOn(septemberClock(25, 17, 40)), septemberClock(25, 9, 30), 120, 1400, views.NoMark, 0}),
@@ -65,13 +50,6 @@ func lastWeeksLog() *views.SessionLog {
 	return &views.SessionLog{Sessions: sessions, All: views.ProjectTotals{Sessions: len(sessions), Requests: 308, Worth: worthOf(3382)}}
 }
 
-// In a period gone, no session sits first as running: one that went on
-// after it does, with no rule over it, its state "went on" in text.muted in
-// place of "ended …", and no mark; the rest under the rules of the days they
-// ended. A start on its rule's day reads by the clock alone; one on another
-// day, and a start of the session that went on, as prose.Past dates it,
-// with its weekday within the six days before today, else its date, never
-// as the rules name days. So at every width.
 func TestTheListOfAPeriodGoneLeadsWithWhatWentOn(t *testing.T) {
 	type row struct {
 		line, state, started string
@@ -122,11 +100,8 @@ func TestTheListOfAPeriodGoneLeadsWithWhatWentOn(t *testing.T) {
 	}
 }
 
-// startedFrom is the least of pastWidths at which last week's log shows its
-// started column: narrower, it has left, as the List's columns give way.
 const startedFrom = 108
 
-// hasColumn reports whether the part given is among the columns.
 func hasColumn(columns []listColumn, p listPart) bool {
 	for _, col := range columns {
 		if col.part == p {
@@ -136,8 +111,6 @@ func hasColumn(columns []listColumn, p listPart) bool {
 	return false
 }
 
-// A period gone with no session says so in the table's place, from column
-// 2, in text.subtle, by the dial's words for it, of every length and step.
 func TestAnEmptyPeriodGoneSaysSoByTheDialsWords(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -173,11 +146,6 @@ func TestAnEmptyPeriodGoneSaysSoByTheDialsWords(t *testing.T) {
 	}
 }
 
-// Where some of a period gone's days are no longer kept, the List says so
-// once, after its last row, in text.subtle, by the first day kept, its year
-// where it isn't now's; under the empty period's words where it had no
-// session. Where every day is, it says so in place of the empty period's
-// words.
 func TestThePeriodGoneSaysWhereItsSessionsStopBeingKept(t *testing.T) {
 	ended := listedSession{"ae31b7d2", "~/Code/docs", "side", endedAtOn(septemberClock(27, 11, 21)), septemberClock(27, 10, 2), 38, 312, views.NoMark, 0}
 	tests := []struct {
@@ -228,13 +196,6 @@ func TestThePeriodGoneSaysWhereItsSessionsStopBeingKept(t *testing.T) {
 	}
 }
 
-// The sessions that hold still, ended or gone on after a period, are
-// measured once as the watch builds the log, their starts said as the
-// period has them: of a period gone, 3b17's as prose.PastAt dates it, "23
-// Sep 23:47", and a start of another year with its year, "21 Sep 2025
-// 12:08", the column's widest; of the same sessions at now, as the rules
-// name days, "Wed 23 Sep 23:47". The session that went on is measured with
-// them, as what it says holds still.
 func TestALogIsMeasuredAsItsPeriodSaysItsStarts(t *testing.T) {
 	lastYear := listedSession{"5d20c8e3", "~/Code/api", "side", endedAtOn(septemberClock(26, 9, 0)), septemberClock(21, 12, 8).AddDate(-1, 0, 0), 4, 40, views.NoMark, 0}
 	tests := []struct {
@@ -263,20 +224,14 @@ func TestALogIsMeasuredAsItsPeriodSaysItsStarts(t *testing.T) {
 	}
 }
 
-// unkeptWeek is last week's log as lastWeeksLog has it, its days before 24
-// Sep no longer kept, so the List says so after its last row.
 func unkeptWeek() *views.SessionLog {
 	log := lastWeeksLog()
 	log.Unkept = views.UnkeptDays{KeptFrom: civilDay(9, 24)}
 	return log
 }
 
-// unkeptSaid is what the List says of unkeptWeek's days no longer kept.
 const unkeptSaid = "  sessions before 24 Sep no longer kept"
 
-// pagedFrames are last week's List of the log given, at 108 columns, for
-// each of rows given at the tallest height whose page holds that many rows,
-// so the frame has room to draw the List.
 func pagedFrames(t *testing.T, log func() *views.SessionLog, rows ...int) map[int]Frame {
 	t.Helper()
 	frames := make(map[int]Frame)
@@ -293,7 +248,6 @@ func pagedFrames(t *testing.T, log func() *views.SessionLog, rows ...int) map[in
 	return frames
 }
 
-// pageRows are the rows of the List's page as f draws it, as text.
 func pageRows(f Frame) []string {
 	doc := framedDoc(nil, nil)
 	l, c := f.listing(doc, routedAt), f.page(doc, routedAt)
@@ -304,9 +258,6 @@ func pageRows(f Frame) []string {
 	return rows
 }
 
-// No day's rule shows without a session under it, at any scroll, on a page
-// of two, three or four rows: never over the words after the last row, nor
-// on the page's last row.
 func TestNoRuleShowsWithoutASessionUnderItOverTheWordsAfterTheRows(t *testing.T) {
 	for page, f := range pagedFrames(t, unkeptWeek, 2, 3, 4) {
 		most := f.listing(framedDoc(nil, nil), routedAt).paged().most()
@@ -325,7 +276,6 @@ func TestNoRuleShowsWithoutASessionUnderItOverTheWordsAfterTheRows(t *testing.T)
 	}
 }
 
-// isSessionRow reports whether the row is one of last week's sessions'.
 func isSessionRow(row string) bool {
 	for _, id := range []string{"7e2a", "ae31", "9c04", "3b17"} {
 		if strings.Contains(row, " "+id+" ") {
@@ -335,10 +285,6 @@ func isSessionRow(row string) bool {
 	return false
 }
 
-// A step onto the last session shows the words after it too, where the
-// page holds both beside its day's rule, held over it, from three rows; and
-// the session alone where it doesn't. Kept in view otherwise, as a scroll or
-// a click keeps it, it scrolls no further than shows the session.
 func TestTheLastSessionChosenRevealsTheWordsAfterIt(t *testing.T) {
 	for page, f := range pagedFrames(t, unkeptWeek, 1, 2, 3, 4) {
 		f.SessionsTab.Chosen.Session = "3b17a9d6"
@@ -359,8 +305,6 @@ func TestTheLastSessionChosenRevealsTheWordsAfterIt(t *testing.T) {
 	}
 }
 
-// Paged down from the top and up from the foot, the List shows every line,
-// its words after the rows among them, either way, at every height.
 func TestTheListPagesThroughItsWordsEitherWay(t *testing.T) {
 	for page, f := range pagedFrames(t, unkeptWeek, 2, 3, 4, 5) {
 		p := f.listing(framedDoc(nil, nil), routedAt).paged()
@@ -381,8 +325,6 @@ func TestTheListPagesThroughItsWordsEitherWay(t *testing.T) {
 	}
 }
 
-// The words a List says in place of rows, or after them, take no click, and
-// the row saying how many sessions are out of view counts sessions alone.
 func TestTheListsWordsTakeNoClickAndCountAsNoSession(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	for page, f := range pagedFrames(t, unkeptWeek, 3) {
@@ -418,10 +360,6 @@ func TestTheListsWordsTakeNoClickAndCountAsNoSession(t *testing.T) {
 	}
 }
 
-// The period line of a period gone names it as the dial does, in now's
-// inks: its name in text.subtle, the counts in text.secondary and the worth
-// bold; on one row where it fits, and on a phone, broken after the requests;
-// and where every day of it is no longer kept, the period alone.
 func TestThePeriodLineOfAPeriodGone(t *testing.T) {
 	dial := views.DialOf(listStepsBack(t, views.LengthThisWeek, 1), routedAt, time.Monday, time.Time{})
 	tests := []struct {
@@ -456,9 +394,6 @@ func TestThePeriodLineOfAPeriodGone(t *testing.T) {
 	}
 }
 
-// The period line is never cut: of the widest names a period gone has, and
-// counts in the thousands, at 52 and 73 columns, its parts give way whole,
-// in two rows at most, its worth always shown.
 func TestThePeriodLineIsNeverCut(t *testing.T) {
 	log := &views.SessionLog{All: views.ProjectTotals{Sessions: 1234, Requests: 123456, Worth: worthOf(1234567)}}
 	for _, length := range []views.Length{views.LengthTwelveMonths, views.LengthTwelveWeeks, views.LengthThirtyDays} {
@@ -482,12 +417,6 @@ func TestThePeriodLineIsNeverCut(t *testing.T) {
 	}
 }
 
-// The period line takes the first of its forms whose rows fit whole: of 12
-// months to 1 Oct 2025 with 29 sessions, 5,423 requests and $646.09, at 108
-// all on one row; at 73 broken after the requests; at 52 the name over the
-// rest; narrower, the requests giving way, the sessions after the name, then
-// under it with the worth, then the worth alone under the name. Of no
-// sessions, saying so after the name, or under it.
 func TestThePeriodLineTakesTheFirstFormThatFits(t *testing.T) {
 	dial := views.DialOf(listStepsBack(t, views.LengthTwelveMonths, 1), routedAt, time.Monday, time.Time{})
 	counted := &views.SessionLog{All: views.ProjectTotals{Sessions: 29, Requests: 5423, Worth: worthOf(64609)}}
@@ -517,8 +446,6 @@ func TestThePeriodLineTakesTheFirstFormThatFits(t *testing.T) {
 	}
 }
 
-// A day's rule names a day in another year than now's with its year, at
-// every width, in a period gone as at now.
 func TestADaysRuleInAnotherYearCarriesItsYear(t *testing.T) {
 	ended := listedSession{"5d20c8e3", "~/Code/api", "side", endedAtOn(septemberClock(21, 18, 0).AddDate(-1, 0, 0)), septemberClock(21, 12, 8).AddDate(-1, 0, 0), 4, 40, views.NoMark, 0}
 	for _, width := range pastWidths {

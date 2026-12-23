@@ -18,30 +18,20 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// routedAt is the moment the routing frames were drawn at: Thu 1 Oct 2026,
-// 14:42:07.
 var routedAt = time.Date(2026, 10, 1, 14, 42, 7, 0, time.UTC)
 
-// routedClock is the time given on a day of routedAt's month.
 func routedClock(day, hour, minute int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, 0, 0, time.UTC)
 }
 
-// routedWindow is a window used so far, resetting at the time given.
 func routedWindow(key string, used float64, resets time.Time) quota.Window {
 	return quota.Window{Key: key, Label: key, Utilization: used, ResetsAt: resets}
 }
 
-// routedAccount is an account read a minute before routedAt, its 5-hour
-// window and its week used as given.
 func routedAccount(id string, session, week quota.Window) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true, FetchedAt: routedAt.Add(-time.Minute), Windows: []quota.Window{session, week}}
 }
 
-// routedWorld is the world the routing frames were drawn of: work at its cap
-// till 17:10, its 5-hour at 95%; personal open, or, with limit set, at its
-// limit till 15:54, its sessions moved to side; and side, where new sessions
-// go; and the sessions running on each.
 func routedWorld(limit bool) (status.Document, []status.Session) {
 	work := routedAccount("work", routedWindow("5h", 0.95, routedClock(1, 17, 10)), routedWindow("7d", 0.34, routedClock(4, 21, 0)))
 	work.Reserve = 0.1
@@ -61,8 +51,6 @@ func routedWorld(limit bool) (status.Document, []status.Session) {
 	return doc, sessionsRunning(running)
 }
 
-// sessionsRunning are sessions running on the accounts given, as many on
-// each as given, each seen a minute ago.
 func sessionsRunning(on map[string]int) []status.Session {
 	var sessions []status.Session
 	for account, n := range on {
@@ -75,15 +63,11 @@ func sessionsRunning(on map[string]int) []status.Session {
 	return sessions
 }
 
-// dollars is an amount in dollars, to the cent.
 func dollars(cents int64) *ledger.Picodollars {
 	p := ledger.Picodollars(cents * 10_000_000_000)
 	return &p
 }
 
-// The routing card's rows are auto's, then an account's each, in the
-// document's order, named by its label: the tenth as the first, as no key
-// numbers any.
 func TestTheRoutingCardsRowsAreAutoThenEachAccountByItsLabel(t *testing.T) {
 	accounts := make([]status.Account, 10)
 	for i := range accounts {
@@ -167,9 +151,6 @@ func TestAnAccountIsOpenOrClosedAndWhy(t *testing.T) {
 	}
 }
 
-// At each hard moment, the card says an account its limit or its cap
-// closes is closed till it's back, as its moment's Back has it, and that
-// it's closed alone where that isn't known.
 func TestTheCardSaysAClosedAccountsBackAsItsMomentHasItAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(claudeLike) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -193,8 +174,6 @@ func TestTheCardSaysAClosedAccountsBackAsItsMomentHasItAtEachHardMoment(t *testi
 	}
 }
 
-// cardFigure is the figure of the window with the given key on the routing
-// card's row, reporting false where the row has none of it.
 func cardFigure(row RoutingRow, key string) (Figure, bool) {
 	for _, w := range row.Windows {
 		if w.Key == key {
@@ -248,10 +227,6 @@ func TestAnAccountNotReadYetIsOpenItsFiguresFaint(t *testing.T) {
 	}
 }
 
-// An account with no 5-hour window, as a verified Ultra account has none,
-// says so in text.subtle in place of its 5-hour figure, usage's words in
-// full; the card's windows column widens to hold them, so the other rows'
-// figures keep their columns.
 func TestAnAccountWithNoFiveHourLimitSaysSoInPlaceOfItsFigure(t *testing.T) {
 	doc := routerDoc("", 0, readAccount("work", weekOf(0.34, 3*quota.Day)), readAccount("side", sessionOf(0.13, time.Hour), weekOf(0.78, 3*quota.Day)))
 	r := RoutingCard{Rows: RoutingRows(doc.At(now, claudeLike), nil, views.Stream{})}
@@ -284,9 +259,6 @@ func TestAnAccountWithNoFiveHourLimitSaysSoInPlaceOfItsFigure(t *testing.T) {
 	}
 }
 
-// With every account without a 5-hour window, the card shows one window,
-// the week, and its second slot draws nothing: no gap, no figure, nothing
-// after the week's.
 func TestWithNoAccountsFiveHourTheCardShowsTheWeekAlone(t *testing.T) {
 	doc := routerDoc("", 0, readAccount("work", weekOf(0.34, 3*quota.Day)), readAccount("side", weekOf(0.78, 3*quota.Day)))
 	r := RoutingCard{Rows: RoutingRows(doc.At(now, claudeLike), nil, views.Stream{})}
@@ -441,8 +413,6 @@ func TestNewSessionsCardIs15RowsTallAndOneAnAccount(t *testing.T) {
 func TestNoPickMTickOrRefusalMovesTheCard(t *testing.T) {
 	t.Parallel()
 	refusal := strings.Repeat("the router refused the pin, as no account it names can take a request now; ", 8)
-	// says are what the card can be told as it's picked: m clear, and
-	// ticked, moving none, one, four and many sessions; or refused.
 	says := []RoutingCard{
 		{}, {Move: true}, {Move: true, Moving: 1, Cost: dollars(156)}, {Move: true, Moving: 4, Cost: dollars(620)},
 		{Move: true, Moving: 999, Cost: dollars(99_999_999)}, {Refused: refusal},
@@ -476,22 +446,16 @@ func TestNoPickMTickOrRefusalMovesTheCard(t *testing.T) {
 	}
 }
 
-// placing is where a card sits on the frame: its top row, and how many rows
-// it takes.
 type placing struct {
 	y, height int
 }
 
-// cardAt is where the routing card sits on the frame.
 func cardAt(f Frame, r RoutingCard) placing {
 	k := r.card(f)
 	height := len(k.body) + chrome(len(k.keys) > 0)
 	return placing{y: (f.Height - height) / 2, height: height}
 }
 
-// namedAccounts are n accounts with room, named as accounts are, some
-// briefly and some at length, the third held at its limit, so it can't be
-// picked.
 func namedAccounts(n int) []status.Account {
 	names := []string{"work", "personal", "side", "client", "consultancy", "studio", "research-lab", "ops", "an-account-named-at-length", "lab", "team", "spare"}
 	accounts := make([]status.Account, n)
@@ -504,9 +468,6 @@ func namedAccounts(n int) []status.Account {
 	return accounts
 }
 
-// pickings are what the card can have picked of doc's accounts, in the
-// config's order: of four or fewer, every set of them; of more, none, each
-// alone, each pair, all but each, and all.
 func pickings(doc status.Document) [][]string {
 	ids := make([]string, len(doc.Accounts))
 	for i, a := range doc.Accounts {
@@ -527,8 +488,6 @@ func pickings(doc status.Document) [][]string {
 	return sets
 }
 
-// wrappedAt are the sentences wrapped to width cells, as the outcome wraps
-// them.
 func wrappedAt(sentences []line, width int) []line {
 	var lines []line
 	for _, s := range sentences {
@@ -574,10 +533,6 @@ func TestARowsMarkSaysWhetherItsPicked(t *testing.T) {
 	}
 }
 
-// The keys row picks with ↑↓ and space alone, however many accounts there
-// are: no key numbers one. Where it's short, m goes first, then ↑↓, then
-// space, so ↑↓ never shows without space, nor m without ↑↓; enter and esc
-// are kept however short the row.
 func TestTheKeysRowPicksWithSpaceAndKeepsEnterAndEscWhereItsShort(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -615,14 +570,11 @@ func TestRowsPastTheCardsRoomScrollTheCursorsKeptInView(t *testing.T) {
 		accounts[i] = readAccount("a"+strconv.Itoa(i+1), sessionOf(0.1, time.Hour))
 	}
 	rows := RoutingRows(routerDoc("a1", 0, accounts...).At(now, claudeLike), nil, views.Stream{})
-	// At 30 rows, the card's 26 at most leave its rows 11 lines, its names
-	// no wider than auto's 4 making it 77 cells wide, its outcome's room
-	// kept for the longest it says at that width.
+	// At 30 rows the card, 26 at most, leaves its rows 11 lines.
 	const inView = 11
 	tests := []struct {
-		name   string
-		cursor int
-		// first and end are the rows in view, from first to before end.
+		name       string
+		cursor     int
 		first, end int
 	}{
 		{name: "the cursor at the top", cursor: 0, first: 0, end: 10},
@@ -658,9 +610,6 @@ func TestRowsPastTheCardsRoomScrollTheCursorsKeptInView(t *testing.T) {
 	}
 }
 
-// On a terminal shorter than the card, it keeps its foot: its keys on its
-// last row but one, and its foot on the page's last row, its body cut above
-// them, the cursor's row among those it shows.
 func TestTheRoutingCardKeepsItsKeysOnATerminalShorterThanIt(t *testing.T) {
 	for _, height := range []int{12, 14, 16, 18} {
 		t.Run(fmt.Sprintf("%d rows", height), func(t *testing.T) {
@@ -710,8 +659,6 @@ func TestTheRowsInViewKeepTheCursorsAndRoomForWhatsOutOfView(t *testing.T) {
 	}
 }
 
-// moreOf is the line saying how many rows are out of view, where any are,
-// as "▼ 2 more".
 func moreOf(arrow string, n int) []string {
 	if n == 0 {
 		return nil
@@ -719,9 +666,6 @@ func moreOf(arrow string, n int) []string {
 	return []string{arrow + " " + strconv.Itoa(n) + " more"}
 }
 
-// choiceNamed is the name a line of the card's rows gives, as it lays it out
-// from its name's column: or the line, where it says how many are out of
-// view.
 func choiceNamed(l string) string {
 	if strings.HasPrefix(l, "▲") || strings.HasPrefix(l, "▼") {
 		return l
@@ -735,8 +679,6 @@ func TestTheRowTheCursorsOnIsLitAndNoOther(t *testing.T) {
 		accounts[i] = readAccount("a"+strconv.Itoa(i+1), sessionOf(0.1, time.Hour))
 	}
 	twelve := RoutingCard{Rows: RoutingRows(routerDoc("a1", 0, accounts...).At(now, claudeLike), nil, views.Stream{})}
-	// The third account, at its limit, can't be picked, but takes the cursor
-	// as the rest do.
 	closed := RoutingCard{Rows: RoutingRows(routerDoc("", 0, namedAccounts(3)...).At(now, claudeLike), nil, views.Stream{})}
 	if closed.Rows[3].Pickable {
 		t.Fatalf("%s can be picked, want it at its limit", closed.Rows[3].Name)
@@ -816,8 +758,6 @@ func TestTheCursorsRowIsLitAsTheLookDrawsBgSelection(t *testing.T) {
 	}
 }
 
-// drawnLit is the routing card drawn alone on a canvas of the frame's size,
-// and drawn as it would be with no row lit.
 func drawnLit(f Frame, r RoutingCard) (lit, unlit *canvas) {
 	k := r.card(f)
 	lit, unlit = newCanvas(f.Width, f.Height), newCanvas(f.Width, f.Height)
@@ -827,8 +767,6 @@ func drawnLit(f Frame, r RoutingCard) (lit, unlit *canvas) {
 	return lit, unlit
 }
 
-// rowSaying is the first row of c that says text from column x: -1 where
-// none does.
 func rowSaying(c *canvas, x int, text string) int {
 	for y, row := range c.rows(Look{}) {
 		if cells := []rune(row); len(cells) > x && strings.HasPrefix(string(cells[x:]), text) {
@@ -838,8 +776,6 @@ func rowSaying(c *canvas, x int, text string) int {
 	return -1
 }
 
-// The card's names are a column of names: as wide as the widest name, at
-// most 24, the card's natural following from it.
 func TestTheRoutingCardsNamesAreALabelsColumn(t *testing.T) {
 	named := func(name string) RoutingCard {
 		return routedCard(func(r *RoutingCard) { r.Rows[2].Name = name })
@@ -894,8 +830,6 @@ func TestWhereAnAccountsRowDoesntFitOneLineItsWindowsTakeARowOfTheirOwn(t *testi
 	}
 }
 
-// routedCard is the routing card of the frames' world, nothing picked, and
-// changed as given.
 func routedCard(change func(*RoutingCard)) RoutingCard {
 	doc, sessions := routedWorld(false)
 	r := RoutingCard{Rows: RoutingRows(doc.At(routedAt, claudeLike), sessions, views.Stream{})}
@@ -905,15 +839,11 @@ func routedCard(change func(*RoutingCard)) RoutingCard {
 	return r
 }
 
-// cardText is the card's title and body as text alone, a line a row,
-// right-trimmed, as it's laid out on the frame given.
 func cardText(r RoutingCard, f Frame) (string, []string) {
 	k := r.card(f)
 	return k.title, plains(k.body)
 }
 
-// plains are the lines as text alone, each right-trimmed, but for the blank
-// ones after the last that says anything.
 func plains(lines []line) []string {
 	var said []string
 	for _, l := range lines {
@@ -945,8 +875,6 @@ func TestARowsEndKeepsTwoCellsFromItsStartWhereItsCut(t *testing.T) {
 	}
 }
 
-// A row with its end is never wider than its cells, where what's before the
-// end leaves it no room, or the end's empty.
 func TestARowWithItsEndIsNeverWiderThanItsCells(t *testing.T) {
 	for width := range 16 {
 		for _, l := range []string{"", "work", "work closed"} {

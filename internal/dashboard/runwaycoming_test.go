@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayComingDrawn are the rows of Runway's COMING UP of the frames' world, as a
-// frame width cells wide and as tall as given draws them, listing the things
-// coming up given: its heading's and those under it, as text.
 func runwayComingDrawn(t *testing.T, width, height int, coming []status.Upcoming) []string {
 	t.Helper()
 	doc := framesDoc()
@@ -28,18 +25,12 @@ func runwayComingDrawn(t *testing.T, width, height int, coming []status.Upcoming
 	return textOf(c.rows(Look{}))[fit.coming : fit.coming+1+fit.lines]
 }
 
-// The frames' world's things coming up in the 5-hour: personal's
-// 5-hour resetting, work back from its cap, and side's 5-hour resetting.
 var fiveHourComing = []status.Upcoming{
 	{At: routedClock(1, 16, 30), Account: "personal", Kind: status.UpcomingReset, Window: "5h"},
 	{At: routedClock(1, 17, 10), Account: "work", Kind: status.UpcomingBack, Cap: true},
 	{At: routedClock(1, 18, 50), Account: "side", Kind: status.UpcomingReset, Window: "5h"},
 }
 
-// Runway's COMING UP lists what Runway's own list holds, as the watch gives
-// it, never what else the moment has coming up, a line each, the Overview's
-// rows: in one column, LATELY stacked under it, its countdowns ending at the
-// frame's edge, at 120 as on a phone.
 func TestRunwaysComingUpListsWhatRunwaysListHolds(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -76,9 +67,6 @@ func TestRunwaysComingUpListsWhatRunwaysListHolds(t *testing.T) {
 	}
 }
 
-// Runway's COMING UP names the 5-hour window running out, as Runway's own
-// section words it, where the Overview's leaves the window a request starts
-// unnamed.
 func TestRunwaysComingUpNamesTheFiveHourWindowRunningOut(t *testing.T) {
 	out := status.Upcoming{At: routedClock(1, 16, 5), Account: "personal", Kind: status.UpcomingRunsOut, Window: "5h"}
 	capped := out
@@ -105,19 +93,13 @@ func TestRunwaysComingUpNamesTheFiveHourWindowRunningOut(t *testing.T) {
 	}
 }
 
-// fiveComing are the frames' world's three things coming up in the 5-hour,
-// and two more: work's 5-hour resetting, and personal's again.
 var fiveComing = append(slices.Clone(fiveHourComing),
 	status.Upcoming{At: routedClock(1, 19, 30), Account: "work", Kind: status.UpcomingReset, Window: "5h"},
 	status.Upcoming{At: routedClock(1, 21, 0), Account: "personal", Kind: status.UpcomingReset, Window: "5h"},
 )
 
-// comingRow is the row runwayComingAlone draws COMING UP's heading on.
 const comingRow = 10
 
-// runwayComingAlone is the canvas of Runway's COMING UP alone, of the
-// frames' world, on a frame width cells wide, listing the things coming up
-// given, drawn from comingRow with lines rows of lines under it.
 func runwayComingAlone(t *testing.T, width int, coming []status.Upcoming, lines int) *canvas {
 	t.Helper()
 	doc := framesDoc()
@@ -130,9 +112,6 @@ func runwayComingAlone(t *testing.T, width int, coming []status.Upcoming, lines 
 	return c
 }
 
-// Where its lines don't all fit the rows it's given, COMING UP shows the
-// lines it can, each whole, and its last place says how many more, in
-// text.subtle, as what's out of view of the lanes is: never folding whole.
 func TestRunwaysComingUpShowsTheLinesItCanAndHowManyMore(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -165,10 +144,6 @@ func TestRunwaysComingUpShowsTheLinesItCanAndHowManyMore(t *testing.T) {
 	}
 }
 
-// COMING UP alone takes two columns where both fit at the lines' natural
-// width, 72, comingApart apart, sharing the frame's width, the odd cell the
-// second's; else one across the frame, as the stacked lists are, at 120 as
-// on a phone.
 func TestRunwaysComingUpTakesTwoColumnsAloneWhereBothFitAtTheirNatural(t *testing.T) {
 	tests := []struct {
 		width int
@@ -191,13 +166,7 @@ func TestRunwaysComingUpTakesTwoColumnsAloneWhereBothFitAtTheirNatural(t *testin
 	}
 }
 
-// In two columns, COMING UP's lines run in time order down the first, then
-// across into the second, each whole, its countdown right-aligned at its
-// column's end; where they don't all fit, the second's last place says how
-// many more.
 func TestRunwaysComingUpRunsDownItsFirstColumnThenAcross(t *testing.T) {
-	// placed is a line of COMING UP in a column of 78 cells, 160's, its
-	// countdown at the column's end.
 	placed := func(words, until string) string {
 		return words + strings.Repeat(" ", 78-len([]rune(words))-len(until)) + until
 	}
@@ -232,8 +201,6 @@ func TestRunwaysComingUpRunsDownItsFirstColumnThenAcross(t *testing.T) {
 	}
 }
 
-// fiveHourComingAt are fiveHourComing's lines as COMING UP draws them in a
-// column width cells wide, each countdown ending at its last cell.
 func fiveHourComingAt(width int) []string {
 	lines := [][2]string{
 		{"16:30  personal's 5-hour resets", "in 1h 48m"},
@@ -247,9 +214,6 @@ func fiveHourComingAt(width int) []string {
 	return said
 }
 
-// Collapsing the account column leaves COMING UP as it is, every line of it
-// or cut, in its words and its inks: each line names its account alone,
-// never by its lane's number.
 func TestCollapsingRunwaysAccountColumnLeavesComingUpAsItIs(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -282,9 +246,6 @@ func TestCollapsingRunwaysAccountColumnLeavesComingUpAsItIs(t *testing.T) {
 	}
 }
 
-// A run-out's line is all in accent.attention, its time and countdown
-// included, but its account, in bold text.primary, as every line names it:
-// at 120, LATELY stacked under it, its countdown ending at the frame's edge.
 func TestARunOutsLineOnRunwayIsInAccentAttention(t *testing.T) {
 	out := status.Upcoming{At: routedClock(1, 16, 5), Account: "personal", Kind: status.UpcomingRunsOut, Window: "5h"}
 	doc := framesDoc()
