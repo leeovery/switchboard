@@ -101,7 +101,7 @@ func BenchmarkSummarisingAYearOfHeavyDaysAgain(b *testing.B) {
 	})
 }
 
-// Version 6, stamped a second sooner than version 7, as that release stamped them.
+// Version 7, stamped a second sooner than version 8, as that release stamped them.
 func olderSummaries(tb testing.TB, dir string) (write func()) {
 	tb.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, "day-*.json"))
@@ -127,7 +127,7 @@ func olderSummaries(tb testing.TB, dir string) (write func()) {
 		if err := json.Unmarshal(data, &s); err != nil {
 			tb.Fatal(err)
 		}
-		s.Version = 6
+		s.Version = 7
 		if data, err = json.Marshal(s); err != nil {
 			tb.Fatal(err)
 		}

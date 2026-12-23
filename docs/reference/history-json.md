@@ -30,7 +30,7 @@ switchboard history --json | jq \
 | `year` | object | The grid that Trends shows as YEAR. |
 | `months` | list of objects | A row for each month. |
 | `weeks` | list of objects | The peak use of each account, week by week. |
-| `tokens` | list of objects | The tokens of each week. |
+| `tokens` | list of objects | The tokens of each week, and what their worth went on. |
 | `totals` | object | The totals of each account. |
 | `plans` | list of objects | What each plan cost against what it was worth. |
 | `capacity` | object | Whether you have the right number of accounts, over the last seven whole weeks by default. |
@@ -77,6 +77,8 @@ Each day is its [day summary](day-summary.md), with these added:
 - **`by_family`** counts only models used. A model with only quota checks or counts of tokens
   isn't one.
 - **The models in each of `pools`** are priced as the models of the whole day are.
+- **The `askers` of a model entry** are printed as the summary has them, with no `worth`. The
+  `by_asker` of each week in `tokens` has one.
 
 Four fields of the summary are left out, because they say how the summary was made, not what the
 day did. The router keeps them to know when to sum up a day again:

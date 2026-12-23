@@ -83,10 +83,7 @@ func mergedModel(a, b ModelDay) ModelDay {
 	usage := make(counts)
 	usage.add(a.Usage)
 	usage.add(b.Usage)
-	m.Usage = nil
-	if len(usage) > 0 {
-		m.Usage, _ = json.Marshal(usage)
-	}
+	m.Usage, m.Askers = usage.json(), mergedAskers(a, b)
 	return m
 }
 

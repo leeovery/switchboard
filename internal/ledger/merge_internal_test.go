@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -132,6 +133,34 @@ func TestMergedDaysMergeTheirWorkInEachPoolAsInEveryPoolTogether(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := mergedDays(tt.a, tt.b); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("mergedDays() =\n%+v\nwant\n%+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAModelsDayWhoseAskersWereNeverKeptMergesAsAllOfUnknownOnes(t *testing.T) {
+	used := func(n int) json.RawMessage { return json.RawMessage(fmt.Sprintf(`{"input_tokens":%d}`, n)) }
+	kept := ModelDay{Model: "claude-opus-5-5", Upstream: 3, NoUsage: 1, Usage: used(20), Askers: []AskerDay{
+		{Asker: AskerSubagents, Upstream: 2, NoUsage: 1, Usage: used(10)}, {Asker: AskerConversations, Upstream: 1, Usage: used(10)}}}
+	never := ModelDay{Model: "claude-opus-5-5", Upstream: 4, Usage: used(40)}
+	unsent := ModelDay{Model: "claude-opus-5-5", Unsent: 2}
+	tests := []struct {
+		name string
+		a, b ModelDay
+		want []AskerDay
+	}{
+		{name: "with one that kept them", a: never, b: kept, want: []AskerDay{kept.Askers[0], kept.Askers[1], {Asker: AskerUnknown, Upstream: 4, Usage: used(40)}}},
+		{name: "with another that never did: still never kept", a: never, b: never},
+		{name: "one that kept them, with one of nothing sent on", a: kept, b: unsent, want: kept.Askers},
+		{name: "two that kept them", a: kept, b: kept, want: []AskerDay{
+			{Asker: AskerSubagents, Upstream: 4, NoUsage: 2, Usage: used(20)}, {Asker: AskerConversations, Upstream: 2, Usage: used(20)}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, got := range []ModelDay{mergedModel(tt.a, tt.b), mergedModel(tt.b, tt.a)} {
+				if !reflect.DeepEqual(got.Askers, tt.want) {
+					t.Errorf("the merged day's askers are\n%+v\nwant\n%+v", got.Askers, tt.want)
+				}
 			}
 		})
 	}

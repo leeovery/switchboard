@@ -75,7 +75,7 @@ func TestARequestUpstreamIsOneCountedTheRouterSentOn(t *testing.T) {
 		}
 		day := make(tally)
 		day.line(l)
-		if got := day.account("").pool("").model(keyOf(l)).day.Upstream == 1; got != tt.want {
+		if got := day.account("").pool("").model(keyOf(l)).summary().Upstream == 1; got != tt.want {
 			t.Errorf("%s: a day's summary tallies it upstream = %v, want %v, as Upstream says", tt.name, got, tt.want)
 		}
 	}

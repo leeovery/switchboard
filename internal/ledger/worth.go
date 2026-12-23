@@ -163,6 +163,20 @@ func (t Table) Worth(model, geo string, usage json.RawMessage, date string) (Wor
 	return t.priced(model, geo, billOf(countsOf(usage)), false, date)
 }
 
+// Worth's cost by what it went on, and false where Worth is.
+func (t Table) Costs(model, geo string, usage json.RawMessage, date string) (Costs, bool) {
+	return t.costs(model, geo, billOf(countsOf(usage)), date)
+}
+
+func (t Table) costs(model, geo string, billed bill, date string) (Costs, bool) {
+	prices, ok := t.pricesIn(model, geo, date)
+	if !ok {
+		return Costs{}, false
+	}
+	costs, _, fits := prices.costs(billed)
+	return costs, fits
+}
+
 // Only tests reach it, the reference SummedSpend is held to.
 func (t Table) Request(l *Line, date string) (Worth, bool) {
 	return t.priced(l.Model, l.Shape.InferenceGeo, billOf(countsOf(l.worthUsage())), l.unmetered(), date)
@@ -402,22 +416,53 @@ func (b bill) same(o bill) bool {
 }
 
 func (p Prices) worth(billed bill, unmetered bool) (Worth, bool) {
-	prices := p.byCharge()
 	w := Worth{Unpriced: slices.Clone(billed.unpriced)}
 	if unmetered {
 		w.Unpriced = append(w.Unpriced, noUsage)
 		slices.Sort(w.Unpriced)
 	}
-	for c, n := range billed.charged {
-		cost, fits := prices[c].Times(n)
-		if fits {
-			w.Cost, fits = w.Cost.Plus(cost)
-		}
-		if !fits {
-			return w.tooLarge(), false
-		}
+	var fits bool
+	if _, w.Cost, fits = p.costs(billed); !fits {
+		return w.tooLarge(), false
 	}
 	return w, true
+}
+
+// A Worth's cost by what it went on. CacheWrite is of both lifetimes.
+type Costs struct {
+	Input, CacheWrite, CacheRead, Output, WebSearch Picodollars
+}
+
+// false if it overflows.
+func (c Costs) Plus(o Costs) (Costs, bool) {
+	for _, add := range []struct {
+		to *Picodollars
+		by Picodollars
+	}{{&c.Input, o.Input}, {&c.CacheWrite, o.CacheWrite}, {&c.CacheRead, o.CacheRead}, {&c.Output, o.Output}, {&c.WebSearch, o.WebSearch}} {
+		sum, fits := add.to.Plus(add.by)
+		if !fits {
+			return Costs{}, false
+		}
+		*add.to = sum
+	}
+	return c, true
+}
+
+// costs add up to sum. false if it overflows.
+func (p Prices) costs(billed bill) (costs Costs, sum Picodollars, fits bool) {
+	var by [charges]Picodollars
+	for c, price := range p.byCharge() {
+		if by[c], fits = price.Times(billed.charged[c]); fits {
+			sum, fits = sum.Plus(by[c])
+		}
+		if !fits {
+			return Costs{}, 0, false
+		}
+	}
+	writes, fits := by[chargeWrite5m].Plus(by[chargeWrite1h])
+	return Costs{
+		Input: by[chargeInput], CacheWrite: writes, CacheRead: by[chargeRead], Output: by[chargeOutput], WebSearch: by[chargeWebSearch],
+	}, sum, fits
 }
 
 func (w Worth) tooLarge() Worth {
@@ -485,10 +530,22 @@ func (a PricedAccount) Named(label func(pool string) string) PricedAccount {
 }
 
 // Worth is nil if the model is unpriced. Unpriced says why, or which counts the worth leaves out.
+// Costs is Worth by what it went on. ByAsker adds up to the model's tokens and worth, even if the
+// day never kept its askers.
 type PricedModel struct {
 	ModelDay
-	Worth    *Picodollars `json:"worth,omitempty"`
-	Unpriced []string     `json:"unpriced,omitempty"`
+	Worth    *Picodollars  `json:"worth,omitempty"`
+	Unpriced []string      `json:"unpriced,omitempty"`
+	Costs    Costs         `json:"-"`
+	ByAsker  []PricedAsker `json:"-"`
+}
+
+// Worth and Unpriced are as PricedModel's.
+type PricedAsker struct {
+	Asker    Asker
+	Tokens   quota.Tokens
+	Worth    *Picodollars
+	Unpriced []string
 }
 
 // inferenceGeo is a prefix, as in inference_geo:eu.
@@ -513,15 +570,26 @@ func (t Table) pricedModels(models []ModelDay, date string) []PricedModel {
 	var priced []PricedModel
 	for _, m := range models {
 		model := PricedModel{ModelDay: m}
-		held := countsOf(m.Usage)
-		w, ok := t.summable(m.Model, m.InferenceGeo, billOf(held), held.costly(), m.NoUsage > 0, date)
-		if ok {
-			model.Worth = &w.Cost
+		model.Worth, model.Unpriced, model.Costs = t.pricedUsage(m, m.Usage, m.NoUsage > 0, date)
+		for _, a := range m.byAsker() {
+			asker := PricedAsker{Asker: a.Asker, Tokens: a.Tokens()}
+			asker.Worth, asker.Unpriced, _ = t.pricedUsage(m, a.Usage, a.NoUsage > 0, date)
+			model.ByAsker = append(model.ByAsker, asker)
 		}
-		model.Unpriced = w.Unpriced
 		priced = append(priced, model)
 	}
 	return priced
+}
+
+func (t Table) pricedUsage(m ModelDay, usage json.RawMessage, unmetered bool, date string) (*Picodollars, []string, Costs) {
+	held := countsOf(usage)
+	billed := billOf(held)
+	w, ok := t.summable(m.Model, m.InferenceGeo, billed, held.costly(), unmetered, date)
+	if !ok {
+		return nil, w.Unpriced, Costs{}
+	}
+	costs, _ := t.costs(m.Model, m.InferenceGeo, billed, date)
+	return &w.Cost, w.Unpriced, costs
 }
 
 // nil if they spent nothing: their worth is none, not unknown.

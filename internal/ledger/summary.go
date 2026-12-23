@@ -17,8 +17,7 @@ import (
 )
 
 const (
-	// Raise it when a day is summarised differently or keeps more: days whose lines are kept are
-	// then summarised again.
+	// Raise it when a day is summarised differently: days whose lines are kept are summarised again.
 	//
 	// 2: accounts' session ids, rises, resets and minutes at cap and at a limit.
 	// 3: accounts the readings history alone tells of; windows climbed by Climb.
@@ -26,7 +25,8 @@ const (
 	// 5: quota checks' usage left out of a model's. A day remade from an older summary keeps theirs.
 	// 6: models' requests by hour.
 	// 7: work split by pool. Before it, all work is in no pool.
-	summaryVersion = 7
+	// 8: models' use by asker. Before it, all use is of unknown askers.
+	summaryVersion = 8
 	// The longest a window runs, so one read before then has reset since.
 	readingsBefore = 7 * 24 * time.Hour
 )
@@ -132,6 +132,9 @@ type ModelDay struct {
 	// Counts summed as the API nests them, a list's objects by their types. Checks' usage is left
 	// out since version 5.
 	Usage json.RawMessage `json:"usage,omitempty"`
+	// In Askers' order, each only if it used any, adding up to Upstream, NoUsage and Usage. nil if
+	// never kept, as before version 8, or if nothing was used.
+	Askers []AskerDay `json:"askers,omitempty"`
 }
 
 // Quota checks and counts of tokens are never among them.
@@ -371,11 +374,12 @@ func keyOf(l *Line) modelKey {
 	return modelKey{model: l.Model, geo: l.Shape.InferenceGeo}
 }
 
+// day has only what's counted once for every asker, as the rest is their sum.
 type modelTally struct {
 	day      ModelDay
 	hours    [24]int
 	sessions sessions
-	usage    counts
+	askers   askerUses
 }
 
 func (t tally) account(id string) *accountTally {
@@ -413,7 +417,7 @@ func (w *workTally) clone() *workTally {
 	c := &workTally{models: make(map[modelKey]*modelTally, len(w.models)), sessions: maps.Clone(w.sessions),
 		movedOn: maps.Clone(w.movedOn), movedOff: maps.Clone(w.movedOff)}
 	for key, m := range w.models {
-		c.models[key] = &modelTally{day: m.day, hours: m.hours, sessions: maps.Clone(m.sessions), usage: m.usage.clone()}
+		c.models[key] = &modelTally{day: m.day, hours: m.hours, sessions: maps.Clone(m.sessions), askers: m.askers.clone()}
 	}
 	return c
 }
@@ -422,7 +426,7 @@ func (w *workTally) model(key modelKey) *modelTally {
 	if m, ok := w.models[key]; ok {
 		return m
 	}
-	m := &modelTally{day: ModelDay{Model: key.model, InferenceGeo: key.geo}, sessions: make(sessions), usage: make(counts)}
+	m := &modelTally{day: ModelDay{Model: key.model, InferenceGeo: key.geo}, sessions: make(sessions), askers: make(askerUses)}
 	w.models[key] = m
 	return m
 }
@@ -453,13 +457,12 @@ func (w *workTally) plus(o *workTally) {
 }
 
 func (m *modelTally) plus(o *modelTally) {
-	m.day.Upstream, m.day.NoUsage, m.day.Unsent = m.day.Upstream+o.day.Upstream, m.day.NoUsage+o.day.NoUsage, m.day.Unsent+o.day.Unsent
-	m.day.Checks, m.day.Counts = m.day.Checks+o.day.Checks, m.day.Counts+o.day.Counts
+	m.day.Unsent, m.day.Checks, m.day.Counts = m.day.Unsent+o.day.Unsent, m.day.Checks+o.day.Checks, m.day.Counts+o.day.Counts
 	for hour, n := range o.hours {
 		m.hours[hour] += n
 	}
 	maps.Copy(m.sessions, o.sessions)
-	m.usage.plus(o.usage)
+	m.askers.plus(o.askers)
 }
 
 func (m *modelTally) line(l *Line) {
@@ -469,16 +472,12 @@ func (m *modelTally) line(l *Line) {
 	case l.Kind == KindCount:
 		m.day.Counts++
 	case l.Upstream():
-		m.day.Upstream++
 		m.hours[l.At.Local().Hour()]++
-		if l.unmetered() {
-			m.day.NoUsage++
-		}
 	default:
 		m.day.Unsent++
 	}
 	m.sessions.add(l.CountedSession())
-	m.usage.add(l.worthUsage())
+	m.askers.of(askerOf(l.Class)).line(l)
 }
 
 // history is in the order it was read. The last reading before the day gives the use a window began
@@ -635,12 +634,9 @@ func byModel(a, b modelKey) int {
 }
 
 func (m *modelTally) summary() ModelDay {
-	day, hours := m.day, m.hours
+	day, hours, whole := m.day, m.hours, m.askers.whole()
 	day.Hours, day.Sessions, day.SessionIDs = &hours, len(m.sessions), m.sessions.ids()
-	if len(m.usage) > 0 {
-		// A map of counts and maps of them always marshals.
-		day.Usage, _ = json.Marshal(m.usage)
-	}
+	day.Upstream, day.NoUsage, day.Usage, day.Askers = whole.upstream, whole.noUsage, whole.usage.json(), m.askers.days()
 	return day
 }
 
@@ -719,15 +715,14 @@ func (c counts) plus(o counts) {
 	}
 }
 
-func (c counts) clone() counts {
-	copied := make(counts, len(c))
-	for name, v := range c {
-		if within, ok := v.(counts); ok {
-			v = within.clone()
-		}
-		copied[name] = v
+// nil for no counts.
+func (c counts) json() json.RawMessage {
+	if len(c) == 0 {
+		return nil
 	}
-	return copied
+	// A map of counts and maps of them always marshals.
+	data, _ := json.Marshal(c)
+	return data
 }
 
 func (c counts) within(name string) counts {

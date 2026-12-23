@@ -151,19 +151,19 @@ func TestASummaryHoldsEachAccountsRequestsByModel(t *testing.T) {
 	got := string(summaryJSON(t, noReadings, lines...))
 	// Only requests that went upstream have hours.
 	none, noHours := windowsRead{}.json(), hoursJSON()
-	want := `{"version":7,"day":"2026-10-05","lines":8,"accounts":[` +
+	want := `{"version":8,"day":"2026-10-05","lines":8,"accounts":[` +
 		`{"models":[{"upstream":0,"no_usage":0,"unsent":1,"checks":0,"counts":0,` + noHours + `,"sessions":1,"session_ids":["four"]},` +
 		`{"model":"claude-opus-5-5","upstream":0,"no_usage":0,"unsent":1,"checks":0,"counts":0,` + noHours + `,"sessions":1,"session_ids":["three"]}],` +
 		`"sessions":2,"session_ids":["four","three"],"moved_on":0,"moved_off":0` + none + `},` +
 		`{"account":"side","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(on(0, 10, 0)) +
 		`,"sessions":1,"session_ids":["two"],` +
-		`"usage":{"input_tokens":5,"output_tokens":50}}],"sessions":1,"session_ids":["two"],"moved_on":0,"moved_off":0` + none + `},` +
+		usedByUnknown(1, 0, `{"input_tokens":5,"output_tokens":50}`) + `}],"sessions":1,"session_ids":["two"],"moved_on":0,"moved_off":0` + none + `},` +
 		`{"account":"work","models":[{"model":"claude-haiku-4-5","upstream":0,"no_usage":0,"unsent":0,"checks":1,"counts":0,` + noHours +
 		`,"sessions":0,"session_ids":[]},` +
 		`{"model":"claude-opus-5-5","upstream":3,"no_usage":1,"unsent":0,"checks":0,"counts":1,` +
 		hoursJSON(on(0, 9, 0), on(0, 9, 5), on(0, 9, 8)) + `,"sessions":1,"session_ids":["one"],` +
-		`"usage":{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,` +
-		`"cache_read_input_tokens":367800,"input_tokens":15,"output_tokens":965,"server_tool_use":{"web_search_requests":2}}}],` +
+		usedByUnknown(3, 1, `{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,`+
+			`"cache_read_input_tokens":367800,"input_tokens":15,"output_tokens":965,"server_tool_use":{"web_search_requests":2}}`) + `}],` +
 		`"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0` + none + `}]}`
 	if got != want {
 		t.Errorf("the summary is\n%s\nwant\n%s", got, want)
@@ -179,17 +179,17 @@ func TestASummaryKeepsApartAModelsRequestsThatAskedForAnotherInferenceGeo(t *tes
 		{At: on(0, 9, 1), Request: "5", Kind: ledger.KindMessage, Session: "one", Model: haiku, Account: "work", Reason: "sticky", Status: 200, Attempts: 1}}
 
 	got := string(summaryJSON(t, noReadings, lines...))
-	want := `{"version":7,"day":"2026-10-05","lines":5,"accounts":[{"account":"work","models":[` +
+	one := usedByUnknown(1, 0, `{"input_tokens":10,"output_tokens":20}`)
+	want := `{"version":8,"day":"2026-10-05","lines":5,"accounts":[{"account":"work","models":[` +
 		`{"model":"claude-haiku-4-5","upstream":1,"no_usage":1,"unsent":0,"checks":0,"counts":0,` + hoursJSON(on(0, 9, 1)) +
-		`,"sessions":1,"session_ids":["one"]},` +
+		`,"sessions":1,"session_ids":["one"],` + usedByUnknown(1, 1, "") + `},` +
 		`{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(on(0, 9, 0)) +
-		`,"sessions":1,"session_ids":["one"],"usage":{"input_tokens":10,"output_tokens":20}},` +
+		`,"sessions":1,"session_ids":["one"],` + one + `},` +
 		`{"model":"claude-opus-5-5","inference_geo":"global","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` +
-		hoursJSON(on(0, 9, 0)) + `,"sessions":1,"session_ids":["two"],` +
-		`"usage":{"input_tokens":10,"output_tokens":20}},` +
+		hoursJSON(on(0, 9, 0)) + `,"sessions":1,"session_ids":["two"],` + one + `},` +
 		`{"model":"claude-opus-5-5","inference_geo":"us","upstream":2,"no_usage":0,"unsent":0,"checks":0,"counts":0,` +
 		hoursJSON(on(0, 9, 0), on(0, 9, 0)) + `,"sessions":2,"session_ids":["one","two"],` +
-		`"usage":{"input_tokens":20,"output_tokens":40}}],` +
+		usedByUnknown(2, 0, `{"input_tokens":20,"output_tokens":40}`) + `}],` +
 		`"sessions":2,"session_ids":["one","two"],"moved_on":0,"moved_off":0` + windowsRead{}.json() + `}]}`
 	if got != want {
 		t.Errorf("the summary is\n%s\nwant\n%s: a model's requests kept apart by the inference geo they asked for, none first", got, want)
@@ -208,10 +208,10 @@ func TestASummarySumsAnAnswersIterationsByType(t *testing.T) {
 	}
 
 	got := string(summaryJSON(t, noReadings, lines...))
-	want := `{"version":7,"day":"2026-10-05","lines":2,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":2,"no_usage":0,"unsent":0,"checks":0,` +
+	want := `{"version":8,"day":"2026-10-05","lines":2,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":2,"no_usage":0,"unsent":0,"checks":0,` +
 		`"counts":0,` + hoursJSON(on(0, 9, 0), on(0, 9, 0)) + `,"sessions":1,"session_ids":["one"],` +
-		`"usage":{"input_tokens":40,"iterations":{"advisor_message":{"input_tokens":823,"output_tokens":1612},` +
-		`"message":{"input_tokens":40,"output_tokens":14}},"output_tokens":14}}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0` +
+		usedByUnknown(2, 0, `{"input_tokens":40,"iterations":{"advisor_message":{"input_tokens":823,"output_tokens":1612},`+
+			`"message":{"input_tokens":40,"output_tokens":14}},"output_tokens":14}`) + `}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0` +
 		windowsRead{}.json() + `}]}`
 	if got != want {
 		t.Errorf("the summary is\n%s\nwant\n%s: the iterations' counts summed by their types, what gives none passed over", got, want)
@@ -235,12 +235,13 @@ func TestASummaryHoldsTheSessionsMovedOntoAndOffEachAccount(t *testing.T) {
 	}
 	onOpus := func(upstream int, session string) []ledger.ModelDay {
 		atNoon := [24]int{12: upstream}
-		return []ledger.ModelDay{{Model: opus, Upstream: upstream, Hours: &atNoon, Sessions: 1, SessionIDs: []string{session},
-			Usage: usage(fmt.Sprintf(`{"input_tokens":%d,"output_tokens":%d}`, 10*upstream, 20*upstream))}}
+		used := usage(fmt.Sprintf(`{"input_tokens":%d,"output_tokens":%d}`, 10*upstream, 20*upstream))
+		return []ledger.ModelDay{{Model: opus, Upstream: upstream, Hours: &atNoon, Sessions: 1, SessionIDs: []string{session}, Usage: used,
+			Askers: []ledger.AskerDay{{Asker: ledger.AskerUnknown, Upstream: upstream, Usage: used}}}}
 	}
 
 	got := summarised(t, noReadings, lines...)
-	want := ledger.Summary{Version: 7, Day: date, Lines: 5, Accounts: []ledger.AccountDay{
+	want := ledger.Summary{Version: 8, Day: date, Lines: 5, Accounts: []ledger.AccountDay{
 		unread(ledger.AccountDay{Account: "gone", MovedOff: 1}),
 		unread(ledger.AccountDay{Account: "personal", Models: onOpus(1, "three"), Sessions: 1, MovedOn: 1}, "three"),
 		unread(ledger.AccountDay{Account: "side", Models: onOpus(3, "one"), Sessions: 1, MovedOn: 1, MovedOff: 1}, "one"),
@@ -477,7 +478,7 @@ func TestASummaryHoldsEveryAccountTheReadingsTellOfRequestsOrNot(t *testing.T) {
 			if len(tt.want) > 0 {
 				accounts = `,"accounts":[` + strings.Join(tt.want, ",") + `]`
 			}
-			if want := fmt.Sprintf(`{"version":7,"day":"%s","lines":%d%s}`, date, len(tt.lines), accounts); got != want {
+			if want := fmt.Sprintf(`{"version":8,"day":"%s","lines":%d%s}`, date, len(tt.lines), accounts); got != want {
 				t.Errorf("the summary is\n%s\nwant\n%s", got, want)
 			}
 		})
@@ -565,7 +566,7 @@ func asked(request string, at time.Time) ledger.Line {
 }
 
 func summaryOf(date string, lines int, read windowsRead, at ...time.Time) string {
-	return fmt.Sprintf(`{"version":7,"day":"%s","lines":%d,"accounts":[%s]}`, date, lines, workDayJSON(read, at...))
+	return fmt.Sprintf(`{"version":8,"day":"%s","lines":%d,"accounts":[%s]}`, date, lines, workDayJSON(read, at...))
 }
 
 func workDayJSON(read windowsRead, at ...time.Time) string {
@@ -574,9 +575,17 @@ func workDayJSON(read windowsRead, at ...time.Time) string {
 
 func workJSON(at ...time.Time) string {
 	requests := len(at)
+	used := fmt.Sprintf(`{"input_tokens":%d,"output_tokens":%d}`, 10*requests, 20*requests)
 	return fmt.Sprintf(`"models":[{"model":"claude-opus-5-5","upstream":%d,"no_usage":0,"unsent":0,"checks":0,"counts":0,%s,"sessions":1,`+
-		`"session_ids":["one"],"usage":{"input_tokens":%d,"output_tokens":%d}}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0`,
-		requests, hoursJSON(at...), 10*requests, 20*requests)
+		`"session_ids":["one"],%s}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0`, requests, hoursJSON(at...), usedByUnknown(requests, 0, used))
+}
+
+// A model's usage and askers where its requests named no class. used is "" for none.
+func usedByUnknown(upstream, noUsage int, used string) string {
+	if used == "" {
+		return fmt.Sprintf(`"askers":[{"asker":"unknown","upstream":%d,"no_usage":%d}]`, upstream, noUsage)
+	}
+	return fmt.Sprintf(`"usage":%s,"askers":[{"asker":"unknown","upstream":%d,"no_usage":%d,"usage":%[1]s}]`, used, upstream, noUsage)
 }
 
 func hoursAt(at ...time.Time) *[24]int {
@@ -896,8 +905,8 @@ func TestASummaryMarkedAfreshAsItStandsKeepsEveryFieldItHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	sizes := dayBytes(t, dir, date)
-	marked := fmt.Sprintf(`{"version":7,"day":"%s","lines":2,"bytes":{"plain":%d,"compressed":%d},`, date, sizes.Plain, sizes.Compressed) +
-		strings.TrimPrefix(held, fmt.Sprintf(`{"version":7,"day":"%s","lines":2,`, date)) + "\n"
+	marked := fmt.Sprintf(`{"version":8,"day":"%s","lines":2,"bytes":{"plain":%d,"compressed":%d},`, date, sizes.Plain, sizes.Compressed) +
+		strings.TrimPrefix(held, fmt.Sprintf(`{"version":8,"day":"%s","lines":2,`, date)) + "\n"
 	if string(data) != marked {
 		t.Errorf("the day's summary is\n%s\nwant it as it was, marked with its day's files' sizes alone, every field it held kept\n%s", data, marked)
 	}
@@ -1078,10 +1087,10 @@ func TestADaySummarisedAgainCountsNoLessThanTheSummaryItReplacesWhereLinesWereLo
 			got := summaryAgain(t, by, state, dir, on(3, 11, 0), nil)
 			model := func(name, session string, at ...time.Time) string {
 				return `{"model":"` + name + `","upstream":3,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(at...) + `,"sessions":1,` +
-					`"session_ids":["` + session + `"],"usage":{"input_tokens":30,"output_tokens":60}}`
+					`"session_ids":["` + session + `"],` + usedByUnknown(3, 0, `{"input_tokens":30,"output_tokens":60}`) + `}`
 			}
 			// Opus counts the three it held, in the hours it held them.
-			want := `{"version":7,"day":"2026-10-05","lines":6,"accounts":[{"account":"work","models":[` +
+			want := `{"version":8,"day":"2026-10-05","lines":6,"accounts":[{"account":"work","models":[` +
 				model(haiku, "two", on(0, 12, 0), on(0, 12, 1), on(0, 12, 2)) + `,` + model(opus, "one", on(0, 9, 0), on(0, 10, 0), on(0, 11, 0)) + `],` +
 				`"sessions":2,"session_ids":["one","two"],"moved_on":0,"moved_off":0` + windowsRead{}.json() + `}]}`
 			if got != want {
@@ -1188,7 +1197,7 @@ func TestADayOfNoLineThatReadsIsSummarisedOnceUntilALineComesThatDoes(t *testing
 		defer stop()
 
 		synctest.Wait()
-		if got, want := heldSummary(t, dir, torn), `{"version":7,"day":"2026-10-04","lines":1}`+"\n"; got != want {
+		if got, want := heldSummary(t, dir, torn), `{"version":8,"day":"2026-10-04","lines":1}`+"\n"; got != want {
 			t.Errorf("the day's summary is\n%s\nwant one of no requests, made from its one line\n%s", got, want)
 		}
 		time.Sleep(3 * time.Hour)
@@ -1407,7 +1416,7 @@ func TestADayOfNoRequestsIsWrittenFromWhatItsReadingsHoldWhereSomeNeverRead(t *t
 			tt.lay(t, history)
 
 			summariseAt(dir, history, on(1, 10, 0))
-			if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), `{"version":7,"day":"2026-10-05","lines":0,"accounts":[`+
+			if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), `{"version":8,"day":"2026-10-05","lines":0,"accounts":[`+
 				quietDayJSON("work", quietDayRead)+`]}`; got != want {
 				t.Errorf("the day's summary is\n%s\nwant\n%s, from what its readings hold: they'll read no better later", got, want)
 			}
@@ -1465,7 +1474,7 @@ func TestADayOfNoRequestsIsLeftForALaterRoundWhereItsReadingsCantBeReadForNow(t 
 			if tt.gone {
 				read.before = ""
 			}
-			if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), `{"version":7,"day":"2026-10-05","lines":0,"accounts":[`+quietDayJSON("work", read)+`]}`; got != want {
+			if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), `{"version":8,"day":"2026-10-05","lines":0,"accounts":[`+quietDayJSON("work", read)+`]}`; got != want {
 				t.Errorf("at the round after, the day's summary is\n%s\nwant\n%s", got, want)
 			}
 		})
@@ -1639,7 +1648,7 @@ func TestADayOfNoRequestsLeftForALaterRoundIsWrittenFromWhatCanBeReadADayOn(t *t
 	}
 	l.SummariseEnded(on(2, 10, 0))
 	// The week before's reading had reset by the day, so it tells of no account.
-	if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), `{"version":7,"day":"2026-10-05","lines":0}`; got != want {
+	if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), `{"version":8,"day":"2026-10-05","lines":0}`; got != want {
 		t.Errorf("a day on, the day's summary is\n%s\nwant it written from what could be read, none of the day's own readings\n%s", got, want)
 	}
 	if !log.Has("level=WARN", `msg="summarised a day of the request ledger from what of its readings could be read; the rest couldn't be for a day"`,
@@ -1705,13 +1714,13 @@ func TestARoundSummarisesADayOfNoRequestsTheReadingsHistoryTellsOf(t *testing.T)
 		{
 			name: "an account read in it", first: "2026-10-04", at: on(1, 10, 0),
 			read: []readings.Reading{historyBegan, workRead(on(0, 10, 0), "5h", 0.3, on(0, 13, 0), quota.StatusAllowed)},
-			want: `{"version":7,"day":"2026-10-05","lines":0,"accounts":[` + quietDayJSON("work", read) + `]}`,
+			want: `{"version":8,"day":"2026-10-05","lines":0,"accounts":[` + quietDayJSON("work", read) + `]}`,
 		},
 		{
 			name:  "an account's week reset in it by its last reading's reset, nothing read in it, as when the router was stopped",
 			first: "2026-10-04", at: on(2, 10, 0),
 			read: []readings.Reading{historyBegan, workRead(on(-1, 12, 0), "7d", 0.64, on(0, 10, 0), quota.StatusAllowed)},
-			want: `{"version":7,"day":"2026-10-05","lines":0,"accounts":[` + quietDayJSON("work", reset) + `]}`,
+			want: `{"version":8,"day":"2026-10-05","lines":0,"accounts":[` + quietDayJSON("work", reset) + `]}`,
 		},
 		{
 			name: "none before the first day the ledger holds, as nothing before it is in it", first: "2026-10-06", at: on(2, 10, 0),
@@ -1777,7 +1786,7 @@ func TestTheFirstDaysOfNoRequestsAfterTheHistoryBeganAreSummarisedOfNoReadings(t
 		if by == "a follower" {
 			days = followerOf(state, &testClock{at: on(5, 12, 0)}, caps).Days
 		}
-		if got := summariesJSON(t, days(on(-4, 0, 0))[:1])[0]; got != `{"version":7,"day":"2026-10-01","lines":0}` {
+		if got := summariesJSON(t, days(on(-4, 0, 0))[:1])[0]; got != `{"version":8,"day":"2026-10-01","lines":0}` {
 			t.Errorf("by %s, the history's first day is\n%s\nwant one of no accounts, its limit, reached before the history began, never read as reached that day", by, got)
 		}
 	}

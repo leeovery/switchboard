@@ -75,9 +75,6 @@ type Line struct {
 	Reply
 }
 
-// A turn of a session's own conversation, not a subagent's or a side request such as a title.
-const ClassMain = "main"
-
 // Why reads as "hit its limit".
 type Tried struct {
 	Account string `json:"account"`

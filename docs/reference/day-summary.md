@@ -11,7 +11,7 @@ jq '{version, day, lines}' day-2026-11-12.json
 
 ```json
 {
-  "version": 7,
+  "version": 8,
   "day": "2026-11-12",
   "lines": 1840
 }
@@ -21,14 +21,14 @@ jq '{version, day, lines}' day-2026-11-12.json
 
 | Field | Type | Meaning |
 |---|---|---|
-| `version` | number | The version the summary was written in. `7` since pools. |
+| `version` | number | The version the summary was written in. `7` since pools, `8` since [askers](../glossary.md). |
 | `day` | string | The local date of the day, such as `2026-11-12`. |
 | `lines` | number | How many lines the summary was made from. |
 | `bytes` | object | How large the files of the day were then, as `{plain, compressed}`. |
 | `accounts` | list of objects | The day of each account. See below. |
 
-A summary of version 6 or older holds all its work in no pool. A day with no requests, and no
-account read, has no `accounts`.
+A summary of version 6 or older holds all its work in no pool. One of version 7 or older doesn't say
+who asked. A day with no requests, and no account read, has no `accounts`.
 
 ## An account's day
 
@@ -93,12 +93,50 @@ Each entry in `models` counts requests of one model by how they went.
 | `sessions` | number | How many sessions the requests were of. |
 | `session_ids` | list of strings | The ids of those sessions. |
 | `usage` | object | The usage of the requests, summed field for field. |
+| `askers` | list of objects | The use split by who asked. See below. |
 
 - **`hours`** holds 24 counts, from the midnight hour on, by the local hour of `at` on each line.
   They add up to `upstream`. An hour the clocks skip has none, and an hour they repeat counts both.
 - **The `usage` of quota checks** is left out, because checks aren't work done for you, so nothing
   prices them.
 - **A model asked for in another region** gets an entry of its own, because it can cost more.
+
+## Who asked
+
+Each entry in `askers` counts the requests of one asker, among those of the model entry:
+
+```bash
+jq '.accounts[0].models[0].askers[0]' \
+  day-2026-11-12.json
+```
+
+```json
+{
+  "asker": "subagents",
+  "upstream": 412,
+  "no_usage": 0,
+  "usage": {
+    "input_tokens": 5210,
+    "output_tokens": 188400
+  }
+}
+```
+
+`upstream`, `no_usage` and `usage` mean what they do in the model entry. The `class` on
+[each line](ledger.md) decides the `asker`:
+
+| `asker` | Whose requests | `class` |
+|---|---|---|
+| `subagents` | Subagents, including the ones a workflow runs. | `subagent` or `workflow` |
+| `conversations` | The turns of your sessions. | `main` |
+| `side_requests` | What Claude Code asks for itself, such as a title. | `auxiliary` |
+| `compactions` | Compactions. | `compaction` |
+| `unknown` | Requests that don't say. | None, or one this release doesn't know |
+
+- **The askers add up** to the `upstream`, `no_usage` and `usage` of the model entry.
+- **An asker that used nothing** has no entry. Quota checks and counts of tokens have no asker.
+- **A summary of version 7 or older** has no `askers`. `history` and the dashboard count all its use
+  as `unknown`.
 
 ## Pools in a day
 
@@ -148,7 +186,7 @@ spent capped there after the account moves on.
 - **Older days name none.** A day first summarised by v1.0.1 or earlier has no `pool` for such an
   account. It shows in the pool the account is in now.
 - **Older releases** pass over this `pool`, and drop it if they summarise the day again. The
-  `version` stays `7`.
+  `version` doesn't tell whether a summary has one.
 - **Imports** rename this `pool` the same way as the pool of a worked day. The summary that the day
   keeps gets the `pool` that either Mac recorded for each account without requests. If both Macs
   recorded one for an account, the summary that the day keeps decides. If only one Mac recorded a
@@ -184,6 +222,10 @@ flight past that hour. The router then summarises the day again.
   lines can't be told from lost ones, so the counts are then the least there were.
 - The `hours` of a model come whole from whichever summary counted more of its requests upstream.
   So they still add up to `upstream`.
+- Each asker keeps the higher of its two counts. If the askers of a model then add up to more than
+  either summary counted, the counts of the model rise to that sum. Its `hours` are then left out,
+  because no summary knows the hours of them all.
+- If the older summary has no `askers`, any use the lines no longer show is `unknown`.
 
 A release that summarises days in a new way summarises every kept day again, once.
 

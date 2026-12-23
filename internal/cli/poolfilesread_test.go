@@ -349,7 +349,8 @@ func pastTokens(p views.Past) any {
 	periods := p.TokensOver(views.LengthTwelveWeeks.Now()).Periods
 	weeks := make([]views.TokenWeek, 0, len(periods))
 	for _, t := range slices.Backward(periods) {
-		weeks = append(weeks, views.TokenWeek{Week: t.First, Tokens: t.Tokens, Worth: t.Worth, Against: t.Against, ByAccount: t.ByAccount, ByModel: t.ByModel})
+		weeks = append(weeks, views.TokenWeek{Week: t.First, Tokens: t.Tokens, Worth: t.Worth, Against: t.Against, ByAccount: t.ByAccount, ByModel: t.ByModel,
+			ByAsker: t.ByAsker, ByKind: t.ByKind})
 	}
 	return weeks
 }

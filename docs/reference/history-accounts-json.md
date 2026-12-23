@@ -59,12 +59,22 @@ Each entry is a calendar week:
 | `cost`, `against`, `plans` | number, number, object | What the plans cost that week, the worth against it, and how many plans are known. |
 | `by_account` | list of objects | The same counts for each account with tokens that week: the config's accounts in its order, then any removed or moved. |
 | `by_model` | list of objects | The same counts for each model version. |
+| `by_asker` | list of objects | The same counts for each [asker](../glossary.md): `subagents`, `conversations`, `side_requests`, `compactions`, then `unknown`. |
+| `by_kind` | list of objects | What the worth of the week went on, as `{kind, worth, share}`. |
 
 - **Each entry in `by_account`** has `account` and `label`, and its own `by_model`.
 - **Each entry in `by_model`** names the version by its id as `model`. At the week level, it adds
   `on`, the accounts it ran on, the one it was worth most on first, and `on_labels`.
-- **A model with only quota checks or counts of tokens** wasn't used. It's in neither list, nor is
-  an account that sent only those.
+- **Each entry in `by_asker`** adds `versions`, how many model versions the asker used, and
+  `share`, its part of the worth of the week. An asker with no use that week has no entry.
+- **`unknown`** covers requests that don't say who asked. It also covers every request of a
+  [day summary](day-summary.md) older than version 8.
+- **Each `kind`** is `cache_read`, `cache_write`, `output`, `input` or `web_search`, in that order.
+  A kind that cost nothing has no entry.
+- **Each `share`** is of the worth that was priced. It's left out if nothing of the entry was
+  priced, or if the week was worth nothing.
+- **A model with only quota checks or counts of tokens** wasn't used. It's in none of these lists,
+  nor is an account that sent only those.
 
 ## `totals`
 

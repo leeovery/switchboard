@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -154,28 +153,30 @@ func more(n, held *int) *int {
 }
 
 func (m ModelDay) knowing(held ModelDay) ModelDay {
-	m.Hours = hoursKnowing(m, held)
-	m.Upstream, m.NoUsage, m.Unsent = max(m.Upstream, held.Upstream), max(m.NoUsage, held.NoUsage), max(m.Unsent, held.Unsent)
-	m.Checks, m.Counts = max(m.Checks, held.Checks), max(m.Counts, held.Counts)
+	m.Unsent, m.Checks, m.Counts = max(m.Unsent, held.Unsent), max(m.Checks, held.Checks), max(m.Counts, held.Counts)
 	m.SessionIDs = named(m.SessionIDs, held.SessionIDs, held.Sessions)
 	m.Sessions = max(m.Sessions, held.Sessions, len(m.SessionIDs))
-	usage, heldUsage := make(counts), make(counts)
-	usage.add(m.Usage)
-	heldUsage.add(held.Usage)
-	if usage.atLeast(heldUsage); len(usage) > 0 {
-		// A map of counts and maps of them always marshals.
-		m.Usage, _ = json.Marshal(usage)
+	whole, askers := m.use(), usesOf(m.Askers)
+	whole.atLeast(held.use())
+	if askers.atLeast(usesOf(held.Askers)); len(askers) > 0 {
+		askers.fit(whole)
+		m.Askers = askers.days()
 	}
+	m.Hours = hoursKnowing(m, held, whole.upstream)
+	m.Upstream, m.NoUsage, m.Usage = whole.upstream, whole.noUsage, whole.usage.json()
 	return m
 }
 
 // Hours are taken whole from the day with more upstream, never the higher of each hour: they must
-// sum to Upstream.
-func hoursKnowing(m, held ModelDay) *[24]int {
-	if held.Upstream > m.Upstream {
+// sum to Upstream. If its askers came to more than either day had, whose hours those are is unknown.
+func hoursKnowing(m, held ModelDay, upstream int) *[24]int {
+	switch upstream {
+	case m.Upstream:
+		return m.Hours
+	case held.Upstream:
 		return held.Hours
 	}
-	return m.Hours
+	return nil
 }
 
 func (m ModelDay) key() modelKey {
@@ -207,6 +208,25 @@ func knowingAll[D any, K comparable](days, held []D, key func(D) K, knowing func
 		all = append(all, byKey[k])
 	}
 	return all
+}
+
+// other must hold no more of any count. What comes to nothing is left out.
+func (c counts) less(other counts) counts {
+	rest := make(counts)
+	for name, v := range c {
+		switch v := v.(type) {
+		case int64:
+			if n, _ := other[name].(int64); v != n {
+				rest[name] = v - n
+			}
+		case counts:
+			within, _ := other[name].(counts)
+			if v = v.less(within); len(v) > 0 {
+				rest[name] = v
+			}
+		}
+	}
+	return rest
 }
 
 func (c counts) atLeast(other counts) {
