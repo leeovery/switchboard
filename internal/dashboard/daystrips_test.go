@@ -14,8 +14,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// stripOf is a strip's eight weeks' days at the levels the digits give, a
-// digit a day from the first, those past them at level 0.
+// A digit a day from the first, the days past them at level 0.
 func stripOf(levels string) []views.StripDay {
 	days := make([]views.StripDay, 56)
 	for i, level := range levels {
@@ -24,17 +23,12 @@ func stripOf(levels string) []views.StripDay {
 	return days
 }
 
-// busy are a strip's days but the three to come, each active.
 var busy = strings.Repeat("1234", 13) + "1"
 
-// daysWorld is MODELS BY DAY as trends-models draws it: the eight weeks
-// from 10 August, Friday to Sunday to come, and the four families' shares.
 func daysWorld() views.DaysPage {
 	return daysShared([4]float64{0.59, 0.37, 0.02, 0.02})
 }
 
-// daysShared is daysWorld with the four families' shares given, Opus's to
-// Haiku's.
 func daysShared(shares [4]float64) views.DaysPage {
 	families := make([]views.DaysStrip, len(shares))
 	for i, family := range []string{"opus", "sonnet", "fable", "haiku"} {
@@ -44,8 +38,6 @@ func daysShared(shares [4]float64) views.DaysPage {
 	return views.DaysPage{Weeks: weeks, ToCome: 3, ByModel: families}
 }
 
-// modelsFrame is a frame of Trends, MODELS BY DAY shown, of the page
-// given, in a terminal of the size given, in nord.
 func modelsFrame(t *testing.T, page views.DaysPage, width, height int) Frame {
 	t.Helper()
 	f := graphsFrame(width, height, GraphsSectionsNamed([]string{"models"}))
@@ -54,9 +46,6 @@ func modelsFrame(t *testing.T, page views.DaysPage, width, height int) Frame {
 	return f
 }
 
-// modelsShown is MODELS BY DAY as the frame lays it out from row 0, and
-// drawn there on a canvas of its own, failing the test where it lays out
-// nothing.
 func modelsShown(t *testing.T, f Frame) (daysLayout, *canvas) {
 	t.Helper()
 	l, ok := f.modelsLaid(0)
@@ -68,8 +57,6 @@ func modelsShown(t *testing.T, f Frame) (daysLayout, *canvas) {
 	return l, c
 }
 
-// A family's days take its own colour in four steps, as the frames draw
-// them in nord.
 func TestDaysShadesEachFamilysDaysInItsSteps(t *testing.T) {
 	f := modelsFrame(t, daysWorld(), 160, 37)
 	l, c := modelsShown(t, f)
@@ -82,7 +69,6 @@ func TestDaysShadesEachFamilysDaysInItsSteps(t *testing.T) {
 	}
 }
 
-// Each part of MODELS BY DAY is in the ink the design gives it.
 func TestDaysDrawsEachPartInItsInk(t *testing.T) {
 	f := modelsFrame(t, daysWorld(), 160, 37)
 	l, c := modelsShown(t, f)
@@ -125,8 +111,6 @@ func TestDaysDrawsEachPartInItsInk(t *testing.T) {
 	}
 }
 
-// Where the look blends nothing, as the terminal theme and NO_COLOR, a day's
-// level is told by its glyph's density, ·░▒▓█, in its family's colour.
 func TestDaysToldByGlyphsWhereTheLookBlendsNothing(t *testing.T) {
 	page := daysWorld()
 	page.ByModel[0].Days = stripOf("01234")
@@ -145,11 +129,6 @@ func TestDaysToldByGlyphsWhereTheLookBlendsNothing(t *testing.T) {
 	}
 }
 
-// In its narrow form, MODELS BY DAY is the last of its weeks that fit the
-// width, three at 52 columns, each strip under its name and its count, the
-// count ending where the last week's days end, so it reads with its strip,
-// the first a blank row under the weeks; and the key on a row under the
-// last strip.
 func TestDaysInItsNarrowForm(t *testing.T) {
 	page := daysWorld()
 	page.ByModel = []views.DaysStrip{{Of: "opus", Days: stripOf(strings.Repeat("3", 53)), Share: new(0.8)}, {Of: "sonnet", Days: stripOf(strings.Repeat("01", 26)), Share: new(0.2)}}
@@ -173,8 +152,6 @@ func TestDaysInItsNarrowForm(t *testing.T) {
 	}
 }
 
-// Till anything is recorded in its eight weeks, MODELS BY DAY says so, in
-// text.subtle, where it starts.
 func TestDaysSaysNothingIsRecordedYet(t *testing.T) {
 	f := modelsFrame(t, views.DaysPage{Weeks: daysWorld().Weeks}, 160, 37)
 	if _, ok := f.modelsLaid(0); ok {
@@ -191,8 +168,6 @@ func TestDaysSaysNothingIsRecordedYet(t *testing.T) {
 	}
 }
 
-// The families' shares change as today's use comes in, so a look brightens
-// each as it changes.
 func TestDaysSharesBrighten(t *testing.T) {
 	f := modelsFrame(t, daysWorld(), 160, 37)
 	_, c := modelsShown(t, f)
@@ -205,7 +180,6 @@ func TestDaysSharesBrighten(t *testing.T) {
 	}
 }
 
-// A family's share not priced is a faint dash, still numbered as its share.
 func TestDaysSaysAShareNotPricedAsADash(t *testing.T) {
 	unpriced := fitParts(80, shareOfUse(views.DaysStrip{Of: "fable"})...)
 	if want := (line{{"—", faintInk.numbered(Number{Kind: NumberShareOfUse, Of: "fable"})}, {" of use", dimInk}}); !slices.Equal(unpriced, want) {
@@ -213,10 +187,6 @@ func TestDaysSaysAShareNotPricedAsADash(t *testing.T) {
 	}
 }
 
-// Narrower than a phone, MODELS BY DAY shows the latest of its weeks that
-// fit, each headed by its first day, and none where even the last's days
-// don't end short of the edge; and a strip's share, after its name's two
-// cells, is cut at the edge, a figure, numbered only where it's drawn whole.
 func TestDaysNarrowerStillFitsItsWeeksAndShares(t *testing.T) {
 	for width, want := range map[int]string{40: "21 Sep         28 Sep", 15: "28 Sep", 14: ""} {
 		_, c := modelsShown(t, modelsFrame(t, daysWorld(), width, 40))
@@ -232,12 +202,6 @@ func TestDaysNarrowerStillFitsItsWeeksAndShares(t *testing.T) {
 	}
 }
 
-// MODELS BY DAY shows as many of its weeks as fit, up to eight, the latest,
-// in either form, and each strip's share with them, never at the edge: wide,
-// after the families' names, where its key fits on a row, the share four
-// cells after the last week's last day; else each strip under its name, the
-// weeks the whole width's, and the share beside the name, ending where the
-// last week's days end.
 func TestDaysShowsTheWeeksThatFitWithEachShareAfterThem(t *testing.T) {
 	tests := []struct {
 		width, weeks int

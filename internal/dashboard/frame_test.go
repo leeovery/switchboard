@@ -16,12 +16,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// claudeLike judges windows as Claude's are judged: the session and the week
-// every model shares, the session a request starts and pressure is judged
-// by, and the week perishing.
 var claudeLike = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
 
-// windowOf is a window used so far, resetting a while after now.
 func windowOf(key, label string, used float64, resetsIn time.Duration) quota.Window {
 	return quota.Window{Key: key, Label: label, Utilization: used, ResetsAt: now.Add(resetsIn).UTC()}
 }
@@ -34,14 +30,10 @@ func weekOf(used float64, resetsIn time.Duration) quota.Window {
 	return windowOf("7d", "Week", used, resetsIn)
 }
 
-// readAccount is an account with a usable token, labelled as its id, its
-// windows read a minute ago.
 func readAccount(id string, windows ...quota.Window) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true, FetchedAt: now.Add(-time.Minute).UTC(), Windows: windows}
 }
 
-// limitedAccount is an account whose session reached its limit, which holds
-// until it resets in an hour.
 func limitedAccount(id string) status.Account {
 	session := sessionOf(1, time.Hour)
 	session.Status = quota.StatusRejected
@@ -50,8 +42,6 @@ func limitedAccount(id string) status.Account {
 	return a
 }
 
-// pressedAccount is an account whose session runs out at its last half
-// hour's rate before it resets: under pressure.
 func pressedAccount(id string) status.Account {
 	a := readAccount(id, sessionOf(0.58, 3*time.Hour), weekOf(0.34, 4*quota.Day))
 	rate := 0.42 / 1.5
@@ -60,16 +50,10 @@ func pressedAccount(id string) status.Account {
 	return a
 }
 
-// threeRouted is the healthy router's document of three accounts, as the
-// frames have them: work under pressure, personal at its limit, and side,
-// where new sessions go.
 func threeRouted() status.Document {
 	return routerDoc("side", 5, pressedAccount("work"), limitedAccount("personal"), readAccount("side", sessionOf(0.12, 4*time.Hour), weekOf(0.33, 5*quota.Day)))
 }
 
-// routerDoc is the healthy router's document of the accounts, with as many
-// sessions, new ones going to best, with what's worked out of it, as the
-// dashboard is given it.
 func routerDoc(best string, sessions int, accounts ...status.Account) status.Document {
 	return status.Document{
 		GeneratedAt: now.UTC(), Source: status.SourceRouter, Best: best, Router: status.Health{Healthy: true},
@@ -77,8 +61,6 @@ func routerDoc(best string, sessions int, accounts ...status.Account) status.Doc
 	}.WorkedOut(claudeLike)
 }
 
-// probed is a document of the accounts built by probing, the router not
-// running, with what's worked out of it, as the dashboard is given it.
 func probed(accounts ...status.Account) status.Document {
 	return status.Document{
 		GeneratedAt: now.UTC(), Source: status.SourceProbe, Fallback: status.Fallback{Router: status.RouterNotRunning},
@@ -86,9 +68,6 @@ func probed(accounts ...status.Account) status.Document {
 	}.WorkedOut(claudeLike)
 }
 
-// frameOf is a frame of a terminal the size given, as text alone, showing
-// the Overview, each model's own window shown where used, its key
-// line listing tab, ? and q, its dial this week.
 func frameOf(width, height int) Frame {
 	return Frame{
 		Width: width, Height: height, View: Overview, Policy: claudeLike, Dial: dialOf(views.LengthThisWeek.Now()),
@@ -96,13 +75,10 @@ func frameOf(width, height int) Frame {
 	}
 }
 
-// dialOf is the dial of the period given as the watch builds it at now,
-// weeks starting on Monday, where the ledger began not known.
 func dialOf(period views.Period) views.Dial {
 	return views.DialOf(period, now, time.Monday, time.Time{})
 }
 
-// over is f counting over the period given, its dial as dialOf has it.
 func (f Frame) over(period views.Period) Frame {
 	f.Period, f.Dial = period, dialOf(period)
 	return f
@@ -161,9 +137,7 @@ func TestThePageDrawsEachPartOnItsRow(t *testing.T) {
 		name  string
 		width int
 		view  View
-		// tabs, status and heading are the rows the tabs, the status line
-		// and the heading row are on, heading -1 where there's none; top is
-		// the row the view starts at, and first what it draws there.
+		// heading is -1 where there's none.
 		tabs, status, heading, top int
 		first                      string
 	}{
@@ -206,10 +180,6 @@ func TestThePageDrawsEachPartOnItsRow(t *testing.T) {
 	}
 }
 
-// On a phone, the tabs follow a blank row under the badge's, and every row
-// under the tabs follows the last of them, however many they take: the
-// status line after a blank row, and the heading row after another, the
-// Overview's first section heading itself there.
 func TestThePagesRowsFollowAPhonesTabRows(t *testing.T) {
 	for width := 30; width < 100; width++ {
 		f := frameOf(width, 40)
@@ -238,8 +208,6 @@ func TestATerminalTooShortForTheViewDrawsTheTitleRowTheStatusLineAndTheKeyLineAl
 		name  string
 		width int
 		view  View
-		// least is the fewest rows the view is drawn in: the page's fixed
-		// rows and three of the view's.
 		least int
 	}{
 		{name: "the Overview", width: 160, view: Overview, least: 9},
@@ -343,9 +311,6 @@ func TestATabNotBuiltDrawsItsHeadingRowAloneAndHelpExplainsNothing(t *testing.T)
 	}
 }
 
-// twoWithRoom is the healthy router's document of work and side, both with
-// room, read a minute before threeRouted: another document, whose pool isn't
-// threeRouted's.
 func twoWithRoom() status.Document {
 	doc := routerDoc("work", 2, readAccount("work", sessionOf(0.5, 2*time.Hour), weekOf(0.2, 3*quota.Day)), readAccount("side", sessionOf(0.1, 4*time.Hour), weekOf(0.4, 5*quota.Day)))
 	doc.GeneratedAt = now.Add(-time.Minute).UTC()
@@ -363,11 +328,6 @@ func TestAFrameAtOneDocumentReadsAnothersMomentAfresh(t *testing.T) {
 	}
 }
 
-// A frame holding a document's moment, and the Overview's sections built of
-// it, draws every row just as one that works the moment out afresh for every
-// look draws it, at each hard moment, on every tab, as wide as the frames
-// and as narrow as a phone: holding it changes how often it's worked out,
-// never what's drawn.
 func TestAHeldFrameDrawsWhatOneWorkingItsMomentOutAfreshDoes(t *testing.T) {
 	t.Parallel()
 	for _, hm := range statustest.HardMoments(claudeLike) {
@@ -385,11 +345,6 @@ func TestAHeldFrameDrawsWhatOneWorkingItsMomentOutAfreshDoes(t *testing.T) {
 	}
 }
 
-// A frame holds the one moment of a document for every look a copy of it
-// takes of that document at that moment, as its Policy judged it: a copy
-// whose Policy has changed since, or a frame given a moment another policy
-// judged, works the moment out afresh, by its own Policy. Here the two
-// policies judge work's cap, and so the pool's 5-hour room, apart.
 func TestAFrameKeepsAMomentItHoldsOnlyWhereItsPolicyJudgedIt(t *testing.T) {
 	capped := readAccount("work", sessionOf(0.2, time.Hour), weekOf(0.95, 3*quota.Day))
 	capped.Reserve = 0.1
@@ -413,8 +368,6 @@ func TestAFrameKeepsAMomentItHoldsOnlyWhereItsPolicyJudgedIt(t *testing.T) {
 	}
 }
 
-// poolRooms are the room the pool has left in each of its windows, by key,
-// as the frame f reads the moment of doc at now.
 func poolRooms(f Frame, doc status.Document) map[string]float64 {
 	rooms := make(map[string]float64)
 	for _, w := range f.Moment(doc, now).Pool().Windows {

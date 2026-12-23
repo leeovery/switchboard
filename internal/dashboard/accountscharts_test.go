@@ -13,10 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// chartedPeaks are each column's peaks in eight weeks, 10 August to 28
-// September, as percentages, this week's so far; and the facts said of the
-// seven whole: limits hit, or all accounts' weeks short, and what they left
-// at a reset, on average.
 var chartedPeaks = []struct {
 	peaks  []float64
 	limits int
@@ -28,16 +24,8 @@ var chartedPeaks = []struct {
 	{[]float64{53, 64, 66, 67, 74, 73, 82, 59}, 3, 0.32},
 }
 
-// chartedWorth is each column's worth this week, Monday to Thursday, in
-// dollars, the days after today to come: work's peak Wednesday's $148,
-// personal's half of work's each day, side's none, and all accounts' every
-// one's together.
 var chartedWorth = [][]float64{{40, 90, 148, 60}, {20, 45, 74, 30}, {0, 0, 0, 0}, {60, 135, 222, 90}}
 
-// chartedPage is Compare's page of the auto world this week, as threeCompared
-// has it, with its charts: its reach the eight weeks to this one, each
-// column's peaks and facts as chartedPeaks has them, and its worth by day,
-// as chartedWorth has it.
 func chartedPage(t *testing.T) views.AccountsPage {
 	page := comparedPage(views.LengthThisWeek.Now(), comparedVersions(t), compareWork, comparePersonal, compareSide, compareAll)
 	first := time.Date(2026, time.August, 10, 0, 0, 0, 0, time.UTC)
@@ -61,9 +49,6 @@ func chartedPage(t *testing.T) views.AccountsPage {
 	return page
 }
 
-// weekByDay is a week's worth by day, Monday 28 September to Sunday, the
-// dollars given of its first days, the rest to come, its peak the first
-// worth most.
 func weekByDay(dollars []float64) views.WorthBy {
 	by := views.WorthBy{Unit: views.ByDay, Peak: -1, ToCome: 7 - len(dollars)}
 	for i := range 7 {
@@ -80,26 +65,16 @@ func weekByDay(dollars []float64) views.WorthBy {
 	return by
 }
 
-// chartedCompare is Compare of chartedPage, as text alone, at the size
-// given, and its rows drawn.
 func chartedCompare(t *testing.T, width, height int, page views.AccountsPage) (Frame, []string) {
 	f, doc := threeCompared(t, width, height)
 	f.Accounts.Page = &page
 	return f, textOf(f.Draw(doc, routedAt))
 }
 
-// cut is the cells of row from column x, as many as text has, so a test
-// reads what's drawn there against it.
 func cut(row string, x int, text string) string {
 	return ansi.Cut(row, x, x+ansi.StringWidth(text))
 }
 
-// WEEKS draws each column's weeks of the reach as columns five rows tall,
-// a week's peak filling them from the foot to it, a full week all five,
-// this week's so far as far as it has got, with … under it on the axis in
-// place of a name, the months named where they start; under them its
-// facts, Weeks' over its whole weeks, as fully as its column holds: an
-// account's limits hit, all accounts' weeks short, and what they left.
 func TestWEEKSChartsEachColumnsWeeksOfTheReach(t *testing.T) {
 	_, rows := chartedCompare(t, 173, 60, chartedPage(t))
 	head := rowWith(rows, "WEEKS  each week at its peak")
@@ -147,9 +122,6 @@ func TestWEEKSChartsEachColumnsWeeksOfTheReach(t *testing.T) {
 	}
 }
 
-// The cap's level is marked across the chart of an account that keeps a
-// reserve, along the row its cap falls in, on the cells no column fills;
-// across no other's, nor all accounts'.
 func TestWEEKSMarksTheCapWhereAReserveIsKept(t *testing.T) {
 	_, rows := chartedCompare(t, 173, 60, chartedPage(t))
 	top := rowWith(rows, "WEEKS  each week at its peak") + 1
@@ -164,9 +136,6 @@ func TestWEEKSMarksTheCapWhereAReserveIsKept(t *testing.T) {
 	}
 }
 
-// At 12 months WEEKS' heading says a month's column is its fullest week,
-// and its axis marks no column this week's, so far, as a month's isn't,
-// though its fullest week may be.
 func TestWEEKSSaysAMonthIsItsFullestAt12Months(t *testing.T) {
 	page := chartedPage(t)
 	page.Period = views.LengthTwelveMonths.Now()
@@ -180,8 +149,6 @@ func TestWEEKSSaysAMonthIsItsFullestAt12Months(t *testing.T) {
 	}
 }
 
-// At 12 months each WEEKS chart's axis ends on the current month, in bold,
-// from its own column's first cell, as compareSlots lays the columns.
 func TestWEEKSAxisEndsOnTheCurrentMonthAt12Months(t *testing.T) {
 	page := chartedPage(t)
 	page.Period = views.LengthTwelveMonths.Now()
@@ -210,9 +177,6 @@ func TestWEEKSAxisEndsOnTheCurrentMonthAt12Months(t *testing.T) {
 	}
 }
 
-// WEEKS' facts take the fullest form their column holds: what was left at
-// a reset said short, then not at all; and where no whole week is judged, a
-// dash.
 func TestWEEKSFactsTakeTheFullestFormTheyHold(t *testing.T) {
 	v := views.AccountVerdict{Weeks: 51, Limits: 3, LeftAtReset: new(0.21)}
 	for _, tt := range []struct {
@@ -228,11 +192,6 @@ func TestWEEKSFactsTakeTheFullestFormTheyHold(t *testing.T) {
 	}
 }
 
-// WORTH charts each column's worth four rows tall, every account's against
-// the highest bucket of any, so work's Wednesday, the highest, fills all
-// four and personal's, half of it, two; all accounts' against its own, so
-// its Wednesday fills all four too, and its peak says so. The axis names
-// each day; the line under it names the peak.
 func TestWORTHChartsTheAccountsOnOneScaleAllAccountsOnItsOwn(t *testing.T) {
 	_, rows := chartedCompare(t, 173, 60, chartedPage(t))
 	head := rowWith(rows, "WORTH  at API prices, by day")
@@ -276,10 +235,6 @@ func TestWORTHChartsTheAccountsOnOneScaleAllAccountsOnItsOwn(t *testing.T) {
 	}
 }
 
-// WORTH's peak takes the fullest form its column holds, its words giving
-// way and never its figure: all accounts' saying its scale is its own, then
-// not; then its worth alone. Nothing is said where nothing was worth
-// anything.
 func TestWORTHsPeakTakesTheFullestFormItHolds(t *testing.T) {
 	by := views.WorthBy{Unit: views.ByWeek, Peak: 0, Buckets: []views.WorthBucket{{Label: "24 Aug", Amount: usd(710)}}}
 	for _, tt := range []struct {
@@ -301,9 +256,6 @@ func TestWORTHsPeakTakesTheFullestFormItHolds(t *testing.T) {
 	}
 }
 
-// WORTH charts every column in the finest bucket that fits the narrowest,
-// as Projects' WORTH BY takes its, and its heading names it: 12 weeks by
-// week where 84 days don't fit a column, by day where they do.
 func TestWORTHTakesTheFinestBucketTheNarrowestColumnHolds(t *testing.T) {
 	page := chartedPage(t)
 	page.Period = views.LengthTwelveWeeks.Now()
@@ -322,8 +274,6 @@ func TestWORTHTakesTheFinestBucketTheNarrowestColumnHolds(t *testing.T) {
 	}
 }
 
-// At 12 months each column holds the 12 months' totals, and against its
-// price names their unit, as every period names its own.
 func TestAt12MonthsAgainstItsPriceNamesThe12Months(t *testing.T) {
 	page := chartedPage(t)
 	page.Period = views.LengthTwelveMonths.Now()
@@ -340,9 +290,6 @@ func TestAt12MonthsAgainstItsPriceNamesThe12Months(t *testing.T) {
 	}
 }
 
-// Where WEEKS and WORTH don't fit the rows, as on a short screen, they take
-// the rows they need and the view scrolls to them under the heads held:
-// WORTH's peaks out of view at the top, in view scrolled down to them.
 func TestWEEKSAndWORTHScrollWhereTheyDontFit(t *testing.T) {
 	page := chartedPage(t)
 	f, doc := threeCompared(t, 160, 29)
@@ -357,8 +304,6 @@ func TestWEEKSAndWORTHScrollWhereTheyDontFit(t *testing.T) {
 	}
 }
 
-// The cap's level falls on the row of the chart its cap is in, a fifth of a
-// week each: a 30% reserve's cap of 70% on the fourth row up, never the top.
 func TestWEEKSMarksTheCapOnTheRowItFallsIn(t *testing.T) {
 	page := chartedPage(t)
 	f, doc := threeCompared(t, 173, 60)
@@ -374,10 +319,6 @@ func TestWEEKSMarksTheCapOnTheRowItFallsIn(t *testing.T) {
 	}
 }
 
-// Every account's worth is charted against the highest bucket of any
-// configured account's, one scrolled out of view among them: side's
-// Wednesday, twice work's, out of view at 100 columns, so work's fills half
-// the chart.
 func TestWORTHsScaleIsEveryAccountsShownOrNot(t *testing.T) {
 	page := chartedPage(t)
 	page.Rows[2].WorthBy = views.WorthCharts{weekByDay([]float64{0, 0, 296, 0})}
@@ -395,13 +336,6 @@ func TestWORTHsScaleIsEveryAccountsShownOrNot(t *testing.T) {
 	}
 }
 
-// WORTH holds every period's chart in the narrowest column Compare draws, a
-// cell a bucket at the fewest, never a chart crushed into a cell: where the
-// period's finest buckets don't fit, coarser ones do. At 83 columns, the
-// narrowest Compare is wide at, its columns at their least, today is by two
-// hours and 30 days by week; at 173 with four accounts, a MacBook's, today
-// is by the hour and 30 days still by week. Every head holds as many
-// buckets as any period's coarsest chart has.
 func TestWORTHFitsEveryPeriodInTheNarrowestColumn(t *testing.T) {
 	in := views.HistoryInput{Ledger: ledger.Empty{}, Now: routedAt, Prices: ledger.Pricing, Accounts: tenFramed[:4], WeekStarts: time.Monday, WeekWindow: "7d"}
 	fed := views.ReadSessionDays(ledger.Empty{}, routedAt, routedAt, views.PoolRead{}).Tailed(nil, true, nil, nil, routedAt, views.PoolRead{}).TodayFold()

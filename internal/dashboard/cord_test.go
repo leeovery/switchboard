@@ -7,8 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// drawnCord is the cord k drawn on a canvas of its own in the glyphs g, its
-// jack in column jack, every cell in the ink given; and its path.
 func drawnCord(k cord, jack int, g cordGlyphs, base ink) (*canvas, []point) {
 	path := k.path(jack)
 	c := newCanvas(jack+1, k.to+1)
@@ -61,11 +59,9 @@ func TestTheCordsGlyphsAreTheDesigns(t *testing.T) {
 
 func TestAPulseTravelsACord(t *testing.T) {
 	tests := []struct {
-		name  string
-		call  Call
-		token theme.Token
-		// head is how far along the cord's path its head is, and behind
-		// which way the rest of it lies.
+		name         string
+		call         Call
+		token        theme.Token
 		head, behind int
 	}{
 		{name: "out, as a request goes", call: Call{Doing: Asking, Pulsing: true, Pulse: Pulse{Along: 0.5}}, token: theme.AccentKey, head: 10, behind: -1},
@@ -97,11 +93,8 @@ func TestAPulseTravelsACord(t *testing.T) {
 func TestWhatTravelsACordIsWhatItsCallIsDoing(t *testing.T) {
 	cordInk := ink{token: theme.AccentKey}
 	tests := []struct {
-		name string
-		call Call
-		// jack is the glyph its jack is drawn as, and its ink; and shimmers
-		// whether every shimmerEvery-th cell is lit, its shimmer moved a
-		// step.
+		name     string
+		call     Call
 		jack     string
 		jackInk  ink
 		shimmers bool

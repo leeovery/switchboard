@@ -12,14 +12,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// threeShown and oneShown are Accounts of three accounts, and of one.
 var (
 	threeShown = AccountsShown{Accounts: config.Accounts{{ID: "work"}, {ID: "personal"}, {ID: "side"}}}
 	oneShown   = AccountsShown{Accounts: config.Accounts{{ID: "work"}}}
 )
 
-// accountsHelping is Accounts' help as shown, in the look given, open at
-// width columns, tall enough to show it whole, listing keys.
 func accountsHelping(width int, shown AccountsShown, look Look, keys ...Key) Card {
 	f := frameOf(width, 400)
 	f.View, f.Accounts, f.Look = Accounts, shown, look
@@ -27,14 +24,10 @@ func accountsHelping(width int, shown AccountsShown, look Look, keys ...Key) Car
 	return f.Card.card(f)
 }
 
-// accountsHelpSaid is what Accounts' help as shown says, its rows run
-// together.
 func accountsHelpSaid(shown AccountsShown) string {
 	return strings.Join(plainLines(accountsHelping(160, shown, Look{}).body), " ")
 }
 
-// accountsHelpGlyphs are the glyphs Accounts' help explains under the part
-// headed heading, in the look given, 160 columns wide.
 func accountsHelpGlyphs(look Look, heading string) []line {
 	parts := Frame{Width: 160, View: Accounts, Accounts: threeShown, Look: look}.accountsHelp()
 	var drawn []line
@@ -46,8 +39,6 @@ func accountsHelpGlyphs(look Look, heading string) []line {
 	return drawn
 }
 
-// helpHeadings are the parts' headings a help card's body explains, each in
-// text.muted after a blank row.
 func helpHeadings(card Card) []string {
 	var headings []string
 	for i, row := range card.body[1:] {
@@ -82,9 +73,6 @@ func TestAccountsHelpListsItsKeysThenEachPartInTheDesignsOrder(t *testing.T) {
 	}
 }
 
-// Each state an account's head says in a word is explained as Compare says
-// it, its glyph and word in its state's colour, open's glyph alone in
-// state.positive, in the order they're counted in.
 func TestAccountsHelpKeysEachStateAsCompareSaysIt(t *testing.T) {
 	attention, destructive := ink{token: theme.AccentAttention}, ink{token: theme.StateDestructive}
 	want := []line{
@@ -101,7 +89,6 @@ func TestAccountsHelpKeysEachStateAsCompareSaysIt(t *testing.T) {
 	}
 }
 
-// What each state means is said as status says it.
 func TestAccountsHelpSaysWhatEachStateMeansAsStatusDoes(t *testing.T) {
 	var got, want []string
 	for _, g := range statesHelp() {
@@ -115,8 +102,6 @@ func TestAccountsHelpSaysWhatEachStateMeansAsStatusDoes(t *testing.T) {
 	}
 }
 
-// Worth part unpriced, against its price either side of 1×, and nothing
-// recorded are drawn as the page draws them.
 func TestAccountsHelpKeysValuesMarksAsThePageDrawsThem(t *testing.T) {
 	want := []line{
 		{{"$184", ink{token: theme.TextSecondary}}, {"+", ink{token: theme.TextFaint}}},
@@ -129,9 +114,6 @@ func TestAccountsHelpKeysValuesMarksAsThePageDrawsThem(t *testing.T) {
 	}
 }
 
-// BY DAY's five shades, a day at a 5-hour limit and the days to come are
-// drawn as Detail draws a day, two cells, in each look; and a week at its
-// limit as WEEKS draws its peak.
 func TestAccountsHelpDrawsBYDAYAndWEEKSAsDetailDoes(t *testing.T) {
 	day2 := dayInk(2)
 	for _, tc := range []struct {
@@ -164,9 +146,6 @@ func TestAccountsHelpDrawsBYDAYAndWEEKSAsDetailDoes(t *testing.T) {
 	}
 }
 
-// WEEKS' mark at a cap means a week the account hit its limit, and with
-// several accounts, of all accounts, a week some account did, as all
-// accounts' weeks mark it.
 func TestAccountsHelpSaysWhatAWeekAtItsCapMeans(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -190,12 +169,6 @@ func TestAccountsHelpSaysWhatAWeekAtItsCapMeans(t *testing.T) {
 	}
 }
 
-// BY DAY's key draws a day as many cells wide as Detail draws its days, of
-// the moment the frame holds, as the watch draws help, over a frame it never
-// builds, from Compare as from Detail: the limit's ▪ in its first cell, and a
-// day to come a · a cell. Two where the period's own weeks fit so, wide or
-// stacked, whatever the width past it; one where they don't, as at 12 weeks
-// beside the list, or stacked on a phone.
 func TestAccountsHelpDrawsADayAsWideAsDetailDrawsItsDays(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	compared := threeShown
@@ -244,8 +217,6 @@ func TestAccountsHelpDrawsADayAsWideAsDetailDrawsItsDays(t *testing.T) {
 	}
 }
 
-// Worth is said to be priced as of the price table's date once the page is
-// read, and before, at the price table's prices alone.
 func TestAccountsHelpGivesThePriceTablesDate(t *testing.T) {
 	read := threeShown
 	read.Page = &views.AccountsPage{PricesAsOf: "2026-10-01"}
@@ -305,15 +276,12 @@ func TestAccountsHelpSaysWhatItsFiguresAre(t *testing.T) {
 	}
 }
 
-// With one account, Compare gone, help says Detail and Tokens share the
-// period, with Projects and Sessions' List.
 func TestAccountsHelpOfOneAccountSaysItsViewsShareThePeriod(t *testing.T) {
 	if said, want := accountsHelpSaid(oneShown), "and n goes back to now, Detail and Tokens sharing the period, the one Projects and Sessions' List share."; !strings.Contains(said, want) {
 		t.Errorf("help reads\n%s\nwant it to say %q", said, want)
 	}
 }
 
-// Accounts' help says no verdict, as Detail gives the facts alone.
 func TestAccountsHelpSaysNoVerdict(t *testing.T) {
 	for _, shown := range []AccountsShown{threeShown, oneShown} {
 		said := accountsHelpSaid(shown)
@@ -325,9 +293,6 @@ func TestAccountsHelpSaysNoVerdict(t *testing.T) {
 	}
 }
 
-// With one account, help explains what its Detail draws, THIS WEEK's limits
-// by window and its extra usage among them, and says nothing of all
-// accounts, which goes.
 func TestAccountsHelpOfOneAccountExplainsWhatItDraws(t *testing.T) {
 	said := accountsHelpSaid(oneShown)
 	for _, want := range []string{
@@ -347,8 +312,6 @@ func TestAccountsHelpOfOneAccountExplainsWhatItDraws(t *testing.T) {
 	}
 }
 
-// Compare's focus is explained where it's drawn, wide; turned Compare
-// draws none.
 func TestAccountsHelpExplainsComparesFocusWhereItsDrawn(t *testing.T) {
 	const focus = "← and → move the focus along the columns"
 	for _, tc := range []struct {
@@ -362,8 +325,6 @@ func TestAccountsHelpExplainsComparesFocusWhereItsDrawn(t *testing.T) {
 	}
 }
 
-// Compare's charts, WEEKS and WORTH, are explained at every width, wide or
-// turned, as both draw them.
 func TestAccountsHelpExplainsComparesChartsWhereTheyreDrawn(t *testing.T) {
 	charts := []string{"WEEKS is how full each of its weeks got", "WORTH is what its use was worth"}
 	for _, width := range []int{160, 83, 82, 52} {
@@ -376,9 +337,6 @@ func TestAccountsHelpExplainsComparesChartsWhereTheyreDrawn(t *testing.T) {
 	}
 }
 
-// Detail's list, and → and ← between it and SESSIONS, are explained where
-// there's a list; with one account, which has none, ↑ and ↓ move through
-// SESSIONS alone.
 func TestAccountsHelpExplainsTheListWhereThereIsOne(t *testing.T) {
 	const list, between = "The list chooses the account the panel shows", "→ takes the choice into them"
 	for _, tc := range []struct {

@@ -10,73 +10,45 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// AccountsView is one of Accounts' views, its sub-tabs: Compare, the
-// default, Detail and Tokens.
 type AccountsView int
 
 const (
-	// AccountsCompare sets the accounts side by side, a column each, with
-	// all accounts last.
 	AccountsCompare AccountsView = iota
-	// AccountsDetail shows one account in full, or all of them, chosen from
-	// a list.
 	AccountsDetail
-	// AccountsTokens is the period's tokens, a row a day, a week or a month,
-	// led by the whole period's, as ccusage reports them, split by account.
 	AccountsTokens
 )
 
-// accountsViews are Accounts' sub-tabs' names, in the heading row's order.
 var accountsViews = []string{"Compare", "Detail", "Tokens"}
 
-// AccountsShown is Accounts as the watch gives it: the sub-tab shown, and how
-// Tokens splits its rows, which the preferences keep; Compare's focus and the
-// columns it shows; Detail's choice, its list's scroll, and the session
-// selected in its SESSIONS, which hold for the run alone; and the pages of
-// the dial's period, built of the ledger's days.
 type AccountsShown struct {
-	// Shown is the sub-tab shown, as View has it.
-	Shown AccountsView
-	// Accounts are the configured accounts, in the config's order: Compare's
-	// columns and Detail's list.
+	// Shown is what was chosen. View is what's drawn.
+	Shown    AccountsView
 	Accounts config.Accounts
-	// Focused is set once ← or → has put Compare's focus on a column, and
-	// Focus is its account, by id, "" for all accounts; First is the place
-	// among the accounts of the first Compare shows, as its columns scroll
-	// with the focus.
+	// Focus is an account's id, "" for all accounts, and counts only while Focused.
+	// First is the index of the first account Compare shows.
 	Focused bool
 	Focus   string
 	First   int
-	// Chosen is the account Detail's list has chosen, by id, "" for all
-	// accounts, as it opens; and ListScroll how many of its rows are
-	// scrolled out of view above, as the list scrolls with the choice.
+	// Chosen is an account's id, "" for all accounts.
 	Chosen     string
 	ListScroll int
-	// InSessions is set while ↑ and ↓ move through Detail's SESSIONS, → having
-	// taken them there from the list; and Selected is the session selected
-	// there, by id, "" for the first.
+	// InSessions is set while ↑ and ↓ move through Detail's SESSIONS. Selected is
+	// a session's id, "" for the first.
 	InSessions bool
 	Selected   string
-	// Page is the period's page, stood at the moment drawn, as
-	// views.AccountsPage.At stands it: nil till the days are read.
-	Page *views.AccountsPage
-	// TokensSplit is how Tokens splits each row, as v cycles it; and Tokens
-	// is its page over the period: nil till the days are read, and while
-	// Tokens isn't shown.
+	// Page is nil until the days are read.
+	Page        *views.AccountsPage
 	TokensSplit TokensSplit
-	Tokens      *views.TokensPage
-	// Lately is Detail's LATELY in a past period, the router's events up to
-	// the end of its last day as the watch tells them: none at now, where
-	// Detail tells the document's, nor while they're read; and LatelyHeld is
-	// set once they're held, for LATELY to say it has none where it has none
-	// to tell, and nothing while they're read.
+	// Tokens is nil until the days are read, and while Tokens isn't shown.
+	Tokens *views.TokensPage
+	// Lately is only for a past period: at now Detail tells the document's events.
+	// LatelyHeld is set once they've been read, to tell none from not yet read.
 	Lately     []views.Sentence
 	LatelyHeld bool
 }
 
-// AccountsKept is Accounts as the preferences kept it: the sub-tab and
-// Tokens' split, each by its name. What names none, as a later build's,
-// shows as Accounts opens: Compare, split by account.
+// AccountsKept reads the preferences. A name it doesn't know, as a later build
+// may write, falls back to the default.
 func AccountsKept(kept theme.AccountsPrefs) AccountsShown {
 	return AccountsShown{
 		Shown:       AccountsView(placeAmong(kept.View, lowerNames(accountsViews))),
@@ -84,20 +56,14 @@ func AccountsKept(kept theme.AccountsPrefs) AccountsShown {
 	}
 }
 
-// Kept is what the preferences keep of Accounts, as AccountsKept reads it:
-// the sub-tab shown and Tokens' split, never what's chosen.
 func (s AccountsShown) Kept() theme.AccountsPrefs {
 	return theme.AccountsPrefs{View: lowerNames(accountsViews)[s.Shown], Split: tokensSplitNames[s.TokensSplit]}
 }
 
-// Alone reports whether there's one account, which all accounts would only
-// repeat: Compare goes, Detail showing it.
 func (s AccountsShown) Alone() bool {
 	return len(s.Accounts) == 1
 }
 
-// views are the sub-tabs drawn, in the heading row's order: Compare, Detail
-// and Tokens, but Compare going where there's one account.
 func (s AccountsShown) views() []AccountsView {
 	if s.Alone() {
 		return []AccountsView{AccountsDetail, AccountsTokens}
@@ -105,8 +71,6 @@ func (s AccountsShown) views() []AccountsView {
 	return []AccountsView{AccountsCompare, AccountsDetail, AccountsTokens}
 }
 
-// View is the sub-tab drawn: Shown, but Detail in Compare's place where
-// there's one account.
 func (s AccountsShown) View() AccountsView {
 	if s.Alone() && s.Shown == AccountsCompare {
 		return AccountsDetail
@@ -114,8 +78,6 @@ func (s AccountsShown) View() AccountsView {
 	return s.Shown
 }
 
-// Account is the account Detail shows, by id: the one there is, where
-// there's one; else Chosen, "" for all accounts.
 func (s AccountsShown) Account() string {
 	if s.Alone() {
 		return s.Accounts[0].ID
@@ -123,9 +85,6 @@ func (s AccountsShown) Account() string {
 	return s.Chosen
 }
 
-// heading is Accounts' heading row: its name and its sub-tabs drawn, as
-// views has them, the one drawn picked out; and at its right, the dial's
-// period's readout, as periodDial has it.
 func (s AccountsShown) heading(dial views.Dial) heading {
 	h := heading{name: strings.ToUpper(Accounts.Title())}
 	for i, v := range s.views() {
@@ -138,10 +97,6 @@ func (s AccountsShown) heading(dial views.Dial) heading {
 	return h
 }
 
-// accountsHeading is the frame's heading row on Accounts, as its heading has
-// it, and after [ ], on Compare, which of its accounts it shows, in the forms
-// compareState says it in, the least of them held at their widest as ←→
-// steps along the accounts, as they say it from the last place they reach.
 func (f Frame) accountsHeading() heading {
 	h := f.Accounts.heading(f.Dial)
 	if f.Accounts.View() != AccountsCompare {
@@ -149,34 +104,23 @@ func (f Frame) accountsHeading() heading {
 	}
 	if forms := f.compareState(); len(forms) > 0 {
 		h.state, h.shorter = forms[0], forms[1:]
-		// The least is held at the clause, so a compact heading lays out as
-		// it did before the bare form: the bare form is a ruled heading's
-		// last resort, never what keeps a compact state beside its sub-tabs.
+		// A compact heading must hold the least at the clause: the bare form is only a
+		// ruled heading's last resort, and must not keep a compact state beside its
+		// sub-tabs.
 		widest := f.compareStateAt(f.compareLast())
 		h.least, h.shortest = widest[1].plain(), widest[2].plain()
 	}
 	return h
 }
 
-// cueState picks out width cells from x along row y, the state in a word of
-// the account with the given id, as Accounts says it, while it's newly
-// changed, as far faded back as the frame's StateChanged says, as cue picks
-// them out: never for a change ROUTING alone sees, as an open account going
-// idle.
 func (f Frame) cueState(c *canvas, id string, x, y, width int) {
 	if fade, ok := f.StateChanged[id]; ok {
 		cue(c, f.Look, x, y, width, fade)
 	}
 }
 
-// accountsForm is Accounts' view shown as its form draws it: what it draws
-// from row top; how far it scrolls, scrolled to each offset; what of it
-// scrolls, from column x along row y, width cells wide and rows tall; the
-// zones a click acts on; how much of each bar it draws it fills, as Filled
-// has them; and where it lays Detail's SESSIONS out, as detailSessions has
-// it. Each is nothing where it's nil: it draws nothing, never scrolls, its
-// view scrolls whole, nothing takes a click, it fills no bar, and it has no
-// SESSIONS.
+// A nil func means the form has none of that. A nil scrolls means the view
+// scrolls whole.
 type accountsForm struct {
 	draw      func(c *canvas, top int)
 	scrolling func(offset int) Scrolling
@@ -186,37 +130,20 @@ type accountsForm struct {
 	sessions  func() detailSessions
 }
 
-// detailSessions is where a form lays Detail's SESSIONS out in the rows it
-// scrolls, as sessionsAt has them, none where none run, and the session
-// selected among them, by its id; and how those rows page in the tab's
-// view, as tabViewRows has it, a session's page open over it or not.
 type detailSessions struct {
 	rows     []int
 	selected string
 	paged    rowsPaged
 }
 
-// SessionsPlace is where Detail's SESSIONS lie in the rows its view
-// scrolls, as its form lays them out at the frame's size, whatever it's
-// scrolled to: the rows of its enter line, its heading and the session
-// selected, and Detail's view's rows, a session's page open over it or not;
-// and the session selected, by its id. The zero place is SESSIONS without
-// the focus, or with none running.
+// SessionsPlace's zero value means SESSIONS lacks the focus, or none run.
 type SessionsPlace struct {
 	Enter, Heading, Selected, View int
 	Session                        string
 }
 
-// DetailSessions is where Accounts' view shown of doc at now lays Detail's
-// SESSIONS, as SessionsPlace has it, while they hold the focus, and how far
-// the view is scrolled, from as far as the frame has it, to show them: its
-// heading, the session selected and what enter opens, each revealed in turn
-// as sessionsAt orders them, as the List keeps its choice in view. Anything
-// above them that moves them a row, or a size that lays them out otherwise,
-// places them elsewhere, and scrolling places them nowhere new. Where they
-// don't hold the focus or none run, the place is the zero place and the
-// view scrolled as far as it is. Both are of the one layout, the form's
-// where the frame is built.
+// The rows are revealed in turn, so the later ones win where they can't all
+// show.
 func (f Frame) DetailSessions(doc status.Document, now time.Time) (SessionsPlace, int) {
 	laid, ok := f.detailSessionsOf(doc, now)
 	if !ok {
@@ -229,9 +156,6 @@ func (f Frame) DetailSessions(doc status.Document, now time.Time) (SessionsPlace
 	return SessionsPlace{Enter: laid.rows[0], Heading: laid.rows[1], Selected: laid.rows[2], View: laid.paged.rows, Session: laid.selected}, at
 }
 
-// detailSessionsOf is where Accounts' view shown of doc at now lays Detail's
-// SESSIONS out, reporting false where they don't hold the focus or none
-// run.
 func (f Frame) detailSessionsOf(doc status.Document, now time.Time) (detailSessions, bool) {
 	form := f.accountsForm(doc, now)
 	if form.sessions == nil || !f.Accounts.sessionsFocused() {
@@ -241,8 +165,6 @@ func (f Frame) detailSessionsOf(doc status.Document, now time.Time) (detailSessi
 	return laid, len(laid.rows) > 0
 }
 
-// accountsForm is the form Accounts' view shown is drawn in, of doc at now:
-// as Built built it, where it built it of doc at now, else afresh.
 func (f Frame) accountsForm(doc status.Document, now time.Time) accountsForm {
 	if f.built != nil && f.built.at.Of(doc, now, f.Policy) {
 		return f.built.accounts()
@@ -250,10 +172,6 @@ func (f Frame) accountsForm(doc status.Document, now time.Time) accountsForm {
 	return f.buildAccountsForm(doc, now)
 }
 
-// buildAccountsForm builds the form Accounts' view shown is drawn in, of doc
-// at now: Compare's, as compareForm has it, or Detail's, as detailForm has
-// it, each choosing its own form by its parts; or Tokens', as tokensForm has
-// it.
 func (f Frame) buildAccountsForm(doc status.Document, now time.Time) accountsForm {
 	switch f.Accounts.View() {
 	case AccountsCompare:
@@ -264,17 +182,12 @@ func (f Frame) buildAccountsForm(doc status.Document, now time.Time) accountsFor
 	return f.detailForm(doc, now)
 }
 
-// accounts draws Accounts' view shown of doc at now from row top, as its
-// form draws it.
 func (f Frame) accounts(c *canvas, doc status.Document, now time.Time, top int) {
 	if form := f.accountsForm(doc, now); form.draw != nil {
 		form.draw(c, top)
 	}
 }
 
-// accountsScrolling is how far Accounts' view shown of doc at now scrolls,
-// scrolled to each offset given, as its form says: nowhere where it doesn't
-// say.
 func (f Frame) accountsScrolling(doc status.Document, now time.Time) func(offset int) Scrolling {
 	if form := f.accountsForm(doc, now); form.scrolling != nil {
 		return form.scrolling
@@ -282,14 +195,10 @@ func (f Frame) accountsScrolling(doc status.Document, now time.Time) func(offset
 	return func(int) Scrolling { return Scrolling{} }
 }
 
-// accountsScrolls is what of Accounts' view shown of doc at now scrolls, as
-// its form says: else the view's rows, across the frame.
 func (f Frame) accountsScrolls(doc status.Document, now time.Time) (x, y, width, rows int) {
 	return f.accountsForm(doc, now).scrolled(f)
 }
 
-// scrolled is what of the form scrolls in the frame f, as its scrolls says:
-// else the view's rows, across the frame.
 func (form accountsForm) scrolled(f Frame) (x, y, width, rows int) {
 	if form.scrolls != nil {
 		return form.scrolls()
@@ -297,8 +206,6 @@ func (form accountsForm) scrolled(f Frame) (x, y, width, rows int) {
 	return 0, f.top(), f.Width, f.viewRows()
 }
 
-// accountsTargets are the zones of Accounts' view shown of doc at now a
-// click acts on, as its form lays them out.
 func (f Frame) accountsTargets(doc status.Document, now time.Time) []Target {
 	if form := f.accountsForm(doc, now); form.targets != nil {
 		return form.targets()
@@ -306,8 +213,6 @@ func (f Frame) accountsTargets(doc status.Document, now time.Time) []Target {
 	return nil
 }
 
-// accountsFilled are how much of each bar Accounts' view shown of doc at now
-// draws it fills, as Filled has them, as its form says.
 func (f Frame) accountsFilled(doc status.Document, now time.Time) map[Ref]float64 {
 	if form := f.accountsForm(doc, now); form.filled != nil {
 		return form.filled()

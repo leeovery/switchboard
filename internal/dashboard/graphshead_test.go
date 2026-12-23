@@ -14,9 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// cardLane is work's lane, its use of the week read at used, with room
-// through every column from now's where no stretch is given, else held back
-// but for the stretches given.
 func cardLane(used float64, stretches ...views.LaneStretch) laidLane {
 	ln := laneWith(stretches...)
 	ln.Use, ln.Room = views.Use{Key: "7d", Used: used, Read: true}, len(stretches) == 0
@@ -24,23 +21,17 @@ func cardLane(used float64, stretches ...views.LaneStretch) laidLane {
 	return ln
 }
 
-// weekStretch is a stretch held as cell from start till back, over the
-// columns of Runway's week view, tl, they fall in: the column it starts in
-// at the least, as one shorter than a column takes.
 func weekStretch(tl views.Timeline, cell views.Cell, start, back time.Time) views.LaneStretch {
 	first := tl.Column(start)
 	return stretchOf(tl, cell, start, back, first, max(tl.Column(back)-1, first))
 }
 
-// unusedLane is work's lane, its use not read as given, held
-// back but for the stretches given.
 func unusedLane(use views.Use, stretches ...views.LaneStretch) laidLane {
 	ln := cardLane(0, stretches...)
 	ln.Use, ln.Room = use, false
 	return ln
 }
 
-// spanInks are the inks of the parts' spans, in order, as no number's.
 func spanInks(parts []line) []ink {
 	var inks []ink
 	for _, s := range slices.Concat(parts...) {
@@ -49,14 +40,6 @@ func spanInks(parts []line) []ink {
 	return inks
 }
 
-// A card's words are its room, 66% left, the figure in its use's level's
-// colour, as usage colours a use, faded as a stale reading's; then why it's
-// stale, as USAGE words it; then the words Runway says under its lane in its
-// week's view, each phrase after prose.Separator, inked as Runway inks them.
-// Where the router refused its token, its stretch says so, and "token
-// refused" goes; an ended subscription still says so under it. Where its
-// use isn't read, the lane's words alone, or what Runway's label says of it.
-// Out of the pool, every word is faint, the figure bold.
 func TestACardsWordsAreItsRoomThenWhatRunwaySaysUnderItsLane(t *testing.T) {
 	week := runwayLive()
 	tl := week.Timeline
@@ -177,10 +160,6 @@ func TestACardsWordsAreItsRoomThenWhatRunwaySaysUnderItsLane(t *testing.T) {
 	}
 }
 
-// A card says what Runway says under its account's lane in the live view:
-// of each live Runway moment judging the week, as Runway does, its lanes as
-// Runway's frame holds them, taken as a card's, every phrase Runway places
-// under each lane, in its order.
 func TestACardSaysWhatRunwaySaysUnderItsLane(t *testing.T) {
 	for _, rm := range viewstest.RunwayMoments() {
 		if !rm.Day.IsZero() || rm.Key != "" {
@@ -207,9 +186,6 @@ func TestACardSaysWhatRunwaySaysUnderItsLane(t *testing.T) {
 	}
 }
 
-// A card's room is what Runway's use of the window, as its label says it,
-// leaves of 100%: the two sum to it at a half-percent as anywhere, and past
-// its limit the room is none, never below.
 func TestACardsRoomIsWhatRunwaysUseLeaves(t *testing.T) {
 	for _, used := range []float64{0.125, 0.345, 0.685, 0.995, 1, 1.02} {
 		ln := cardLane(used)
@@ -222,8 +198,6 @@ func TestACardsRoomIsWhatRunwaysUseLeaves(t *testing.T) {
 	}
 }
 
-// A card's room is numbered as the room left in its week, to brighten as
-// it changes.
 func TestACardsRoomIsNumberedAsItsWindowsRoom(t *testing.T) {
 	words := runwayLive().view().cardWords(cardLane(0.34), routedAt)
 	want := ink{}.numbered(Number{Kind: NumberRoom, Account: "work", Of: "7d"}).mark
@@ -232,16 +206,6 @@ func TestACardsRoomIsNumberedAsItsWindowsRoom(t *testing.T) {
 	}
 }
 
-// A card's head has its label on its first row, as Runway's lanes label an
-// account, and its words, whole parts left off their end where they don't
-// fit: on a row of their own under it, from its first column; or beside it,
-// on the label's row, ending at the card's last column, two cells clear of
-// the label at the least, the label cut toward its least only once the
-// words are down to their first part, and the words gone where even then
-// they don't fit, the label then alone on its row, as under them. Beside,
-// the label takes its own marks' cells alone, ▲'s where it has it, as a card
-// stands alone. A label cut on a row of its own keeps its number and its
-// marks whole within the card.
 func TestACardsHeadLaysItsWordsUnderItsLabelOrBesideIt(t *testing.T) {
 	week := runwayLive()
 	reset := routedClock(4, 21, 0)
@@ -318,9 +282,6 @@ func TestACardsHeadLaysItsWordsUnderItsLabelOrBesideIt(t *testing.T) {
 	}
 }
 
-// A card's head is drawn from where it's put: its label on its first row,
-// its words on theirs, picked out by the cue while its account newly stands
-// as its lane has it at now, as Runway cues the words under its lane.
 func TestACardsHeadIsDrawnItsWordsCuedAsRunwayCuesThem(t *testing.T) {
 	week := runwayLive()
 	held := weekStretch(week.Timeline, views.CellCapped, routedClock(1, 14, 31), routedClock(1, 17, 10))

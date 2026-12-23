@@ -10,12 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// stackColumns are the columns of the stacks POOL's tests draw, an hour
-// each from 08:00 on 1 October 2026.
 const stackColumns = 10
 
-// stackTimeline is a timeline of stackColumns hours from 08:00 on 1 October
-// 2026, now in the column given, or none where it's negative.
 func stackTimeline(now int) views.Timeline {
 	start := clockOn(8, 0)
 	tl := views.Timeline{Start: start, End: start.Add(stackColumns * time.Hour), Columns: stackColumns}
@@ -25,7 +21,6 @@ func stackTimeline(now int) views.Timeline {
 	return tl
 }
 
-// held is an account's room, known, the same in every column.
 func held(room float64) []views.AccountRoom {
 	rooms := make([]views.AccountRoom, stackColumns)
 	for c := range rooms {
@@ -34,8 +29,6 @@ func held(room float64) []views.AccountRoom {
 	return rooms
 }
 
-// stackOf is a stack over stackTimeline(now) of the accounts whose rooms are
-// given, in turn, named work, personal, side, then a3 on, by their ids.
 func stackOf(now int, rooms ...[]views.AccountRoom) views.PoolStack {
 	ids := []string{"work", "personal", "side"}
 	s := views.PoolStack{Timeline: stackTimeline(now), Accounts: make([]views.PoolStackAccount, len(rooms))}
@@ -49,14 +42,10 @@ func stackOf(now int, rooms ...[]views.AccountRoom) views.PoolStack {
 	return s
 }
 
-// heldStack is a stack, now in the last column, of accounts each holding
-// the room given.
 func heldStack(rooms ...float64) views.PoolStack {
 	return heldStackAt(stackColumns-1, rooms...)
 }
 
-// heldStackAt is a stack, now in the column given, of accounts each holding
-// the room given.
 func heldStackAt(now int, rooms ...float64) views.PoolStack {
 	each := make([][]views.AccountRoom, len(rooms))
 	for i, r := range rooms {
@@ -65,8 +54,6 @@ func heldStackAt(now int, rooms ...float64) views.PoolStack {
 	return stackOf(now, each...)
 }
 
-// poolIn is the stack drawn in look, width cells wide and its chart h rows
-// tall, from the top left of a canvas of its own as tall as it takes.
 func poolIn(s views.PoolStack, look Look, width, h int) *canvas {
 	p := poolStacked{stack: s, look: look}
 	c := newCanvas(width, p.rows(width, h))
@@ -74,8 +61,6 @@ func poolIn(s views.PoolStack, look Look, width, h int) *canvas {
 	return c
 }
 
-// stackCells are the cells of column x of a chart h rows tall on c, from
-// its foot up.
 func stackCells(c *canvas, x, h int) []cell {
 	cells := make([]cell, h)
 	for r := range h {
@@ -84,9 +69,6 @@ func stackCells(c *canvas, x, h int) []cell {
 	return cells
 }
 
-// stackFilled are the eighths column x of a chart h rows tall on c is
-// filled to, read back from its cells: a cell on a surface counts eight, as
-// a full one does, and one with an eighth block its eighths.
 func stackFilled(c *canvas, x, h int) int {
 	filled := 0
 	for _, here := range stackCells(c, x, h) {
@@ -100,7 +82,6 @@ func stackFilled(c *canvas, x, h int) int {
 	return filled
 }
 
-// hueAt is the hue of the account at place i, from 0, as POOL draws it.
 func hueAt(i int) hue {
 	return hue{token: theme.VizAccount1 + theme.Token(i)}
 }
@@ -122,26 +103,18 @@ func TestPoolStacksEachAccountsRoomFromTheFootInItsHue(t *testing.T) {
 	}{
 		{name: "one account, full", rooms: []float64{1}, h: 2, want: []cell{full(hueAt(0)), full(hueAt(0))}},
 		{name: "one account, none left", rooms: []float64{0}, h: 2, want: []cell{blank, blank}},
-		// round(0.07 × 8) = 1, round(0.05 × 8) = 0.
 		{name: "a sliver: an eighth", rooms: []float64{0.07}, h: 1, want: []cell{block(1, hueAt(0))}},
 		{name: "less than a sliver: nothing", rooms: []float64{0.05}, h: 1, want: []cell{blank}},
-		// Of two over two rows, each of the 16 eighths is an eighth of one
-		// account's room: work's 8, personal's 4.
+		// Of two over two rows, work's 8 eighths and personal's 4.
 		{name: "two accounts", rooms: []float64{1, 0.5}, h: 2, want: []cell{full(hueAt(0)), block(4, hueAt(1))}},
 		{name: "three accounts, full", rooms: []float64{1, 1, 1}, h: 3, want: []cell{full(hueAt(0)), full(hueAt(1)), full(hueAt(2))}},
-		// Each of four over two rows is 4 eighths: two meet in each cell.
 		{name: "four accounts, two meeting in each cell", rooms: []float64{1, 1, 1, 1}, h: 2, want: []cell{meet(4, hueAt(0), hueAt(1)), meet(4, hueAt(2), hueAt(3))}},
-		// 2, 3 and 5 eighths of 16: the first cell holds all three, the
-		// middle giving way, and the top's 2 the next.
+		// 2, 3 and 5 eighths of 16: the first cell holds all three, the middle giving way.
 		{name: "three meeting in a cell", rooms: []float64{0.375, 0.5625, 0.9375}, h: 2, want: []cell{meet(2, hueAt(0), hueAt(2)), block(2, hueAt(2))}},
-		// 1 and 2 eighths, the stack's top in the cell: its 3, in the hue
-		// with the most of them.
 		{name: "two meeting at the stack's top", rooms: []float64{0.25, 0.5}, h: 1, want: []cell{block(3, hueAt(1))}},
 		{name: "two meeting at the stack's top, even", rooms: []float64{0.25, 0.25}, h: 1, want: []cell{block(2, hueAt(0))}},
-		// Each of two full over a row is 4 eighths, the cell full.
 		{name: "two full in a row", rooms: []float64{1, 1}, h: 1, want: []cell{meet(4, hueAt(0), hueAt(1))}},
-		// 1 − (1 − 0.05) is 0.050000000000000044: of four over five rows,
-		// 0.5 eighths settled, a half to even, none; unsettled, one.
+		// 0.050000000000000044 is 0.5 eighths settled, to even none, and unsettled one.
 		{name: "a room worked out by subtraction, settled", rooms: []float64{less(1, less(1, 0.05)), 0, 0, 0}, h: 5, want: []cell{blank, blank, blank, blank, blank}},
 	}
 	for _, tt := range tests {
@@ -154,9 +127,6 @@ func TestPoolStacksEachAccountsRoomFromTheFootInItsHue(t *testing.T) {
 	}
 }
 
-// However the accounts' eighths meet, the column is filled to their sum,
-// each account's round(room × 8h / n), no cell counted twice or lost, to the
-// chart's top at the most.
 func TestPoolsColumnsAreFilledToTheSumOfTheAccountsEighths(t *testing.T) {
 	tests := []struct {
 		rooms []float64
@@ -172,7 +142,6 @@ func TestPoolsColumnsAreFilledToTheSumOfTheAccountsEighths(t *testing.T) {
 	for _, slug := range []string{"nord", "terminal"} {
 		look := Screen(builtin(t, slug))
 		for _, tt := range tests {
-			// Column 0 before now, and column 1 ahead of it.
 			for col, now := range []int{stackColumns - 1, 0} {
 				if got := stackFilled(poolIn(heldStackAt(now, tt.rooms...), look, stackColumns, tt.h), col, tt.h); got != tt.want {
 					t.Errorf("in %s, rooms %v over %d rows fill column %d, now in %d, to %d eighths, want %d", slug, tt.rooms, tt.h, col, now, got, tt.want)
@@ -200,9 +169,6 @@ func TestAnAccountsHueIsByItsPlaceAmongThePoolsFadedFromTheFifth(t *testing.T) {
 	}
 }
 
-// Before now's column, the stack is as it is; from the column after now's,
-// faded so half shows; and down now's column, │ in text.primary through
-// every row, wherever now falls.
 func TestPoolsStackFadesAheadOfNowsLineDownItsColumn(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	const h = 2
@@ -234,8 +200,6 @@ func TestPoolsStackFadesAheadOfNowsLineDownItsColumn(t *testing.T) {
 	}
 }
 
-// Under the chart, Runway's week's axis over the stack's timeline, cell for
-// cell as Runway draws it over the same.
 func TestPoolsAxisIsRunwaysOverItsTimeline(t *testing.T) {
 	shown := runwayLive()
 	const h, width = 4, 136
@@ -252,10 +216,6 @@ func TestPoolsAxisIsRunwaysOverItsTimeline(t *testing.T) {
 	}
 }
 
-// The key: each account's █ in its hue and its name, muted, as the
-// dashboard names it, cleaned; a █ faded as the stack ahead is and what
-// that means; and │ and now; four apart, flowed onto as many rows as the
-// width takes, an item never broken.
 func TestPoolsKeyNamesEachAccountsHueFlowedOntoTheRowsItTakes(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	s := stackOf(4, held(1), held(1))
@@ -292,16 +252,12 @@ func TestPoolsKeyNamesEachAccountsHueFlowedOntoTheRowsItTakes(t *testing.T) {
 			t.Errorf("the key's span %d, %q, is in %+v, want %+v", i, key[i].text, key[i].ink, k)
 		}
 	}
-	// Each account's █ is the item's first span, three spans to an item with
-	// its name and the gap after it: the fifth's is viz.account.1 faded.
 	five := poolStacked{stack: heldStack(1, 1, 1, 1, 1), look: look}.key(200)[0]
 	if got, want := five[4*3].ink, (hue{token: theme.VizAccount1, fade: theme.OlderFade}).ink(); got != want {
 		t.Errorf("the fifth account's █ in the key is in %+v, want %+v", got, want)
 	}
 }
 
-// Without colour, the accounts can't be told apart: the stack is the pool's
-// total alone, in █, its eighths the accounts' summed, and the key says so.
 func TestPoolWithoutColourDrawsThePoolsTotalAlone(t *testing.T) {
 	const h = 2
 	c := poolIn(stackOf(9, held(1), held(0.5), held(0.25)), NoColour(), 60, h)
@@ -315,8 +271,6 @@ func TestPoolWithoutColourDrawsThePoolsTotalAlone(t *testing.T) {
 	}
 }
 
-// POOL draws nothing outside the width and rows it's given, nor anything
-// where its stack has no columns.
 func TestPoolDrawsWithinItsBounds(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	s := stackOf(4, held(1), held(1))
@@ -340,9 +294,6 @@ func TestPoolDrawsWithinItsBounds(t *testing.T) {
 	}
 }
 
-// In a look that doesn't blend, which paints no ground, a cell where parts
-// meet is █ alone, in the hue of the part with the most of it, the lowest
-// of those even, faded ahead of now as the stack is: never on a surface.
 func TestPoolsMeetingCellsAreAGlyphAloneWhereTheLookDoesntBlend(t *testing.T) {
 	terminal := Screen(builtin(t, "terminal"))
 	tests := []struct {
@@ -351,11 +302,9 @@ func TestPoolsMeetingCellsAreAGlyphAloneWhereTheLookDoesntBlend(t *testing.T) {
 		h     int
 		want  []hue
 	}{
-		// 4 eighths each, even: the lower's hue.
 		{name: "two meeting", rooms: []float64{1, 1}, h: 1, want: []hue{hueAt(0)}},
-		// Of four over three rows, 6 eighths a full one's: work's 6,
-		// personal's 1 and side's 1 meet in the first cell; side's 2 more
-		// and the fourth's 6 in the second, the fourth's the most.
+		// 6 eighths a full account: work's 6, personal's 1 and side's 1 in the first cell,
+		// side's other 2 and the fourth's 6 in the second.
 		{name: "the fourth on top", rooms: []float64{1, 1.0 / 6, 0.5, 1}, h: 3, want: []hue{hueAt(0), hueAt(3)}},
 	}
 	for _, tt := range tests {

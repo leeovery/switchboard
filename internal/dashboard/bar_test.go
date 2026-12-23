@@ -8,7 +8,7 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// now is the clock frames are drawn at: a Monday, 13:12 an hour east of UTC.
+// A Monday, 13:12.
 var now = time.Date(2026, 9, 28, 13, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 
 func TestRamp(t *testing.T) {
@@ -47,7 +47,6 @@ func TestTheTerminalsRampStepsRatherThanBlends(t *testing.T) {
 	}
 }
 
-// builtin is the built-in theme slug names.
 func builtin(t *testing.T, slug string) theme.Theme {
 	t.Helper()
 	b, ok := theme.Builtin(slug)
@@ -57,7 +56,6 @@ func builtin(t *testing.T, slug string) theme.Theme {
 	return b
 }
 
-// rgb is the colour 0xRRGGBB.
 func rgb(hex uint32) color.Color {
 	return color.RGBA{R: uint8(hex >> 16), G: uint8(hex >> 8), B: uint8(hex), A: 0xff}
 }

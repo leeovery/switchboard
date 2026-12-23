@@ -12,11 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// accountsFramed is an account's row of Accounts' frames, this week, on Max
-// 20x at $46 a week where its plan is known, or every account's, id "", on
-// three at $138: the sessions moved onto it and off it, its limits, its
-// minutes at its cap and at a limit, or none read, what its week left at its
-// last reset and the day it ran out, and its worth and its ratio.
 type accountsFramed struct {
 	id, label      string
 	on, off        int
@@ -29,7 +24,6 @@ type accountsFramed struct {
 	planKnown      bool
 }
 
-// row is the account's row as the views give it.
 func (f accountsFramed) row() views.AccountsRow {
 	all := f.id == ""
 	totals := views.AccountTotals{
@@ -54,8 +48,6 @@ func (f accountsFramed) row() views.AccountsRow {
 	return row
 }
 
-// The rows of Accounts' frames, as Compare draws them on Thursday 1
-// October: work, personal and side, and every account's.
 var (
 	framedWork = accountsFramed{
 		id: "work", off: 3, limits: map[string]int{"5h": 2}, atCap: 150, atLimit: 40, left: new(0.0), ranOutOn: "Fri",
@@ -75,8 +67,6 @@ var (
 	}
 )
 
-// framedPage is Accounts' page of the frames, this week, of the rows given,
-// the last every account's.
 func framedPage(rows ...accountsFramed) views.AccountsPage {
 	page := views.AccountsPage{Period: views.LengthThisWeek.Now()}
 	for _, f := range rows[:len(rows)-1] {
@@ -87,8 +77,6 @@ func framedPage(rows ...accountsFramed) views.AccountsPage {
 	return page
 }
 
-// countPlans counts the plans known of the page's accounts on every
-// account's row, as the views count them.
 func countPlans(page *views.AccountsPage) {
 	page.All.Plan.Plans = views.PlansKnown{Of: len(page.Rows)}
 	for _, row := range page.Rows {
@@ -98,9 +86,6 @@ func countPlans(page *views.AccountsPage) {
 	}
 }
 
-// Each of Accounts' figures says none as the design does: a dash, or none
-// of the limits, in text.faint, bold in Compare's every account; and each
-// says what its frames don't show as its rule has it.
 func TestAccountsFiguresSayEachForm(t *testing.T) {
 	faintBold := faintInk
 	faintBold.bold = true
@@ -179,18 +164,11 @@ func TestAccountsFiguresSayEachForm(t *testing.T) {
 	}
 }
 
-// withoutWeek is the row with none of its weeks ended in the six weeks.
 func (f accountsFramed) withoutWeek() accountsFramed {
 	f.left, f.ranOutOn = nil, ""
 	return f
 }
 
-// Detail's facts on an account's weeks say how many it hit its limit in and
-// what they left at a reset, on average, in text.muted, never the verdict's
-// words: in full, then shorter, then the limits alone; without a share left,
-// the limits alone; and not enough weeks yet, in text.subtle, where no whole
-// week is judged. In a period gone, every form names the weeks by the last
-// day of the last whole one.
 func TestDetailsFactsSayEachForm(t *testing.T) {
 	left := 0.09
 	atNow, gone := &views.AccountsPage{}, &views.AccountsPage{WholeTo: time.Date(2026, time.September, 27, 0, 0, 0, 0, time.UTC)}
@@ -240,15 +218,10 @@ func TestDetailsFactsSayEachForm(t *testing.T) {
 	}
 }
 
-// extraOf is an account with extra usage given as the status given: off,
-// rejected; on, any other; and not read, none given.
 func extraOf(id string, given quota.Status) status.AccountNow {
 	return status.AccountNow{ID: id, Extra: quota.ExtraUsage{Status: given}}
 }
 
-// A figure of the period is said as its words say it while the period
-// records anything, and a dash in text.faint, bold where all accounts' is,
-// where it records nothing, as on a fresh install, whatever its words.
 func TestAPeriodsFigureIsADashWhereThePeriodRecordsNothing(t *testing.T) {
 	said := []part{figureIn("0", strongInk)}
 	tests := []struct {
@@ -271,12 +244,6 @@ func TestAPeriodsFigureIsADashWhereThePeriodRecordsNothing(t *testing.T) {
 	}
 }
 
-// Extra usage says each form as the design does: an account's on in
-// accent.attention, billed past its limit, read so where only its use is
-// given; every account's on on all, or on for how many of them, those not
-// read counted among them; off on all where every one is read off; and a
-// dash where none is read on and one isn't read. Detail's short forms say on
-// and off alone.
 func TestExtraUsageSaysEachForm(t *testing.T) {
 	on, off, unread := quota.StatusAllowed, quota.StatusRejected, quota.Status("")
 	used := status.AccountNow{ID: "side", Extra: quota.ExtraUsage{Utilization: new(0.2)}}

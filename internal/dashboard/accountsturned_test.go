@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions moved take forms as the limits hit do: said in full, then
-// how many moves, an account's in and out summed and every account's moves
-// counted once, in the column's ink; none moved is its one form.
 func TestTheSessionsMovedSayEachForm(t *testing.T) {
 	k := secondaryInk
 	tests := []struct {
@@ -44,8 +41,6 @@ func TestTheSessionsMovedSayEachForm(t *testing.T) {
 	}
 }
 
-// Turned Compare's ACTIVITY says the sessions moved in full where they fit a
-// column, else how many: work's 3 out and 1 in.
 func TestTurnedComparesMovedFallsToHowMany(t *testing.T) {
 	page := phonePage(t)
 	page.Rows[0].Totals.MovedOn = 1
@@ -62,10 +57,6 @@ func TestTurnedComparesMovedFallsToHowMany(t *testing.T) {
 	}
 }
 
-// Turned Compare's BY MODEL never cuts a share: where the names, at their
-// least, leave too little, the figures' column narrows first, a version's
-// name cut, the bars holding 20; then the bars give way, to 10 at the
-// floor, so a share of 100% still shows whole.
 func TestTurnedComparesBarsGiveWayBeforeAShareIsCut(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -98,10 +89,6 @@ func TestTurnedComparesBarsGiveWayBeforeAShareIsCut(t *testing.T) {
 	}
 }
 
-// Turned Compare's groups share their room alike, as the design's columns
-// are, but a column is never narrower than its least: its head, and the
-// widest of its bound, the config's, as the plans' prices are; each a cell
-// short of the next but the last.
 func TestTurnedComparesColumnsHoldTheirLeasts(t *testing.T) {
 	column := func(head string, bound ...string) turnedColumn {
 		c := turnedColumn{head: head}
@@ -136,10 +123,6 @@ func TestTurnedComparesColumnsHoldTheirLeasts(t *testing.T) {
 	}
 }
 
-// Turned Compare's VALUE holds its columns where they are as the period
-// changes, though a plan's price changed between the periods: the plans'
-// column is sized by the most each plan has cost, as the config prices it,
-// never by the prices of the period's page.
 func TestTurnedComparesPlansHoldStillAcrossADatedPriceChange(t *testing.T) {
 	accounts := slices.Clone(threeFramed)
 	for i := range accounts {
@@ -172,10 +155,6 @@ func TestTurnedComparesPlansHoldStillAcrossADatedPriceChange(t *testing.T) {
 	}
 }
 
-// Turned Compare at 40 columns, with side's plan not known, keeps its
-// against it whole, head and figure: the last column holds its head's
-// cells, the others sharing what's left, the plans' bound, of the plans
-// known, within its share.
 func TestTurnedComparesAgainstItIsWholeAt40(t *testing.T) {
 	accounts := slices.Clone(threeFramed)
 	accounts[0].Plan, accounts[1].Plan = "ultra", "ultra"
@@ -192,13 +171,6 @@ func TestTurnedComparesAgainstItIsWholeAt40(t *testing.T) {
 	}
 }
 
-// Turned Compare gains WEEKS and WORTH after BY MODEL, a band each column,
-// the accounts' then all accounts': WEEKS' bands back to back under its
-// heading, each its name, the latest of the reach's peaks under their
-// columns, how many more the first band's peaks' row says, and Weeks'
-// facts at the right; WORTH's a blank row before each, its name on its
-// chart's top row, its chart from where the bars start to the frame's edge,
-// its axis and its peak under it, all accounts' on its own scale.
 func TestTurnedComparesWEEKSAndWORTHAreBands(t *testing.T) {
 	const at = 13
 	_, rows := chartedCompare(t, 73, turnedRows, chartedPage(t))

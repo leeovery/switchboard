@@ -8,11 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// accountsHelp are Accounts' parts as help explains them, after its keys, in
-// the design's order: Compare, its columns and how each row is counted; the
-// value of the period's use, worth and against its price; what all accounts
-// counts; Detail; and Tokens. With one account, Compare and all accounts go,
-// as they do from the page.
 func (f Frame) accountsHelp() []helpPart {
 	if f.Accounts.Alone() {
 		return []helpPart{f.valueHelp(), f.detailHelp(), tokensHelp()}
@@ -20,9 +15,6 @@ func (f Frame) accountsHelp() []helpPart {
 	return []helpPart{f.compareHelp(), f.valueHelp(), allAccountsHelp(), f.detailHelp(), tokensHelp()}
 }
 
-// tokensHelp is Accounts' Tokens as help explains it: the period's total and
-// its rows, as each period has them; its columns; v's splits; and how its
-// rows fill the screen and scroll.
 func tokensHelp() helpPart {
 	return helpPart{
 		heading: accountsHeading(AccountsTokens),
@@ -43,10 +35,6 @@ func tokensHelp() helpPart {
 	}
 }
 
-// compareHelp is Compare as help explains it: its columns and heads, and
-// their focus, but where Compare is turned, as CompareWide has it, holding
-// none; its charts; each group and how each row is counted; and a key to the
-// states its heads say.
 func (f Frame) compareHelp() helpPart {
 	focus := " `←` and `→` move the focus along the columns, scrolling them past as many as fit, all accounts staying " +
 		"put at the right; `enter` opens the account focused in Detail, and `esc` ends the focus."
@@ -78,8 +66,6 @@ func (f Frame) compareHelp() helpPart {
 	}
 }
 
-// statesHelp are an account's states in a word, each as Compare's heads say
-// it, in the order they're counted in, and what it means, as status says it.
 func statesHelp() []glyph {
 	var glyphs []glyph
 	for s := status.StateOpen; s <= status.StateNotRead; s++ {
@@ -88,13 +74,10 @@ func statesHelp() []glyph {
 	return glyphs
 }
 
-// periodsRun is how the periods run, as Accounts' and Projects' helps say it.
 const periodsRun = "The periods are never billing months, as switchboard knows no renewal date: a period is a length and the " +
 	"day it ends on. Today is that day, this week its week, 30 days and 12 months run back from it, and 12 weeks over its " +
 	"week and the 11 before. The period that reaches today is now; any other is past, and its when shows in its own colour."
 
-// pastLeaves is what leaves a past period, as Accounts' help says it: of
-// one account, alone, without WEEK USED, which only Compare draws.
 func pastLeaves(alone bool) string {
 	if alone {
 		return "In a past period, what tells now leaves: the account's state, its token line, USAGE and SESSIONS. " +
@@ -104,8 +87,6 @@ func pastLeaves(alone bool) string {
 		"and SESSIONS. LATELY tells each account's events up to the period's end."
 }
 
-// dialStepped is how the heading's readout names the period and how the
-// dial's keys step it, as each help of a tab the dial shows on says it.
 func dialStepped() string {
 	return "The heading's right names the period's range between `-` and `+`, and when it is between `<` and `>`, as " +
 		"`- 30 days +  < to 1 Sep >`. `-` and `+` step through " + prose.List(views.RangeNames()) + ", keeping the " +
@@ -114,11 +95,6 @@ func dialStepped() string {
 		"and `n` goes back to now"
 }
 
-// valueHelp is what the period's use was worth as help explains it: worth at
-// API prices, as of the price table's date where the page is read; against
-// its price, how a period is priced, and how all accounts sums the plans,
-// where there's more than one account; extra usage; the periods, each view
-// drawn sharing them; and a key to their marks.
 func (f Frame) valueHelp() helpPart {
 	asOf, plans := "", " An account without a plan has none."
 	if page := f.Accounts.Page; page != nil {
@@ -159,8 +135,6 @@ func (f Frame) valueHelp() helpPart {
 	}
 }
 
-// allAccountsHelp is all accounts as help explains it: what it counts, and
-// why it isn't the pool.
 func allAccountsHelp() helpPart {
 	return helpPart{
 		heading: "ALL ACCOUNTS",
@@ -181,9 +155,6 @@ func allAccountsHelp() helpPart {
 	}
 }
 
-// detailHelp is Detail as help explains it: the list, where there's more
-// than one account; the panel, above the rule and below it; WORTH and LATELY;
-// SESSIONS; and a key to BY DAY's shades and marks and WEEKS'.
 func (f Frame) detailHelp() helpPart {
 	var says []line
 	if !f.Accounts.Alone() {
@@ -224,14 +195,10 @@ func (f Frame) detailHelp() helpPart {
 	}
 }
 
-// byDaySwatch is a day of Detail's BY DAY at a level, as Days draws a day,
-// as wide as Detail draws its days, as detailDays has them.
 func (f Frame) byDaySwatch(level int) line {
 	return f.daySwatch(dayInk(level), level, false, f.detailDays())
 }
 
-// accountsHeading is the heading help explains a sub-tab of Accounts under:
-// its name, as the heading row names it, in capitals.
 func accountsHeading(v AccountsView) string {
 	return strings.ToUpper(accountsViews[v])
 }

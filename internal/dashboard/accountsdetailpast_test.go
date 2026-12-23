@@ -15,12 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// detailWidths are the widths Detail's rules over a past period hold at:
-// stacked at 52, 73 and 104, wide at 138, 160 and 173.
 var detailWidths = []int{52, 73, 104, 138, 160, 173}
 
-// backFrom is the period of the length given at now, stepped back as many
-// times as given, as < steps it, weeks starting on Monday.
 func backFrom(t *testing.T, length views.Length, now time.Time, back int) views.Period {
 	t.Helper()
 	period := length.Now()
@@ -33,18 +29,12 @@ func backFrom(t *testing.T, length views.Length, now time.Time, back int) views.
 	return period
 }
 
-// detailPeriod is a period Detail is drawn over at routedAt, Thursday 1
-// October, and its page over it.
 type detailPeriod struct {
 	name   string
 	period views.Period
 	page   *views.AccountsPage
 }
 
-// detailPeriods are this week, at now; Tue 29 Sep, gone, its weeks ending at
-// this week, still running; and last week, gone, its weeks ending before
-// this one: each with its page as the views give it, as detailsPage and
-// goneDetail have them.
 func detailPeriods(t *testing.T) []detailPeriod {
 	tue, lastWeek := backFrom(t, views.LengthToday, routedAt, 2), backFrom(t, views.LengthThisWeek, routedAt, 1)
 	return []detailPeriod{
@@ -54,12 +44,6 @@ func detailPeriods(t *testing.T) []detailPeriod {
 	}
 }
 
-// goneDetail is Detail's page of its frames over the period gone given, as
-// the views give it: its weeks named by Sunday 27 September, the last day of
-// their last whole week; where they end at this week, as thisWeek says, as
-// Tue 29 Sep's do, this week's days to come and its peak so far as now's;
-// else every week whole and a week earlier, none to come; and its worth's
-// buckets gone, none now's.
 func goneDetail(t *testing.T, period views.Period, thisWeek bool) *views.AccountsPage {
 	page := detailsPage(t)
 	page.Period, page.ThisWeek, page.WholeTo = period, thisWeek, time.Date(2026, time.September, 27, 0, 0, 0, 0, time.UTC)
@@ -80,7 +64,6 @@ func goneDetail(t *testing.T, period views.Period, thisWeek bool) *views.Account
 	return page
 }
 
-// worthBy is the page with each row's worth charted as given.
 func worthBy(page *views.AccountsPage, by views.WorthBy) *views.AccountsPage {
 	for _, row := range detailRows(page) {
 		row.WorthBy = views.WorthCharts{by}
@@ -88,7 +71,6 @@ func worthBy(page *views.AccountsPage, by views.WorthBy) *views.AccountsPage {
 	return page
 }
 
-// detailRows are the page's rows: each account's, then all accounts'.
 func detailRows(page *views.AccountsPage) []*views.AccountsRow {
 	rows := []*views.AccountsRow{&page.All}
 	for i := range page.Rows {
@@ -97,7 +79,6 @@ func detailRows(page *views.AccountsPage) []*views.AccountsRow {
 	return rows
 }
 
-// civilOf is the day of the date given, as dayfile.Civil gives it.
 func civilOf(t *testing.T, date string) time.Time {
 	t.Helper()
 	day, err := time.Parse(time.DateOnly, date)
@@ -107,10 +88,6 @@ func civilOf(t *testing.T, date string) time.Time {
 	return day
 }
 
-// pastDrawn is Detail as its form draws it whole: the frame and Detail of its
-// moment, laid out as detailIn lays it; its canvas, wide its panel with the
-// list beside it, stacked the stack; its rows as text; and whether it's
-// wide.
 type pastDrawn struct {
 	f    Frame
 	d    detailDrawn
@@ -119,9 +96,6 @@ type pastDrawn struct {
 	wide bool
 }
 
-// drawnOver is Detail of doc at routedAt, work chosen, width cells wide,
-// over the period given, its dial as at routedAt, as pastDrawn has it, the
-// frame changed as given.
 func drawnOver(width int, dp detailPeriod, doc status.Document, change ...func(*Frame)) pastDrawn {
 	f := detailFrame(Look{}, framedAccounts, "work", "", dp.page, nil)
 	f.Width, f.Period, f.Dial = width, dp.period, views.DialOf(dp.period, routedAt, time.Monday, time.Time{})
@@ -131,7 +105,6 @@ func drawnOver(width int, dp detailPeriod, doc status.Document, change ...func(*
 	return detailDrawnAt(f, doc, routedAt)
 }
 
-// detailDrawnAt is Detail in the frame f of doc at now, as pastDrawn has it.
 func detailDrawnAt(f Frame, doc status.Document, now time.Time) pastDrawn {
 	l, wide := f.detailIn(f.Moment(doc, now))
 	d := f.detailDrawn(doc, now, l)
@@ -145,8 +118,6 @@ func detailDrawnAt(f Frame, doc status.Document, now time.Time) pastDrawn {
 	return pastDrawn{f: f, d: d, c: c, rows: textOf(c.rows(Look{})), wide: wide}
 }
 
-// head is the text of how Detail heads the account: wide, its head, from the
-// panel's column; stacked, the row under the picker.
 func (p pastDrawn) head() string {
 	if !p.wide {
 		return p.rows[1]
@@ -154,37 +125,25 @@ func (p pastDrawn) head() string {
 	return strings.TrimSpace(cellsFrom(p.rows[0], p.d.l.panel))
 }
 
-// cellsFrom is the row from column x on.
 func cellsFrom(row string, x int) string {
 	runes := []rune(row)
 	return string(runes[min(x, len(runes)):])
 }
 
-// cellsOf is the row's cells from column x to column end.
 func cellsOf(row string, x, end int) string {
 	runes := []rune(row)
 	runes = append(runes, []rune(strings.Repeat(" ", max(end-len(runes), 0)))...)
 	return string(runes[x:end])
 }
 
-// pastWorld is the world Detail is drawn of over a past period: the auto
-// world, work's token's year up in 21 days, and what befell its accounts.
 func pastWorld() status.Document {
 	return usageWorld(extraOff, tokenLeft("work", 21), happened(onAuto()...))
 }
 
-// allChosen chooses all accounts in Detail's frame.
 func allChosen(f *Frame) {
 	f.Accounts.Chosen = ""
 }
 
-// In a past period what tells the moment leaves Detail, wide and stacked:
-// the state the head says, of an account or counted of all accounts, the
-// token's line, the list's states' marks, their cells kept blank and never
-// picked out as newly changed, and USAGE; THIS WEEK, titled by the dial,
-// heads on BY MODEL's row, wide, and under the picker, stacked. Where its
-// wide form starts holds as at now, so a step in time never turns it stacked
-// or wide. At now each shows.
 func TestAPastDetailsMomentLeaves(t *testing.T) {
 	doc := pastWorld()
 	periods := detailPeriods(t)
@@ -239,10 +198,6 @@ func TestAPastDetailsMomentLeaves(t *testing.T) {
 	}
 }
 
-// Wide, in a past period, THIS WEEK heads on BY MODEL's row at its column,
-// ending at the weeks' edge, and BY MODEL's bar and its versions end a cell
-// before it; the rule sits two rows under the lower of BY MODEL's last row
-// and THIS WEEK's.
 func TestAPastDetailsFiguresStandBesideBYMODEL(t *testing.T) {
 	doc := pastWorld()
 	for _, width := range detailWidths {
@@ -258,16 +213,8 @@ func TestAPastDetailsFiguresStandBesideBYMODEL(t *testing.T) {
 	}
 }
 
-// Wide, in a past period, THIS WEEK's title wider than its column, as the
-// widest of the past names are with one account or several, ends at the
-// weeks' edge, and BY MODEL's bar and its versions end a cell before
-// wherever it starts; THIS WEEK's items stay at its column. Each title is a
-// past 12 months': "12 MONTHS TO 1 OCT 2025", a step back from routedAt, 23
-// cells, and "12 MONTHS TO 30 SEP 2025", a step back from the day before,
-// 24; the column is 22 cells with one account, as "Fable wk ×54" takes it,
-// and 23 with two or three, as all accounts' extra use on for one fewer
-// than every account takes it. Each count of accounts runs wide at one
-// width at least.
+// The titles are 23 and 24 cells. The column is 22 with one account, as
+// "Fable wk ×54" takes it, and 23 with more.
 func TestAPastDetailsTitleWiderThanItsColumnEndsAtTheWeeksEdge(t *testing.T) {
 	doc := pastWorld()
 	columns := map[int]int{1: 22, 2: 23, 3: 23}
@@ -303,10 +250,6 @@ func TestAPastDetailsTitleWiderThanItsColumnEndsAtTheWeeksEdge(t *testing.T) {
 	}
 }
 
-// standsBesideBYMODEL fails the test unless, as p draws it, THIS WEEK's
-// title heads on BY MODEL's row at titleAt, BY MODEL's bar and its versions
-// end a cell before it, and the rule sits two rows under the lower of BY
-// MODEL's last row and THIS WEEK's.
 func standsBesideBYMODEL(t *testing.T, p pastDrawn, titleAt int) {
 	t.Helper()
 	l := p.d.l
@@ -336,8 +279,6 @@ func standsBesideBYMODEL(t *testing.T, p pastDrawn, titleAt int) {
 	}
 }
 
-// lastRowWith is the last row from row from on, each from it holding text
-// between columns x and end, from - 1 where from holds none.
 func lastRowWith(rows []string, from, x, end int) int {
 	last := from - 1
 	for y := from; y < len(rows) && strings.TrimSpace(cellsOf(rows[y], x, end)) != ""; y++ {
@@ -346,13 +287,6 @@ func lastRowWith(rows []string, from, x, end int) int {
 	return last
 }
 
-// A past period's weeks are said by where they end, wide and stacked, as the
-// views word them: the rule, wide, "the last eight weeks" where they end at
-// this week, a past day of it as Tue 29 Sep among them, else by the last day
-// of the last, "the eight weeks to Sun 27 Sep"; and the facts, in every
-// period gone, by the last day of the last whole week, "limit hit 0 of the 2
-// weeks to Sun 27 Sep", in whichever form fits, as at now they're "of the
-// last 2 weeks".
 func TestAPastDetailsWeeksAreSaidByWhereTheyEnd(t *testing.T) {
 	am := fewerWeeksMoment(t)
 	tests := []struct {
@@ -398,8 +332,6 @@ func TestAPastDetailsWeeksAreSaidByWhereTheyEnd(t *testing.T) {
 	}
 }
 
-// fewerWeeksMoment is Thursday 1 October, the ledger begun on Monday 14
-// September, work's weeks and side's ended in two whole weeks alone.
 func fewerWeeksMoment(t *testing.T) viewstest.AccountsMoment {
 	for _, am := range viewstest.AccountsMoments() {
 		if am.Name == "fewer than seven weeks recorded" {
@@ -410,12 +342,6 @@ func fewerWeeksMoment(t *testing.T) viewstest.AccountsMoment {
 	return viewstest.AccountsMoment{}
 }
 
-// BY DAY, all accounts' weeks and WORTH mark nothing as now's in a past
-// period, wide and stacked, but this week as now does where it shows: the
-// last week's first day, heading BY DAY or all accounts' table where it
-// shows a week, is bold where it's this week, as it is at now and at Tue 29
-// Sep, and BY DAY's days to come, where the page has any, "··"; and WORTH's
-// axis names no bucket bold in a period gone, as at now it names now's.
 func TestAPastDetailMarksNothingAsNowsButThisWeekWhereItShows(t *testing.T) {
 	doc := pastWorld()
 	for _, width := range detailWidths {
@@ -449,9 +375,6 @@ func TestAPastDetailMarksNothingAsNowsButThisWeekWhereItShows(t *testing.T) {
 	}
 }
 
-// lastHeadIsThisWeeks fails the test unless the page's last week's first
-// day, on row y of c, is bold where it's this week, as the page's ThisWeek
-// has it, and only there.
 func lastHeadIsThisWeeks(t *testing.T, c *canvas, y int, page *views.AccountsPage) {
 	t.Helper()
 	rows := textOf(c.rows(Look{}))
@@ -465,7 +388,6 @@ func lastHeadIsThisWeeks(t *testing.T, c *canvas, y int, page *views.AccountsPag
 	}
 }
 
-// cellsAlong are the cells of row y of c.
 func cellsAlong(c *canvas, y int) []*cell {
 	cells := make([]*cell, c.width)
 	for x := range cells {
@@ -474,12 +396,6 @@ func cellsAlong(c *canvas, y int) []*cell {
 	return cells
 }
 
-// In a past period LATELY tells the events the watch holds up to the end of
-// its last day, wide and stacked, in place of the document's, none picked
-// out as fresh, as nothing in the past is, though an id is now's; once they're
-// held and none is told, it says it has nothing lately, never how the router
-// stands now; and while they're read, it says nothing, the heading saying
-// loading…. At now it tells the document's.
 func TestAPastDetailsLATELYTellsTheEventsHeld(t *testing.T) {
 	doc := pastWorld()
 	periods := detailPeriods(t)

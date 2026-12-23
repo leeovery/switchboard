@@ -10,18 +10,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// trendsYear is plainYear with limits hit in both windows, as the capture
-// world's are, whose totals are too wide for a phone's three columns.
 func trendsYear() views.YearPage {
 	page := plainYear()
 	page.Numbers.Limits = map[string]int{"7d": 3, "5h": 412}
 	return page
 }
 
-// trendsFrame is a frame of Trends, in nord, of a terminal the size given,
-// with the sections named shown, YEAR's and BY MONTH's page trendsYear's,
-// MODELS BY DAY's daysWorld's, the last 12 months read, its windows named
-// as claude names them.
 func trendsFrame(t *testing.T, width, height int, sections ...string) Frame {
 	t.Helper()
 	f := graphsFrame(width, height, GraphsSectionsNamed(sections))
@@ -34,10 +28,8 @@ func trendsFrame(t *testing.T, width, height int, sections ...string) Frame {
 	return f
 }
 
-// everyTrend are every section of Trends' names.
 var everyTrend = []string{"week", "pool", "glance", "when", "year", "months", "models"}
 
-// pastPlaced is where Trends lays the section out in the frame.
 func pastPlaced(t *testing.T, f Frame, s GraphsSection) graphsPlaced {
 	t.Helper()
 	laid := f.graphsLaid()
@@ -48,8 +40,6 @@ func pastPlaced(t *testing.T, f Frame, s GraphsSection) graphsPlaced {
 	return laid.sections[i]
 }
 
-// figureLabels are the labels of the figures of each column given, as the
-// form labels them.
 func figureLabels(y yearDrawn) [][]string {
 	var labels [][]string
 	for _, c := range y.laid.columns {
@@ -62,9 +52,6 @@ func figureLabels(y yearDrawn) [][]string {
 	return labels
 }
 
-// YEAR's totals sit beside the grid where the width holds both, as at 173;
-// else under it, in three columns at 108; and at 73, a phone's, in two, the
-// third's figures on a row under the rest, so none goes unsaid.
 func TestTrendsYearsTotalsSitBesideTheGridWhereTheyFitElseUnderIt(t *testing.T) {
 	tests := []struct {
 		width   int
@@ -97,9 +84,6 @@ func TestTrendsYearsTotalsSitBesideTheGridWhereTheyFitElseUnderIt(t *testing.T) 
 	}
 }
 
-// On a phone, the row under YEAR's totals has the busiest day under the
-// first column's figures and the longest run under the second's, each
-// labelled short, as the rest are.
 func TestTrendsYearsRowUnderItsTotalsLinesUpWithTheirColumns(t *testing.T) {
 	f := trendsFrame(t, 73, 61, "year")
 	y, _ := f.graphsYear()
@@ -113,9 +97,6 @@ func TestTrendsYearsRowUnderItsTotalsLinesUpWithTheirColumns(t *testing.T) {
 	}
 }
 
-// Under the grid, YEAR's totals spread to end where the grid's last week
-// ends, on a phone as at 108 and 138, the room between their columns shared;
-// where one column holds them, it's left as it is.
 func TestTrendsYearsTotalsUnderTheGridEndWhereItEnds(t *testing.T) {
 	ends := func(y yearDrawn) (grid, totals int) {
 		c := newCanvas(y.Width, y.daysRows())
@@ -154,8 +135,6 @@ func TestTrendsYearsTotalsUnderTheGridEndWhereItEnds(t *testing.T) {
 	}
 }
 
-// YEAR's totals spread by their figures at their widest, never as drawn, so
-// a busiest day narrower than the widest moves no column.
 func TestTrendsYearsSpreadHoldsStillAsItsFiguresChange(t *testing.T) {
 	for _, width := range []int{108, 138} {
 		var at [][]int
@@ -177,10 +156,6 @@ func TestTrendsYearsSpreadHoldsStillAsItsFiguresChange(t *testing.T) {
 	}
 }
 
-// Where YEAR's totals leave a column, its figures go under the columns that
-// stay, each laid out as wide as every figure it then holds, so none is cut
-// short: in a quiet year, whose short figures size narrow columns, and in
-// one whose moved figures are the widest of all.
 func TestTrendsYearsFiguresMovedUnderTheRestAreWhole(t *testing.T) {
 	quiet, slight := trendsYear(), trendsYear()
 	quiet.Numbers = views.YearNumbers{Requests: 1234, Sessions: 56, Amount: usd(140), Cost: usd(7200), Ratio: ratioOf(140, 7200), BusiestDay: "2026-09-22", LongestRun: 120}
@@ -204,8 +179,6 @@ func TestTrendsYearsFiguresMovedUnderTheRestAreWhole(t *testing.T) {
 	}
 }
 
-// BY MONTH's bars take the width left, the largest month's ending as far
-// short of the edge as a month's name starts in from the left.
 func TestTrendsByMonthsBarsTakeTheWidthLeft(t *testing.T) {
 	for _, width := range []int{173, 108, 73} {
 		trends, _ := trendsFrame(t, width, 60, "months").graphsYear()
@@ -224,9 +197,6 @@ func TestTrendsByMonthsBarsTakeTheWidthLeft(t *testing.T) {
 	}
 }
 
-// MODELS BY DAY's names' column is its families' alone; its key a row, wide
-// or narrow: the shades, what they are where it's wide, and the days to
-// come.
 func TestTrendsModelsByDayIsTheFamiliesStrips(t *testing.T) {
 	tests := []struct {
 		width int
@@ -250,9 +220,6 @@ func TestTrendsModelsByDayIsTheFamiliesStrips(t *testing.T) {
 	}
 }
 
-// Each of the new sections' headings carries its key at the right of its
-// rule; BY MONTH's and MODELS BY DAY's say what they show where it fits
-// whole, and nothing where it doesn't, as BY MONTH's at 73.
 func TestTrendsNewSectionsHeadingsCarryTheirKeys(t *testing.T) {
 	tests := []struct {
 		width int
@@ -282,8 +249,6 @@ func TestTrendsNewSectionsHeadingsCarryTheirKeys(t *testing.T) {
 	}
 }
 
-// Before their pages are built, YEAR, BY MONTH and MODELS BY DAY are each a
-// heading over a blank row, and BY MONTH's says nothing yet.
 func TestTrendsNewSectionsWaitForTheirPages(t *testing.T) {
 	f := graphsFrame(173, 53, GraphsSectionsNamed([]string{"year", "months", "models"}))
 	rows := textOf(f.Draw(threeRouted(), now))
@@ -300,11 +265,6 @@ func TestTrendsNewSectionsWaitForTheirPages(t *testing.T) {
 	}
 }
 
-// Scrolled to each section's heading, the view shows it on its first row, no
-// further than shows the last, over the legend, held at the view's foot as
-// Graphs holds it, the state row saying what's out of view; and a page never
-// ends on a heading without the first row under it, as MODELS BY DAY's at
-// 108, whose row over the legend is blank in its place.
 func TestTrendsScrollsToEachSectionOverTheLegend(t *testing.T) {
 	legend := "▆▆ room left   ⠂⠄⡀ where it's heading   ✕ runs out"
 	tests := []struct {
@@ -331,10 +291,6 @@ func TestTrendsScrollsToEachSectionOverTheLegend(t *testing.T) {
 	}
 }
 
-// YEAR, BY MONTH and MODELS BY DAY are laid out only while they show, YEAR's
-// Year while YEAR or BY MONTH does; and a frame Built lays them out once,
-// every look at it, or at a copy alike, sharing what it laid, where a copy
-// of another width lays them afresh.
 func TestTrendsLaysOutItsPastOnlyWhileItShowsAndOnceAFrame(t *testing.T) {
 	for _, tt := range []struct {
 		sections     []string
@@ -361,8 +317,6 @@ func TestTrendsLaysOutItsPastOnlyWhileItShowsAndOnceAFrame(t *testing.T) {
 	}
 }
 
-// Trends is the tab's name, in the title row, its key and its place, after
-// Runway, as Graphs' were.
 func TestTrendsIsTheTabsName(t *testing.T) {
 	f := graphsFrame(173, 53, GraphsSections{})
 	if Graphs.Title() != "Trends" || !strings.Contains(textOf(f.Draw(threeRouted(), now))[0], "   Runway   Trends   Log") || Views()[5] != Graphs {
@@ -370,9 +324,6 @@ func TestTrendsIsTheTabsName(t *testing.T) {
 	}
 }
 
-// v cycles what YEAR shows from all use through each version its page
-// lists, then each account, and back to all; before its page is built, or
-// with nothing to show alone, nothing.
 func TestTrendsVCyclesWhatYearShows(t *testing.T) {
 	g := GraphsShown{Accounts: threeConfigured, Read: true, Year: &views.YearPage{Versions: []string{"Opus 5.5", "Sonnet 5"}, Accounts: []string{"work", "side"}}}
 	var shown []string
@@ -390,8 +341,6 @@ func TestTrendsVCyclesWhatYearShows(t *testing.T) {
 	}
 }
 
-// ← and → step YEAR shown for one account between the accounts configured,
-// round; and do nothing where it shows all use or a version.
 func TestTrendsArrowsStepTheYearShownForOneAccount(t *testing.T) {
 	g := GraphsShown{Accounts: threeConfigured, Split: views.YearAsk{Account: "work"}}
 	var stepped []string

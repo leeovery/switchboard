@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// wideFoot and turnedFoot draw Compare's rows, wide and turned, as a test
-// reads them, with what starts VALUE's last row in each form.
 var (
 	wideFoot = compareFoot{valueLast: "  against its price", drawn: func(f Frame, doc status.Document) *canvas {
 		return f.comparing(doc, routedAt).rows()
@@ -20,19 +18,11 @@ var (
 	}}
 )
 
-// compareFoot is a form of Compare's rows, as drawn draws them, and what
-// starts VALUE's last row in it.
 type compareFoot struct {
 	valueLast string
 	drawn     func(f Frame, doc status.Document) *canvas
 }
 
-// Compare's last line, wide or turned, a blank row under VALUE, says how
-// many accounts no longer here all accounts' totals include, as the
-// period's page counts them, one or many, in text.faint, two cells in: in
-// full where it fits the frame's edge, then without "all accounts'", and
-// only where neither fits, its shorter form cut with …. Where they include
-// none, there's no line and no blank row: VALUE ends Compare.
 func TestCompareSaysHowManyAccountsNoLongerHereAllAccountsTotalsInclude(t *testing.T) {
 	tests := []struct {
 		name  string

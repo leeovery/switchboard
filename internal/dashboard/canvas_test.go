@@ -17,11 +17,10 @@ import (
 
 func TestTextIsDrawnACellAGlyph(t *testing.T) {
 	tests := []struct {
-		name string
-		x    int
-		text string
-		want string
-		// wantEnd is the column text returns: the one after it.
+		name    string
+		x       int
+		text    string
+		want    string
 		wantEnd int
 	}{
 		{name: "from a column", x: 2, text: "abc", want: "  abc", wantEnd: 5},
@@ -47,8 +46,6 @@ func TestTextIsDrawnACellAGlyph(t *testing.T) {
 	}
 }
 
-// Every span of every frame is drawn so: splitting it into glyphs mustn't
-// cost a frame anything.
 func TestDrawingTextAllocatesNothing(t *testing.T) {
 	c := newCanvas(80, 1)
 	const text = "work · Work  session 64% · resets 14:42 漢字"
@@ -97,9 +94,8 @@ func TestEachRowIsDrawnInItsLook(t *testing.T) {
 	c.line(1, 1, line{{"5 sessions · auto", mutedInk}})
 
 	tests := []struct {
-		name string
-		look Look
-		// check checks what each row reads.
+		name  string
+		look  Look
 		check func(t *testing.T, rows []string)
 	}{
 		{name: "the zero look, as text alone, ending at its last glyph", look: Look{}, check: func(t *testing.T, rows []string) {
@@ -149,7 +145,6 @@ func TestASurfaceKeepsTheGlyphsOnIt(t *testing.T) {
 	tests := []struct {
 		name string
 		fade float64
-		// want is the surface's colour, as a background's SGR.
 		want string
 	}{
 		{name: "just laid", fade: 0, want: "48;2;61;64;70"},
@@ -188,8 +183,6 @@ func TestASurfaceShowsInALookThatCantBlendUntilHalfFaded(t *testing.T) {
 	}
 }
 
-// The surfaces that show without colour: a selected row's, bg.selection,
-// and a field's cursor's, text.primary.
 func TestWithoutColourASurfaceShowsOnlyOnBgSelectionAndTheCursorAndThereReversed(t *testing.T) {
 	for tok := theme.TextPrimary; tok.String() != ""; tok++ {
 		c := newCanvas(4, 1)
@@ -242,7 +235,6 @@ func TestEachSelectedRowIsReversedWithoutColourAndOnBgSelectionInColour(t *testi
 	tests := []struct {
 		name string
 		c    *canvas
-		// rows are the rows on bg.selection.
 		rows []int
 	}{
 		{name: "the routing card's cursor", c: card, rows: []int{15}},
@@ -288,7 +280,6 @@ func TestEachSelectedRowIsReversedWithoutColourAndOnBgSelectionInColour(t *testi
 	}
 }
 
-// reversedRows are the rows, by index, drawn with an SGR that reverses.
 func reversedRows(rows []string) []int {
 	var reversed []int
 	for y, row := range rows {
@@ -347,9 +338,6 @@ func TestEveryCellOfThePageBehindACardButTheClockIsFadedAndNothingInItBold(t *te
 	}
 }
 
-// Behind a card, the heading's clock ticks on at the frame's Clock, drawn as
-// it is with no card open, while the page behind it, its countdowns among
-// it, stands as it's drawn at the moment it's of, faded.
 func TestBehindACardTheClockTicksOnBrightWhileThePageStandsStill(t *testing.T) {
 	doc, later := threeRouted(), now.Add(10*time.Minute)
 	f := frameOf(160, 40)
@@ -384,8 +372,6 @@ func TestBehindACardTheClockTicksOnBrightWhileThePageStandsStill(t *testing.T) {
 	}
 }
 
-// clockCells is how many cells the heading's clock takes at at, its date
-// and its time.
 func clockCells(at time.Time) int {
 	return ansi.StringWidth(prose.Day(at) + "  " + prose.ToTheSecond(at, at))
 }
@@ -464,8 +450,6 @@ func TestBehindACardWithoutColourThePageLosesOnlyItsBold(t *testing.T) {
 	}
 }
 
-// A canvas within bounds, within others, draws only where both hold: an
-// inner clip never reaches past the outer.
 func TestACanvasWithinBoundsWithinOthersDrawsOnlyWhereBothHold(t *testing.T) {
 	c := newCanvas(6, 4)
 	inner := c.within(bounds{x: 1, y: 1, width: 4, rows: 2}).within(bounds{x: 0, y: 0, width: 3, rows: 4})
@@ -480,8 +464,6 @@ func TestACanvasWithinBoundsWithinOthersDrawsOnlyWhereBothHold(t *testing.T) {
 	}
 }
 
-// unpaintedRuns are the runs of text in row drawn without the canvas, Nord's,
-// under them.
 func unpaintedRuns(row string) []string {
 	var off []string
 	for _, run := range regexp.MustCompile(`(\x1b\[[0-9;]*m)([^\x1b]+)`).FindAllStringSubmatch(row, -1) {

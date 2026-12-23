@@ -41,11 +41,8 @@ func TestACardIsItsNaturalWidthOrTheScreensLessACellEitherSide(t *testing.T) {
 	}
 }
 
-// laidWidth is the natural width of a card the tests lay out.
 const laidWidth = 82
 
-// laidCard is a card of a body of the lines given, with keys or none, its
-// cursor on the rows given, laidWidth wide at its natural.
 type laidCard struct {
 	body []line
 	keys []Key
@@ -61,9 +58,7 @@ func TestACardIsDrawnCentredOverThePage(t *testing.T) {
 		name          string
 		width, height int
 		card          laidCard
-		// x and y are where its top left corner is, and rows how many it
-		// takes.
-		x, y, rows int
+		x, y, rows    int
 	}{
 		{name: "with keys", width: 160, height: 37, card: laidCard{body: make([]line, 13), keys: []Key{{Key: "esc", Does: "cancel"}}}, x: 39, y: 9, rows: 18},
 		{name: "without keys", width: 160, height: 37, card: laidCard{body: make([]line, 13)}, x: 39, y: 10, rows: 17},
@@ -138,10 +133,6 @@ func TestACardWithAsMuchBodyAsItHasRoomForTakesAllButTheRowsSpare(t *testing.T) 
 	}
 }
 
-// A card whose body is taller than the page has room for is as tall as the
-// page: its title in its top edge on the first row, its keys and its foot on
-// the last two, and its body cut above them, its rows from its top as many
-// as fit, the cursor's light with them, never over its keys.
 func TestACardTallerThanThePageKeepsItsKeysAndCutsItsBody(t *testing.T) {
 	f := frameOf(160, 12)
 	body := make([]line, 13)
@@ -191,8 +182,6 @@ func TestHelpIsTitledAsThePageIsNamed(t *testing.T) {
 	}
 }
 
-// A card of a line placed by it sits where it's placed; one of no line, or
-// of one it couldn't be placed by, is centred.
 func TestACardPlacedByItsLineSitsThere(t *testing.T) {
 	tests := []struct {
 		name string
@@ -219,9 +208,6 @@ func TestNoCardScrollsWhileNoneIsOpen(t *testing.T) {
 	}
 }
 
-// widerForms are each card's and panel's forms, and the printout's
-// header's and the picker's, by the frame's width: whether it's in its
-// wider form there, and the width that form starts at, where its parts fit.
 var widerForms = []struct {
 	name  string
 	wider func(width int) bool
@@ -258,8 +244,6 @@ func TestEachCardsFormSwitchesOnceAsTheWidthGrows(t *testing.T) {
 	}
 }
 
-// stackedRows counts the rows of the routing card on the frame stacked, its
-// windows on a line of their own under its name, as its body draws them.
 func stackedRows(r RoutingCard, f Frame) int {
 	n := 0
 	for _, l := range plains(r.card(f).body) {
@@ -270,12 +254,8 @@ func stackedRows(r RoutingCard, f Frame) int {
 	return n
 }
 
-// refusedEnd is a refused token's reason, as closedBy says it: the token's,
-// never a family's.
 var refusedEnd = tokenRefused(status.Refusal{Status: 401})
 
-// A refused token's reason, of any status code, fits within a row's end at
-// its least, so it's never cut where a time's isn't.
 func TestATokenRefusedFitsARowsEnd(t *testing.T) {
 	for code := 100; code <= 999; code++ {
 		if said := tokenRefused(status.Refusal{Status: code}); ansi.StringWidth(said) > endLeast() {
@@ -284,9 +264,6 @@ func TestATokenRefusedFitsARowsEnd(t *testing.T) {
 	}
 }
 
-// widestEnds is the routing card of the frames' world with its rows' ends
-// at their widest: a limit's reason back another day, a token refused,
-// as refusedEnd, and the 5-hour's use at its widest.
 func widestEnds() RoutingCard {
 	return routedCard(func(r *RoutingCard) {
 		r.Rows[1].Reason = widestHeld()
@@ -319,9 +296,6 @@ func TestTheRoutingCardsRowsAreStackedAlikeWhateverTheySay(t *testing.T) {
 	}
 }
 
-// A long name narrows toward 8 before a row's end is cut, on one line or
-// stacked, wherever the name at 8 and the end at its least fit beside the
-// mark and the state.
 func TestALongNameNarrowsBeforeARowsEndIsCut(t *testing.T) {
 	r := widestEnds()
 	r.Rows[3].Name = "a-very-long-account-name"
@@ -340,8 +314,6 @@ func TestALongNameNarrowsBeforeARowsEndIsCut(t *testing.T) {
 	}
 }
 
-// shownOf is how many characters of what's said the body shows, from its
-// start, whole or cut with an ellipsis.
 func shownOf(body, said string) int {
 	runes := []rune(said)
 	for n := len(runes); n > 0; n-- {
@@ -356,9 +328,6 @@ func shownOf(body, said string) int {
 	return 0
 }
 
-// basedOf is how many characters of what's said the base draws in cells
-// cells, its names in a column of 11: whole where it fits, else cut to a
-// cell short of them, for its ellipsis.
 func basedOf(said string, cells int) int {
 	if n := len([]rune(said)); n <= cells {
 		return n
@@ -366,9 +335,6 @@ func basedOf(said string, cells int) int {
 	return max(cells-1, 0)
 }
 
-// Where the stacked card is narrowest, its words say no less than the
-// base's, its names in a column of 11: auto's description from column 16,
-// and each row's end two cells after closed, from 24, whatever the names.
 func TestTheNarrowestStackedCardSaysNoLessThanBefore(t *testing.T) {
 	long := widestEnds()
 	long.Rows[3].Name = "a-very-long-account-name"
@@ -389,8 +355,6 @@ func TestTheNarrowestStackedCardSaysNoLessThanBefore(t *testing.T) {
 	}
 }
 
-// One line never cuts a name the base's column of 11 holds whole: a name of
-// 9 to 11 cells keeps them all there, the card stacking first.
 func TestOneLineNeverCutsANameItsOldColumnHeld(t *testing.T) {
 	r := routedCard(func(r *RoutingCard) { r.Rows[1].Name = "engineering" })
 	switches := 0
