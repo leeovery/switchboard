@@ -12,15 +12,11 @@ import (
 	"github.com/leeovery/switchboard/internal/childenv"
 )
 
-// plutilPath is macOS's plutil, by its path, as no other program of that
-// name is to read a plist.
+// By its path, so no other plutil on PATH reads a plist.
 const plutilPath = "/usr/bin/plutil"
 
-// Plutil runs macOS's plutil with args, and returns what it printed on its
-// standard output, as a Runner does, failing with what it printed, on its
-// standard error and its standard output both, as which it writes a failure
-// to may vary with what it's asked. It runs in no more of this process's
-// environment than it needs, as Launchctl does.
+// Plutil's error holds both outputs, as which one plutil writes a failure to may
+// vary with what it's asked.
 func Plutil(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, plutilPath, args...)
 	cmd.Env = childenv.Minimal(os.Getenv)

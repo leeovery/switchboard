@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/service"
 )
 
-// proxyVariable is a variable added to a plist by hand, which only the plist
-// in place sets.
 const proxyVariable = "\t\t<key>HTTPS_PROXY</key>\n\t\t<string>http://proxy.example:8080</string>\n"
 
 func TestMoveOverWritesAPlistFromBeforeTheCopyAfreshToRunIt(t *testing.T) {
@@ -27,13 +25,9 @@ func TestMoveOverWritesAPlistFromBeforeTheCopyAfreshToRunIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// As install writes it now, ExitTimeOut and ProcessType among its keys,
-	// with a variable added by hand.
 	want := strings.Replace(string(written), "\t</dict>\n\t<key>RunAtLoad</key>", proxyVariable+"\t</dict>\n\t<key>RunAtLoad</key>", 1)
 	s.putPlist(t, beforeTheCopy(want))
 	running := writeVersion(t, filepath.Join(s.root, "Cellar", "switchboard", "1.2.3", "bin", "switchboard"), "switchboard 1.2.3")
-	// The plist's program a link to the binary the router runs as, as
-	// Homebrew's is.
 	relinkTo(t, s.binary, running)
 	var restarted []string
 
@@ -91,8 +85,7 @@ func TestMoveOverLeavesThePlistAsItWasWhereTheCopyCantBeMade(t *testing.T) {
 	s := newSetup(t, nil, nil)
 	s.launchctl.refuse = true
 	plist := s.plistBeforeTheCopy(t)
-	// The copy's directory there, its lock with it, but nothing more can be
-	// written into it, as on a full disk.
+	// Nothing more can be written into the copy's directory, as on a full disk.
 	unlock, err := routercopy.At(s.routerCopy).Lock()
 	if err != nil {
 		t.Fatal(err)
@@ -157,8 +150,8 @@ func TestMoveOverIsPutOffWhereTheBinaryWasntThereAsTheRouterStarted(t *testing.T
 	s.launchctl.refuse = true
 	plist := s.plistBeforeTheCopy(t)
 	link := filepath.Join(s.root, "opt", "bin", "switchboard")
-	// Found leading nowhere as the router started, as for a moment while an
-	// upgrade moves the link on, and leading to a version since.
+	// Leading nowhere as the router started, as for a moment while an upgrade moves
+	// the link on.
 	relinkTo(t, link, filepath.Join(s.root, "Cellar", "switchboard", "1.0", "bin", "switchboard"))
 	m := moving(link, refuseRestart(t))
 	writeVersion(t, filepath.Join(s.root, "Cellar", "switchboard", "1.0", "bin", "switchboard"), "switchboard 1.0")
@@ -243,8 +236,8 @@ func TestMoveOverIsPutOffWhileTheCopysLockIsHeld(t *testing.T) {
 func TestMoveOverIsPutOffWhereThePlistKeepsTheCopyElsewhere(t *testing.T) {
 	s := newSetup(t, map[string]string{"XDG_DATA_HOME": "<root>/data"}, nil)
 	s.launchctl.refuse = true
-	// Installed from a shell keeping switchboard's data elsewhere since the
-	// router started.
+	// Installed from a shell keeping switchboard's data elsewhere, since the router
+	// started.
 	plist := s.plistBeforeTheCopy(t)
 	cfg := s.cfg
 	cfg.Getenv = func(key string) string {
@@ -264,7 +257,6 @@ func TestMoveOverIsPutOffWhereThePlistKeepsTheCopyElsewhere(t *testing.T) {
 func TestMoveOverIsPutOffWhereThePlistsProgramIsntTheBinaryTheRouterRunsAs(t *testing.T) {
 	s := newSetup(t, nil, nil)
 	s.launchctl.refuse = true
-	// Edited by hand to start the router through a shell.
 	lines, i := programLines(s.plistBeforeTheCopy(t))
 	lines[i], lines[i+1] = "\t\t<string>/bin/sh</string>\n\t\t<string>-c</string>", "\t\t<string>exec "+s.binary+" serve</string>"
 	plist := strings.Join(lines, "\n")
@@ -311,14 +303,10 @@ func TestInstallWaitsForAMoveHoldingTheCopysLock(t *testing.T) {
 	s.checkPlist(t, s.binary, "")
 }
 
-// moving is what a router running binary, as it stands now, moves over with,
-// restarting into its copy as restart does.
 func moving(binary string, restart func(routercopy.Copy) error) service.MovingOver {
 	return service.MovingOver{Binary: binary, Running: router.Watch(binary), Restart: restart}
 }
 
-// relinkTo has the link at path lead to target, replacing any link there
-// whole, as an upgrade moves a link on.
 func relinkTo(t *testing.T, path, target string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -333,8 +321,6 @@ func relinkTo(t *testing.T, path, target string) {
 	}
 }
 
-// checkNothingCopied checks the copy's directory holds nothing but its
-// lock: no copy, and nothing staged left beside where it goes.
 func checkNothingCopied(t *testing.T, s *setup) {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Dir(s.routerCopy))
@@ -348,15 +334,11 @@ func checkNothingCopied(t *testing.T, s *setup) {
 	}
 }
 
-// plistBeforeTheCopy puts the plist install wrote before the router's copy
-// in the service's place, running the setup's binary itself, and returns it.
 func (s *setup) plistBeforeTheCopy(t *testing.T) string {
 	t.Helper()
 	return s.plistBeforeTheCopyRunning(t, s.binary)
 }
 
-// plistBeforeTheCopyRunning puts the plist install wrote before the router's
-// copy in the service's place, running binary itself, and returns it.
 func (s *setup) plistBeforeTheCopyRunning(t *testing.T, binary string) string {
 	t.Helper()
 	written, err := s.svc.PlistOf(service.InstallOptions{Executable: binary})
@@ -368,8 +350,6 @@ func (s *setup) plistBeforeTheCopyRunning(t *testing.T, binary string) string {
 	return plist
 }
 
-// refuseRestart is a restart into the router's copy that fails the test,
-// the router never to restart.
 func refuseRestart(t *testing.T) func(routercopy.Copy) error {
 	return func(own routercopy.Copy) error {
 		t.Errorf("restarted the router into its copy, %s, want it carrying on as it is", own.Path())
@@ -377,7 +357,6 @@ func refuseRestart(t *testing.T) func(routercopy.Copy) error {
 	}
 }
 
-// checkPlistAsItWas checks the plist in place reads as it was.
 func checkPlistAsItWas(t *testing.T, s *setup, was string) {
 	t.Helper()
 	if plist, err := os.ReadFile(s.plist); err != nil || string(plist) != was {
@@ -385,7 +364,6 @@ func checkPlistAsItWas(t *testing.T, s *setup, was string) {
 	}
 }
 
-// checkNoCopy checks the router's copy isn't there.
 func checkNoCopy(t *testing.T, s *setup) {
 	t.Helper()
 	if _, err := os.Stat(s.routerCopy); !errors.Is(err, fs.ErrNotExist) {
@@ -393,7 +371,6 @@ func checkNoCopy(t *testing.T, s *setup) {
 	}
 }
 
-// writeVersion writes a program at path holding content, and returns path.
 func writeVersion(t *testing.T, path, content string) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -405,7 +382,6 @@ func writeVersion(t *testing.T, path, content string) string {
 	return path
 }
 
-// readOnly has nothing written into the directory dir till the test ends.
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Chmod(dir, 0o500); err != nil {

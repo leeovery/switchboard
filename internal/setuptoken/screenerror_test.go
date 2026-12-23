@@ -15,7 +15,7 @@ import (
 
 func TestScreenErrorKeepsTheScreenOutOfEveryWayItsShown(t *testing.T) {
 	screen := madeScreen(" " + madeToken).text()
-	// What's on the screen, as it is and as hex, as %x shows it.
+	// As it is, and in hex, as %x would show it.
 	var secrets []string
 	for _, secret := range []string{madeToken, "Store this token"} {
 		secrets = append(secrets, secret, hex.EncodeToString([]byte(secret)))

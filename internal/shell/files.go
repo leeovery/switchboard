@@ -10,42 +10,29 @@ import (
 	"github.com/leeovery/switchboard/internal/atomicfile"
 )
 
-// Files are switchboard's files for the shells, one each, in Dir, its shell
-// directory: each puts Bin, switchboard's bin directory, first on PATH, and
-// loads the script Completion gives for its shell; bash's from a file of the
-// script's own beside it (see Init).
+// Files are switchboard's own files for the shells, in Dir. Each puts Bin first on
+// PATH and loads Completion's script.
 type Files struct {
 	Dir, Bin   string
 	Completion func(Shell) ([]byte, error)
 }
 
-// State is what became of a file of switchboard's.
 type State int
 
 const (
-	// Current is a file that was this switchboard's already, left as it was.
 	Current State = iota
-	// Created is a file that wasn't there, written.
 	Created
-	// Updated is a file that differed from this switchboard's, rewritten.
 	Updated
-	// Absent is a file that wasn't there, left so.
 	Absent
-	// Removed is a file that was there, removed.
 	Removed
 )
 
-// File is a file of switchboard's for a shell, where it is, and what became of
-// it.
 type File struct {
 	Shell Shell
 	Path  string
 	State State
 }
 
-// Write writes each of the files that isn't as this switchboard writes it,
-// whole or not at all, making the directory, and reports what became of each.
-// It stops at a file it can't write.
 func (f Files) Write() ([]File, error) {
 	if err := os.MkdirAll(f.Dir, 0o755); err != nil {
 		return nil, fmt.Errorf("make switchboard's shell directory: %w", err)
@@ -53,19 +40,12 @@ func (f Files) Write() ([]File, error) {
 	return f.each(true)
 }
 
-// Refresh rewrites each of the files that's there but isn't as this
-// switchboard writes it, and reports what became of each. It writes a shell's
-// file that isn't there only beside that shell's own, as a newer switchboard
-// adds one, such as bash's completions: never the shell's own, as setup
-// didn't write it, or the user removed it. It stops at a file it can't
-// write.
+// Refresh rewrites the files that differ. It never makes a shell's own file, as
+// setup didn't write it or the user removed it, but adds any that go beside one.
 func (f Files) Refresh() ([]File, error) {
 	return f.each(false)
 }
 
-// each brings each of the files to this switchboard's, writing one that
-// isn't there when create is set, or where it's beside its shell's own file,
-// which is.
 func (f Files) each(create bool) ([]File, error) {
 	wanted, err := f.wanted()
 	if err != nil {
@@ -87,15 +67,12 @@ func (f Files) each(create bool) ([]File, error) {
 	return files, nil
 }
 
-// wanted is a file, and what this switchboard writes in it.
 type wanted struct {
 	File
 	text []byte
 }
 
-// wanted are the files, in turn, and what this switchboard writes in each:
-// each shell's, and bash's completion script after bash's, as filesIn has
-// them.
+// A shell's own file comes before the one beside it, which each relies on.
 func (f Files) wanted() ([]wanted, error) {
 	var files []wanted
 	for _, sh := range Shells {
@@ -115,9 +92,6 @@ func (f Files) wanted() ([]wanted, error) {
 	return files, nil
 }
 
-// filesIn are switchboard's files for the shells in dir, its shell
-// directory, in turn, as wanted has them: each shell's, and bash's
-// completion script after bash's.
 func filesIn(dir string) []File {
 	var files []File
 	for _, sh := range Shells {
@@ -129,10 +103,6 @@ func filesIn(dir string) []File {
 	return files
 }
 
-// RemoveFiles removes each of switchboard's files for the shells from dir,
-// its shell directory, and reports what became of each, Removed or Absent;
-// then dir, once nothing else is in it. It goes on past a file it can't
-// remove, and fails, saying why, with what became of the others.
 func RemoveFiles(dir string) ([]File, error) {
 	var files []File
 	var errs []error
@@ -155,8 +125,6 @@ func RemoveFiles(dir string) ([]File, error) {
 	return files, errors.Join(errs...)
 }
 
-// bring brings the file to want, writing it when it isn't there only when
-// create is set.
 func bring(file File, want []byte, create bool) (File, error) {
 	have, err := os.ReadFile(file.Path)
 	switch {
@@ -169,7 +137,7 @@ func bring(file File, want []byte, create bool) (File, error) {
 		file.State = Current
 		return file, nil
 	default:
-		// One that can't be read is rewritten, as one that differs is.
+		// One that can't be read is rewritten.
 		file.State = Updated
 	}
 	if err := atomicfile.Write(file.Path, want, 0o644); err != nil {

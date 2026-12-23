@@ -8,11 +8,10 @@ import (
 	"time"
 )
 
-// changed is when the file info describes last changed: the later of its
-// ctime and its birthtime, as setting its modified time sets one of them
-// back with it, by the volume it's on. On APFS that's its birthtime, while
-// its ctime moves on to now; on FAT and exFAT, macOS gives the modified time
-// as the ctime, while the birthtime stays when the file was made.
+// changed is the later of ctime and birthtime, as setting a file's modified time
+// back takes one of them with it. APFS moves the birthtime back and ctime on to
+// now. On FAT and exFAT, macOS gives the modified time as the ctime, and the
+// birthtime stays when the file was made.
 func changed(info fs.FileInfo) time.Time {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {

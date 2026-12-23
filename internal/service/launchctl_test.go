@@ -9,8 +9,6 @@ import (
 )
 
 func TestLaunchctlRunsWithoutTheTokens(t *testing.T) {
-	// A launchctl on PATH that prints its arguments and what it's given of
-	// the environment, a line each, in place of the real one.
 	bin := t.TempDir()
 	stub := "#!/bin/sh\nprintf '%s\\n' \"$@\" \"token=${CLAUDE_CODE_OAUTH_TOKEN-unset}\" \"home=${HOME-unset}\" \"path=${PATH-unset}\"\n"
 	if err := os.WriteFile(filepath.Join(bin, "launchctl"), []byte(stub), 0o700); err != nil {

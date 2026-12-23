@@ -11,8 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// files are switchboard's files for the shells in a directory of the test's
-// own, not made, each with a completion script of its own.
 func files(t *testing.T) shell.Files {
 	t.Helper()
 	return shell.Files{
@@ -24,7 +22,6 @@ func files(t *testing.T) shell.Files {
 	}
 }
 
-// fileNames are the files, by name, in turn, each with its shell.
 var fileNames = []struct {
 	name string
 	sh   shell.Shell
@@ -32,8 +29,6 @@ var fileNames = []struct {
 	{"init.zsh", shell.Zsh}, {"init.bash", shell.Bash}, {"completion.bash", shell.Bash}, {"init.fish", shell.Fish},
 }
 
-// fileText is the file named name as f writes it: bash's completion script
-// as it is, and each shell's file as Init writes it.
 func fileText(t *testing.T, f shell.Files, name string, sh shell.Shell) string {
 	t.Helper()
 	completion, err := f.Completion(sh)
@@ -52,9 +47,7 @@ func fileText(t *testing.T, f shell.Files, name string, sh shell.Shell) string {
 
 func TestWritingTheFiles(t *testing.T) {
 	tests := []struct {
-		name string
-		// there is what each file holds before, by its name, where it's
-		// there, as lay reads it.
+		name  string
 		there map[string]string
 		want  map[string]shell.State
 	}{
@@ -161,9 +154,8 @@ func TestWritingTheFilesFailsWithoutCompletions(t *testing.T) {
 	}
 }
 
-// lay puts each file in f's directory as there says, by its name: "current"
-// for this switchboard's, "current\n" for one a byte longer, else the text
-// given.
+// In there, "current" is this switchboard's text, "current\n" one a byte longer,
+// and anything else itself.
 func lay(t *testing.T, f shell.Files, there map[string]string) {
 	t.Helper()
 	for _, n := range fileNames {
@@ -181,8 +173,6 @@ func lay(t *testing.T, f shell.Files, there map[string]string) {
 	}
 }
 
-// checkStates checks what became of each of f's files, as got says, is want,
-// by the file's name, in its turn.
 func checkStates(t *testing.T, f shell.Files, got []shell.File, want map[string]shell.State) {
 	t.Helper()
 	var wanted []shell.File

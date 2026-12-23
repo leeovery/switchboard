@@ -16,7 +16,6 @@ func TestTheStartupLine(t *testing.T) {
 	tests := []struct {
 		name string
 		sh   shell.Shell
-		// file is the init file's path.
 		file string
 		want string
 	}{
@@ -69,12 +68,10 @@ func TestTheStartupFile(t *testing.T) {
 	tests := []struct {
 		name string
 		sh   shell.Shell
-		// configDir is where the shell said it reads its startup file from,
-		// <home> standing for the home.
+		// <home> stands for the home.
 		configDir string
-		// there are the files in the home, by their names.
-		there []string
-		// want is the startup file, from the home.
+		there     []string
+		// From the home.
 		want string
 	}{
 		{name: "zsh: .zshrc in the home, the shell not saying", sh: shell.Zsh, want: ".zshrc"},
@@ -119,11 +116,10 @@ func TestARivalStartupFile(t *testing.T) {
 	tests := []struct {
 		name string
 		sh   shell.Shell
-		// file is the startup file, as the shell said, from the home, and
-		// there the files there, by their names from the home.
+		// file and there are from the home.
 		file  string
 		there []string
-		// want is the rival, from the home, "" for none.
+		// "" for none.
 		want string
 	}{
 		{name: "zsh's in ZDOTDIR, not there, the home's there", sh: shell.Zsh, file: ".config/zsh/.zshrc", there: []string{".zshrc"}, want: ".zshrc"},
@@ -159,10 +155,8 @@ func TestFindingTheLine(t *testing.T) {
 	tests := []struct {
 		name string
 		sh   shell.Shell
-		// text is the startup file's, or none where there's no file.
+		// nil is no file.
 		text *string
-		// want is the file the line found sources, "" for none found, and
-		// last whether nothing but blank lines and comments follows it.
 		want string
 		last bool
 	}{
@@ -241,7 +235,7 @@ func TestAddingTheLine(t *testing.T) {
 	const line = `if [ -r "$HOME/init.zsh" ]; then . "$HOME/init.zsh"; fi  # switchboard`
 	tests := []struct {
 		name string
-		// text is the file's, or none where there's no file.
+		// nil is no file.
 		text *string
 		want string
 	}{
@@ -375,7 +369,6 @@ func TestAddingTheLineFailsSayingWhy(t *testing.T) {
 	}
 }
 
-// write writes text to a file at path, making its directory.
 func write(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -386,7 +379,6 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
-// link makes a link at path leading to target, making its directory.
 func link(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -406,7 +398,6 @@ func stat(t *testing.T, path string) fs.FileInfo {
 	return info
 }
 
-// checkFile checks the file at path reads want.
 func checkFile(t *testing.T, path, want string) {
 	t.Helper()
 	got, err := os.ReadFile(path)

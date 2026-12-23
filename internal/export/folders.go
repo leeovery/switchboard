@@ -14,24 +14,15 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// leftoverAge is how long ago a file staged in a Mac's folder must last have
-// changed for an export to take it for one a write cut short left, as a
-// router stopping mid-export leaves one, rather than one another export, as
-// one run by hand beside the router's, is writing still.
+// A staged file younger than this may be one that another export, run by hand
+// beside the router's, is still writing.
 const leftoverAge = time.Hour
 
-// ErrNoFolder is the error of an export by an Exporter with NoParents into a
-// folder that isn't there and can't be made, as one on a disk that isn't
-// mounted, or one gone as it exports, as with its disk ejected.
+// ErrNoFolder is a NoParents export finding no folder, and unable to make it.
 var ErrNoFolder = errors.New("it isn't there")
 
-// makeDir makes dir, the folder exported into, where it isn't there, as
-// makeIn makes it: failing with ErrNoFolder where the folder it goes in isn't
-// there either, or where dir can't be made in it, saying why, as
-// /Volumes/<disk> of a disk not mounted can't be, in a folder only the
-// system can write. A dir there already is never made, as a disk's mount
-// point in such a folder is there, though making it can fail for want of
-// the right to write in that folder before it finds that.
+// Making a disk's mount point that's already there can fail for want of the right
+// to write /Volumes, so makeDir looks for it. One not mounted can't be made.
 func makeDir(dir string) error {
 	err := makeIn(dir)
 	switch {
@@ -50,10 +41,7 @@ func makeDir(dir string) error {
 	return err
 }
 
-// Reachable reports whether an Exporter with NoParents can export into dir:
-// where it's a folder, or a link to one, or nothing is there and the folder
-// it goes in is a folder, so it can be made there. A link whose target isn't
-// there is never reachable, as nothing can be made in its place.
+// A link to nothing is never reachable, as nothing can be made in its place.
 func Reachable(dir string) bool {
 	for _, path := range []string{dir, filepath.Dir(dir)} {
 		if _, err := os.Lstat(path); err != nil {
@@ -65,10 +53,6 @@ func Reachable(dir string) bool {
 	return false
 }
 
-// making returns what makes a folder an export writes into in the folder at
-// root, the user's alone, where it isn't there: with every folder it goes
-// in; but with NoParents, a level at a time below root, which must be there,
-// as makeBelow makes it, so none is made once root has gone.
 func (e Exporter) making(root string) func(dir string) error {
 	if !e.NoParents {
 		return makeAll
@@ -76,14 +60,10 @@ func (e Exporter) making(root string) func(dir string) error {
 	return func(dir string) error { return makeBelow(root, dir) }
 }
 
-// makeAll makes the folder at dir, the user's alone, with every folder it
-// goes in, where they aren't there.
 func makeAll(dir string) error {
 	return os.MkdirAll(dir, 0o700)
 }
 
-// makeBelow makes dir, a folder in the folder at root, a level at a time,
-// each in the one before, as makeIn makes it: none where root isn't there.
 func makeBelow(root, dir string) error {
 	rel, err := filepath.Rel(root, dir)
 	if err != nil {
@@ -101,9 +81,6 @@ func makeBelow(root, dir string) error {
 	return nil
 }
 
-// makeIn makes the folder at path, the user's alone, where it isn't there,
-// in the folder it goes in, failing with ErrNoFolder, naming that folder,
-// where it isn't there.
 func makeIn(path string) error {
 	err := os.Mkdir(path, 0o700)
 	switch {
@@ -115,12 +92,6 @@ func makeIn(path string) error {
 	return err
 }
 
-// removeLeftovers removes the files staged in the Mac's folder at folder, and
-// in the folders in it an export writes into, that last changed leftoverAge
-// or more before now, as leftover says: those writes cut short left, as an
-// export a router stopping cut short leaves them, which sync as any file
-// does. It returns those it couldn't remove. A folder that can't be listed
-// is passed over, as the export's writes into it say why, where they fail.
 func (e Exporter) removeLeftovers(folder string) []Leftover {
 	var unremoved []Leftover
 	for _, dir := range []string{folder, ledger.Dir(folder), readings.Dir(folder)} {
@@ -141,11 +112,8 @@ func (e Exporter) removeLeftovers(folder string) []Leftover {
 	return unremoved
 }
 
-// leftover reports whether entry is a file staged beside one an export
-// writes, as atomicfile names it, that last changed leftoverAge or more
-// before now, as changed says: never by when it was last modified, which a
-// write staging a file sets back to its source's, as old as that may be,
-// just before renaming it into place.
+// Judged by changed, never the modification time, which a write sets back to its
+// source's just before renaming the file into place.
 func (e Exporter) leftover(entry fs.DirEntry) bool {
 	if _, staged := atomicfile.LeftoverOf(entry.Name()); !staged || !entry.Type().IsRegular() {
 		return false

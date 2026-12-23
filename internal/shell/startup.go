@@ -15,17 +15,13 @@ import (
 	"github.com/leeovery/switchboard/internal/atomicfile"
 )
 
-// mark ends switchboard's line in a startup file, so it's found again.
+// Ends switchboard's line. Lines already in startup files are found by it.
 const mark = "# switchboard"
 
-// homeVariable begins a path written from the home.
 const homeVariable = "$HOME/"
 
-// Line returns switchboard's line for sh's startup file, which sources
-// initFile, sh's file of switchboard's, when it's there: initFile is written
-// from $HOME when it's in home. Where the file isn't there, the line ends
-// with a status of 0, not the failed test's, as the last line of .zshrc sets
-// the first prompt's.
+// Line ends with a status of 0 where initFile isn't there, as the last line of
+// .zshrc sets the first prompt's status.
 func Line(sh Shell, initFile, home string) string {
 	quote := doubleQuoted(sh)
 	written := quote(initFile)
@@ -38,21 +34,15 @@ func Line(sh Shell, initFile, home string) string {
 	return fmt.Sprintf(`if [ -r "%[1]s" ]; then . "%[1]s"; fi  %[2]s`, written, mark)
 }
 
-// A line of switchboard's shape, the file it reads and the one it sources
-// each caught, between double quotes.
 var (
 	posixLine = regexp.MustCompile(`^\s*if \[ -r "((?:[^"\\]|\\.)*)" \]; then \. "((?:[^"\\]|\\.)*)"; fi\s+` + mark + `\s*$`)
 	fishLine  = regexp.MustCompile(`^\s*if test -r "((?:[^"\\]|\\.)*)"; source "((?:[^"\\]|\\.)*)"; end\s+` + mark + `\s*$`)
 )
 
-// escaped is a character escaped between double quotes.
 var escaped = regexp.MustCompile(`\\(.)`)
 
-// sources returns the file line sources, $HOME in it standing for home,
-// where it's switchboard's line for sh: of its shape, reading and sourcing
-// the one file, sh's of switchboard's, from any path, and ending with its
-// mark. A comment of the user's that's the mark alone, or a line of their
-// own that puts switchboard's bin directory on PATH, isn't, and sources "".
+// Only a line of the exact shape counts, so one of the user's own is never taken
+// for switchboard's and removed.
 func sources(sh Shell, line, home string) string {
 	shape := posixLine
 	if sh == Fish {
@@ -70,15 +60,8 @@ func sources(sh Shell, line, home string) string {
 	return path
 }
 
-// StartupFile returns the startup file of sh's that switchboard's line goes
-// at the end of, the user's home being home: for zsh, .zshrc in configDir,
-// where the shell said it reads it from, else the home; for bash, the first
-// there of ~/.bash_profile, ~/.bash_login and ~/.profile, as a login bash
-// reads only the first it finds, else ~/.bash_profile; and for fish,
-// config.fish in configDir, else ~/.config/fish. A configDir that isn't
-// absolute is passed over. Setup's own environment never says where: its
-// ZDOTDIR can be a terminal's own, as an editor's terminal sets it to a
-// directory of its own.
+// A login bash reads only the first it finds of its three. configDir is as the
+// shell said, never setup's ZDOTDIR, which can be an editor terminal's own.
 func StartupFile(sh Shell, home, configDir string) string {
 	switch sh {
 	case Zsh:
@@ -94,15 +77,8 @@ func StartupFile(sh Shell, home, configDir string) string {
 	return filepath.Join(home, ".bash_profile")
 }
 
-// StartupFiles returns every startup file of sh's that switchboard's line
-// may have gone at the end of, the user's home being home, and configDir
-// where the login shell, asked as setup asks it, says sh reads its startup
-// file from, "" where it isn't sh or didn't say: for zsh, .zshrc in
-// configDir and in the home; for bash, each of ~/.bash_profile,
-// ~/.bash_login and ~/.profile, as the first there when setup ran may not be
-// now; and for fish, config.fish in configDir and in ~/.config/fish. Each is
-// named once. The environment it's run in never says where, as StartupFile
-// says.
+// StartupFiles returns every file the line may be in: the bash file that was first
+// when setup ran may not be now.
 func StartupFiles(sh Shell, home, configDir string) []string {
 	if sh == Bash {
 		return []string{filepath.Join(home, ".bash_profile"), filepath.Join(home, ".bash_login"), filepath.Join(home, ".profile")}
@@ -110,21 +86,15 @@ func StartupFiles(sh Shell, home, configDir string) []string {
 	return slices.Compact([]string{StartupFile(sh, home, configDir), StartupFile(sh, home, "")})
 }
 
-// SaysWhere reports whether where sh reads its startup file is the shell's
-// to say, so its line can't be looked for everywhere it may be without
-// asking it: zsh's and fish's. bash's are in the home.
+// SaysWhere reports whether only the shell can say where sh reads its startup
+// file.
 func SaysWhere(sh Shell) bool {
 	return sh == Zsh || sh == Fish
 }
 
-// RivalStartupFile returns the startup file a new terminal may read in place
-// of file, sh's as the shell said it reads it, the user's home being home:
-// for zsh, ~/.zshrc, where file, .zshrc in the ZDOTDIR the shell reported,
-// isn't there and the home's is. The shell's asked once its startup files
-// have run, so the ZDOTDIR it reports may not be where a new terminal reads
-// .zshrc: one exported in .zshrc or after it isn't, though one exported in
-// .zshenv is, as is one exported in .zprofile for a login shell, as macOS
-// terminals start. It returns "" where there's no rival.
+// RivalStartupFile returns ~/.zshrc if a new terminal may read it in place of
+// file, else "". The shell is asked once its startup files have run, so a ZDOTDIR
+// exported in .zshrc or after isn't where a new terminal looks.
 func RivalStartupFile(sh Shell, home, file string) string {
 	usual := filepath.Join(home, ".zshrc")
 	if sh != Zsh || file == usual || there(file) || !there(usual) {
@@ -133,13 +103,11 @@ func RivalStartupFile(sh Shell, home, file string) string {
 	return usual
 }
 
-// there reports whether there's a file at path, links followed.
 func there(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
 
-// absolute returns dir where it's absolute, else otherwise.
 func absolute(dir, otherwise string) string {
 	if filepath.IsAbs(dir) {
 		return dir
@@ -147,17 +115,13 @@ func absolute(dir, otherwise string) string {
 	return otherwise
 }
 
-// Found is switchboard's line in a startup file, as FindLine finds it.
 type Found struct {
-	// Sources is the file the line sources: "" where there's no line.
+	// "" if there's no line.
 	Sources string
-	// Last is whether nothing but blank lines and comments follows it.
+	// Nothing but blank lines and comments follows it.
 	Last bool
 }
 
-// FindLine returns switchboard's line for sh in the startup file at file,
-// $HOME in it standing for home: none where there's no such line, or no
-// such file.
 func FindLine(sh Shell, file, home string) (Found, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -179,26 +143,15 @@ func FindLine(sh Shell, file, home string) (Found, error) {
 	return found, nil
 }
 
-// LineRemoval is what RemoveLine found of switchboard's line in a startup
-// file, and did.
 type LineRemoval struct {
-	// Removed is whether a copy of the line was taken out.
 	Removed bool
-	// Indented is whether an indented copy was found, and left where it is.
+	// An indented copy was found, and left.
 	Indented bool
 }
 
-// RemoveLine takes switchboard's line for sh that sources initFile, sh's
-// file of switchboard's, out of the startup file at file, $HOME in it
-// standing for home, wherever it is in it, every copy of it that starts its
-// line, as setup writes it, and reports what it found and did. An indented
-// copy is left where it is, and reported: it may be the only line of a block
-// of the user's, which would be left empty, and the shell couldn't read it.
-// Every other line is kept as it was, byte for byte, a line of switchboard's
-// sourcing another switchboard's file among them. The file is rewritten in
-// place, at the end of file's links, as AddLine appends to it, so it keeps
-// its inode, its links, hard ones included, its mode, owner and attributes.
-// A file that isn't there holds no line.
+// RemoveLine leaves an indented copy, which may be the only line of a block that
+// the shell couldn't read empty. It rewrites the file in place, so it keeps its
+// inode, hard links, mode, owner and attributes.
 func RemoveLine(sh Shell, file, home, initFile string) (LineRemoval, error) {
 	target, err := atomicfile.Target(file)
 	if err != nil {
@@ -238,18 +191,14 @@ func RemoveLine(sh Shell, file, home, initFile string) (LineRemoval, error) {
 	return found, nil
 }
 
-// writeAt writes b to f at off, as f.WriteAt does, and truncate cuts f to
-// size, as f.Truncate does: seams, so tests can fail either.
+// Variables so tests can fail them.
 var (
 	writeAt  = (*os.File).WriteAt
 	truncate = (*os.File).Truncate
 )
 
-// rewrite writes text in place of was, what the file at path holds, in the
-// file itself, which keeps everything of its own but what it holds: over it,
-// from its start, then cut to text's length, so nothing of was is lost before
-// text is all written. Where the writing fails, it writes was back, and says
-// the file is as it was; where that fails too, that it may be damaged.
+// rewrite writes over the file and then cuts it, so nothing of was is lost before
+// text is all written, and the file stays the same file.
 func rewrite(path string, text, was []byte) error {
 	f, err := os.OpenFile(path, os.O_WRONLY, 0)
 	if err != nil {
@@ -268,8 +217,6 @@ func rewrite(path string, text, was []byte) error {
 	return err
 }
 
-// replace writes text over what f holds, from its start, and cuts it to
-// text's length.
 func replace(f *os.File, text []byte) error {
 	if _, err := writeAt(f, text, 0); err != nil {
 		return err
@@ -277,19 +224,10 @@ func replace(f *os.File, text []byte) error {
 	return truncate(f, int64(len(text)))
 }
 
-// Lines is what RemoveLines did: the startup files it took switchboard's
-// line out of, and those it left an indented copy in, as RemoveLine leaves
-// one.
 type Lines struct {
 	Removed, Indented []string
 }
 
-// RemoveLines takes switchboard's line for each shell, sourcing that shell's
-// file in dir, switchboard's shell directory, out of each startup file it
-// may be in, as StartupFiles names them, the user's home being home, and
-// configDir where login, the user's login shell, says it reads its startup
-// file from, as RemoveLine takes it out, and says what it did. It goes on
-// past a file it can't take it out of, and fails, saying why.
 func RemoveLines(home, dir string, login Shell, configDir string) (Lines, error) {
 	var lines Lines
 	var errs []error
@@ -314,12 +252,8 @@ func RemoveLines(home, dir string, login Shell, configDir string) (Lines, error)
 	return lines, errors.Join(errs...)
 }
 
-// AddLine adds line to the end of the startup file at file, on a line of its
-// own, as before says. It appends to the file at the end of
-// file's links, as a startup file kept with the user's dotfiles is linked to,
-// so the file keeps its inode, mode and links; and makes a file that isn't
-// there, and its directory. It fails, saying why, at a link that leads
-// nowhere, or a file it can't write.
+// AddLine appends at the end of file's links, as to a startup file kept with
+// dotfiles, so it keeps its inode, mode and links.
 func AddLine(file, line string) error {
 	target, err := atomicfile.Target(file)
 	if err != nil {
@@ -349,10 +283,8 @@ func AddLine(file, line string) error {
 	return nil
 }
 
-// before is what goes between have, a startup file's text, and the line
-// added after it: a newline where have doesn't end in one; and an empty line
-// where its last line ends in a backslash that escapes the newline after it,
-// which would join the added line to it.
+// A newline after a trailing backslash is escaped, which would join the added line
+// to the last one.
 func before(have []byte) string {
 	if len(have) == 0 {
 		return ""
@@ -368,8 +300,6 @@ func before(have []byte) string {
 	return sep
 }
 
-// create makes the startup file at file, holding line alone, and its
-// directory.
 func create(file, line string) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return fmt.Errorf("make %s's directory: %w", file, err)

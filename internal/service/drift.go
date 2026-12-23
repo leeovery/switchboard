@@ -10,25 +10,14 @@ import (
 	"slices"
 )
 
-// environmentKey is the plist's key for what launchd sets in the router's
-// environment.
 const environmentKey = "EnvironmentVariables"
 
-// byteOrderMark is what a UTF-8 file may start with before its text.
 var byteOrderMark = []byte("\xef\xbb\xbf")
 
-// errNoPlutil is what reading a plist that isn't XML fails with without
-// plutil to read it back as XML.
 var errNoPlutil = errors.New("it isn't XML, and there's no plutil to read it")
 
-// Options reads back the options the plist in place was installed with: the
-// binary it was installed from, which serve's --from names, else, in a plist
-// written before the router's copy, the one it runs; the config file and the
-// log level it gives the router; and the variables launchd sets for it, all
-// of them, which Install keeps in place of those where it's installed. A path the plist names relatively is
-// one under /, as launchd runs the router there. It fails for a plist it
-// can't read, that isn't a plist, or that names no program, as then it names
-// nothing to keep: one that isn't there fails as fs.ErrNotExist.
+// Options reads back what the plist in place was installed with. With no plist it
+// fails as fs.ErrNotExist.
 func (s *Service) Options(ctx context.Context) (InstallOptions, error) {
 	installed, err := s.readPlist(ctx)
 	if err != nil {
@@ -37,8 +26,6 @@ func (s *Service) Options(ctx context.Context) (InstallOptions, error) {
 	return s.optionsIn(installed)
 }
 
-// optionsIn reads back the options installed, the plist in place's entries,
-// holds, as Options says.
 func (s *Service) optionsIn(installed []entry) (InstallOptions, error) {
 	program, _ := lookup(installed, "ProgramArguments")
 	opts := optionsOf(program.strings())
@@ -57,8 +44,7 @@ func (s *Service) optionsIn(installed []entry) (InstallOptions, error) {
 	return opts, nil
 }
 
-// asLaunchdRuns is path as the router launchd runs finds it, in /, clean,
-// as Install writes it: a relative one is under /.
+// launchd runs the router in /, so a relative path in the plist is under /.
 func asLaunchdRuns(path string) string {
 	if path == "" {
 		return path
@@ -66,13 +52,9 @@ func asLaunchdRuns(path string) string {
 	return filepath.Join("/", path)
 }
 
-// Drift says how the plist in place differs from the one Install would write
-// for opts, a difference a phrase, such as "no ProcessType", naming the keys
-// and the arguments that differ but never their values: none when launchd
-// would read the two alike, whatever their order of keys or their
-// whitespace, or the form a flag's value is given in. The variables launchd
-// sets never count: they differ as the shells installing from differ, never
-// as switchboards do. It fails as reading the plist does.
+// Drift says how the plist in place differs from the one Install would write,
+// naming keys and arguments but never values. The environment never counts, as it
+// differs with the shell that installs.
 func (s *Service) Drift(ctx context.Context, opts InstallOptions) ([]string, error) {
 	installed, err := s.readPlist(ctx)
 	if err != nil {
@@ -93,14 +75,10 @@ func (s *Service) Drift(ctx context.Context, opts InstallOptions) ([]string, err
 	return differences(withoutEnvironment(want), withoutEnvironment(installed), ""), nil
 }
 
-// withoutEnvironment is entries without the variables launchd sets.
 func withoutEnvironment(entries []entry) []entry {
 	return slices.DeleteFunc(entries, func(e entry) bool { return e.key == environmentKey })
 }
 
-// readPlist reads the plist in place, its top dictionary's entries: one
-// that isn't XML, as in Apple's binary form, as defaults writes one, through
-// plutil. It fails as fs.ErrNotExist only where there's no plist.
 func (s *Service) readPlist(ctx context.Context) ([]entry, error) {
 	data, err := os.ReadFile(s.Plist())
 	if err != nil {
@@ -109,12 +87,10 @@ func (s *Service) readPlist(ctx context.Context) ([]entry, error) {
 	return s.entriesOf(ctx, data)
 }
 
-// entriesOf is the top dictionary's entries of data, the plist in place as
-// it was read: one that isn't XML through plutil.
 func (s *Service) entriesOf(ctx context.Context, data []byte) ([]entry, error) {
 	if !isXML(data) {
 		var err error
-		// Not wrapped: plutil not there is no plist not there.
+		// Not wrapped: a missing plutil mustn't read as a missing plist.
 		if data, err = s.asXML(ctx); err != nil {
 			return nil, fmt.Errorf("read the service's plist, %s, through plutil: %v", s.Plist(), err)
 		}
@@ -126,13 +102,10 @@ func (s *Service) entriesOf(ctx context.Context, data []byte) ([]entry, error) {
 	return entries, nil
 }
 
-// isXML reports whether data reads as XML: its first character, past any
-// byte order mark and whitespace, opens a tag.
 func isXML(data []byte) bool {
 	return bytes.HasPrefix(bytes.TrimLeft(bytes.TrimPrefix(data, byteOrderMark), " \t\r\n"), []byte("<"))
 }
 
-// asXML is the plist in place, read back as XML by plutil.
 func (s *Service) asXML(ctx context.Context) ([]byte, error) {
 	if s.cfg.Plutil == nil {
 		return nil, errNoPlutil
@@ -146,10 +119,8 @@ func (s *Service) asXML(ctx context.Context) ([]byte, error) {
 	return out, err
 }
 
-// optionsOf reads back the options a program, as agent writes it, was
-// installed with: its binary, the one --from names, or the first argument,
-// as a program written before the router's copy runs it, and the flags agent
-// gives it.
+// A plist written before the router's copy has no --from: the program it runs is
+// the binary.
 func optionsOf(program []string) InstallOptions {
 	plain, flags, _ := arguments(program)
 	var opts InstallOptions

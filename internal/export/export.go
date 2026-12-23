@@ -1,13 +1,6 @@
-// Package export copies the history in the state directory, what can't be
-// built again, into a folder: the request ledger's lines, the days'
-// summaries, the readings history, the router's events and the accounts
-// record, which names the accounts the rest name by their ids, into a folder of
-// the Mac's own in it, mac-<install id>, laid out as the state directory lays
-// them out, each day's lines in one compressed file, with a copy of the
-// config, holding no token, and an export.json saying whose folder it is. It writes a file only where it has changed
-// since it was last exported, every one beside where it goes and renamed
-// into place, and removes none but those writes cut short left. It stages the Macs' folders an import
-// brings in, too, in the state directory, for the router to take in.
+// Package export copies the history that can't be built again from the state
+// directory into a folder of this Mac's own, and stages such folders for an
+// import.
 package export
 
 import (
@@ -30,41 +23,26 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// Exporter exports the history in the state directory StateDir, by the clock
-// Now, what can't be done with the files it reads logged to Logger, the
-// accounts record's accounts labelled as Accounts, those configured, labels
-// them, and its pools as Pools, those configured, label them.
 type Exporter struct {
 	StateDir string
 	Now      func() time.Time
 	Logger   *slog.Logger
 	Accounts config.Accounts
 	Pools    config.Pools
-	// Config is the config file a copy of which goes into the Mac's folder,
-	// as configCopy writes it, read in the home directory HomeDir returns,
-	// which a pool's directory starting ~/ is in: "" copies none.
+	// "" copies no config.
 	Config  string
 	HomeDir func() (string, error)
-	// NoParents, where it's set, makes the folder exported into only while
-	// the folder it goes in is there, and only where it can be made in it, so
-	// one on a disk that isn't mounted, as /Volumes/<disk>/…, fails with
-	// ErrNoFolder rather than be made on the Mac's own disk; and makes no
-	// folder in the Mac's folder once that's gone, as with its disk ejected
-	// mid-export. Else each is made with every folder it goes in.
+	// NoParents makes nothing above the folder exported into, so a disk not mounted,
+	// as at /Volumes/<disk>, fails with ErrNoFolder instead of being made on the Mac's
+	// own disk. Nothing is made once that folder has gone, as with a disk ejected.
 	NoParents bool
 
-	// looked and wrap, where they're set, are as dayLines has them.
 	looked func(date string)
 	wrap   func(io.Writer) io.Writer
 }
 
-// Result is what an export did: the Mac's folder it exported into; how many
-// days, each a date of which the state directory holds a file of any kind,
-// it wrote a file of, and how many it left as they were; the days' files it
-// couldn't read, and so passed over; the files writes cut short left in the
-// Mac's folder that it couldn't remove; why it didn't copy the config, where
-// it didn't; and whether the folder holds a copy of it, this export's, or,
-// where it made none, the last an export made, as ConfigKept says.
+// Config is whether the folder holds a copy of the config, perhaps only an earlier
+// export's.
 type Result struct {
 	Folder              string
 	Written, AsTheyWere int
@@ -74,9 +52,6 @@ type Result struct {
 	Config              bool
 }
 
-// ConfigKept says what the folder holds of the config, as a warning that the
-// export didn't copy it, as Uncopied says, words it: "the folder keeps the
-// copy an export made before", or "the folder holds none".
 func (r Result) ConfigKept() string {
 	if r.Config {
 		return "the folder keeps the copy an export made before"
@@ -84,14 +59,10 @@ func (r Result) ConfigKept() string {
 	return "the folder holds none"
 }
 
-// Days returns how many days the export exported.
 func (r Result) Days() int {
 	return r.Written + r.AsTheyWere
 }
 
-// DayError is a file of a day's the state directory holds that an export
-// couldn't read, and passed over: What it was, as "the request ledger of
-// 2026-10-30", the day's Date, and why.
 type DayError struct {
 	What, Date string
 	Err        error
@@ -105,28 +76,13 @@ func (e DayError) Unwrap() error {
 	return e.Err
 }
 
-// Leftover is a file a write cut short left in the Mac's folder, as
-// removeLeftovers finds one, that an export couldn't remove: its Path, and
-// why.
 type Leftover struct {
 	Path string
 	Err  error
 }
 
-// Export exports the history into the Mac's folder in dir, making each as
-// it's needed, the user's alone, as NoParents says, and removing first what
-// writes cut short left in it, as removeLeftovers says, and an export.json of
-// an older version, as removeOlder says: the accounts record, as
-// exporting.record writes it, first, so the days a sync carries are never
-// ahead of the record that names their accounts; the copy of the config, as
-// exporting.config writes it; each day's file of lines, as dayLines.export
-// says; each day's summary, copied as copyFile says; then export.json, saying
-// when, whether it wrote the record, and whether the folder holds the config. A day's file
-// that can't be read is passed over, and named in the result, as is a file
-// writes cut short left that can't be removed. It fails where dir is a file,
-// or anything in it can't be made or written, and where the state
-// directory's files can't be listed; with NoParents, where dir can't be
-// made, before it writes anything.
+// Export writes the accounts record first, so a sync never carries days ahead of
+// the record that names their accounts, and export.json last.
 func (e Exporter) Export(dir string) (Result, error) {
 	if info, err := os.Stat(dir); err == nil && !info.IsDir() {
 		return Result{}, fmt.Errorf("can't export into %s: it's a file, not a folder", dir)
@@ -173,8 +129,6 @@ func (e Exporter) Export(dir string) (Result, error) {
 	return x.result(folder), nil
 }
 
-// lines are the files of lines the state directory holds, each beside where
-// the Mac's folder at folder holds them, made by mkdir.
 func (e Exporter) lines(folder string, mkdir func(dir string) error) []dayLines {
 	src, dst := linesIn(e.StateDir, e.Logger), linesIn(folder, e.Logger)
 	lines := make([]dayLines, len(src))
@@ -184,9 +138,6 @@ func (e Exporter) lines(folder string, mkdir func(dir string) error) []dayLines 
 	return lines
 }
 
-// linesIn are the files of each kind of line in root, a state directory or a
-// Mac's folder, which lay them out alike, what can't be done with them
-// logged to logger.
 func linesIn(root string, logger *slog.Logger) []*dayfile.Files {
 	return []*dayfile.Files{
 		ledger.Files(ledger.Dir(root), logger),
@@ -195,11 +146,6 @@ func linesIn(root string, logger *slog.Logger) []*dayfile.Files {
 	}
 }
 
-// exporting is what an export has done so far: whether it wrote a file of
-// each day, by its date, the days' files it couldn't read, the files writes
-// cut short left that it couldn't remove, why it didn't copy the config, and
-// whether the folder holds a copy of it; and mkdir, what makes the folders
-// in the Mac's folder it writes into.
 type exporting struct {
 	written    map[string]bool
 	unread     []DayError
@@ -209,7 +155,6 @@ type exporting struct {
 	mkdir      func(dir string) error
 }
 
-// lines exports each day lines' files in the state directory hold.
 func (x *exporting) lines(lines dayLines) error {
 	dates, err := lines.src.All()
 	if err != nil {
@@ -224,8 +169,6 @@ func (x *exporting) lines(lines dayLines) error {
 	return nil
 }
 
-// summaries copies each day's summary the ledger in src holds to the ledger
-// in dst, as copyFile copies it, making the folder as x.mkdir does.
 func (x *exporting) summaries(src, dst string) error {
 	dates, err := ledger.SummaryDates(src)
 	if err != nil {
@@ -240,17 +183,8 @@ func (x *exporting) summaries(src, dst string) error {
 	return nil
 }
 
-// record writes the accounts record in the state directory at state into the
-// Mac's folder at folder, each account and pool configured labelled as
-// configured and pools say, as labelled labels them, so a Mac that doesn't
-// configure it names it all the same, making the
-// folder as x.mkdir does: where it differs from the one there, and with the
-// state record's modification time. Where the state directory has none, it
-// removes the folder's, so the folder, its export.json marked as exported
-// with ids made, reads as one whose Mac has no account to join. It reports
-// whether the folder holds the record, counts for no day, and fails where
-// the record can't be read, as an import of the folder needs it to take in
-// the accounts its days name.
+// record removes the folder's copy if the state directory has no record, so the
+// folder reads as from a Mac with no account to join.
 func (x *exporting) record(state, folder string, configured config.Accounts, pools config.Pools) (bool, error) {
 	src, dst := identity.NewFile(state), identity.NewFile(folder).Path()
 	info, err := os.Stat(src.Path())
@@ -284,13 +218,8 @@ func (x *exporting) record(state, folder string, configured config.Accounts, poo
 	return true, nil
 }
 
-// labelled is record as an export's copy holds it: each account configured
-// marked so, as Entry's Configured says, and labelled as configured labels
-// it, where it does; each pool pools has, or the record has as this Mac's,
-// as PoolEntry's Here says, marked so, as PoolEntry's Configured says, and
-// labelled as pools label it, else as this Mac's config last wrote it, else
-// by its id; and none of what this Mac's config alone makes of them, the
-// pool each account is in, nor how it writes a pool, which another Mac takes
+// labelled labels what's configured here, so a Mac that doesn't configure it still
+// names it. It drops what only this Mac's config decides, which another Mac takes
 // none of.
 func labelled(record identity.Record, configured config.Accounts, pools config.Pools) identity.Record {
 	out := identity.Record{Accounts: slices.Clone(record.Accounts), Pools: slices.Clone(record.Pools)}
@@ -317,10 +246,6 @@ func labelled(record identity.Record, configured config.Accounts, pools config.P
 	return out
 }
 
-// note notes how exporting what's given, of the day with the given date,
-// went: what it came to, as did says, a file gone counting its day for
-// nothing; or, where err is an unreadable, that it was passed over, and why.
-// It returns any other error, saying what it was of.
 func (x *exporting) note(what, date string, did outcome, err error) error {
 	if u, ok := errors.AsType[unreadable](err); ok {
 		x.unread = append(x.unread, DayError{What: what, Date: date, Err: u.error})
@@ -335,7 +260,6 @@ func (x *exporting) note(what, date string, did outcome, err error) error {
 	return nil
 }
 
-// result is the result of the export into folder.
 func (x *exporting) result(folder string) Result {
 	r := Result{Folder: folder, Unread: x.unread, Unremoved: x.unremoved, Uncopied: x.uncopied, Config: x.configured}
 	for _, wroteAny := range x.written {

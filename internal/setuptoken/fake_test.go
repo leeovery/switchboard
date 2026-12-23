@@ -19,40 +19,9 @@ import (
 	"github.com/leeovery/switchboard/internal/setuptoken"
 )
 
-// fakeSetupToken is claude, standing in for claude setup-token as Claude Code
-// 2.1.327 draws it. It notes its process id, its arguments, its environment,
-// its terminal, whether that's its controlling terminal, and its size, and
-// the id of a process it starts and leaves running, deaf to the hang-up its
-// exit sends, then draws "Opening
-// browser to sign in…", runs $BROWSER with FAKE_ADDRESS, draws the manual
-// address it would have the person paste, as a link, and waits for the test
-// to approve the sign-in, as the browser's callback does, by writing
-// FAKE_DIR/approved. Then it draws the token, FAKE_TOKEN, notes it has, and
-// exits FAKE_EXIT_AFTER seconds later, with FAKE_STATUS, 0 where it's unset. It
-// redraws each frame over the last, as Ink does. FAKE_MODE has it do
-// otherwise:
-//
-//	stall        nothing at all, waiting
-//	on-hold      exit 1 at once, saying the account's on hold
-//	refused      exit 1 once it has run $BROWSER, and FAKE_DIR/opened is
-//	             written, drawing nothing more: a session leader's exit
-//	             waits till what it drew is read, and Make reads none of it
-//	             while its Opener runs, so a frame drawn then could hold the
-//	             exit up till the Opener returns
-//	no-browser   no running of $BROWSER, waiting
-//	oauth-error  an OAuth error where the token would be, waiting at it
-//	broken       the token broken across two rows
-//	slow         the token drawn in two pieces, FAKE_PAUSE seconds apart
-//	in-place     the token's frame drawn over the last in place, as a
-//	             renderer drawing what's changed does, cut short in the token,
-//	             waiting
-//	clears       the token's frame and what erases it drawn in one write
-//	last         the token drawn last, nothing after it
-//	big          forty lines between the line saying the token's made and
-//	             the token, a frame larger than the terminal holds unread,
-//	             drawn a line at a time
-//	held         the token drawn only once FAKE_DIR/go is written, after the
-//	             line saying it's made
+// Stands in for claude setup-token as Claude Code 2.1.327 draws it, leaving a
+// process deaf to its hang-up. refused draws nothing after $BROWSER, as a session
+// leader's exit waits till its drawing is read, which Make's Opener would hold up.
 const fakeSetupToken = `#!/bin/sh
 d=$FAKE_DIR
 note() { printf '%s\n' "$2" > "$d/$1.tmp" && /bin/mv "$d/$1.tmp" "$d/$1"; }
@@ -142,25 +111,19 @@ note drawn yes
 exit "${FAKE_STATUS:-0}"
 `
 
-// The sign-in addresses the fake hands $BROWSER and shows, and the token it
-// makes: placeholders, shaped as setup-token's are.
 var (
 	fakeAddress = "https://claude.example/oauth/authorize?code=true&redirect_uri=http%3A%2F%2Flocalhost%3A54545%2Fcallback&code_challenge=test-challenge&state=test-state-work"
 	fakeManual  = "https://claude.example/oauth/authorize?code=true&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&code_challenge=test-challenge&state=test-state-work"
 	fakeToken   = "sk-ant-oat01-test-token-work-" + strings.Repeat("0123456789", 8)
 )
 
-// fake is a fake setup-token, and a Maker that finds it as the real claude.
 type fake struct {
-	// dir is where the fake notes what it's run with, and is approved.
 	dir string
 	// shims is the temporary directory, where Make makes its shim.
 	shims string
 	maker setuptoken.Maker
 }
 
-// newFake returns a fake setup-token doing as mode says, its environment the
-// placeholders a user's might hold besides env, each "key=value".
 func newFake(t *testing.T, mode string, env ...string) fake {
 	t.Helper()
 	root := t.TempDir()
@@ -196,8 +159,6 @@ func newFake(t *testing.T, mode string, env ...string) fake {
 	return f
 }
 
-// with returns env with each of vars, "key=value", in place of any value its
-// key had.
 func with(env []string, vars ...string) []string {
 	env = slices.Clone(env)
 	for _, variable := range vars {
@@ -207,19 +168,16 @@ func with(env []string, vars ...string) []string {
 	return env
 }
 
-// approve approves the sign-in, as the browser's callback does.
 func (f fake) approve(t *testing.T) {
 	t.Helper()
 	f.mark(t, "approved")
 }
 
-// release has a held fake setup-token draw the token.
 func (f fake) release(t *testing.T) {
 	t.Helper()
 	f.mark(t, "go")
 }
 
-// mark writes name, a file the fake waits on.
 func (f fake) mark(t *testing.T, name string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(f.dir, name), nil, 0o600); err != nil {
@@ -227,8 +185,6 @@ func (f fake) mark(t *testing.T, name string) {
 	}
 }
 
-// noted returns what the fake noted as name, waiting for it to be noted: ""
-// should it not be within a minute.
 func (f fake) noted(t *testing.T, name string) string {
 	t.Helper()
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
@@ -240,19 +196,15 @@ func (f fake) noted(t *testing.T, name string) string {
 	return ""
 }
 
-// ran reports whether the fake setup-token ran at all.
 func (f fake) ran() bool {
 	return f.hasNoted("pid")
 }
 
-// hasNoted reports whether the fake has noted name yet.
 func (f fake) hasNoted(name string) bool {
 	_, err := os.Stat(filepath.Join(f.dir, name))
 	return err == nil
 }
 
-// opener is an Opener that opens nothing, noting each address it's asked to
-// open, and answering as it's set to.
 type opener struct {
 	opened setuptoken.Opening
 	err    error
@@ -264,8 +216,6 @@ func (o *opener) Open(_ context.Context, address setuptoken.Address) (setuptoken
 	return o.opened, o.err
 }
 
-// approving returns a Report that notes each event in events, and approves
-// the sign-in once Make waits on it, as the person does in the browser.
 func approving(t *testing.T, f fake, events *[]setuptoken.Event) func(setuptoken.Event) {
 	return func(e setuptoken.Event) {
 		*events = append(*events, e)
@@ -275,7 +225,6 @@ func approving(t *testing.T, f fake, events *[]setuptoken.Event) func(setuptoken
 	}
 }
 
-// steps returns the steps of events, in order.
 func steps(events []setuptoken.Event) []setuptoken.Step {
 	var steps []setuptoken.Step
 	for _, e := range events {
@@ -284,17 +233,14 @@ func steps(events []setuptoken.Event) []setuptoken.Step {
 	return steps
 }
 
-// leaks is what a test had open as Make began, to check nothing Make started
-// outlives it.
 type leaks struct {
 	files, goroutines int
 }
 
-// watchLeaks notes what the test has open.
 func watchLeaks(t *testing.T) leaks {
 	t.Helper()
-	// The runtime opens what it polls files with the first time it polls one,
-	// and keeps it: a pipe has it opened before the count.
+	// The runtime opens its poller's files at the first poll and keeps them, so a pipe
+	// has them opened before the count.
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -303,9 +249,6 @@ func watchLeaks(t *testing.T) leaks {
 	return leaks{files: openFiles(t), goroutines: runtime.NumGoroutine()}
 }
 
-// check fails the test where Make left anything running or open: the fake
-// setup-token, the process it started, a file, such as its terminal, a
-// goroutine, or its shim.
 func (l leaks) check(t *testing.T, f fake) {
 	t.Helper()
 	if f.ran() {
@@ -326,7 +269,6 @@ func (l leaks) check(t *testing.T, f fake) {
 	}
 }
 
-// openFiles counts the files this process has open.
 func openFiles(t *testing.T) int {
 	t.Helper()
 	files, err := os.ReadDir("/dev/fd")
@@ -336,13 +278,11 @@ func openFiles(t *testing.T) int {
 	return len(files)
 }
 
-// gone reports whether the process pid is gone, waiting a while for it to go,
-// and to be reaped, as one whose parent went before it is.
+// One whose parent went first takes a while to be reaped.
 func gone(pid int) bool {
 	return settles(func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
 }
 
-// settles reports whether done comes to hold within ten seconds.
 func settles(done func() bool) bool {
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if done() {

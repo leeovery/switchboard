@@ -14,19 +14,15 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// The sentinels the login shell's asked to print its answers between.
 const (
 	startSentinel = "switchboard-asks-which-claude"
 	endSentinel   = "switchboard-asked-which-claude"
 )
 
-// said is what the login shell prints between the sentinels: what claude is,
-// which claude PATH finds, and where it reads its startup file.
 func said(is, path, config string) string {
 	return startSentinel + "\nis:" + is + "\npath:" + path + "\nconfig:" + config + "\n" + endSentinel + "\n"
 }
 
-// environ is the environment setup runs in.
 var environ = []string{
 	"HOME=/home/tester", "USER=tester", "LOGNAME=tester", "SHELL=/bin/zsh", "TMPDIR=/tmp/tester",
 	"TERM=xterm-256color", "TMUX=/tmp/tmux-501/default,4242,0", "LANG=en_GB.UTF-8", "LC_ALL=en_GB.UTF-8", "LC_CTYPE=UTF-8",
@@ -34,22 +30,18 @@ var environ = []string{
 	"XDG_DATA_HOME=/home/tester/data", "EDITOR=vi", "LANGUAGE=en", "TERM_PROGRAM=Apple_Terminal", "TMUX_PANE=%1",
 }
 
-// loginEnv is the environment the login shell's started in, from environ.
 var loginEnv = []string{
 	"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
 	"HOME=/home/tester", "USER=tester", "LOGNAME=tester", "SHELL=/bin/zsh", "TMPDIR=/tmp/tester",
 	"TERM=xterm-256color", "TMUX=/tmp/tmux-501/default,4242,0", "LANG=en_GB.UTF-8", "LC_ALL=en_GB.UTF-8", "LC_CTYPE=UTF-8",
 }
 
-// ran is a run of the login shell, as a fake runner was given it.
 type ran struct {
 	path       string
 	args, env  []string
 	hadTimeout bool
 }
 
-// fakeShell answers as a login shell does, with out and err, noting how it
-// was run.
 func fakeShell(out string, err error, runs *[]ran) shell.Runner {
 	return func(ctx context.Context, path string, args, env []string) ([]byte, error) {
 		_, deadline := ctx.Deadline()
@@ -67,8 +59,7 @@ func TestAskingTheLoginShellWhichClaudeItRuns(t *testing.T) {
 	linkedBin := filepath.Join(dir, "linked-bin")
 	link(t, bin, linkedBin)
 	const banner = "Last login: Mon Oct 26 09:00:00 on ttys001\n\x1b]7;file://host/home\x07\x1b[?2004h"
-	// What iTerm2's shell integration prints as a startup file runs, which
-	// ends no line.
+	// What iTerm2's shell integration prints as a startup file runs, ending no line.
 	const unended = "\x1b]1337;ShellIntegrationVersion=13;shell=zsh\x07"
 	const other = "/opt/homebrew/bin/claude"
 	linked := shell.Answer{Kind: shell.Link}
@@ -175,18 +166,16 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 	write(t, filepath.Join(home, "switchboard-binary"), "")
 	link(t, filepath.Join(home, "switchboard-binary"), claudeLink)
 	const other = "/opt/homebrew/bin/claude"
-	// The old local installer's, from the home.
+	// Where Claude Code's old local installer put it.
 	local := filepath.Join(home, ".claude", "local", "claude")
 	tests := []struct {
 		name string
-		// sh is the shell asked, zsh where it's not set.
+		// zsh where sh isn't set.
 		sh string
-		// body is the alias's, as bash and zsh print it, where is isn't set.
+		// The alias's body, as bash and zsh print it, used where is isn't set.
 		body string
 		runs shell.Runs
 		path string
-		// is is what the shell says claude is, where it isn't an alias of
-		// body, and want what's wanted of it.
 		is   string
 		want shell.Front
 	}{
@@ -199,7 +188,6 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 			want: shell.Front{Text: "alias claude='ANTHROPIC_API_KEY=[redacted] claude'", Runs: shell.ByName},
 		},
 
-		// The value as the shell prints it: bare, or single quoted.
 		{name: "bare", is: "alias claude=claude", want: shell.Front{Text: "alias claude=claude", Runs: shell.ByName}},
 		{name: "bare, the old local installer's", is: "alias claude=~/.claude/local/claude", want: shell.Front{Text: "alias claude=~/.claude/local/claude", Runs: shell.APath, Path: local}},
 		{name: "bare and empty", is: "alias claude=", want: shell.Front{Text: "alias claude=", Runs: shell.Else}},
@@ -216,7 +204,6 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 		{name: "double quoted", is: `alias claude="claude"`, want: shell.Front{Text: `alias claude="claude"`, Runs: shell.Unknown}},
 		{name: "bare, a backslash within it", is: `alias claude=\claude`, want: shell.Front{Text: `alias claude=\claude`, Runs: shell.Unknown}},
 
-		// claude by name, whatever follows it.
 		{name: "claude", body: "claude --verbose", runs: shell.ByName},
 		{name: "claude, split by tabs", body: "claude\t--verbose", runs: shell.ByName},
 		{name: "claude, escaped", sh: "/bin/bash", body: `\claude --verbose`, runs: shell.ByName},
@@ -226,7 +213,6 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 		{name: "command claude", body: "command claude", runs: shell.ByName},
 		{name: "claude, quoted", body: `"claude" --verbose`, runs: shell.Unknown},
 
-		// Leading variables, plain, passed over.
 		{name: "variables set for claude", body: "ANTHROPIC_LOG=debug FOO+=1 claude --verbose", runs: shell.ByName},
 		{name: "a variable from the home", body: "CLAUDE_CONFIG_DIR=~/.claude-work claude", runs: shell.ByName},
 		{name: "a variable from $HOME", body: "CLAUDE_CONFIG_DIR=$HOME/.claude-work claude", runs: shell.ByName},
@@ -234,7 +220,6 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 		{name: "a variable quoted", body: `FOO="a b" claude`, runs: shell.Unknown},
 		{name: "a variable named with a dash, a command word", body: "FOO-BAR=1 claude", runs: shell.Unknown},
 
-		// A variable that sets PATH: claude on a PATH of its own.
 		{name: "PATH set", body: "PATH=/opt/real/bin claude", runs: shell.SetsPath},
 		{name: "PATH added to", sh: "/bin/bash", body: "PATH+=:/opt/real/bin claude", runs: shell.SetsPath},
 		{name: "PATH set, after another variable", body: "FOO=1 PATH=/opt/real/bin command claude", runs: shell.SetsPath},
@@ -253,7 +238,6 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 		{name: "PATH set, for the link by its path", body: "PATH=/opt/real/bin ~/.local/share/switchboard/bin/claude", runs: shell.SetsPath},
 		{name: "another variable set, for the link by its path", body: "FOO=1 ~/.local/share/switchboard/bin/claude", runs: shell.TheLink},
 
-		// A path to a claude, whatever follows it.
 		{name: "another claude by its path", body: other + " --verbose", runs: shell.APath, path: other},
 		{name: "command, and another claude by its path", body: "command " + other, runs: shell.APath, path: other},
 		{name: "the old local installer's, from $HOME", body: "$HOME/.claude/local/claude", runs: shell.APath, path: local},
@@ -272,8 +256,7 @@ func TestWhatsInFrontOfPATHsClaudeIsDecidedByWhatItRuns(t *testing.T) {
 		{name: "a path with a variable, not plain", body: "/home/$USER/.local/share/switchboard/bin/claude", runs: shell.Unknown},
 		{name: "a relative path to a claude", body: "bin/claude", runs: shell.Unknown},
 
-		// Anything else: something else where it's all plain and names no
-		// claude, and otherwise not read.
+		// Else only where every word is plain and none names claude.
 		{name: "npx", body: "npx @anthropic-ai/claude-code", runs: shell.Else},
 		{name: "another name", body: "claude-code --verbose", runs: shell.Else},
 		{name: "variables alone", body: "FOO=1", runs: shell.Else},
@@ -384,10 +367,7 @@ func TestAShellSwitchboardDoesntKnowIsntAsked(t *testing.T) {
 
 func TestEachShellIsAskedInItsOwnWords(t *testing.T) {
 	tests := []struct {
-		shell string
-		// is, path and config are how it's asked what claude is, which
-		// claude PATH finds, and where it reads its startup file; and
-		// completions whether switchboard's completions are loaded.
+		shell                         string
 		is, path, config, completions string
 	}{
 		{
@@ -427,14 +407,10 @@ func TestEachShellIsAskedInItsOwnWords(t *testing.T) {
 	}
 }
 
-// bashQuoted is v as bash gives an alias's value: single quoted, a quote
-// within it closing the string, escaped, and opening another.
 func bashQuoted(v string) string {
 	return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
 }
 
-// zshQuoted is v as zsh gives an alias's value that needs quoting: as bash
-// does, but for an empty string at either end.
 func zshQuoted(v string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(bashQuoted(v), "''"), "''")
 }
@@ -455,11 +431,8 @@ func TestTheQuestionInARealShell(t *testing.T) {
 	}
 	home := filepath.Join(dir, "home")
 	shells := []struct {
-		path string
-		// args start it interactive, reading no startup file, in place of a
-		// login shell's.
-		args []string
-		// quoted is how it gives an alias's value.
+		path   string
+		args   []string
 		quoted func(string) string
 		config string
 	}{
@@ -474,18 +447,14 @@ func TestTheQuestionInARealShell(t *testing.T) {
 		},
 		{path: "/bin/bash", args: []string{"--noprofile", "--norc", "-i"}, quoted: bashQuoted},
 	}
-	// alias is what's in front, as a shell giving an alias's value as quoted
-	// does.
 	alias := func(quoted func(string) string, value string, runs shell.Runs, path string) shell.Front {
 		return shell.Front{Text: "alias claude=" + quoted(value), Runs: runs, Path: path}
 	}
 	tests := []struct {
-		name string
-		// before defines claude in front of PATH's, before the shell's asked.
+		name   string
 		before string
 		path   string
-		// want is the answer, config standing for where it reads its startup
-		// file; and front what's in front, as the shell gives it, quoted.
+		// In want, config stands for where the shell reads its startup file.
 		want  shell.Answer
 		front func(quoted func(string) string) shell.Front
 	}{
@@ -530,8 +499,6 @@ func TestTheQuestionInARealShell(t *testing.T) {
 	for _, s := range shells {
 		for _, tt := range tests {
 			t.Run(filepath.Base(s.path)+"/"+tt.name, func(t *testing.T) {
-				// The shell, run as the test's: reading none of its startup
-				// files, on PATH, with claude defined before it's asked.
 				run := func(ctx context.Context, _ string, args, env []string) ([]byte, error) {
 					question := tt.before + args[len(args)-1]
 					env = append(slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, "PATH=") }), "PATH="+tt.path)
@@ -553,23 +520,15 @@ func TestTheQuestionInARealShell(t *testing.T) {
 	}
 }
 
-// The shell says whether switchboard's completions are registered, by the
-// mechanism its completion script registers them with, sourced as it is;
-// that they're missing only where the shell can take them, as switchboard's
-// file loads them only there, bash outside POSIX mode alone; and nothing
-// otherwise.
 func TestTheQuestionInARealShellHearsWhetherTheCompletionsAreLoaded(t *testing.T) {
 	shells := []struct {
 		sh   shell.Shell
 		path string
 		args []string
-		// ready makes the shell able to take completions, as its startup
-		// file leaves it: zsh's compinit finding completions only in the
-		// directory it's in, so none of the machine's own, as one for a
-		// switchboard installed here, reads as loaded.
+		// compinit finds completions only in its own directory, so none installed on this
+		// machine reads as loaded.
 		ready string
-		// more are cases of its own.
-		more []completionsCase
+		more  []completionsCase
 	}{
 		{sh: shell.Zsh, path: "/bin/zsh", args: []string{"-f", "-i"}, ready: "fpath=(${^fpath}/compinit(N:h)); autoload -Uz compinit; compinit -D -u; "},
 		{
@@ -600,8 +559,6 @@ func TestTheQuestionInARealShellHearsWhetherTheCompletionsAreLoaded(t *testing.T
 	}
 }
 
-// completionsCase is a case of the completions a real shell says it has:
-// what's run before it's asked, and the answer wanted.
 type completionsCase struct {
 	name, before string
 	want         shell.Completions
@@ -622,10 +579,8 @@ func TestTheLoginShellIsntAskedWithoutShell(t *testing.T) {
 
 func TestTheLoginShellIsGivenATimeLimit(t *testing.T) {
 	tests := []struct {
-		name  string
-		limit time.Duration
-		// want is the time the shell's given, and answer what it's taken to
-		// say where it runs out, as it's waited out.
+		name   string
+		limit  time.Duration
 		want   time.Duration
 		answer *shell.Answer
 	}{
@@ -676,15 +631,12 @@ func TestShellOf(t *testing.T) {
 	}
 }
 
-// exitStatus is a program's exit with a status other than 0, as
-// *exec.ExitError reports it.
 type exitStatus int
 
 func (e exitStatus) Error() string { return "exit status " + strconv.Itoa(int(e)) }
 
 func (e exitStatus) ExitCode() int { return int(e) }
 
-// errNoShell is the shell's failing to start, as it isn't there.
 type errNoShell struct{}
 
 func (errNoShell) Error() string { return "fork/exec /bin/zsh: no such file or directory" }

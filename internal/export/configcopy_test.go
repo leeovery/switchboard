@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/export"
 )
 
-// copiedConfig is the config the tests export a copy of, a pool's folder in
-// the home directory.
 const copiedConfig = `[[account]]
 id    = "b6s7"
 label = "Work"
@@ -27,19 +25,14 @@ label = "Default"
 dirs  = ["~/Code"]
 `
 
-// configuredAt is when the tests' config was last modified.
 var configuredAt = time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
 
-// configExporter exports the history in the state directory stateDir, as
-// exporter does, with a copy of the config file at path.
 func configExporter(stateDir, path string) export.Exporter {
 	x := exporter(stateDir)
 	x.Config, x.HomeDir = path, func() (string, error) { return "/Users/someone", nil }
 	return x
 }
 
-// putConfig writes a config file holding data in dir, last modified at
-// modified, and returns where.
 func putConfig(t *testing.T, dir, data string, modified time.Time) string {
 	t.Helper()
 	path := filepath.Join(dir, "config.toml")
@@ -47,8 +40,6 @@ func putConfig(t *testing.T, dir, data string, modified time.Time) string {
 	return path
 }
 
-// wantConfigHeld fails t where the export.json of folder doesn't say, as
-// held says, that the folder holds a copy of the config.
 func wantConfigHeld(t *testing.T, folder string, held bool) {
 	t.Helper()
 	if m, err := export.ReadManifest(folder); err != nil || m.Config != held {
@@ -56,8 +47,6 @@ func wantConfigHeld(t *testing.T, folder string, held bool) {
 	}
 }
 
-// wantNoConfig fails t where the Mac's folder at folder holds a copy of the
-// config.
 func wantNoConfig(t *testing.T, folder string) {
 	t.Helper()
 	if _, err := os.Lstat(export.ConfigFile(folder)); !errors.Is(err, fs.ErrNotExist) {
@@ -65,7 +54,6 @@ func wantNoConfig(t *testing.T, folder string) {
 	}
 }
 
-// copyOf is the copy of the config text gives, as config.Copy makes it.
 func copyOf(t *testing.T, text string) []byte {
 	t.Helper()
 	copied, err := config.Copy("config.toml", []byte(text), func() (string, error) { return "/Users/someone", nil })
@@ -75,12 +63,6 @@ func copyOf(t *testing.T, text string) []byte {
 	return copied
 }
 
-// The config is exported as a copy, with its time, before any day's lines,
-// so a sync in the export's order never carries the days ahead of it, and
-// export.json says the folder holds it; passed over while the folder's copy
-// is as long and was last modified when the config was, told by those alone,
-// as a day's compressed file is, so nothing in the folder is read; and
-// written again once the config changes.
 func TestTheConfigIsExportedBeforeTheDaysAndSaidHeld(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	path := putConfig(t, t.TempDir(), copiedConfig, configuredAt)
@@ -117,7 +99,6 @@ func TestTheConfigIsExportedBeforeTheDaysAndSaidHeld(t *testing.T) {
 	wantCopy(t, export.ConfigFile(folder), copyOf(t, changed), configuredAt.Add(time.Hour))
 }
 
-// No comment reaches the folder's copy, a token in one included.
 func TestTheConfigsCopyHoldsNoComment(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	path := putConfig(t, t.TempDir(), "# test-token: sk-ant-oat01-fake_token-shaped\n"+copiedConfig, configuredAt)
@@ -128,14 +109,6 @@ func TestTheConfigsCopyHoldsNoComment(t *testing.T) {
 	wantCopy(t, export.ConfigFile(folderOf(t, state, dir)), copyOf(t, copiedConfig), configuredAt)
 }
 
-// A config that can't be copied fails no export, and the export says why.
-// One that's gone, or doesn't load, leaves the folder the last copy an
-// export made, and export.json saying it holds it, as a router running on
-// the config it read before goes on exporting once the file's gone, and a
-// restore of this Mac wants that copy; of one that's gone, with no copy to
-// keep, nothing is said. One that loads, but gives a value shaped like a
-// token, which no copy holds, leaves the folder none, as an older config's
-// copy would read as current.
 func TestAConfigThatCantBeCopiedKeepsTheLastCopyButOfOneHoldingASecret(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -189,8 +162,6 @@ func TestAConfigThatCantBeCopiedKeepsTheLastCopyButOfOneHoldingASecret(t *testin
 	}
 }
 
-// An export given no config file copies none, keeps the copy the folder
-// holds, and says nothing of it.
 func TestAnExportGivenNoConfigCopiesNone(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	folder := folderOf(t, state, dir)
