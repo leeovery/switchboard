@@ -16,24 +16,18 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// never is how long a router that's stuck takes to answer: longer than it's
-// ever given.
 const never = time.Hour
 
 func TestAskWaitsForASlowRouterAndAsksOneComingBackAgain(t *testing.T) {
 	answer := router.Health{OK: true, Listen: proxyAddr, PID: 4242}
 	tests := []struct {
-		name   string
-		router *timedRouter
-		want   router.Health
-		// wantErr is what asking fails with, "" for nothing; wantNotRunning
-		// whether that's router.ErrNotRunning.
+		name           string
+		router         *timedRouter
+		want           router.Health
 		wantErr        string
 		wantNotRunning bool
-		// wantTook is how long asking took, and wantAsks when each ask came,
-		// from the first.
-		wantTook time.Duration
-		wantAsks []time.Duration
+		wantTook       time.Duration
+		wantAsks       []time.Duration
 	}{
 		{name: "answering at once", router: &timedRouter{health: answer}, want: answer, wantAsks: asksTo(0)},
 		{
@@ -172,10 +166,8 @@ func TestAskSaysWhichDeadlineRanOut(t *testing.T) {
 	inside := fmt.Errorf("ask the router: %w", context.DeadlineExceeded)
 	refused := errors.New("the router answered GET /health with 404 Not Found")
 	tests := []struct {
-		name   string
-		router *timedRouter
-		// deadline is the caller's, none where it's zero, and late how long
-		// after it's set the first ask comes.
+		name           string
+		router         *timedRouter
 		deadline, late time.Duration
 		want           router.Health
 		wantErr        string
@@ -307,8 +299,6 @@ func TestAskTakesItsPatience(t *testing.T) {
 	}
 }
 
-// asksTo is when a router not running until up is asked, from the first ask:
-// every 200ms until it's up.
 func asksTo(up time.Duration) []time.Duration {
 	var asks []time.Duration
 	for at := time.Duration(0); at <= up; at += 200 * time.Millisecond {
@@ -324,15 +314,8 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// errClosedUnanswered is how router.Client fails an ask whose connection the
-// router closed before it began to answer.
 var errClosedUnanswered = fmt.Errorf(`%w: Get "http://switchboard/health": EOF`, router.ErrUnanswered)
 
-// timedRouter answers as a router does over time, from began: not running
-// until upAt, saying so, or as down says, failsIn after each ask, then
-// answering health, or err, answersIn after each ask. An ask its caller gives
-// up on fails as router.Client fails one, a dial or a request alike, unless
-// it's deaf, answering all the same.
 type timedRouter struct {
 	began     time.Time
 	upAt      time.Duration
@@ -342,8 +325,7 @@ type timedRouter struct {
 	deaf      bool
 	health    router.Health
 	err       error
-	// asks are when it was asked, from began.
-	asks []time.Duration
+	asks      []time.Duration
 }
 
 func (r *timedRouter) Health(ctx context.Context) (router.Health, error) {
@@ -356,8 +338,6 @@ func (r *timedRouter) Health(ctx context.Context) (router.Health, error) {
 	return r.within(ctx, r.answersIn, r.health, r.err)
 }
 
-// within answers h and err in d, unless ctx ends first and the router hears
-// it.
 func (r *timedRouter) within(ctx context.Context, d time.Duration, h router.Health, err error) (router.Health, error) {
 	answering := time.NewTimer(d)
 	defer answering.Stop()

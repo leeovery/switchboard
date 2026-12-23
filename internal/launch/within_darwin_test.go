@@ -8,9 +8,7 @@ import (
 	"github.com/leeovery/switchboard/internal/launch"
 )
 
-// laidOutProcesses is processes, but with the environment of each process
-// args holds read from what kern.procargs2 gives of it, as ProcessTable reads
-// it.
+// laidOutProcesses reads the environments in args as ProcessTable would.
 type laidOutProcesses struct {
 	processes
 	args map[int][]byte
@@ -23,11 +21,8 @@ func (p laidOutProcesses) Environ(pid int) ([]string, bool) {
 	return p.processes.Environ(pid)
 }
 
-// A claude started in a scratchpad within a session whose claude Node runs,
-// its title written over what's read of that claude, starts in the session's
-// pool and project, through a whole launch. Where the title took the
-// variables ahead of the session's project, its pool among them, the mark of
-// what run set gives the pool all the same.
+// The title can take the pool's own variable and leave the mark, which still
+// gives the pool.
 func TestALaunchWithinASessionWhoseClaudeNodeRunsIsInItsPool(t *testing.T) {
 	const node = "/usr/local/bin/node"
 	argv := []string{node, "/usr/local/lib/node_modules/@anthropic-ai/claude-code/cli.js", "--resume"}
@@ -37,9 +32,7 @@ func TestALaunchWithinASessionWhoseClaudeNodeRunsIsInItsPool(t *testing.T) {
 	laid := func() []byte { return launch.LaidOut(node, argv, sessionEnv, "\x00ptr_munge=\x00") }
 	aheadOfProject := launch.TitledAhead(laid(), node, "claude", "SWITCHBOARD_PROJECT")
 	tests := []struct {
-		name string
-		// args is the session's claude's, as kern.procargs2 gives them, and
-		// environ the environment the launch within it starts from.
+		name    string
 		args    []byte
 		environ []string
 	}{

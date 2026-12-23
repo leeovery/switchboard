@@ -13,9 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/launch"
 )
 
-// The process ids of a chain of launches: a session's claude, started by
-// the launcher's own process id, pid, runs a shell, which starts a claude
-// within the session, whose shell starts another.
+// Each starts the next: the session's claude, whose id is pid, then these in
+// order.
 const (
 	shellPID       = 6000
 	withinPID      = 6001
@@ -23,9 +22,8 @@ const (
 	innerWithinPID = 7001
 )
 
-// The directories a claude is started in within a session: two of Claude
-// Code's scratchpads, in no repository, and a repository outside every
-// fence, tool, and one inside Client's fence, site.
+// The scratchpads are in no repository. tool is a repository in no fence, and
+// site is inside Client's.
 const (
 	scratchpad      = "/private/tmp/claude-501/-home-tester-Code-acme/0f3a8c21-4b6f-4e1a-9c3d-2f8b7a6e5d4c/scratchpad"
 	innerScratchpad = "/private/tmp/claude-501/-private-tmp-scratchpad/7c1e9d2a-1d3b-4c5e-8f9a-0b1c2d3e4f5a/scratchpad"
@@ -33,9 +31,6 @@ const (
 	site            = homeDir + "/Code/client/site"
 )
 
-// repositories finds the project a directory is in as FindProject does,
-// where the repositories are acmeDir, elsewhere, tool and ~/Code/client:
-// the one holding it, else the directory itself, in none.
 func repositories(dir string) (string, bool) {
 	for _, repo := range []string{acmeDir, elsewhere, tool, homeDir + "/Code/client"} {
 		if dir == repo || strings.HasPrefix(dir, repo+"/") {
@@ -45,13 +40,8 @@ func repositories(dir string) (string, bool) {
 	return dir, false
 }
 
-// processes are the processes running, by id, as ProcessTable tells of them.
 type processes map[int]process
 
-// process is a process running: the id of the process that started it,
-// when it started, the id of the user it runs as, and switchboard's
-// variables of the environment it started in, which can't be read where it's
-// unread.
 type process struct {
 	parent  int
 	started time.Time
@@ -70,15 +60,10 @@ func (p processes) Environ(pid int) ([]string, bool) {
 	return found.environ, ok && !found.unread
 }
 
-// switchboards keeps switchboard's variables of env, as ProcessTable reads
-// a process's environment.
 func switchboards(env []string) []string {
 	return slices.DeleteFunc(slices.Clone(env), func(variable string) bool { return !strings.HasPrefix(variable, "SWITCHBOARD_") })
 }
 
-// inherited returns the environment of the session s starts, whole, as a
-// claude started within it inherits it: with the mark of what run set, and
-// the mark of the claude, which names the launcher that started it.
 func (s started) inherited() []string {
 	env := slices.Clone(s.env)
 	for _, m := range s.marks {
@@ -90,8 +75,6 @@ func (s started) inherited() []string {
 	return env
 }
 
-// configOf is pooledConfig, but with pools in place of its own where they're
-// given, side then Client's.
 func configOf(pools config.Pools) *config.Config {
 	cfg := pooledConfig()
 	if pools != nil {
@@ -101,9 +84,6 @@ func configOf(pools config.Pools) *config.Config {
 	return cfg
 }
 
-// session starts a session in dir, on cfg, from the environment own, as a
-// launcher whose process id is pid, and returns the environment its claude
-// runs in, whole.
 func session(t *testing.T, cfg *config.Config, dir string, own ...string) []string {
 	t.Helper()
 	h := newHarness(t, append([]string{"HOME=/home/tester"}, own...)...)
@@ -114,10 +94,7 @@ func session(t *testing.T, cfg *config.Config, dir string, own ...string) []stri
 	return h.only(t).inherited()
 }
 
-// sessionTable is the processes running for a claude started within the
-// session whose claude's environment is sessionEnv: its own, withinPID, the
-// shell that started it, and the session's claude, pid, which started a
-// second before its mark says.
+// The session's claude started a second before its mark says.
 func sessionTable(sessionEnv []string) processes {
 	return processes{
 		withinPID: {parent: shellPID, started: launched.Add(time.Minute)},
@@ -126,9 +103,6 @@ func sessionTable(sessionEnv []string) processes {
 	}
 }
 
-// within is a harness for a claude started in dir, in the environment
-// environ, by a shell that the session's claude runs, whose environment is
-// sessionEnv, as sessionTable has them: its own process id is withinPID.
 func within(t *testing.T, environ, sessionEnv []string, dir string) *harness {
 	t.Helper()
 	h := newHarness(t, environ...)
@@ -137,8 +111,6 @@ func within(t *testing.T, environ, sessionEnv []string, dir string) *harness {
 	return h
 }
 
-// placedIn checks that the launch env was started in is in wantPool, on
-// wantToken, and runs in wantProject, the router told both.
 func placedIn(t *testing.T, env map[string]string, wantPool, wantToken, wantProject string) {
 	t.Helper()
 	headers := headersOf(env)
@@ -154,8 +126,6 @@ func placedIn(t *testing.T, env map[string]string, wantPool, wantToken, wantProj
 	}
 }
 
-// runs runs h's launcher on cfg, routed, failing the test where it doesn't
-// start claude.
 func runs(t *testing.T, h *harness, cfg *config.Config) {
 	t.Helper()
 	if err := h.launcher.Run(t.Context(), pooledRoute(cfg, knowing(cfg), ""), nil); err != nil {
@@ -166,16 +136,11 @@ func runs(t *testing.T, h *harness, cfg *config.Config) {
 func TestALaunchWithinASessionIsInItsPoolAndRunsInItsProject(t *testing.T) {
 	tests := []struct {
 		name string
-		// pools are those configured, Default and Acme where it's nil; from
-		// is where the session starts, and dir where the claude within it
-		// does.
-		pools     config.Pools
-		from, dir string
-		// link is a directory that's a link, and leads where it leads, where
-		// it isn't "".
-		link, leads string
-		// wantPool, wantToken and wantProject are where the claude within
-		// starts, or wantSaid why it doesn't.
+		// nil pools means Default and Acme. from is where the session starts,
+		// and dir where the claude within it does.
+		pools                            config.Pools
+		from, dir                        string
+		link, leads                      string
 		wantPool, wantToken, wantProject string
 		wantSaid                         string
 	}{
@@ -281,11 +246,8 @@ func TestALaunchWithinASessionDirectIsInItsPoolAndRunsInItsProject(t *testing.T)
 	}
 }
 
-// A shell or direnv that names the pool, or the project, already, as run
-// would set them, leaves run nothing to change: what run set is marked all
-// the same, so a claude started within the session finds them, whether the
-// environment of the session's claude is read or, where it can't be, the
-// one inherited.
+// A shell or direnv can name the pool already. run then has nothing to change,
+// but must still mark it.
 func TestASessionStartedWhereTheEnvironmentNamedItsPoolAlreadyPassesItOn(t *testing.T) {
 	cfg := pooledConfig()
 	for _, tt := range []struct {
@@ -316,9 +278,6 @@ func TestASessionStartedWhereTheEnvironmentNamedItsPoolAlreadyPassesItOn(t *test
 	}
 }
 
-// What the session's claude started with is what counts, which nothing run
-// within the session can change: a pool or project changed since in the
-// environment the launch inherits counts for nothing.
 func TestASessionsPoolChangedSinceInTheEnvironmentInheritedIsStillItsPool(t *testing.T) {
 	cfg := configOf(config.Pools{defaultPool, acmePool, clientPool})
 	sessionEnv := session(t, cfg, acmeDir)
@@ -331,19 +290,13 @@ func TestASessionsPoolChangedSinceInTheEnvironmentInheritedIsStillItsPool(t *tes
 	placedIn(t, h.environment(t), acmePool.ID, acme1Token, acmeDir)
 }
 
-// Where the environment the session's claude started in can't be read, or
-// what's read of it holds no session, as where a process title was written
-// over it, the one the launch inherits says what the session is, judged
-// alike: its pool and project are what its mark says run gave them, so a
-// pool changed or unset since there changes nothing.
 func TestASessionsClaudeWhoseEnvironmentCantBeReadIsFoundThroughTheOneInherited(t *testing.T) {
 	cfg := pooledConfig()
 	sessionEnv := session(t, cfg, acmeDir)
 	without := func(names ...string) []string { return withoutVars(sessionEnv, names...) }
 	started := launched.Add(-time.Second)
 	reads := []struct {
-		name string
-		// claude is the session's claude, as it's read.
+		name   string
 		claude process
 	}{
 		{name: "its claude's environment unread", claude: process{parent: 1, started: started, unread: true}},
@@ -359,10 +312,8 @@ func TestASessionsClaudeWhoseEnvironmentCantBeReadIsFoundThroughTheOneInherited(
 		},
 	}
 	tests := []struct {
-		name    string
-		environ []string
-		// inSession is whether it's found within the session started in
-		// Acme, rather than placed by its scratchpad alone.
+		name      string
+		environ   []string
 		inSession bool
 	}{
 		{name: "the session's environment inherited", environ: sessionEnv, inSession: true},
@@ -395,12 +346,8 @@ func TestALaunchWithItsEnvironmentCleanedIsFoundWithinItsSessionThroughWhatStart
 	cfg := pooledConfig()
 	sessionEnv := session(t, cfg, acmeDir)
 	tests := []struct {
-		name string
-		// table changes the processes running, as sessionTable gives them,
-		// where it isn't nil.
-		table func(p processes)
-		// inSession is whether it's found within the session started in
-		// Acme, rather than placed by its scratchpad alone.
+		name      string
+		table     func(p processes)
 		inSession bool
 	}{
 		{name: "the session's claude one of the processes that started it", inSession: true},
@@ -457,16 +404,12 @@ func TestALaunchWithItsEnvironmentCleanedIsFoundWithinItsSessionThroughWhatStart
 	}
 }
 
-// The mark of the claude switchboard started gives the second it started,
-// its fraction cut off, so a session's claude can have started within the
-// second after it says.
 func TestASessionsClaudeStartedWithinTheSecondItsMarkSaysIsItsClaude(t *testing.T) {
 	cfg := pooledConfig()
 	sessionEnv := session(t, cfg, acmeDir)
 	for _, tt := range []struct {
 		name string
-		// after is how long after its mark's second the session's claude
-		// started.
+		// How long after its mark's second the session's claude started.
 		after     time.Duration
 		inSession bool
 	}{
@@ -490,20 +433,16 @@ func TestASessionsClaudeStartedWithinTheSecondItsMarkSaysIsItsClaude(t *testing.
 	}
 }
 
-// A process another user than the launch's runs is never a session's claude,
-// though the environment the launch inherits names it, as through sudo -E,
-// and whether what that process started with can be read or not: so a launch
-// run as root within a session, as sudo claude runs one, which can read it,
-// is placed by its folder.
+// Root can read another user's process, so whether it can be read mustn't
+// decide.
 func TestAProcessAnotherUserRunsIsNoSessionsClaude(t *testing.T) {
 	const root, user, other = 0, 501, 502
 	cfg := pooledConfig()
 	sessionEnv := session(t, cfg, acmeDir)
 	for _, tt := range []struct {
 		name string
-		// launcher runs the launch, and owner the session's claude, user
-		// running the shell between; unread is whether what the session's
-		// claude started with can't be read.
+		// launcher and owner are the users running the launch and the session's
+		// claude.
 		launcher, owner int
 		unread          bool
 		inSession       bool
@@ -534,8 +473,7 @@ func TestAStaleMarkOfASessionIsNone(t *testing.T) {
 	cfg := pooledConfig()
 	sessionEnv := session(t, cfg, acmeDir)
 	tests := []struct {
-		name string
-		// change changes the launch within the session, as within gives it.
+		name   string
 		change func(h *harness)
 	}{
 		{
@@ -596,11 +534,8 @@ func TestAStaleMarkOfASessionIsNone(t *testing.T) {
 	}
 }
 
-// A claude a local subcommand runs, as Local starts it, carries on the
-// session's mark of what run set, made for the session's claude: it's never
-// a session's claude itself, whether it's started within a session, which
-// is found past it, or where a session's mark lives on without its claude,
-// as in a tmux server started within it.
+// That claude inherits the mark of what run set, which was made for the
+// session's claude.
 func TestAClaudeStartedForALocalSubcommandIsNoSessionsClaude(t *testing.T) {
 	const (
 		localPID  = 8001
@@ -615,8 +550,7 @@ func TestAClaudeStartedForALocalSubcommandIsNoSessionsClaude(t *testing.T) {
 	}
 	localEnv := local.only(t).inherited()
 	tests := []struct {
-		name string
-		// above is the processes above the local claude.
+		name      string
 		above     processes
 		inSession bool
 	}{
@@ -656,17 +590,12 @@ func TestAClaudeStartedForALocalSubcommandIsNoSessionsClaude(t *testing.T) {
 	}
 }
 
-// A claude started in a session's environment, as Local starts one, or as an
-// unaided launch passes the session's on, that took the id of the session's
-// claude since ended, carries on a mark of what run set made for that claude,
-// which started at another second: it's none of the session's.
 func TestAClaudeThatTookTheIdOfASessionsClaudeSinceEndedIsNoSessionsClaude(t *testing.T) {
 	const nestedPID = 9001
 	later := launched.Add(time.Hour)
 	tests := []struct {
 		name string
-		// from is where the session starts, and start how the claude that
-		// took the id of its claude starts, in its environment.
+		// start starts the claude that has taken the old one's id.
 		from  string
 		start func(l launch.Launcher) error
 	}{
@@ -702,8 +631,6 @@ func TestAClaudeThatTookTheIdOfASessionsClaudeSinceEndedIsNoSessionsClaude(t *te
 	}
 }
 
-// A session's mark of what run set names its claude by the second its mark
-// of the claude does, though the clock moves on as run starts it.
 func TestASessionsMarksNameItsClaudeAlike(t *testing.T) {
 	cfg := pooledConfig()
 	h := newHarness(t, "HOME=/home/tester")
@@ -724,8 +651,8 @@ func TestASessionsMarksNameItsClaudeAlike(t *testing.T) {
 	placedIn(t, nested.environment(t), acmePool.ID, acme1Token, acmeDir)
 }
 
-// counted is processes, counting how many processes it's asked about, and
-// finding none past most, so a walk that never ends fails rather than hangs.
+// Past most it finds nothing, so a walk that never ends fails rather than
+// hangs.
 type counted struct {
 	processes
 	asked, most int
@@ -739,9 +666,6 @@ func (c *counted) Process(pid int) (launch.Process, bool) {
 	return c.processes.Process(pid)
 }
 
-// The walk up through the processes that started a launch ends, 64 past the
-// launch's own at most, though what's read of them runs in a circle, as a
-// process table that changes as it's read can.
 func TestTheWalkThroughTheProcessesThatStartedALaunchEnds(t *testing.T) {
 	cfg := pooledConfig()
 	sessionEnv := session(t, cfg, acmeDir)
@@ -760,9 +684,6 @@ func TestTheWalkThroughTheProcessesThatStartedALaunchEnds(t *testing.T) {
 	}
 }
 
-// chain is the processes running for a claude started in a scratchpad within
-// a session, second, whose environment is secondEnv, that's started within
-// another, first, whose environment is firstEnv.
 func chain(firstEnv, secondEnv []string) processes {
 	return processes{
 		innerWithinPID: {parent: innerShellPID, started: launched.Add(2 * time.Minute)},
@@ -773,8 +694,6 @@ func chain(firstEnv, secondEnv []string) processes {
 	}
 }
 
-// last is a harness for a claude started in a scratchpad within second, as
-// chain has it.
 func last(t *testing.T, firstEnv, secondEnv []string) *harness {
 	t.Helper()
 	h := newHarness(t, secondEnv...)
@@ -786,8 +705,8 @@ func last(t *testing.T, firstEnv, secondEnv []string) *harness {
 func TestAChainOfSessionsPassesOnWhatEachWasGiven(t *testing.T) {
 	tests := []struct {
 		name string
-		// from is where the first session starts, and dir where the one
-		// within it does, within which the last starts in a scratchpad.
+		// from is where the first session starts and dir where the second does.
+		// The last starts in a scratchpad.
 		from, dir                        string
 		wantPool, wantToken, wantProject string
 	}{
@@ -818,10 +737,7 @@ func TestAChainOfSessionsPassesOnWhatEachWasGiven(t *testing.T) {
 	}
 }
 
-// A session that names no pool, as one started while the config had none,
-// places no launch among pools: one started within it on a config with pools
-// is placed through the session around it that names one, its pool and
-// project alike; on a config without, it runs in the nearest's project.
+// A session names no pool if it started while the config had none.
 func TestASessionNamingNoPoolPlacesNoLaunchAmongPools(t *testing.T) {
 	cfg := pooledConfig()
 	first := session(t, cfg, acmeDir)
@@ -847,7 +763,6 @@ func TestASessionNamingNoPoolPlacesNoLaunchAmongPools(t *testing.T) {
 	})
 }
 
-// withoutVars is env without the variables named.
 func withoutVars(env []string, names ...string) []string {
 	return slices.DeleteFunc(slices.Clone(env), func(v string) bool {
 		name, _, _ := strings.Cut(v, "=")
@@ -855,11 +770,6 @@ func withoutVars(env []string, names ...string) []string {
 	})
 }
 
-// A session's pool and project are what run gave its claude, as the mark of
-// what run set says, made for that claude, in what's read of the
-// environment it started in, else in the one the launch inherits: never what
-// the variables hold, so one gone or changed since moves no launch within
-// the session out of its pool, nor lets claude start there on its own login.
 func TestASessionsPoolAndProjectAreWhatItsMarkSays(t *testing.T) {
 	const notes = "/Volumes/Client/notes"
 	cfg := configOf(config.Pools{defaultPool, acmePool, clientPool})
@@ -874,10 +784,9 @@ func TestASessionsPoolAndProjectAreWhatItsMarkSays(t *testing.T) {
 	cleaned := []string{"HOME=/home/tester"}
 	tests := []struct {
 		name string
-		// read is what's read of the environment the claude of the session
-		// within first started in, as chain has them, unread where it can't
-		// be, and firstUnread whether first's can't be read; environ is the
-		// one the launch inherits.
+		// read is what's read of the nearer session's claude, and environ what
+		// the launch inherits. unread and firstUnread are whether the nearer's
+		// and the outer's can't be read.
 		read, environ          []string
 		unread, firstUnread    bool
 		wantPool               config.Pool
@@ -938,15 +847,11 @@ func TestASessionsPoolAndProjectAreWhatItsMarkSays(t *testing.T) {
 	}
 }
 
-// A pin to an account of another pool is refused, saying where the session's
-// pool comes from: through the session it's started within, where that
-// session alone decides it, its pool fenced and no fence holding the
-// directory.
 func TestAPinWithinASessionToAnotherPoolsAccountSaysWhereItsPoolComesFrom(t *testing.T) {
 	cfg := pooledConfig()
 	for _, tt := range []struct {
-		// from is where the session starts, dir where the claude within it
-		// does, pinned to account.
+		// from is where the session starts, and dir where the claude within it
+		// does.
 		name, from, dir, account, wantErr string
 	}{
 		{
@@ -980,8 +885,7 @@ func TestOnItsOwnLoginClaudeNeverStartsWithinASessionOfAFencedPool(t *testing.T)
 	launches := []struct {
 		name   string
 		launch func(l launch.Launcher) error
-		// said is what stderr hears ahead of why a launch is refused.
-		said string
+		said   string
 	}{
 		{name: "--direct", launch: func(l launch.Launcher) error { return l.Direct(nil, pools) }, said: "switchboard: "},
 		{
@@ -991,9 +895,8 @@ func TestOnItsOwnLoginClaudeNeverStartsWithinASessionOfAFencedPool(t *testing.T)
 		},
 	}
 	sessions := []struct {
-		name string
-		from string
-		// wantWhy is why stderr hears it's refused, "" where claude starts.
+		name    string
+		from    string
 		wantWhy string
 	}{
 		{name: "within a fenced pool's session", from: acmeDir, wantWhy: scratchpad + " is in pool Acme, through the session it's started within, where claude never starts on its own login"},

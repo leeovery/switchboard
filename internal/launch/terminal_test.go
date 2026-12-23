@@ -11,19 +11,16 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// insideTmux is TMUX as tmux sets it inside one of its sessions: its
-// server's socket, its process id and the session's index, never its name.
+// As tmux sets it: the server's socket, its process id and the session's index,
+// but no name.
 const insideTmux = "TMUX=/private/tmp/tmux-501/default,4242,0"
 
 func TestRunTellsTheRouterTheNameOfTheTerminalSessionClaudeCodeStartsIn(t *testing.T) {
 	tests := []struct {
-		name    string
-		environ []string
-		// tmux is what tmux answers, asked, and failed whether it fails.
-		tmux   string
-		failed bool
-		// want is the header's value sent, "" for none, and wantAsked
-		// whether tmux was asked.
+		name      string
+		environ   []string
+		tmux      string
+		failed    bool
 		want      string
 		wantAsked bool
 	}{
@@ -77,9 +74,8 @@ func TestRunNamesTheSessionBesideTheUsersOwnHeadersAndInPlaceOfOneInherited(t *t
 	tests := []struct {
 		name    string
 		headers string
-		// zmx is the zmx session's name, "" outside one.
-		zmx  string
-		want string
+		zmx     string
+		want    string
 	}{
 		{name: "the user's own kept", headers: "X-Trace: on\nX-Team: core", zmx: "deploy", want: "X-Trace: on\nX-Team: core\nX-Switchboard-Name: deploy"},
 		{name: "one inherited, in place of it", headers: "x-switchboard-name : outer\r\nX-Trace: on", zmx: "deploy", want: "X-Trace: on\nX-Switchboard-Name: deploy"},
@@ -104,8 +100,7 @@ func TestRunNamesTheSessionBesideTheUsersOwnHeadersAndInPlaceOfOneInherited(t *t
 }
 
 func TestRunTellsARouterFromBeforeNoName(t *testing.T) {
-	// The health of a router from before it took every X-Switchboard- header
-	// off what it sends upstream, as it answers.
+	// A router from before every X-Switchboard- header was taken off.
 	var older router.Health
 	if err := json.Unmarshal([]byte(`{"ok": true, "listen": "`+proxyAddr+`", "version": "0.1.0", "pid": 4242}`), &older); err != nil {
 		t.Fatal(err)

@@ -8,13 +8,12 @@ import (
 	"time"
 )
 
-// tmuxPatience is how long TmuxSession waits for tmux, which answers in
-// milliseconds: a server that's stuck mustn't hold Claude Code's start.
+// tmux answers in milliseconds. A stuck one mustn't hold up Claude Code's
+// start.
 const tmuxPatience = time.Second
 
-// TmuxSession asks tmux, as PATH finds it, the name of the session the
-// process runs in, as tmux display-message prints it, waiting tmuxPatience
-// at most. tmux finds its server by TMUX, which the process inherits.
+// TmuxSession needs TMUX in this process's environment, which is how tmux finds
+// its server.
 func TmuxSession() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), tmuxPatience)
 	defer cancel()

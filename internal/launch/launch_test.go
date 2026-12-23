@@ -27,37 +27,25 @@ import (
 )
 
 const (
-	workToken = "test-token-work"
-	sideToken = "test-token-side"
-	// pid is the launcher's process id, and sessionPID that of a switchboard
-	// that started a Claude Code session, which a claude started within it
-	// inherits the mark of.
+	workToken  = "test-token-work"
+	sideToken  = "test-token-side"
 	pid        = 5150
 	sessionPID = 4141
-	// proxyAddr is where a healthy router says its proxy listens, which isn't
-	// where the config says: the router's word is the one that counts.
+	// Not where the config says: the router's word is the one that counts.
 	proxyAddr = "127.0.0.1:4848"
-	// unhealthy is why an unhealthy router says it is, and closed why one
-	// that routes nothing does.
 	unhealthy = "5 of the 8 requests in the last 5 minutes failed"
 	closed    = "the config names no pools and the accounts record can't be read, so the pool each account is in can't be told"
-	// homeDir is the user's home directory, and project a directory in it
-	// that Claude Code starts in.
-	homeDir = "/home/tester"
-	project = homeDir + "/Code/project"
+	homeDir   = "/home/tester"
+	project   = homeDir + "/Code/project"
 )
 
-// launched is when, by the wall clock, the launcher starts claude.
 var launched = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
-// mark is the mark of a claude the switchboard whose process id is id
-// started at, at path.
 func mark(id int, at time.Time, path string) string {
 	return strconv.Itoa(id) + ":" + strconv.FormatInt(at.Unix(), 10) + ":" + path
 }
 
-// accounts are the configured accounts: work and side have tokens, personal
-// doesn't.
+// personal has no token.
 var accounts = []config.Account{
 	{ID: "work", Label: "Work"},
 	{ID: "personal", Label: "Personal"},
@@ -66,11 +54,7 @@ var accounts = []config.Account{
 
 var testTokens = tokenstest.Files{"work": workToken, "side": sideToken}
 
-// route is a launch through r, pinned to account unless it's "". It asks a
-// router that isn't running once, so a test meets that at once: those that
-// wait as switchboard does give a patience of their own. With the router
-// down, it goes direct, which most tests of a router down are about: those
-// of stopping say so.
+// A router that isn't running is asked once, so a test meets that at once.
 func route(r launch.Router, account string) launch.Route {
 	return launch.Route{
 		Config:   &config.Config{Listen: "127.0.0.1:4747", WhenRouterDown: config.Direct, Accounts: accounts},
@@ -140,7 +124,7 @@ func TestRunChoosesTheToken(t *testing.T) {
 	tests := []struct {
 		name   string
 		router *fakeRouter
-		// primary is the account marked primary, the first when it's "".
+		// "" marks the first.
 		primary string
 		account string
 		want    string
@@ -179,14 +163,13 @@ func TestRunLooksAgainAtATokenFileCaughtEmpty(t *testing.T) {
 		name    string
 		router  *fakeRouter
 		account string
-		// rewritten is the account whose token file the first look finds as
-		// caught says, and written whether it holds the token at a second.
-		rewritten string
-		caught    func(id string) error
-		written   bool
-		want      string
-		wantErr   string
-		// wantPaused is whether the launch paused, 200ms, to look again.
+		// The first look at rewritten's token file finds it as caught says. If
+		// written, the second finds the token.
+		rewritten  string
+		caught     func(id string) error
+		written    bool
+		want       string
+		wantErr    string
 		wantPaused bool
 	}{
 		{name: "the primary's, at the first look", router: healthy(), want: workToken},
@@ -265,8 +248,6 @@ func TestRunLooksAgainAtATokenFileCaughtEmpty(t *testing.T) {
 	}
 }
 
-// primaryOf is the accounts with the one whose id is given marked primary, or
-// none marked when it's "".
 func primaryOf(id string) config.Accounts {
 	marked := slices.Clone(accounts)
 	for i := range marked {
@@ -347,21 +328,14 @@ func TestRunWithoutARouterToRouteThrough(t *testing.T) {
 	}
 }
 
-// stopHint is how a launch that started nothing says to go on.
 const stopHint = " — not starting claude: see to it with switchboard service status, or go direct this once with SWITCHBOARD_WHEN_ROUTER_DOWN=direct claude\n"
 
-// downSetting is what the config and SWITCHBOARD_WHEN_ROUTER_DOWN say a
-// launch does with the router down, and whether it goes direct for them.
 type downSetting struct {
 	name       string
 	configured config.RouterDown
-	// variable is SWITCHBOARD_WHEN_ROUTER_DOWN, as whenDown sets it, or ""
-	// where it's unset.
 	variable   string
 	wantDirect bool
-	// wantSaid is what stderr hears of a variable it doesn't take, after the
-	// router's state.
-	wantSaid string
+	wantSaid   string
 }
 
 var downSettings = []downSetting{
@@ -391,12 +365,10 @@ var downSettings = []downSetting{
 	},
 }
 
-// whenDown sets SWITCHBOARD_WHEN_ROUTER_DOWN to value.
 func whenDown(value string) string {
 	return "SWITCHBOARD_WHEN_ROUTER_DOWN=" + value
 }
 
-// environ is the environment a launch with the setting starts from.
 func (d downSetting) environ() []string {
 	if d.variable == "" {
 		return []string{"HOME=/home/tester"}
@@ -404,10 +376,6 @@ func (d downSetting) environ() []string {
 	return []string{"HOME=/home/tester", d.variable}
 }
 
-// downRouters are the routers a launch can't route through, how each is, as a
-// notice says it, and what the log says of it: none of them reads "unhealthy",
-// whatever its health check said, as only a router that can be routed through
-// is called so.
 var downRouters = []struct {
 	name  string
 	r     launch.Router
@@ -454,8 +422,8 @@ func TestRunWithTheRouterDownStopsUnlessToldToGoDirect(t *testing.T) {
 
 					err := h.launcher.Run(t.Context(), r, []string{"--resume"})
 
-					// The log's lines hold claude's path, under a directory named
-					// after the test, so they're read for the router's state.
+					// claude's path in the log holds the test's name, so only
+					// the router's state is looked for.
 					if said := h.stderr.String(); strings.Contains(said, "unhealthy") || log.Has("router=unhealthy") {
 						t.Errorf("said %q on stderr, the log reading\n%s\nwant neither calling it unhealthy, a router that can't be routed through", said, log)
 					}
@@ -543,10 +511,8 @@ func TestRouterUnfoundStopsUnlessToldToGoDirect(t *testing.T) {
 
 func TestARouterThatAnswersRoutesWhateverTheRouterDownSettingSays(t *testing.T) {
 	routers := []struct {
-		name string
-		r    *fakeRouter
-		// wantSaid is what stderr hears, and wantLog what the log says of the
-		// launch.
+		name     string
+		r        *fakeRouter
 		wantSaid string
 		wantLog  []string
 	}{
@@ -558,8 +524,8 @@ func TestARouterThatAnswersRoutesWhateverTheRouterDownSettingSays(t *testing.T) 
 			wantLog:  []string{"level=WARN", "router=unhealthy", `reason="` + unhealthy + `"`},
 		},
 		{
-			// Never down, so never gone round, whatever the setting says:
-			// started directly, its sessions would leave their pools.
+			// Never down, whatever the setting: started directly, its sessions
+			// would leave their pools.
 			name:     "routing nothing, as it can't tell which pool an account is in",
 			r:        closedRouter(),
 			wantSaid: "switchboard: the router is unhealthy (" + closed + ") — starting claude through it all the same\n",
@@ -599,11 +565,9 @@ func TestARouterThatAnswersRoutesWhateverTheRouterDownSettingSays(t *testing.T) 
 
 func TestRunThroughAnUnhealthyRouter(t *testing.T) {
 	tests := []struct {
-		name    string
-		health  router.Health
-		account string
-		// wantHeaders are the custom headers Claude Code starts with, and
-		// wantSaid what stderr hears.
+		name        string
+		health      router.Health
+		account     string
 		wantHeaders string
 		wantSaid    string
 	}{
@@ -673,11 +637,9 @@ func TestRunThroughAnUnhealthyRouter(t *testing.T) {
 
 func TestRunWaitsForTheRouterAsSwitchboardDoes(t *testing.T) {
 	tests := []struct {
-		name     string
-		router   *timedRouter
-		wantSaid string
-		// wantRouted is whether Claude Code starts through the router, and
-		// wantWaited how long it waited for it first.
+		name       string
+		router     *timedRouter
+		wantSaid   string
 		wantRouted bool
 		wantWaited time.Duration
 	}{
@@ -776,14 +738,11 @@ func TestRunLogsHowLongTheRouterTookToAnswer(t *testing.T) {
 
 func TestRunKeepsTheOtherCustomHeaders(t *testing.T) {
 	tests := []struct {
-		name string
-		// headers are those the environment gives Claude Code, "" for none.
+		name    string
 		headers string
 		account string
-		// dir is the directory Claude Code starts in, "" where it isn't known.
-		dir string
-		// want are those Claude Code starts with, "" for none.
-		want string
+		dir     string
+		want    string
 	}{
 		{name: "none, unpinned"},
 		{name: "none, pinned", account: "side", want: "X-Switchboard-Account: side"},
@@ -834,12 +793,9 @@ func TestRunKeepsTheOtherCustomHeaders(t *testing.T) {
 
 func TestRunTellsTheRouterTheDirectoryClaudeCodeStartsIn(t *testing.T) {
 	tests := []struct {
-		name string
-		// dir is the directory Claude Code starts in, and home the user's home
-		// directory, each "" where it isn't known.
+		name      string
 		dir, home string
-		// want is the directory the router reads, "" for none, and wantSent
-		// the header's value, where it isn't want.
+		// wantSent is the header's value, if it isn't want as it is.
 		want, wantSent string
 	}{
 		{name: "within home, from there", dir: project, home: homeDir, want: "~/Code/project"},
@@ -888,12 +844,9 @@ func TestRunTellsTheRouterTheDirectoryClaudeCodeStartsIn(t *testing.T) {
 func TestRunTellsTheRouterTheProjectClaudeCodeStartsIn(t *testing.T) {
 	worktree := homeDir + "/Code/api/.claude/worktrees/fix-login"
 	tests := []struct {
-		name string
-		// dir is the directory Claude Code starts in, "" where it isn't known,
-		// and found the project Project finds it in.
+		name       string
 		dir, found string
-		// want are the headers Claude Code starts with, "" for none.
-		want string
+		want       string
 	}{
 		{
 			name: "a worktree's, its repository's, each from home", dir: worktree, found: homeDir + "/Code/api",
@@ -950,8 +903,8 @@ func TestRunWithoutAProjectFinderTellsTheDirectoryAlone(t *testing.T) {
 }
 
 func TestRunTellsARouterFromBeforeNoDirectory(t *testing.T) {
-	// The health of a router from before it took every X-Switchboard- header
-	// off what it sends upstream, as it answers: it took off the pin alone.
+	// A router from before every X-Switchboard- header was taken off: it took
+	// off the pin only.
 	var older router.Health
 	if err := json.Unmarshal([]byte(`{"ok": true, "listen": "`+proxyAddr+`", "version": "0.1.0", "pid": 4242}`), &older); err != nil {
 		t.Fatal(err)
@@ -976,10 +929,8 @@ func TestRunTellsARouterFromBeforeNoDirectory(t *testing.T) {
 func TestRunHasClaudeCodeTellTheRouterWhatItTellsTheAPIOfEachRequest(t *testing.T) {
 	const hints = "CLAUDE_CODE_GATEWAY_HINT_HEADERS"
 	tests := []struct {
-		name   string
-		router *fakeRouter
-		// environ is what Claude Code starts from, and want the setting it
-		// starts with, wantSet whether it's set at all.
+		name    string
+		router  *fakeRouter
 		environ []string
 		want    string
 		wantSet bool
@@ -1009,7 +960,7 @@ func TestRunRefusesAPinItCantKeep(t *testing.T) {
 	tests := []struct {
 		name    string
 		account string
-		// tokens are the token files there are, testTokens unless given.
+		// nil means testTokens.
 		tokens  tokenstest.Files
 		wantErr string
 	}{
@@ -1177,8 +1128,7 @@ func TestLocalStartsClaudeAsIfSwitchboardWerentThere(t *testing.T) {
 }
 
 func TestKeyEnvIsTheOneClaudeCodeStartsWith(t *testing.T) {
-	// This process's own environment sets a key, which counts for nothing:
-	// the environment Claude Code starts with is the one that counts.
+	// This process's own environment must count for nothing.
 	t.Setenv("ANTHROPIC_API_KEY", "test-key-own")
 	tests := []struct {
 		name    string
@@ -1222,12 +1172,8 @@ func TestStepAsideStartsClaudeAsIfSwitchboardWerentThere(t *testing.T) {
 	}
 }
 
-// withoutSwitchboard starts claude each way a launcher can as if switchboard
-// weren't there, taking off what a session it's started within set, but
-// where it keepsRouting: unaided, the router not asked, within a session still
-// sent to the router run sent it to, which passes the session's environment
-// on as it is. Unaided with the router found down, it never does: that router
-// isn't there to route it.
+// keepsRouting is whether, in a session still routed, claude is passed the
+// session's environment as it is.
 var withoutSwitchboard = []struct {
 	name         string
 	launch       func(ctx context.Context, l launch.Launcher) error
@@ -1285,16 +1231,12 @@ var withoutSwitchboard = []struct {
 	},
 }
 
-// tokenless is a launch through r, going direct with the router down, where
-// no account has a usable token.
 func tokenless(r launch.Router) launch.Route {
 	route := route(r, "")
 	route.Token = tokenstest.Files{}.Read
 	return route
 }
 
-// unreadTokenless is a launch through a healthy router where the config can't
-// be read, and no account the router names has a usable token.
 func unreadTokenless() launch.Route {
 	route := unreadRoute(healthy().naming("work", accounts...), "")
 	route.Token = tokenstest.Files{}.Read
@@ -1304,11 +1246,8 @@ func unreadTokenless() launch.Route {
 func TestUnaidedSaysWhereClaudeGoes(t *testing.T) {
 	session := routedSession(t, []string{"HOME=" + homeDir}, "side")
 	tests := []struct {
-		name   string
-		launch func(ctx context.Context, l launch.Launcher) error
-		// couldnt is what stderr hears switchboard couldn't do, and
-		// wantThrough whether, within a session still routed, it says claude
-		// goes through the session's router.
+		name        string
+		launch      func(ctx context.Context, l launch.Launcher) error
 		couldnt     string
 		wantThrough bool
 	}{
@@ -1398,9 +1337,6 @@ func TestUnaidedSaysWhereClaudeGoes(t *testing.T) {
 	}
 }
 
-// routedSession returns the environment of a session run routes from own,
-// pinned to account unless it's "", in project, as a claude started within it
-// inherits it.
 func routedSession(t *testing.T, own []string, account string) []string {
 	t.Helper()
 	h := newHarness(t, own...).projected()
@@ -1411,7 +1347,6 @@ func routedSession(t *testing.T, own []string, account string) []string {
 	return h.only(t).session()
 }
 
-// envMap returns env's variables by name, and environOf them as env.
 func envMap(env []string) map[string]string {
 	m := make(map[string]string)
 	for _, variable := range env {
@@ -1439,17 +1374,11 @@ func TestStartingWithoutSwitchboardTakesOffWhatRunSet(t *testing.T) {
 	)
 	tests := []struct {
 		name string
-		// own is the environment the user started the session in, pinned to
-		// account unless it's "", and since are the variables set within the
-		// session since, as by a script.
+		// since is what a script in the session has set since.
 		own     map[string]string
 		account string
 		since   map[string]string
-		// want is what's started without switchboard, besides HOME, a key and
-		// the token run set, which isn't taken off, wherever what the mark
-		// names is taken off: stepping aside always, and unaided only where
-		// the base URL has changed since, as otherwise the session's router
-		// still routes it, which is passed on as it is.
+		// Leaves out HOME, the key and run's token, which are always there.
 		want map[string]string
 	}{
 		{name: "none of them set by the user, each goes", account: "side", want: map[string]string{}},
@@ -1553,11 +1482,8 @@ func TestASessionWhoseBaseURLWasTheRoutersAlreadyStillReadsAsRouted(t *testing.T
 	router := "http://" + proxyAddr
 	tests := []struct {
 		name string
-		// own is the environment run routes the session from, pinned to side
-		// in project.
-		own []string
-		// wantAside is what's started stepping aside within the session,
-		// besides HOME, a key and the token run set.
+		own  []string
+		// Leaves out HOME, the key and run's token, which are always there.
 		wantAside map[string]string
 	}{
 		{
@@ -1695,15 +1621,11 @@ func TestDirectWithinASessionStartsFromTheUsersEnvironment(t *testing.T) {
 func TestNothingSecretIsWrittenIntoTheMarkOfWhatRunSet(t *testing.T) {
 	const shaped = "sk-ant-oat01-fake_token-shaped"
 	tests := []struct {
-		name string
-		// secret is what the mark must never hold.
+		name   string
 		secret string
-		// own is the environment the user started the session in, and dir the
-		// directory it started in.
-		own []string
-		dir string
-		// want is what's started stepping aside, besides HOME, a key and the
-		// token run set.
+		own    []string
+		dir    string
+		// Leaves out HOME, the key and run's token, which are always there.
 		want map[string]string
 	}{
 		{
@@ -1774,16 +1696,13 @@ func TestAMarkOfWhatRunSetThatCantBeReadTakesOffNothingElse(t *testing.T) {
 }
 
 func TestFindsClaude(t *testing.T) {
-	// This process's own PATH leads to a claude of its own, which none of
-	// these finds: the environment Claude Code starts with is the one that
-	// counts.
+	// This process's own PATH must count for nothing.
 	t.Setenv("PATH", filepath.Dir(claudetest.Program(t, filepath.Join(t.TempDir(), "claude"))))
 	onPath := claudetest.Program(t, filepath.Join(t.TempDir(), "claude"))
 	installed := claudetest.Program(t, filepath.Join(t.TempDir(), "claude"))
 	missing := filepath.Join(t.TempDir(), "claude")
 	tests := []struct {
-		name string
-		// path is PATH in the environment Claude Code starts with.
+		name     string
 		path     string
 		installs []string
 		want     string
@@ -1815,7 +1734,6 @@ func TestFindsClaude(t *testing.T) {
 	}
 }
 
-// everyLaunch starts claude each way a launcher can.
 var everyLaunch = []struct {
 	name   string
 	launch func(ctx context.Context, l launch.Launcher) error
@@ -1893,7 +1811,6 @@ func TestNoLaunchStartsSwitchboardsClaudeLink(t *testing.T) {
 	for _, tt := range everyLaunch {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
-			// switchboard's claude link, ahead of Claude Code on PATH.
 			links := filepath.Dir(claudetest.Link(t, h.switchboard, filepath.Join(t.TempDir(), "claude")))
 			h.launcher.Environ = []string{"PATH=" + links + string(filepath.ListSeparator) + filepath.Dir(h.claude)}
 
@@ -1912,9 +1829,8 @@ func TestAClaudeThatLeadsBackToSwitchboardStartsOnce(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			log := logstest.Capture(t)
 			h := newHarness(t)
-			// A wrapper named claude, ahead of Claude Code on PATH, that starts
-			// switchboard in its own place, as exec does, keeping the process's
-			// id and environment.
+			// A script named claude that runs switchboard with exec, keeping
+			// the process's id and environment.
 			wrapper := claudetest.Program(t, filepath.Join(t.TempDir(), "claude"))
 			h.launcher.Environ = []string{"PATH=" + filepath.Dir(wrapper) + string(filepath.ListSeparator) + filepath.Dir(h.claude)}
 			if err := tt.launch(t.Context(), h.launcher); err != nil {
@@ -1959,8 +1875,6 @@ func TestEveryLaunchMarksTheClaudeItStarts(t *testing.T) {
 	for _, tt := range everyLaunch {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
-			// Started within a Claude Code session another switchboard started,
-			// whose mark it inherits.
 			h.launcher.Environ = []string{"PATH=" + filepath.Dir(h.claude), markEnv + "=" + mark(sessionPID, launched, h.claude)}
 
 			if err := tt.launch(t.Context(), h.launcher); err != nil {
@@ -1983,7 +1897,6 @@ func TestOnlyThisProcesssMarkLooksPastAClaude(t *testing.T) {
 	path := "PATH=" + filepath.Dir(wrapper) + string(filepath.ListSeparator) + filepath.Dir(h.claude)
 	tests := []struct {
 		name string
-		// mark is the mark the launch inherits, "" for none.
 		mark string
 		want string
 	}{
@@ -2018,7 +1931,7 @@ func TestOnlyThisProcesssMarkLooksPastAClaude(t *testing.T) {
 
 func TestAMarkReadsAClaudeWhosePathHoldsAColon(t *testing.T) {
 	h := newHarness(t)
-	// Where an installer put a wrapper named claude, ahead of Claude Code.
+	// The colon in a:b is what's tested: the mark's fields are split by colons.
 	wrapper := claudetest.Program(t, filepath.Join(t.TempDir(), "a:b", "claude"))
 	h.launcher.InstallPaths = []string{wrapper, h.claude}
 	h.launcher.Environ = []string{markEnv + "=" + mark(pid, launched, wrapper)}
@@ -2186,11 +2099,6 @@ func TestLaunchesLogWhatWasDecided(t *testing.T) {
 	}
 }
 
-// fakeRouter answers as a router does: its health, or healthErr; and its
-// status document, or docErr, of any pool, after docWait, or ctx's error
-// where ctx ends first. asks counts the times it's asked
-// its health, and docsOf are the pools its document is asked for, in order,
-// "" for none.
 type fakeRouter struct {
 	health    router.Health
 	healthErr error
@@ -2218,63 +2126,50 @@ func (r *fakeRouter) Status(ctx context.Context, pool string) (status.Document, 
 	return r.doc, r.docErr
 }
 
-// healthy answers as a healthy router does.
 func healthy() *fakeRouter {
 	return &fakeRouter{health: router.Health{OK: true, Listen: proxyAddr, PID: 4242, StripsOwnHeaders: true}}
 }
 
-// unhealthyRouter answers as an unhealthy router does: it says why, and where
-// it listens, so it can be routed through.
 func unhealthyRouter() *fakeRouter {
 	r := healthy()
 	r.health.OK, r.health.Reason = false, unhealthy
 	return r
 }
 
-// closedRouter answers as a router that routes nothing, as it can't tell
-// which pool any account is in: unhealthy, saying why, reporting pools, none
-// of them.
+// closedRouter can't tell which pool any account is in, so it reports pools but
+// lists none.
 func closedRouter() *fakeRouter {
 	r := healthy()
 	r.health.OK, r.health.Reason, r.health.ReportsPools = false, closed, true
 	return r
 }
 
-// unlistening answers unhealthy, as a router does, but without saying where
-// it listens, so it can't be routed through.
 func unlistening() *fakeRouter {
 	return &fakeRouter{health: router.Health{Reason: unhealthy, PID: 4242}}
 }
 
-// noRouter is how an ask of something that isn't the router fails, and
-// notAnswering a router that answers so.
 const noRouter = "the router answered GET /health with 404 Not Found"
 
 func notAnswering() *fakeRouter {
 	return &fakeRouter{healthErr: errors.New(noRouter)}
 }
 
-// notRunning answers as a router's client does when no router is listening.
 func notRunning() *fakeRouter {
 	return &fakeRouter{healthErr: fmt.Errorf("%w: dial unix /tmp/sb/control.sock: connect: no such file or directory", router.ErrNotRunning)}
 }
 
-// started is a program the launcher was asked to start.
 type started struct {
 	path string
 	argv []string
-	// env is the environment it was to start in, but for switchboard's mark
-	// of the claude it starts, which marks gives every value of, and its mark
-	// of what run set there, which sets gives every value of.
+	// env leaves out switchboard's two marks, whose values are in marks and
+	// sets.
 	env   []string
 	marks []string
 	sets  []string
 }
 
-// session returns the environment of the session s starts, as a claude
-// started within it inherits it: with the mark of what run set, but without
-// the mark of the claude, which names this launcher's own process id, and so
-// would read as one started again in that claude's place.
+// session leaves out the mark of the claude: it names this launcher's own
+// process id, so the next launch would read as a wrapper's.
 func (s started) session() []string {
 	env := slices.Clone(s.env)
 	for _, set := range s.sets {
@@ -2283,15 +2178,11 @@ func (s started) session() []string {
 	return env
 }
 
-// markEnv is the variable switchboard marks the claude it starts with, and
-// setEnv the one it marks what run set in its environment with.
 const (
 	markEnv = "SWITCHBOARD_STARTED"
 	setEnv  = "SWITCHBOARD_SET"
 )
 
-// unmarked splits env into the values of switchboard's two marks, and the
-// rest.
 func unmarked(env []string) (rest, marks, sets []string) {
 	for _, variable := range env {
 		if mark, ok := strings.CutPrefix(variable, markEnv+"="); ok {
@@ -2305,23 +2196,15 @@ func unmarked(env []string) (rest, marks, sets []string) {
 	return rest, marks, sets
 }
 
-// harness is a launcher whose claude, a stand-in, is where its installer put
-// it, and which notes what it's asked to start, and what it says on stderr,
-// starting nothing.
 type harness struct {
-	launcher launch.Launcher
-	// claude is where the stand-in for Claude Code is, and switchboard the
-	// stand-in for this switchboard binary.
+	launcher            launch.Launcher
 	claude, switchboard string
 	starts              []started
 	stderr              strings.Builder
 }
 
-// newHarness returns a harness whose launches start from environ, for a user
-// whose home is homeDir, in a working directory not known unless a test gives
-// one, finding no project unless a test gives a finder, as projected does.
-// No path's links are resolved, as none of those it's given is there, nor
-// any directory found in a worktree, unless a test does so itself.
+// The working directory, the project and any worktree are unknown unless a test
+// sets them.
 func newHarness(t *testing.T, environ ...string) *harness {
 	t.Helper()
 	dir := t.TempDir()
@@ -2349,14 +2232,11 @@ func newHarness(t *testing.T, environ ...string) *harness {
 	return h
 }
 
-// projected is h, its launcher finding each directory its own project, as
-// one in no repository is.
 func (h *harness) projected() *harness {
 	h.launcher.Project = func(dir string) (string, bool) { return dir, false }
 	return h
 }
 
-// only returns the one program the launcher was asked to start.
 func (h *harness) only(t *testing.T) started {
 	t.Helper()
 	if len(h.starts) != 1 {
@@ -2365,8 +2245,6 @@ func (h *harness) only(t *testing.T) started {
 	return h.starts[0]
 }
 
-// environment returns the variables the one program was started with, by
-// name.
 func (h *harness) environment(t *testing.T) map[string]string {
 	t.Helper()
 	env := make(map[string]string)

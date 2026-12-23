@@ -10,9 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/launch"
 )
 
-// A worktree's git directory, as git links a worktree to its main
-// repository's: the worktree's .git file names it, and its commondir leads
-// back to the main repository's .git, two directories up.
 const (
 	worktreeGitDir = "api/.git/worktrees/fix-login"
 	commonDir      = "../..\n"
@@ -20,17 +17,12 @@ const (
 
 func TestFindProjectWalksUpToTheRepositoryItsDirectoryIsIn(t *testing.T) {
 	tests := []struct {
-		name string
-		// dirs and files are the fixture's directories and files, as lay
-		// lays them out in a root of no link; links its links, each to the
-		// path it names; and pipes its named pipes.
+		name  string
 		dirs  []string
 		files map[string]string
 		links map[string]string
 		pipes []string
-		// start is where the session starts, and want the project it runs
-		// in, by their paths from the root; inNone is whether it's in no
-		// repository the walk can read.
+		// start and want are paths from the root.
 		start, want string
 		inNone      bool
 	}{
@@ -257,15 +249,10 @@ func TestFindProjectWalksUpToTheRepositoryItsDirectoryIsIn(t *testing.T) {
 
 func TestFindProjectGivesAMainRepositoryByThePathTheWalkTook(t *testing.T) {
 	tests := []struct {
-		name string
-		// dirs and files are the fixture's directories and files, as lay
-		// lays them out, git's paths written as git writes them, every link
-		// resolved.
+		name  string
 		dirs  []string
 		files map[string]string
-		// start is where the session starts, by its path from a link to the
-		// fixture's root, as a session walks it; and want the project it runs
-		// in, "<link>" in it standing for the link.
+		// "<link>" in want is the link to the root that start is walked from.
 		start, want string
 	}{
 		{
@@ -321,9 +308,7 @@ func TestFindProjectGivesAMainRepositoryByThePathTheWalkTook(t *testing.T) {
 
 func TestFindProjectTakesAnUnreadableFileForNoRepository(t *testing.T) {
 	tests := []struct {
-		name string
-		// unreadable is the file that can't be read, by its path from the
-		// fixture's root.
+		name       string
 		unreadable string
 	}{
 		{name: "a .git file", unreadable: "fix-login/.git"},
@@ -354,8 +339,7 @@ func TestFindProjectOfNoDirectoryIsNone(t *testing.T) {
 	}
 }
 
-// realDir returns a directory of the test's own, by its real path, every
-// link resolved, as git writes one.
+// git writes paths with every link resolved.
 func realDir(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -365,9 +349,7 @@ func realDir(t *testing.T) string {
 	return dir
 }
 
-// lay lays out a fixture at root: its directories, dirs, and its files,
-// files, each by its path from root, each file holding its text, "<root>" in
-// it standing for root.
+// "<root>" in a file's text is root.
 func lay(t *testing.T, root string, dirs []string, files map[string]string) {
 	t.Helper()
 	for _, dir := range dirs {
@@ -378,7 +360,6 @@ func lay(t *testing.T, root string, dirs []string, files map[string]string) {
 	}
 }
 
-// mkdir makes the directory at path, and those it's in.
 func mkdir(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(path, 0o755); err != nil {
@@ -386,7 +367,6 @@ func mkdir(t *testing.T, path string) {
 	}
 }
 
-// write writes text into the file at path.
 func write(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
@@ -394,21 +374,12 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
-// The folder a worktree since removed was kept in gives the project
-// FindProject found of the worktree while it was there, in every layout it
-// reads: Claude Code's worktrees, and a subfolder, of a repository; a bare
-// repository with a worktree in a subfolder of it, and one named as a
-// folder of it begins; a bare repository in .bare, with a .git naming it in
-// the folder holding both and without; and a bare repository in a folder
-// named with a dot, as a home's dotfiles.
 func TestARemovedWorktreeIsTheProjectFindProjectFoundOfItLive(t *testing.T) {
 	tests := []struct {
 		name  string
 		dirs  []string
 		files map[string]string
-		// worktree is where it's kept, and left the folder its removal
-		// leaves the deepest a scratchpad's slug names, by their paths
-		// from the root.
+		// left is the folder asked about once the worktree is gone.
 		worktree, left string
 	}{
 		{
@@ -474,8 +445,6 @@ func TestARemovedWorktreeIsTheProjectFindProjectFoundOfItLive(t *testing.T) {
 	}
 }
 
-// A folder of no repository, and one beside a .bare no config says is
-// bare, is in none.
 func TestAFolderOfNoRepositoryHasNone(t *testing.T) {
 	root := t.TempDir()
 	lay(t, root, []string{"code/old", "api/.bare/refs"}, map[string]string{"api/.bare/config": notBareConfig})
@@ -489,17 +458,14 @@ func TestAFolderOfNoRepositoryHasNone(t *testing.T) {
 	}
 }
 
-// FindProject says a directory is in a repository where RepositoryOf finds
-// one, and nowhere else: so a session started there, and one whose
-// scratchpad's slug names it once it's gone, are read alike.
+// The two must agree, so that a live session and one whose folder has gone get
+// the same project.
 func TestFindProjectIsInARepositoryWhereRepositoryOfFindsOne(t *testing.T) {
 	tests := []struct {
 		name  string
 		dirs  []string
 		files map[string]string
 		links map[string]string
-		// start is the directory asked of, by its path from the root, and
-		// in whether it's in a repository.
 		start string
 		in    bool
 	}{

@@ -5,23 +5,14 @@ import (
 	"testing"
 )
 
-// claude run to make a worktree, or open one, by its name, tells the router
-// the worktree Claude Code then starts in, in the repository the directory
-// it's run in is in, the project that repository, as Claude Code makes it
-// only once it starts; run with the flag but no name, or outside a
-// repository, the directory it's run in. Claude Code is given its
-// arguments as they were.
 func TestRunTellsTheRouterTheWorktreeClaudeCodeMakes(t *testing.T) {
 	api := homeDir + "/Code/api"
 	tests := []struct {
-		name string
-		args []string
-		// dir is the directory claude is run in, and found the project
-		// Project finds it in, inRepository whether it's in one.
+		name         string
+		args         []string
 		dir, found   string
 		inRepository bool
-		// want are the headers Claude Code starts with.
-		want string
+		want         string
 	}{
 		{
 			name: "named, in its repository", args: []string{"--worktree", "fix-login"}, dir: api, found: api, inRepository: true,

@@ -21,27 +21,19 @@ import (
 const (
 	acme1Token = "test-token-acme1"
 	acme2Token = "test-token-acme2"
-	// acmeDir is the directory Acme is fenced to, and elsewhere one in no
-	// fence.
-	acmeDir   = homeDir + "/Code/acme"
-	elsewhere = homeDir + "/Code/other"
+	acmeDir    = homeDir + "/Code/acme"
+	elsewhere  = homeDir + "/Code/other"
 )
 
-// The pools: Default, unfenced; Acme, fenced to acmeDir; and Client, fenced
-// to two directories, neither of which a test starts in.
 var (
 	defaultPool = config.Pool{ID: "b2n8", Label: "Default"}
 	acmePool    = config.Pool{ID: "q7mt", Label: "Acme", Dirs: []string{acmeDir}, WrittenDirs: []string{"~/Code/acme"}}
 	clientPool  = config.Pool{ID: "h4w2", Label: "Client", Dirs: []string{homeDir + "/Code/client", "/Volumes/Client"}}
 )
 
-// poolTokens are the token files there are: personal has none.
+// personal has no token.
 var poolTokens = tokenstest.Files{"work": workToken, "side": sideToken, "acme1": acme1Token, "acme2": acme2Token}
 
-// pooledConfig is a config of Default, whose accounts are work, its
-// primary, personal and side, and Acme, whose accounts are acme1, its
-// primary, and acme2, each pool's primary marked, as Load marks them. With
-// the router down, it goes direct.
 func pooledConfig() *config.Config {
 	return &config.Config{
 		Listen:         "127.0.0.1:4747",
@@ -57,8 +49,6 @@ func pooledConfig() *config.Config {
 	}
 }
 
-// pooledRoute is a launch on cfg through r, pinned to account unless it's
-// "", as route is.
 func pooledRoute(cfg *config.Config, r launch.Router, account string) launch.Route {
 	return launch.Route{
 		Config:   cfg,
@@ -70,8 +60,6 @@ func pooledRoute(cfg *config.Config, r launch.Router, account string) launch.Rou
 	}
 }
 
-// knowing answers as a healthy router routing by cfg's pools does: each with
-// its accounts and primary.
 func knowing(cfg *config.Config) *fakeRouter {
 	r := healthy()
 	r.health.ReportsPools = true
@@ -79,7 +67,6 @@ func knowing(cfg *config.Config) *fakeRouter {
 	return r
 }
 
-// routedPools are cfg's pools as a router routing by them reports them.
 func routedPools(cfg *config.Config) []router.RoutedPool {
 	var pools []router.RoutedPool
 	for _, p := range cfg.Pools {
@@ -95,7 +82,6 @@ func routedPools(cfg *config.Config) []router.RoutedPool {
 	return pools
 }
 
-// headersOf returns Claude Code's custom headers, a line each.
 func headersOf(env map[string]string) []string {
 	return strings.Split(env["ANTHROPIC_CUSTOM_HEADERS"], "\n")
 }
@@ -104,7 +90,7 @@ func TestRunStartsASessionInThePoolItsDirectoryIsIn(t *testing.T) {
 	tests := []struct {
 		name string
 		dir  string
-		// pools are those configured, Default and Acme where it's nil.
+		// nil means Default and Acme.
 		pools     config.Pools
 		wantPool  string
 		wantToken string
@@ -119,8 +105,8 @@ func TestRunStartsASessionInThePoolItsDirectoryIsIn(t *testing.T) {
 		{name: "around a fence: the unfenced pool", dir: homeDir + "/Code", wantPool: "b2n8", wantToken: workToken},
 		{name: "a directory not known, no pool fenced: the unfenced pool", pools: config.Pools{defaultPool}, wantPool: "b2n8", wantToken: workToken},
 		{name: "in the second fence of a pool of two", dir: "/Volumes/Client/site", pools: config.Pools{defaultPool, acmePool, clientPool}, wantPool: "h4w2", wantToken: sideToken},
-		// Café's é is composed in one and apart, an e and its accent, in the
-		// other, as a name typed and one Finder made can differ.
+		// An accent typed and one in a folder Finder made can be composed
+		// differently.
 		{name: "inside it, its accents apart where the fence's are composed", dir: homeDir + "/Code/cafe\u0301/api", pools: config.Pools{defaultPool, acmeIn("caf\u00e9")}, wantPool: "q7mt", wantToken: acme1Token},
 		{name: "inside it, its accents composed where the fence's are apart", dir: homeDir + "/Code/caf\u00e9/api", pools: config.Pools{defaultPool, acmeIn("cafe\u0301")}, wantPool: "q7mt", wantToken: acme1Token},
 		{
@@ -178,15 +164,10 @@ func TestRunStartsASessionInThePoolItsDirectoryIsIn(t *testing.T) {
 	}
 }
 
-// acmeIn is Acme fenced to the folder named in ~/Code.
 func acmeIn(name string) config.Pool {
 	return config.Pool{ID: acmePool.ID, Label: acmePool.Label, Dirs: []string{homeDir + "/Code/" + name}}
 }
 
-// linkedTree makes, under a directory of the test's own, which it returns,
-// links resolved, the real directories real/acme/api, real/other,
-// real/client/site and real/acme/api/shared, and the links the pools of
-// linkedConfig are reached through.
 func linkedTree(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -199,17 +180,12 @@ func linkedTree(t *testing.T) string {
 		}
 	}
 	links := map[string]string{
-		// Acme's directory, as the config gives it, a link to where its work
-		// is.
-		"acme": "real/acme",
-		// A link elsewhere to a project inside the fence.
-		"shortcut": "real/acme/api",
-		// A link inside the fence to a folder outside it.
-		"real/acme/api/outside": "../../other",
-		// A link inside Acme's fence into Client's.
+		"acme":                     "real/acme",
+		"shortcut":                 "real/acme/api",
+		"real/acme/api/outside":    "../../other",
 		"real/acme/api/clientward": "../../client/site",
-		// One of Client's directories, as the config gives it, a link into
-		// Acme's: apart as written, overlapping once resolved.
+		// A link into Acme's fence, so the two pools overlap only once links
+		// are resolved.
 		"shared": "real/acme/api/shared",
 	}
 	for link, target := range links {
@@ -220,9 +196,6 @@ func linkedTree(t *testing.T) string {
 	return root
 }
 
-// linkedConfig is pooledConfig with Client too, side its account, the pools
-// fenced to the links of linkedTree, made under root: Acme to acme, and
-// Client to real/client and shared.
 func linkedConfig(root string) *config.Config {
 	cfg := pooledConfig()
 	client := config.Pool{ID: clientPool.ID, Label: clientPool.Label, Dirs: []string{filepath.Join(root, "real", "client"), filepath.Join(root, "shared")}}
@@ -238,10 +211,8 @@ func TestRunFindsThePoolWhereALinkLeads(t *testing.T) {
 		return "switchboard: " + dir + " is in pools Acme and Client, as its links lead — not starting claude\n"
 	}
 	tests := []struct {
-		name string
-		dir  string
-		// wantPool is the pool the session starts in, "" where it's refused,
-		// stderr hearing wantSaid.
+		name     string
+		dir      string
 		wantPool string
 		wantSaid string
 	}{
@@ -284,10 +255,8 @@ func TestRunFindsThePoolWhereALinkLeads(t *testing.T) {
 func TestOnItsOwnLoginClaudeNeverStartsWhereALinkLeadsIntoAFence(t *testing.T) {
 	root := linkedTree(t)
 	tests := []struct {
-		name string
-		dir  string
-		// wantIn is the pools stderr hears the directory is in, "" where
-		// claude starts.
+		name   string
+		dir    string
 		wantIn string
 	}{
 		{name: "through a link elsewhere into the fence", dir: filepath.Join(root, "shortcut"), wantIn: "pool Acme"},
@@ -323,12 +292,9 @@ func TestRunStartsOnAnAccountOfThePool(t *testing.T) {
 	tests := []struct {
 		name string
 		dir  string
-		// down has the router not running, where it otherwise routes by the
-		// config's pools.
 		down bool
-		// tokens are the token files there are, poolTokens where nil; and
-		// personalPrimary marks personal, without a token, Default's
-		// primary, in place of work.
+		// nil tokens means poolTokens. personalPrimary makes an account without
+		// a token Default's primary.
 		tokens          tokenstest.Files
 		personalPrimary bool
 		account         string
@@ -475,7 +441,6 @@ func TestRunRefusesAPoolWithNoAccounts(t *testing.T) {
 }
 
 func TestRunNamesTheSessionsPool(t *testing.T) {
-	// A session started in Default, within whose environment this one is.
 	inherited := []string{
 		"HOME=/home/tester",
 		"SWITCHBOARD_POOL=b2n8",
@@ -485,11 +450,9 @@ func TestRunNamesTheSessionsPool(t *testing.T) {
 	stripless := healthy()
 	stripless.health.StripsOwnHeaders = false
 	tests := []struct {
-		name   string
-		cfg    *config.Config
-		router *fakeRouter
-		// wantPool is SWITCHBOARD_POOL, "" where it's unset, and
-		// wantHeaders Claude Code's custom headers.
+		name        string
+		cfg         *config.Config
+		router      *fakeRouter
 		wantPool    string
 		wantHeaders string
 	}{
@@ -592,17 +555,13 @@ func TestUnaidedPassesASessionsRoutingOnInItsOwnPoolAlone(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// from is the directory the session claude starts within started in,
-		// and dir the one it starts in.
+		// from is where the outer session starts, and dir where this launch
+		// does.
 		from string
 		dir  string
-		// edited is what the session's SWITCHBOARD_POOL is set to since,
-		// where it isn't "".
-		edited string
-		// launch starts it unaided, with pools.
-		launch func(ctx context.Context, l launch.Launcher) error
-		// wantRouted is whether it goes through the session's router, on the
-		// session's token.
+		// What the session's SWITCHBOARD_POOL has been changed to since.
+		edited     string
+		launch     func(ctx context.Context, l launch.Launcher) error
 		wantRouted bool
 	}{
 		{name: "within a session of its own pool", from: elsewhere, dir: homeDir + "/Code/site", launch: unreadable, wantRouted: true},
@@ -669,8 +628,6 @@ func TestUnaidedPassesASessionsRoutingOnInItsOwnPoolAlone(t *testing.T) {
 			if routed != tt.wantRouted || token != tt.wantRouted {
 				t.Errorf("started routed: %v, with a token: %v; want both %v", routed, token, tt.wantRouted)
 			}
-			// A SWITCHBOARD_POOL changed since stays as it is, whether or not
-			// what run set goes.
 			switch pool, named := env["SWITCHBOARD_POOL"]; {
 			case tt.edited != "" && pool != tt.edited:
 				t.Errorf("started in pool %q, want %q, as it was changed to since", pool, tt.edited)
@@ -728,9 +685,6 @@ func TestRunRefusesAPinInAnotherPool(t *testing.T) {
 	}
 }
 
-// The config names no pools once the move is done, so the router's are
-// taken, else the accounts record's: a pin to an account neither holds is
-// refused, saying which doesn't.
 func TestRunRefusesAPinToAnAccountThePoolsTakenDontHold(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -788,8 +742,6 @@ func TestRunPinsAnAccountOfThePool(t *testing.T) {
 	}
 }
 
-// otherPools answers as a router whose pools are cfg's as change leaves them
-// does.
 func otherPools(cfg *config.Config, change func([]router.RoutedPool) []router.RoutedPool) *fakeRouter {
 	r := knowing(cfg)
 	r.health.Pools = change(r.health.Pools)
@@ -797,22 +749,17 @@ func otherPools(cfg *config.Config, change func([]router.RoutedPool) []router.Ro
 }
 
 func TestRunComparesTheRoutersPoolsWithTheConfigs(t *testing.T) {
-	// The pools Default and Acme are, in the config's order, as a router
-	// routing by the config reports them.
 	const (
 		inDefault = 0
 		inAcme    = 1
 	)
 	tests := []struct {
-		name string
-		// change makes the pools the router routes for of the config's.
+		name   string
 		change func([]router.RoutedPool) []router.RoutedPool
-		// old has the router answer as one from before pools, and stripless
-		// as one that sends switchboard's own headers on to the API.
-		old       bool
-		stripless bool
-		// wantDiffers is how the router's pools differ, "" where they match
-		// and the session is routed.
+		// old is a router from before pools. stripless sends switchboard's own
+		// headers on to the API.
+		old         bool
+		stripless   bool
 		wantDiffers string
 	}{
 		{name: "the same", change: func(ps []router.RoutedPool) []router.RoutedPool { return ps }},
@@ -1015,8 +962,6 @@ func TestARouterThatDoesntKnowThePoolsStopsALaunchAsOneDown(t *testing.T) {
 	})
 }
 
-// changingRouter answers as a router does that answers with before until at,
-// from began, and with after from then.
 type changingRouter struct {
 	began         time.Time
 	at            time.Duration
@@ -1033,7 +978,7 @@ func (r *changingRouter) Health(context.Context) (router.Health, error) {
 func TestRunWaitsForTheRouterToTakeThePoolsUp(t *testing.T) {
 	tests := []struct {
 		name string
-		// at is when the router takes the config's pools up.
+		// When the router takes the config's pools up.
 		at         time.Duration
 		wantRouted bool
 		wantWaited time.Duration
@@ -1073,8 +1018,7 @@ func TestOnItsOwnLoginClaudeNeverStartsInsideAFence(t *testing.T) {
 	launches := []struct {
 		name   string
 		launch func(l launch.Launcher) error
-		// said is what stderr hears ahead of why a launch is refused.
-		said string
+		said   string
 	}{
 		{name: "--direct", launch: func(l launch.Launcher) error { return l.Direct(nil, pools) }, said: "switchboard: "},
 		{
@@ -1084,9 +1028,8 @@ func TestOnItsOwnLoginClaudeNeverStartsInsideAFence(t *testing.T) {
 		},
 	}
 	places := []struct {
-		name string
-		dir  string
-		// wantWhy is why stderr hears it's refused, "" where claude starts.
+		name    string
+		dir     string
 		wantWhy string
 	}{
 		{name: "inside a fence", dir: acmeDir + "/api", wantWhy: "~/Code/acme/api is in pool Acme, where claude never starts on its own login"},
@@ -1117,8 +1060,6 @@ func TestOnItsOwnLoginClaudeNeverStartsInsideAFence(t *testing.T) {
 	}
 }
 
-// acmeWriting is Default and Acme, read from a config that breaks its rules,
-// Acme writing dir, which couldn't be placed as it was read.
 func acmeWriting(dir string) config.Pools {
 	return config.Pools{defaultPool, {ID: acmePool.ID, Label: acmePool.Label, WrittenDirs: []string{dir}, Unplaced: []string{dir}}}
 }
@@ -1126,13 +1067,10 @@ func acmeWriting(dir string) config.Pools {
 func TestOnItsOwnLoginClaudeNeverStartsWhileAPoolsDirectoryCantBePlaced(t *testing.T) {
 	const tokenShaped = "sk-ant-oat01-fake_token-shaped"
 	tests := []struct {
-		name  string
-		pools config.Pools
-		// dir is where claude starts, and home the launch's home directory,
-		// each "" where it isn't known.
-		dir  string
-		home string
-		// wantWhy is why stderr hears it's refused, "" where claude starts.
+		name    string
+		pools   config.Pools
+		dir     string
+		home    string
 		wantWhy string
 	}{
 		{
@@ -1261,7 +1199,6 @@ func TestWithOnePoolUnfencedClaudeStartsUnaidedAsBeforePools(t *testing.T) {
 func TestOnItsOwnLoginClaudeStartsAnywhereWithoutAFence(t *testing.T) {
 	h := newHarness(t, "HOME=/home/tester")
 
-	// A directory not known, the one pool unfenced.
 	if err := h.launcher.Direct(nil, config.Pools{defaultPool}); err != nil || len(h.starts) != 1 {
 		t.Errorf("Direct() error = %v, starting %q; want claude started", err, h.starts)
 	}
@@ -1275,10 +1212,8 @@ func TestRouterUnfoundGoesDirectOnAnAccountOfThePool(t *testing.T) {
 		account string
 		tokens  tokenstest.Files
 		down    config.RouterDown
-		// pools are those configured, Default and Acme where nil.
-		pools config.Pools
-		// wantStarted is whether claude starts, straight to the API, on
-		// wantToken, "" for none; and wantSaid what stderr hears.
+		// nil means Default and Acme.
+		pools       config.Pools
 		wantStarted bool
 		wantToken   string
 		wantSaid    string
@@ -1374,15 +1309,12 @@ func TestRouterUnfoundGoesDirectOnAnAccountOfThePool(t *testing.T) {
 	}
 }
 
-// reporting returns r, its health answer reporting the pools of cfg.
 func (r *fakeRouter) reporting(cfg *config.Config) *fakeRouter {
 	r.health.ReportsPools = true
 	r.health.Pools = routedPools(cfg)
 	return r
 }
 
-// unreadPooledRoute is a launch through r where the config can't be read,
-// pinned to account unless it's "", the config file's pools written.
 func unreadPooledRoute(r *fakeRouter, written launch.Written, account string) launch.Route {
 	route := unreadRoute(r, account)
 	route.Written = written
@@ -1404,7 +1336,6 @@ func TestRunUnreadStartsInThePoolTheRouterRoutesItsDirectoryIn(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t, "HOME=/home/tester")
 			h.launcher.Dir = tt.dir
-			// The config file writes no pools: the router's are the ones.
 			r := unreadPooledRoute(healthy().reporting(pooledConfig()), launch.Written{}, "")
 
 			if err := h.launcher.RunUnread(t.Context(), r, nil, errUnread); err != nil {
@@ -1427,13 +1358,12 @@ func TestRunUnreadDecidesThePoolAsRunDoes(t *testing.T) {
 	everyFenced.Accounts[1].Pool, everyFenced.Accounts[2].Pool = "h4w2", "h4w2"
 	everyFenced.Accounts = everyFenced.Accounts[1:]
 	tests := []struct {
-		name    string
-		dir     string
-		router  *fakeRouter
-		account string
-		tokens  tokenstest.Files
-		wantErr string
-		// wantSaid is what stderr hears, "" for nothing.
+		name     string
+		dir      string
+		router   *fakeRouter
+		account  string
+		tokens   tokenstest.Files
+		wantErr  string
 		wantSaid string
 	}{
 		{
@@ -1497,9 +1427,7 @@ func TestRunUnreadRoutesByTheConfigFilesPoolsAlone(t *testing.T) {
 	unchecked := launch.Written{Pools: written.Pools, Unchecked: true}
 	unrouted := unreadSaid + "the running router doesn't route by the config's pools"
 	insideFence := unrouted + " — ~/Code/acme is in pool Acme, where claude never starts on its own login — not starting claude\n"
-	// moved answers as a router whose Acme is fenced where the config file's
-	// was before, and stripless as one that sends switchboard's own headers
-	// on to the API.
+	// The config file has moved Acme's fence since the router read it.
 	moved := func() *fakeRouter {
 		return otherPools(pooledConfig(), func(ps []router.RoutedPool) []router.RoutedPool {
 			ps[1].Dirs = []string{homeDir + "/Code/acme-old"}
@@ -1512,13 +1440,10 @@ func TestRunUnreadRoutesByTheConfigFilesPoolsAlone(t *testing.T) {
 		return r
 	}
 	tests := []struct {
-		name    string
-		router  *fakeRouter
-		written launch.Written
-		dir     string
-		// wantSaid is what stderr hears; wantStarted whether claude starts,
-		// wantPool the pool its environment names, and wantToken its token,
-		// each "" for none.
+		name        string
+		router      *fakeRouter
+		written     launch.Written
+		dir         string
 		wantSaid    string
 		wantStarted bool
 		wantPool    string
@@ -1695,7 +1620,6 @@ func TestRunUnreadRoutesByTheConfigFilesPoolsAlone(t *testing.T) {
 	}
 }
 
-// withClient is pooledConfig with Client too, side its account.
 func withClient() *config.Config {
 	cfg := pooledConfig()
 	cfg.Pools = append(cfg.Pools, clientPool)
@@ -1703,9 +1627,7 @@ func withClient() *config.Config {
 	return cfg
 }
 
-// unpooledConfig is pooledConfig's accounts naming no pools, as a config put
-// back by hand once the move to pools is done names none, its first the
-// primary.
+// As a config put back by hand after the move to pools would be.
 func unpooledConfig() *config.Config {
 	cfg := pooledConfig()
 	cfg.Pools = nil
@@ -1716,7 +1638,8 @@ func unpooledConfig() *config.Config {
 }
 
 func TestRunAfterTheMoveToPoolsNeverLaunchesAConfigNamingNoneAsItIs(t *testing.T) {
-	// The record keeps Acme's primary as acme2, and the router acme1.
+	// The record and the router name different primaries for Acme, to tell
+	// which is used.
 	kept := func(cfg *config.Config) (*config.Config, bool) {
 		pooled := pooledConfig()
 		pooled.WhenRouterDown = cfg.WhenRouterDown
@@ -1724,12 +1647,10 @@ func TestRunAfterTheMoveToPoolsNeverLaunchesAConfigNamingNoneAsItIs(t *testing.T
 		return pooled, true
 	}
 	tests := []struct {
-		name   string
-		moved  bool
-		router *fakeRouter
-		kept   func(*config.Config) (*config.Config, bool)
-		// wantPool is the pool the session is started in, "" for none, and
-		// wantToken its token, or "" where nothing starts.
+		name      string
+		moved     bool
+		router    *fakeRouter
+		kept      func(*config.Config) (*config.Config, bool)
 		wantPool  string
 		wantToken string
 		wantSaid  string
@@ -1821,7 +1742,6 @@ func TestRunAfterTheMoveToPoolsNeverLaunchesAConfigNamingNoneAsItIs(t *testing.T
 }
 
 func TestRunThroughARouterThatFailedClosedNeverGoesPastIt(t *testing.T) {
-	// The record keeps pooledConfig's pools.
 	kept := func(cfg *config.Config) (*config.Config, bool) {
 		pooled := pooledConfig()
 		pooled.WhenRouterDown = cfg.WhenRouterDown
@@ -1829,12 +1749,10 @@ func TestRunThroughARouterThatFailedClosedNeverGoesPastIt(t *testing.T) {
 	}
 	through := "switchboard: the router is unhealthy (" + closed + ") — starting claude through it all the same\n"
 	tests := []struct {
-		name  string
-		cfg   func() *config.Config
-		moved bool
-		kept  func(*config.Config) (*config.Config, bool)
-		// wantPool is the pool the session is routed in through the router,
-		// "" where nothing starts; wantSaid what stderr hears.
+		name     string
+		cfg      func() *config.Config
+		moved    bool
+		kept     func(*config.Config) (*config.Config, bool)
 		wantPool string
 		wantSaid string
 	}{
@@ -1885,12 +1803,9 @@ func TestRunThroughARouterThatFailedClosedNeverGoesPastIt(t *testing.T) {
 	}
 }
 
-// A router listing no pools that hasn't failed closed is compared, waited
-// for, and counted down: a healthy one, which routes by a config from before
-// pools, every account in one pool, before the move to pools or after it, as
-// in the moment before its look follows the move; and, before the move, an
-// unhealthy one, at its first answer or while it's waited for, as when the
-// move waits on the API and its requests fail.
+// Only an unhealthy router, after the move to pools, has failed closed. A
+// healthy one has a config from before pools, and before the move an unhealthy
+// one is in some other trouble.
 func TestARouterListingNoPoolsThatHasntFailedClosedCountsAsDown(t *testing.T) {
 	const differs = "switchboard: the router doesn't route by the config's pools ("
 	healthyNone := func(*config.Config) launch.Router {
@@ -1954,9 +1869,6 @@ func TestARouterListingNoPoolsThatHasntFailedClosedCountsAsDown(t *testing.T) {
 	}
 }
 
-// A router that fails closed while it's waited for to take the pools up is
-// routed through then, whatever when_router_down says, never counted down
-// when the wait runs out.
 func TestRunRoutesThroughARouterThatFailsClosedWhileItsWaitedFor(t *testing.T) {
 	for _, down := range []config.RouterDown{config.Direct, config.Stop} {
 		t.Run("when_router_down "+string(down), func(t *testing.T) {
@@ -1998,17 +1910,14 @@ func TestRunRoutesThroughARouterThatFailsClosedWhileItsWaitedFor(t *testing.T) {
 func TestRunUnreadNeverStartsOnItsOwnLoginInsideAFenceTheRecordKeeps(t *testing.T) {
 	kept := func(*config.Config) (*config.Config, bool) { return pooledConfig(), true }
 	const unpooled = unreadSaid + "the running router reports no pools — "
-	// fromBefore is a router from before pools naming every account, which
-	// would be routed through on them, every account in one pool, as before
-	// pools.
+	// It names every account, so nothing but its missing pools keeps a launch
+	// from it.
 	fromBefore := func() *fakeRouter { return healthy().naming("work", pooledConfig().Accounts...) }
 	tests := []struct {
-		name   string
-		router *fakeRouter
-		kept   func(*config.Config) (*config.Config, bool)
-		dir    string
-		// wantSaid is what stderr hears, and wantStarted whether claude
-		// starts.
+		name        string
+		router      *fakeRouter
+		kept        func(*config.Config) (*config.Config, bool)
+		dir         string
 		wantSaid    string
 		wantStarted bool
 	}{
@@ -2085,14 +1994,12 @@ func TestOwnLoginFences(t *testing.T) {
 	routers := config.Pools{defaultPool, clientPool}
 	kept := config.Pools{acmePool}
 	tests := []struct {
-		name    string
-		written launch.Written
-		moved   bool
-		routers config.Pools
-		kept    config.Pools
-		want    config.Pools
-		// wantKnown is whether the fences can be told, and wantKeptAsked
-		// whether the record is asked.
+		name          string
+		written       launch.Written
+		moved         bool
+		routers       config.Pools
+		kept          config.Pools
+		want          config.Pools
 		wantKnown     bool
 		wantKeptAsked bool
 	}{
@@ -2151,10 +2058,9 @@ func TestAConfigWithPoolsNeverAsksTheRecord(t *testing.T) {
 func TestWrittenFences(t *testing.T) {
 	routers := config.Pools{defaultPool, clientPool}
 	tests := []struct {
-		name    string
-		written launch.Written
-		want    config.Pools
-		// wantAsked is whether the router's pools are asked for.
+		name      string
+		written   launch.Written
+		want      config.Pools
 		wantAsked bool
 	}{
 		{name: "pools written by the config's rules: theirs alone", written: launch.Written{Pools: config.Pools{defaultPool, acmePool}}, want: config.Pools{defaultPool, acmePool}},
@@ -2202,8 +2108,6 @@ func TestRoutedPools(t *testing.T) {
 	}
 }
 
-// samePool reports whether a and b are the same pool, labelled alike, with
-// the same directories.
 func samePool(a, b config.Pool) bool {
 	return a.ID == b.ID && a.Label == b.Label && slices.Equal(a.Dirs, b.Dirs) && slices.Equal(a.WrittenDirs, b.WrittenDirs)
 }

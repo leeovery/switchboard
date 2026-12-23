@@ -6,8 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// A pool's label is redacted as it's shown, cleaned: a token split by a
-// character drawn as nothing, joined again as that's dropped, is hidden.
 func TestAPoolIsSaidRedactedAsItShows(t *testing.T) {
 	tests := []struct {
 		name, label, want string

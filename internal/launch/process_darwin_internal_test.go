@@ -17,13 +17,13 @@ import (
 func TestProcArgsReadsTheArgumentsAndEnvironmentAsTheyreLaidOut(t *testing.T) {
 	argv := []string{"claude", "-p", "SWITCHBOARD_POOL=an argument, not a variable", ""}
 	env := []string{"HOME=/home/tester", "SWITCHBOARD_POOL=q7mt", "CLAUDE_CODE_OAUTH_TOKEN=test-token-work"}
-	// unpadded is a path that, with its NUL, ends on the boundary the system
-	// pads to, so no padding follows it.
+	// With its NUL it ends on the boundary the system pads to, so no padding
+	// follows.
 	const unpadded = "/opt/claude/bin"
 	tests := []struct {
 		name string
 		args []byte
-		// wantArgv is argv unless it's given.
+		// nil wantArgv means argv.
 		wantArgv, wantEnv []string
 		wantOK            bool
 	}{
@@ -69,9 +69,8 @@ func TestSwitchboardsKeepsNoVariableButSwitchboards(t *testing.T) {
 	}
 }
 
-// The system's own layout of this test's process is read as procArgs reads
-// it: its arguments are its own. Its environment is read, but never looked
-// at, as the real one it started in.
+// The environment here is this process's real one, so the test never looks at
+// it.
 func TestProcArgsReadsThisProcessAsTheSystemLaysItOut(t *testing.T) {
 	args, err := unix.SysctlRaw("kern.procargs2", os.Getpid())
 	if err != nil {
@@ -82,8 +81,8 @@ func TestProcArgsReadsThisProcessAsTheSystemLaysItOut(t *testing.T) {
 	}
 }
 
-// This test's process is found as the system has it, its environment never
-// looked at but to see it holds nothing but switchboard's variables.
+// The environment here is this process's real one, so a failure never prints
+// it.
 func TestProcessTableFindsThisProcess(t *testing.T) {
 	p, ok := ProcessTable{}.Process(os.Getpid())
 	if !ok || p.Parent != os.Getppid() || p.Started.IsZero() || p.Started.After(time.Now()) {
@@ -111,8 +110,6 @@ func TestProcessTableFindsNoneThatIsntRunning(t *testing.T) {
 	}
 }
 
-// laidOutTable is the processes running, as ProcessTable tells of them, each
-// one's environment read from args, as kern.procargs2 gives it.
 type laidOutTable map[int]laidOutProcess
 
 type laidOutProcess struct {
@@ -133,10 +130,6 @@ func (t laidOutTable) Environ(pid int) ([]string, bool) {
 	return switchboardsOf(p.args)
 }
 
-// A session's claude that Node runs writes its title over the memory its
-// environment is read from: what of it the title leaves is read, and what
-// the title took, the session's mark of its claude, or of what run set, with
-// it, is read from the environment the launch inherits.
 func TestASessionsClaudeWhoseTitleIsWrittenOverWhatsReadIsFound(t *testing.T) {
 	const (
 		sessionPID = 5150
@@ -152,15 +145,13 @@ func TestASessionsClaudeWhoseTitleIsWrittenOverWhatsReadIsFound(t *testing.T) {
 	laid := func(title string) []byte {
 		return Titled(LaidOut(node, argv, sessionEnv, "\x00ptr_munge=\x00"), node, argv, title)
 	}
-	// toItsMark is the title written over everything ahead of the session's
-	// mark of its claude, which is left whole, and what run set taken.
+	// toItsMark leaves the mark of the claude whole, but takes the one of what
+	// run set.
 	toItsMark := func() []byte {
 		return TitledAhead(LaidOut(node, argv, sessionEnv, "\x00ptr_munge=\x00"), node, "claude", startedEnv)
 	}
 	tests := []struct {
-		name string
-		// args is the session's claude's, as kern.procargs2 gives them, and
-		// inherited the environment the launch within it starts from.
+		name      string
 		args      []byte
 		inherited []string
 		inSession bool

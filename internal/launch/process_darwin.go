@@ -12,9 +12,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Process returns what the system knows of the running process with the
-// given id, its owner the user it runs as, effectively: false where none
-// runs.
 func (ProcessTable) Process(pid int) (Process, bool) {
 	info, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
 	if err != nil || int(info.Proc.P_pid) != pid {
@@ -28,9 +25,6 @@ func (ProcessTable) Process(pid int) (Process, bool) {
 	}, true
 }
 
-// Environ returns switchboard's variables of the environment the process
-// with the given id started in, as switchboardsOf reads them, where the
-// system lets it be read, as of a process of this user's: false otherwise.
 func (ProcessTable) Environ(pid int) ([]string, bool) {
 	args, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil {
@@ -39,8 +33,6 @@ func (ProcessTable) Environ(pid int) ([]string, bool) {
 	return switchboardsOf(args)
 }
 
-// switchboardsOf returns switchboard's variables of the environment args
-// lays out, as procArgs reads it: false where it can't.
 func switchboardsOf(args []byte) ([]string, bool) {
 	_, env, ok := procArgs(args)
 	if !ok {
@@ -49,23 +41,17 @@ func switchboardsOf(args []byte) ([]string, bool) {
 	return switchboards(env), true
 }
 
-// argsAlign is what the system pads the path a process started from to, in
-// kern.procargs2, so its arguments start on a pointer's boundary, counted
+// In kern.procargs2 the system pads a process's path to this boundary, counted
 // from the path's start.
 const argsAlign = 8
 
-// procArgs returns the arguments and the environment a process started with,
-// as kern.procargs2 lays them out in args: the count of its arguments, a
-// 32-bit integer in the machine's order; the path it was started from, ended
-// by a NUL, and padded with NULs to argsAlign; then each argument, and each
-// variable of its environment, ended by a NUL, the environment's last
-// followed by an empty string or the end. Only the padding is passed over,
-// so an empty first argument is read as one. The memory is read as it is
-// now, which a process title can be written over, as libuv writes Node's:
-// the title, then NULs to the arguments' end, so the empty strings past the
-// arguments counted are passed over too. An environment of none reads so as
-// the system's own strings that follow it, such as ptr_munge=, none of them
-// switchboard's. It reports false where args isn't laid out so.
+// kern.procargs2 gives the number of arguments, as 32 bits in the machine's
+// byte order, then the path, padded with NULs to argsAlign, then the arguments
+// and the environment, each ended by a NUL. The first argument can be empty, so
+// only the padding is skipped. It's the process's memory as it is now: Node
+// writes its title over the arguments and fills the rest with NULs, so empty
+// strings ahead of the environment are skipped too. With no environment, the
+// system's own strings, such as ptr_munge=, are read in its place.
 func procArgs(args []byte) (argv, env []string, ok bool) {
 	if len(args) < 4 {
 		return nil, nil, false
@@ -94,8 +80,6 @@ func procArgs(args []byte) (argv, env []string, ok bool) {
 	return fields[:argc], env, true
 }
 
-// switchboards returns switchboard's variables of env, an environment as
-// os.Environ gives it, in its order: those named SWITCHBOARD_….
 func switchboards(env []string) []string {
 	var own []string
 	for _, variable := range env {
