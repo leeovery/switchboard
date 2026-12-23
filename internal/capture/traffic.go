@@ -177,7 +177,8 @@ func sessionsLines(now time.Time) []ledger.Line {
 	return lines
 }
 
-// delegated gives five in six of the requests that call a tool to subagents. A turn's first stays its
+// delegated gives three in four of the requests that call a tool to subagents, one a turn, and one in
+// twelve to side requests, so today's are worth something. A turn's first stays its
 // conversation's, as it says the account the turn began on, and so does a session's newest, as what
 // a move would cost is priced from it, and any that moved.
 func delegated(lines []ledger.Line) {
@@ -198,8 +199,11 @@ func delegated(lines []ledger.Line) {
 		if first || i == newest[l.Session] || l.From != "" || l.Answer.Stop != "tool_use" {
 			continue
 		}
-		if calls++; calls%6 != 0 {
-			l.Class = classSubagent
+		switch calls++; {
+		case calls%12 == 3:
+			l.Class = classAuxiliary
+		case calls%6 != 0:
+			l.Class, l.AgentID = classSubagent, "agent-"+l.Prompt
 		}
 	}
 }

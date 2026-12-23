@@ -10,22 +10,20 @@ import (
 )
 
 const (
-	worthLead  = "worth  "
-	worthApart = " · "
-	// The blank row over what the worth went on.
-	worthOver = 1
+	worthLead    = "worth  "
+	worthApart   = " · "
+	worthLineGap = 1
 )
 
-// Each keeps its place even while the period has none of it, so the rows below never move.
-var worthAlways = []views.WorthKind{views.WorthOfCacheReads, views.WorthOfCacheWrites, views.WorthOfOutput, views.WorthOfInput}
+// Named only while they come to a percent, and only where they never take a row more.
+const worthOptional = views.WorthOfWebSearches
 
-// Web searches come and go with their share, so they're named only where they never take a row more.
 func worthPlaced(width int) []views.WorthKind {
-	every := append(slices.Clone(worthAlways), views.WorthOfWebSearches)
-	if len(worthFolded(every, width)) == 1 {
-		return every
+	kinds := views.WorthKinds()
+	if len(worthFolded(kinds, width)) == 1 {
+		return kinds
 	}
-	return worthAlways
+	return slices.DeleteFunc(kinds, func(k views.WorthKind) bool { return k == worthOptional })
 }
 
 func (t tokensTable) worthRows(b tokensBlock) []line {
@@ -35,31 +33,35 @@ func (t tokensTable) worthRows(b tokensBlock) []line {
 	return worthWentOn(b.period.ByKind, b.period.SoFar, t.width)
 }
 
+// It takes as many rows whichever kinds the period has, each folded with its share at its widest, so
+// the rows below never move as the figures change. The kinds it has close up, any spare row last.
 func worthWentOn(kinds []views.KindWorth, lit bool, width int) []line {
 	placed := worthPlaced(width)
-	named := slices.DeleteFunc(slices.Clone(kinds), func(k views.KindWorth) bool {
-		return k.Share == nil || !slices.Contains(placed, k.Kind) || k.Kind == views.WorthOfWebSearches && prose.WholePercent(*k.Share) < 1
-	})
+	var named []views.WorthKind
+	said := make(map[views.WorthKind][]part)
+	for _, k := range kinds {
+		if k.Share == nil || !slices.Contains(placed, k.Kind) || k.Kind == worthOptional && !views.AtLeastAPercent(k.Share) {
+			continue
+		}
+		named = append(named, k.Kind)
+		said[k.Kind] = worthKindSaid(k, lit)
+	}
 	if len(named) == 0 {
 		return nil
 	}
-	var rows []line
+	rows := make([]line, len(worthFolded(placed, width)))
 	lead := span{worthLead, dimInk}
-	for _, row := range worthFolded(placed, width) {
-		var said [][]part
-		for _, k := range named {
-			if slices.Contains(row, k.Kind) {
-				said = append(said, worthKindSaid(k, lit))
-			}
+	for i, row := range worthFolded(named, width) {
+		groups := make([][]part, len(row))
+		for j, k := range row {
+			groups[j] = said[k]
 		}
-		parts := joinedParts(span{worthApart, faintInk}, said...)
-		rows = append(rows, fitParts(width, append([]part{wordsPart(line{lead})}, parts...)...))
+		rows[i] = fitParts(width, append([]part{wordsPart(line{lead})}, joinedParts(span{worthApart, faintInk}, groups...)...)...)
 		lead = spaces(ansi.StringWidth(worthLead))
 	}
 	return rows
 }
 
-// Folded with every share at its widest, so where it folds is the width's to say, never the shares'.
 func worthFolded(kinds []views.WorthKind, width int) [][]views.WorthKind {
 	var rows [][]views.WorthKind
 	room := 0

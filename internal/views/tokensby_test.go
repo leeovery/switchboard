@@ -259,3 +259,15 @@ func TestTodayUnsummarisedReadsByAskerAndKindAsAPastDayDoes(t *testing.T) {
 			askersSaid(rows[0].ByAsker), kindsSaid(rows[0].ByKind), askersSaid(rows[1].ByAsker), kindsSaid(rows[1].ByKind))
 	}
 }
+
+func TestWorthKindsListsEveryKindInTheOrderAPeriodGivesThem(t *testing.T) {
+	every := `{"input_tokens":1000000,"output_tokens":1000000,"cache_creation_input_tokens":1000000,"cache_read_input_tokens":1000000,
+		"cache_creation":{"ephemeral_5m_input_tokens":1000000},"server_tool_use":{"web_search_requests":400}}`
+	var given []views.WorthKind
+	for _, k := range newest(t, daysFrom("2026-10-07", day("2026-10-07", account("work", sent("claude-opus-5-5", 1, every)))), views.LengthToday.Now()).ByKind {
+		given = append(given, k.Kind)
+	}
+	if got := views.WorthKinds(); len(got) != 5 || !slices.Equal(got, given) {
+		t.Errorf("WorthKinds lists %v, want all five as a day of every kind gives them, %v", got, given)
+	}
+}

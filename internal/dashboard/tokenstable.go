@@ -44,6 +44,7 @@ const (
 
 const (
 	ofLeaves = iota + 1
+	askersNarrow
 	cacheWriteLeaves
 	inputLeaves
 	outputLeaves
@@ -119,7 +120,7 @@ func (t tokensTable) columns() tokensColumns {
 func (t tokensTable) namesPart() flex.Part {
 	names := t.namesNatural()
 	if t.split == TokensByAsker {
-		return flex.Part{Least: tokensNamesCells, Natural: names, Narrows: ofLeaves + 1}
+		return flex.Part{Least: tokensNamesCells, Natural: names, Narrows: askersNarrow}
 	}
 	return flex.Part{Least: labelsLeast(names), Natural: names, Narrows: namesNarrow}
 }
@@ -240,7 +241,7 @@ func (t tokensTable) blocks() []tokensBlock {
 func (t tokensTable) height(b tokensBlock) int {
 	h := tokensHeight(b.period, t.split)
 	if worth := t.worthRows(b); len(worth) > 0 {
-		h += worthOver + len(worth)
+		h += worthLineGap + len(worth)
 	}
 	if b.ruled {
 		h++
@@ -284,7 +285,7 @@ func (t tokensTable) drawBlock(c *canvas, cols tokensColumns, y int, b tokensBlo
 		cols.draw(c, y+i, r)
 	}
 	for i, l := range t.worthRows(b) {
-		c.line(0, y+len(rows)+worthOver+i, l)
+		c.line(0, y+len(rows)+worthLineGap+i, l)
 	}
 	if b.ruled {
 		c.line(0, y+t.height(b)-1, line{{rule(cols.headsEnd()), borderInk}})

@@ -12,13 +12,27 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-func askerTokens(asker ledger.Asker, versions int, t views.Tokens, w views.Worth, share float64) views.AskerTokens {
-	return views.AskerTokens{Asker: asker, Versions: versions, Tokens: t, Worth: w, Share: &share}
+func askerTokens(asker ledger.Asker, versions int, t views.Tokens, w views.Worth) views.AskerTokens {
+	return views.AskerTokens{Asker: asker, Versions: versions, Tokens: t, Worth: w}
+}
+
+// askedBy has the period hold what its askers used, and no more.
+func askedBy(p views.TokenPeriod, askers ...views.AskerTokens) views.TokenPeriod {
+	p.Tokens, p.Worth, p.ByAsker = views.Tokens{}, worthIn(0), slices.Clone(askers)
+	for _, a := range askers {
+		p.Tokens = byKind(p.Input+a.Input, p.Output+a.Output, p.CacheWrite+a.CacheWrite, p.CacheRead+a.CacheRead)
+		*p.Amount += *a.Amount
+		p.Unpriced = append(p.Unpriced, a.Unpriced...)
+	}
+	for i, a := range askers {
+		p.ByAsker[i].Share = new(float64(*a.Amount) / float64(*p.Amount))
+	}
+	return p
 }
 
 func kindsWorth(shares map[views.WorthKind]float64) []views.KindWorth {
 	var kinds []views.KindWorth
-	for _, k := range append(slices.Clone(worthAlways), views.WorthOfWebSearches) {
+	for _, k := range views.WorthKinds() {
 		if share, ok := shares[k]; ok {
 			kinds = append(kinds, views.KindWorth{Kind: k, Worth: worthIn(share * 100), Share: &share})
 		}
@@ -30,20 +44,21 @@ var usualKinds = map[views.WorthKind]float64{
 	views.WorthOfCacheReads: 0.49, views.WorthOfCacheWrites: 0.35, views.WorthOfOutput: 0.13, views.WorthOfInput: 0.03,
 }
 
-// The second day's ratio is over 10, and it's from before askers were kept.
+// The first day's ratio is over 10, and the second is from before askers were kept.
 func askedTokens() *views.TokensPage {
 	page := periodTokens()
 	asked := []views.AskerTokens{
-		askerTokens(ledger.AskerSubagents, 2, byKind(100_000, 2_700_000, 24_400_000, 415_000_000), worthIn(419, "claude-opus-9"), 0.66),
-		askerTokens(ledger.AskerConversations, 1, byKind(0, 600_000, 9_500_000, 154_000_000), worthIn(152), 0.24),
-		askerTokens(ledger.AskerSideRequests, 1, byKind(3_300_000, 0, 0, 45_400_000), worthIn(51), 0.08),
-		askerTokens(ledger.AskerCompactions, 1, byKind(0, 0, 0, 4_100_000), worthIn(0.2), 0.0004),
+		askerTokens(ledger.AskerSubagents, 2, byKind(100_000, 1_700_000, 21_400_000, 355_000_000), worthIn(359, "claude-opus-9")),
+		askerTokens(ledger.AskerConversations, 1, byKind(0, 500_000, 8_000_000, 134_000_000), worthIn(132)),
+		askerTokens(ledger.AskerSideRequests, 1, byKind(3_100_000, 0, 0, 45_400_000), worthIn(51)),
+		askerTokens(ledger.AskerCompactions, 1, byKind(0, 0, 0, 4_100_000), worthIn(0.2)),
 	}
-	unknown := askerTokens(ledger.AskerUnknown, 1, byKind(6_700_000, 4_600_000, 60_500_000, 985_000_000), worthIn(998), 1)
-	page.Total.ByAsker, page.Total.ByKind = append(slices.Clone(asked), unknown), kindsWorth(usualKinds)
-	page.Periods[0].ByAsker, page.Periods[0].ByKind = asked, kindsWorth(usualKinds)
-	page.Periods[1].ByAsker, page.Periods[1].Against = []views.AskerTokens{unknown}, againstAt(10.7, 20)
-	page.Periods = page.Periods[:2]
+	unknown := askerTokens(ledger.AskerUnknown, 1, byKind(1_000_000, 700_000, 8_600_000, 76_500_000), worthIn(92.8))
+	total := askedBy(*page.Total, append(slices.Clone(asked), unknown)...)
+	total.ByKind = kindsWorth(usualKinds)
+	page.Total = &total
+	page.Periods = []views.TokenPeriod{askedBy(page.Periods[0], asked...), askedBy(page.Periods[1], unknown)}
+	page.Periods[0].Against, page.Periods[1].Against = againstAt(27.1, 20), againstAt(4.6, 20)
 	return page
 }
 
@@ -60,38 +75,38 @@ func TestTokensSplitByWhoAskedGivesEachAskerItsShare(t *testing.T) {
 			"day              models                 input      output cache write    cache read         total  worth     against its price",
 			"",
 			"this week        2 models                4.2M        2.9M       38.0M          615M          660M  $635+     4.6× its $138 week",
-			"└ subagents      2 models                0.1M        2.7M       24.4M          415M          442M  $419+      66%",
-			"└ conversations  1 model                 0.0M        0.6M        9.5M          154M          164M  $152       24%",
-			"└ side requests  1 model                 3.3M        0.0M        0.0M         45.4M         48.7M  $51         8%",
+			"└ subagents      2 models                0.1M        1.7M       21.4M          355M          378M  $359+      57%",
+			"└ conversations  1 model                 0.0M        0.5M        8.0M          134M          142M  $132       21%",
+			"└ side requests  1 model                 3.1M        0.0M        0.0M         45.4M         48.5M  $51         8%",
 			"└ compactions    1 model                 0.0M        0.0M        0.0M          4.1M          4.1M  $0         <1%",
-			"└ unknown        1 model                 6.7M        4.6M       60.5M          985M         1.06B  $998      100%",
+			"└ unknown        1 model                 1.0M        0.7M        8.6M         76.5M         86.8M  $93        15%",
 			"",
 			"worth  re-reading 49% · cache writes 35% · output 13% · new input 3%",
 			rule(126),
 			"",
-			"Thu 1 Oct        2 models                4.2M        2.9M       38.0M          615M          660M  $635+     2.0× its $20 day",
-			"└ subagents      2 models                0.1M        2.7M       24.4M          415M          442M  $419+      66%",
-			"└ conversations  1 model                 0.0M        0.6M        9.5M          154M          164M  $152       24%",
-			"└ side requests  1 model                 3.3M        0.0M        0.0M         45.4M         48.7M  $51         8%",
+			"Thu 1 Oct        2 models                3.2M        2.2M       29.4M          538M          573M  $542+     27.1× its $20 day",
+			"└ subagents      2 models                0.1M        1.7M       21.4M          355M          378M  $359+      66%",
+			"└ conversations  1 model                 0.0M        0.5M        8.0M          134M          142M  $132       24%",
+			"└ side requests  1 model                 3.1M        0.0M        0.0M         45.4M         48.5M  $51         9%",
 			"└ compactions    1 model                 0.0M        0.0M        0.0M          4.1M          4.1M  $0         <1%",
 			"",
-			"Wed 30 Sep       1 model                 6.7M        4.6M       60.5M          985M         1.06B  $998      10.7× its $20 day",
-			"└ unknown        1 model                 6.7M        4.6M       60.5M          985M         1.06B  $998      100%",
+			"Wed 30 Sep       1 model                 1.0M        0.7M        8.6M         76.5M         86.8M  $93       4.6× its $20 day",
+			"└ unknown        1 model                 1.0M        0.7M        8.6M         76.5M         86.8M  $93       100%",
 			"",
 		}},
 		{width: 73, want: []string{
 			"day             cache read         total  worth     against its price",
 			"",
 			"this week             615M          660M  $635+     4.6× its $138 week",
-			"└ subagents           415M          442M  $419+      66%",
-			"└ conversations       154M          164M  $152       24%",
+			"└ subagents           355M          378M  $359+      57%",
+			"└ conversations       134M          142M  $132       21%",
 		}},
 		{width: 52, want: []string{
 			"day             cache read         total  worth",
 			"",
 			"this week             615M          660M  $635+",
-			"└ subagents           415M          442M  $419+",
-			"└ conversations       154M          164M  $152",
+			"└ subagents           355M          378M  $359+",
+			"└ conversations       134M          142M  $132",
 		}},
 	}
 	for _, tt := range tests {
@@ -119,7 +134,7 @@ func TestTokensAskerWithNothingPricedSharesADash(t *testing.T) {
 	page.Total.ByAsker = slices.Clone(page.Total.ByAsker)
 	page.Total.ByAsker[0].Share, page.Total.ByAsker[0].Worth = nil, views.Worth{Unpriced: []string{"claude-opus-9"}}
 	rows := askedRows(173, page)
-	if want := "442M  unpriced     —"; !strings.HasSuffix(rows[3], want) {
+	if want := "378M  unpriced     —"; !strings.HasSuffix(rows[3], want) {
 		t.Errorf("an asker with nothing priced reads %q, want it to end %q", rows[3], want)
 	}
 }
@@ -153,36 +168,50 @@ func TestTokensSayWhatThePeriodsWorthWentOnInEverySplit(t *testing.T) {
 func worthLineRows(t *testing.T, width int, shares map[views.WorthKind]float64) []string {
 	t.Helper()
 	c := newCanvas(width, 10)
-	for i, l := range worthWentOn(kindsWorth(shares), false, width) {
+	lines := worthWentOn(kindsWorth(shares), false, width)
+	for i, l := range lines {
 		c.line(0, i, l)
 	}
-	rows := c.rows(Look{})
-	end := slices.IndexFunc(rows, func(r string) bool { return strings.TrimSpace(r) == "" })
-	return rows[:end]
+	return c.rows(Look{})[:len(lines)]
 }
 
-func TestWhatTheWorthWentOnIsNeverCut(t *testing.T) {
-	with := func(web float64) map[views.WorthKind]float64 {
-		return map[views.WorthKind]float64{views.WorthOfCacheReads: 0.48, views.WorthOfCacheWrites: 0.35, views.WorthOfOutput: 0.10,
-			views.WorthOfInput: 0.0001, views.WorthOfWebSearches: web}
-	}
+func TestWhatTheWorthWentOnIsNeverCutAndLeavesNoGap(t *testing.T) {
+	reads, writes, out, in, web := views.WorthOfCacheReads, views.WorthOfCacheWrites, views.WorthOfOutput, views.WorthOfInput, views.WorthOfWebSearches
 	tests := []struct {
 		name   string
 		shares map[views.WorthKind]float64
-		want   string
+		want   []string
 	}{
-		{name: "the four", shares: usualKinds, want: "re-reading 49% cache writes 35% output 13% new input 3%"},
-		{name: "one worth all", shares: map[views.WorthKind]float64{views.WorthOfCacheWrites: 1}, want: "cache writes 100%"},
-		{name: "an input under 1%", shares: with(0), want: "re-reading 48% cache writes 35% output 10% new input <1%"},
-		{name: "web searches under 1% left out", shares: with(0.004), want: "re-reading 48% cache writes 35% output 10% new input <1%"},
+		{name: "the four", shares: usualKinds, want: []string{"re-reading 49%", "cache writes 35%", "output 13%", "new input 3%"}},
+		{name: "one worth all", shares: map[views.WorthKind]float64{writes: 1}, want: []string{"cache writes 100%"}},
+		{name: "no cache", shares: map[views.WorthKind]float64{out: 0.9, in: 0.1}, want: []string{"output 90%", "new input 10%"}},
+		{name: "the first and last", shares: map[views.WorthKind]float64{reads: 0.9, in: 0.1}, want: []string{"re-reading 90%", "new input 10%"}},
+		{
+			name: "an input and web searches under 1%", shares: map[views.WorthKind]float64{reads: 0.52, writes: 0.35, out: 0.12, in: 0.0001, web: 0.004},
+			want: []string{"re-reading 52%", "cache writes 35%", "output 12%", "new input <1%"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for width := 40; width <= 200; width++ {
 				rows := worthLineRows(t, width, tt.shares)
-				said := strings.Join(strings.Fields(strings.ReplaceAll(strings.Join(rows, " "), "·", " ")), " ")
-				if said != "worth "+tt.want {
-					t.Errorf("at %d columns, it reads\n%s\nwant worth %s, whole", width, strings.Join(rows, "\n"), tt.want)
+				var said []string
+				for i, row := range rows {
+					lead := "worth  "
+					if i > 0 {
+						lead = "       "
+					}
+					kinds, ok := strings.CutPrefix(row, lead)
+					switch {
+					case row == "" && len(said) == len(tt.want):
+						continue
+					case !ok || strings.HasPrefix(kinds, " "):
+						t.Errorf("at %d columns, row %d reads %q, want a kind straight after %q", width, i, row, lead)
+					}
+					said = append(said, strings.Split(kinds, " · ")...)
+				}
+				if !slices.Equal(said, tt.want) {
+					t.Errorf("at %d columns, it reads\n%s\nwant %q in order, whole, any spare row last", width, strings.Join(rows, "\n"), tt.want)
 				}
 			}
 		})
@@ -220,18 +249,23 @@ func TestWebSearchesAreNamedOnlyWhereTheyNeverTakeARowMore(t *testing.T) {
 }
 
 func TestWhatTheWorthWentOnFoldsByTheWidth(t *testing.T) {
+	uncached := map[views.WorthKind]float64{views.WorthOfOutput: 0.9, views.WorthOfInput: 0.1}
 	tests := []struct {
-		width int
-		want  []string
+		name   string
+		width  int
+		shares map[views.WorthKind]float64
+		want   []string
 	}{
-		{width: 73, want: []string{"worth  re-reading 49% · cache writes 35% · output 13% · new input 3%"}},
-		{width: 72, want: []string{"worth  re-reading 49% · cache writes 35% · output 13%", "       new input 3%"}},
-		{width: 52, want: []string{"worth  re-reading 49% · cache writes 35%", "       output 13% · new input 3%"}},
+		{name: "the four on a row", width: 73, shares: usualKinds, want: []string{"worth  re-reading 49% · cache writes 35% · output 13% · new input 3%"}},
+		{name: "a column narrower", width: 72, shares: usualKinds, want: []string{"worth  re-reading 49% · cache writes 35% · output 13%", "       new input 3%"}},
+		{name: "on a phone", width: 52, shares: usualKinds, want: []string{"worth  re-reading 49% · cache writes 35%", "       output 13% · new input 3%"}},
+		{name: "on a phone, no cache", width: 52, shares: uncached, want: []string{"worth  output 90% · new input 10%", ""}},
+		{name: "at the narrowest, no cache", width: 40, shares: uncached, want: []string{"worth  output 90% · new input 10%", "", ""}},
 	}
 	for _, tt := range tests {
-		t.Run(fmt.Sprintf("%d columns", tt.width), func(t *testing.T) {
-			if got := worthLineRows(t, tt.width, usualKinds); !slices.Equal(got, tt.want) {
-				t.Errorf("it reads %q, want %q", got, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			if got := worthLineRows(t, tt.width, tt.shares); !slices.Equal(got, tt.want) {
+				t.Errorf("at %d columns, it reads %q, want %q", tt.width, got, tt.want)
 			}
 		})
 	}
@@ -310,10 +344,10 @@ func TestTokensByWhoAskedScrollsEveryRow(t *testing.T) {
 
 func TestTokensByWhoAskedNumbersThePeriodSoFar(t *testing.T) {
 	want := map[Number]string{
-		{Kind: NumberPeriod, Of: "tokens split subagents against"}:   "66%",
+		{Kind: NumberPeriod, Of: "tokens split subagents against"}:   "57%",
 		{Kind: NumberPeriod, Of: "tokens split side_requests worth"}: "$51",
 		{Kind: NumberPeriod, Of: "tokens worth of cache_read"}:       "49%",
-		{Kind: NumberTokensSplit, Of: "conversations total"}:         "164M",
+		{Kind: NumberTokensSplit, Of: "conversations total"}:         "142M",
 		{Kind: NumberTokensSplit, Of: "conversations against"}:       "24%",
 	}
 	got := accountsTokensFrame(173, 53, views.LengthThisWeek.Now(), TokensByAsker, askedTokens()).Numbers(threeRouted(), now)

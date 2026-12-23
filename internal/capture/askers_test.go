@@ -31,8 +31,8 @@ func TestTheYearsAskersAddUpToTheirModels(t *testing.T) {
 			}
 		}
 	}
-	if len(unasked) != 1 || unasked[0] != "2026-09-07" {
-		t.Errorf("the days that kept no askers are %v, want 2026-09-07 alone", unasked)
+	if len(unasked) != 1 || unasked[0] != dateOf(0) {
+		t.Errorf("the days that kept no askers are %v, want the oldest, %s, alone", unasked, dateOf(0))
 	}
 }
 

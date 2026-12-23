@@ -125,8 +125,8 @@ func usageJSON(input, output, written, read int) json.RawMessage {
 	return usage
 }
 
-// unaskedDay is Monday 7 September, its summary from before askers were kept.
-const unaskedDay = eightWeeks + 28
+// unaskedDay is the oldest day, its summary from before askers were kept.
+const unaskedDay = 0
 
 var askerWeights = []struct {
 	asker  ledger.Asker

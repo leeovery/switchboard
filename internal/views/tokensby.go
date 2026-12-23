@@ -73,20 +73,35 @@ type KindWorth struct {
 	Share *float64 `json:"share,omitempty"`
 }
 
+// In the order every list of them takes.
+var worthKinds = []struct {
+	kind WorthKind
+	cost func(ledger.Costs) ledger.Picodollars
+}{
+	{WorthOfCacheReads, func(c ledger.Costs) ledger.Picodollars { return c.CacheRead }},
+	{WorthOfCacheWrites, func(c ledger.Costs) ledger.Picodollars { return c.CacheWrite }},
+	{WorthOfOutput, func(c ledger.Costs) ledger.Picodollars { return c.Output }},
+	{WorthOfInput, func(c ledger.Costs) ledger.Picodollars { return c.Input }},
+	{WorthOfWebSearches, func(c ledger.Costs) ledger.Picodollars { return c.WebSearch }},
+}
+
+func WorthKinds() []WorthKind {
+	kinds := make([]WorthKind, len(worthKinds))
+	for i, k := range worthKinds {
+		kinds[i] = k.kind
+	}
+	return kinds
+}
+
 // Those that cost nothing are left out, so there are none where nothing is priced.
 func kindsOf(costs ledger.Costs, whole Worth) []KindWorth {
 	var kinds []KindWorth
-	for _, k := range []struct {
-		kind WorthKind
-		cost ledger.Picodollars
-	}{
-		{WorthOfCacheReads, costs.CacheRead}, {WorthOfCacheWrites, costs.CacheWrite}, {WorthOfOutput, costs.Output}, {WorthOfInput, costs.Input},
-		{WorthOfWebSearches, costs.WebSearch},
-	} {
-		if whole.Amount == nil || k.cost == 0 {
+	for _, k := range worthKinds {
+		cost := k.cost(costs)
+		if whole.Amount == nil || cost == 0 {
 			continue
 		}
-		worth := Worth{Amount: &k.cost}
+		worth := Worth{Amount: &cost}
 		kinds = append(kinds, KindWorth{Kind: k.kind, Worth: worth, Share: shareOf(worth, whole.amount())})
 	}
 	return kinds

@@ -8,7 +8,6 @@ import (
 
 	"github.com/leeovery/switchboard/internal/dayfile"
 	"github.com/leeovery/switchboard/internal/ledger"
-	"github.com/leeovery/switchboard/internal/prose"
 	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -59,7 +58,7 @@ func (p *projectTally) page(row ProjectRow, in PeriodInput, unkept UnkeptDays) P
 
 func (p *projectTally) byModel(v versions) []VersionShare {
 	shares := slices.DeleteFunc(sharesOf(p.models, p.worth.amount()), func(s ModelShare) bool {
-		return s.Share == nil || prose.WholePercent(*s.Share) == 0
+		return !AtLeastAPercent(s.Share)
 	})
 	slices.SortStableFunc(shares, func(a, b ModelShare) int { return cmp.Compare(b.amount(), a.amount()) })
 	named := v.named(shares)

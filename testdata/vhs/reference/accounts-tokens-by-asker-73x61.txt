@@ -9,18 +9,18 @@ ACCOUNTS   Compare  Detail  Tokens                - week +  < this week >
 day             cache read         total  worth     against its price
 
 this week             618M          658M  $635      4.6× its $138 week
-└ subagents           395M          421M  $403       64%
+└ subagents           386M          412M  $395       62%
 └ conversations       175M          186M  $182       29%
-└ side requests      35.4M         38.0M  $37         6%
+└ side requests      44.2M         47.1M  $45         7%
 └ compactions        12.4M         13.3M  $13         2%
 
 worth  re-reading 49% · cache writes 35% · output 13% · new input 3%
 ─────────────────────────────────────────────────────────────────────
 
 Thu 1 Oct             125M          129M  $126      6.4× its $20 day
-└ subagents          85.7M         88.6M  $84        67%
+└ subagents          77.0M         79.6M  $75        60%
 └ conversations      38.9M         40.6M  $42        33%
-└ side requests       0.0M          0.0M  $0         <1%
+└ side requests       8.7M          9.0M  $9          7%
 
 Wed 30 Sep            205M          220M  $212      10.7× its $20 day
 └ subagents           135M          145M  $140       66%
