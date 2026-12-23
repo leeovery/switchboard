@@ -22,11 +22,7 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// A demo's tape plays its scenario at its size, in its theme, pressing its
-// keys at its times, as demo/README.md's table and each tape's sleeps have
-// them; and what it shows, what each scenario's cues are timed for, shows as
-// each key and look comes. The keys and times are the tapes': retimed, the
-// two change together.
+// The keys and times are those of the tapes in demo/: retimed, both change together.
 func TestEachTapePlaysItsScenarioAsItsCuesAreTimedFor(t *testing.T) {
 	type press struct {
 		at   float64
@@ -35,11 +31,10 @@ func TestEachTapePlaysItsScenarioAsItsCuesAreTimedFor(t *testing.T) {
 	type shows struct {
 		at   float64
 		says []string
-		// not are what it no longer shows by then.
-		not []string
-		// tab is the tab the title row shows by then, where it's checked.
+		not  []string
+		// "" where unchecked.
 		tab string
-		// theme is the theme it's drawn in by then, where it's checked.
+		// "" where unchecked.
 		theme string
 	}
 	shiftTab := []tea.KeyPressMsg{{Code: tea.KeyTab, Mod: tea.ModShift}}
@@ -204,7 +199,6 @@ func TestEachTapePlaysItsScenarioAsItsCuesAreTimedFor(t *testing.T) {
 	}
 }
 
-// Each scenario is made for its tape's terminal: the frames' size.
 func TestEachScenarioIsMadeForTheFramesSize(t *testing.T) {
 	for _, s := range scenarios() {
 		if s.Size != wide(37) {
@@ -213,15 +207,7 @@ func TestEachScenarioIsMadeForTheFramesSize(t *testing.T) {
 	}
 }
 
-// The routing scenario starts as the Overview's frames draw the auto world,
-// and the repatch scenario plays personal's limit as Sessions' frames at it
-// draw it: refused at 16:05:41, and moved at 16:05:42. They agree on what
-// each draws from, not cell for cell, as eases and pulses differ: each
-// account's windows, but for what the scenario's own answers have read
-// since it started; its limit; the pin and the best; the account each
-// session's model is on; and every event the frame's world tells, by its
-// kind, account and count, the scenario's telling besides only the moves
-// the limit counts.
+// Not cell for cell: eases and pulses differ.
 func TestTheScenariosAgreeWithTheFramesTheyPlay(t *testing.T) {
 	worlds := worldsNow()
 	tests := []struct {
@@ -255,9 +241,6 @@ func TestTheScenariosAgreeWithTheFramesTheyPlay(t *testing.T) {
 	}
 }
 
-// agree fails the test where the document played disagrees with the
-// frame's, as TestTheScenariosAgreeWithTheFramesTheyPlay has it, used being
-// how much of each window the scenario's answers have used.
 func agree(t *testing.T, played, frame status.Document, used map[windowOf]float64) {
 	t.Helper()
 	if played.Best != frame.Best || !slices.Equal(played.Pin.Accounts, frame.Pin.Accounts) || played.Pin.Move != frame.Pin.Move {
@@ -295,8 +278,6 @@ func agree(t *testing.T, played, frame status.Document, used map[windowOf]float6
 	}
 }
 
-// told are the events, each as its kind, account and count, where it counts
-// any, where they went, and, of a move, whether the limit it left counts it.
 func told(events []status.Event) []string {
 	var said []string
 	for _, e := range events {
@@ -312,8 +293,6 @@ func told(events []status.Event) []string {
 	return said
 }
 
-// placed are the accounts each session's models are on, as listed, by the
-// session's short id and the model.
 func placed(sessions []status.Session) map[string]string {
 	on := make(map[string]string)
 	for _, s := range sessions {
@@ -324,14 +303,9 @@ func placed(sessions []status.Session) map[string]string {
 	return on
 }
 
-// looksEvery is how often the watch looks at the router's document, as
-// its lookEvery has it: what the document carries shows by the look after.
+// The watch's lookEvery.
 const looksEvery = 5 * time.Second
 
-// The readings the scenario's answers read reach Runway's now column at the
-// look after: side's week, at 78% as the scenario starts, read at 79% off an
-// answer long enough to move it more than a hundredth, drawn under side's
-// name by the look after the reading, and not before it.
 func TestTheReadingsTheAnswersReadDrawOnRunwayAtTheNextLook(t *testing.T) {
 	weekUp := answer{wait: brief.wait, streams: brief.streams, chars: int(0.012 / (sessionPerChar * weekPerSession))}
 	p := played(t, testScenario(asks(2, idDB8A, opus, weekUp)))
@@ -353,13 +327,7 @@ func TestTheReadingsTheAnswersReadDrawOnRunwayAtTheNextLook(t *testing.T) {
 	}
 }
 
-// A look at the router as a scenario plays reads its base in place: its
-// year of readings, lines and events are never copied, so a look allocates
-// far fewer times than the year has readings, beyond what the one play of
-// the forecast of the document it works out afresh allocates, and fewer
-// bytes than a copy of them, however far the scenario has played: what it
-// allocates is what has played since. The race detector triples what a look
-// allocates, so the bytes are held to a copy's, not under it.
+// The race detector triples what a look allocates, so the bytes are held to a copy's, not under it.
 func TestALookReadsTheBaseInPlace(t *testing.T) {
 	s, err := ScenarioNamed("routing")
 	if err != nil {
@@ -392,10 +360,8 @@ func TestALookReadsTheBaseInPlace(t *testing.T) {
 	}
 }
 
-// playAllocs is how many times one play of the forecast of the document doc,
-// worked out, allocates: doc read back as JSON gives it, without the weeks
-// it played, works its moment out playing them afresh, where doc works the
-// same moment out from its own.
+// Read back from JSON, the document has no played weeks, so working its moment out plays them
+// afresh.
 func playAllocs(t *testing.T, doc status.Document) float64 {
 	t.Helper()
 	data, err := json.Marshal(doc)
@@ -410,7 +376,6 @@ func playAllocs(t *testing.T, doc status.Document) float64 {
 	return testing.AllocsPerRun(5, func() { given.At(at, policy) }) - testing.AllocsPerRun(5, func() { doc.At(at, policy) })
 }
 
-// allocated is how many bytes do allocates, as the runtime counts them.
 func allocated(do func()) uint64 {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)

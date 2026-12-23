@@ -13,14 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// toldEvent is an event as the Log's Events tells it: its time, its kind's
-// word, the account it befell and what happened.
 type toldEvent struct {
 	at, kind, account, what string
 }
 
-// toldBetween is what the auto world's events reader gives from from up to
-// to, as the Log's Events tells each, at the frames' moment.
 func toldBetween(from, to time.Time) []toldEvent {
 	now := worldsNow().now
 	_, _, happened := autoWorld().readers()
@@ -37,10 +33,6 @@ func TestTheRoutersEventsAreTheLogsAsItTellsThem(t *testing.T) {
 	now := localMoment()
 	today := dayfile.DayStart(now, 0)
 	told := toldBetween(clockAt(now, -1, 16, 55, 0), now)
-	// The Log's Events (log-events-160), yesterday's from 16:55, side under
-	// pressure at 21:40 among them, and today's 21, personal under pressure
-	// at 13:04, its 5-hour to run out at 13:50, as db8a's move from it at
-	// 13:22 says.
 	want := []toldEvent{
 		{at: "16:55:20", kind: "started", account: "personal"},
 		{at: "17:10:00", kind: "open", account: "work", what: "its 5-hour window reset"},
@@ -97,9 +89,6 @@ func TestTheRoutersEventsAreTheLogsAsItTellsThem(t *testing.T) {
 	}
 }
 
-// sentence is an event as a test reads it: when it happened, its kind, the
-// session it's of, the account it befell, a pin's accounts, or a move's from
-// and to, why, and the sessions it moved, where it says.
 func sentence(e status.Event, now time.Time) string {
 	s := e.At.In(now.Location()).Format(time.TimeOnly) + " " + e.Kind
 	if e.Session != "" {
@@ -122,13 +111,6 @@ func sentence(e status.Event, now time.Time) string {
 	return s
 }
 
-// Each world's router tells of its day in its status document, the newest
-// events first, those the Overview's LATELY draws as its frames have them:
-// the pinned world's c61b started on personal under the pin, after work's cap
-// and the pin; the bad hour's c61b on side under the pin, after work's
-// refusal and personal's limit; and the auto world's, which the six and ten
-// accounts' worlds and routing's world of a limit share, but for that limit,
-// told before 7f3a's start.
 func TestEachWorldsDocumentTellsTheNewestOfItsEventsAsItsFramesHaveThem(t *testing.T) {
 	worlds := worldsNow()
 	autos := []string{
@@ -196,18 +178,11 @@ func TestEachWorldsDocumentTellsTheNewestOfItsEventsAsItsFramesHaveThem(t *testi
 	}
 }
 
-// A world's router numbers its events as it tells them, from 1 as it
-// started, and its document gives the newest it keeps, newest first, none
-// after it was built; each move a cap, a limit, a refusal or a hold forced
-// is counted in it, as many as it says it moved, to where it says, a limit's
-// in the limit too; a hold ends where room again tells its lift, and holds on
-// till then; and a limit holding an account is told of, by its identity.
 func TestEachWorldsRouterNumbersAndCountsItsEventsAsTheRouterDoes(t *testing.T) {
 	worlds := worldsNow()
 	tests := []struct {
-		name  string
-		world accountWorld
-		// untold are the accounts whose limit no event tells of.
+		name   string
+		world  accountWorld
 		untold []string
 	}{
 		{name: "auto", world: worlds.auto()},
@@ -255,9 +230,6 @@ func TestEachWorldsRouterNumbersAndCountsItsEventsAsTheRouterDoes(t *testing.T) 
 	}
 }
 
-// endsAtItsLift checks the hold held ends where the first room again of its
-// account after it, told, names its cause lifting, as the router ends it;
-// and holds on where none does.
 func endsAtItsLift(t *testing.T, held status.Event, after []status.Event) {
 	t.Helper()
 	var lifted time.Time
@@ -271,9 +243,6 @@ func endsAtItsLift(t *testing.T, held status.Event, after []status.Event) {
 	}
 }
 
-// countsItsMoves checks the cap, limit, refusal or hold by is counted in by
-// as many moves as it says it moved, each off its account to where it says,
-// a limit's counted in the limit too.
 func countsItsMoves(t *testing.T, by status.Event, told []status.Event) {
 	t.Helper()
 	var moved int
@@ -291,7 +260,6 @@ func countsItsMoves(t *testing.T, by status.Event, told []status.Event) {
 	}
 }
 
-// idsOf are the ids of the events told of the kind given, in their order.
 func idsOf(told []status.Event, kind string) []int {
 	var got []int
 	for _, e := range told {
@@ -302,8 +270,6 @@ func idsOf(told []status.Event, kind string) []int {
 	return got
 }
 
-// forcedByOf are the ids of the events each move told is counted in, in
-// their order.
 func forcedByOf(told []status.Event) []int {
 	var forcedBy []int
 	for _, e := range told {
@@ -314,10 +280,6 @@ func forcedByOf(told []status.Event) []int {
 	return forcedBy
 }
 
-// The auto world's router numbers its events in the order they came, from
-// its start: its limit, yesterday's personal's; its cap, work's today, after
-// the accounts came under pressure; and each move counted in what forced
-// it.
 func TestTheAutoWorldsRouterNumbersItsDayAsTheLogHasIt(t *testing.T) {
 	told := autoEvents(worldsNow().now)
 	if got := idsOf(told, status.EventLimit); !slices.Equal(got, []int{5}) {
@@ -331,12 +293,6 @@ func TestTheAutoWorldsRouterNumbersItsDayAsTheLogHasIt(t *testing.T) {
 	}
 }
 
-// The router before the auto world's told the week gone's events, numbered
-// from its own start, each move counted in what forced it, as many as it
-// says, b9c4's in work's cap yesterday at 14:58, as its lines tell, and
-// work's cap and limit yesterday as the readings have them, from 14:58 and
-// 15:02 till 17:10; its files hold them, under its run, before the auto
-// world's router's own, whose document tells none of them.
 func TestTheRouterBeforeToldTheWeekGone(t *testing.T) {
 	worlds := worldsNow()
 	told := ofTheRun(happenings{worlds.now}.weekGone())

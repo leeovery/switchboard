@@ -1,20 +1,6 @@
-// Package capture is the visual capture harness's: the named, deterministic
-// fixtures of the dashboard, and of setup's screen, that cmd/capturetool
-// draws, the scenarios it plays for the README's demos, and the fakes it
-// draws them through. A fixture is a moment of the dashboard as a signed-off
-// frame draws it, on a terminal of the frame's size, over the specs' worlds,
-// each its accounts as the router stands with them and its records, a year
-// of days, today's lines and the router's events, served through fake
-// readers. A scenario is a stretch of the router's life, played in real time
-// from one of those worlds. Both are drawn by the dashboard's own watch
-// model, built through watch.New, with every seam faked; a printout of
-// usage, through a path of its own, from the fake router's status document,
-// read as usage reads it; and setup's screen by its own model, built through
-// screen.New, its steps faked. So a capture never dials the router, probes,
-// touches the network, reads or writes the real config, state, prefs or
-// tokens, or runs another process.
-//
-// Only cmd/capturetool imports it: switchboard itself never does.
+// Package capture is the visual capture harness: named fixtures of the real
+// dashboard and the scenarios behind the README's demos, with every seam faked,
+// so nothing dials the router, reads the real install or runs a process.
 package capture
 
 import (
@@ -35,110 +21,69 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// Fixture is a named moment of the dashboard: what the router gives at that
-// moment, the terminal it's drawn on, the theme it's drawn in, and the keys
-// pressed once its document is read; or of setup's screen.
+// Fixture is a named moment of the dashboard, or of setup's screen.
 type Fixture struct {
-	// Name is what the capture tool's --fixture calls it.
-	Name string
-	// Size is the terminal of the frame it mirrors.
-	Size watch.Size
-	// Printout is set for a printout of usage, drawn once, as it prints into
-	// the scrollback, rather than by the watch, full screen.
+	Name     string
+	Size     watch.Size
 	Printout bool
-	// now is the moment drawn.
-	now    time.Time
-	router source
-	keys   []tea.KeyPressMsg
-	// before are keys pressed a while before the moment, as a frame of a
-	// table paused while lines came has them: none where it has none.
-	before earlier
-	// view is the tab it opens on, as the preferences keep one: the
-	// Overview where it's unset; and log the Log's columns they keep shown.
+	now      time.Time
+	router   source
+	keys     []tea.KeyPressMsg
+	before   earlier
+	// An unset view is the Overview. log is the Log's columns kept shown.
 	view dashboard.View
 	log  dashboard.LogTicks
-	// by is how a printout groups the windows, and windows are the keys of
-	// those it prints, in the order of care: none prints every one.
-	by      dashboard.By
-	windows []string
-	// theme is what it's drawn in: the frames' nord unless InTheme says
-	// otherwise.
-	theme theme.Theme
-	// colourless draws it without colour, as NO_COLOR asks.
+	// Empty windows prints every one.
+	by         dashboard.By
+	windows    []string
+	theme      theme.Theme
 	colourless bool
-	// scale is the requests a minute that fill a trace's height, where its
-	// frame pins them otherwise than the frames' usual, as a session's story's
-	// frames do: zero for the usual.
+	// A zero scale keeps the frames' usual.
 	scale float64
-	// prices are the table it's drawn at: drawnPrices where it's unset.
+	// nil draws at drawnPrices.
 	prices *ledger.Table
-	// loading has its last key's reads still under way, what they're for
-	// saying it's loading, as underWay has them.
+	// loading leaves the last key's reads under way.
 	loading bool
-	// records are what its world's readers serve the watch, and accounts
-	// its world's, as configured, whose plans the pages price against, and
-	// removed those its accounts record keeps removed, and moved those
-	// configured in another pool than the one it shows: a printout has none,
-	// and a watch drawn of it reads none.
+	// A printout reads none of records, accounts, removed or moved.
 	records  *records
 	accounts config.Accounts
 	removed  status.RemovedAccounts
 	moved    status.MovedAccounts
-	// pool is the pool it shows, as the title row names it once there's a
-	// second, and a pool with no accounts draws its page: none, as before
-	// pools, where it's unset.
-	pool status.ShownPool
-	// nerdFont draws the Nerd Font glyphs the dashboard has, as the config's
-	// [dashboard] nerd_font turns them on.
+	// The zero pool shows none, as before pools.
+	pool     status.ShownPool
 	nerdFont bool
-	// setup is set for a fixture of setup's screen, drawn by its own model
-	// rather than the watch.
-	setup *setupShown
+	setup    *setupShown
 }
 
-// InTheme is the fixture drawn in t, as the one theme chosen.
 func (f Fixture) InTheme(t theme.Theme) Fixture {
 	f.theme = t
 	return f
 }
 
-// WithoutColour is the fixture drawn without colour, as NO_COLOR asks.
 func (f Fixture) WithoutColour() Fixture {
 	f.colourless = true
 	return f
 }
 
-// Names lists every fixture's name, sorted.
 func Names() []string {
 	return local().names()
 }
 
-// ByName returns the fixture with the given name, drawn in the local time
-// zone, as localMoment says. An empty or unknown name is an error that lists
-// the fixtures.
 func ByName(name string) (Fixture, error) {
 	return local().named(name)
 }
 
-// local is every fixture, drawn in the local time zone over the worlds at
-// localMoment, built once.
 var local = sync.OnceValue(func() fixtureSet { return setOf(makers(), worldsNow) })
 
-// fixtureSet is every fixture drawn in a time zone, by name, each built the
-// first time it's asked for: usage's printouts and the pages are drawn over
-// the worlds, whose year takes a while, so no set builds them before one is
-// asked for.
+// fixtureSet builds each fixture on first use, as the worlds' year takes a
+// while.
 type fixtureSet map[string]func() Fixture
 
-// maker makes a fixture as it's asked for: its name, and the fixture, over
-// the worlds worlds gives where it's drawn over them.
 type maker interface {
 	called() string
 	made(worlds func() accountWorlds) Fixture
 }
 
-// makers make every fixture: usage's printouts and the pages the watch
-// draws, over the accounts' worlds, and setup's screens, over none.
 func makers() []maker {
 	var all []maker
 	for _, p := range printouts {
@@ -153,10 +98,6 @@ func makers() []maker {
 	return all
 }
 
-// setOf is the fixtures the makers make, by name, each made the first time
-// it's asked for, and only then, over the worlds worlds gives where it's
-// drawn over them. It panics on a name given twice, as the second would
-// hide the first.
 func setOf(all []maker, worlds func() accountWorlds) fixtureSet {
 	set := make(fixtureSet, len(all))
 	for _, m := range all {
@@ -168,14 +109,10 @@ func setOf(all []maker, worlds func() accountWorlds) fixtureSet {
 	return set
 }
 
-// names lists the set's names, sorted.
 func (s fixtureSet) names() []string {
 	return slices.Sorted(maps.Keys(s))
 }
 
-// named returns the set's fixture with the given name, its keys and windows
-// its own, so a caller changing them changes no other's. An empty or unknown
-// name is an error that lists the fixtures.
 func (s fixtureSet) named(name string) (Fixture, error) {
 	if name == "" {
 		return Fixture{}, fmt.Errorf("name a fixture (available: %s)", strings.Join(s.names(), ", "))
@@ -189,36 +126,26 @@ func (s fixtureSet) named(name string) (Fixture, error) {
 	return f, nil
 }
 
-// earlier are keys pressed a while before a fixture's moment: how long
-// before, and the keys.
 type earlier struct {
 	by   time.Duration
 	keys []tea.KeyPressMsg
 }
 
-// localMoment is when every fixture over a world is drawn, its records or its
-// document alone: the frames' moment in the machine's own zone, time.Local
-// itself, whose clocks change as they do there. The ledger, its readers and
-// the views split days in it, so a world whose days they read is built in it
-// too, placed wall clock by wall clock, its days falling where they put them
-// through a year that crosses summer time where the machine's zone does.
+// localMoment is in time.Local itself: the ledger and views split days in it,
+// so worlds are placed wall clock by wall clock, and days fall right across
+// summer time.
 func localMoment() time.Time {
 	return time.Date(2026, time.October, 1, 14, 42, 7, 0, time.Local)
 }
 
-// worldsNow are the accounts' worlds at localMoment, built once, as every
-// zone's fixtures are built over them, and their year takes a while.
 var worldsNow = sync.OnceValue(func() accountWorlds { return newAccountWorlds(localMoment()) })
 
-// framesTheme is the theme the frames are drawn in: nord.
 func framesTheme() theme.Theme {
 	nord, _ := theme.Builtin(theme.DefaultDark)
 	return nord
 }
 
-// printout is one of usage's printouts, named after the frame it draws, at
-// that frame's size: of the world that world picks of the accounts', laid
-// out as by and windows say.
+// A printout is named after the frame it draws.
 type printout struct {
 	name    string
 	size    watch.Size
@@ -227,14 +154,6 @@ type printout struct {
 	windows []string
 }
 
-// printouts are usage's printouts: the auto world's every window, by window,
-// at each width a layout changes at; its 5-hour window alone, as --5h prints
-// it; by account, as --by account prints it; work alone, with six sessions
-// on it, as its frame counts them; and the worlds of verified Ultra
-// accounts, all three's and the mixed one's, the mixed one's on a phone and
-// by account too; the auto world's with its tokens' years nearly up; and
-// the Fable world's, its Fable week used on work and side, personal going
-// without it, side by side, on a phone and by account.
 var printouts = []printout{
 	{name: "usage-160", size: watch.Size{Width: 160, Height: 13}, world: accountWorlds.auto},
 	{name: "usage-120", size: watch.Size{Width: 120, Height: 36}, world: accountWorlds.auto},
@@ -255,18 +174,14 @@ var printouts = []printout{
 	{name: "usage-fable-by-account-160", size: watch.Size{Width: 160, Height: 37}, world: accountWorlds.fable, by: dashboard.ByAccount},
 }
 
-// called is the printout's name.
 func (p printout) called() string {
 	return p.name
 }
 
-// made is the printout over the worlds worlds gives.
 func (p printout) made(worlds func() accountWorlds) Fixture {
 	return p.fixture(worlds())
 }
 
-// fixture is the printout of its world of worlds, read at their moment, in
-// the frames' theme.
 func (p printout) fixture(worlds accountWorlds) Fixture {
 	return Fixture{
 		Name: p.name, Size: p.size, Printout: true, now: worlds.now, router: routerOf(p.world(worlds), worlds.now),
@@ -274,16 +189,8 @@ func (p printout) fixture(worlds accountWorlds) Fixture {
 	}
 }
 
-// page is the page the watch draws over one of the accounts' worlds, at their
-// moment, in the frames' theme, with its world's records: on a terminal of
-// its size, with its keys pressed once its document is read, and those
-// before it pressed then; gone, with the router no longer answering from
-// that moment, as a key that reads then finds it, or from goneFor before it,
-// as the fixture's settling finds it; the tab its preferences keep, which
-// it opens on, the Overview where it's unset, and the Log's columns they
-// keep shown; the requests a minute that fill a trace's height, where its
-// frame pins them otherwise than the frames' usual; the pool it shows,
-// where it shows one; and whether it draws Nerd Font's glyphs.
+// page is a fixture the watch draws. gone stops the router answering goneFor
+// before the moment; with goneFor zero, only a key's read finds it gone.
 type page struct {
 	name     string
 	size     watch.Size
@@ -301,28 +208,21 @@ type page struct {
 	nerdFont bool
 }
 
-// looked is a page's moment as a later look at the router has it: after
-// the worlds' moment by after, the router having listed, as its keys before
-// were pressed, the sessions listed gives then, its stream telling nothing,
-// and its document as at the moment, but that no limit had yet moved a
-// session; and standing, from the moment on, as the page's world has it.
+// looked is a page's moment as a later look has it: at the earlier one, the
+// router listed what listed gives, and no limit had yet moved a session.
 type looked struct {
 	after  time.Duration
 	listed func(now time.Time) []status.Session
 }
 
-// called is the page's name.
 func (p page) called() string {
 	return p.name
 }
 
-// made is the page over the worlds worlds gives.
 func (p page) made(worlds func() accountWorlds) Fixture {
 	return p.fixture(worlds())
 }
 
-// fixture is the page drawn over its world of worlds, at its moment, as a
-// later look has it, where it's one.
 func (p page) fixture(worlds accountWorlds) Fixture {
 	w, now := p.world(worlds), worlds.now
 	if p.looked != nil {
@@ -345,102 +245,8 @@ func (p page) fixture(worlds accountWorlds) Fixture {
 	}
 }
 
-// pages are the pages the watch draws over the worlds. The Overview's frames
-// and the routing card's over it, each named after its frame, at its size,
-// over its world, with the keys that reach it: on auto, pinned and in the bad
-// hour; by account; work's and side's Fable weeks used, personal's not, as
-// the Fable world has them, at 160, by account, on a phone, at 73 and at
-// 108; side's Fable week
-// near its limit; USAGE alone; SESSIONS shown
-// too, the rest folded; six accounts and ten; at 216 columns, with SESSIONS,
-// and everything shown; on a phone; over the worlds of verified Ultra
-// accounts, all three's and the mixed one's, on a phone and on an iPad, the
-// mixed one's with SESSIONS shown, as Paper drew it, and the mixed one's by
-// account; and the routing card opened
-// on auto, with two picked, with one picked and m ticked, and over routing's
-// world of a limit, with side picked, and over the mixed world, where work
-// and personal have no 5-hour limit. Then the page as stage 6 builds
-// it, over the auto world, where no frame draws it, to judge by eye: the
-// routing card over the Overview, two accounts picked and m ticked, at
-// 160×40, and on a phone, one picked and m ticked; and as it opens at
-// 160×16, shorter than it, its keys kept; the router gone, R having found it
-// so, the status line saying since when and p pin faint; and the Overview's
-// help on a short terminal, scrolled down three rows. Then the Log's frames,
-// each reached from the Overview with shift-tab: Events, with ]; Requests
-// as it opens; the router gone, over the world of the Log not live;
-// Requests on a phone; an event's
-// details, the cap's, ↑ five times on Events and enter; a request's, d28c's
-// move, ↑ to 14:31:09 and ↓ to it as the Log stood at 14:32:41, the table
-// paused there, then enter at the moment, what came since read; the f
-// panel, over Events, with ] and f, and over Requests, with f, then → and ↓
-// twelve times to d28c's row; and Requests filtered to d28c's lines alone,
-// found with / d28c and enter, worth shown as the preferences keep it.
-// Where no frame draws them, to judge by eye: the Log's find open on
-// Requests, / sw typed, and HELP · LOG over them. Then a session's page's
-// frames, each reached through the Log, its story's scale pinned at 8: d28c's
-// page, and on a phone; 9c2e's; b9c4's, ended yesterday; f41a's, over its
-// world, come back this morning; over the Fable world, d28c's, on side,
-// which has used its Fable week, and f41a's, on personal, which hasn't;
-// d28c's with ↓ to turn 12 and enter; and
-// the routing card over 9c2e's page, with p and 3; and over the mixed world,
-// d28c's, on side, and 9c2e's, on personal, which has no 5-hour limit.
-// Where no frame draws it,
-// to judge by eye: d28c's page loading, its read under way. Then Accounts'
-// frames, each reached from the Overview with tab: Compare as it opens, over
-// the auto world, ten accounts' and the bad hour's, and with >, the last 30
-// days; Detail with ], all accounts chosen, ↓ to work, over the Fable
-// world, ↓ to work, which has used its Fable week, and ↓ twice to personal,
-// which hasn't, and over the bad
-// hour's world, ↓ twice to personal, and over the mixed world, ↓ to work;
-// where no frame draws them, to judge by
-// eye, side chosen as Detail opens on Accounts, its list holding the focus,
-// and → and ↓ into its SESSIONS, d28c selected; side's SESSIONS, d28c
-// selected, opening on Accounts, so the stream first opens there, telling
-// each request in flight as it went; Detail alone, over work alone's
-// world; and on a phone, Compare, and Detail of work. Then Projects'
-// frames, each reached from the Overview with tab twice, over the auto
-// world, switchboard chosen as it opens on the top row: this week on a
-// MacBook, an iPad and a phone, the list holding the choice; on the phone,
-// with →, the choice in switchboard's sessions; on the iPad with its
-// keyboard up, the sections leaving as rows run short; and on the MacBook,
-// with > three times, the last 12 months. Then Sessions' frames, each
-// reached from the Overview with tab three times: the Switchboard and, with ], the List, over
-// the scene's world, wide and on a phone; the Switchboard over the mixed
-// world, and over the Fable world, wide and at 73 × 61, its lanes stacked;
-// and, each as a later look has it,
-// the Switchboard kept from a look before its moment that saw its sessions
-// in the frame's order, then left for Runway and come back to with
-// shift-tab, so its stream opens afresh: of ten accounts, of work alone, and
-// pinned to personal and side, looked at a minute before; and at personal's
-// limit, refused at 16:05:41, and moved at 16:05:42, looked at at 14:42:07,
-// and moved at 108 × 44 too, personal's limit in its narrower words.
-// Where no frame draws it, to judge by eye: the Switchboard at 120 × 30;
-// with ↓ four times, d28c chosen, its call lit to its plug; at 160 × 14, its
-// lines scrolling, ↓ six times scrolling to db8a; and the router gone, R
-// having found it so, what was in flight said as last known.
-// Then Runway's frames, each reached from the Overview with tab four times:
-// the week, which it opens on, wide and on a phone; the week before, ← twice,
-// this week and the one before; all over the auto world; the week before
-// over the world where work kept a 30% reserve, its cap as each reading
-// recorded it; the week of ten
-// accounts; over the mixed world of verified Ultra accounts; and over the
-// world of all three verified Ultra. Among each view's, at the owner's
-// sizes, each named for its size, the frames a fluid layout is checked by:
-// the Overview on a phone, an iPad and a phone on its side; Accounts'
-// Compare on a phone and Detail of work on its side;
-// Runway on its side, on an iPad, on a phone and on a
-// desktop, LATELY beside COMING UP or under it; Sessions'
-// Switchboard on an iPad and its List at 90 × 40; the Log's Requests at 90 ×
-// 40; and d28c's page on an iPad. And over the world of long names, so a
-// cut name shows, the Switchboard, the List and the Log's Requests on an
-// iPad. And over the world of sizable values, the List at 200 columns, a
-// worth past $100 with its +, sonnet-5-5 and a compaction's move among it.
-// And Accounts' Tokens over 12 weeks of the world with team removed on 4
-// September, its rows named as Tokens names an account removed; and of pool
-// Default with team moved to Acme then in place of removed, named alike.
-// And Compare over those 12 weeks, at 160 with team removed, and on a phone
-// with team moved, scrolled to its foot, its last line saying all accounts'
-// totals include 1 account no longer here: team, which has no column.
+// Each page is named after its frame, but the page- ones: no frame draws those,
+// which are to judge by eye.
 var pages = []page{
 	{name: "overview-default-160", size: wide(37), world: accountWorlds.auto},
 	{name: "overview-pinned-160", size: wide(37), world: accountWorlds.pinned},
@@ -675,38 +481,27 @@ var pages = []page{
 	{name: "trends-year-73x61", size: watch.Size{Width: 73, Height: 61}, world: accountWorlds.auto, keys: toTrendsFoot()},
 }
 
-// everyTrend are the keys that show the sections of Trends hidden at first:
-// POOL, GLANCE, WHEN YOU WORK, YEAR, BY MONTH and MODELS BY DAY.
+// everyTrend shows the sections of Trends that start hidden.
 var everyTrend = []string{"o", "g", "h", "y", "m", "d"}
 
-// toTrendsFoot are the keys that reach Trends with every section shown,
-// scrolled to its foot, a page at a time.
 func toTrendsFoot() []tea.KeyPressMsg {
 	return append(toGraphs(everyTrend...), repeated(tea.KeyPressMsg{Code: tea.KeyPgDown}, 6)...)
 }
 
-// toYear108 are the rows trends-year-108x44 scrolls Trends down by, j a row,
-// to YEAR's heading, as the design's frame is scrolled.
+// toYear108 scrolls Trends to YEAR's heading, as the design's frame is.
 const toYear108 = 59
 
-// lookedAway are the keys a look at Sessions' Switchboard by before a page's
-// moment pressed: tab three times to reach it, then once more, on to Runway,
-// its request stream closing.
+// lookedAway leaves Sessions for Runway, so its stream closes.
 func lookedAway(by time.Duration) earlier {
 	return earlier{by: by, keys: append(toSessions(), tabKey)}
 }
 
-// cameBack are the keys pressed at the moment of a page looked away from, as
-// lookedAway has it: shift-tab, back to Sessions, its stream opening again.
 var cameBack = []tea.KeyPressMsg{{Code: tea.KeyTab, Mod: tea.ModShift}}
 
-// toTuesday22 are the rows sessions-list-30-days-108x44 scrolls the List
-// down by, j a row, a day's rule passed over being no row of its own, to
-// the sessions that ended on Tuesday 22 September under their rule, as the
-// design's frame is scrolled.
+// toTuesday22 scrolls the List to Tuesday 22 September's ended sessions, as the
+// design's frame is. A day's rule is no row of its own.
 const toTuesday22 = 51
 
-// keysOf are the keys pressed as the text given, a key a character.
 func keysOf(text ...string) []tea.KeyPressMsg {
 	var keys []tea.KeyPressMsg
 	for _, t := range text {
@@ -715,59 +510,41 @@ func keysOf(text ...string) []tea.KeyPressMsg {
 	return keys
 }
 
-// toAccounts are the keys that reach Accounts from the Overview, tab, then
-// the text given, a key a character.
 func toAccounts(text ...string) []tea.KeyPressMsg {
 	return append([]tea.KeyPressMsg{{Code: tea.KeyTab}}, keysOf(text...)...)
 }
 
-// toProjects are the keys that reach Projects from the Overview, tab twice,
-// then the text given, a key a character.
 func toProjects(text ...string) []tea.KeyPressMsg {
 	return append(repeated(tabKey, 2), keysOf(text...)...)
 }
 
-// toDetail are the keys that reach Accounts' Detail from the Overview, tab
-// and ], then the keys given.
 func toDetail(then ...tea.KeyPressMsg) []tea.KeyPressMsg {
 	return append(toAccounts("]"), then...)
 }
 
-// toSessions are the keys that reach Sessions from the Overview, tab three
-// times, then the text given, a key a character.
 func toSessions(text ...string) []tea.KeyPressMsg {
 	return append(repeated(tabKey, 3), keysOf(text...)...)
 }
 
-// toRunway are the keys that reach Runway from the Overview, tab four times,
-// then the text given, a key a character.
 func toRunway(text ...string) []tea.KeyPressMsg {
 	return append(repeated(tabKey, 4), keysOf(text...)...)
 }
 
-// toGraphs are the keys that reach Graphs from the Overview, shift-tab twice,
-// back round the tabs past the Log, then the text given, a key a character.
 func toGraphs(text ...string) []tea.KeyPressMsg {
 	return append(repeated(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}, 2), keysOf(text...)...)
 }
 
-// toLog are the keys that reach the Log from the Overview, shift-tab, back
-// round the tabs, then the text given, a key a character.
 func toLog(text ...string) []tea.KeyPressMsg {
 	return append([]tea.KeyPressMsg{{Code: tea.KeyTab, Mod: tea.ModShift}}, keysOf(text...)...)
 }
 
-// toSession are the keys that reach a session's page from the Overview,
-// through the Log, as the Overview's SESSIONS has no room for it at the
-// frames' size, nor ever shows an ended session: the Log's find, / and the
-// session's short id, enter to filter the Log to its lines, ↑ to its
-// newest, and s to open its page; then the keys given.
+// toSession goes through the Log: the Overview's SESSIONS has no room at the
+// frames' size, and never shows an ended session.
 func toSession(id string, then ...tea.KeyPressMsg) []tea.KeyPressMsg {
 	keys := append(toLog("/"), keysOf(strings.Split(id, "")...)...)
 	return slices.Concat(keys, []tea.KeyPressMsg{enterKey, upKey}, keysOf("s"), then)
 }
 
-// The keys tab, ↑, ↓, ←, →, enter and space, as pressed.
 var (
 	tabKey   = tea.KeyPressMsg{Code: tea.KeyTab}
 	upKey    = tea.KeyPressMsg{Code: tea.KeyUp}
@@ -778,36 +555,26 @@ var (
 	spaceKey = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
 )
 
-// tickBelow is ↓ pressed n times, then space: on the routing card, the row
-// n under the cursor ticked, or on a session's card, picked.
 func tickBelow(n int) []tea.KeyPressMsg {
 	return append(repeated(downKey, n), spaceKey)
 }
 
-// repeated is the key given pressed n times.
 func repeated(key tea.KeyPressMsg, n int) []tea.KeyPressMsg {
 	return slices.Repeat([]tea.KeyPressMsg{key}, n)
 }
 
-// wide is a terminal as wide as the frames are, 160 columns, and as tall as
-// given.
 func wide(height int) watch.Size {
 	return watch.Size{Width: 160, Height: height}
 }
 
-// phone is a terminal as wide as the phone's frames are, 52 columns, and as
-// tall as given.
 func phone(height int) watch.Size {
 	return watch.Size{Width: 52, Height: height}
 }
 
-// broad is a terminal as wide as the Overview's widest frames, 216 columns,
-// and as tall as given.
 func broad(height int) watch.Size {
 	return watch.Size{Width: 216, Height: height}
 }
 
-// manyAccounts picks the world of n accounts of the worlds.
 func manyAccounts(n int) func(accountWorlds) accountWorld {
 	return func(a accountWorlds) accountWorld { return a.many(n) }
 }

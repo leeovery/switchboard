@@ -58,8 +58,7 @@ func TestAWorldsRouterGivesItsDocumentAndListsItsSessions(t *testing.T) {
 		name     string
 		world    accountWorld
 		sessions int
-		// listed are how many sessions the router lists on each account.
-		listed map[string]int
+		listed   map[string]int
 	}{
 		{name: "auto", world: worlds.auto(), sessions: 6, listed: map[string]int{"personal": 2, "side": 4}},
 		{name: "routing's limit, personal's moved to side", world: worlds.limit(), sessions: 6, listed: map[string]int{"side": 6}},
@@ -115,9 +114,6 @@ func TestAGoneRouterAnswersUntilItsTimeThenFailsEveryRead(t *testing.T) {
 	}
 }
 
-// Every window the charts draw a reading of has a history that ends at it:
-// those whose reading falls in the span Graphs charts them over, as
-// ChartSpan has it.
 func TestEveryWindowsHistoryEndsAtItsUse(t *testing.T) {
 	for _, f := range []Fixture{fixture(t, "overview-default-160")} {
 		for _, a := range f.router.doc.At(f.router.doc.GeneratedAt, claude.Policy()).Accounts {
@@ -164,9 +160,6 @@ func TestEventsAreNumberedTheNewestFirst(t *testing.T) {
 	}
 }
 
-// A world's router answers GET /history from its readings: each account's
-// windows as they run, from when each started; asked for a point a minute,
-// the last is its use as the document reads it.
 func TestAWorldsRouterAnswersHistoryFromItsReadings(t *testing.T) {
 	worlds := worldsNow()
 	for _, w := range []struct {
@@ -213,23 +206,17 @@ func TestAWorldsRouterAnswersHistoryAPointEachStepAsLastRead(t *testing.T) {
 	for _, p := range personal.Points {
 		got = append(got, p.Utilization)
 	}
-	// Primed at 11:30 and rising evenly to 39% at 14:40, a hundredth each
-	// reading, so 12 hundredths read by 12:30.
+	// Primed at 11:30 and rising evenly to 39% at 14:40, so 12 hundredths are read by 12:30.
 	if want := []float64{0, 0.12, 0.24, 0.36}; !slices.Equal(got, want) {
 		t.Errorf("personal's 5-hour window reads %v each hour from 11:30, want %v", got, want)
 	}
 }
 
-// d28cOnWork and d28cOnSide are d28c's request r1, on work, and on side,
-// where the router sends it again.
 var (
 	d28cOnWork = request{id: "00000301", session: idD28C, model: opus, account: "work"}
 	d28cOnSide = request{id: "00000301", session: idD28C, model: opus, account: "side"}
 )
 
-// movedAndSentAgain is the auto world's router at now, its stream telling of
-// d28c's request r1, sent on work 1.3s ago and refused there by work's limit
-// 1.07s ago, as the router moves d28c to side and sends it again there.
 func movedAndSentAgain(now time.Time) source {
 	refusedAt := ago(now, 1070*time.Millisecond)
 	limited := d28cOnWork.told(router.StreamLimited, refusedAt)
@@ -241,11 +228,6 @@ func movedAndSentAgain(now time.Time) source {
 	return routerOf(worldsNow().auto(), now).telling(d28cOnWork.told(router.StreamSent, ago(now, 1300*time.Millisecond)), limited, moved, again)
 }
 
-// A source that turns stands as it did until its time, then as the next
-// does, read by the same clock: its document and its sessions the next's,
-// and its stream, first opened after the turn, telling all the next's,
-// though the watch opened it before, which a later look's fixture needs to
-// time what travels its cords.
 func TestASourceThatTurnsStandsAsTheNextFromItsTime(t *testing.T) {
 	before, now := autoRouter()
 	next := movedAndSentAgain(now)
@@ -280,11 +262,6 @@ func TestASourceThatTurnsStandsAsTheNextFromItsTime(t *testing.T) {
 	}
 }
 
-// A watch joining the stream again, as it does when it shows a view that
-// reads it after one that didn't, is told only what's still in flight, each
-// request as it stands, never what befell it before again, as a router tells
-// it; a source no watch reads tells it all, each time. Each time, the stream
-// stays open once it has told it, telling nothing more.
 func TestAWatchJoiningTheStreamAgainIsToldOnlyWhatsStillInFlight(t *testing.T) {
 	now := worldsNow().now
 	opened := func(s source) []router.StreamEvent {
@@ -323,9 +300,6 @@ func TestAWatchJoiningTheStreamAgainIsToldOnlyWhatsStillInFlight(t *testing.T) {
 	}
 }
 
-// A watch reading the source waits on the stream it opened last while what
-// that told is yet to be heard, and is held after, as the stream, open,
-// tells nothing more; a stream that told nothing holds it at once.
 func TestAWatchWaitsOnTheStreamTillItHasHeardAllItTold(t *testing.T) {
 	now := worldsNow().now
 	read := movedAndSentAgain(now).by(func() time.Time { return now })
@@ -351,9 +325,6 @@ func TestAWatchWaitsOnTheStreamTillItHasHeardAllItTold(t *testing.T) {
 	}
 }
 
-// The auto world's router has the Overview's requests in flight on its
-// stream, as it lists their sessions: 41e0's answering on personal, ~860
-// tokens so far, c61b's on side, 1.2k, and d28c's asking on side.
 func TestTheAutoWorldsStreamHasInFlightWhatItsSessionsAreDoing(t *testing.T) {
 	worlds := worldsNow()
 	r := routerOf(worlds.auto(), worlds.now)
@@ -395,9 +366,6 @@ func TestTheAutoWorldsStreamHasInFlightWhatItsSessionsAreDoing(t *testing.T) {
 	}
 }
 
-// The auto world's router last saw each session with a request in flight as
-// it was sent, and its stream tells of c61b's answer after d28c's ask, so
-// the stream saw c61b last on side, as the frames order side's sessions.
 func TestTheAutoWorldsStreamSawC61BLastOnSide(t *testing.T) {
 	worlds := worldsNow()
 	r := routerOf(worlds.auto(), worlds.now)
@@ -416,8 +384,6 @@ func TestTheAutoWorldsStreamSawC61BLastOnSide(t *testing.T) {
 	}
 }
 
-// autoRouter is the auto world's router at the worlds' moment, and the
-// moment.
 func autoRouter() (source, time.Time) {
 	worlds := worldsNow()
 	return routerOf(worlds.auto(), worlds.now), worlds.now

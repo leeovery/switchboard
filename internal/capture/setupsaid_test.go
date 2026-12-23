@@ -12,20 +12,12 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// saidHome is a home of the test's own, in which setup's own steps say what
-// the fixtures of setup's screen have them say: switchboard, a build that
-// lasts, outside the temporary directory; Claude Code's own claude, in
-// ~/.local/bin, on PATH; zsh the login shell, answering as answer has it;
-// and switchboard's bin directory, the skill and Claude Code's settings
-// where setup puts them.
 type saidHome struct {
 	home   string
 	answer shell.Answer
 	setup  *setup.Setup
 }
 
-// newSaidHome is a saidHome whose login shell runs Claude Code's own
-// claude, reading its startup file from the home.
 func newSaidHome(t *testing.T) *saidHome {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -72,12 +64,10 @@ func newSaidHome(t *testing.T) *saidHome {
 	return h
 }
 
-// Which answers as the login shell does, as answer has it.
 func (h *saidHome) Which(context.Context, string) shell.Answer {
 	return h.answer
 }
 
-// checkSaid checks the fixture's row reads as setup's own step said it.
 func checkSaid(t *testing.T, row string, fixture, said setup.Said) {
 	t.Helper()
 	if fixture != said {
@@ -85,11 +75,6 @@ func checkSaid(t *testing.T, row string, fixture, said setup.Said) {
 	}
 }
 
-// Where setup's screen's fixtures have setup say what its claude link step,
-// its session hook and its skill step say, they say it in setup's own
-// words, as setup's own steps say it of the same outcome: the claude link
-// made; zsh running Claude Code's own claude, then switchboard's; the
-// session hook installed; and the skill installed, then up to date.
 func TestSetupsFixturesSayWhatSetupsStepsSay(t *testing.T) {
 	now := setupMoment()
 	left, through, passed := linkLeft(now), linkThrough(now), everyStepPassed(now)

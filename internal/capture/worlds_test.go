@@ -18,31 +18,23 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// autoWorld is the auto world, as the worlds keep it.
 func autoWorld() accountWorld {
 	return worldsNow().auto()
 }
 
-// tenWorld is the world of ten accounts, as the worlds keep it.
 func tenWorld() accountWorld {
 	return worldsNow().many(10)
 }
 
-// readers are the world's records' readers, read at the frames' moment.
 func (w accountWorld) readers() (views.Ledger, views.Readings, views.Events) {
 	return w.records().readers(func() time.Time { return worldsNow().now })
 }
 
-// ledger is the world's records' request ledger, read at the frames' moment.
 func (w accountWorld) ledger() views.Ledger {
 	l, _, _ := w.readers()
 	return l
 }
 
-// historyFrom is the History the views build of the world's days from day d
-// of the year to today, through its records' ledger, of its accounts, at the
-// frames' prices, as switchboard history reads it: weeks from Monday, the
-// accounts' weeks Claude's.
 func historyFrom(w accountWorld, d int) views.History {
 	now := worldsNow().now
 	return views.NewHistory(views.HistoryInput{
@@ -51,8 +43,6 @@ func historyFrom(w accountWorld, d int) views.History {
 	})
 }
 
-// dollars is a sum of money, as the ledger counts it, in whole dollars, as
-// the frames draw worth.
 func dollars(t *testing.T, w views.Worth) int {
 	t.Helper()
 	if w.Amount == nil || len(w.Unpriced) > 0 {
@@ -61,12 +51,10 @@ func dollars(t *testing.T, w views.Worth) int {
 	return int(math.Round(float64(*w.Amount) / 1e12))
 }
 
-// percent is a share in whole percent, as the frames draw it.
 func percent(share float64) int {
 	return int(math.Round(share * 100))
 }
 
-// tenths is a ratio to a tenth, as the frames draw against its price.
 func tenths(ratio *float64) float64 {
 	if ratio == nil {
 		return math.NaN()
@@ -74,7 +62,6 @@ func tenths(ratio *float64) float64 {
 	return math.Round(*ratio*10) / 10
 }
 
-// dayOfAccount is the account with the given id's day among the summary's.
 func dayOfAccount(t *testing.T, s ledger.Summary, id string) ledger.AccountDay {
 	t.Helper()
 	i := slices.IndexFunc(s.Accounts, func(a ledger.AccountDay) bool { return a.Account == id })
@@ -84,13 +71,10 @@ func dayOfAccount(t *testing.T, s ledger.Summary, id string) ledger.AccountDay {
 	return s.Accounts[i]
 }
 
-// atCapAndLimit are an account's minutes at its cap and at a limit on a
-// day, as its summary counts them.
 type atCapAndLimit struct {
 	cap, limit int
 }
 
-// minutesOf are the account's day's minutes at its cap and at a limit.
 func minutesOf(t *testing.T, a ledger.AccountDay) atCapAndLimit {
 	t.Helper()
 	if a.MinutesAtCap == nil || a.MinutesAtLimit == nil {
@@ -99,22 +83,14 @@ func minutesOf(t *testing.T, a ledger.AccountDay) atCapAndLimit {
 	return atCapAndLimit{*a.MinutesAtCap, *a.MinutesAtLimit}
 }
 
-// Each world the frames draw has records of its own, read through its
-// readers: the year's days of its accounts, to today's; its readings; its
-// accounts' caps; and, where it holds them, today's lines and the router's
-// events, of the three alone.
 func TestEachWorldsRecordsAreItsDaysReadingsCapsAndTraffic(t *testing.T) {
 	worlds := worldsNow()
 	tests := []struct {
 		name  string
 		world accountWorld
-		// traffic is whether today's traffic of the three, the sessions'
-		// world's lines and the router's events, is the world's.
+		// The sessions' world's lines and the router's events, of the three alone.
 		traffic bool
-		// minutes are, of the accounts named, the minutes today at their caps
-		// and at a limit, as the world's readings and its accounts' caps give
-		// them: work's from its cap at 14:31:03, or at 14:15 in the bad hour,
-		// and personal's from its limit at 14:12.
+		// From work's cap at 14:31:03, or 14:15 in the bad hour, and personal's limit at 14:12.
 		minutes map[string]atCapAndLimit
 	}{
 		{name: "auto", world: autoWorld(), traffic: true, minutes: map[string]atCapAndLimit{"work": {11, 0}, "personal": {}}},
@@ -170,10 +146,6 @@ func TestEachWorldsRecordsAreItsDaysReadingsCapsAndTraffic(t *testing.T) {
 	}
 }
 
-// Work reaches its cap at 14:31:03, as each record tells it: its 5-hour window
-// read at 95%, off the answer to 7f3a's request of 14:30:51, the last on work
-// to end before it; the router's event of it; and today's summary, at its
-// highest there and at its cap since.
 func TestWorksCapIsTheSameMomentInTheReadingsTheEventsTheLinesAndTheSummary(t *testing.T) {
 	now := worldsNow().now
 	capped := dayAt(now, today, 14, 31, 3)
@@ -212,10 +184,6 @@ func TestWorksCapIsTheSameMomentInTheReadingsTheEventsTheLinesAndTheSummary(t *t
 	}
 }
 
-// Work reaches its cap at 14:58 yesterday and its 5-hour limit at 15:02, till
-// 17:10, as each record tells it: its 5-hour window read at 95% and spent;
-// the router's events of each, the cap moving b9c4 alone, as no line of
-// b9c4's on work comes after it; and yesterday's summary's limit.
 func TestWorksWednesdayIsTheSameInTheReadingsTheEventsTheLinesAndTheSummary(t *testing.T) {
 	now := worldsNow().now
 	capped, limited, until := dayAt(now, today-1, 14, 58, 0), dayAt(now, today-1, 15, 2, 0), dayAt(now, today-1, 17, 10, 0)
@@ -251,16 +219,12 @@ func TestWorksWednesdayIsTheSameInTheReadingsTheEventsTheLinesAndTheSummary(t *t
 	}
 }
 
-// verifiedWorld is a world of verified Ultra accounts, by name, as the worlds
-// keep it, and the ids of those of its accounts that are verified.
 type verifiedWorld struct {
 	name     string
 	world    accountWorld
 	verified []string
 }
 
-// verifiedWorlds are the worlds of verified Ultra accounts: all three, and
-// work and personal alone, side keeping its 5-hour window.
 func verifiedWorlds() []verifiedWorld {
 	worlds := worldsNow()
 	return []verifiedWorld{
@@ -269,22 +233,14 @@ func verifiedWorlds() []verifiedWorld {
 	}
 }
 
-// isVerified reports whether the account with the given id is one of the
-// world's verified.
 func (v verifiedWorld) isVerified(id string) bool {
 	return slices.Contains(v.verified, id)
 }
 
-// unreportedAt reports whether the account with the given id reports no
-// 5-hour window at at in the world: verified, and at no earlier than its
-// cutoff.
 func (v verifiedWorld) unreportedAt(id string, at time.Time) bool {
 	return v.isVerified(id) && !at.Before(verifiedFrom(worldsNow().now))
 }
 
-// heldOffAt reports whether reason, given at at, moves a session off one of
-// the world's verified accounts at its reserve or its limit once it reports
-// no 5-hour window, as only a cap or limit on that window could.
 func (v verifiedWorld) heldOffAt(reason string, at time.Time) bool {
 	for _, id := range v.verified {
 		off := status.ReasonMovedOff + id + " "
@@ -295,16 +251,10 @@ func (v verifiedWorld) heldOffAt(reason string, at time.Time) bool {
 	return false
 }
 
-// isFiveHourHeader reports whether an answer's header, as a line keeps it,
-// is one of the 5-hour window's.
 func isFiveHourHeader(name string) bool {
 	return strings.HasPrefix(name, fiveHourKey+"-")
 }
 
-// A verified Ultra account's answers carry no 5-hour window, so the router's
-// document holds none of its, nor a trail of one: of every account in the
-// ultra world, and of work's and personal's in the mixed one, where side
-// keeps its own, at 13% now, resetting at 18:50.
 func TestTheDocumentHoldsNoFiveHourWindowOfAVerifiedAccount(t *testing.T) {
 	now := worldsNow().now
 	for _, v := range verifiedWorlds() {
@@ -329,9 +279,6 @@ func TestTheDocumentHoldsNoFiveHourWindowOfAVerifiedAccount(t *testing.T) {
 	}
 }
 
-// The readings history keeps a verified account's 5-hour readings from
-// before Friday 25 September, as real history does, and holds none from
-// then on; side, in the mixed world, keeps its own to today's.
 func TestTheHistoryKeepsAVerifiedAccountsFiveHourReadingsBeforeItsCutoffAlone(t *testing.T) {
 	cutoff := dayStart(worldsNow().now, today-6)
 	for _, v := range verifiedWorlds() {
@@ -358,11 +305,6 @@ func TestTheHistoryKeepsAVerifiedAccountsFiveHourReadingsBeforeItsCutoffAlone(t 
 	}
 }
 
-// Nothing the router tells, records or streams after a verified account's
-// cutoff names its 5-hour window: no event of it, in the document or the
-// records; no limit or pressure on it; no answer's 5-hour headers in a
-// line; and no move off it at its reserve or its limit, in an event, a
-// line, an account a line tried, a session listed or the stream.
 func TestNothingAfterTheCutoffNamesAVerifiedAccountsFiveHourWindow(t *testing.T) {
 	now := worldsNow().now
 	for _, v := range verifiedWorlds() {
@@ -415,10 +357,6 @@ func TestNothingAfterTheCutoffNamesAVerifiedAccountsFiveHourWindow(t *testing.T)
 	}
 }
 
-// Without a 5-hour window, work never reaches its cap at 14:31:03: the
-// router tells of its token refused instead, as d28c's request of 14:31:13
-// met it, moving its three sessions to side as the cap did, each counted in
-// the refusal, which has lifted by the moment, so work is open.
 func TestWorksCapIsARefusalLiftedByTheMoment(t *testing.T) {
 	now := worldsNow().now
 	for _, v := range verifiedWorlds() {
@@ -449,13 +387,6 @@ func TestWorksCapIsARefusalLiftedByTheMoment(t *testing.T) {
 	}
 }
 
-// Each refusal of a verified account's the router tells of, as a 5-hour cap
-// or limit becomes one, is known from a request: one written at its moment
-// that went out there and was refused, sent on once more.
-// The refusals are those of the auto world's holds on the verified accounts'
-// 5-hour windows, each at the request that met it: personal's limit of
-// yesterday's 19:12:40 refused at 8a2c's move of 19:12:52, and work's cap
-// of 14:31:03 at d28c's of 14:31:13.
 func TestAVerifiedAccountsRefusalIsMetByARequest(t *testing.T) {
 	now := worldsNow().now
 	type refusal struct {
@@ -485,9 +416,7 @@ func TestAVerifiedAccountsRefusalIsMetByARequest(t *testing.T) {
 	}
 }
 
-// Each request refused on a verified account since the router started has
-// its refusal told, at that request's time. One refused before then, as
-// b9c4's move of yesterday at 14:58 is, the router never told of.
+// One refused before the router started, as b9c4's at 14:58 yesterday, it never told of.
 func TestARequestRefusedOnAVerifiedAccountHasItsRefusalTold(t *testing.T) {
 	now := worldsNow().now
 	for _, v := range verifiedWorlds() {
@@ -510,9 +439,6 @@ func TestARequestRefusedOnAVerifiedAccountHasItsRefusalTold(t *testing.T) {
 	}
 }
 
-// Once a request is refused on a verified account, the router holds it for
-// as long as it holds an account refused: no request is answered there, and
-// none tries it again.
 func TestAVerifiedAccountRefusedIsHeld(t *testing.T) {
 	now := worldsNow().now
 	for _, v := range verifiedWorlds() {
@@ -538,10 +464,6 @@ func TestAVerifiedAccountRefusedIsHeld(t *testing.T) {
 	}
 }
 
-// A verified account carries no cap or limit after its cutoff, on any
-// window: every hold the worlds put on one was on its 5-hour window, which
-// the router no longer holds, so the reasons it gives for a move off one at
-// its reserve or limit are all told as refused, as reason has them.
 func TestAVerifiedAccountCarriesNoCapOrLimitAfterItsCutoff(t *testing.T) {
 	now := worldsNow().now
 	for _, v := range verifiedWorlds() {
@@ -565,8 +487,6 @@ func TestAVerifiedAccountCarriesNoCapOrLimitAfterItsCutoff(t *testing.T) {
 	}
 }
 
-// The verified accounts are on Ultra; side, keeping its 5-hour window in
-// the mixed world, on Max.
 func TestTheVerifiedWorldsPlans(t *testing.T) {
 	tests := []struct {
 		name  string

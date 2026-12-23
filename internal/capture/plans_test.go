@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// shownTokens is a count of tokens as the frames show it: 5.7M, 958k, 5.4k,
-// 900 (session2.tok).
 func shownTokens(n int) string {
 	switch {
 	case n >= 1_000_000:
@@ -26,7 +24,6 @@ func shownTokens(n int) string {
 	return fmt.Sprint(n)
 }
 
-// shownWorth is a worth as the frames show it, to the cent.
 func shownWorth(w views.Worth) string {
 	if w.Amount == nil {
 		return "unpriced"
@@ -34,9 +31,6 @@ func shownWorth(w views.Worth) string {
 	return w.Amount.Cents() + strings.Repeat("+", min(len(w.Unpriced), 1))
 }
 
-// turnRow is a turn as a session's page draws its row: its number, when it
-// started, how long it took, its requests, the three tools its answers called
-// most, its tokens read, written and out, its worth, and where it ran.
 type turnRow struct {
 	turn                                 int
 	started, took                        string
@@ -44,9 +38,6 @@ type turnRow struct {
 	tools, read, written, out, worth, on string
 }
 
-// rowOf is the turn's row as a session's page draws it, at now: its length
-// in minutes from the minute it started to the one it ended in, or, while it
-// goes, the one now is in, … after it.
 func rowOf(t views.Turn, now time.Time) turnRow {
 	started := t.Started.In(now.Location())
 	took := fmt.Sprintf("%dm", minutesFrom(started, t.Ended.In(now.Location())))
@@ -64,14 +55,10 @@ func rowOf(t views.Turn, now time.Time) turnRow {
 	}
 }
 
-// minutesFrom counts the minutes from the one from is in to the one to is
-// in, both counted.
 func minutesFrom(from, to time.Time) int {
 	return int(to.Truncate(time.Minute).Sub(from.Truncate(time.Minute))/time.Minute) + 1
 }
 
-// pageOf is the page of the session with the given id, of the records' lines
-// read at now, the router listing routed, priced at the frames' prices.
 func pageOf(t *testing.T, r *records, id string, routed *status.Session, now time.Time) views.SessionPage {
 	t.Helper()
 	l, _, _ := r.readers(func() time.Time { return now })
@@ -87,7 +74,6 @@ func pageOf(t *testing.T, r *records, id string, routed *status.Session, now tim
 	return page
 }
 
-// routedAs is the session with the given id among those given.
 func routedAs(t *testing.T, sessions []status.Session, id string) *status.Session {
 	t.Helper()
 	i := slices.IndexFunc(sessions, func(s status.Session) bool { return s.ID == id })
@@ -97,15 +83,12 @@ func routedAs(t *testing.T, sessions []status.Session, id string) *status.Sessio
 	return &sessions[i]
 }
 
-// accountRow is an account a session ran on, as its page draws its row:
-// where, its requests and their worth.
 type accountRow struct {
 	account  string
 	requests int
 	worth    string
 }
 
-// accountRows are the page's accounts as it draws their rows.
 func accountRows(page views.SessionPage) []accountRow {
 	var rows []accountRow
 	for _, a := range page.Accounts {
@@ -114,8 +97,6 @@ func accountRows(page views.SessionPage) []accountRow {
 	return rows
 }
 
-// checkTurns holds the page's turns, newest first, to the rows given, those
-// past them unchecked.
 func checkTurns(t *testing.T, page views.SessionPage, now time.Time, want []turnRow) {
 	t.Helper()
 	if len(page.Turns) < len(want) {
@@ -128,8 +109,6 @@ func checkTurns(t *testing.T, page views.SessionPage, now time.Time, want []turn
 	}
 }
 
-// checkMove holds the page's one move to the one given: when, from and to,
-// what it wrote again, and its cost, none where its cache had gone.
 func checkMove(t *testing.T, page views.SessionPage, now time.Time, at, from, to string, written int, cost string) {
 	t.Helper()
 	if len(page.Moves) != 1 {
@@ -157,11 +136,9 @@ func TestD28CsPageIsItsFramesFromTodaysLines(t *testing.T) {
 	if started := page.Started.In(now.Location()).Format(time.TimeOnly); started != "12:02:10" || !page.Running || page.State != status.Asking {
 		t.Errorf("the page has d28c started at %s, running %t, %s, want started at 12:02:10, running, asking", started, page.Running, page.State)
 	}
-	// The frames draw work's worth $41.06 and side's $7.14, as the generator
-	// shares turn 12's worth out by its requests; its first two, on work, are
-	// worth more than that share, so the views give $41.09 and $7.12. Work's
-	// stretch is drawn to 14:31, the move, where its last request there came
-	// at 14:30.
+	// The frames draw $41.06 and $7.14, sharing turn 12's worth by its requests. Its first two, on
+	// work, are worth more than that, so the views give $41.09 and $7.12. Work's stretch is drawn
+	// to the move at 14:31, not its last request at 14:30.
 	if got := accountRows(page); len(got) != 2 || got[0].account != "work" || got[0].requests != 404 || got[1].account != "side" || got[1].requests != 41 {
 		t.Errorf("the page's accounts = %+v, want work's 404 requests, then side's 41", got)
 	}
@@ -255,9 +232,8 @@ func TestB9C4sPageIsItsFrameFromYesterdaysLines(t *testing.T) {
 		t.Errorf("TURNS sums %d turns, %d requests, %s, want 16 turns, 595 requests, $73.00", page.Totals.Turns, page.Totals.Requests,
 			shownWorth(page.Totals.Worth))
 	}
-	// Its stretches are drawn to 14:58 and 18:47, the move and the end of the
-	// minute it ended in, where its last requests on work and on side came at
-	// 14:57 and 18:46, which the page's stretches and its end follow.
+	// Stretches are drawn to the move and to the end of its minute, after the last requests at
+	// 14:57 and 18:46.
 	if got := accountRows(page); !slices.Equal(got, []accountRow{{"work", 241, "$21.92"}, {"side", 354, "$51.08"}}) {
 		t.Errorf("the page's accounts = %+v, want work's 241 requests, $21.92, then side's 354, $51.08", got)
 	}
@@ -266,8 +242,8 @@ func TestB9C4sPageIsItsFrameFromYesterdaysLines(t *testing.T) {
 			page.KeptUntil)
 	}
 	checkMove(t, page, now, "14:58", "work", "side", 188_000, "$1.88")
-	// Turn 8's tools are drawn "Edit ×2, Bash ×2, Read ×1", as the generator
-	// lists its sample's; the views list those called as often by their names.
+	// The frames draw turn 8's tools "Edit ×2, Bash ×2, Read ×1"; the views list those called as
+	// often by name.
 	checkTurns(t, page, now, []turnRow{
 		{16, "18:36", "11m", 44, "Edit ×14, Bash ×11, Read ×8", "8.4M", "132k", "40k", "$6.49", "side"},
 		{15, "17:55", "15m", 45, "Bash ×15, Edit ×11, Read ×9", "8.6M", "135k", "40k", "$6.64", "side"},
@@ -296,8 +272,7 @@ func TestF41AsPageIsItsFrameFromItsLinesOfYesterdayAndToday(t *testing.T) {
 		t.Errorf("TURNS sums %d turns, %d requests, %s, want 21 turns, 921 requests, $128.19", page.Totals.Turns, page.Totals.Requests,
 			shownWorth(page.Totals.Worth))
 	}
-	// Side's stretch is drawn to 18:05, where its idle begins, where its last
-	// request there came at 18:04.
+	// Side's stretch is drawn to 18:05, where its idle begins, not its last request at 18:04.
 	if got := accountRows(page); !slices.Equal(got, []accountRow{{"side", 154, "$14.08"}, {"personal", 767, "$114.10"}}) {
 		t.Errorf("the page's accounts = %+v, want side's 154 requests, $14.08, then personal's 767, $114.10", got)
 	}
@@ -305,8 +280,6 @@ func TestF41AsPageIsItsFrameFromItsLinesOfYesterdayAndToday(t *testing.T) {
 		t.Errorf("the page has f41a resumed at %s, %s, want resumed at 09:12, answering", resumed, page.State)
 	}
 	checkMove(t, page, now, "09:12", "side", "personal", 96_000, "none")
-	// The router says it idled from its last request on side, as it saw it
-	// come, to its first back.
 	lines := resumedPlan(now).lines()
 	back := slices.IndexFunc(lines, func(l ledger.Line) bool { return l.Account == "personal" })
 	if want := status.Rescored(lines[back].At.Sub(lines[back-1].At)); page.Moves[0].Reason != want {

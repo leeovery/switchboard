@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// todaysSummary is the summary of the day now falls on, as the ledger reads
-// its lines into it.
 func todaysSummary(t *testing.T, l views.Ledger, now time.Time) ledger.Summary {
 	t.Helper()
 	days := l.Days(clockAt(now, 0, 0, 0, 0))
@@ -25,18 +23,12 @@ func todaysSummary(t *testing.T, l views.Ledger, now time.Time) ledger.Summary {
 	return days[0]
 }
 
-// short is a session's id as the frames cut it.
 func short(id string) string {
 	return status.ShortID(id)[:4]
 }
 
-// The Log's counts are today's lines read as it reads them, through the auto
-// world's readers, by kind, by session and whether each failed, and today's
-// summary agrees. Four failed: the three quota checks overloaded, and c61b's
-// request broken off at 14:41:38.
-// The Log's 1,275 lines and 1,240 requests, and c61b's 5, are left out: c61b
-// has four lines, its fifth request answering at 14:42:07 as log1.tail draws
-// it, not yet a line.
+// Four failed: three quota checks overloaded and c61b's request broken off at 14:41:38. c61b's
+// fifth is still answering at 14:42:07, so it has four lines.
 func TestTheLogCountsTodaysLinesAsItsPanelsDo(t *testing.T) {
 	now := localMoment()
 	l := autoWorld().ledger()
@@ -81,11 +73,6 @@ func TestTheLogCountsTodaysLinesAsItsPanelsDo(t *testing.T) {
 	}
 }
 
-// What today's lines sum to on each account is what Accounts' week takes
-// today's to be, its days before today holding the rest: 592 requests, $57.08,
-// on work, 463, $48.13, on personal, and 184, $20.74, on side, each model
-// version's worth as weekUses has it, to a tenth of a cent; and none on the
-// seven more of the frames of ten, whose world holds the three's lines.
 func TestTodaysLinesSumOnEachAccountAsAccountsWeekTakesThem(t *testing.T) {
 	now := localMoment()
 	priced := drawnPrices.Priced(todaysSummary(t, tenWorld().ledger(), now), now.Format(time.DateOnly))
@@ -122,10 +109,6 @@ func TestTodaysLinesSumOnEachAccountAsAccountsWeekTakesThem(t *testing.T) {
 	}
 }
 
-// listedAs is a session as the List has it: the account it's on, what it's
-// doing, when it started, when it ended, to the minute, its requests today
-// and their worth, and the move that brought it to its account, from where
-// and at what cost.
 type listedAs struct {
 	account, state string
 	started        time.Time
@@ -135,7 +118,6 @@ type listedAs struct {
 	from, cost     string
 }
 
-// listedOf is the session as the List has it, at now.
 func listedOf(s views.ListedSession, now time.Time) listedAs {
 	got := listedAs{account: s.Account, state: s.State, started: s.Started.In(now.Location()), requests: s.Requests, worth: shownWorth(s.Worth)}
 	if !s.Ended.IsZero() {
@@ -150,12 +132,8 @@ func listedOf(s views.ListedSession, now time.Time) listedAs {
 	return got
 }
 
-// The List's sessions at 14:42:07 are today's, as it lists them from the
-// router's and the ledger's: the six running, and the eight that ended today.
-// Left out: c61b's 5 requests, $0.29 (four lines, $0.22, its fifth answering);
-// 8a2c's move from personal at its limit, $0.61, which came yesterday, where
-// the List says only a move today; and the today line's 1,240 requests,
-// $126.02 (1,239, $125.94, c61b's fifth not among them).
+// c61b isn't checked: the frame gives it 5 requests, its fifth still answering here. 8a2c's
+// move came yesterday, and the List says only a move today.
 func TestTheListIsTodaysSessionsAsTheRouterAndTheLedgerTellThem(t *testing.T) {
 	now := localMoment()
 	at := func(days, hour, minute, second int) time.Time { return clockAt(now, days, hour, minute, second) }
@@ -193,11 +171,6 @@ func TestTheListIsTodaysSessionsAsTheRouterAndTheLedgerTellThem(t *testing.T) {
 	}
 }
 
-// The router tells each session started as its first answer comes, 0.7s
-// after its first request, and each move of a session's own conversation as
-// the request that moved it came: the lines of the auto world's records are
-// the ones its events tell of, from the first line the records hold, the
-// router before the one running's among them.
 func TestTheRoutersEventsTellOfTheSessionsLines(t *testing.T) {
 	held, told := autoWorld().records().lines, autoWorld().records().events
 	lines := make([]ledger.Line, len(held))

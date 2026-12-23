@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// Every fixture pins the traces' scale at 16 requests a minute, as the frames
-// were drawn with it, where the live page scales as its rule says.
 func TestAFixturePinsTheTracesScaleAsTheFramesDo(t *testing.T) {
 	now := func() time.Time { return localMoment() }
 	for _, f := range []Fixture{fixture(t, "overview-default-160"), {records: &records{}}} {
@@ -17,8 +15,6 @@ func TestAFixturePinsTheTracesScaleAsTheFramesDo(t *testing.T) {
 	}
 }
 
-// A fixture's watch never restarts onto an upgrade, nor looks at a binary:
-// its Upgrade is the zero one.
 func TestAFixturesWatchNeverRestartsOntoAnUpgrade(t *testing.T) {
 	now := func() time.Time { return localMoment() }
 	for _, f := range []Fixture{fixture(t, "overview-default-160"), {records: &records{}}} {
@@ -28,9 +24,6 @@ func TestAFixturesWatchNeverRestartsOntoAnUpgrade(t *testing.T) {
 	}
 }
 
-// A page gives the watch what the dashboard gives it, of its world: the
-// world's accounts, as configured, the frames' weeks from Monday, Claude's
-// week and Claude's families.
 func TestAPageGivesTheWatchItsWorldsAccountsTheWeeksAndTheFamilies(t *testing.T) {
 	now := func() time.Time { return localMoment() }
 	f := page{name: "a page", size: wide(37), world: accountWorlds.auto}.fixture(worldsNow())
@@ -54,8 +47,6 @@ func TestAPageGivesTheWatchItsWorldsAccountsTheWeeksAndTheFamilies(t *testing.T)
 	}
 }
 
-// A fixture names the Overview's windows as the dashboard does, so its
-// windows are named before any account's are read.
 func TestAFixtureNamesTheWindowsAsTheDashboardDoes(t *testing.T) {
 	now := func() time.Time { return localMoment() }
 	name := fixture(t, "overview-default-160").config(wide(37), now).WindowName

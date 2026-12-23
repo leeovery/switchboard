@@ -6,23 +6,18 @@ import (
 	"time"
 )
 
-// A time of day the clocks skip, as they go forward, comes no later than the
-// first time after the skip, its seconds and all, so the times of a day keep
-// the order the clocks give them, though two may tie: Sydney's clocks go from
-// 02:00 to 03:00 on 4 October 2026, and Santiago's from midnight to 01:00 on
-// 6 September.
+// Sydney's clocks go from 02:00 to 03:00 on 4 October 2026, and Santiago's from midnight to 01:00
+// on 6 September.
 func TestATimeTheClocksSkipComesNoLaterThanTheFirstAfterIt(t *testing.T) {
 	type clock struct {
 		hour, minute, second int
 		skipped              bool
 	}
 	tests := []struct {
-		zone string
-		date time.Time
-		// resumes is the first time the clocks read after the skip.
+		zone    string
+		date    time.Time
 		resumes clock
-		// times are in the order the clocks give them.
-		times []clock
+		times   []clock
 	}{
 		{
 			zone: "Australia/Sydney", date: time.Date(2026, time.October, 4, 0, 0, 0, 0, time.UTC), resumes: clock{hour: 3},

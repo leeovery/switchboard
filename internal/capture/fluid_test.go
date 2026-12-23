@@ -18,21 +18,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// ownersSizes are the terminals the fluid sweep draws every view at, as the
-// owner uses them: a phone upright, tall and short, and on its side, tall and
-// short; an iPad, tall and short; a desktop; a MacBook's side screen; and a
-// Duo upright.
 var ownersSizes = []watch.Size{
 	{Width: 73, Height: 61}, {Width: 73, Height: 36}, {Width: 138, Height: 30}, {Width: 138, Height: 15},
 	{Width: 108, Height: 44}, {Width: 108, Height: 24}, {Width: 173, Height: 53}, {Width: 109, Height: 53},
 	{Width: 104, Height: 58},
 }
 
-// longNamesViews are the world of long names on each view no fixture draws
-// it on, so a view's cut name shows at the owner's sizes: the Overview with
-// every section shown, Compare, Detail of work, Accounts' Tokens, Projects'
-// list with its top project's page under it, the next project's page with
-// its SESSIONS chosen, Runway, Trends, the Log's events, and d28c's page.
 var longNamesViews = []page{
 	{name: "long-names-overview", world: accountWorlds.longNames, keys: keysOf("s")},
 	{name: "long-names-accounts-compare", world: accountWorlds.longNames, keys: toAccounts()},
@@ -46,53 +37,29 @@ var longNamesViews = []page{
 	{name: "long-names-session", world: accountWorlds.longNames, keys: toSession("d28c"), scale: storyScale},
 }
 
-// fluidRule is a rule of the fluid layout a view breaks, as the sweep finds
-// it.
 type fluidRule string
 
 const (
-	// cutWithRoom is a known name cut, as "work-tea…", on a row with more
-	// blank cells at its end than the cut took.
-	cutWithRoom fluidRule = "a cut name with room"
-	// foldWithRowsSpare is a part out of view, folded or scrolled, or with no
-	// room at the frame's height, while foldSpare rows or more are blank at
-	// the view's foot.
+	cutWithRoom       fluidRule = "a cut name with room"
 	foldWithRowsSpare fluidRule = "a fold with rows spare"
-	// nothingDrawn is a view with leastView rows or more drawing none of
-	// what it's for: Runway a lane, a session's page a turn, the Overview
-	// an account.
-	nothingDrawn fluidRule = "nothing drawn"
-	// wastedThird is a view whose content, leaving out rules, reaches less
-	// than two thirds of the width.
-	wastedThird fluidRule = "a wasted third"
+	nothingDrawn      fluidRule = "nothing drawn"
+	wastedThird       fluidRule = "a wasted third"
 )
 
-// foldSpare is how many blank rows at a view's foot make a fold one with
-// rows spare.
 const foldSpare = 3
 
-// leastView is how many rows of view, its heading's to the key line's, a
-// view draws what it's for in.
+// In rows, from the view's heading to the key line.
 const leastView = 6
 
-// natural are the views whose parts are all at their natural widths, so
-// short of two thirds of the width is no waste, each by name, as viewOf
-// names it, with why: a view added here with its reason is the rule
-// working, not a loosening. The cards are never judged: the sweep closes
-// what's open over the page.
+// Views at their natural widths, where short of two thirds is no waste. Adding one here
+// with its reason is no loosening.
 var natural = map[string]string{
 	"Sessions List": "its columns at their most from 138 on, laid out of the whole log, never the rows shown, so they " +
 		"hold still as it scrolls, routing growing to the edge and blank on a row whose session wasn't moved: " +
 		"a page of the log with none moved, as scrolled into the days gone, reaches its worth alone",
 }
 
-// known is what the design draws that the sweep would take for a rule the
-// views of the fixtures named break at the owner's sizes given, as "73x61":
-// byDesign, what the design draws; for a cut with room, what it draws cut,
-// which the sweep can't tell from a cut with room, and cuts, those cuts as
-// drawn, as "switchboard…", the only cuts it passes over; for a fold with
-// rows spare, what's left at the foot, short of every folded section's
-// least.
+// Without cuts, a known break is a fold with rows spare.
 type known struct {
 	byDesign string
 	cuts     []string
@@ -101,8 +68,6 @@ type known struct {
 	fixtures []string
 }
 
-// drawnByDesign reports whether the break is one the design draws: cuts with
-// room it names, or a fold with rows spare, with no cuts.
 func (k known) drawnByDesign() bool {
 	switch {
 	case k.byDesign == "":
@@ -113,8 +78,6 @@ func (k known) drawnByDesign() bool {
 	return k.rule == foldWithRowsSpare && len(k.cuts) == 0
 }
 
-// breaking is what the break passes over: its rule, or the design's cuts,
-// each.
 func (k known) breaking() []string {
 	if len(k.cuts) == 0 {
 		return []string{"the rule of " + string(k.rule)}
@@ -122,14 +85,9 @@ func (k known) breaking() []string {
 	return k.cuts
 }
 
-// knownBreaks are what the design draws that the sweep would take for a
-// break. A fixture named at a size where it no longer draws it fails the
-// sweep, so the list holds only what's drawn.
+// A break listed at a size that no longer draws it fails the sweep.
 var knownBreaks = []known{
-	// The Switchboard's directories at their most, as the List's; and at 104,
-	// 108 and 109, where the cells past the leasts go to the directory alone,
-	// the directory at 10, 14 and 15 and the account a call came from at its
-	// least, as the design gives them at 108: at 104, switchboard too is cut.
+	// At 104, 108 and 109 the cells past the leasts go to the directory alone: 10, 14 and 15.
 	{
 		byDesign: "the Switchboard's directories at their most", cuts: dirCuts(views.SessionDirMost), rule: cutWithRoom,
 		sizes:    []string{"73x61", "73x36", "138x30", "138x15", "173x53"},
@@ -164,11 +122,8 @@ var knownBreaks = []known{
 		byDesign: "the account a call came from at its least", cuts: []string{"perso…"}, rule: cutWithRoom,
 		sizes: []string{"108x24"}, fixtures: []string{"sessions-pinned-160"},
 	},
-	// The Log's sessions' directories, as views.SessionDirName cuts them, with
-	// room at every size they show at with room; and the Requests' on, its
-	// share past the columns' leasts at 73, 104, 108 and 109, as the design
-	// gives it: at 104, on is cut toward its least before out leaves and
-	// stopped is cut, so it has fewer cells than at 73.
+	// on's share of the cells past the leasts is as designed: at 104 it's cut before out leaves, so
+	// it has fewer cells than at 73.
 	{
 		byDesign: "the Log's directories at their most", cuts: logDirCuts(), rule: cutWithRoom,
 		sizes:    []string{"138x30", "138x15", "108x44", "108x24", "173x53", "109x53", "104x58"},
@@ -194,9 +149,6 @@ var knownBreaks = []known{
 		byDesign: "on's share at 109", cuts: []string{"personal-resea…", "side-hustle-co…"}, rule: cutWithRoom,
 		sizes: []string{"109x53"}, fixtures: []string{"log-requests-long-names-108x44"},
 	},
-	// LATELY's sessions named by their directories' last part, as
-	// views.SessionDirName cuts them, as the Log names them, with room at the
-	// rows' end, on the Overview and Detail.
 	{
 		byDesign: "LATELY's directories, as the Log cuts them", cuts: logDirCuts(), rule: cutWithRoom,
 		sizes: []string{"73x61", "73x36", "173x53"}, fixtures: []string{"long-names-overview"},
@@ -206,24 +158,15 @@ var knownBreaks = []known{
 		sizes:    []string{"73x61", "108x44", "173x53", "109x53", "104x58"},
 		fixtures: []string{"long-names-accounts-detail"},
 	},
-	// Detail's list, which gives way first, its names cut to what the panel
-	// leaves them, down to 14 cells, before its weeks narrow (the owner's call,
-	// 15 October 2026): at 108, eight weeks of one-cell days take 70 cells,
-	// THIS WEEK's title row blank past it.
+	// Detail's list gives way first, its names down to 14 cells, before its weeks narrow: the
+	// owner's call, 15 October 2026.
 	{
 		byDesign: "Detail's list giving way at 108", cuts: []string{"work-team-pl…"}, rule: cutWithRoom,
 		sizes: []string{"108x44", "108x24"}, fixtures: []string{"long-names-accounts-detail"},
 	},
-	// What's left at the foot where USAGE takes the rows it must, counted
-	// in rows the plan leaves, the foot's blank row aside, short of every
-	// folded section's least and of COMING UP's and LATELY's short form,
-	// which opens only in rows left blank, taking its 2 lines and any blank
-	// row it brings: by account at 138x30, as the auto world's and the mixed
-	// one's, whose blocks are as tall, 2 rows, where ROUTING unfolded takes 6
-	// more, COMING UP and LATELY 5, and their short form, side by side under
-	// ROUTING's folded heading, 3; and by account with a model's own week at
-	// 73x36, every other section folded, 2 rows, where ROUTING takes 6 more
-	// and COMING UP's short form, stacked over LATELY, 4.
+	// Rows left blank, short of every folded section's least: at 138x30, 2, where ROUTING takes 6,
+	// COMING UP and LATELY 5, and their short form 3. At 73x36, 2, where ROUTING takes 6 and COMING
+	// UP's short form 4.
 	{
 		byDesign: "2 rows under USAGE by account, short of every folded section's least and the short form side by side", rule: foldWithRowsSpare,
 		sizes: []string{"138x30"}, fixtures: []string{"overview-by-account-160", "overview-mixed-by-account-160"},
@@ -232,22 +175,12 @@ var knownBreaks = []known{
 		byDesign: "2 rows under USAGE by account with a model's week, short of every folded section's least and either short form", rule: foldWithRowsSpare,
 		sizes: []string{"73x36"}, fixtures: []string{"overview-fable-by-account-160"},
 	},
-	// Projects' list never hangs its form on the chosen project's data, so it
-	// keeps its rows whatever the project's sessions leave blank at the foot.
 	{
 		byDesign: "the project list at its third, or at 5 rows while the sections stay, whatever the chosen project's sessions leave at the foot",
 		rule:     foldWithRowsSpare, sizes: []string{"73x61", "138x30", "173x53", "109x53", "104x58"}, fixtures: []string{"projects-many-114x40"},
 	},
 }
 
-// Every fixture's view, and the long-names world's, at the owner's sizes,
-// with nothing open over its page: no known name cut with room at its row's
-// end; no part out of view with rows blank at its foot; Runway, a session's
-// page and the Overview drawing a lane, a turn and an account; and the view
-// reaching two thirds of the width, but where it's natural; the empty pool's
-// page, drawn in place of the view, held to the first two alone. What
-// knownBreaks names is passed over, and fails where it no longer breaks: a
-// rule, or a cut the design draws.
 func TestEveryViewIsFluidAtTheOwnersSizes(t *testing.T) {
 	for _, f := range sweptFixtures(t) {
 		t.Run(f.Name, func(t *testing.T) {
@@ -274,8 +207,6 @@ func TestEveryViewIsFluidAtTheOwnersSizes(t *testing.T) {
 	}
 }
 
-// designedAt are the cuts the design draws that breaks has the fixture named
-// cut with room at the size named.
 func designedAt(breaks []known, name, at string) []known {
 	var designed []known
 	for _, k := range breaks {
@@ -286,7 +217,6 @@ func designedAt(breaks []known, name, at string) []known {
 	return designed
 }
 
-// cutsOf are the cuts of each of the design's given.
 func cutsOf(designed []known) []string {
 	var cuts []string
 	for _, k := range designed {
@@ -295,15 +225,12 @@ func cutsOf(designed []known) []string {
 	return cuts
 }
 
-// undrawn are the design's cuts given none of whose cuts is of those drawn.
 func undrawn(designed []known, drawn []fluidCut) []known {
 	return slices.DeleteFunc(slices.Clone(designed), func(k known) bool {
 		return slices.ContainsFunc(drawn, func(d fluidCut) bool { return slices.Contains(k.cuts, d.cut) })
 	})
 }
 
-// logDirCuts are the long-names world's directories as the Log draws them,
-// views.SessionDirName's cut of each.
 func logDirCuts() []string {
 	var cuts []string
 	for _, dir := range longDirs {
@@ -313,9 +240,6 @@ func logDirCuts() []string {
 	return cuts
 }
 
-// dirCuts are the long-names world's directories cut to cells, as
-// status.DirName cuts them, those it cuts: at views.SessionDirMost, as the
-// List and the Switchboard draw them at their most.
 func dirCuts(cells int) []string {
 	var cuts []string
 	for _, dir := range longDirs {
@@ -327,8 +251,6 @@ func dirCuts(cells int) []string {
 	return cuts
 }
 
-// brokenAt are the rules known has the fixture named break at the size
-// named, the design's folds.
 func brokenAt(known []known, name, at string) []fluidRule {
 	var rules []fluidRule
 	for _, k := range known {
@@ -339,8 +261,6 @@ func brokenAt(known []known, name, at string) []fluidRule {
 	return rules
 }
 
-// judged are the breaks given of none of the rules known, and the rules
-// known that none of them is of.
 func judged(breaks []fluidBreak, known []fluidRule) (unknown []fluidBreak, cleared []fluidRule) {
 	for _, b := range breaks {
 		if !slices.Contains(known, b.rule) {
@@ -355,9 +275,6 @@ func judged(breaks []fluidBreak, known []fluidRule) (unknown []fluidBreak, clear
 	return unknown, cleared
 }
 
-// Each of knownBreaks names what the design draws, its cuts, as a cut with
-// room, or its fold, and fixtures the sweep draws at the owner's sizes, each
-// fixture and size once a rule, or a cut.
 func TestEveryKnownBreakIsOfAViewTheSweepDraws(t *testing.T) {
 	swept := make(map[string]bool)
 	for _, f := range sweptFixtures(t) {
@@ -392,14 +309,10 @@ func TestEveryKnownBreakIsOfAViewTheSweepDraws(t *testing.T) {
 	}
 }
 
-// sizeName names a terminal's size, as "73x61".
 func sizeName(s watch.Size) string {
 	return fmt.Sprintf("%dx%d", s.Width, s.Height)
 }
 
-// sweptFixtures are every fixture the watch draws, neither usage's
-// printouts, which have no view, nor setup's screen, then longNamesViews,
-// each settled at 160 by 37, as most frames are, before the sweep sizes it.
 func sweptFixtures(t *testing.T) []Fixture {
 	t.Helper()
 	var swept []Fixture
@@ -415,9 +328,6 @@ func sweptFixtures(t *testing.T) []Fixture {
 	return swept
 }
 
-// knownNames are the names the fixture's world gives that a view may cut:
-// its accounts' labels, else their ids, and the directories its sessions run
-// in, and its ledger's lines.
 func knownNames(f Fixture) []string {
 	names := accountNames(f)
 	for _, s := range f.router.sessions {
@@ -433,10 +343,6 @@ func knownNames(f Fixture) []string {
 	return slices.Compact(names)
 }
 
-// fluidFrame is a frame as the sweep reads it: its size, its rows as plain
-// text, and how many rows its chrome takes over the view's heading; and
-// whether the pool it shows has no accounts, so the empty pool's page is
-// drawn in place of its view.
 type fluidFrame struct {
 	size      watch.Size
 	rows      []string
@@ -444,18 +350,14 @@ type fluidFrame struct {
 	emptyPool bool
 }
 
-// fluidAt is m drawn at size.
 func fluidAt(m watch.Model, size watch.Size) fluidFrame {
 	return fluidFrame{size: size, rows: plainRows(m, size.Width, size.Height)[:size.Height], chrome: chromeOf(size.Width)}
 }
 
-// view are the rows from the view's heading to the one over the key line.
 func (d fluidFrame) view() []string {
 	return d.rows[d.chrome+1 : d.size.Height-1]
 }
 
-// body are the view's rows under its heading, none where the view has no
-// rows, as at the fewest the chrome leaves it.
 func (d fluidFrame) body() []string {
 	view := d.view()
 	if len(view) == 0 {
@@ -464,18 +366,13 @@ func (d fluidFrame) body() []string {
 	return view[1:]
 }
 
-// fluidBreak is a rule a view breaks, and what shows it does.
 type fluidBreak struct {
 	rule  fluidRule
 	shown string
 }
 
-// breaks are the rules the view named breaks as drawn, of the names given,
-// but for the cuts excused. What isn't the view is judged by the cut and
-// fold rules alone: one still loading draws nothing and so wastes no width;
-// and the empty pool's page, drawn in place of every tab's view, has no
-// account to draw, its words at the measure the design gives them, as the
-// signed-off empty-pool-160 draws them to about 90 columns at 160.
+// A loading view has nothing to draw, and the empty pool's words keep the design's measure, about
+// 90 columns, so neither is held to width.
 func (d fluidFrame) breaks(view string, names, excused []string) []fluidBreak {
 	var breaks []fluidBreak
 	cuts := slices.DeleteFunc(d.cutsWithRoom(names), func(c fluidCut) bool { return slices.Contains(excused, c.cut) })
@@ -497,23 +394,15 @@ func (d fluidFrame) breaks(view string, names, excused []string) []fluidBreak {
 	return breaks
 }
 
-// loading reports whether the view's heading says it's still reading what
-// it's for, so it has none to draw.
 func (d fluidFrame) loading() bool {
 	return strings.Contains(d.view()[0], "loading…")
 }
 
-// fluidCut is a name cut short as drawn, as "work-tea…", and what shows it
-// had room.
 type fluidCut struct {
 	cut   string
 	shown string
 }
 
-// cutsWithRoom are where the rows of the view cut one of the names given,
-// with more blank cells at its row's end than the cut took, of the names a
-// cut may be of, the longest's. An ellipsis after anything but a name's
-// start, as a running turn's "3m…", or words cut, is no name cut.
 func (d fluidFrame) cutsWithRoom(names []string) []fluidCut {
 	var cuts []fluidCut
 	for _, row := range d.view() {
@@ -533,12 +422,9 @@ func (d fluidFrame) cutsWithRoom(names []string) []fluidCut {
 	return cuts
 }
 
-// cutText is what's left of a word cut short, as a name is: what runs
-// unbroken into the ellipsis, two cells or more, as one alone can't be told
-// from a word of prose cut short: "its p…" is its pace.
+// Two cells or more: one can't be told from a word of prose cut short, as "its p…" is.
 var cutText = regexp.MustCompile(`([\p{L}\p{N}._-]{2,})…`)
 
-// cutsIn are what's left of each word the row cuts short.
 func cutsIn(row string) []string {
 	var cuts []string
 	for _, m := range cutText.FindAllStringSubmatch(row, -1) {
@@ -547,8 +433,6 @@ func cutsIn(row string) []string {
 	return cuts
 }
 
-// footBlank is how many rows are blank at the view's foot, over the key
-// line.
 func (d fluidFrame) footBlank() int {
 	view := d.view()
 	n := 0
@@ -559,21 +443,12 @@ func (d fluidFrame) footBlank() int {
 }
 
 var (
-	// noRoom is a part with no room at the frame's height.
 	noRoom = regexp.MustCompile(`no room at [0-9]+ rows`)
-	// foldedHeading is a section's heading saying it holds more than it
-	// shows. Folded, it holds what it lists on its own row: its first line,
-	// then an ellipsis for the rest, two cells on, or cut short where its
-	// rule and key follow, as "COMING UP   16:30 personal's 5-hour resets  …"
-	// or "… ── c". In its short form, it holds the ellipsis alone over the
-	// two lines it shows, as "COMING UP   … ── c". Words cut, or a week still
-	// running, as "34%…", end in an ellipsis of their own.
+	// A folded section holds its first line then an ellipsis, or in its short form the ellipsis
+	// alone. A week still running, as "34%…", ends in one of its own.
 	foldedHeading = regexp.MustCompile(`^[A-Z][A-Z0-9-]*[A-Z]( [A-Z0-9-]+)* {2,}.*(  …( ─+ \S)?|… ─+ \S)( {2,}|$)`)
 )
 
-// outOfView is the first row of the view's body saying a part of it is out
-// of view, trimmed: with no room at the frame's height, a section folded to
-// its heading, or how many more are above or below; "" where none does.
 func (d fluidFrame) outOfView() string {
 	for _, row := range d.body() {
 		if row = strings.TrimSpace(row); noRoom.MatchString(row) || foldedHeading.MatchString(row) || outLine.MatchString(row) {
@@ -584,24 +459,12 @@ func (d fluidFrame) outOfView() string {
 }
 
 var (
-	// laneShown is a row of Runway's lanes: an account's name, or with the
-	// labels collapsed nothing, then its lane to the row's end.
 	laneShown = regexp.MustCompile(`^[^█▒━│]*[█▒━│ ]*[█▒][█▒━│ ]*$`)
-	// turnShown is a row of a session's turns: its number and when it started.
 	turnShown = regexp.MustCompile(`^ *[0-9]+ +[0-9]{1,2}:[0-9]{2} `)
-	// named is a row and what it leads with, as an account's name leads its
-	// row.
-	named = regexp.MustCompile(`^ *(\S.*)$`)
-	// pastShown is a row of what Trends shows of the last 12 months: YEAR's
-	// days or its totals, a month of BY MONTH, or a family's strip of MODELS
-	// BY DAY, as its share of use ends its row or its name's.
+	named     = regexp.MustCompile(`^ *(\S.*)$`)
 	pastShown = regexp.MustCompile(`■ ■|^requests +[0-9]|^ {1,2}[A-Z][a-z]{2}(?: [0-9]{4})?  +\S|[0-9]% of use$`)
 )
 
-// drawsWhatItsFor reports whether the view named draws what it's for, of the
-// names given: Runway a lane, a session's page a turn, the Overview an
-// account, and Trends an account or what it shows of the last 12 months, as
-// pastShown has it; any other view, whatever it draws.
 func (d fluidFrame) drawsWhatItsFor(view string, names []string) bool {
 	account := func(row string) bool {
 		m := named.FindStringSubmatch(row)
@@ -620,15 +483,10 @@ func (d fluidFrame) drawsWhatItsFor(view string, names []string) bool {
 	return true
 }
 
-// ruleGlyphs are the glyphs a rule is drawn in, across a view or down it,
-// and where rules meet or a tick marks one.
 const ruleGlyphs = "─━┄┅┈┉╌╍═│┃┆┊╎┬┴┼├┤╵╷╴╶"
 
-// ruledKey is a section's key at the end of its heading's rule, as "── u".
 var ruledKey = regexp.MustCompile(`─ \S( |$)`)
 
-// reach is how far across the view's body its content runs, leaving out
-// rules and the keys at their ends: the cell after the last it draws on.
 func (d fluidFrame) reach() int {
 	most := 0
 	for _, row := range d.body() {
@@ -645,8 +503,6 @@ func (d fluidFrame) reach() int {
 	return most
 }
 
-// tabs are the dashboard's tabs, each with its views where it has more than
-// one, as its heading names them.
 var tabs = map[string][]string{
 	"Overview": nil,
 	"Accounts": {"Compare", "Detail", "Tokens"},
@@ -657,12 +513,8 @@ var tabs = map[string][]string{
 	"Log":      {"Requests", "Events"},
 }
 
-// sessionPage is what viewOf names a session's page.
 const sessionPage = "a session's page"
 
-// viewOf names the view m draws at size: a session's page, by its heading;
-// else the tab shown, bold in the title, and of a tab with more than one
-// view, the one bold in its heading, as "Accounts Detail".
 func viewOf(t *testing.T, m watch.Model, size watch.Size) string {
 	t.Helper()
 	g, err := parse(deliver(m, tea.WindowSizeMsg{Width: size.Width, Height: size.Height}).View().Content)
@@ -687,7 +539,6 @@ func viewOf(t *testing.T, m watch.Model, size watch.Size) string {
 	return tab
 }
 
-// tabNames are the tabs' names.
 func tabNames() []string {
 	names := make([]string, 0, len(tabs))
 	for name := range tabs {
@@ -696,8 +547,6 @@ func tabNames() []string {
 	return names
 }
 
-// boldOf is the one of the words given drawn bold on the row, "" where none
-// is.
 func boldOf(row []cell, words []string) string {
 	var bold strings.Builder
 	for _, c := range row {
@@ -820,8 +669,6 @@ func TestTheFluidSweepFindsWhatItSweepsFor(t *testing.T) {
 	}
 }
 
-// sweptView is a frame width cells wide of the view's rows given, its heading
-// first, under the chrome and over a key line.
 func sweptView(width int, view ...string) fluidFrame {
 	chrome := chromeOf(width)
 	rows := slices.Concat(make([]string, chrome+1), view, []string{"tab views   q quit"})
@@ -860,8 +707,6 @@ func TestAKnownBreakPassesWhereItBreaksAndFailsWhereItsCleared(t *testing.T) {
 	}
 }
 
-// The design's cuts are passed over at the sizes it names them at alone,
-// and fail where none of them is drawn with room any longer.
 func TestADesignedCutPassesWhereItsDrawnAndFailsWhereItsNot(t *testing.T) {
 	designed := known{byDesign: "names at their most", cuts: []string{"work-tea…", "perso…"}, rule: cutWithRoom, sizes: []string{"138x30"}, fixtures: []string{"log-requests-160"}}
 	known := []known{designed, {byDesign: "2 rows left", rule: foldWithRowsSpare, sizes: []string{"138x30"}, fixtures: []string{"log-requests-160"}}}
@@ -892,8 +737,6 @@ func TestADesignedCutPassesWhereItsDrawnAndFailsWhereItsNot(t *testing.T) {
 	}
 }
 
-// A known break is the design's: cuts with room, or a fold with rows spare
-// with no cuts, each saying what the design draws.
 func TestAKnownBreakIsDrawnByDesign(t *testing.T) {
 	cuts := []string{"work-tea…"}
 	for _, tt := range []struct {

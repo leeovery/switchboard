@@ -10,40 +10,27 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// thirtyCellLabels are the labels the world of labels past a label's most
-// gives the scene's accounts, by their ids, 30 cells each: work's with no
-// mark, personal's beside the primary's ◆, side's beside ▲.
+// 30 cells each, past a label's most: work's has no mark, personal's sits beside ◆ and side's
+// beside ▲.
 var thirtyCellLabels = map[string]string{
 	"work":     "work-account-labelled-thirty-c",
 	"personal": "personal-labelled-thirty-cells",
 	"side":     "side-account-labelled-thirty-c",
 }
 
-// mixedLabels are the labels the mixed world gives the scene's accounts, by
-// their ids: work's alone, of 31 cells, with no mark, beside personal's own,
-// the primary's, and side's, ▲'s, so a move between work and side names a
-// long name beside a short one.
+// Work's alone is long, at 31 cells, so a move between work and side names a long name beside a
+// short one.
 var mixedLabels = map[string]string{
 	"work": "work-account-of-thirty-one-cell",
 }
 
-// mostLabelled is the most cells an account's label is drawn in, its
-// ellipsis among them, as the dashboard's column of names has it.
 const mostLabelled = 24
 
-// headed are the rows the guard passes over, as they say a name whole and
-// are cut at the frame's edge, never as a label: COMING UP's and LATELY's
-// lines, each led by its time to the minute, as "16:30" or "~Fri 12:20", or
-// a run-out's more than a day ahead by its day alone, as "~Fri", where the
-// Log's rows are led by theirs to the second; and a section's heading folded
-// to what it holds, as "SESSIONS 6 running".
+// Rows that say a name whole and are cut at the frame's edge, never as a label.
 var headed = regexp.MustCompile(`^\s*(COMING UP|LATELY|SESSIONS|ROUTING|USAGE|~?(\pL{3} )?\d\d:\d\d |~\pL{3} )`)
 
-// labelledWorld is a world of the scene's accounts, each labelled as labels
-// has it, or its own where it has none, kept by the name given among the
-// labelled worlds alone: the worlds are kept for the whole process, and a
-// fixture's world of the same name, as mixed, must never be drawn with these
-// labels.
+// The worlds are kept for the whole process, so these are kept apart: a fixture's world of the same
+// name must never get these labels.
 func (a accountWorlds) labelledWorld(name string, labels map[string]string) accountWorld {
 	return a.kept("labelled "+name, func() accountWorld {
 		w := a.scene()
@@ -57,8 +44,6 @@ func (a accountWorlds) labelledWorld(name string, labels map[string]string) acco
 	})
 }
 
-// labelWorlds are the worlds the guard draws, each with the labels it gives
-// past a label's most: every account's 30 cells, and work's alone 31.
 var labelWorlds = []struct {
 	name   string
 	labels map[string]string
@@ -67,11 +52,6 @@ var labelWorlds = []struct {
 	{name: "mixed", labels: mixedLabels},
 }
 
-// labelledViews are the views that name an account, each named for what it
-// shows: the Overview with every section, the routing card open, Compare,
-// Detail of work and of all, Accounts' Tokens, the Switchboard and the
-// List, Runway, Trends, the Log's requests and events, d28c's page, and its
-// turn opened.
 var labelledViews = []page{
 	{name: "overview", keys: keysOf("s")},
 	{name: "routing", keys: keysOf("p")},
@@ -89,19 +69,12 @@ var labelledViews = []page{
 	{name: "turn-opened", keys: toSession("d28c", downKey, enterKey), scale: storyScale},
 }
 
-// sayings are where a sentence or a heading names an account whole, each
-// with %s where the label stands: the status line's best account; the
-// legend's cap; Compare's verdict; Detail's picker and its head; and a line
-// of LATELY's or a session's story beside the list, as "came from work: work
-// came under pressure", "side primed: its 5-hour window started" or "infra
-// moved personal → work: personal came under pressure".
 var sayings = []string{
 	`new( sessions)? → ▲ %s`, `cap: %s at `, `time %s alone`, `^\s*%s alone`, `◂ %s ▸`, `│ +%s +●`,
 	`%s reached its cap`, `%s came under`, `moved to %s`, `started on %s,`, `came from %s:`,
 	`%s primed`, `moved %s → `, ` → %s:`,
 }
 
-// unsaid is the row with each saying of the label given taken out.
 func unsaid(row, label string) string {
 	for _, s := range sayings {
 		row = regexp.MustCompile(strings.ReplaceAll(s, "%s", regexp.QuoteMeta(label))).ReplaceAllString(row, "")
@@ -109,17 +82,8 @@ func unsaid(row, label string) string {
 	return row
 }
 
-// labelSizes are the sizes the guard draws each view at: the owner's, and a
-// phone's narrowest, 52 columns.
 var labelSizes = slices.Concat(ownersSizes, []watch.Size{{Width: 52, Height: 32}})
 
-// No view draws an account's label past a label's most, 24 cells, its
-// ellipsis among them, whole or cut, at any of labelSizes, wherever it sits
-// beside a name whose marks are wider or narrower than its own, or beside a
-// short name in a move; and the primary's cut label keeps its ◆ after it,
-// beside it or at its column's end, wherever its row draws one. The rows that say a name as a sentence or a
-// folded heading, as headed has them, are passed over, and so are the
-// sentences and headings sayings has naming a label whole.
 func TestNoLabelIsDrawnPastALabelsMost(t *testing.T) {
 	for _, w := range labelWorlds {
 		for _, view := range labelledViews {
@@ -154,9 +118,6 @@ func TestNoLabelIsDrawnPastALabelsMost(t *testing.T) {
 	}
 }
 
-// A labelled world is kept apart from a fixture's world of the same name, so
-// the labels guard, run in one process with the frames' test, leaves the
-// fixtures' accounts labelled as their own worlds label them.
 func TestALabelledWorldLeavesAFixturesWorldOfItsNameAsItIs(t *testing.T) {
 	worlds := newAccountWorlds(worldsNow().now)
 	for _, w := range labelWorlds {
@@ -169,8 +130,6 @@ func TestALabelledWorldLeavesAFixturesWorldOfItsNameAsItIs(t *testing.T) {
 	}
 }
 
-// drawnPast reports the cells the label is drawn in on the row, whole or
-// cut, its ellipsis among them, where that's past a label's most.
 func drawnPast(row, label string) (int, bool) {
 	if strings.Contains(row, label) {
 		return len(label), true

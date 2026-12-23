@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// readingOf is the reading of the account's window read at the time given,
-// as Windows gives the readings history.
 func readingOf(t *testing.T, w views.Windows, account, key string, at time.Time) views.WindowReading {
 	t.Helper()
 	i := slices.IndexFunc(w.Windows, func(r views.WindowReadings) bool { return r.Account == account && r.Window == key })
@@ -53,9 +51,6 @@ func TestTheReadingsAreTheWindowsTheFramesTellOf(t *testing.T) {
 	}
 }
 
-// A world's document stands each account's windows as its records' readings
-// last read them, however the world was built, so the two can't tell of
-// different readings.
 func TestTheWorldsDocumentsAgreeWithTheirRecordsReadings(t *testing.T) {
 	worlds := worldsNow()
 	for name, world := range map[string]accountWorld{
