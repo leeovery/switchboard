@@ -20,7 +20,6 @@ func TestTransportSpeaksHTTP2WhereTheUpstreamDoes(t *testing.T) {
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	transport := newTransport()
-	// Trust the test server's certificate, as the test server's own client does.
 	transport.TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
 	t.Cleanup(transport.CloseIdleConnections)
 
@@ -46,9 +45,8 @@ func TestTransportChecksOnQuietHTTP2Connections(t *testing.T) {
 }
 
 func TestTransportDialsAsTheDefaultTransportDoes(t *testing.T) {
-	// Clone copies the default's dial function itself, so their code pointers
-	// match. In tests that function is testguard's, which is what keeps the
-	// upstream on this machine.
+	// Clone copies the dial function itself, so the code pointers match. In
+	// tests it's testguard's, which keeps the upstream on this machine.
 	want := reflect.ValueOf(http.DefaultTransport.(*http.Transport).DialContext).Pointer()
 	if got := reflect.ValueOf(newTransport().DialContext).Pointer(); got != want {
 		t.Error("the upstream transport dials otherwise than http.DefaultTransport, so it loses the default's dial timeouts, and in tests testguard's check of where it dials")
@@ -89,8 +87,6 @@ func TestARenewedPoolKeepsNoConnectionFromBefore(t *testing.T) {
 	}
 }
 
-// countingServer answers every request, counting the connections opened to
-// it, and telling of each as it closes.
 type countingServer struct {
 	*httptest.Server
 	opened atomic.Int32
@@ -116,8 +112,7 @@ func newCountingServer(t *testing.T) *countingServer {
 	return s
 }
 
-// awaitClose fails t unless a connection to s closes within 5 seconds, which
-// names.
+// which names the connection.
 func (s *countingServer) awaitClose(t *testing.T, which string) {
 	t.Helper()
 	select {
@@ -127,8 +122,7 @@ func (s *countingServer) awaitClose(t *testing.T, which string) {
 	}
 }
 
-// getOver gets url over transport, reading its answer to the end, so the
-// connection it came on is kept for the next request.
+// Reading the answer to its end keeps the connection for the next request.
 func getOver(ctx context.Context, transport http.RoundTripper, url string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

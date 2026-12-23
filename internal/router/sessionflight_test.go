@@ -11,8 +11,7 @@ import (
 )
 
 func TestASessionsAssignmentSaysWhatItsRequestInFlightIsDoing(t *testing.T) {
-	// The upstream holds each answer back until the test sends on answer,
-	// then holds its end back until it sends on finish.
+	// Each answer waits for answer, and its end for finish.
 	answer, finish := make(chan struct{}), make(chan struct{})
 	pieces := claudetest.AnswerPieces("Hello")
 	up := newUpstream(t, func(w http.ResponseWriter, _ *http.Request) {

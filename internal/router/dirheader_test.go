@@ -10,7 +10,6 @@ func TestADirectoryGoesInItsHeaderAndComesBack(t *testing.T) {
 	tests := []struct {
 		name string
 		dir  string
-		// want is the header's value.
 		want string
 	}{
 		{name: "printable ASCII, as it is", dir: "~/Code/my project (2) #1 + a=b;c", want: "~/Code/my project (2) #1 + a=b;c"},

@@ -17,9 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// reachingEach is a limit reached in each window given till it resets, where
-// that's known, the account having room again at until, zero where the answer
-// doesn't say.
+// A window with no reset gives none, and until is zero if the answer doesn't
+// say.
 func reachingEach(until time.Time, windows ...quota.Window) quota.Outcome {
 	reached := quota.Outcome{Verdict: quota.LimitReached, LimitedUntil: until, Resets: make(map[string]time.Time)}
 	for _, w := range windows {
@@ -31,8 +30,6 @@ func reachingEach(until time.Time, windows ...quota.Window) quota.Outcome {
 	return reached
 }
 
-// eachTill is a limit reached in the windows resets gives, by key, till each
-// resets, the account having room again as the last does.
 func eachTill(resets map[string]time.Time) quota.Outcome {
 	windows := make([]quota.Window, 0, len(resets))
 	var last time.Time
@@ -43,8 +40,8 @@ func eachTill(resets map[string]time.Time) quota.Outcome {
 	return reachingEach(last, windows...)
 }
 
-// A 429 to a Fable request names side's session, back in an hour, and its
-// Fable week, back in five days, which is its overall reset.
+// Side's session is back in an hour, but its Fable week, the overall reset, in
+// five days.
 func TestALimitInSeveralWindowsLiftsOffEachRequestAsTheWindowsThatCountItReset(t *testing.T) {
 	clock := &testClock{now: start}
 	r := outRouterAt(t, clock.read, testTokens, nil, nil)
@@ -59,7 +56,6 @@ func TestALimitInSeveralWindowsLiftsOffEachRequestAsTheWindowsThatCountItReset(t
 		t.Fatalf("the Fable request was answered %d, want 429", resp.StatusCode)
 	}
 
-	// An Opus request, which the Fable week doesn't count, is told of the hour.
 	checkTold(t, routeAsking(t.Context(), r, "opus", `{"model":"`+opus+`","max_tokens":1}`), limitTold{claim: "five_hour", reset: start.Add(time.Hour)})
 	checkSideLimit(t, r, status.Limit{ID: 1, Windows: []string{"5h", "7d_oi"}, Until: start.Add(5 * day), Resets: map[string]time.Time{"5h": start.Add(time.Hour)}}, start.Add(time.Hour))
 
@@ -98,8 +94,6 @@ func TestALimitInSeveralWindowsLiftsOffEachRequestAsTheWindowsThatCountItReset(t
 	}
 }
 
-// checkSideLimit checks that the status document gives side the limit want,
-// and has it back at back.
 func checkSideLimit(t *testing.T, r *Router, want status.Limit, back time.Time) {
 	t.Helper()
 	doc := r.Status()
@@ -115,9 +109,8 @@ func checkSideLimit(t *testing.T, r *Router, want status.Limit, back time.Time) 
 func TestWhenALimitLiftsOffEachWindowItNames(t *testing.T) {
 	session, week, fableWeek := spent("5h", time.Hour), spent("7d", 3*day), spent("7d_oi", 5*day)
 	tests := []struct {
-		name    string
-		reached quota.Outcome
-		// resetByHand has the week reset by hand since the request was sent.
+		name        string
+		reached     quota.Outcome
 		resetByHand bool
 		want        status.Limit
 	}{
@@ -185,8 +178,6 @@ func TestWhenALimitLiftsOffEachWindowItNames(t *testing.T) {
 	}
 }
 
-// A limit's session, reached again once it has reset, is another limit's: the
-// first, though its Fable week holds on, let the session go.
 func TestAWindowReachedAgainOnceALimitLiftedOffItIsAnotherLimits(t *testing.T) {
 	clock := &testClock{now: start}
 	s := newTestState(clock)
@@ -211,19 +202,14 @@ func TestAWindowReachedAgainOnceALimitLiftedOffItIsAnotherLimits(t *testing.T) {
 	}
 }
 
-// An answer naming a limit's session alone says nothing of its Fable week,
-// which the limit holds on, whatever becomes of the session.
 func TestALimitReachedAgainInItsSessionAloneHoldsItsFableWeekStill(t *testing.T) {
 	fresh, stillSpent := used("5h", 0.01, 6*time.Hour), spent("7d_oi", 5*day)
 	tests := []struct {
-		name string
-		// read is work's windows as read after since, if any, and lifted
-		// whether that tells of the limit lifting.
+		name   string
 		after  time.Duration
 		read   []quota.Window
 		lifted bool
-		// reached are the windows reached next, at next, two hours on where
-		// it's zero, and want whether they're that limit reached again.
+		// next is two hours on if zero.
 		next    time.Duration
 		reached []quota.Window
 		want    bool
@@ -268,8 +254,6 @@ func TestALimitReachedAgainInItsSessionAloneHoldsItsFableWeekStill(t *testing.T)
 	}
 }
 
-// limitTelling is a router's events and its notifications of limits, as its
-// state tells both of the account 2's limits.
 type limitTelling struct {
 	*notifying
 	events *recent
@@ -281,36 +265,29 @@ func newLimitTelling(t *testing.T) *limitTelling {
 	return &limitTelling{notifying: h, events: newRecent(h.state, newSessions(time.Now, unkept, unkept), time.Now)}
 }
 
-// tell has both hear e, and the notifications due go out.
 func (k *limitTelling) tell(e Event) {
 	k.events.hear(e)
 	k.hear(e)
 	k.after(gatherFor)
 }
 
-// reach has the account reach its limit as reached says.
 func (k *limitTelling) reach(reached quota.Outcome) {
 	news, _ := k.state.reachLimit("2", reached, k.state.mark())
 	k.tell(news)
 }
 
-// reads has the account read as windows, and tells of each limit that lifts.
 func (k *limitTelling) reads(windows ...quota.Window) {
 	for _, lifted := range k.state.record("2", windows, k.state.mark()) {
 		k.tell(lifted)
 	}
 }
 
-// admits has the account answer a request with success, and tells of each
-// limit that lifts.
 func (k *limitTelling) admits() {
 	for _, lifted := range k.state.admitted("2", k.state.mark()) {
 		k.tell(lifted)
 	}
 }
 
-// expectEvents checks the events kept, the newest first, each of a limit of
-// the account's from the first on, as want gives its windows and its times.
 func (k *limitTelling) expectEvents(want ...status.Event) {
 	k.t.Helper()
 	for i := range want {
@@ -325,14 +302,11 @@ func (k *limitTelling) expectEvents(want ...status.Event) {
 func TestALimitsEventEndsAsItLiftsByHandOffItsLongestWindow(t *testing.T) {
 	tests := []struct {
 		name string
-		// session and fable are how long after the clock began the limit
-		// lifts off its session and its Fable week, and again the one a later
-		// answer names alone, read as reset by hand ten minutes on.
+		// session and fable are when the limit lifts off each, and again the
+		// one a later answer names alone, reset by hand ten minutes on.
 		session, fable time.Duration
 		again          string
-		// ends reports whether that ends the limit, as it holds the other no
-		// longer than it would have.
-		ends bool
+		ends           bool
 	}{
 		{name: "its Fable week, its session holding still", session: time.Hour, fable: 5 * day, again: "7d_oi", ends: true},
 		{name: "its session, its Fable week holding still", session: 4 * time.Hour, fable: time.Hour, again: "5h", ends: true},
@@ -364,13 +338,10 @@ func TestALimitsEventEndsAsItLiftsByHandOffItsLongestWindow(t *testing.T) {
 	}
 }
 
-// A 429 that names no window, nor when any resets, says nothing of when those
-// a limit names already do.
 func TestALimitReachedAgainInNoWindowHoldsItsOwnStill(t *testing.T) {
 	tests := []struct {
 		name string
-		// then is what happens once the five minutes the 429 holds the account
-		// for are over, if anything.
+		// Once the five minutes the 429 holds the account for are over.
 		then func(k *limitTelling)
 	}{
 		{name: "its Fable week reached after", then: func(*limitTelling) {}},
@@ -397,8 +368,6 @@ func TestALimitReachedAgainInNoWindowHoldsItsOwnStill(t *testing.T) {
 	}
 }
 
-// The five minutes a 429 naming no window holds an account for can outlast the
-// window the account was at its limit in.
 func TestALimitReachedAgainInNoWindowHoldsPastItsOwn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		k := newLimitTelling(t)
@@ -445,8 +414,8 @@ func TestALimitReachedAgainInNoWindowEndsAsItsOwnAreResetByHand(t *testing.T) {
 	})
 }
 
-// A request answered with success shows that a limit in no window, which
-// holds every request back, holds no longer.
+// Such a limit holds every request back, so one answered with success shows it
+// over.
 func TestALimitReachedAgainInNoWindowLiftsAsARequestIsAdmitted(t *testing.T) {
 	s := newTestState(&testClock{now: start})
 	s.reachLimit("work", eachTill(map[string]time.Time{"5h": start.Add(time.Hour), "7d_oi": start.Add(5 * day)}), s.mark())
@@ -457,8 +426,6 @@ func TestALimitReachedAgainInNoWindowLiftsAsARequestIsAdmitted(t *testing.T) {
 	}
 }
 
-// The upstream's latest word on a window takes the place of the one before,
-// where it gives no reset of the window's own too.
 func TestALimitReachedAgainHoldsAWindowTillItsLatestReset(t *testing.T) {
 	clock := &testClock{now: start}
 	s := newTestState(clock)
@@ -470,7 +437,6 @@ func TestALimitReachedAgainHoldsAWindowTillItsLatestReset(t *testing.T) {
 		t.Errorf("reached past the session's first reset and before its latest, the limit is %+v, want the first reached again", got)
 	}
 
-	// Its latest word brings the session's reset sooner.
 	s.limit("work", []string{"5h"}, start.Add(150*time.Minute), s.mark())
 	clock.now = start.Add(150 * time.Minute)
 	if got, _ := s.limit("work", []string{"5h"}, start.Add(8*time.Hour), s.mark()); got.Limit != 2 || got.Again {
@@ -509,8 +475,6 @@ func TestALimitInSeveralWindowsLiftedByHandLifts(t *testing.T) {
 	}
 }
 
-// The notification counts its own limit alone: the account is back once it
-// lifts off the windows every model shares.
 func TestALimitsNotificationSaysTheAccountIsBackOnceItTakesRequestsAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newNotifying(t, config.Notifications{Limits: true})

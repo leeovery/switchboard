@@ -46,8 +46,7 @@ func TestClientStream(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("the stream closed before telling of the request")
 	}
-	// Nothing has been read of any account, so the request goes out on the
-	// client's own.
+	// No account has been read, so the request goes out on its client's own.
 	request := router.StreamEvent{At: now, Request: got[0].Request, Attempt: 1, Session: sessionID, Model: opus, Account: "work"}
 	want := []router.StreamEvent{as(request, router.StreamSent), as(request, router.StreamFirst), as(request, router.StreamDone)}
 	want[2].Status, want[2].Chars, want[2].Tokens = http.StatusOK, claudetest.AnswerChars(texts...), &claudetest.AnswerTokens
@@ -99,8 +98,7 @@ func TestASessionOrModelTooLongIsCutShortAndCutsNoReaderOff(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stream() error = %v", err)
 	}
-	// A session's id of 90 KB, of characters of three bytes each, and a
-	// model's of 100 KB.
+	// The session's id is 90 KB, in characters of three bytes.
 	session, model := strings.Repeat("☃", 30_000), strings.Repeat("m", 100_000)
 	body := `{"model":"` + model + `","max_tokens":1,"messages":[{"role":"user","content":"hello"}]}`
 
@@ -165,7 +163,7 @@ func TestTheRequestStreamLeavesTheAnswerAsItCame(t *testing.T) {
 		name     string
 		encoding string
 		body     []byte
-		// reading is how the stream is read as the answer comes, if it is.
+		// Reads the stream while the answer comes. May be nil.
 		reading func(t *testing.T, control string)
 	}{
 		{name: "without a reader", body: []byte(plain)},
@@ -293,9 +291,8 @@ func TestAReaderThatNeverReadsIsDroppedAndHoldsNothingUp(t *testing.T) {
 	}
 	proxy := serveProxy(t, rt)
 
-	// Each request is told of three times at least: as it's sent, its first
-	// byte and done. The reader that never reads takes what its connection
-	// holds, then falls behind.
+	// At least three events a request. The reader that never reads takes what
+	// its connection holds, then falls behind.
 	const requests = 300
 	done := make(chan struct{}, requests)
 	go func() {
@@ -348,8 +345,6 @@ func TestTheRequestStreamTellsOfTheRequestsARestartFinishes(t *testing.T) {
 		t.Fatalf("Restart() error = %v", err)
 	}
 	waitForLine(t, log, "level=INFO", "msg=stopping")
-	// A reader joining as the router finishes its requests is told of the
-	// one in flight.
 	joining, err := client.Stream(t.Context())
 	if err != nil {
 		t.Fatalf("Stream() as the router restarts: %v, want the requests it finishes", err)
@@ -380,14 +375,11 @@ func TestTheRequestStreamTellsOfTheRequestsARestartFinishes(t *testing.T) {
 	execs.only(t)
 }
 
-// as is the event of the kind given telling of request.
 func as(request router.StreamEvent, kind string) router.StreamEvent {
 	request.Kind = kind
 	return request
 }
 
-// answerStreamed answers with a stream of events, its pieces, each flushed as
-// it's written.
 func answerStreamed(pieces ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -398,8 +390,6 @@ func answerStreamed(pieces ...string) http.HandlerFunc {
 	}
 }
 
-// readAlong reads the request stream of the router whose control socket is at
-// control, as it comes, until the test ends.
 func readAlong(t *testing.T, control string) {
 	t.Helper()
 	events, err := router.NewClient(control).Stream(t.Context())
@@ -412,8 +402,6 @@ func readAlong(t *testing.T, control string) {
 	}()
 }
 
-// neverRead opens the request stream of the router whose control socket is
-// at control, and never reads it.
 func neverRead(t *testing.T, control string) {
 	t.Helper()
 	conn, err := net.Dial("unix", control)
@@ -426,7 +414,6 @@ func neverRead(t *testing.T, control string) {
 	}
 }
 
-// gzipBody is s compressed with gzip.
 func gzipBody(t *testing.T, s string) []byte {
 	t.Helper()
 	var b bytes.Buffer

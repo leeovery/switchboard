@@ -21,13 +21,11 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// sessionSpent is a session window at its limit, as a 429 reports it.
 var sessionSpent = quota.Window{Key: "5h", Label: "Session", Utilization: 1, ResetsAt: session.ResetsAt, Status: quota.StatusRejected}
 
 func TestARequestOverItsAccountsLimitIsReplayedOnAnother(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Work's quota needs using first, so the session goes there.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.api.script(workToken, limitReached("You've hit your limit", sessionSpent, weekOf(0.5, 24*time.Hour)))
@@ -91,7 +89,7 @@ func TestAReplayedBodyGoesUpstreamByteForByte(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
-		// chunked sends the body without a length.
+		// Sends the body without a length.
 		chunked bool
 	}{
 		{name: "with a length", body: odd},
@@ -168,8 +166,8 @@ func TestWhenEveryAccountIsAtItsLimitTheLast429TellsTheClientOfTheSoonestReset(t
 func TestARequestIsntReplayedWhereTheresNoRoomEither(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// The client's own account, work, is spent, so the request goes to side,
-	// and has nowhere with room to go from there.
+	// Side is the only account with room, so the request has nowhere to go from
+	// there.
 	r.readsAs(workToken, sessionSpent, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.api.script(sideToken, limitReached("You've hit your limit", sessionSpent))
@@ -187,7 +185,6 @@ func TestARequestIsntReplayedWhereTheresNoRoomEither(t *testing.T) {
 func TestARequestRefusedAfterALimitIsAnsweredWithTheLimit(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Work's quota needs using first, so the session goes there.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	limited := limitReached("You've hit your limit", sessionSpent, weekOf(0.5, 24*time.Hour))
@@ -243,8 +240,6 @@ func TestARequestRefusedAfterLimitsIsAnsweredWithTheFirst(t *testing.T) {
 func TestAnAccountWhoseTokenIsRefusedIsSkippedForTenMinutes(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Work's quota needs using first, so every new session goes there while
-	// it can.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.api.script(workToken, refuseWith(http.StatusUnauthorized, "Invalid bearer token"))
@@ -294,18 +289,13 @@ func TestARefusedTokenIsReadAgainFromItsFile(t *testing.T) {
 	const renewed = "test-token-work-renewed"
 	refused := refuseWith(http.StatusUnauthorized, "Invalid bearer token")
 	tests := []struct {
-		name string
-		// change changes work's token file once the router has read it.
+		name   string
 		change func(t *testing.T, store tokens.Store)
-		// renewedRefused has the upstream refuse the token the file holds
-		// now too.
+		// The upstream refuses the token now in the file too.
 		renewedRefused bool
-		// wantTokens are the tokens the request went out with, in turn.
-		wantTokens []string
-		// wantRead is what the log says of reading the file again.
-		wantRead []string
-		// wantRefused is whether work is refused for ten minutes.
-		wantRefused bool
+		wantTokens     []string
+		wantRead       []string
+		wantRefused    bool
 	}{
 		{
 			name:       "holding a new token, which the request goes out on again",
@@ -356,7 +346,6 @@ func TestARefusedTokenIsReadAgainFromItsFile(t *testing.T) {
 			log := logstest.Capture(t)
 			store, files := withTokenFiles(t)
 			r := newRouted(t, files)
-			// Work's quota needs using first, so the session goes there.
 			r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 			r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 			r.api.script(workToken, refused)
@@ -408,7 +397,6 @@ func TestAnAccountGoesOutOnTheTokenItsFileHeldWhenReadAgain(t *testing.T) {
 		t.Errorf("work's token was taken at %v, want %v: when its new token was, as read again", work.TokenTaken, renewedAt)
 	}
 
-	// Another session, on side's token, pinned to work.
 	pinned := with(with(claudeCode(sideToken), claude.SessionHeader, "two"), router.PinHeader, "work")
 	readAll(t, send(t, http.MethodPost, r.proxy+"/v1/messages", pinned, strings.NewReader(messages)))
 	if got, want := r.api.bearers(), []string{workToken, renewed, renewed}; !slices.Equal(got, want) {
@@ -444,7 +432,7 @@ func TestATokenItsAccountHadIsRoutedOnTheOneItHasForAWeek(t *testing.T) {
 	writeToken(t, store, "work", renewed)
 	readAll(t, send(t, http.MethodPost, r.proxy+"/v1/messages", claudeCode(workToken), strings.NewReader(messages)))
 
-	// A session started before still sends work's token as it was.
+	// As a session started before the change still does.
 	before := with(claudeCode(workToken), claude.SessionHeader, "before")
 	readAll(t, send(t, http.MethodPost, r.proxy+"/v1/messages", before, strings.NewReader(messages)))
 	if got, want := r.api.bearers(), []string{workToken, renewed, renewed}; !slices.Equal(got, want) {
@@ -452,7 +440,6 @@ func TestATokenItsAccountHadIsRoutedOnTheOneItHasForAWeek(t *testing.T) {
 	}
 	waitForLine(t, log, "msg=routed", "session=before", "account=work", "status=200")
 
-	// A week on, it's work's no longer, and goes as it came.
 	r.clock.advance(7 * 24 * time.Hour)
 	readAll(t, send(t, http.MethodPost, r.proxy+"/v1/messages", with(before, claude.SessionHeader, "week"), strings.NewReader(messages)))
 	if got := r.api.bearers(); len(got) != 4 || got[3] != workToken {
@@ -476,8 +463,6 @@ func isRefusal(e router.Event) bool {
 func TestAnAccountThatRefusesARequestIsSkippedForItsModelsFamilyAlone(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Work's quota needs using first, so every new session goes there while
-	// it can.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.api.script(workToken, refuseWith(http.StatusForbidden, "This model isn't on your plan"))
@@ -511,8 +496,6 @@ func TestAnAccountThatRefusesARequestIsSkippedForItsModelsFamilyAlone(t *testing
 func TestARequestRefusedOnEveryAccountHoldsNoneBack(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Side's quota needs using first, so every new session goes there while
-	// it can.
 	r.readsAs(workToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 24*time.Hour))
 	if got := r.ask(t, "two", opus, ""); got != "side" {
@@ -557,8 +540,6 @@ func TestARequestRefusedOnEveryAccountHoldsNoneBack(t *testing.T) {
 
 func TestARequestRefusedOnEveryAccountItWentOutOnLeavesTheRefusalsOfOthers(t *testing.T) {
 	r := newRouted(t)
-	// Work's quota needs using first, so every new session goes there while
-	// it can.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.api.script(workToken, refuseWith(http.StatusForbidden, "This model isn't on your plan"))
@@ -585,8 +566,6 @@ func TestARequestRefusedOnEveryAccountItWentOutOnLeavesTheRefusalsOfOthers(t *te
 
 func TestARequestRefusedOnEveryAccountLeavesTheRefusalOfATokenStanding(t *testing.T) {
 	r := newRouted(t)
-	// Work's quota needs using first, so every new session goes there while
-	// it can.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.api.script(workToken, refuseWith(http.StatusUnauthorized, "Invalid bearer token"))
@@ -610,8 +589,6 @@ func TestARequestRefusedOnEveryAccountLeavesTheRefusalOfATokenStanding(t *testin
 
 func TestASessionWhoseRequestEveryAccountRefusedIsLeftWhereItWas(t *testing.T) {
 	r := newRouted(t, withPersonalToken)
-	// Work, the client's, is at its limit; side's quota needs using before
-	// personal's.
 	r.readsAs(workToken, sessionSpent, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 2*24*time.Hour))
 	r.readsAs(personalToken, session, weekOf(0.5, 5*24*time.Hour))
@@ -708,7 +685,6 @@ func TestAFailureToReachTheUpstreamIsntReplayed(t *testing.T) {
 func TestWithNoAccountWithRoomTheAccountsWithoutAreProbedAgain(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Both sessions are spent, and when each resets isn't known.
 	unknownReset := sessionSpent
 	unknownReset.ResetsAt = time.Time{}
 	r.readsAs(workToken, unknownReset, weekOf(0.5, 24*time.Hour))
@@ -720,9 +696,8 @@ func TestWithNoAccountWithRoomTheAccountsWithoutAreProbedAgain(t *testing.T) {
 	}
 	waitForLine(t, log, "level=WARN", `msg="no account left to try"`, "attempts=1")
 
-	// Side's session resets unseen: its probe reads it afresh. Work, barred
-	// for five minutes as its 429 didn't say for how long, isn't among those
-	// probed again.
+	// Work isn't probed again: its 429 didn't say for how long, so it's barred
+	// for five minutes.
 	r.clock.advance(2 * time.Minute)
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	if got := r.ask(t, "two", opus, ""); got != "side" {
@@ -738,12 +713,9 @@ func TestAccountsWithoutRoomAreProbedAgainOnceAMinuteAtMost(t *testing.T) {
 	unknownReset.ResetsAt = time.Time{}
 	r.readsAs(workToken, unknownReset, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, unknownReset, weekOf(0.5, 5*24*time.Hour))
-	// Each new session falls back to work, whose answers read it anew: side,
-	// which nothing goes out on, is read by its probes alone.
+	// Nothing goes out on side, so only its probes read it.
 	steps := []struct {
-		after time.Duration
-		// probes is how many times side has been probed once the step's
-		// request is chosen.
+		after  time.Duration
 		probes int
 	}{
 		{after: 0, probes: 1},
@@ -762,14 +734,13 @@ func TestAccountsWithoutRoomAreProbedAgainOnceAMinuteAtMost(t *testing.T) {
 
 func TestAnAnswerWithoutTheSessionToARequestItTookDropsItFromTheStatus(t *testing.T) {
 	r := newRouted(t)
-	// Work's quota needs using first, so the session goes there.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	if got := r.ask(t, sessionID, opus, ""); got != "work" {
 		t.Fatalf("the request went to %s, want work", got)
 	}
 
-	// Work's answers stop reporting its session, as a plan without one's do.
+	// As a plan without a session does.
 	r.api.set(workToken, weekOf(0.5, 24*time.Hour))
 	if got := r.ask(t, sessionID, opus, ""); got != "work" {
 		t.Fatalf("the request went to %s, want work, where its session is", got)
@@ -787,8 +758,6 @@ func TestAThrottledAnswerWithoutTheSessionLeavesItAsItWasRead(t *testing.T) {
 		t.Fatalf("the request went to %s, want work", got)
 	}
 
-	// Work throttles the next request, reporting its week alone, then takes
-	// it, reporting nothing.
 	r.api.script(workToken, func(w http.ResponseWriter, _ *http.Request) {
 		reportWindows(w.Header(), []quota.Window{weekOf(0.5, 24*time.Hour)})
 		w.Header().Set("Anthropic-Ratelimit-Unified-Status", string(quota.StatusAllowed))

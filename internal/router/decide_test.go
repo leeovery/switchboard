@@ -14,12 +14,10 @@ import (
 
 func TestDecide(t *testing.T) {
 	var (
-		// soon's week resets tomorrow, and later's in five days: soon's quota
-		// needs using first.
+		// soon's quota needs using first.
 		soon  = weekAt(0.5, 24*time.Hour)
 		later = weekAt(0.5, 5*24*time.Hour)
-		// even scores 0.01 an hour; a little ahead of it by 10%, and well
-		// ahead by 25%.
+		// even scores 0.01 an hour, littleAhead 10% more, wellAhead 25% more.
 		even        = weekAt(0.5, 50*time.Hour)
 		littleAhead = weekAt(0.45, 50*time.Hour)
 		wellAhead   = weekAt(0.375, 50*time.Hour)
@@ -27,29 +25,24 @@ func TestDecide(t *testing.T) {
 			{Key: "5h", Utilization: 1, ResetsAt: start.Add(2 * time.Hour), Status: quota.StatusRejected},
 			{Key: "7d", Utilization: 0.5, ResetsAt: start.Add(72 * time.Hour)},
 		}
-		// unread is an account nothing has been read of.
 		unread []quota.Window
 	)
 	pinSide := status.Pin{Accounts: []string{"side"}, Since: start.Add(-time.Hour)}
 	moveToSide := status.Pin{Accounts: []string{"side"}, Since: start.Add(-time.Hour), Move: true}
 	hitLimit := func(id string) []Attempt { return []Attempt{{Account: id, Why: "hit its limit"}} }
 	tests := []struct {
-		name string
-		// unsessioned leaves the request without a session.
+		name        string
 		unsessioned bool
-		// bound has the request ask for Sonnet, whose thinking is bound to
-		// the account that produced it, in place of Opus.
+		// Asks for Sonnet, bound to its account, not Opus.
 		bound bool
-		// pin is the session's own, given while it runs from pinnedAt, else
-		// launched with it.
+		// Launched with the session if pinnedAt is zero.
 		pin      string
 		pinnedAt time.Time
-		// current is the session's assignment, nil for a new session.
+		// Nil for a new session.
 		current *assignment
 		poolPin status.Pin
-		// tried are the accounts the request has gone out on already.
-		tried []Attempt
-		// work's and side's windows. Personal can't be sent on.
+		tried   []Attempt
+		// Personal can't be sent on.
 		work, side []quota.Window
 		want       decision
 	}{
@@ -483,27 +476,20 @@ func TestDecide(t *testing.T) {
 }
 
 func TestDecideMovesASessionAtItsCompactionWhereAChoiceAfreshWouldSendItAndItsWeekHasRoomAtRisk(t *testing.T) {
-	// Work's week is 90% used and resets in five days; side's is 85% used and
-	// resets tomorrow, quiet lately, and side keeps a tenth of it back: its
-	// quota needs using first, 5% of its week at risk, or 15% where a pin
-	// spends its reserve.
+	// Side's week is 85% used with a tenth kept back, so 5% is at risk, or 15%
+	// if a pin spends the reserve.
 	pinSide := status.Pin{Accounts: []string{"side"}, Since: start.Add(-time.Hour)}
 	moveToSide := status.Pin{Accounts: []string{"side"}, Since: start.Add(-time.Hour), Move: true}
 	tests := []struct {
 		name string
-		// bound has the request ask for Sonnet, whose thinking is bound to
-		// the account that produced it, in place of Opus.
-		bound bool
-		// pin is the session's own.
-		pin     string
-		poolPin status.Pin
-		current *assignment
-		// rateUnknown has how fast each week has been used lately unknown.
+		// Asks for Sonnet, bound to its account, not Opus.
+		bound       bool
+		pin         string
+		poolPin     status.Pin
+		current     *assignment
 		rateUnknown bool
 		want        decision
-		// wantLeft is the share of side's week the judgement has left at its
-		// reset.
-		wantLeft float64
+		wantLeft    float64
 	}{
 		{
 			name:    "with no pin, moved to side, its reserve kept back",
@@ -601,8 +587,6 @@ func TestDecideMovesASessionAtItsCompactionWhereAChoiceAfreshWouldSendItAndItsWe
 
 func TestDecideLeavesAnAccountsReserveToPins(t *testing.T) {
 	var (
-		// reserved's quota needs using first, but its session has reached
-		// its reserve, a tenth of each window.
 		reserved = []quota.Window{
 			{Key: "5h", Utilization: 0.95, ResetsAt: start.Add(2 * time.Hour)},
 			{Key: "7d", Utilization: 0.5, ResetsAt: start.Add(24 * time.Hour)},
@@ -617,15 +601,13 @@ func TestDecideLeavesAnAccountsReserveToPins(t *testing.T) {
 	moveToWork := status.Pin{Accounts: []string{"work"}, Since: start.Add(-time.Hour), Move: true}
 	tests := []struct {
 		name string
-		// bound has the request ask for Sonnet, whose thinking is bound to
-		// the account that produced it, in place of Opus.
+		// Asks for Sonnet, bound to its account, not Opus.
 		bound bool
-		// pin is the request's own.
-		pin string
-		// current is the session's assignment, nil for a new session.
+		pin   string
+		// Nil for a new session.
 		current *assignment
 		poolPin status.Pin
-		// work's windows, work keeping a tenth of each back, and side's.
+		// Work keeps a tenth of each window back.
 		work, side []quota.Window
 		want       decision
 	}{
@@ -730,18 +712,14 @@ func TestDecideLeavesAnAccountsReserveToPins(t *testing.T) {
 
 func TestDecideWithThePoolsPinOnSeveralAccounts(t *testing.T) {
 	var (
-		// soon's week resets tomorrow, sooner's in two days, and later's in
-		// five: soon's quota needs using first, then sooner's.
-		soon   = weekAt(0.5, 24*time.Hour)
-		sooner = weekAt(0.5, 48*time.Hour)
-		later  = weekAt(0.5, 5*24*time.Hour)
-		// even scores 0.01 an hour; a little ahead of it by 10%, and well
-		// ahead by 25%.
+		// soon's quota needs using first, then sooner's.
+		soon        = weekAt(0.5, 24*time.Hour)
+		sooner      = weekAt(0.5, 48*time.Hour)
+		later       = weekAt(0.5, 5*24*time.Hour)
 		even        = weekAt(0.5, 50*time.Hour)
 		littleAhead = weekAt(0.45, 50*time.Hour)
 		wellAhead   = weekAt(0.375, 50*time.Hour)
-		// early's session resets in an hour, late's in four, their weeks
-		// near enough equal, late's a little ahead.
+		// Their weeks score near enough equal, late's a little ahead.
 		early = []quota.Window{
 			{Key: "5h", Utilization: 0.1, ResetsAt: start.Add(time.Hour)},
 			{Key: "7d", Utilization: 0.5, ResetsAt: start.Add(50 * time.Hour)},
@@ -750,8 +728,6 @@ func TestDecideWithThePoolsPinOnSeveralAccounts(t *testing.T) {
 			{Key: "5h", Utilization: 0.1, ResetsAt: start.Add(4 * time.Hour)},
 			{Key: "7d", Utilization: 0.45, ResetsAt: start.Add(50 * time.Hour)},
 		}
-		// reserved's session has reached a reserve of a tenth, where its
-		// account keeps one.
 		reserved = []quota.Window{
 			{Key: "5h", Utilization: 0.95, ResetsAt: start.Add(2 * time.Hour)},
 			{Key: "7d", Utilization: 0.5, ResetsAt: start.Add(24 * time.Hour)},
@@ -760,25 +736,19 @@ func TestDecideWithThePoolsPinOnSeveralAccounts(t *testing.T) {
 			{Key: "5h", Utilization: 1, ResetsAt: start.Add(2 * time.Hour), Status: quota.StatusRejected},
 			{Key: "7d", Utilization: 0.5, ResetsAt: start.Add(72 * time.Hour)},
 		}
-		// unread is an account nothing has been read of.
 		unread []quota.Window
 	)
-	// The pin names side and spare, not work, since an hour before start.
 	pinned := status.Pin{Accounts: []string{"side", "spare"}, Since: start.Add(-time.Hour)}
 	moving := status.Pin{Accounts: []string{"side", "spare"}, Since: start.Add(-time.Hour), Move: true}
 	tests := []struct {
-		name string
-		// unsessioned leaves the request without a session.
+		name        string
 		unsessioned bool
-		// current is the session's assignment, nil for a new session.
-		current *assignment
-		poolPin status.Pin
-		// work's, side's and spare's windows.
+		// Nil for a new session.
+		current           *assignment
+		poolPin           status.Pin
 		work, side, spare []quota.Window
-		// reserving is the account keeping a tenth of every window back, if
-		// any.
-		reserving string
-		want      decision
+		reserving         string
+		want              decision
 	}{
 		{
 			name:    "a new session goes to the pinned account whose quota most needs using, passing over the one unpinned",
@@ -931,9 +901,7 @@ func TestDecideWithThePoolsPinOnSeveralAccounts(t *testing.T) {
 }
 
 func TestChoosingAfreshBetweenNearEqualsFavoursTheSessionResettingSoonest(t *testing.T) {
-	// Spare's week scores a tenth higher than side's, near enough equal, but
-	// side's session resets first: in an hour, where spare's resets in four.
-	// Work's week is all but spent.
+	// A tenth is near enough equal, so the session that resets first decides.
 	windows := func(week float64, sessionLeft time.Duration) []quota.Window {
 		return []quota.Window{
 			{Key: "5h", Utilization: 0.1, ResetsAt: start.Add(sessionLeft)},
@@ -951,14 +919,12 @@ func TestChoosingAfreshBetweenNearEqualsFavoursTheSessionResettingSoonest(t *tes
 		applies: testPolicy.IsShared,
 	}
 	tests := []struct {
-		name string
-		// unsessioned leaves the request without a session.
+		name        string
 		unsessioned bool
-		// current is the session's assignment, nil for a new session.
+		// Nil for a new session.
 		current *assignment
-		// tried are the accounts the request has gone out on already.
-		tried []Attempt
-		want  decision
+		tried   []Attempt
+		want    decision
 	}{
 		{
 			name:        "a request without a session",
@@ -1012,14 +978,11 @@ func TestWithNoRoomButInTheReservesARequestGoesNowhere(t *testing.T) {
 	spent := []quota.Window{{Key: "5h", Utilization: 1, ResetsAt: start.Add(time.Hour), Status: quota.StatusRejected}, week}
 	tests := []struct {
 		name string
-		// work's and side's windows, each keeping a tenth of every window
-		// back, and spare's, which keeps none.
+		// Work and side keep a tenth back, spare nothing.
 		work, side, spare []quota.Window
-		// refused are the accounts that refused the request lately.
-		refused []string
-		want    decision
-		// wantBack is when the first account can take the request, zero where
-		// that isn't known.
+		refused           []string
+		want              decision
+		// Zero if that isn't known.
 		wantBack time.Time
 	}{
 		{
@@ -1102,19 +1065,14 @@ func TestWithNoRoomARequestFallsBackToAnAccountThatHasntRefusedIt(t *testing.T) 
 	}
 	tests := []struct {
 		name string
-		// current is the session's account, or "" for a new session.
+		// "" for a new session.
 		current string
-		// client is the client's account, work where it's "".
-		client string
-		// refused are the accounts that refused the request lately.
+		// Work if "".
+		client  string
 		refused []string
 		want    string
-		// held is what the session's move off its account says held its
-		// request back there.
-		held Hold
-		// closed is set where switchboard answers the request, as none in its
-		// pool takes it, and its client's account is outside the pool.
-		closed bool
+		held    Hold
+		closed  bool
 	}{
 		{name: "the session's account", current: "side", want: "side"},
 		{name: "the client's, for a new session", want: "work"},
@@ -1155,18 +1113,16 @@ func TestWithNoRoomARequestFallsBackToAnAccountThatHasntRefusedIt(t *testing.T) 
 }
 
 func TestDecidePassesOverAccountsUnderPressure(t *testing.T) {
-	// Each account's session is a tenth used and resets in 3 hours: at half
-	// of it an hour, it runs out before then. Work's week resets tomorrow,
-	// side's in two days and spare's in five, so work's quota needs using
-	// first, then side's.
+	// At half a session an hour, a session a tenth used runs out in under two
+	// hours, before its reset in three.
 	windows := map[string][]quota.Window{
 		"work":  weekAt(0.5, 24*time.Hour),
 		"side":  weekAt(0.5, 48*time.Hour),
 		"spare": weekAt(0.5, 5*24*time.Hour),
 	}
 	const pressing = 0.5
-	// atReserve runs a session out at a reserve of a tenth before it resets,
-	// but at its limit after.
+	// An hour's use that reaches a tenth's reserve before the reset, but the
+	// limit after it.
 	const atReserve = 0.28
 	spent := []quota.Window{
 		{Key: "5h", Utilization: 1, ResetsAt: start.Add(2 * time.Hour), Status: quota.StatusRejected},
@@ -1174,23 +1130,15 @@ func TestDecidePassesOverAccountsUnderPressure(t *testing.T) {
 	}
 	workAndSpare := status.Pin{Accounts: []string{"work", "spare"}, Since: start.Add(-time.Hour)}
 	tests := []struct {
-		name string
-		// unsessioned leaves the request without a session.
+		name        string
 		unsessioned bool
-		// pin is the session's own, launched with it.
-		pin string
-		// current is the session's assignment, nil for a new session.
-		current *assignment
-		poolPin status.Pin
-		// rates are how fast each account's session is being used, an hour.
-		rates map[string]float64
-		// spent is the account whose session is used up, if any.
-		spent string
-		// reserving is the account keeping a tenth of every window back, if
-		// any.
+		pin         string
+		// Nil for a new session.
+		current   *assignment
+		poolPin   status.Pin
+		rates     map[string]float64
+		spent     string
 		reserving string
-		// compacted has the request be the first after its session's
-		// compaction, each account's week known to be quiet lately.
 		compacted bool
 		want      decision
 	}{
@@ -1307,9 +1255,6 @@ func TestDecidePassesOverAccountsUnderPressure(t *testing.T) {
 				s.current, s.assigned = *tt.current, true
 			}
 			got := decide(s)
-			// How the account passed over stood is the log's to tell, and its
-			// test's; here, that the choice judged it under pressure, at its
-			// rate.
 			if passed := tt.want.passedOver != ""; got.pressure.Under != passed || passed && got.pressure.Rate != tt.rates[tt.want.passedOver] {
 				t.Errorf("decide() judged %s as %+v, want under pressure: %v", tt.want.passedOver, got.pressure, passed)
 			}
@@ -1320,20 +1265,12 @@ func TestDecidePassesOverAccountsUnderPressure(t *testing.T) {
 	}
 }
 
-// early is an account no test's own view has, whose week resets in two hours,
-// before any other's in these tests, and is half used, quiet lately: where a
-// compaction is judged, a session moves to it.
 const early = "early"
 
-// movedOnlyWhereKeptAtCompaction checks how s's request would be decided
-// were it the first after its session's compaction, early among the accounts,
-// and among the pool's pin's where there is one, and every account's week
-// known to have been quiet lately. Its model's thinking being bound to its
-// account holds it nowhere then, so it's decided as on any other model: where
-// the session would stay where it is, its own pin not holding it there, it
-// moves to early instead, half early's week at risk, unless when its own
-// account's week resets isn't known, which leaves it where it is; every other
-// decision stands as it would without the compaction, judging nothing.
+// At a compaction, a session kept where it is, but not by its own pin, moves to
+// early instead, even if its thinking is bound: half of early's week is at
+// risk. It stays if its own account's reset isn't known. Every other decision
+// stands.
 func movedOnlyWhereKeptAtCompaction(t *testing.T, s situation) {
 	t.Helper()
 	bound := s.req.Bound
@@ -1362,15 +1299,11 @@ func movedOnlyWhereKeptAtCompaction(t *testing.T, s situation) {
 	}
 }
 
-// weekResetKnown reports whether when c's week resets is known, and is yet to
-// come at start.
 func weekResetKnown(c score.Candidate) bool {
 	i := slices.IndexFunc(c.Windows, func(w quota.Window) bool { return w.Key == testPolicy.Perishable })
 	return i >= 0 && c.Windows[i].ResetsAt.After(start)
 }
 
-// known is what a choice knows of work and side, whose windows are as given,
-// at start: personal, without a token, can't be sent on.
 func known(work, side []quota.Window) view {
 	return view{
 		policy:     testPolicy,
@@ -1380,8 +1313,6 @@ func known(work, side []quota.Window) view {
 	}
 }
 
-// reserving is v with the account whose id is given keeping reserve of every
-// window back.
 func reserving(v view, id string, reserve float64) view {
 	v.candidates = slices.Clone(v.candidates)
 	for i := range v.candidates {
@@ -1392,8 +1323,6 @@ func reserving(v view, id string, reserve float64) view {
 	return v
 }
 
-// weekAt is the windows of an account with room in its session, whose week is
-// used as given and resets after left.
 func weekAt(used float64, left time.Duration) []quota.Window {
 	return []quota.Window{
 		{Key: "5h", Utilization: 0.1, ResetsAt: start.Add(3 * time.Hour)},
@@ -1401,19 +1330,15 @@ func weekAt(used float64, left time.Duration) []quota.Window {
 	}
 }
 
-// on is a session's assignment to account, made the day before start, and
-// last used idle before start.
 func on(account string, idle time.Duration) *assignment {
 	return &assignment{Account: account, Reason: "new", AssignedAt: start.Add(-24 * time.Hour), LastSeen: start.Add(-idle)}
 }
 
-// pinned is a with the session's own pin naming account.
 func pinned(a *assignment, account string) *assignment {
 	a.Pin = account
 	return a
 }
 
-// assignedAt is a, made at t.
 func assignedAt(a *assignment, t time.Time) *assignment {
 	a.AssignedAt = t
 	return a

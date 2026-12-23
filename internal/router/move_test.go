@@ -13,10 +13,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// fakeMover is a move onto the accounts' ids as the router runs it: Settle
-// writes the state file it's given, where it's given one, and each run hands
-// the history's files it's given to history, then answers as the test sends
-// on runs; the API is asked again only after the test's end.
+// The API isn't asked again before the test ends.
 type fakeMover struct {
 	statePath, settled string
 	history            chan idmove.History
@@ -48,13 +45,10 @@ func (m *fakeMover) AskAgain(time.Duration) time.Duration {
 	return time.Hour
 }
 
-// moving reports whether the router's status says the move stands as want
-// does: zero for none owed.
 func moving(want status.Moving) func(status.Document) bool {
 	return func(doc status.Document) bool { return doc.Moving == want }
 }
 
-// running is the move as the router's status says it stands as it runs.
 var running = status.Moving{Stage: status.MoveRunning, Move: status.MovingIDs}
 
 func TestTheRouterSettlesTheMoveBeforeItTakesUpItsState(t *testing.T) {
@@ -117,9 +111,6 @@ func TestTheRoutersStatusSaysTheMoveWaitsForItToRestart(t *testing.T) {
 	waitForStatus(t, path, moving(status.Moving{Stage: status.MoveAwaitingRestart, Move: status.MovingIDs}))
 }
 
-// fakePoolMover is a move to pools as the router runs it: each run hands the
-// history's files it's given to history, and whether the router took up the
-// pools as it had it to tookUp, then answers as the test sends on runs.
 type fakePoolMover struct {
 	history chan idmove.History
 	tookUp  chan bool

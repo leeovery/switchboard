@@ -15,45 +15,34 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// weekReading is the week as read at utilization, resetting at resets.
 func weekReading(utilization float64, resets time.Time) quota.Window {
 	return quota.Window{Key: "7d", Label: "Week", Utilization: utilization, ResetsAt: resets}
 }
 
-// weekUsed is the week as read at utilization, resetting as week does.
 func weekUsed(utilization float64) quota.Window {
 	return weekReading(utilization, week.ResetsAt)
 }
 
-// workReads is work's week as a probe read it at at, at u of its use,
-// resetting at resets, as the readings history holds it.
 func workReads(at time.Time, u float64, resets time.Time) readings.Reading {
 	return readings.Reading{At: at.UTC(), Account: "work", Key: "7d", Utilization: u, ResetsAt: resets, Source: readings.FromProbe}
 }
 
-// planned are testConfigured on plans: work on Max, personal on Pro and side
-// on Ultra.
 func planned() []config.Account {
 	configured := slices.Clone(testConfigured)
 	configured[0].Plan, configured[1].Plan, configured[2].Plan = config.PlanMax, config.PlanPro, config.PlanUltra
 	return configured
 }
 
-// workReserved are testConfigured, work keeping a tenth of every window back.
 func workReserved() []config.Account {
 	configured := slices.Clone(testConfigured)
 	configured[0].Reserve = 0.1
 	return configured
 }
 
-// newStateOf builds the state of the accounts configured, with testTokens's
-// tokens, on clock's time, as newTestState does.
 func newStateOf(clock *testClock, configured []config.Account) *state {
 	return newState(resolve(configured, testTokens.Read, unrecorded), unpooled(), testPolicy, claude.Provider{}.Family, clock.read, unkept, unkept)
 }
 
-// fastOf returns the fast rate the account's rates give its window with the
-// given key: none where they give none.
 func fastOf(a status.Account, key string) float64 {
 	i := slices.IndexFunc(a.Rates, func(r status.Rate) bool { return r.Window == key })
 	if i < 0 {
@@ -62,14 +51,11 @@ func fastOf(a status.Account, key string) float64 {
 	return a.Rates[i].Fast
 }
 
-// near reports whether two numbers match, to within rounding.
 func near(a, b float64) bool {
 	return math.Abs(a-b) < 1e-9
 }
 
-// sameDemand reports whether two demands' rates match, to within rounding:
-// neither is there, or both are, alike in their day's rate and its hours.
-// Their hold curves are for the curve's own tests.
+// The hold curves are left to their own tests.
 func sameDemand(got, want *status.Demand) bool {
 	if got == nil || want == nil {
 		return got == want
@@ -78,8 +64,6 @@ func sameDemand(got, want *status.Demand) bool {
 }
 
 func TestAWeeksRiseReachesItsFastRateAndThePoolsDayRate(t *testing.T) {
-	// Work, on Max, reads its week at 40%, and at 42% ten minutes on; side,
-	// on Ultra, reads its at 10%.
 	clock := &testClock{now: start}
 	s := newStateOf(clock, planned())
 	s.record("work", []quota.Window{weekUsed(0.4)}, s.mark())
@@ -92,16 +76,13 @@ func TestAWeeksRiseReachesItsFastRateAndThePoolsDayRate(t *testing.T) {
 		t.Errorf("work's week's fast rate is %v, want 0.02: two points' rise reads as two points an hour as it comes", got)
 	}
 	clock.now = start.Add(2 * time.Hour)
-	// Over the two hours the pool has had room in, work's week rose by 2% of
-	// a Max week, 5 Pro weeks.
+	// 2% of a Max week, 5 Pro weeks, over two hours.
 	if got, want := s.document().Demand, (&status.Demand{Day: 0.02 * 5 / 2, Hours: 2}); !sameDemand(got, want) {
 		t.Errorf("the pool's demand is %+v, want %+v", got, want)
 	}
 }
 
 func TestAWeeksFastRateStartsAfreshWhereItsTrailDoes(t *testing.T) {
-	// Work's week rises from 40% to 45% ten minutes on, then is read every ten
-	// minutes after.
 	next := week.ResetsAt.Add(7 * 24 * time.Hour)
 	tests := []struct {
 		name string
@@ -132,9 +113,6 @@ func TestAWeeksFastRateStartsAfreshWhereItsTrailDoes(t *testing.T) {
 }
 
 func TestThePoolHasNoRoomWhileEveryAccountsWeekIsAtItsReserveOrLimit(t *testing.T) {
-	// Work keeps a tenth back. Both weeks read 50%; an hour on, work's reaches
-	// its reserve and side's its limit, side's resetting six hours in.
-	// Personal has no token, and counts for nothing.
 	clock := &testClock{now: start}
 	s := newStateOf(clock, workReserved())
 	resets := start.Add(6 * time.Hour)
@@ -159,15 +137,13 @@ func TestThePoolHasNoRoomWhileEveryAccountsWeekIsAtItsReserveOrLimit(t *testing.
 			t.Errorf("%v in, the pool's demand is %+v, want it measured over %v hours: %s", step.after, got, step.hours, step.why)
 		}
 	}
-	// Both weeks' rises came as the pool had room.
+	// Both weeks rose while the pool had room.
 	if got, want := s.document().Demand, (&status.Demand{Day: 0.9 / 2, Hours: 2}); !sameDemand(got, want) {
 		t.Errorf("the pool's demand is %+v, want %+v", got, want)
 	}
 }
 
 func TestTheRatesOfTheWeeksOutlastARestart(t *testing.T) {
-	// Work's week rose from 40% to 42% ten minutes on, and to 44% two hours
-	// on, as the router restarts.
 	now := start.Add(2 * time.Hour)
 	h := newHistory(config.History{}, at(now))
 	h.open(t.TempDir())
@@ -187,15 +163,12 @@ func TestTheRatesOfTheWeeksOutlastARestart(t *testing.T) {
 }
 
 func TestARestartJudgesThePoolsRoomByTheHistoryAsItGoes(t *testing.T) {
-	// Work keeps a tenth back. Its week rose from 50% to its reserve an hour
-	// on, and reset an hour after; four hours in, the router restarts.
 	now := start.Add(4 * time.Hour)
 	resets := start.Add(2 * time.Hour)
 	next := resets.Add(7 * 24 * time.Hour)
 	tests := []struct {
 		name string
-		// sideWeek is side's week as the state file kept it, of which the
-		// history holds no change: none where it's unread.
+		// Nil if side's week hasn't been read.
 		sideWeek []quota.Window
 		want     status.Demand
 	}{
@@ -229,9 +202,6 @@ func TestARestartJudgesThePoolsRoomByTheHistoryAsItGoes(t *testing.T) {
 }
 
 func TestARestartJudgesThePoolsRoomByTheReserveEachReadingRecorded(t *testing.T) {
-	// Work keeps a tenth back today, and side is never read. Work's week reads
-	// 50%, then 85% an hour on, and is recorded again, or read again, two
-	// hours on; six hours in, the router restarts.
 	now, resets := start.Add(6*time.Hour), week.ResetsAt
 	under := func(r readings.Reading, reserve float64) readings.Reading {
 		r.Reserve = new(reserve)
@@ -298,9 +268,6 @@ func TestARestartJudgesThePoolsRoomByTheReserveEachReadingRecorded(t *testing.T)
 }
 
 func TestBeforeTheHistoryReadsAWeekItStandsAsFirstReadFromWhenItBegan(t *testing.T) {
-	// Work keeps a tenth back. The history's readings of its session have the
-	// pool judged an hour in, and later; side is never read, and personal has
-	// no token.
 	began := start.Add(6 * time.Hour)
 	resets := began.Add(7 * 24 * time.Hour)
 	sessionAt := func(after time.Duration) readings.Reading {
@@ -308,8 +275,7 @@ func TestBeforeTheHistoryReadsAWeekItStandsAsFirstReadFromWhenItBegan(t *testing
 		return readings.Reading{At: at.UTC(), Account: "work", Key: "5h", Utilization: 0.1, ResetsAt: at.Add(5 * time.Hour), Source: readings.FromProbe}
 	}
 	tests := []struct {
-		name string
-		// held is work's week as the state file kept it.
+		name    string
 		held    quota.Window
 		history []readings.Reading
 		after   time.Duration
@@ -357,8 +323,6 @@ func TestBeforeTheHistoryReadsAWeekItStandsAsFirstReadFromWhenItBegan(t *testing
 }
 
 func TestARestartForgetsTheFastRateOfAWeekResetSince(t *testing.T) {
-	// The history read work's week rise two points ten minutes in; the state
-	// file kept a week read since, which has reset.
 	now := start.Add(20 * time.Minute)
 	h := newHistory(config.History{}, at(now))
 	h.open(t.TempDir())
@@ -374,8 +338,6 @@ func TestARestartForgetsTheFastRateOfAWeekResetSince(t *testing.T) {
 }
 
 func TestTheFirstRiseAfterARestartRisesFromTheReadingTheStateFileKept(t *testing.T) {
-	// The state file kept work's week at 40%, and the history holds nothing
-	// of it; after the restart, side is read, then work, a minute on, at 43%.
 	clock := &testClock{now: start}
 	s := newTestState(clock)
 	s.usage["work"].windows["7d"] = weekUsed(0.4)
@@ -394,8 +356,6 @@ func TestTheFirstRiseAfterARestartRisesFromTheReadingTheStateFileKept(t *testing
 }
 
 func TestThePoolsDayRateTakesInTheWeeksRisesAlone(t *testing.T) {
-	// Over two hours, work's session and its Fable week rise, and its week
-	// holds.
 	clock := &testClock{now: start}
 	s := newTestState(clock)
 	risen := func(w quota.Window, by float64) quota.Window {
@@ -413,7 +373,6 @@ func TestThePoolsDayRateTakesInTheWeeksRisesAlone(t *testing.T) {
 }
 
 func TestAFastRateFadedBelowAMillionthAnHourIsNone(t *testing.T) {
-	// Work's week rose two points ten minutes in, and nothing since.
 	clock := &testClock{now: start}
 	s := newTestState(clock)
 	s.record("work", []quota.Window{weekUsed(0.4)}, s.mark())
@@ -436,15 +395,10 @@ func TestAFastRateFadedBelowAMillionthAnHourIsNone(t *testing.T) {
 	}
 }
 
-// roomAt reports whether the one pool of a config from before pools has room
-// for a new session at at, as roomIn says.
 func roomAt(s *state, at time.Time) bool {
 	return roomIn(s, "", at)
 }
 
-// roomIn reports whether the pool with the given id has room for a new
-// session at at, as the state judges it by the accounts' weeks as last read
-// and the pool's pin as it stands.
 func roomIn(s *state, pool string, at time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -453,7 +407,7 @@ func roomIn(s *state, pool string, at time.Time) bool {
 }
 
 func TestThePoolHasRoomWhereTheRouterWouldSendANewSession(t *testing.T) {
-	// Work keeps a tenth back. Side is read only where a case reads it.
+	// Side is read only if a case reads it.
 	far := start.Add(3 * time.Hour)
 	readWork := func(utilization float64) func(s *state) {
 		return func(s *state) { s.record("work", []quota.Window{weekUsed(utilization)}, s.mark()) }
@@ -497,9 +451,6 @@ func TestThePoolHasRoomWhereTheRouterWouldSendANewSession(t *testing.T) {
 }
 
 func TestThePoolHasRoomOnAnAccountAtItsReserveWhileThePoolsPinNamesIt(t *testing.T) {
-	// Work keeps a tenth back, and its week is at its reserve; nothing else
-	// has been read, nor is read again. The pool's pin names work an hour in,
-	// and is cleared three hours in.
 	clock := &testClock{now: start}
 	cfg := testConfig(clock.read, &stubProber{}, testTokens.Read)
 	cfg.Accounts = workReserved()
@@ -530,9 +481,6 @@ func TestThePoolHasRoomOnAnAccountAtItsReserveWhileThePoolsPinNamesIt(t *testing
 }
 
 func TestARestartedRouterJudgesThePoolsRoomByThePoolsPinItKept(t *testing.T) {
-	// Work keeps a tenth back. The pool's pin names it from the start; its
-	// week reads at its reserve an hour on, and the router restarts three
-	// hours on.
 	path := filepath.Join(t.TempDir(), "state.json")
 	before := newTestFile(at(start), resolve(workReserved(), testTokens.Read, unrecorded))
 	before.load(path)
@@ -556,13 +504,9 @@ func TestARestartedRouterJudgesThePoolsRoomByThePoolsPinItKept(t *testing.T) {
 }
 
 func TestARestartJudgesThePoolsRoomByThePoolsPinFromWhenItWasSet(t *testing.T) {
-	// Work keeps a tenth back, and nothing else is read. Its week reads 50%,
-	// and its reserve an hour on; the pool's pin names it three hours on, and
-	// a case reads its week again. Six hours on, the router restarts.
 	tests := []struct {
 		name string
-		// readAgain is how long on work's week reads 94%, no sooner than the
-		// pin: never where it's zero.
+		// No sooner than the pin, and never if zero.
 		readAgain time.Duration
 	}{
 		{name: "the pin set between two readings", readAgain: 5 * time.Hour},
@@ -623,7 +567,6 @@ func TestTheDocumentGivesEachAccountsPlanAsConfigured(t *testing.T) {
 }
 
 func TestTheDocumentGivesAWindowsFastRateWithoutARecentRate(t *testing.T) {
-	// Work's week rose two points in five minutes: too few for a recent rate.
 	clock := &testClock{now: start}
 	s := newTestState(clock)
 	s.record("work", []quota.Window{weekUsed(0.4)}, s.mark())
@@ -637,8 +580,6 @@ func TestTheDocumentGivesAWindowsFastRateWithoutARecentRate(t *testing.T) {
 }
 
 func TestTheDocumentsDemandIsThePoolsFastRateWithTooFewHoursOfRoom(t *testing.T) {
-	// Five minutes in, work has read its week rise two points, and side, on
-	// Ultra, one.
 	planUnknown := planned()
 	planUnknown[0].Plan = ""
 	tests := []struct {
@@ -648,8 +589,8 @@ func TestTheDocumentsDemandIsThePoolsFastRateWithTooFewHoursOfRoom(t *testing.T)
 	}{
 		// Work's 2% of 5 Pro weeks an hour, and side's 1% of 10.
 		{name: "work on Max", configured: planned(), want: 0.02*5 + 0.01*10},
-		// Work's 2% of 10 Pro weeks an hour, as personal is on Pro and side
-		// on Ultra, the larger of two plans that tie; and side's 1% of 10.
+		// Personal is on Pro and side on Ultra, a tie, so the larger counts: 2%
+		// of 10 Pro weeks an hour, and side's 1% of 10.
 		{name: "work on a plan not known, as the plan most are on", configured: planUnknown, want: 0.02*10 + 0.01*10},
 	}
 	for _, tt := range tests {
@@ -670,9 +611,6 @@ func TestTheDocumentsDemandIsThePoolsFastRateWithTooFewHoursOfRoom(t *testing.T)
 }
 
 func TestAWeekResetSinceItWasReadHasNoFastRate(t *testing.T) {
-	// Work's week, resetting half an hour in, rose two points in its last
-	// five minutes read; ten minutes after its reset, nothing has read it
-	// since.
 	clock := &testClock{now: start}
 	s := newTestState(clock)
 	resets := start.Add(30 * time.Minute)

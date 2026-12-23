@@ -12,167 +12,111 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The kinds of event the request stream tells of, as a StreamEvent's Kind
-// says.
 const (
-	// StreamInFlight is a request in flight as a reader joins the stream, as
-	// it stands then: the stream opens with one for each.
+	// The stream opens with one for each request in flight.
 	StreamInFlight = "inflight"
-	// StreamSent is a request going upstream.
-	StreamSent = "sent"
-	// StreamFirst is the first byte of the answer the client has coming.
-	StreamFirst = "first"
-	// StreamProgress is how many characters of text, thinking and tools'
-	// input the answer has streamed so far.
+	StreamSent     = "sent"
+	StreamFirst    = "first"
+	// The characters of text, thinking and tools' input streamed so far.
 	StreamProgress = "progress"
-	// StreamDone is a request ending, with what the client was answered, the
-	// tokens the answer's closing usage gives, and whether the upstream broke
-	// the answer off.
-	StreamDone = "done"
-	// StreamLimited is the upstream answering that the account has reached its
-	// limit: a 429, but for one to a request sent before the limit was reset
-	// by hand, which goes out again on the account.
+	StreamDone     = "done"
+	// A 429 at the account's limit, but not one from before the limit was reset
+	// by hand, which is sent again on the account.
 	StreamLimited = "limited"
-	// StreamThrottled is the upstream throttling the account: a 429 that's
-	// sent again.
+	// A 429 that's sent again on the account.
 	StreamThrottled = "throttled"
-	// StreamRefused is the upstream refusing the request on the account: a 401
-	// or a 403, but for a 401 of a token the account's file has replaced since,
-	// which goes out again on the new one.
+	// A 401 or 403, but not a 401 to a token replaced since, which is sent
+	// again on the new one.
 	StreamRefused = "refused"
-	// StreamMoved is the request's session moving to another account, for its
-	// requests of the model, its account the one it moved to: never the
-	// client's quota check's, which no session is remembered for.
+	// The account is the one moved to. Never for the client's quota check.
 	StreamMoved = "moved"
 )
 
 const (
-	// readerLag is how many events a reader of the request stream can fall
-	// behind before it's dropped, to reconnect.
-	readerLag = 256
-	// progressEvery is how often the request stream tells of the progress of
-	// a request's answer, at most.
+	// A reader this many events behind is dropped, to reconnect.
+	readerLag     = 256
 	progressEvery = 250 * time.Millisecond
-	// streamWriteWait is how long a reader of the request stream has to take
-	// what's written to it: one that doesn't is cut off, rather than held
-	// open.
+	// A reader that takes longer is cut off.
 	streamWriteWait = 10 * time.Second
-	// streamEndWait is how long a restart waits, at most, for the stream's
-	// readers to write what they've been told of before the control API
-	// closes. Every request waits at the proxy's socket meanwhile, for the
-	// router this one becomes, so it's short: a reader that takes what it's
-	// sent takes it in milliseconds, and one that doesn't holds nothing up
-	// for long.
+	// The longest a restart waits for the readers to write what they've been
+	// told. Every request waits at the proxy's socket meanwhile, so it's short.
 	streamEndWait = 500 * time.Millisecond
 )
 
-// StreamEvent is something befalling a routed request, as GET /stream tells
-// of it: what kind of thing, the request as it stands, and the rest as each
-// kind needs, left out where it doesn't.
+// StreamEvent is one line of GET /stream. What a kind has no use for is left
+// out.
 type StreamEvent struct {
-	At time.Time `json:"at"`
-	// Kind says what befell the request, such as StreamSent.
-	Kind string `json:"kind"`
-	// Request is the router's id for the request, unique while it runs, and
-	// Attempt which time it went upstream: zero before it first has.
+	At   time.Time `json:"at"`
+	Kind string    `json:"kind"`
+	// Request is unique while the router runs. Attempt is zero until it first
+	// goes upstream.
 	Request string `json:"request"`
 	Attempt int    `json:"attempt,omitzero"`
-	// Session and Model are the session the request belongs to and the model
-	// it asks for, either "" when it doesn't say, each cut to 200 bytes, and
-	// Dir the directory the session was started in and Project the project
-	// that's in, as the request ledger gives them, each "" when the request
-	// doesn't say.
+	// "" if the request doesn't say. Session and Model are cut to 200 bytes.
 	Session string `json:"session,omitempty"`
 	Dir     string `json:"dir,omitempty"`
 	Project string `json:"project,omitempty"`
 	Model   string `json:"model,omitempty"`
-	// Pool is the id of the pool the request was routed within: "" in a
-	// config from before pools.
+	// "" in a config from before pools.
 	Pool string `json:"pool,omitempty"`
-	// Account is the account the request goes out on, or went out on last,
-	// or, once the client has an answer, the one it came from; and of a
-	// move, the account the session moved to.
+	// The one the request last went out on, or once the client has an answer,
+	// the one that gave it. For a move, the one moved to.
 	Account string `json:"account,omitempty"`
-	// Prompt, Class and AgentID are the prompt the request serves, its class
-	// and the agent that sent it, as the request ledger gives them, each ""
-	// where the request carries none.
+	// As the request ledger gives them, "" if the request carries none.
 	Prompt  string `json:"prompt,omitempty"`
 	Class   string `json:"class,omitempty"`
 	AgentID string `json:"agent_id,omitempty"`
-	// Check is set when the request is the client's quota check, and Count
-	// when it's a count of tokens, which spends no quota.
+	// Check is the client's quota check. Count is a count of tokens, which
+	// spends no quota.
 	Check bool `json:"check,omitzero"`
 	Count bool `json:"count,omitzero"`
-	// SentAt is when a request in flight last went upstream, and FirstAt when
-	// the first byte of its answer came, zero until it has.
+	// For a request in flight. FirstAt is zero until the answer begins.
 	SentAt  time.Time `json:"sent_at,omitzero"`
 	FirstAt time.Time `json:"first_at,omitzero"`
-	// Chars is how many characters of text, thinking and tools' input the
-	// answer has streamed so far, or in all once the request is done: zero
-	// when it streamed none, or they couldn't be counted.
+	// Zero too if the answer couldn't be counted.
 	Chars int `json:"chars,omitzero"`
-	// Verdict is, of a request in flight as a reader joins, the last the
-	// stream told of its answer on the account it went out on last,
-	// StreamLimited, StreamThrottled or StreamRefused, with that answer's
-	// Status: "" while there's none.
+	// For a request in flight, how its last answer was held against the
+	// account: StreamLimited, StreamThrottled or StreamRefused, with that
+	// answer's Status. "" if it wasn't.
 	Verdict string `json:"verdict,omitempty"`
-	// Status is the upstream's answer that limited, throttled or refused the
-	// request, or what the client was answered once it's done: zero when the
-	// client went before it was answered.
+	// What the client was answered, once the request is done: zero if the
+	// client went first.
 	Status int `json:"status,omitzero"`
-	// Tokens are the tokens the answer's closing usage gives, once the
-	// request is done: nil when none came, or they couldn't be counted.
+	// Nil if none came or they couldn't be counted.
 	Tokens *quota.Tokens `json:"tokens,omitempty"`
-	// Broken is set, once the request is done, where the upstream broke its
-	// answer off after it began, as its line in the request ledger says.
-	Broken bool `json:"broken,omitzero"`
-	// From and To are the accounts the request's session moved from and to,
-	// and Reason why, as the routed line's reason gives it.
-	From   string `json:"from,omitempty"`
-	To     string `json:"to,omitempty"`
-	Reason string `json:"reason,omitempty"`
+	Broken bool          `json:"broken,omitzero"`
+	From   string        `json:"from,omitempty"`
+	To     string        `json:"to,omitempty"`
+	Reason string        `json:"reason,omitempty"`
 }
 
-// stream is the router's request stream: what befalls each routed request,
-// as it happens, for the readers of GET /stream, and the requests in flight,
-// as each stands, which a reader is told of first as it joins. While it has
-// readers, it tells of the progress of each request's answer every
-// progressEvery at most while answers progress, and sleeps while none does.
-// Telling of an event never waits for a reader: one that falls readerLag
-// events behind is dropped, to reconnect. A reader's stream ends as the
-// control API closes, as the router stops, or, as it restarts, once the
-// stream ends, after the reader has written what it was told of. It's safe
-// for concurrent use.
+// Telling of an event never waits for a reader. Progress is told only while
+// there are readers, by a goroutine that sleeps while no answer streams. It's
+// safe for concurrent use.
 type stream struct {
 	now func() time.Time
 
 	mu      sync.Mutex
 	flying  map[string]*flight
 	readers map[*streamReader]struct{}
-	// pacing is closed as the last reader leaves, to stop telling of
-	// progress: nil while there's none.
+	// Closed to stop the pacer as the last reader leaves. Nil if there are no
+	// readers.
 	pacing chan struct{}
-	// idle is set while the pacer sleeps, no answer having streamed more
-	// since it last told of progress, and stir wakes it.
-	idle bool
-	stir chan struct{}
-	// ended is set once the stream has ended, as the router restarts.
-	ended bool
+	idle   bool
+	stir   chan struct{}
+	ended  bool
 }
 
-// flight is a request in flight, as the stream keeps it: the inflight event
-// that tells of it as it stands, its Chars those its answer has streamed so
-// far, told those last told of, and of its session and model in full, which
-// the event may cut, with the pool it was found in.
+// told is the Chars last told of. of has the session and model in full, which
+// the event may cut.
 type flight struct {
 	StreamEvent
 	told int
 	of   key
 }
 
-// streamReader is a reader of the stream, and the events it's yet to take:
-// closed once it's dropped. left is closed once it has left, by leave alone,
-// with the stream's lock held.
+// events closes once the reader is dropped. left closes only in leave, with the
+// stream's lock held.
 type streamReader struct {
 	events chan StreamEvent
 	left   chan struct{}
@@ -182,16 +126,11 @@ func newStream(now func() time.Time) *stream {
 	return &stream{now: now, flying: make(map[string]*flight), readers: make(map[*streamReader]struct{})}
 }
 
-// publish tells every reader of e, as happening now, and keeps the request
-// in flight as e leaves it. A request going upstream is told of through
-// publishOf, which names its session and model in full.
+// For StreamSent use publishOf, which names the session and model in full.
 func (s *stream) publish(e StreamEvent) {
 	s.publishOf(e, key{})
 }
 
-// publishOf tells every reader of e, as happening now, and keeps the request
-// in flight as e leaves it: of names, in full, the session and model of a
-// request going upstream, with the pool it was found in.
 func (s *stream) publishOf(e StreamEvent, of key) {
 	s.mu.Lock()
 	e.At = s.now().UTC()
@@ -201,10 +140,7 @@ func (s *stream) publishOf(e StreamEvent, of key) {
 	noteBehind(behind)
 }
 
-// keep keeps the request e tells of as e leaves it: in flight from each time
-// it goes upstream until it's done, of naming its session and model in full,
-// with the last verdict told of its answer there, on the account whose answer
-// the client has once it has one. s.mu must be held.
+// s.mu must be held.
 func (s *stream) keep(e StreamEvent, of key) {
 	f, ok := s.flying[e.Request]
 	switch {
@@ -222,8 +158,7 @@ func (s *stream) keep(e StreamEvent, of key) {
 	}
 }
 
-// tell tells every reader of e, dropping any that has fallen readerLag
-// events behind, and returns how many it dropped. s.mu must be held.
+// Drops any reader too far behind, and returns how many. s.mu must be held.
 func (s *stream) tell(e StreamEvent) (behind int) {
 	for r := range s.readers {
 		select {
@@ -236,17 +171,12 @@ func (s *stream) tell(e StreamEvent) (behind int) {
 	return behind
 }
 
-// noteBehind notes in the log the readers dropped for falling behind, when
-// there are any.
 func noteBehind(readers int) {
 	if readers > 0 {
 		logger.Info("dropped a reader of the request stream, as it fell behind", "readers", readers, "events", readerLag)
 	}
 }
 
-// progressed notes that the answer to the request with the given id has
-// streamed chars characters of text, thinking and tools' input so far,
-// waking the pacer should it sleep.
 func (s *stream) progressed(request string, chars int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -264,10 +194,8 @@ func (s *stream) progressed(request string, chars int) {
 	}
 }
 
-// join has a reader join the stream: it returns the requests in flight, as
-// they stand, the first sent first, and the reader, to be told of every event
-// after them. A reader joining once the stream has ended is told of nothing,
-// its events closed.
+// The requests in flight, first sent first, and a reader for every event after
+// them. Once the stream has ended the reader's events are closed.
 func (s *stream) join() ([]StreamEvent, *streamReader) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -293,10 +221,8 @@ func (s *stream) join() ([]StreamEvent, *streamReader) {
 	return inFlight, r
 }
 
-// doing returns what the requests in flight are doing, by the session, pool
-// and model they're of, as an assignment's InFlight gives it: status.Answering
-// where an answer streams to any of them, else status.Asking. The client's
-// quota checks, which are no session's work, are left out.
+// By full session, pool and model. The client's quota checks are no session's
+// work, so they're left out.
 func (s *stream) doing() map[key]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -313,9 +239,8 @@ func (s *stream) doing() map[key]string {
 	return doing
 }
 
-// startPacing starts telling of the progress of the requests' answers, as
-// the first reader joins, whose inflight events tell it of their progress so
-// far: the pacer sleeps until an answer streams more. s.mu must be held.
+// The first reader has just been told how far each answer is, so progress goes
+// from there. s.mu must be held.
 func (s *stream) startPacing() {
 	for _, f := range s.flying {
 		f.told = f.Chars
@@ -324,7 +249,7 @@ func (s *stream) startPacing() {
 	go s.pace(s.pacing, s.stir)
 }
 
-// leave stops telling r of events, as it goes. Leaving again does nothing.
+// It can be called more than once.
 func (s *stream) leave(r *streamReader) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -338,10 +263,8 @@ func (s *stream) leave(r *streamReader) {
 	}
 }
 
-// end ends the stream, as the router restarts: each reader's events close
-// behind what it has been told of, which it writes before it leaves, and a
-// reader joining from now on is told of nothing. It waits for the readers to
-// leave, within at most, as the control API's closing would cut them off.
+// Each reader still writes what it has been told of before it leaves. It waits
+// for them, as the control API's closing would cut them off.
 func (s *stream) end(within time.Duration) {
 	s.mu.Lock()
 	s.ended = true
@@ -362,8 +285,7 @@ func (s *stream) end(within time.Duration) {
 	}
 }
 
-// drop stops telling r of events, and closes them, stopping telling of
-// progress once no reader is left. s.mu must be held.
+// s.mu must be held.
 func (s *stream) drop(r *streamReader) {
 	delete(s.readers, r)
 	close(r.events)
@@ -373,10 +295,6 @@ func (s *stream) drop(r *streamReader) {
 	}
 }
 
-// pace tells of the progress of the requests' answers, as tellProgress does,
-// every progressEvery while they stream more, from progressEvery after stir
-// wakes it, as an answer streams more, sleeping again once a look finds none
-// has, until stop is closed.
 func (s *stream) pace(stop, stir <-chan struct{}) {
 	timer := time.NewTimer(progressEvery)
 	timer.Stop()
@@ -398,10 +316,9 @@ func (s *stream) pace(stop, stir <-chan struct{}) {
 	}
 }
 
-// tellProgress tells every reader of each request whose answer has streamed
-// more characters since it was last told of, for the pacer stop stops, and
-// reports whether there were any: when there were none, the pacer is idle
-// from then on. A pacer stopped, as the last reader left, tells of nothing.
+// It reports whether any answer had streamed more. If not, the pacer is marked
+// idle, to be woken through stir. A pacer whose last reader has left tells
+// nothing.
 func (s *stream) tellProgress(stop <-chan struct{}) bool {
 	s.mu.Lock()
 	if s.pacing != stop {
@@ -425,12 +342,8 @@ func (s *stream) tellProgress(stop <-chan struct{}) bool {
 	return told
 }
 
-// serveStream answers GET /stream, of the requests routed within the pool rd
-// reads: those in flight as the reader joins, then every event of the stream
-// as it comes, a line of JSON each, until the reader goes or is dropped, the
-// stream ends, or the control API closes; or until the pool it named, or the
-// one the verbs act on where it named none, is another, as following says,
-// for it to join again and be told of that pool's.
+// It ends if the pool the reader asked for is now another, so the reader joins
+// again and is told of that pool's requests.
 func (r *Router) serveStream(w http.ResponseWriter, req *http.Request, rd poolRead) {
 	inFlight, reader := r.stream.join()
 	defer r.stream.leave(reader)
@@ -457,12 +370,8 @@ func (r *Router) serveStream(w http.ResponseWriter, req *http.Request, rd poolRe
 	}
 }
 
-// following returns the pool a reader of the stream reads, rd, as the pools
-// stand now, once they've changed, reporting whether it reads it still: while
-// the pool named, "" for none, is the one it was answered for, as the pools
-// now answer for it. A config that comes to have pools changes that for
-// every reader; another unfenced pool, for one that named none; and its
-// pool's removal, for one that named it.
+// named is "" if the reader named no pool. It reports false once that name
+// stands for another pool, or none.
 func (r *Router) following(rd poolRead, named string) (poolRead, bool) {
 	t := r.state.pools.current()
 	if pool, err := t.asked(named); err != nil || pool != rd.pool {
@@ -471,13 +380,10 @@ func (r *Router) following(rd poolRead, named string) (poolRead, bool) {
 	return r.state.poolReadOf(t, rd.pool), true
 }
 
-// routedIn returns those of events that tell of requests routed within the
-// pool rd reads.
 func routedIn(rd poolRead, events []StreamEvent) []StreamEvent {
 	return slices.DeleteFunc(events, func(e StreamEvent) bool { return !rd.routes(e.Pool) })
 }
 
-// gather returns e and every event after it that has already come.
 func gather(e StreamEvent, events <-chan StreamEvent) []StreamEvent {
 	gathered := []StreamEvent{e}
 	for {
@@ -493,9 +399,6 @@ func gather(e StreamEvent, events <-chan StreamEvent) []StreamEvent {
 	}
 }
 
-// writeEvents writes events to a reader of the stream, a line of JSON each,
-// and has them sent, giving the reader streamWriteWait to take them. It
-// reports whether it did.
 func writeEvents(w http.ResponseWriter, events []StreamEvent) bool {
 	response := http.NewResponseController(w)
 	_ = response.SetWriteDeadline(time.Now().Add(streamWriteWait))

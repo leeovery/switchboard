@@ -11,14 +11,10 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// A session's name, as run tells it, is kept with its assignment, in the
-// state file and on its line, cleaned and cut as a line keeps it, and never
-// sent upstream; one that's missing or doesn't decode names none, and the
-// request goes as it would without it.
 func TestASessionsNameReachesItsAssignmentTheStateFileAndTheLedgerAndOutlivesARestart(t *testing.T) {
 	tests := []struct {
 		name string
-		// sent is the header's value run sends, "" for none.
+		// sent is "" if run sends none.
 		sent, want string
 	}{
 		{name: "none, the session named by none, as before names were told"},
@@ -64,9 +60,6 @@ func TestASessionsNameReachesItsAssignmentTheStateFileAndTheLedgerAndOutlivesARe
 	}
 }
 
-// An assignment holds the name its session's last request to name a place
-// gave, a directory or a name, so a session resumed outside every terminal
-// session is named by none, and a request naming no place keeps the name.
 func TestAnAssignmentHoldsTheNameItsSessionsLastRequestToNameAPlaceGave(t *testing.T) {
 	up := newUpstream(t, answerOK)
 	rt := newRouter(t, up.URL)
@@ -80,8 +73,7 @@ func TestAnAssignmentHoldsTheNameItsSessionsLastRequestToNameAPlaceGave(t *testi
 	steps := []struct {
 		about             string
 		dir, named, model string
-		// want is the name each of the session's models' assignments holds.
-		want map[string]string
+		want              map[string]string
 	}{
 		{about: "naming one", dir: "~/Code/api", named: "deploy", model: opus, want: map[string]string{opus: "deploy"}},
 		{about: "naming no place, as a claude run didn't start, the name kept", model: opus, want: map[string]string{opus: "deploy"}},
@@ -106,8 +98,6 @@ func TestAnAssignmentHoldsTheNameItsSessionsLastRequestToNameAPlaceGave(t *testi
 	}
 }
 
-// sessionName is the name the assignment of the session sessionID holds, as
-// the router answers the client given.
 func sessionName(t *testing.T, client *router.Client) string {
 	t.Helper()
 	s, err := client.Session(t.Context(), sessionID)

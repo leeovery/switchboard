@@ -62,12 +62,8 @@ func TestTheStateTellsOfExtraUsageTaken(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// change changes s, whose reading of work's session, and extra usage
-		// of side, were taken in off the answers to requests sent after
-		// earlier.
-		change func(s *state, earlier moment)
-		// want counts the changes told of, and wantRoutine the routine ones:
-		// readings off the answers to requests, and how probes went.
+		// What s holds came from answers to requests sent after earlier.
+		change            func(s *state, earlier moment)
 		want, wantRoutine changeCount
 	}{
 		{name: "off an answer", change: func(s *state, _ moment) { s.recordExtra("work", extraWarned, s.mark()) }, wantRoutine: 1},
@@ -172,8 +168,6 @@ func TestTheStateFileKeepsEachAccountsExtraUsage(t *testing.T) {
 	}
 }
 
-// extraText gives extra usage as JSON, its utilization's value rather than
-// its address.
 func extraText(e quota.ExtraUsage) string {
 	data, err := json.Marshal(e)
 	if err != nil {

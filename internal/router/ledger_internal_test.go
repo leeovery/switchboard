@@ -28,45 +28,32 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// The user agent and betas of the requests the ledger's tests send, as
-// Claude Code sends them.
 const (
 	testAgent = "claude-cli/2.1.300 (external, cli)"
 	testBetas = "oauth-2025-04-20, context-1m-2025-08-07"
 )
 
 func TestTheLedgerHoldsALineOfEachRoutedRequest(t *testing.T) {
-	// quotaCheck is Claude Code's quota check, on Claude Haiku.
 	const quotaCheck = `{"model":"` + haiku + `","max_tokens":1,"messages":[{"role":"user","content":"quota"}]}`
 	asked := stickyLine()
-	// answered is what the answer AnswerPieces streams tells of itself, and
-	// its usage, which Message's is too.
 	answered := ledger.Reply{Answer: ledger.Answer{Model: opus, Stop: "end_turn"}, Usage: claudetest.AnswerUsage}
-	// limited is an answer's header as the API gives it, its id and its usage
-	// headers, of a stream of events; and the limits a line has of them.
 	limited := http.Header{"Content-Type": {"text/event-stream"}, "Request-Id": {"req_011CTest"},
 		"Anthropic-Ratelimit-Unified-Status": {"allowed"}, "Anthropic-Ratelimit-Unified-5h-Utilization": {"0.23"}}
 	limits := map[string]string{"status": "allowed", "5h-utilization": "0.23"}
-	// unreadable is an answer encoded as the router can't decode.
 	const unreadable = "\x1b\x2c\x00\xf8 brotli, notionally"
-	// overflowing is a streamed answer longer than can wait to be counted.
 	overflowing := claudetest.MessageStart + strings.Repeat(claudetest.TextDelta(strings.Repeat("x", 1000)), tapMost/1000) + claudetest.MessageEnd
 	tests := []struct {
 		name string
-		// path is the request's, /v1/messages unless it says, and body its
-		// body, opusAsked unless it says, of session.
+		// path is /v1/messages if "", and body opusAsked.
 		path, body, session string
-		// work and side are the answers of each, in turn.
-		work, side []answer
-		// late is how long the counting of an answer takes to start, if it's
-		// late.
+		work, side          []answer
+		// How long the counting takes to start.
 		late time.Duration
-		// goneAfter is when the client goes, if it does, and cutAfter when the
-		// router cuts the request off as it stops, if it does.
+		// goneAfter is the client going, and cutAfter the router cutting the
+		// request off. Never if zero.
 		goneAfter, cutAfter time.Duration
 		want                ledger.Line
-		// wantAnswer is the answer the client gets, where it matters.
-		wantAnswer string
+		wantAnswer          string
 	}{
 		{
 			name:    "a streamed answer, its first byte a second on, its end five after",
@@ -253,8 +240,7 @@ func TestTheLedgerHoldsALineOfEachRoutedRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				// The session is on work, but for the quota check's, which is
-				// new. Side has room too, and its quota needs using sooner.
+				// The quota check's session is new.
 				r := newTestRouter(t, at(start), &stubProber{})
 				r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 				r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
@@ -278,8 +264,6 @@ func TestTheLedgerHoldsALineOfEachRoutedRequest(t *testing.T) {
 
 func TestTheLedgerHoldsALineOfARequestTheRouterAnswersItself(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		// Work and side keep a tenth of every window back, and are at their
-		// reserves: work in its session, side in its week.
 		accounts := []config.Account{
 			{ID: "work", Label: "Work", Primary: true, Reserve: 0.1},
 			{ID: "personal", Label: "Personal"},
@@ -314,8 +298,6 @@ func TestTheLedgerHoldsALineOfARequestTheRouterAnswersItself(t *testing.T) {
 }
 
 func TestALineOfAnAnswerHeldBackIsOfItsAccountAsItWasPicked(t *testing.T) {
-	// Work refuses the request, which moves to side, at its limit, then to
-	// personal, which refuses it too: side's 429 is the client's.
 	held := edited(stickyLine(), func(l *ledger.Line) {
 		l.Account, l.Reason = "side", "moved: work was refused"
 		l.Tried = []ledger.Tried{{Account: "work", Why: whyRefused}, {Account: "side", Why: whyLimit}, {Account: "personal", Why: whyRefused}}
@@ -332,8 +314,6 @@ func TestALineOfAnAnswerHeldBackIsOfItsAccountAsItWasPicked(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				// Personal has a token too. Session one is on work. Work's quota
-				// needs using soonest, so a new session goes there, then side's.
 				r := newTestRouterReading(t, at(start), &stubProber{}, tokenstest.Files{"work": workToken, "personal": personalToken, "side": sideToken}.Read)
 				soonestWeek := soonWeek
 				soonestWeek.ResetsAt = start.Add(12 * time.Hour)
@@ -359,9 +339,6 @@ func TestALineKeepsAMoveAnotherRequestOfItsSessionStayedOn(t *testing.T) {
 		r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 		r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, start)
-		// Work refuses the first request, which moves the session to side,
-		// where the request is held until the second, which stays there, has
-		// been served; then side refuses it too.
 		release := make(chan struct{})
 		r.proxy.transport = &scriptedUpstream{answers: map[string][]answer{workToken: {forbidden}, sideToken: {heldUntil(release, forbidden), served}}}
 		lines := keepingLedger(t, r)
@@ -386,17 +363,13 @@ func TestALineKeepsAMoveAnotherRequestOfItsSessionStayedOn(t *testing.T) {
 
 func TestTheLedgerHoldsALineOfARequestWhoseBodyCouldntBeRead(t *testing.T) {
 	betas := []string{"oauth-2025-04-20", "context-1m-2025-08-07"}
-	// hints are what the request's header says of it, which the router reads
-	// without its body.
 	hints := ledger.Hints{Prompt: "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", Class: "main"}
 	tests := []struct {
 		name string
 		path string
-		// body is the request's body, as its client, whose context is ctx,
-		// sends it.
 		body func(ctx context.Context) io.Reader
-		// goneAfter is when the client goes, if it does, and cutAfter when the
-		// router cuts the request off as it stops, if it does.
+		// goneAfter is the client going, and cutAfter the router cutting the
+		// request off. Never if zero.
 		goneAfter, cutAfter time.Duration
 		want                ledger.Line
 	}{
@@ -477,21 +450,16 @@ func TestTheLedgerHoldsALineOfARequestWhoseBodyCouldntBeRead(t *testing.T) {
 
 func TestABodyTheRouterCantReadIsAnsweredWhoeverIsLeftToReadIt(t *testing.T) {
 	tests := []struct {
-		name string
-		// framing is the header that frames the request's body, of which the
-		// client sends body, then does as then does, where it's given.
+		name    string
 		framing string
 		body    io.Reader
 		then    func(*net.TCPConn) error
-		// stop is set where the router stops as the client waits, cutting the
-		// request off.
+		// The router stops while the client waits.
 		stop bool
-		// wantAnswer is the status of the answer that comes back on the wire,
-		// 0 for none, and wantError the type of the error it gives.
+		// 0 if no answer comes back.
 		wantAnswer int
 		wantError  string
-		// want is the line's status, and how the request finished.
-		want ledger.Line
+		want       ledger.Line
 	}{
 		{
 			name: "a body over the cap", framing: "Content-Length: " + strconv.Itoa(maxBody+1), body: io.LimitReader(zeros{}, maxBody+1),
@@ -540,9 +508,9 @@ func TestABodyTheRouterCantReadIsAnsweredWhoeverIsLeftToReadIt(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = conn.Close() })
 			answers := bufio.NewReader(conn)
-			// The client sends the body once the router asks for it, as
-			// Expect: 100-continue has it, so the router is reading it as the
-			// client goes on.
+			// With Expect: 100-continue the client sends the body once the
+			// router asks for it, so the router is reading as the client goes
+			// on.
 			header := "POST /v1/messages HTTP/1.1\r\nHost: switchboard\r\nAuthorization: Bearer " + workToken + "\r\nExpect: 100-continue\r\n" + tt.framing + "\r\n\r\n"
 			if _, err := io.WriteString(conn, header); err != nil {
 				t.Fatal(err)
@@ -576,9 +544,7 @@ func TestABodyTheRouterCantReadIsAnsweredWhoeverIsLeftToReadIt(t *testing.T) {
 	}
 }
 
-// answerOn reads the answer that comes back on a connection: its status, and
-// the type of the error its body gives; 0 where none comes, as when the
-// connection has closed.
+// 0 if none comes, as when the connection has closed.
 func answerOn(answers *bufio.Reader) (int, string) {
 	resp, err := http.ReadResponse(answers, nil)
 	if err != nil {
@@ -597,7 +563,6 @@ func TestALinesAtIsWhenItsRequestArrivedThoughItsBodyCameLater(t *testing.T) {
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, began)
 		r.proxy.transport = scripted(served, served)
 		lines := keepingLedger(t, r)
-		// The request's body comes a second after its header.
 		req := claudeCodeAsks(t.Context(), "/v1/messages", "one", &paced{ctx: t.Context(), pause: time.Second, pieces: []string{opusAsked}})
 
 		r.Proxy().ServeHTTP(httptest.NewRecorder(), req)
@@ -606,31 +571,26 @@ func TestALinesAtIsWhenItsRequestArrivedThoughItsBodyCameLater(t *testing.T) {
 	})
 }
 
-// messageWhole answers with a message whole, not streamed.
 func messageWhole(r *http.Request) *http.Response {
 	return respond(r, http.StatusOK, http.Header{"Content-Type": {"application/json"}}, claudetest.Message)
 }
 
-// answeredAs answers with the header and body given.
 func answeredAs(h http.Header, body string) answer {
 	return func(r *http.Request) *http.Response {
 		return respond(r, http.StatusOK, h.Clone(), body)
 	}
 }
 
-// with returns h with the header name set to value.
 func with(h http.Header, name, value string) http.Header {
 	h = h.Clone()
 	h.Set(name, value)
 	return h
 }
 
-// countAnswered answers a count of a request's tokens.
 func countAnswered(r *http.Request) *http.Response {
 	return respond(r, http.StatusOK, http.Header{"Content-Type": {"application/json"}}, `{"input_tokens":1234}`)
 }
 
-// heldUntil answers as then does, once release closes.
 func heldUntil(release <-chan struct{}, then answer) answer {
 	return func(r *http.Request) *http.Response {
 		<-release
@@ -638,8 +598,7 @@ func heldUntil(release <-chan struct{}, then answer) answer {
 	}
 }
 
-// after answers as then does, once d has passed, or not at all, should the
-// request's context end first.
+// It doesn't answer if the request's context ends first.
 func after(d time.Duration, then answer) answer {
 	return func(r *http.Request) *http.Response {
 		if sleep(r.Context(), d) != nil {
@@ -649,7 +608,6 @@ func after(d time.Duration, then answer) answer {
 	}
 }
 
-// zeros reads as endless zero bytes.
 type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) {
@@ -657,38 +615,27 @@ func (zeros) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// stickyLine is the line of a request routeAs sends, of session one, asking
-// opusAsked, answered on work, where its session sticks: what else befalls a
-// request, a test edits in.
 func stickyLine() ledger.Line {
 	return ledger.Line{At: start, Kind: ledger.KindMessage, Session: "one", Model: opus, Account: "work", Reason: reasonSticky,
 		Status: http.StatusOK, Attempts: 1, Agent: testAgent, Betas: []string{"oauth-2025-04-20", "context-1m-2025-08-07"},
 		Shape: ledger.Shape{Bytes: len(opusAsked), MaxTokens: new(int64(1))}}
 }
 
-// edited returns line as change edits it.
 func edited(line ledger.Line, change func(*ledger.Line)) ledger.Line {
 	change(&line)
 	return line
 }
 
-// ms is n milliseconds, as a line gives them where they may not be given.
 func ms(n int64) *int64 {
 	return new(n)
 }
 
-// routeAs has the router's proxy route a request to path, whose body is
-// body, of session, on work's token, as Claude Code sends one, from a client
-// whose context is ctx, and returns what it answered.
 func routeAs(ctx context.Context, r *Router, path, session, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	r.Proxy().ServeHTTP(rec, claudeCodeAsks(ctx, path, session, strings.NewReader(body)))
 	return rec
 }
 
-// claudeCodeAsks is a request to path, whose body body reads, of session, on
-// work's token, as Claude Code sends one, from a client whose context is
-// ctx.
 func claudeCodeAsks(ctx context.Context, path, session string, body io.Reader) *http.Request {
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, path, body)
 	req.Header.Set("Authorization", "Bearer "+workToken)
@@ -698,9 +645,7 @@ func claudeCodeAsks(ctx context.Context, path, session string, body io.Reader) *
 	return req
 }
 
-// keepingLedger has the router keep its request ledger in a directory of the
-// test's, and returns what reads back the lines it holds, once it has written
-// every line noted to it, which stops it.
+// lines stops the ledger, so it can be called only once.
 func keepingLedger(t *testing.T, r *Router) (lines func() []ledger.Line) {
 	t.Helper()
 	dir := t.TempDir()
@@ -718,8 +663,6 @@ func keepingLedger(t *testing.T, r *Router) (lines func() []ledger.Line) {
 	}
 }
 
-// ledgerLines returns the lines the request ledger's plain files in dir hold,
-// each day's in the order written.
 func ledgerLines(t testing.TB, dir string) []ledger.Line {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(dir, "requests-*.jsonl"))
@@ -748,8 +691,7 @@ func ledgerLines(t testing.TB, dir string) []ledger.Line {
 	return lines
 }
 
-// checkLines checks the ledger holds the lines want, in order, but for their
-// requests' ids, which count up from a random start.
+// Request ids count up from a random start.
 func checkLines(t *testing.T, got []ledger.Line, want ...ledger.Line) {
 	t.Helper()
 	if len(got) != len(want) {
@@ -764,8 +706,6 @@ func checkLines(t *testing.T, got []ledger.Line, want ...ledger.Line) {
 	}
 }
 
-// showLines shows lines as the ledger writes them, a line of JSON each, for a
-// readable diff.
 func showLines(lines []ledger.Line) string {
 	var b strings.Builder
 	encoder := json.NewEncoder(&b)

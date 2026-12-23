@@ -24,11 +24,8 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// extraToken is extra's token, as pairedTokens has it.
 const extraToken = "test-token-extra"
 
-// pairedAccounts are two accounts in each of testPools: work, the primary,
-// and side in Default; personal, the primary, and extra in Acme.
 func pairedAccounts() config.Accounts {
 	return config.Accounts{
 		{ID: "work", Label: "Work", Pool: defaultPool, Primary: true},
@@ -38,16 +35,11 @@ func pairedAccounts() config.Accounts {
 	}
 }
 
-// pairedTokens has every one of pairedAccounts' tokens.
 var pairedTokens = tokenstest.Files{"work": workToken, "personal": personalToken, "side": sideToken, "extra": extraToken}
 
-// pairedWeeks are pairedAccounts' weeks as newPairedRouter reads them: work's
-// quota and personal's need using first, so each pool sends a new session to
-// its primary unless pinned.
+// Each pool sends a new session to its primary, unless pinned.
 var pairedWeeks = map[string]quota.Window{"work": soonWeek, "personal": soonWeek, "side": laterWeek, "extra": laterWeek}
 
-// newPairedRouter builds a router of pairedAccounts as newPairedRouterOf
-// does, pairedWeeks read.
 func newPairedRouter(t *testing.T, now func() time.Time) (*Router, *scriptedUpstream) {
 	t.Helper()
 	r, upstream := newPairedRouterOf(t, now, pairedAccounts())
@@ -55,9 +47,6 @@ func newPairedRouter(t *testing.T, now func() time.Time) (*Router, *scriptedUpst
 	return r, upstream
 }
 
-// newPairedRouterOf builds a router on now's time of the accounts given,
-// pairedAccounts as configured otherwise, in testPools, each with a token,
-// serving every request on any account, nothing read.
 func newPairedRouterOf(t *testing.T, now func() time.Time, accounts config.Accounts) (*Router, *scriptedUpstream) {
 	t.Helper()
 	cfg := testConfig(now, &stubProber{}, pairedTokens.Read)
@@ -68,8 +57,6 @@ func newPairedRouterOf(t *testing.T, now func() time.Time, accounts config.Accou
 	return r, upstream
 }
 
-// moveAccount has r's pools follow a config that puts the account with the
-// given id in the pool given, and the rest as r's pools last followed them.
 func moveAccount(r *Router, id, pool string) {
 	m := r.state.pools
 	m.mu.Lock()
@@ -83,8 +70,6 @@ func moveAccount(r *Router, id, pool string) {
 	m.follow(accounts, pools)
 }
 
-// askedOK has r's control API answer a request of method for target, with
-// body, failing the test unless it's answered 200.
 func askedOK(t *testing.T, r *Router, method, target, body string) {
 	t.Helper()
 	if rec := askControl(t, r, method, target, body); rec.Code != http.StatusOK {
@@ -92,8 +77,6 @@ func askedOK(t *testing.T, r *Router, method, target, body string) {
 	}
 }
 
-// newSessionsIn has r route a new session in each pool, Default's then
-// Acme's, each named by the pool and n, and returns where each went.
 func newSessionsIn(t *testing.T, r *Router, upstream *scriptedUpstream, n string) []string {
 	t.Helper()
 	was := len(upstream.sent())
@@ -109,8 +92,7 @@ func TestEachPoolsRequestsGoToItsOwnPinAlone(t *testing.T) {
 
 	steps := []struct {
 		name string
-		// ask is what the control API is asked, before a new session in each
-		// pool is routed; want is where they go, Default's then Acme's.
+		// want has Default's session, then Acme's.
 		method, target, body string
 		want                 []string
 	}{
@@ -149,9 +131,8 @@ func TestEachPoolsRequestsGoToItsOwnPinAlone(t *testing.T) {
 func TestAPinMovesThePoolsRunningSessionsAlone(t *testing.T) {
 	tests := []struct {
 		name string
-		// pin is what's pinned, with move; want is where Default's running
-		// session, on side, and Acme's, on extra, go next, neither on its
-		// pool's best account; moved is the session it moves.
+		// want has Default's running session, then Acme's, neither on its
+		// pool's best account to start with.
 		pin   string
 		want  []string
 		moved string
@@ -222,7 +203,7 @@ func TestForceClearsTheOwnPinsOfThePoolsSessionsAlone(t *testing.T) {
 func TestASessionsOwnPinToAnotherPoolsAccountIsRefused(t *testing.T) {
 	tests := []struct {
 		name, session, pool, account string
-		// sideLabel labels side apart from its id, where it's set.
+		// If set, differs from side's id.
 		sideLabel string
 		refused   string
 	}{
@@ -366,8 +347,7 @@ func TestAPinKeptFromBeforePoolsIsItsAccountsPools(t *testing.T) {
 	tests := []struct {
 		name     string
 		accounts string
-		// want are the pins taken in, by pool.
-		want map[string][]string
+		want     map[string][]string
 	}{
 		{name: "Acme's accounts", accounts: `["extra", "personal"]`, want: map[string][]string{acmePool: {"personal", "extra"}}},
 		{name: "Default's accounts", accounts: `["side"]`, want: map[string][]string{defaultPool: {"side"}}},
@@ -423,7 +403,6 @@ func TestAPinFromBeforePoolsHoldsInItsPoolOnceThePoolsAreTakenUp(t *testing.T) {
 	readWeeks(r, map[string]quota.Window{"work": soonWeek, "personal": laterWeek, "side": laterWeek})
 	askedOK(t, r, http.MethodPost, "/pin", `{"accounts": ["personal"]}`)
 
-	// The pools come in, personal in Acme: the pin is Acme's.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 	routeIn(t, r, personalToken, "acme", acmePool, nil)
@@ -442,7 +421,6 @@ func TestAPinFromBeforePoolsHoldsInItsPoolOnceThePoolsAreTakenUp(t *testing.T) {
 		t.Errorf("Acme's document holds pin %+v, want personal's", doc.Pin)
 	}
 
-	// Unpinning Default leaves Acme's; unpinning Acme clears it.
 	askedOK(t, r, http.MethodDelete, withPool("/pin", defaultPool), "")
 	if got := r.poolPin(acmePool); !slices.Equal(got.Accounts, []string{"personal"}) {
 		t.Errorf("Acme's pin is %+v once Default was unpinned, want personal's", got)
@@ -520,12 +498,10 @@ func TestEachPoolsPinIsFittedToThePools(t *testing.T) {
 		return status.Pin{Accounts: ids, Since: since, Move: true}
 	}
 	tests := []struct {
-		name  string
-		table *poolTable
-		ps    pins
-		want  pins
-		// gone are the pins dropped whole, by the pool each was the pin of;
-		// logged are what the log says of what's left out, each in order.
+		name   string
+		table  *poolTable
+		ps     pins
+		want   pins
 		gone   []gonePin
 		logged []string
 	}{
@@ -644,8 +620,7 @@ func TestEachPoolsPinIsFittedToThePools(t *testing.T) {
 	}
 }
 
-// The detector is what holds this test: a pin set or cleared, a session's
-// own pin given, and requests routed, as the pools change under them.
+// The race detector is what makes this test worth running.
 func TestAPinSetRacesAChangeToThePools(t *testing.T) {
 	logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, "")
@@ -707,8 +682,7 @@ func TestAPinSetRacesAChangeToThePools(t *testing.T) {
 	}
 }
 
-// lastToldOf returns the kind of the event r told last of the pin of the
-// pool with the given id, set or given back: "" where it told none.
+// "" if none was told.
 func lastToldOf(r *Router, pool string) string {
 	for _, e := range r.recent.events() {
 		if e.Pool == pool && e.Session == "" && (e.Kind == status.EventPin || e.Kind == status.EventAuto) {
@@ -718,8 +692,7 @@ func lastToldOf(r *Router, pool string) string {
 	return ""
 }
 
-// keptPinOf returns the pin of the pool with the given id the state's copy
-// holds: zero where it has none.
+// The state's own copy, zero if there's none.
 func keptPinOf(r *Router, pool string) status.Pin {
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
@@ -740,8 +713,6 @@ func TestTheStateHoldsThePinsTheSessionsDo(t *testing.T) {
 	}
 }
 
-// autosOf returns the events r keeps of routing given back to it, as pin auto
-// files them.
 func autosOf(r *Router) []status.Event {
 	return slices.DeleteFunc(r.recent.events(), func(e status.Event) bool { return e.Kind != status.EventAuto })
 }
@@ -753,8 +724,6 @@ func TestAnAccountLeavingItsPoolLeavesThePoolsPin(t *testing.T) {
 	r.file.load(path)
 	askedOK(t, r, http.MethodPost, "/pin", `{"accounts": ["side"]}`)
 
-	// Side moves to Acme: it leaves Default's pin, which goes with it, and
-	// isn't Acme's pin either.
 	moveAccount(r, "side", acmePool)
 	for _, pool := range []string{defaultPool, acmePool} {
 		if got := r.poolPin(pool); !got.IsZero() {
@@ -771,8 +740,6 @@ func TestAnAccountLeavingItsPoolLeavesThePoolsPin(t *testing.T) {
 		t.Errorf("once side moved to Acme, new sessions in Default and Acme went out on %q, want %q: neither pinned", got, want)
 	}
 
-	// Side comes back: Default's pin doesn't come back with it, nor does a
-	// restart bring it back.
 	moveAccount(r, "side", defaultPool)
 	if got := r.poolPin(defaultPool); !got.IsZero() {
 		t.Errorf("Default's pin is %+v once side came back, want none", got)
@@ -799,8 +766,6 @@ func TestPinAutoForAPoolWhosePinsAccountsHaveLeftItFilesNothing(t *testing.T) {
 	}
 }
 
-// givenBack returns what r's events of routing given back to it tell, oldest
-// first: the accounts, the pool and who gave it back.
 func givenBack(r *Router) []status.Event {
 	var told []status.Event
 	for _, e := range slices.Backward(autosOf(r)) {
@@ -879,9 +844,7 @@ func TestEachPinThePoolsNoLongerLeaveStandingIsToldAsGivenBackByTheRouter(t *tes
 
 func TestAPinWhoseAccountsThePoolsMovedSinceItWasReadIsRefused(t *testing.T) {
 	tests := []struct {
-		name string
-		// ids are the accounts pinned, read as Default's before side moves
-		// to Acme; refused is what the refusal says.
+		name    string
 		ids     []string
 		refused string
 	}{
@@ -926,8 +889,6 @@ func TestAPinFromBeforePoolsStaysInItsPoolAsItsAccountMoves(t *testing.T) {
 			r.file.load(state)
 			askedOK(t, r, http.MethodPost, "/pin", `{"accounts": ["side"]}`)
 
-			// The pools come in, side in Default: the pin is Default's, once
-			// and for all.
 			writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
 			r.upkeep.look()
 			if got := r.sessions.pinsNow(); len(got) != 1 || !slices.Equal(got[defaultPool].Accounts, []string{"side"}) {
@@ -939,8 +900,6 @@ func TestAPinFromBeforePoolsStaysInItsPoolAsItsAccountMoves(t *testing.T) {
 				r.file.load(state)
 			}
 
-			// Side moves to Acme: the pin stays Default's, and goes as side
-			// leaves it.
 			writeConfigFile(t, path, poolsTOML(acmePool, defaultTOML, acmeTOML))
 			r.upkeep.look()
 			upstream := servingAll(served, served, served)
@@ -979,8 +938,6 @@ func TestAPoolsPinSpendsTheReserveOfItsOwnAccountsAloneAsTheCapsAreTold(t *testi
 		r.recent.look()
 	}
 
-	// Side, Default's, and extra, Acme's, reach their reserves: Acme's pin
-	// spends extra's, and Default's side is capped.
 	reads(0.5)
 	reads(0.95)
 	var capped []string
@@ -994,8 +951,6 @@ func TestAPoolsPinSpendsTheReserveOfItsOwnAccountsAloneAsTheCapsAreTold(t *testi
 	}
 }
 
-// pinnedAccounts returns the accounts each pool's pin r holds names, by the
-// pool's id.
 func pinnedAccounts(r *Router) map[string][]string {
 	pinned := make(map[string][]string)
 	for pool, pin := range r.sessions.pinsNow() {
@@ -1017,10 +972,7 @@ func TestAClosedTableLeavesEachPoolsPinStandingTillThePoolsComeBack(t *testing.T
 		t.Fatalf("the pools are %+v, want them closed: the move is done, the config names none, and no record tells them", r.state.pools.current())
 	}
 
-	// The state file keeps each pool's pin, and a session of Default's: the
-	// pins stand while nothing is routed, a pool's pin can be neither set nor
-	// cleared, and the session can't be pinned. Its own pin could still be
-	// cleared, as that needs no pool.
+	// Its own pin could still be cleared, as that needs no pool.
 	state := filepath.Join(t.TempDir(), "state.json")
 	writeFile(t, state, `{"version": 1, "pins": {"`+defaultPool+`": {"accounts": ["side"], "since": "2026-09-28T12:00:00Z"}, "`+acmePool+`": {"accounts": ["personal"], "since": "2026-09-28T12:00:00Z"}},
 		"sessions": [{"session": "one", "model": "`+opus+`", "account": "side", "pool": "`+defaultPool+`", "reason": "new", "assigned_at": "2026-09-28T12:00:00Z", "last_seen": "2026-09-28T12:00:00Z"}]}`)
@@ -1047,7 +999,6 @@ func TestAClosedTableLeavesEachPoolsPinStandingTillThePoolsComeBack(t *testing.T
 		t.Errorf("DELETE /sessions/one/pin while the pools are closed answered %d %s, want 200, the session's own pin cleared", rec.Code, rec.Body)
 	}
 
-	// The config has its pools again: each pin stands in its own.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 	if got := pinnedAccounts(r); !reflect.DeepEqual(got, want) {
@@ -1081,8 +1032,6 @@ func TestAPinAndTheDayRateFromBeforePoolsOutlastAClosedSpellAsThePoolsComeIn(t *
 	clock.now = start.Add(2 * time.Hour)
 	want := demandIn(r, "")
 
-	// The move to pools is done, but the config names none and no record
-	// tells them: nothing is routed, and the pin from before pools stands.
 	r.state.pools.moved = alwaysMoved
 	r.upkeep.look()
 	if r.state.pools.current().closed == "" {
@@ -1092,7 +1041,6 @@ func TestAPinAndTheDayRateFromBeforePoolsOutlastAClosedSpellAsThePoolsComeIn(t *
 		t.Errorf("while the pools are closed, the pins are %q, want the one from before pools, naming side, as it stood", got)
 	}
 
-	// The pools come in: the pin and the day rate are the first pool's.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 	if got := pinnedAccounts(r); !reflect.DeepEqual(got, map[string][]string{defaultPool: {"side"}}) {
@@ -1114,8 +1062,6 @@ func TestAPinFromBeforePoolsIsTheFirstPoolsOnceTheMoveTakesItsPoolsUp(t *testing
 	writeFile(t, state, `{"version": 1, "pin": {"accounts": ["side", "work"], "since": "2026-09-28T12:00:00Z", "move": true}, "sessions": []}`)
 	r.file.load(state)
 
-	// The move writes the first pool in the config, every account in it, and
-	// has the router take it up.
 	writeConfigFile(t, path, accountTOML("work", defaultPool, true)+accountTOML("personal", defaultPool, false)+accountTOML("side", defaultPool, false)+defaultTOML)
 	if !r.takeUpPools() {
 		t.Fatal("takeUpPools() = false, want the router routing in the pools")
@@ -1143,8 +1089,7 @@ func TestAPinFitsToTheAccountsAConfigNamesByTheIDsTheyHadBefore(t *testing.T) {
 	askedOK(t, r, http.MethodPost, "/pin", `{"accounts": ["side"]}`)
 	askedOK(t, r, http.MethodPost, "/pin", `{"accounts": ["personal"]}`)
 
-	// A config put back from before switchboard made ids names each account
-	// by the id it had.
+	// A config put back from before switchboard made ids.
 	writeConfigFile(t, path, accountTOML("old-work", defaultPool, true)+accountTOML("old-personal", acmePool, true)+accountTOML("old-side", defaultPool, false)+defaultTOML+acmeTOML)
 	r.upkeep.look()
 	if got, want := pinnedAccounts(r), map[string][]string{defaultPool: {"side"}, acmePool: {"personal"}}; !reflect.DeepEqual(got, want) {
@@ -1155,8 +1100,6 @@ func TestAPinFitsToTheAccountsAConfigNamesByTheIDsTheyHadBefore(t *testing.T) {
 	}
 }
 
-// swapTo has r's pools replaced by t, and taken up, as follow replaces and
-// takes up a table that differs from the one it had.
 func swapTo(r *Router, t *poolTable) {
 	m := r.state.pools
 	m.mu.Lock()
@@ -1165,7 +1108,6 @@ func swapTo(r *Router, t *poolTable) {
 	m.swapped()
 }
 
-// extraTOML is extra's account in Acme, as a config file writes it.
 const extraTOML = "[[account]]\nid = \"extra\"\nlabel = \"Extra\"\npool = \"" + acmePool + "\"\n"
 
 func TestEachPoolsPinStandsAsAConfigLosesItsPoolsAndTheyStandWithoutIt(t *testing.T) {
@@ -1173,9 +1115,7 @@ func TestEachPoolsPinStandsAsAConfigLosesItsPoolsAndTheyStandWithoutIt(t *testin
 	kept.Accounts = append(kept.Accounts, identity.Entry{ID: "extra", Added: start, Pool: acmePool})
 	tests := []struct {
 		name string
-		// keep has r's pools keep themselves as the config loses them.
 		keep func(m *membership)
-		// says is what the log says of the pools kept.
 		says string
 	}{
 		{
@@ -1201,8 +1141,7 @@ func TestEachPoolsPinStandsAsAConfigLosesItsPoolsAndTheyStandWithoutIt(t *testin
 			askedOK(t, r, http.MethodPost, "/pin", `{"accounts": ["extra"]}`)
 			before := r.state.pools.current()
 
-			// The config loses its pools, and work with them, so the
-			// pools stand without it, as a table of their own.
+			// Work goes with the pools, so they stand without it.
 			writeConfigFile(t, path, unpooledTOML("personal", "side", "extra"))
 			r.upkeep.look()
 			if got := r.state.pools.current(); got == before || !got.pooled() || got.closed != "" {
@@ -1271,7 +1210,6 @@ func TestARouterThatStartsClosedRoutesPrimesAndForecastsEachPoolOnceItHasThem(t 
 		t.Errorf("while the pools are closed, the document primes at %v, want no slot", got)
 	}
 
-	// The config has its pools.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 	readWeeks(r, map[string]quota.Window{"work": soonWeek, "side": laterWeek, "personal": soonWeek})

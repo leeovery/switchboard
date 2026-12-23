@@ -24,10 +24,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// answeringMover is a move onto the accounts' ids that answers each run with
-// the next of its answers, nil once they've run out, counting its runs; has
-// the API asked again after wait more than the wait before, noting each wait
-// before it's handed; and settles failing with unsettled.
+// answers are given in turn, then nil. Each wait is longer than the last by
+// wait.
 type answeringMover struct {
 	answers   []error
 	runs      int
@@ -120,16 +118,14 @@ func TestTheMoveSaysWhatHoldsItUpWhileItWaitsToRunAgain(t *testing.T) {
 	}
 }
 
-// The move waits as its mover says where the API didn't answer, and the
-// retry's wait where it failed otherwise: a run waiting the other's wait, an
-// hour, wouldn't run again before the test's deadline, nor one waiting the
-// retry's in place of its mover's longer one as long as that.
+// A run that waited the wrong one of the two would come after the test's
+// deadline.
 func TestTheMoveWaitsAsItsMoverSaysOnlyWhereTheAPIDidntAnswer(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		err         error
 		retry, wait time.Duration
-		// waits is the wait between the two runs at the least.
+		// The least there is between the two runs.
 		waits time.Duration
 	}{
 		{name: "the API not answering", err: idmove.ErrUnanswered, retry: time.Hour, wait: time.Millisecond},
@@ -190,19 +186,11 @@ func TestNoMoveOwedRunsNothing(t *testing.T) {
 	}
 }
 
-// The router holds the history's rounds for as long as the move onto the ids
-// is owed: from its start, before settle and the history's writers run,
-// whatever Settle does, through a wait for the router to restart onto the
-// new ids, till that move's done; never while the move to pools after it
-// runs, nor with no move onto the ids owed. Once that move's done, and only
-// then, it lets the rounds go, once.
 func TestTheHistoryIsHeldWhileTheMoveOntoTheIDsIsOwed(t *testing.T) {
 	tests := []struct {
-		name  string
-		ids   *answeringMover
-		pools *answeringPoolMover
-		// held is whether the rounds are held as the router starts, and
-		// stays whether they still are once the moves have run.
+		name        string
+		ids         *answeringMover
+		pools       *answeringPoolMover
 		held, stays bool
 	}{
 		{name: "the move onto the ids owed", ids: &answeringMover{}, held: true},
@@ -263,11 +251,6 @@ func TestTheHistoryIsHeldWhileTheMoveOntoTheIDsIsOwed(t *testing.T) {
 	}
 }
 
-// While the move holds the history, the router's request ledger summarises
-// no day and prunes none, and its readings history prunes none; once the
-// move's done, each makes its own round at once, never waiting on the hourly
-// tick: the readings' summarises the ledger's days before it prunes, so only
-// the ledger's own round prunes the ledger's lines past keeping.
 func TestTheRoutersLedgerAndReadingsHistoryKeepNothingTillTheMoveLetsThemGo(t *testing.T) {
 	logstest.Capture(t)
 	cfg := testConfig(at(start), &stubProber{}, testTokens.Read)
@@ -319,18 +302,15 @@ func TestTheRoutersLedgerAndReadingsHistoryKeepNothingTillTheMoveLetsThemGo(t *t
 		t.Errorf("while the move holds the history, a day was summarised %t, the readings or the ledger's lines past keeping pruned %t; want neither", summarised, pruned)
 	}
 	r.moving.run(ctx, func() idmove.History { return idmove.History{} }, nil)
-	// Nothing asks for a round here: the writers' next tick is an hour off,
-	// so only the move's own kick makes one this soon.
+	// The writers' next tick is an hour off, so only the move's end makes a
+	// round this soon.
 	waitFor(t, "the move's done, a day is summarised, and the readings and the ledger's lines past keeping are pruned", func() bool {
 		_, err := os.Stat(ledger.SummaryFile(dir, day))
 		return err == nil && gone(filepath.Join(history, "readings-"+old+".jsonl")) && gone(filepath.Join(dir, "requests-"+old+".jsonl"))
 	})
 }
 
-// answeringPoolMover is a move to pools that answers each run with the next
-// of its answers, nil once they've run out, counting its runs, and noting
-// whether the router took up the pools as each had it, and the runs of the
-// move onto the ids before its first, where it's given that move.
+// answers are given in turn, then nil.
 type answeringPoolMover struct {
 	answers []error
 	runs    int
@@ -351,9 +331,6 @@ func (m *answeringPoolMover) RunBeside(_ context.Context, _ idmove.History, take
 	return m.answers[m.runs-1]
 }
 
-// The move to pools runs once the move onto the ids is done, never while it
-// waits for the router to restart onto the new ids; and runs again while it
-// waits for the router to take up the first pool, till it's done.
 func TestTheMoveToPoolsRunsOnceTheMoveOntoTheIDsIsDone(t *testing.T) {
 	awaiting := status.Moving{Stage: status.MoveAwaitingRestart, Move: status.MovingIDs}
 	tests := []struct {
@@ -387,12 +364,6 @@ func TestTheMoveToPoolsRunsOnceTheMoveOntoTheIDsIsDone(t *testing.T) {
 	}
 }
 
-// While the move to pools is owed alone, the history waits on it, so
-// imports and exports do too, but the move onto the ids isn't owed, so the
-// accounts record is kept in step with the config, and tokens held to their
-// organizations; the status says the move to pools stands as it does, an
-// import is refused in its words, and the move runs again a retry's wait
-// later, done once the router routes in pools.
 func TestWhileTheMoveToPoolsIsOwedTheHistoryWaitsOnItAlone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		pools := &answeringPoolMover{answers: []error{idmove.ErrAwaitingPools}}

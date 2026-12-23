@@ -33,18 +33,13 @@ import (
 )
 
 func TestTheRequestStreamTellsOfEachRequestAsItGoes(t *testing.T) {
-	// quotaCheck is Claude Code's quota check, on Claude Haiku.
 	const quotaCheck = `{"model":"` + haiku + `","max_tokens":1,"messages":[{"role":"user","content":"quota"}]}`
 	tests := []struct {
 		name string
-		// path is the request's, /v1/messages unless it says, body its body,
-		// and session the session it's of.
+		// path is /v1/messages if "".
 		path, body, session string
-		// work and side are the answers of each, in turn.
-		work, side []answer
-		// want are the events the stream tells of the request, but for their
-		// request's id.
-		want []StreamEvent
+		work, side          []answer
+		want                []StreamEvent
 	}{
 		{
 			name:    "a streamed answer",
@@ -152,8 +147,7 @@ func TestTheRequestStreamTellsOfEachRequestAsItGoes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				// The session is on work, but for the quota check's, which is
-				// new. Side has room too, and its quota needs using sooner.
+				// The quota check's session is new.
 				r := newTestRouter(t, at(start), &stubProber{})
 				r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 				r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
@@ -183,8 +177,6 @@ func TestTheRequestStreamTellsOfNoLimitFromBeforeAResetMadeByHand(t *testing.T) 
 		r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 		r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, start)
-		// Work answers the request late, rejected in its session, which the
-		// answer to a request sent after it read reset by hand meanwhile.
 		reset := session
 		reset.Utilization = 0.02
 		late := func(req *http.Request) *http.Response {
@@ -222,7 +214,6 @@ func TestTheRequestStreamTellsOfNoRefusalOfATokenReplacedSince(t *testing.T) {
 		}
 		r := newTestRouterReading(t, at(start), &stubProber{}, read)
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, start)
-		// Work's token is replaced in its file, then refused.
 		refusedOnceReplaced := func(req *http.Request) *http.Response {
 			replaced.Store(true)
 			return unauthorized(req)
@@ -267,18 +258,16 @@ func TestTheRequestStreamCountsAnAnswerAsItCame(t *testing.T) {
 	texts := []string{"Hello, ", "world ☃"}
 	pieces := strings.Join(claudetest.AnswerPieces(texts...), "")
 	tests := []struct {
-		name     string
-		encoding string
-		body     []byte
-		// wantChars and wantTokens are what done gives.
+		name       string
+		encoding   string
+		body       []byte
 		wantChars  int
 		wantTokens *quota.Tokens
 	}{
 		{name: "not encoded", body: []byte(pieces), wantChars: claudetest.AnswerChars(texts...), wantTokens: &claudetest.AnswerTokens},
 		{name: "gzip", encoding: "gzip", body: encoded(t, "gzip", pieces), wantChars: claudetest.AnswerChars(texts...), wantTokens: &claudetest.AnswerTokens},
 		{name: "deflate", encoding: "deflate", body: encoded(t, "deflate", pieces), wantChars: claudetest.AnswerChars(texts...), wantTokens: &claudetest.AnswerTokens},
-		// The standard library has no decoder for br, so its counts go
-		// untold.
+		// The standard library can't decode br.
 		{name: "br", encoding: "br", body: []byte("\x1b\x2c\x00\xf8 brotli, notionally")},
 		{name: "gzip that isn't", encoding: "gzip", body: []byte("not gzip after all")},
 	}
@@ -324,11 +313,8 @@ func TestTheRequestStreamTellsOfAnAnswersProgressEveryQuarterSecondAtMost(t *tes
 		began := time.Now()
 		r := newTestRouter(t, time.Now, &stubProber{})
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, began)
-		// The answer's start, twenty characters of text, one a piece, and its
-		// end, a piece each 101ms from 111ms after the reader joins: the
-		// counting, done with each a millisecond before the next, waits for
-		// it, and counts it as it comes, which never falls as the stream
-		// tells of progress.
+		// One character every 101ms, the first at 212ms, so none is counted at
+		// the moment progress is told, when either could come first.
 		pieces := slices.Concat([]string{claudetest.MessageStart}, slices.Repeat([]string{claudetest.TextDelta("x")}, 20), []string{claudetest.MessageEnd})
 		r.proxy.transport = scripted(streamed(101*time.Millisecond, pieces...), served)
 		reader := joined(t, r)
@@ -342,9 +328,7 @@ func TestTheRequestStreamTellsOfAnAnswersProgressEveryQuarterSecondAtMost(t *tes
 				progress = append(progress, StreamEvent{At: e.At, Kind: e.Kind, Chars: e.Chars})
 			}
 		}
-		// Each quarter second from a quarter second after the first character
-		// came, at 212ms, the characters counted by then; the answer done at
-		// 2.232s, with all twenty.
+		// Every quarter second from 462ms, and done at 2.232s.
 		var want []StreamEvent
 		for i, chars := range []int{3, 5, 8, 10, 13, 15, 18, 20} {
 			want = append(want, StreamEvent{At: began.Add(212*time.Millisecond + time.Duration(i+1)*progressEvery).UTC(), Kind: StreamProgress, Chars: chars})
@@ -363,9 +347,6 @@ func TestAReaderJoiningMidAnswerIsToldOfTheRequestAsItStands(t *testing.T) {
 		began := time.Now()
 		r := newTestRouter(t, time.Now, &stubProber{})
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, began)
-		// A piece each 1.01s: the start, then text, then more, then the end,
-		// each counted as it comes, which never falls as the stream tells of
-		// progress.
 		r.proxy.transport = scripted(streamed(1010*time.Millisecond, claudetest.MessageStart, claudetest.TextDelta("Hello"), claudetest.TextDelta(" world"), claudetest.MessageEnd), served)
 
 		answered := make(chan struct{})
@@ -387,8 +368,7 @@ func TestAReaderJoiningMidAnswerIsToldOfTheRequestAsItStands(t *testing.T) {
 		if !reflect.DeepEqual(inFlight[0], wantInFlight) {
 			t.Errorf("the reader joined to\n%+v\nwant\n%+v", inFlight[0], wantInFlight)
 		}
-		// The rest of the text came, and was counted, at 3.03s, which the
-		// stream tells of a quarter second on.
+		// The rest is counted at 3.03s, and told of a quarter second on.
 		want := []StreamEvent{
 			{At: began.Add(3280 * time.Millisecond).UTC(), Kind: StreamProgress, Request: id, Attempt: 1, Session: "one", Model: opus, Account: "work", Chars: 11},
 			{At: began.Add(4040 * time.Millisecond).UTC(), Kind: StreamDone, Request: id, Attempt: 1, Session: "one", Model: opus, Account: "work",
@@ -477,8 +457,7 @@ func TestEndingTheStreamWaitsForAReaderThatTakesNothingOnlySoLong(t *testing.T) 
 
 func TestAReaderCanLeaveAgain(t *testing.T) {
 	tests := []struct {
-		name string
-		// before is what befalls the stream before the reader leaves twice.
+		name   string
 		before func(s *stream)
 	}{
 		{name: "the reader still reading", before: func(*stream) {}},
@@ -555,8 +534,7 @@ func TestAReaderJoiningOnceTheStreamHasEndedIsToldOfNothing(t *testing.T) {
 
 func TestDoingSaysWhatEachSessionAndModelsRequestsInFlightAreDoing(t *testing.T) {
 	s := newStream(at(start))
-	// one and two are sessions whose ids differ only past what an event
-	// gives of them.
+	// They differ only past what an event gives.
 	long := strings.Repeat("s", 300)
 	one, two := key{session: long + "1", model: opus}, key{session: long + "2", model: opus}
 	sent := func(request string, of key, check bool) func() {
@@ -600,7 +578,6 @@ func TestAReaderJoiningIsToldOfTheLastVerdictOnARequestInFlight(t *testing.T) {
 		began := time.Now().UTC()
 		r := newTestRouter(t, time.Now, &stubProber{})
 		assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, began)
-		// Work throttles the request, which goes again a second on.
 		r.proxy.transport = &scriptedUpstream{answers: map[string][]answer{workToken: {throttled("1"), served}}}
 
 		answered := make(chan struct{})
@@ -741,8 +718,7 @@ func TestARequestsEndIsToldOfBeforeItsHandlerReturns(t *testing.T) {
 	})
 }
 
-// slowCounting is Claude's provider, but for taking a while, late, to start
-// counting an answer, as on a loaded machine.
+// As on a loaded machine.
 type slowCounting struct {
 	claude.Provider
 	late time.Duration
@@ -759,9 +735,6 @@ func TestASessionIsToldOfAsStartedAsTheFirstAnswerOfSuccessComes(t *testing.T) {
 		began := time.Now().UTC()
 		r.state.record("work", []quota.Window{session, soonWeek}, r.state.mark())
 		r.state.record("side", []quota.Window{session, laterWeek}, r.state.mark())
-		// The session's first request is held, and fails; its second, sent
-		// meanwhile, is answered with success, its answer streaming a piece a
-		// second.
 		release := make(chan struct{})
 		r.proxy.transport = &firstHeld{release: release, then: streamed(time.Second, claudetest.AnswerPieces("Hello")...)}
 		started := func() []status.Event {
@@ -785,8 +758,7 @@ func TestASessionIsToldOfAsStartedAsTheFirstAnswerOfSuccessComes(t *testing.T) {
 	})
 }
 
-// firstHeld is an upstream that answers the first request with a 500 once
-// release closes, and every other as then does.
+// It answers the first request with a 500.
 type firstHeld struct {
 	release chan struct{}
 	then    answer
@@ -821,11 +793,8 @@ func TestATapPassesTheAnswerOnUntouchedThoughItsCountingFallsBehind(t *testing.T
 	}
 }
 
-// opusAsked is a request's body asking Claude Opus 5.5 for little.
 const opusAsked = `{"model":"` + opus + `","max_tokens":1}`
 
-// routeAsking has the router's proxy route a messages request of session,
-// whose body is body, on work's token, and returns what it answered.
 func routeAsking(ctx context.Context, r *Router, session, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/messages", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+workToken)
@@ -835,7 +804,6 @@ func routeAsking(ctx context.Context, r *Router, session, body string) *httptest
 	return rec
 }
 
-// joined has a reader join the router's request stream until the test ends.
 func joined(t *testing.T, r *Router) *streamReader {
 	t.Helper()
 	inFlight, reader := r.stream.join()
@@ -846,16 +814,12 @@ func joined(t *testing.T, r *Router) *streamReader {
 	return reader
 }
 
-// reading serves the router's request stream to a reader, as GET /stream
-// does, writing to a heldWriter, which it returns.
 func reading(r *Router) *heldWriter {
 	w := &heldWriter{header: make(http.Header), flushing: make(chan struct{}), released: make(chan struct{})}
 	go r.serveStream(w, httptest.NewRequest(http.MethodGet, "/stream", nil), poolRead{pools: newPoolTable(nil, nil, "", sameID), every: true})
 	return w
 }
 
-// heldWriter is a response that holds each flush, having said on flushing it
-// has come, until it's released.
 type heldWriter struct {
 	header             http.Header
 	flushing, released chan struct{}
@@ -880,20 +844,17 @@ func (w *heldWriter) FlushError() error {
 	return nil
 }
 
-// release lets the flush held go on.
 func (w *heldWriter) release() {
 	w.released <- struct{}{}
 }
 
-// written is what has been written.
 func (w *heldWriter) written() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.body.String()
 }
 
-// heard returns the events the stream has told reader of, once everything
-// the test's requests set going has settled.
+// It waits for everything the requests started to settle.
 func heard(reader *streamReader) []StreamEvent {
 	synctest.Wait()
 	var events []StreamEvent
@@ -910,8 +871,6 @@ func heard(reader *streamReader) []StreamEvent {
 	}
 }
 
-// lines shows events a line of JSON each, as the stream gives them, for a
-// readable diff.
 func lines(events []StreamEvent) string {
 	var b strings.Builder
 	lines := json.NewEncoder(&b)
@@ -921,9 +880,7 @@ func lines(events []StreamEvent) string {
 	return b.String()
 }
 
-// streamed answers with a stream of events, its pieces each coming after the
-// pause given, cut off should the client go, as the transport cuts off the
-// answer to a request whose context ends.
+// It's cut off if the client goes, as the transport does.
 func streamed(pause time.Duration, pieces ...string) answer {
 	return func(r *http.Request) *http.Response {
 		resp := respond(r, http.StatusOK, http.Header{"Content-Type": {"text/event-stream"}}, "")
@@ -932,8 +889,6 @@ func streamed(pause time.Duration, pieces ...string) answer {
 	}
 }
 
-// brokenOff answers with a stream of events, its pieces, then breaks it off,
-// as a connection reset mid-answer does.
 func brokenOff(pieces ...string) answer {
 	return func(r *http.Request) *http.Response {
 		resp := respond(r, http.StatusOK, http.Header{"Content-Type": {"text/event-stream"}}, "")
@@ -943,7 +898,6 @@ func brokenOff(pieces ...string) answer {
 	}
 }
 
-// paced reads pieces, each after the pause given, failing once ctx ends.
 type paced struct {
 	ctx    context.Context
 	pause  time.Duration
@@ -964,13 +918,10 @@ func (p *paced) Read(b []byte) (int, error) {
 	return n, nil
 }
 
-// unauthorized answers with a 401, refusing the account's token.
 func unauthorized(r *http.Request) *http.Response {
 	return respond(r, http.StatusUnauthorized, http.Header{}, `{"type":"error","error":{"type":"authentication_error","message":"invalid bearer token"}}`)
 }
 
-// sessionRejected answers with a 429 rejecting the request in the session
-// window, at its limit, which resets as session does.
 func sessionRejected(r *http.Request) *http.Response {
 	h := http.Header{
 		"Anthropic-Ratelimit-Unified-Status":         {"rejected"},
@@ -981,14 +932,11 @@ func sessionRejected(r *http.Request) *http.Response {
 	return respond(r, http.StatusTooManyRequests, h, `{"type":"error","error":{"type":"rate_limit_error","message":"You've hit your limit"}}`)
 }
 
-// told is the event of the kind given, at the attempt given, telling of
-// request, with status, zero for none.
 func told(request StreamEvent, kind string, attempt, status int) StreamEvent {
 	request.Kind, request.Attempt, request.Status = kind, attempt, status
 	return request
 }
 
-// encoded is s encoded as the Content-Encoding given, gzip or deflate, names.
 func encoded(t *testing.T, encoding, s string) []byte {
 	t.Helper()
 	var b bytes.Buffer

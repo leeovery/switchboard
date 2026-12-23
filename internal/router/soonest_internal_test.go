@@ -22,29 +22,24 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// used is the window with the given key, used as given, resetting after left.
 func used(key string, share float64, left time.Duration) quota.Window {
 	return quota.Window{Key: key, Label: claude.WindowLabel(key), Utilization: share, ResetsAt: start.Add(left), Status: quota.StatusAllowed}
 }
 
-// spent is the window with the given key, used up, resetting after left.
 func spent(key string, left time.Duration) quota.Window {
 	w := used(key, 1, left)
 	w.Status = quota.StatusRejected
 	return w
 }
 
-// unresetting is w, when it resets not given.
 func unresetting(w quota.Window) quota.Window {
 	w.ResetsAt = time.Time{}
 	return w
 }
 
-// apiClaims are the API's names for the windows in its representative claim.
 var apiClaims = map[string]string{"5h": "five_hour", "7d": "seven_day", "7d_oi": "seven_day_overage_included"}
 
-// limitHeader is the header of the 429 the API gives an account at its limit
-// in windows: its claim is the window rejected that resets last.
+// The claim is the rejected window that resets last.
 func limitHeader(windows ...quota.Window) http.Header {
 	h := http.Header{}
 	h.Set("Anthropic-Ratelimit-Unified-Status", "rejected")
@@ -71,26 +66,19 @@ func limitHeader(windows ...quota.Window) http.Header {
 	return h
 }
 
-// limitBody is the body the API gives with a limit.
 const limitBody = `{"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."}}`
 
-// atLimit answers with the 429 the API gives an account at its limit in
-// windows.
 func atLimit(windows ...quota.Window) answer {
 	return func(r *http.Request) *http.Response {
 		return respond(r, http.StatusTooManyRequests, limitHeader(windows...), limitBody)
 	}
 }
 
-// outRouter builds a router, its clock stopped at start, of work, personal and
-// side, each with a token in tokens and the reserve given, in pools where
-// they're given.
 func outRouter(t *testing.T, tokens tokenstest.Files, pools config.Pools, reserves map[string]float64) *Router {
 	t.Helper()
 	return outRouterAt(t, at(start), tokens, pools, reserves)
 }
 
-// outRouterAt is outRouter on now's time.
 func outRouterAt(t *testing.T, now func() time.Time, tokens tokenstest.Files, pools config.Pools, reserves map[string]float64) *Router {
 	t.Helper()
 	cfg := testConfig(now, &stubProber{}, tokens.Read)
@@ -104,8 +92,7 @@ func outRouterAt(t *testing.T, now func() time.Time, tokens tokenstest.Files, po
 	return newTestRouterOf(t, cfg)
 }
 
-// readWindows has r read each account's windows as given, by its id, as a probe
-// reads them: the Fable week on Fable alone.
+// Only Fable's requests report the Fable week, as on a real probe.
 func readWindows(r *Router, windows map[string][]quota.Window) {
 	models := map[string][]string{"5h": {haiku, fable}, "7d": {haiku, fable}, "7d_oi": {fable}}
 	for id, read := range windows {
@@ -113,8 +100,6 @@ func readWindows(r *Router, windows map[string][]quota.Window) {
 	}
 }
 
-// answering has each account of r's upstream answer as given, by its id, and
-// every other serve what it's sent.
 func answering(r *Router, answers map[string]answer) *scriptedUpstream {
 	upstream := &scriptedUpstream{answers: map[string][]answer{}}
 	for id, token := range poolTokens {
@@ -124,16 +109,12 @@ func answering(r *Router, answers map[string]answer) *scriptedUpstream {
 	return upstream
 }
 
-// limitTold is a limit as Claude Code reads it off a 429: what its message
-// names, and when it says the limit resets, and waits till.
 type limitTold struct {
 	claim string
 	reset time.Time
 }
 
-// checkTold checks that w is a 429 telling of the limit want, each part that
-// gives a window or a time agreeing: the window claimed is rejected until
-// then, and none rejected resets after.
+// No window rejected may reset after the claimed one.
 func checkTold(t *testing.T, w *httptest.ResponseRecorder, want limitTold) {
 	t.Helper()
 	h := w.Header()
@@ -162,9 +143,7 @@ func checkTold(t *testing.T, w *httptest.ResponseRecorder, want limitTold) {
 }
 
 func TestWithEveryAccountOutTheClientIsToldWhenTheFirstCanTakeTheRequest(t *testing.T) {
-	// The request is on work's token, so it goes to work where none has room.
-	// Where they have, work's week most needs using, then side's, then
-	// personal's.
+	// With room, work's week most needs using, then side's, then personal's.
 	room := map[string][]quota.Window{
 		"work":     {used("5h", 0.5, 4*time.Hour), used("7d", 0.5, day)},
 		"side":     {used("5h", 0.5, 4*time.Hour), used("7d", 0.5, 3*day)},
@@ -173,19 +152,16 @@ func TestWithEveryAccountOutTheClientIsToldWhenTheFirstCanTakeTheRequest(t *test
 	workOut := []quota.Window{used("5h", 0.5, 4*time.Hour), spent("7d", 5*day)}
 	tests := []struct {
 		name string
-		// model is the one the request asks for, Opus where it's "".
+		// Opus if "".
 		model string
-		// tokenless is the account without a token, "" for none, and reserves
-		// what's kept back on each.
+		// "" if every account has one.
 		tokenless string
 		reserves  map[string]float64
-		// read is each account's windows as last read, refused those that
-		// refused the request lately, and answers what each answers with.
-		read     map[string][]quota.Window
-		refused  []string
-		answers  map[string]answer
-		wantSent []string
-		want     limitTold
+		read      map[string][]quota.Window
+		refused   []string
+		answers   map[string]answer
+		wantSent  []string
+		want      limitTold
 	}{
 		{
 			name: "replayed across them all, the soonest neither the first tried nor the last",
@@ -333,15 +309,11 @@ func TestWithEveryAccountOutTheClientIsToldWhenTheFirstCanTakeTheRequest(t *test
 }
 
 // The API answers for the window that refused the request, whatever else holds
-// its account back, so an answer's reset can come before its account is back.
+// the account back.
 func TestAnAnswerWhoseAccountIsHeldPastItsResetTellsOfTheSoonestAccount(t *testing.T) {
-	// Every request is on side's token, and goes out there, its session spent
-	// for two hours, as its answer says. A tenth of side is its reserve.
 	sideOut := spent("5h", 2*time.Hour)
 	tests := []struct {
-		name string
-		// week is side's week as last read, and personal's its week, spent.
-		// Work's is spent for five days.
+		name           string
 		week, personal quota.Window
 		want           limitTold
 	}{
@@ -382,21 +354,16 @@ func TestAnAnswerWhoseAccountIsHeldPastItsResetTellsOfTheSoonestAccount(t *testi
 	}
 }
 
-// Where it isn't known when the answer's own account can take the request, its
-// answer's reset is the latest its client is told of: another account's sooner
-// one takes its place, and a later one never does.
 func TestAnAnswerWhoseAccountIsBackAtATimeUnknownIsNeverToldOfALaterReset(t *testing.T) {
 	side := []quota.Window{used("5h", 0.5, 4*time.Hour), spent("7d", 6*day)}
 	tests := []struct {
 		name string
-		// work is work's windows as last read, and answered those its answer
-		// gives, refusing set where another request finds its token refused
-		// meanwhile. Side's are as given, and personal refuses the request
-		// where it's tried.
+		// If refused is set, another request finds work's token refused
+		// meanwhile.
 		work, answered, side []quota.Window
 		refusing             bool
 		wantSent             []string
-		// want is what the client is told of, zero for the answer as it came.
+		// Zero if the answer is passed on as it came.
 		want limitTold
 	}{
 		{name: "its reset two seconds past", answered: []quota.Window{spent("5h", -2*time.Second)}, side: side, wantSent: []string{"work"}},
@@ -459,8 +426,7 @@ func TestALimitAnswerThatSaysTheSoonestOrNoResetGoesAsItCame(t *testing.T) {
 	own := []quota.Window{used("5h", 0.5, 4*time.Hour), spent("7d", 2*day)}
 	tests := []struct {
 		name string
-		// work and side are their windows as last read, and answered those the
-		// one the request goes out on, work unless on says, answers with.
+		// answered is what the account the request goes out on answers with.
 		work, side []quota.Window
 		on         string
 		answered   []quota.Window
@@ -521,7 +487,6 @@ func TestAnAnswerThatIsNoLimitGoesAsItCameWhateverIsKnownOfOthers(t *testing.T) 
 }
 
 func TestAPoolsClientIsToldOfItsOwnAccountsAlone(t *testing.T) {
-	// Default has work and side, and Acme personal, which is back first.
 	out := map[string][]quota.Window{
 		"work":     {spent("7d", 4*day)},
 		"side":     {spent("7d", 2*day)},
@@ -541,20 +506,14 @@ func TestAPoolsClientIsToldOfItsOwnAccountsAlone(t *testing.T) {
 	}
 }
 
-// A pin gives way at its account's limit, so a pinned session is told of
-// every account in its pool, and the reserve of an account pinned is spent.
 func TestAPinnedSessionIsToldOfTheSoonestInItsPool(t *testing.T) {
 	workOut := []quota.Window{used("5h", 0.5, 4*time.Hour), spent("7d", 5*day)}
 	tests := []struct {
-		name string
-		// own is the account the session is launched pinned to, and pinned
-		// those the pool's pin names, none for "" and nil.
+		name   string
 		own    string
 		pinned []string
-		// side is side's windows, a tenth of each its reserve. Personal's week
-		// is spent for three days.
-		side []quota.Window
-		want limitTold
+		side   []quota.Window
+		want   limitTold
 	}{
 		{
 			name: "pinned to an account back later than another", own: "work",
@@ -608,7 +567,6 @@ func TestARequestWithNoRoomStillFindsALimitLiftedByHand(t *testing.T) {
 	upstream := answering(r, map[string]answer{"work": atLimit(workOut...)})
 	checkTold(t, route(t.Context(), r, "one"), limitTold{claim: "seven_day", reset: start.Add(2 * day)})
 
-	// Work's limit is reset by hand, which its answers alone show.
 	answering(r, nil)
 	r.proxy.transport = upstream
 	upstream.answers[workToken] = []answer{served}
@@ -626,8 +584,6 @@ func TestARequestWithNoRoomStillFindsALimitLiftedByHand(t *testing.T) {
 func TestALimitLiftedSinceTheRequestMetItHasTheClientToldToComeBackAtOnce(t *testing.T) {
 	r := outRouterAt(t, at(start.Add(300*time.Millisecond)), testTokens, nil, nil)
 	readWindows(r, map[string][]quota.Window{"work": {used("7d", 0.5, day)}, "side": {used("7d", 0.5, 3*day)}})
-	// Work, tried first, is reset by hand, as a probe of it reads, before
-	// side, tried last, answers.
 	answering(r, map[string]answer{
 		"work": atLimit(spent("7d", day)),
 		"side": func(req *http.Request) *http.Response {
@@ -644,8 +600,6 @@ func TestALimitLiftedSinceTheRequestMetItHasTheClientToldToComeBackAtOnce(t *tes
 func TestAnAnswerNamingAWindowResetByHandSinceTellsOfTheOthersItNames(t *testing.T) {
 	r := outRouter(t, testTokens, nil, nil)
 	readWindows(r, map[string][]quota.Window{"work": {used("5h", 0.5, time.Hour), used("7d", 0.5, 3*day)}, "side": {spent("7d", 6*day)}})
-	// Work's week is reset by hand, as a probe reads it, before the request
-	// sent there is answered: its session alone holds it.
 	answering(r, map[string]answer{"work": func(req *http.Request) *http.Response {
 		readWindows(r, map[string][]quota.Window{"work": {used("7d", 0.01, 3*day)}})
 		return atLimit(spent("5h", time.Hour), spent("7d", 3*day))(req)
@@ -694,13 +648,11 @@ func TestWhatTheRouterRecordsIsTheUpstreamsAnswerNotTheOneTold(t *testing.T) {
 }
 
 func TestTheSoonestLimitIsWhatHoldsTheRequestBackThere(t *testing.T) {
-	// Each is what's known of work, for an Opus request it has been tried on.
 	tests := []struct {
 		name string
 		read []quota.Window
-		// limits are those work reached, each in the windows given, off each
-		// of which it lifts as resets says, and told the reset the request's
-		// own answer gave, zero for none. It's judged after since.
+		// told is the reset the request's own answer gave, zero for none. It's
+		// judged after since.
 		limits []LimitReached
 		resets map[string]time.Time
 		told   time.Time

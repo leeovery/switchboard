@@ -10,90 +10,61 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// forgetAfter is how long a session's assignment lasts unused before it's
-// forgotten.
 const forgetAfter = 7 * 24 * time.Hour
 
-// key is what a session's assignment is remembered by: its id, the pool it's
-// routed within, as each pool's work is its own, and a model, as a prompt
-// cache is a model's.
+// Each pool's work is its own, and a prompt cache is a model's.
 type key struct {
 	session string
 	pool    string
 	model   string
 }
 
-// key returns what the assignment of the request's session, for its model,
-// is remembered by, of a request whose Pool is the pool a choice finds it in,
-// as the scheduler's decide and placed set it, rather than the one its
-// header names.
+// r's Pool must be the pool a choice found it in, not the one its header names.
 func (r Request) key() key {
 	return key{session: r.Session, pool: r.Pool, model: r.Model}
 }
 
-// in is the session and pool k names.
 func (k key) in() sessionIn {
 	return sessionIn{session: k.session, pool: k.pool}
 }
 
-// sessionIn is a session in one pool, by the pool's id: what its own pin is
-// kept by, and what the router says of it, as each pool's work is its own.
-// A session can be in two, as one resumed in another pool's directories
-// while the process it started as runs on in the first is, and has an
-// assignment in each, neither of which is the other's.
+// A session can be in two pools at once: resumed in another pool's directory
+// while its first process runs on.
 type sessionIn struct {
 	session string
 	pool    string
 }
 
-// assignment is the account a session's requests of one model go to.
 type assignment struct {
 	Account string `json:"account"`
-	// Pin is the account the session's own pin named when the session was
-	// last routed, or "" when it named none.
+	// The session's own pin when it was last routed, "" if it had none.
 	Pin string `json:"pin,omitempty"`
-	// Dir is the directory the session's last request to name one was
-	// started in, as the request ledger gives it, or "" while none has; and
-	// Project the project its last request to name either named, or "".
+	// From the last request to name one, in the form the request ledger gives
+	// it. "" if none has.
 	Dir     string `json:"dir,omitempty"`
 	Project string `json:"project,omitempty"`
-	// Name is the name of the terminal session the session's last request to
-	// name a directory, a project or a name was started in, as the request
-	// ledger gives it, or "".
-	Name string `json:"name,omitempty"`
-	// Pool is the id of the pool the assignment is in, as its key names it:
-	// "" in a config from before pools, or as the state file kept it from a
-	// router that didn't know pools, which counts as the first pool, as a
-	// request naming none does, and is given it once there are pools, as
-	// rehome says.
-	Pool string `json:"pool,omitempty"`
-	// Reason says why the session went to its account.
+	Name    string `json:"name,omitempty"`
+	// "" in a config from before pools. One the state file kept from then
+	// counts as the first pool, until rehome gives it that.
+	Pool   string `json:"pool,omitempty"`
 	Reason string `json:"reason"`
-	// AssignedAt is when the session came to its account, which a choice
-	// that keeps it there leaves as it was: its time on the account, as the
-	// hold curve weighs its answers, runs from then.
+	// When the session came to this account. Staying there doesn't change it.
 	AssignedAt time.Time `json:"assigned_at"`
 	LastSeen   time.Time `json:"last_seen"`
-	// by is the id of the request last noted on the assignment, which made
-	// it, moved it or stayed on it: none for one the state file kept.
+	// The id of the request last noted on it, "" if it's from the state file.
 	by string
 }
 
-// warm reports whether the session's prompt cache on its account is warm at
-// now: it was last used no longer than cacheLife before.
 func (a assignment) warm(now time.Time) bool {
 	return now.Sub(a.LastSeen) <= cacheLife
 }
 
-// dirAfter is the directory the assignment names once req is noted on it:
-// req's, where it names one, else the one it named.
 func (a assignment) dirAfter(req Request) string {
 	return cmp.Or(req.Dir, a.Dir)
 }
 
-// projectAfter is the project the assignment names once req is noted on it:
-// req's, where it names a directory or a project, so a project is always
-// that of the directory named with it; else the one it named.
+// A project is always that of the directory named with it, so a request that
+// names a directory but no project clears it.
 func (a assignment) projectAfter(req Request) string {
 	if req.Dir == "" && req.Project == "" {
 		return a.Project
@@ -101,9 +72,7 @@ func (a assignment) projectAfter(req Request) string {
 	return req.Project
 }
 
-// nameAfter is the name the assignment names once req is noted on it: req's,
-// where it names a directory, a project or a name, so a session resumed
-// outside every terminal session is named by none; else the one it named.
+// A session resumed outside every terminal session then has no name.
 func (a assignment) nameAfter(req Request) string {
 	if req.Dir == "" && req.Project == "" && req.Name == "" {
 		return a.Name
@@ -111,37 +80,29 @@ func (a assignment) nameAfter(req Request) string {
 	return req.Name
 }
 
-// forgotten reports whether the assignment has gone unused for forgetAfter
-// at now.
 func (a assignment) forgotten(now time.Time) bool {
 	return now.Sub(a.LastSeen) >= forgetAfter
 }
 
-// same reports whether a and b are the same assignment: to the same account,
-// made at the same time, however it has been used since.
+// However it has been used since.
 func (a assignment) same(b assignment) bool {
 	return a.Account == b.Account && a.AssignedAt.Equal(b.AssignedAt)
 }
 
-// usedAgain reports whether a is b used again, and nothing more: the same
-// assignment, with the same pin, directory, project, name, pool and reason.
 func (a assignment) usedAgain(b assignment) bool {
 	return a.same(b) && a.Pin == b.Pin && a.Dir == b.Dir && a.Project == b.Project && a.Name == b.Name && a.Pool == b.Pool && a.Reason == b.Reason
 }
 
-// inUTC is the assignment with its times in UTC.
 func (a assignment) inUTC() assignment {
 	a.AssignedAt, a.LastSeen = a.AssignedAt.UTC(), a.LastSeen.UTC()
 	return a
 }
 
-// entry is a session's assignment for one model.
 type entry struct {
 	model string
 	assignment
 }
 
-// export is the assignment as the control API gives it.
 func (e entry) export() status.Assignment {
 	return status.Assignment{
 		Model:       e.model,
@@ -156,34 +117,22 @@ func (e entry) export() status.Assignment {
 	}
 }
 
-// ownPin is a pin a session was given while it ran, which passes over the one
-// it was launched with from then on: the session's requests go to Account
-// while it has room, or, where Account is "", the pin was cleared, and the
-// session has none.
+// Overrides the pin the session was launched with. Account is "" if the pin was
+// cleared, so the session has none.
 type ownPin struct {
 	Account string    `json:"account"`
 	Since   time.Time `json:"since"`
 }
 
-// found is what's remembered of a session in a pool as a request of one of
-// its models there is chosen for.
 type found struct {
-	// current is the session's assignment for the model there, when assigned
-	// is set.
 	current  assignment
 	assigned bool
-	// own is the pin the session was given there while it ran, when given is
-	// set.
-	own   ownPin
-	given bool
-	// pins are each pool's pin.
-	pins pins
+	own      ownPin
+	given    bool
+	pins     pins
 }
 
-// pin returns the session's own pin for a request that carries launched, the
-// pin the session was launched with, and when the session was given it: the
-// pin given while it runs, which passes over launched, else launched, given as
-// the session started, which zero stands for.
+// The time is zero for the pin the session was launched with.
 func (f found) pin(launched string) (string, time.Time) {
 	if f.given {
 		return f.own.Account, f.own.Since
@@ -191,11 +140,6 @@ func (f found) pin(launched string) (string, time.Time) {
 	return launched, time.Time{}
 }
 
-// situation is what's known as req's account is chosen at now, f being what's
-// remembered of its session and accounts what's known of the accounts: the
-// request in the pool the view has it in, under that pool's pin, as the
-// view's pools have it, pinned as its session's own pin has it in that pool,
-// as pinIn says.
 func (f found) situation(req Request, now time.Time, accounts view) situation {
 	on := situation{req: req, now: now, current: f.current, assigned: f.assigned, pin: f.pins[accounts.pool], accounts: accounts}
 	on.req.Pool = accounts.pool
@@ -203,11 +147,8 @@ func (f found) situation(req Request, now time.Time, accounts view) situation {
 	return on
 }
 
-// pinIn returns the session's own pin as pin does, for a request that carries
-// launched, in the pool accounts is a view of, and the account of the pin it
-// passes over as it's outside that pool, "" where it passes over none. A pin
-// outside the pool is no pin for the request, nor does it pass over the one
-// the session was launched with, which stands where it's in the pool.
+// A pin outside the pool is no pin for the request, and doesn't override the
+// one the session was launched with. unpooled is its account.
 func (f found) pinIn(launched string, accounts view) (pin string, since time.Time, unpooled string) {
 	pin, since = f.pin(launched)
 	switch {
@@ -219,35 +160,24 @@ func (f found) pinIn(launched string, accounts view) (pin string, since time.Tim
 	return "", time.Time{}, pin
 }
 
-// sessions remembers the account each session's requests of each model go
-// to in each pool, the pins sessions are given while they run, each in its
-// pool, and each pool's pin, all of which the state file keeps. It's safe
-// for concurrent use.
+// It's safe for concurrent use.
 type sessions struct {
 	now func() time.Time
-	// changed hears of each change, for the state file to keep, and usedAgain
-	// of each that's only an assignment used again, which it keeps less
-	// often, both with s.mu held: they mustn't block, nor call s.
+	// Both are called with s.mu held, so they mustn't block or call s. A change
+	// that's only an assignment used again calls usedAgain, as the file keeps
+	// those less often.
 	changed, usedAgain func()
-	// bound reports whether a model's thinking is bound to the account that
-	// produced it, which keeps a session that yielded its pin where it went
-	// once its cache is cold: no model's, until the router says.
-	bound func(model string) bool
+	bound              func(model string) bool
 
 	mu          sync.Mutex
 	assignments map[key]assignment
-	// before holds, by session, pool and model, the assignment as it stood
-	// before the request last noted on it first noted it, which forget puts
-	// back: none for a session that had none.
+	// Each assignment as it stood before the last request noted on it, for
+	// forget to put back. Missing if there was none.
 	before map[key]assignment
-	// unstarted holds the sessions, pools and models assigned afresh that
-	// are yet to be told of as started, as none of their requests has been
-	// answered with success: never one the state file kept, told of before.
+	// New assignments with no request answered yet, so not told of as started.
 	unstarted map[key]bool
-	// own holds the pins sessions were given while they ran, by session and
-	// pool.
-	own  map[sessionIn]ownPin
-	pins pins
+	own       map[sessionIn]ownPin
+	pins      pins
 }
 
 func newSessions(now func() time.Time, changed, usedAgain func()) *sessions {
@@ -263,8 +193,6 @@ func newSessions(now func() time.Time, changed, usedAgain func()) *sessions {
 	}
 }
 
-// lookup returns what's remembered of the session, pool and model k name:
-// the session's own pin there among it.
 func (s *sessions) lookup(k key) found {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -273,13 +201,9 @@ func (s *sessions) lookup(k key) found {
 	return found{current: current, assigned: assigned, own: own, given: given, pins: s.pins}
 }
 
-// remember notes that req, in the pool its choice found it in, as its Pool
-// names it, went where d says at now, carrying its pin as its session's own
-// there, and its directory, should it name one, unless the assignment of its
-// session and model in that pool has changed since req's choice found it as
-// was, zero for none: another request of the session moved it meanwhile,
-// and that newer assignment stands. It returns the assignment it found, and
-// reports whether it noted the request.
+// If another request of the session has moved it since the choice was made,
+// that newer assignment stands and it reports false. was is the assignment the
+// choice saw, and the one returned is what it found.
 func (s *sessions) remember(req Request, was assignment, d decision, now time.Time) (assignment, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -312,9 +236,7 @@ func (s *sessions) remember(req Request, was assignment, d decision, now time.Ti
 	return found, true
 }
 
-// noteBefore notes the assignment of the session, pool and model k name as
-// it stands before a request first notes it, which forget puts back: found,
-// else none, when had is unset. s.mu must be held.
+// s.mu must be held.
 func (s *sessions) noteBefore(k key, found assignment, had bool) {
 	if had {
 		s.before[k] = found
@@ -323,12 +245,8 @@ func (s *sessions) noteBefore(k key, found assignment, had bool) {
 	delete(s.before, k)
 }
 
-// forget puts the assignment of req's session and model, in the pool its
-// Pool names, as remember has it, back as it stood before req first noted
-// it, forgetting it when there was none, while req is the last request noted
-// on it: one noted since stands, whether it made the assignment, moved it or
-// stayed on it. It returns the assignment req left, and the one it put back,
-// none when it's forgotten, and reports whether it put it back.
+// Nothing changes if a later request has been noted on the assignment, even one
+// that only stayed on it.
 func (s *sessions) forget(req Request) (left, back assignment, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -349,9 +267,7 @@ func (s *sessions) forget(req Request) (left, back assignment, ok bool) {
 	return left, back, true
 }
 
-// started notes that a request of the session, pool and model k name was
-// answered with success, and returns their assignment, reporting true while
-// it's yet to be told of as started, which it is from then on.
+// Reports true only once for each assignment.
 func (s *sessions) started(k key) (assignment, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -363,9 +279,6 @@ func (s *sessions) started(k key) (assignment, bool) {
 	return a, true
 }
 
-// onAccount returns how long, at now, the session, pool and model k name
-// have been on the account with the given id, as their assignment says: none
-// where they have no assignment there.
 func (s *sessions) onAccount(k key, id string, now time.Time) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -376,16 +289,12 @@ func (s *sessions) onAccount(k key, id string, now time.Time) time.Duration {
 	return now.Sub(a.AssignedAt)
 }
 
-// pinsNow returns each pool's pin.
 func (s *sessions) pinsNow() pins {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.pins
 }
 
-// setPin sets the pin of the pool rd reads, as with says, and with force,
-// clears the own pin of every session in that pool at once, as clearOwn
-// does. It returns how many sessions had one.
 func (s *sessions) setPin(rd poolRead, pin status.Pin, force bool) (cleared int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -397,10 +306,6 @@ func (s *sessions) setPin(rd poolRead, pin status.Pin, force bool) (cleared int)
 	return cleared
 }
 
-// unpin clears the pin of the pool rd reads, as without says, and with
-// force, the own pin of every session in that pool, as clearOwn does. It
-// returns the pool's pin as it was, and how many sessions had a pin of their
-// own.
 func (s *sessions) unpin(rd poolRead, force bool) (was status.Pin, cleared int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -414,8 +319,6 @@ func (s *sessions) unpin(rd poolRead, force bool) (was status.Pin, cleared int) 
 	return was, cleared
 }
 
-// fit fits each pool's pin to the pools as t has them, as fitted says, and
-// returns the pins as it leaves them, and each it dropped whole.
 func (s *sessions) fit(t *poolTable) (pins, []gonePin) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -427,9 +330,6 @@ func (s *sessions) fit(t *poolTable) (pins, []gonePin) {
 	return s.pins, gone
 }
 
-// poolOf returns the pool the session with the given id was last routed
-// within, of every pool it's in, as remembered of the request it saw last,
-// reporting false for a session never seen.
 func (s *sessions) poolOf(id string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -437,16 +337,12 @@ func (s *sessions) poolOf(id string) (string, bool) {
 	return last.Pool, seen
 }
 
-// routedIn reports whether the session in has been routed in its pool, as
-// it has an assignment there.
 func (s *sessions) routedIn(in sessionIn) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.seenIn(in)
 }
 
-// runsIn reports whether the session in runs in its pool at now, as it's
-// listed running there: it was routed there within cacheLife.
 func (s *sessions) runsIn(in sessionIn, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -454,12 +350,8 @@ func (s *sessions) runsIn(in sessionIn, now time.Time) bool {
 	return seen && last.warm(now)
 }
 
-// pinSession gives the session in its own pin to account in its pool from now
-// on, passing over the one it was launched with there, or, where account is
-// "", clears its own pin there, the one it was launched with included: its
-// pin in any other pool it's in stands. It returns the account the session's
-// own pin there named before, "" for none, and reports false, and does
-// nothing, for a session never seen there.
+// "" as account clears the session's pin in that pool, even the one it was
+// launched with. It reports false for a session never seen there.
 func (s *sessions) pinSession(in sessionIn, account string) (was string, seen bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -473,17 +365,11 @@ func (s *sessions) pinSession(in sessionIn, account string) (was string, seen bo
 	return was, true
 }
 
-// listed is what the router says of a session in one pool, but for the status
-// of its account: the pool, by its id, and the session there.
 type listed struct {
 	pool string
 	status.Session
 }
 
-// session reports what the router says of the session with the given id,
-// but for the status of its account, in the pool it was routed in last of
-// those in holds, as remembered of the request it saw last there, and false
-// for a session never seen in any of them.
 func (s *sessions) session(id string, in func(pool string) bool) (listed, bool) {
 	now := s.now()
 	s.mu.Lock()
@@ -496,9 +382,6 @@ func (s *sessions) session(id string, in func(pool string) bool) (listed, bool) 
 	return listed{}, false
 }
 
-// running reports the sessions routed in the last hour at now, each in the
-// pool it was routed in last of those in holds, as session does, the one seen
-// last first.
 func (s *sessions) running(now time.Time, in func(pool string) bool) []listed {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -512,10 +395,8 @@ func (s *sessions) running(now time.Time, in func(pool string) bool) []listed {
 	return running
 }
 
-// active counts the sessions whose caches are warm at now, of their models'
-// requests routed in a pool in is: by account, and in all, where a session
-// whose models went to two accounts, or whose work is in two pools, counts
-// once.
+// A session counts once in all, even if its models went to two accounts or it's
+// in two pools.
 func (s *sessions) active(now time.Time, in func(pool string) bool) (byAccount map[string]int, all int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -538,8 +419,6 @@ func (s *sessions) active(now time.Time, in func(pool string) bool) (byAccount m
 	return byAccount, len(anywhere)
 }
 
-// prune forgets the assignments gone unused for forgetAfter at now, with the
-// pins of the sessions it forgets in each pool they're forgotten in.
 func (s *sessions) prune(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -560,9 +439,6 @@ func (s *sessions) prune(now time.Time) {
 	}
 }
 
-// pooled gives each assignment and own pin of no pool, kept from before
-// pools, the pool with the given id, the first, as rehome does, once the
-// router routes within pools, telling the state file where that changed any.
 func (s *sessions) pooled(first string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -571,14 +447,9 @@ func (s *sessions) pooled(first string) {
 	}
 }
 
-// rehome gives each assignment of no pool, kept from before pools, the pool
-// with the given id, the first, where a request naming none is once there
-// are pools, and each session's own pin of no pool with it: so each is kept
-// by the pool it's in, as every other is, and the session's next request
-// there finds it. Where the pool has one already for the session and model,
-// the one used later stands, and of two own pins, the one given later. Of
-// no pool, "", as in a config from before pools, it changes nothing. It
-// reports whether it changed any. s.mu must be held.
+// A request naming no pool is now in the first, so what was kept from before
+// pools moves there. If it's there already, the later one stands. s.mu must be
+// held.
 func (s *sessions) rehome(first string) (changed bool) {
 	if first == "" {
 		return false
@@ -609,8 +480,6 @@ func (s *sessions) rehome(first string) (changed bool) {
 	return changed
 }
 
-// moveAssignment moves the assignment kept by from to to, its pool's, with
-// what forget would put back and whether it's yet to be told of as started.
 // s.mu must be held.
 func (s *sessions) moveAssignment(from, to key) {
 	a := s.assignments[from]
@@ -628,16 +497,14 @@ func (s *sessions) moveAssignment(from, to key) {
 	s.dropAssignment(from)
 }
 
-// dropAssignment forgets the assignment kept by k, with what forget would put
-// back and whether it's yet to be told of as started. s.mu must be held.
+// s.mu must be held.
 func (s *sessions) dropAssignment(k key) {
 	delete(s.assignments, k)
 	delete(s.before, k)
 	delete(s.unstarted, k)
 }
 
-// entries returns every session's assignments, by the session and the pool
-// they're in, the one used last first. s.mu must be held.
+// The one used last comes first. s.mu must be held.
 func (s *sessions) entries() map[sessionIn][]entry {
 	bySession := make(map[sessionIn][]entry)
 	for k, a := range s.assignments {
@@ -649,9 +516,8 @@ func (s *sessions) entries() map[sessionIn][]entry {
 	return bySession
 }
 
-// latestIn returns each session's assignments, as entries has them, in the
-// pool it was routed in last of those in holds, by the session and that
-// pool. s.mu must be held.
+// Only the pool each session was last routed in, of those in holds. s.mu must
+// be held.
 func (s *sessions) latestIn(in func(pool string) bool) map[sessionIn][]entry {
 	every := s.entries()
 	latest := make(map[string]sessionIn)
@@ -668,8 +534,7 @@ func (s *sessions) latestIn(in func(pool string) bool) map[sessionIn][]entry {
 	return held
 }
 
-// lastUsed returns the assignment used last of those whose keys of says,
-// reporting false where it says of none. s.mu must be held.
+// s.mu must be held.
 func (s *sessions) lastUsed(of func(k key) bool) (assignment, bool) {
 	var last entry
 	seen := false
@@ -681,21 +546,16 @@ func (s *sessions) lastUsed(of func(k key) bool) (assignment, bool) {
 	return last.assignment, seen
 }
 
-// holds reports whether k is of the session in, in its pool.
 func (in sessionIn) holds(k key) bool {
 	return k.in() == in
 }
 
-// ofSession reports of a key whether it's of the session with the given id,
-// in whichever pool.
 func ofSession(id string) func(k key) bool {
 	return func(k key) bool { return k.session == id }
 }
 
-// placeIn is the directory the session in runs in, in its pool, and its
-// project: those of its model used last to name a directory, as the
-// dashboard reads it off the session's listing; "" where none does, as for
-// a session never seen there.
+// From the assignment used last that names a directory, as the dashboard reads
+// it off the session's listing.
 func (s *sessions) placeIn(in sessionIn) (dir, project string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -708,15 +568,11 @@ func (s *sessions) placeIn(in sessionIn) (dir, project string) {
 	return last.Dir, last.Project
 }
 
-// byUse orders a session's entries the one used last first, then by model,
-// then by pool.
 func byUse(a, b entry) int {
 	return cmp.Or(b.LastSeen.Compare(a.LastSeen), cmp.Compare(a.model, b.model), cmp.Compare(a.Pool, b.Pool))
 }
 
-// report is what the router says at now of the session in, whose assignments
-// in its pool are entries, the one used last first, but for the status of
-// its account. s.mu must be held.
+// entries must have the one used last first. s.mu must be held.
 func (s *sessions) report(in sessionIn, entries []entry, now time.Time) listed {
 	pin, pinnedAt := s.pinOf(in, entries[0].assignment)
 	assignments := make([]status.Assignment, len(entries))
@@ -730,20 +586,14 @@ func (s *sessions) report(in sessionIn, entries []entry, now time.Time) listed {
 	return listed{pool: in.pool, ID: in.session, Pin: pin, Assignments: assignments}
 }
 
-// yielded reports whether, at now, the session's own pin to the account pin
-// names, given at pinnedAt, zero for the one it was launched with, has
-// yielded, the session going elsewhere for want of room there, and the
-// session stays where it went, as a choice for it would keep it there: its
-// cache is warm, or its model's thinking is bound to the account, as bound
-// says. A pin given since the session was last routed sends it on.
+// The same rule as situation.yielded, for the status document: change the two
+// together.
 func (e entry) yielded(pin string, pinnedAt, now time.Time, bound bool) bool {
 	return pin != "" && e.Pin == pin && e.Account != pin && e.LastSeen.After(pinnedAt) && (e.warm(now) || bound)
 }
 
-// pinOf returns the own pin of the session in, in its pool, whose last-used
-// assignment there is last: the one it was given while it ran, and when,
-// else the one its requests last carried, given as it started, which zero
-// stands for. s.mu must be held.
+// The time is zero for the pin the session was launched with. s.mu must be
+// held.
 func (s *sessions) pinOf(in sessionIn, last assignment) (string, time.Time) {
 	if own, given := s.own[in]; given {
 		return own.Account, own.Since
@@ -751,11 +601,8 @@ func (s *sessions) pinOf(in sessionIn, last assignment) (string, time.Time) {
 	return last.Pin, time.Time{}
 }
 
-// clearOwn clears the own pin of every session that has one in a pool in
-// says, there alone, the one it was launched with included, which its
-// requests go on carrying and are passed over from then on, and returns how
-// many it cleared. A session first seen there afterwards has the pin it's
-// launched with. s.mu must be held.
+// The pin a session was launched with goes too: its requests still carry it,
+// but the cleared one overrides it. s.mu must be held.
 func (s *sessions) clearOwn(in func(pool string) bool) int {
 	cleared := ownPin{Since: s.now().UTC()}
 	n := 0
@@ -768,8 +615,7 @@ func (s *sessions) clearOwn(in func(pool string) bool) int {
 	return n
 }
 
-// seenIn reports whether the session in has an assignment in its pool. s.mu
-// must be held.
+// s.mu must be held.
 func (s *sessions) seenIn(in sessionIn) bool {
 	for k := range s.assignments {
 		if in.holds(k) {
@@ -779,10 +625,6 @@ func (s *sessions) seenIn(in sessionIn) bool {
 	return false
 }
 
-// saved is what the state file keeps of the sessions, in a steady order:
-// each pool's pin, the one of a config from before pools as such, the
-// sessions' assignments, and the pins they were given while they ran, as
-// savedOwnPins keeps them.
 func (s *sessions) saved() savedSessions {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -796,9 +638,8 @@ func (s *sessions) saved() savedSessions {
 	for k, a := range s.assignments {
 		saved.Sessions = append(saved.Sessions, savedAssignment{Session: k.session, Model: k.model, assignment: a})
 	}
-	// A router that kept one assignment a session and model, whatever its
-	// pool, keeps the last it reads of a session's of one model in several:
-	// so the one used last is.
+	// A router from before pools keeps the last it reads of a session's
+	// assignments for a model, so the one used last comes last.
 	slices.SortFunc(saved.Sessions, func(a, b savedAssignment) int {
 		return cmp.Or(cmp.Compare(a.Session, b.Session), cmp.Compare(a.Model, b.Model), a.LastSeen.Compare(b.LastSeen), cmp.Compare(a.Pool, b.Pool))
 	})
@@ -806,11 +647,8 @@ func (s *sessions) saved() savedSessions {
 	return saved
 }
 
-// savedOwnPins returns the pins the sessions were given while they ran, as
-// the state file keeps them: by the session's id, each session's in the
-// pool it was routed in last of those it has one in, which a router that
-// kept a session's one pin, whatever its pool, reads as that; and apart, the
-// rest, in a steady order. s.mu must be held.
+// A router from before pools reads only the first map, so each session's pin in
+// the pool it used last goes there, and the rest go apart. s.mu must be held.
 func (s *sessions) savedOwnPins() (map[string]savedPin, []savedPinApart) {
 	seen := make(map[sessionIn]time.Time, len(s.own))
 	for in := range s.own {
@@ -833,17 +671,9 @@ func (s *sessions) savedOwnPins() (map[string]savedPin, []savedPinApart) {
 	return byID, apart
 }
 
-// recall takes in what the state file kept of the sessions, as the router
-// starts at now, the pools as t has them, but for what can no longer be
-// used: assignments gone unused for forgetAfter, any assignment, session's
-// own pin or pool's pin to an account no longer configured, of the accounts
-// given, each pool's pin fitted to the pools, as recallPins says. One to an
-// account without a usable token stands, as its token file may only have
-// been caught as it's rewritten: while the account has none, choices pass it
-// over. Each assignment and own pin of no pool, kept from before pools, is
-// given the first pool, where t has pools, as rehome says. It reports
-// whether it left anything out, gave any a pool, or fitted any pin, and
-// returns each pool's pin the fit dropped whole.
+// Whatever names an account no longer configured is dropped. One without a
+// usable token is kept, as its token file may have been caught mid-write. It
+// reports whether anything changed, and returns the pools' pins dropped whole.
 func (s *sessions) recall(saved savedSessions, accounts accounts, now time.Time, t *poolTable) (bool, []gonePin) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -854,9 +684,7 @@ func (s *sessions) recall(saved savedSessions, accounts accounts, now time.Time,
 	return assignments || ownPins || rehomed || pins, gone
 }
 
-// recallAssignments takes in the assignments saved, each in its pool, but
-// those gone unused for forgetAfter at now, and those of accounts no longer
-// configured, and reports whether it left any out. s.mu must be held.
+// s.mu must be held.
 func (s *sessions) recallAssignments(saved []savedAssignment, accounts accounts, now time.Time) (dropped bool) {
 	for _, a := range saved {
 		if a.Session == "" || a.forgotten(now) || !accounts.includes(a.Account) {
@@ -868,8 +696,7 @@ func (s *sessions) recallAssignments(saved []savedAssignment, accounts accounts,
 	return dropped
 }
 
-// recallOwnPins takes in the sessions' own pins saved, as recallOwnPin does,
-// and reports whether it left any out. s.mu must be held.
+// s.mu must be held.
 func (s *sessions) recallOwnPins(saved savedSessions, accounts accounts) (dropped bool) {
 	for id, pin := range saved.SessionPins {
 		dropped = !s.recallOwnPin(id, pin, accounts) || dropped
@@ -880,12 +707,9 @@ func (s *sessions) recallOwnPins(saved savedSessions, accounts accounts) (droppe
 	return dropped
 }
 
-// recallOwnPin takes in pin, the own pin saved of the session with the given
-// id, in its pool, else, saved without one, as by a router that kept a
-// session's one pin whatever its pool, in the pool the session was routed in
-// last; but not where the session has no assignment there, nor where it's
-// to an account no longer configured, of the accounts given. It reports
-// whether it took it in. s.mu must be held.
+// A pin saved without a pool, by a router from before pools, is in the pool the
+// session used last. It reports false if the pin was dropped. s.mu must be
+// held.
 func (s *sessions) recallOwnPin(id string, pin savedPin, accounts accounts) bool {
 	in := sessionIn{session: id, pool: pin.Pool}
 	if in.pool == "" {
@@ -903,15 +727,8 @@ func (s *sessions) recallOwnPin(id string, pin savedPin, accounts accounts) bool
 	return true
 }
 
-// recallPins takes in each pool's pin saved, but for the accounts each names
-// no longer configured, the pin going with the last of them, as recalledPin
-// says, fitted to the pools as t has them, as fitted says: the one pin of a
-// state file from before pools settled as its home pool's, each pin left
-// naming its own pool's accounts alone, and the pin of a pool t doesn't have
-// gone. It reports whether that changed any, and returns each pool's pin
-// dropped whole, by recalledPin or the fit, as the live fit tells them: none
-// of a config from before pools, whose one pin going with its last account
-// was never told. s.mu must be held.
+// gone leaves out the one pin of a config from before pools, which has no pool
+// to tell of. s.mu must be held.
 func (s *sessions) recallPins(saved savedSessions, accounts accounts, t *poolTable) (changed bool, gone []gonePin) {
 	everyPin := saved.everyPin()
 	kept := make(pins)
@@ -930,9 +747,6 @@ func (s *sessions) recallPins(saved savedSessions, accounts accounts, t *poolTab
 	return changed || refitted, append(gone, refit...)
 }
 
-// recalledPin returns the pin saved but for its accounts no longer
-// configured, of the accounts given, which it logs, the rest in the order
-// configured, and reports whether it left any out.
 func recalledPin(saved status.Pin, accounts accounts) (status.Pin, bool) {
 	kept := accounts.only(saved.Accounts).configured().IDs()
 	left := except(saved.Accounts, kept)

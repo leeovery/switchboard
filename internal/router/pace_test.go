@@ -16,19 +16,14 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// sessionReading is a reading of an account's session, used as given, which
-// resets at resets, taken in after start.
 type sessionReading struct {
 	after       time.Duration
 	utilization float64
 	resets      time.Time
-	// late is set when its request was sent before the reading the account
-	// stood as then was taken in, so its answer arrives late.
+	// Sent before the last reading was taken in, but answered after.
 	late bool
 }
 
-// readSessions has the state take in the readings of the account's session
-// given, in turn, the clock moved on to each as it's taken.
 func readSessions(s *state, clock *testClock, id string, readings []sessionReading) {
 	before := s.mark()
 	for _, r := range readings {
@@ -42,17 +37,14 @@ func readSessions(s *state, clock *testClock, id string, readings []sessionReadi
 }
 
 func TestThePaceIsTheRiseAcrossTheLastHalfHoursReadings(t *testing.T) {
-	// The session started two hours before start, and resets three hours
-	// after it; the next resets five hours later.
 	resets := start.Add(3 * time.Hour)
 	next := start.Add(20*time.Minute + 5*time.Hour)
 	tests := []struct {
 		name     string
 		readings []sessionReading
-		// at is how long after start the pace is judged.
-		at     time.Duration
-		want   score.Pace
-		wantOK bool
+		at       time.Duration
+		want     score.Pace
+		wantOK   bool
 	}{
 		{
 			name:     "readings from 20 minutes back",
@@ -173,8 +165,6 @@ func TestATrailKeepsALevelForEachChangeOfUseAlone(t *testing.T) {
 }
 
 func TestOnlyAFallOfATenthShowsAWindowResetByHand(t *testing.T) {
-	// Work's session, read over 20 minutes, rises to 30%; a minute on, a
-	// request sent since reads it lower, its reset the same.
 	resets := start.Add(3 * time.Hour)
 	tests := []struct {
 		name        string
@@ -215,10 +205,9 @@ func TestOnlyAFallOfATenthShowsAWindowResetByHand(t *testing.T) {
 }
 
 func TestTheDocumentGivesEachAccountsPressure(t *testing.T) {
-	// Work keeps a tenth of every window back. Its session, read over 20
-	// minutes, rises at 30% an hour, and resets 2h 40m on: at 60%, it reaches
-	// its reserve an hour on, and its limit 1h 20m on. Side's rises at 15% an
-	// hour, and reaches its limit 5h 40m on, after its reset.
+	// At 30% an hour from 60% used, work reaches its reserve of 90% an hour on,
+	// and its limit 1h 20m on. At 15%, side reaches its limit 5h 40m on, after
+	// its reset.
 	resets := start.Add(3 * time.Hour)
 	configured := slices.Clone(testConfigured)
 	configured[0].Reserve = 0.1
@@ -264,9 +253,7 @@ func TestTheDocumentGivesEachAccountsPressure(t *testing.T) {
 }
 
 func TestTheDocumentGivesWhenAnAccountRunsOutInUTC(t *testing.T) {
-	// The router's clock reads local time, as time.Now does. Work's session,
-	// read over 20 minutes, rises at 30% an hour, and runs out before it
-	// resets.
+	// The router's clock reads local time, as time.Now does.
 	clock := &testClock{now: start.In(local)}
 	s := newTestState(clock)
 	resets := start.Add(3 * time.Hour)
@@ -281,14 +268,11 @@ func TestTheDocumentGivesWhenAnAccountRunsOutInUTC(t *testing.T) {
 }
 
 func TestAnAccountIsUnderPressureOnlyWhileItCanTakeARequestOfSomeModel(t *testing.T) {
-	// Work keeps a tenth of every window back. Its session, read over 20
-	// minutes, rises at 30% an hour, from 40%: it runs out before it resets.
 	far := start.Add(3 * time.Hour)
 	roomyWeek, fullWeek := week, week
 	roomyWeek.Utilization, fullWeek.Utilization = 0.5, 0.95
 	tests := []struct {
-		name string
-		// holdBack holds work back, or not.
+		name     string
 		holdBack func(s *state)
 		pinned   []string
 		want     bool
@@ -327,9 +311,6 @@ func TestAnAccountIsUnderPressureOnlyWhileItCanTakeARequestOfSomeModel(t *testin
 }
 
 func TestTheDocumentGivesEachWindowsRecentRate(t *testing.T) {
-	// Over 20 minutes, work's session rises at 30% an hour and its week at
-	// 3%; its Fable week, read as they started, hasn't risen since. Side,
-	// read then too, has been quiet since.
 	clock := &testClock{now: start}
 	s := newTestState(clock)
 	resets := start.Add(3 * time.Hour)
@@ -360,15 +341,11 @@ func TestTheDocumentGivesEachWindowsRecentRate(t *testing.T) {
 	}
 }
 
-// sameRates reports whether two lists of rates match, to within rounding.
 func sameRates(a, b []status.Rate) bool {
 	return slices.EqualFunc(a, b, func(x, y status.Rate) bool { return x.Window == y.Window && math.Abs(x.Rate-y.Rate) < 1e-9 })
 }
 
 func TestTheBestIsWhereANewSessionGoesUnderPressure(t *testing.T) {
-	// Work's quota needs using first, but its session, read over 20 minutes,
-	// runs out at its rate 1h 20m on, before it resets two hours on; side's
-	// doesn't.
 	clock := &testClock{now: start}
 	r := newTestRouter(t, clock.read, &stubProber{})
 	resets := start.Add(2*time.Hour + 20*time.Minute)
@@ -404,13 +381,11 @@ func TestTheBestIsWhereANewSessionGoesUnderPressure(t *testing.T) {
 }
 
 func TestThePressureLoggedIsAtTheRoomTheChoiceGaveTheAccount(t *testing.T) {
-	// Work keeps a tenth of every window back, and the pool's pin names it
-	// and side, so a choice spends its reserve: its session runs out at its
-	// limit. Work's quota needs using first; side's session doesn't rise.
+	// The pin names work, so its session runs out at its limit, not its
+	// reserve.
 	tests := []struct {
 		name string
-		// from and to are work's session over 20 minutes, which resets two
-		// hours after the last.
+		// Work's session over 20 minutes, resetting two hours after the last.
 		from, to float64
 		rate     string
 		runsOut  time.Duration
@@ -452,9 +427,8 @@ func TestThePressureLoggedIsAtTheRoomTheChoiceGaveTheAccount(t *testing.T) {
 }
 
 func TestAChoicePassingOverAnAccountUnderPressureIsLogged(t *testing.T) {
-	// Work's quota needs using first, but its session, read over 20 minutes,
-	// rises at 30% an hour, and runs out 1h 20m on, before it resets two
-	// hours on; side's doesn't rise.
+	// At 30% an hour, work's session runs out 1h 20m on, before its reset two
+	// hours on.
 	log := logstest.Capture(t)
 	clock := &testClock{now: start}
 	r := newTestRouter(t, clock.read, &stubProber{})

@@ -16,9 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// The router's ledger gives a day's work in no pool the first pool as its
-// table has it: the config's first, once the one the accounts record notes
-// is no longer configured, as after pool remove of an emptied Default.
 func TestTheRoutersLedgerGivesWorkInNoPoolTheConfigsFirstOnceTheOneNotedIsRemoved(t *testing.T) {
 	logstest.Capture(t)
 	day := start.AddDate(0, 0, -1)
@@ -60,10 +57,6 @@ func TestTheRoutersLedgerGivesWorkInNoPoolTheConfigsFirstOnceTheOneNotedIsRemove
 	}
 }
 
-// The router's ledger names an account's day of no work by the pool its
-// table has the account in as the day is summarised, as it names a
-// request's: personal, read but sending nothing, in Default; work's day by
-// the pool its request recorded.
 func TestTheRoutersLedgerNamesAnIdleDayByThePoolItsTableHasTheAccountIn(t *testing.T) {
 	logstest.Capture(t)
 	day := start.AddDate(0, 0, -1)

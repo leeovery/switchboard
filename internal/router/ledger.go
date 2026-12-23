@@ -11,94 +11,70 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// requestLedger is the request ledger, as the router keeps it: a line for
-// each routed request, noted as the request ends, which run's goroutine
-// writes once Run has opened it in the state directory, kept as long as the
-// config says, a summary of each day once it has ended, made with the
-// readings history and the accounts' caps, and, where it has a digester, a
-// digest of each finished day. Noting a line never holds a request up: one
-// noted before the ledger is opened, or past its queue's end, is dropped.
+// Noting a line never holds a request up: one noted before the ledger is open,
+// or once its queue is full, is dropped.
 type requestLedger struct {
 	keep     time.Duration
 	caps     ledger.Caps
 	digester ledger.Digester
 	now      func() time.Time
-	// opened is the ledger once it's opened, nil before.
+	// Nil until the ledger is opened.
 	opened atomic.Pointer[ledger.Ledger]
 }
 
-// newRequestLedger returns a request ledger kept as settings say, its days
-// summarised with the accounts' caps as caps gives them, and digested with
-// digester, none where it's nil, by now's clock: a zero Keep keeps a day's
-// lines for config.DefaultLedgerKeep.
+// A nil digester makes no digests.
 func newRequestLedger(settings config.Ledger, caps ledger.Caps, digester ledger.Digester, now func() time.Time) *requestLedger {
 	return &requestLedger{keep: cmp.Or(settings.Keep, config.DefaultLedgerKeep), caps: caps, digester: digester, now: now}
 }
 
-// open has the ledger kept in dir from now on, its days summarised with the
-// readings history, and digested with its digester, as the options given
-// say besides.
 func (l *requestLedger) open(dir string, history ledger.History, opts ...ledger.Option) {
 	l.opened.Store(ledger.Open(dir, l.keep, l.now, history, l.caps, logger, append(opts, ledger.Digesting(l.digester))...))
 }
 
-// note queues a request's line for run to write. It never waits.
+// It never waits.
 func (l *requestLedger) note(line *ledger.Line) {
 	if opened := l.opened.Load(); opened != nil {
 		opened.Note(line)
 	}
 }
 
-// run writes the lines queued, and keeps the ledger's files, until ctx ends,
-// when it writes what's still queued. The ledger must be open.
+// On ctx ending it writes what's still queued. The ledger must be open.
 func (l *requestLedger) run(ctx context.Context) {
 	l.opened.Load().Run(ctx)
 }
 
-// importDay takes in the day of the ledger's staged, as ledger.Ledger's
-// Import does. The ledger must be open.
+// The ledger must be open.
 func (l *requestLedger) importDay(ctx context.Context, day ledger.StagedDay) (ledger.ImportedDay, error) {
 	return l.opened.Load().Import(ctx, day)
 }
 
-// roundNow has the ledger make its round at once, as ledger.Ledger's RoundNow
-// does. The ledger must be open.
+// The ledger must be open.
 func (l *requestLedger) roundNow(ctx context.Context) error {
 	return l.opened.Load().RoundNow(ctx)
 }
 
-// roundAgain has the ledger make its round at once, as ledger.Ledger's
-// RoundAgain does, where it's open. It never waits.
+// It never waits, and does nothing until the ledger is open.
 func (l *requestLedger) roundAgain() {
 	if opened := l.opened.Load(); opened != nil {
 		opened.RoundAgain()
 	}
 }
 
-// tendNow has the ledger compress and prune its files at once where that's
-// due, as ledger.Ledger's TendNow does. The ledger must be open.
+// The ledger must be open.
 func (l *requestLedger) tendNow(ctx context.Context) error {
 	return l.opened.Load().TendNow(ctx)
 }
 
-// summariseBeforePrune has the ledger, once it's opened, summarise the days
-// that have ended at now, as ledger.Ledger's SummariseBeforePrune says,
-// before a prune of the readings history that keeps a day's readings keep:
-// the history's writer has it do so just before each prune of its files,
-// handing it the keep the prune goes by, so no reading a summary needs goes
-// before its day is summarised, and waits on a part of the days to summarise
-// again alone, never on every kept day, as under a new version, which the
-// ledger's own rounds go on with.
+// The readings history calls it before each prune, so no reading goes before
+// its day is summarised. keep is how long that prune keeps a day's readings.
 func (l *requestLedger) summariseBeforePrune(now time.Time, keep time.Duration) {
 	if opened := l.opened.Load(); opened != nil {
 		opened.SummariseBeforePrune(now, keep)
 	}
 }
 
-// line is the request ledger's line of the routed request ex, once it's
-// done, as f finished it, h its header: its account, reason and from those
-// of the account whose answer the client got, as it was picked, and its pool
-// as linePool names it. The answer's counting is done with it.
+// The account, reason and from are those of the account that gave the client
+// its answer. ex's counting must be done.
 func (p *proxy) line(ex *exchange, h http.Header, f finish) *ledger.Line {
 	answering := ex.answering()
 	line := &ledger.Line{
@@ -132,12 +108,9 @@ func (p *proxy) line(ex *exchange, h http.Header, f finish) *ledger.Line {
 	return line
 }
 
-// linePool returns the pool the line of the routed request ex names: the
-// pool it was resolved in; else, where it was resolved in none, as the pools
-// stood before the router took them up, and the pools stand now, the one it's
-// in as they stand, the first where it names none. So no line filed once the
-// move to pools has the router take them up names none, which the move,
-// having moved the day's lines already, wouldn't move.
+// A request resolved in no pool, before the router took the pools up, names the
+// pool it's in now. The move to pools has already done the day's earlier lines,
+// so it would never fix this one.
 func (p *proxy) linePool(ex *exchange) string {
 	if t := p.pools.current(); ex.pool == "" && len(t.pools) > 0 {
 		return t.of(ex.req.Pool)
@@ -145,9 +118,6 @@ func (p *proxy) linePool(ex *exchange) string {
 	return ex.pool
 }
 
-// kind is what the routed request asked, as the request ledger has it: a
-// count of tokens, sent to a path that spends no quota; the client's quota
-// check; else a message.
 func (ex *exchange) kind() string {
 	switch {
 	case !ex.spends:
@@ -158,8 +128,6 @@ func (ex *exchange) kind() string {
 	return ledger.KindMessage
 }
 
-// tried returns the accounts a request went out on that couldn't serve it,
-// and why, as the request ledger has them.
 func tried(attempts []Attempt) []ledger.Tried {
 	if len(attempts) == 0 {
 		return nil

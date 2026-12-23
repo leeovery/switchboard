@@ -15,13 +15,10 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// workPrimary makes work the primary, keeping a tenth of every window back as
-// its reserve.
 func workPrimary(cfg *router.Config) {
 	cfg.Accounts[0].Primary, cfg.Accounts[0].Reserve = true, 0.1
 }
 
-// sessionAt is the session window, used as given.
 func sessionAt(used float64) quota.Window {
 	w := session
 	w.Utilization = used
@@ -31,13 +28,11 @@ func sessionAt(used float64) quota.Window {
 func TestASessionMovesOffAnAccountAtItsReserve(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, workPrimary)
-	// Work's quota needs using first.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	if got := r.ask(t, "one", opus, ""); got != "work" {
 		t.Fatalf("the session went to %s, want work", got)
 	}
-	// Work's next answer reads its session past its reserve.
 	r.api.set(workToken, sessionAt(0.91), weekOf(0.5, 24*time.Hour))
 	r.ask(t, "one", opus, "")
 
@@ -61,8 +56,6 @@ func TestASessionMovesOffAnAccountAtItsReserve(t *testing.T) {
 			doc.Primary, work, doc.Best)
 	}
 
-	// Once work's session resets, its reserve lets it go, and its quota needs
-	// using first again.
 	r.clock.advance(session.ResetsAt.Sub(now))
 	if got := r.ask(t, "three", opus, ""); got != "work" {
 		t.Errorf("once work's session reset, a new session went to %s, want work", got)
@@ -77,7 +70,6 @@ func TestAPinSpendsItsAccountsReserve(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, workPrimary)
 	client := router.NewClient(serveControl(t, r.rt))
-	// Work's quota would need using first, but its session is at its reserve.
 	r.readsAs(workToken, sessionAt(0.95), weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	if got := r.ask(t, "one", opus, ""); got != "side" {
@@ -118,8 +110,8 @@ func TestAPinSpendsItsAccountsReserve(t *testing.T) {
 	waitForLine(t, log, "msg=routed", "session=one", "account=side", `reason="moved: work is at its reserve"`)
 }
 
-// With no time to tell, a claim would have Claude Code say a limit is reached,
-// and nothing of why or till when: without one it shows the message.
+// With a claim but no time, Claude Code would say a limit is reached, and
+// nothing of why or until when. Without one it shows the message.
 func TestWithNoRoomButInTheReservesAndNoResetKnownTheRoutersAnswerClaimsNoLimit(t *testing.T) {
 	r := newRouted(t, workPrimary, func(cfg *router.Config) { cfg.Accounts[2].Reserve = 0.1 })
 	atReserve := sessionAt(0.95)
@@ -143,8 +135,6 @@ func TestWithNoRoomButInTheReservesAndNoResetKnownTheRoutersAnswerClaimsNoLimit(
 func TestWithNoRoomButInTheReservesTheRouterAnswers429Itself(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, workPrimary, func(cfg *router.Config) { cfg.Accounts[2].Reserve = 0.1 })
-	// Both accounts are at their reserves: work in its session, which resets
-	// first, and side in its week.
 	r.readsAs(workToken, sessionAt(0.95), weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.93, 30*time.Hour))
 
