@@ -21,8 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// The words switchboard refuses a request with whose session's token has left
-// its pool.
 const (
 	leftAcme         = "switchboard: this session's account has left pool Acme — exit and resume it to carry on in the pool its directory is in now"
 	leftDefault      = "switchboard: this session's account has left pool Default — exit and resume it to carry on in the pool its directory is in now"
@@ -30,24 +28,20 @@ const (
 	poolUnconfigured = "switchboard: this session's pool isn't configured — exit and resume it to carry on in the pool its directory is in now"
 )
 
-// The log's lines of a refusal, of an account that has left its pool and of
-// a pool that isn't configured.
 const (
 	leftLogged         = `msg="session's account has left its pool; refusing the request"`
 	unconfiguredLogged = `msg="session's pool isn't configured; refusing the request"`
 )
 
-// strangerToken is a token no account has, and goneToken one of gone, an
-// account the config doesn't configure.
+// No account has strangerToken. goneToken is of gone, which the config doesn't
+// configure.
 const (
 	strangerToken = "test-token-stranger"
 	goneToken     = "test-token-gone"
 )
 
-// checkRefused checks that w is switchboard's refusal of a request whose
-// session's token has left its pool, saying want: shaped as the API shapes
-// its errors, with a status Claude Code neither retries, as it does a 408,
-// 409, 429 or 5xx, nor takes for a login to renew, as it does a 401 or 403.
+// Claude Code retries a 408, 409, 429 or 5xx, and takes a 401 or 403 for a
+// login to renew, so the status must be none of those.
 func checkRefused(t *testing.T, w *httptest.ResponseRecorder, want string) {
 	t.Helper()
 	switch w.Code {
@@ -66,9 +60,6 @@ func checkRefused(t *testing.T, w *httptest.ResponseRecorder, want string) {
 	}
 }
 
-// passIn has r's proxy pass a request to path through, on token, of session
-// one, naming the pool given in its header, "" for none, and returns its
-// answer.
 func passIn(t *testing.T, r *Router, path, token, pool string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
@@ -82,16 +73,12 @@ func passIn(t *testing.T, r *Router, path, token, pool string) *httptest.Respons
 	return w
 }
 
-// movedPools are pooledAccounts with personal, Acme's primary, moved to
-// Default, and side moved to Acme.
 func movedPools() config.Accounts {
 	moved := pooledAccounts()
 	moved[1].Pool, moved[2].Pool = defaultPool, acmePool
 	return moved
 }
 
-// accountTOML is an account as a config file writes it, labelled by its id,
-// in the pool given, and marked its pool's primary where primary is set.
 func accountTOML(id, pool string, primary bool) string {
 	account := "[[account]]\nid = \"" + id + "\"\nlabel = \"" + id + "\"\npool = \"" + pool + "\"\n"
 	if primary {
@@ -109,9 +96,8 @@ func TestASessionWhoseTokensAccountLeavesItsPoolIsRefusedWhileOneInThePoolItJoin
 	lines := keepingLedger(t, r)
 	r.proxy.pools.follow(movedPools(), testPools)
 
-	// Acme's session started on personal's token, as Acme's primary's,
-	// launched pinned to work, Default's; Default's has personal's token
-	// since personal joined Default. Acme has side, with room, all the same.
+	// The session started on personal's token as Acme's primary's, and personal
+	// has since joined Default. Acme still has side, with room.
 	acmes := routeIn(t, r, personalToken, "one", acmePool, map[string]string{PinHeader: "work"})
 	defaults := routeIn(t, r, personalToken, "two", defaultPool, nil)
 
@@ -144,12 +130,11 @@ func TestASessionWhoseTokensAccountLeavesItsPoolIsRefusedWhileOneInThePoolItJoin
 func TestARefusalSaysWhyAndNamesThePoolWhereThereAreSeveral(t *testing.T) {
 	tests := []struct {
 		name string
-		// follow are the accounts and pools the router takes up, as the
-		// config makes them; token and pool are what the request carries.
-		follow      config.Accounts
-		followPools config.Pools
-		token, pool string
-		// want is what the refusal says, and wantLog how the log says it.
+		// follow are the accounts the router takes up. token and pool are the
+		// request's.
+		follow        config.Accounts
+		followPools   config.Pools
+		token, pool   string
 		want, wantLog string
 	}{
 		{
@@ -206,11 +191,10 @@ func TestARefusalSaysWhyAndNamesThePoolWhereThereAreSeveral(t *testing.T) {
 func TestARequestNamingNoPoolIsRefusedOnlyWhereItsTokensAccountIsOutsideTheFirst(t *testing.T) {
 	tests := []struct {
 		name string
-		// first is the pool the accounts record notes as the first, "" for
-		// none; token is the one the request carries.
+		// first is the accounts record's first pool, "" for none. token is the
+		// request's.
 		first, token string
-		// wantSent is where it went out, none where it's refused, saying
-		// wantRefusal.
+		// None if the request is refused, saying wantRefusal.
 		wantSent    []string
 		wantRefusal string
 	}{
@@ -249,14 +233,10 @@ func TestARequestNamingNoPoolIsRefusedOnlyWhereItsTokensAccountIsOutsideTheFirst
 }
 
 func TestAConfigWithoutPoolsAnswersAsBeforePools(t *testing.T) {
-	// Personal's quota needs using first, so every routed request goes out
-	// on personal, whatever its token or the pool it names; one passed
-	// through goes out as it came, on its own token.
+	// personal's quota needs using first, so a routed request goes there
+	// whatever its token or pool. One passed through goes out on its own token.
 	tests := []struct {
-		name string
-		// routed has the request sent to /v1/messages, which is routed, else
-		// to /v1/files, which is passed through; token and pool are what it
-		// carries.
+		name        string
 		routed      bool
 		token, pool string
 		wantSent    []string
@@ -323,13 +303,11 @@ func TestARefusalIsWarnedOfOnceForEachSession(t *testing.T) {
 
 func TestARequestPassedThroughIsRefusedOnlyWhereItNamesAPoolItsTokensAccountIsOutside(t *testing.T) {
 	tests := []struct {
-		name string
-		// pooled has the config put the accounts in pools; token and pool
-		// are what the request carries.
+		name        string
 		pooled      bool
 		token, pool string
-		// wantSent is the account it went out on as it came, none where it's
-		// refused, saying wantRefusal.
+		// The account it went out on as it came, none if it's refused, saying
+		// wantRefusal.
 		wantSent    []string
 		wantRefusal string
 	}{
@@ -364,18 +342,16 @@ func TestARequestPassedThroughIsRefusedOnlyWhereItNamesAPoolItsTokensAccountIsOu
 }
 
 func TestASessionOnAnAccountThatLeftItsPoolMovesOffItSayingSoWhereThereArePoolsToTellApart(t *testing.T) {
-	// The session, of Default, is on side, which moves to Acme, or leaves
-	// the config where Default is the one pool.
+	// side moves to Acme, or leaves the config if Default is the one pool.
 	movedSide := pooledAccounts()
 	movedSide[2].Pool = acmePool
 	inDefault := slices.DeleteFunc(pooledAccounts(), func(a config.Account) bool { return a.Pool != defaultPool })
 	leftThePool := status.ReasonMovedOff + "side " + status.WhyLeftPool
 	tests := []struct {
 		name string
-		// accounts and pools are what the router starts configured with, and
-		// then the accounts it comes to configure in those pools; idle is how
-		// long ago the session's last request was; want is the reason the
-		// session moves off side for.
+		// The router starts with accounts, and comes to configure then. idle is
+		// how long ago the session's last request was. want is why it moves off
+		// side.
 		accounts, then config.Accounts
 		pools          config.Pools
 		idle           time.Duration
@@ -425,8 +401,8 @@ func TestASessionOnAnAccountThatLeftItsPoolMovesOffItSayingSoWhereThereArePoolsT
 	}
 }
 
-// heirTestAccounts are the accounts the heir tests configure: Default has
-// work, its primary, and side; Acme has extra, then personal, its primary.
+// Default has work, its primary, and side. Acme has extra, then personal, its
+// primary.
 func heirTestAccounts() config.Accounts {
 	return config.Accounts{
 		{ID: "work", Pool: defaultPool, Primary: true},
@@ -436,8 +412,7 @@ func heirTestAccounts() config.Accounts {
 	}
 }
 
-// held returns the accounts a router holds with the given ids, each with the
-// token poolTokens gives it, if any.
+// Each has the token poolTokens gives it, if any.
 func held(ids ...string) accounts {
 	configured := make(config.Accounts, len(ids))
 	for i, id := range ids {
@@ -454,9 +429,9 @@ func TestTheHeirOfAnAccountThatLeavesTheConfigIsTheFirstOfItsCandidatesTheRouter
 		name     string
 		accounts config.Accounts
 		pools    config.Pools
-		// first is the first pool the accounts record notes, and was the
-		// pool the account that leaves was in, "" for none known; held are
-		// the accounts the router holds, every one where it's nil.
+		// first is the accounts record's first pool. was is the pool the
+		// account that leaves was in, "" if it isn't known. held are the
+		// accounts the router holds, nil for every one.
 		first, was string
 		held       []string
 		want       string
@@ -496,7 +471,6 @@ func TestTheHeirOfAnAccountThatLeavesTheConfigIsTheFirstOfItsCandidatesTheRouter
 	}
 }
 
-// unmarked returns accounts with none marked primary.
 func unmarked(accounts config.Accounts) config.Accounts {
 	accounts = slices.Clone(accounts)
 	for i := range accounts {
@@ -528,14 +502,13 @@ func TestTheFirstPoolIsReadForAnHeirOnlyWhereNeededOnceALook(t *testing.T) {
 	}
 }
 
-// keepingGoneIn reads an accounts record that keeps gone, removed, in the
-// pool with the given id, "" for none.
+// gone was removed, in the given pool, "" for none.
 func keepingGoneIn(pool string) func() (identity.Record, bool) {
 	return readingRecord(identity.Record{Accounts: []identity.Entry{{ID: "gone", Added: start, Removed: start, Pool: pool}}})
 }
 
 func TestAnHeirIsOfThePoolTheAccountsRecordKeepsWhereThePoolsCantTell(t *testing.T) {
-	// Gone left the config before the router started; personal is in Acme.
+	// gone left the config before the router started.
 	m := newMembership(keepingGoneIn(acmePool), never, sameID, nil)
 	h := m.heirs(heirTestAccounts(), testPools)
 	m.follow(heirTestAccounts(), testPools)
@@ -550,8 +523,7 @@ func TestAnHeirIsOfThePoolTheAccountsRecordKeepsWhereThePoolsCantTell(t *testing
 }
 
 func TestThePoolsTheAccountsRecordKeepsAreTakenUpOnceItReadsThoughTheConfigStaysTheSame(t *testing.T) {
-	// Work, and gone, which left the config before the router started, each
-	// with the id it had before switchboard made ids, as old-<id>.
+	// Each has an id from before switchboard made ids, old-<id>.
 	record := identity.Record{Accounts: []identity.Entry{
 		{ID: "work", Added: start, Was: "old-work", Pool: defaultPool},
 		{ID: "gone", Added: start, Removed: start, Was: "old-gone", Pool: acmePool},
@@ -574,8 +546,8 @@ func TestThePoolsTheAccountsRecordKeepsAreTakenUpOnceItReadsThoughTheConfigStays
 		t.Error("the table made with the record unread wasn't replaced once it read")
 	}
 
-	// The record comes to tell of an account the pools have, then can't be
-	// read: neither changes what the table reads of it.
+	// The record comes to name an account the pools have, then can't be read.
+	// Neither changes what the table takes from it.
 	record.Accounts = append(record.Accounts, identity.Entry{ID: "side", Added: start, Pool: acmePool})
 	m.follow(pooledAccounts(), testPools)
 	readable = false
@@ -586,17 +558,15 @@ func TestThePoolsTheAccountsRecordKeepsAreTakenUpOnceItReadsThoughTheConfigStays
 }
 
 func TestWhetherARequestsTokenHasLeftItsPool(t *testing.T) {
-	// The pools as pooledAccounts make them, but for personal, of Acme,
-	// which has left the config; gone left it before the router started.
+	// personal has left the config, and gone left it before the router started.
 	withoutPersonal := slices.DeleteFunc(pooledAccounts(), func(a config.Account) bool { return a.ID == "personal" })
 	of := func(id, removed string) sender {
 		return sender{ID: id, removed: removed}
 	}
 	tests := []struct {
 		name string
-		// unpooled has the config make no pools; named is the pool the
-		// request names, s who sent it, and recorded the pool the accounts
-		// record keeps gone in.
+		// named is the pool the request names, s who sent it, and recorded the
+		// pool the accounts record keeps gone in.
 		unpooled        bool
 		named, recorded string
 		s               sender
@@ -636,17 +606,12 @@ func TestWhetherARequestsTokenHasLeftItsPool(t *testing.T) {
 }
 
 func TestTheSessionsOfAnAccountThatLeavesTheConfigStayInItsPool(t *testing.T) {
-	// Personal, Acme's primary, leaves the config; its file still holds its
-	// token, which its sessions send.
+	// Its file still holds its token, which its sessions send.
 	pools := defaultTOML + "\n" + acmeTOML
 	tests := []struct {
-		name string
-		// config is what the config file comes to hold, and pool the pool
-		// the request names.
+		name         string
 		config, pool string
-		// wantHeir is the account personal's tokens count as; wantSent is
-		// where the request went, and wantCode what it was answered, or
-		// wantRefusal what switchboard refused it saying.
+		// wantHeir is the account personal's tokens then count as.
 		wantHeir    string
 		wantSent    []string
 		wantCode    int
@@ -710,10 +675,9 @@ func TestTheSessionsOfAnAccountThatLeavesTheConfigStayInItsPool(t *testing.T) {
 }
 
 func TestTokensTakenUpFromAnAccountStayItsAsTheAccountThatTookThemLeavesInTurn(t *testing.T) {
-	// Personal, of Acme, leaves the config, Acme left with no accounts, so
-	// work, the first's primary, takes its tokens up; then work leaves,
-	// side moved to Acme, and side, the one account left, takes work's up,
-	// personal's among them; then personal is configured again.
+	// personal leaves, and with Acme empty work, the first pool's primary,
+	// takes its tokens up. Then work leaves, and side takes up work's,
+	// personal's among them. Then personal is configured again.
 	logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, "")
 	upstream := servingAll(served, served, served)
@@ -747,8 +711,8 @@ func TestTokensTakenUpFromAnAccountStayItsAsTheAccountThatTookThemLeavesInTurn(t
 }
 
 func TestTheSessionsOfAnAccountThatLeftTheConfigStayInItsPoolAsTheConfigChangesAgain(t *testing.T) {
-	// Personal, Acme's primary, leaves the config, side moved to Acme in its
-	// place; then Acme's directory changes, and nothing else.
+	// personal leaves with side in Acme in its place. Then only Acme's
+	// directory changes.
 	logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, "")
 	upstream := servingAll(served, served, served)
@@ -803,8 +767,7 @@ func TestATableKnowsThePoolEachAccountThatLeftTheTablesBeforeItWasInLast(t *test
 }
 
 func TestARemovedAccountsSessionsAreRoutedInTheirPoolAfterARestartWhereItsPoolIsntKnown(t *testing.T) {
-	// The router starts without personal, Acme's primary, side in Acme in
-	// its place; the state file keeps personal's token.
+	// The router starts without personal. The state file keeps its token.
 	logstest.Capture(t)
 	path := filepath.Join(t.TempDir(), "state.json")
 	putState(t, path, savedState{Version: stateVersion, Tokens: map[string]savedTokens{"personal": {SHA256: hash(personalToken)}}})
@@ -861,10 +824,10 @@ func TestTheTokensOfAnAccountRemovedWhileTheRouterWasAwayCountAsItsPoolsPrimarys
 }
 
 func TestARouterStartedWithoutAnAccountGivesItsTokensToItsPoolsPrimaryAsTheRecordKeepsIt(t *testing.T) {
-	// The state file keeps gone's token, which the config no longer has.
+	// The state file keeps gone's token, though the config no longer has gone.
 	tests := []struct {
-		// first is the first pool the accounts record notes, and recorded
-		// the pool it keeps gone in, "" for none.
+		// first is the accounts record's first pool, and recorded the pool it
+		// keeps gone in, "" for none.
 		name, first, recorded string
 		want                  string
 	}{
@@ -902,12 +865,11 @@ func TestARouterStartedWithoutAnAccountGivesItsTokensToItsPoolsPrimaryAsTheRecor
 }
 
 func TestARemovedAccountsOwnTokenIsRoutedWithoutPools(t *testing.T) {
-	// Side leaves a config without pools, its file still holding its token,
-	// which a session of it sends; work, the primary, takes its tokens up.
+	// side leaves, its file still holding its token, and work, the primary,
+	// takes its tokens up.
 	tests := []struct {
 		name string
-		// files are what the token files hold as the router starts; after
-		// readies the router once side has left.
+		// after readies the router once side has left.
 		files tokenstest.Files
 		after func(r *Router, files *changingFiles, clock *testClock)
 	}{
@@ -962,9 +924,7 @@ func TestARemovedAccountsOwnTokenIsRoutedWithoutPools(t *testing.T) {
 	}
 }
 
-// The detector is what holds this test too: a request reads the pools whole
-// as it's checked, and again as it's chosen, however they change under it,
-// and never goes out on another pool's account.
+// The race detector holds this test too.
 func TestARequestRacesAChangeToItsTokensPool(t *testing.T) {
 	logstest.Capture(t)
 	r := newPoolsRouter(t, at(start), true)

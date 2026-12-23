@@ -173,8 +173,8 @@ func TestALimitsEventCountsTheSessionsItMoved(t *testing.T) {
 		moves     []Moved
 		wantCount int
 		wantTo    string
-		// counted is set where the limit counts each move, which then names
-		// the limit's event.
+		// Whether the limit counts each move, which then names the limit's
+		// event.
 		counted bool
 	}{
 		{
@@ -236,7 +236,7 @@ func TestALimitReachedAgainJoinsItsEventInPlace(t *testing.T) {
 	r.hear(LimitReached{Account: "side", Windows: []string{"5h"}, Until: start.Add(2 * time.Hour), Limit: 2})
 	clock.now = start.Add(time.Minute)
 	r.hear(LimitReached{Account: "work", Windows: []string{"7d", "5h"}, Until: start.Add(2 * 24 * time.Hour), Limit: 1, Again: true})
-	// Moved after the limit's first reset, as it now holds till its later one.
+	// The limit now holds till its later reset.
 	clock.now = start.Add(2 * time.Hour)
 	r.hear(forced("one", "work", "side"))
 
@@ -253,8 +253,7 @@ func TestALimitReachedAgainJoinsItsEventInPlace(t *testing.T) {
 	}
 }
 
-// A limit naming no window holds them all from when it's reached, so a
-// window it's reached again in joins it as it began.
+// A limit that names no window holds them all.
 func TestAWindowJoiningALimitNamingNoneJoinsItAsItBegan(t *testing.T) {
 	clock := &testClock{now: start}
 	r := newTestRecent(clock)
@@ -271,8 +270,7 @@ func TestAWindowJoiningALimitNamingNoneJoinsItAsItBegan(t *testing.T) {
 func TestANewLimitIsAnEventOfItsOwn(t *testing.T) {
 	tests := []struct {
 		name string
-		// after is how long after the first limit the second is reached, and
-		// windows the windows it's reached in.
+		// windows are the second limit's, reached after the first.
 		after   time.Duration
 		windows []string
 	}{
@@ -309,9 +307,8 @@ func TestANewLimitIsAnEventOfItsOwn(t *testing.T) {
 func TestALimitsNewsJoinsItsEventWhateverOrderItComesIn(t *testing.T) {
 	clock := &testClock{now: start}
 	r := newTestRecent(clock)
-	// A session's request, reaching work's limit after another's did, tells
-	// of it reached again, and a session it moved, before the first news of
-	// it comes, and of side's limit.
+	// The news of a limit reached again, and of a move it forced, comes before
+	// the first news of it, and before side's.
 	r.hear(LimitReached{Account: "work", Windows: []string{"5h", "7d"}, Until: start.Add(2 * time.Hour), Limit: 2, Again: true})
 	r.hear(forcedBy(2, "two", "work", "side"))
 	r.hear(forcedBy(3, "three", "side", "work"))
@@ -329,7 +326,7 @@ func TestALimitsNewsJoinsItsEventWhateverOrderItComesIn(t *testing.T) {
 		t.Errorf("events() =\n%+v\nwant\n%+v: one limit, counting both its moves", got, want)
 	}
 
-	// Side's limit's news comes last, and counts the move it forced.
+	// Side's limit is told last, and counts the move it forced.
 	r.hear(LimitReached{Account: "side", Windows: []string{"5h"}, Until: start.Add(time.Hour), Limit: 3})
 	if got := r.events(); got[0].Kind != status.EventLimit || got[0].Count != 1 || got[0].To != "work" || got[2].Limit != got[0].ID {
 		t.Errorf("events() =\n%+v\nwant side's limit counting the move it forced, which names its event", got)
@@ -344,19 +341,17 @@ func TestARefusalsEventEndsAsItLifts(t *testing.T) {
 	r.hear(Refused{Account: "work", Status: http.StatusUnauthorized, Until: until, Request: first})
 	r.hear(Refused{Account: "work", Status: http.StatusForbidden, Family: "opus", Until: until, Request: first})
 	r.hear(Refused{Account: "side", Status: http.StatusForbidden, Family: "opus", Until: until, Request: second})
-	// The second request is refused Opus on work a minute on, which joins
-	// work's refusal of Opus, holding it till later.
 	clock.now = start.Add(time.Minute)
 	r.hear(Refused{Account: "work", Status: http.StatusForbidden, Family: "opus", Until: clock.now.Add(refusedFor), Request: second})
 
-	// Work goes out on another token two minutes on, and the second request
-	// is refused on every account it went out on a minute later.
+	// work goes out on another token. A minute later, the second request has
+	// been refused on every account.
 	clock.now = start.Add(2 * time.Minute)
 	r.hear(RefusalLifted{Account: "work"})
 	clock.now = start.Add(3 * time.Minute)
 	r.hear(RefusalLifted{Account: "work", Family: "opus", Request: second})
 	r.hear(RefusalLifted{Account: "side", Family: "opus", Request: second})
-	// Long after, a token's refusal that's no longer in force lifts again.
+	// That refusal is no longer in force.
 	clock.now = start.Add(time.Hour)
 	r.hear(RefusalLifted{Account: "work"})
 
@@ -369,7 +364,6 @@ func TestARefusalsEventEndsAsItLifts(t *testing.T) {
 		t.Errorf("events() =\n%+v\nwant\n%+v: each refusal that lifted ending as it did, and work's of Opus brought forward to the first request's, which stands", got, want)
 	}
 
-	// The first request is refused on every account it went out on too.
 	clock.now = start.Add(4 * time.Minute)
 	r.hear(RefusalLifted{Account: "work", Family: "opus", Request: first})
 	if got := r.events()[1]; got.ID != 2 || !got.Until.Equal(clock.now) {
@@ -400,12 +394,9 @@ func TestComingUnderPressureIsNewsOnceAReset(t *testing.T) {
 	reset := start.Add(3 * time.Hour)
 	next := reset.Add(5 * time.Hour)
 	tests := []struct {
-		name string
-		// shown are how work stands at each look: under pressure or not, and
-		// when its session resets.
+		name  string
 		shown []pressing
-		// want are the looks, by their place, that tell of pressure.
-		want []int
+		want  []int
 	}{
 		{
 			name:  "once it comes under it",
@@ -454,8 +445,6 @@ func TestAnAccountsFirstReadingUnderPressureIsNoNews(t *testing.T) {
 	r := newTestRecent(&testClock{now: start})
 	reset := start.Add(3 * time.Hour)
 	next := reset.Add(5 * time.Hour)
-	// Work is yet to be read, then read under pressure, then not as its
-	// window resets, then under it again.
 	looks := []status.Account{{ID: "work"}, pressing{true, reset}.work(), pressing{false, next}.work(), pressing{true, next}.work()}
 
 	var told []int
@@ -487,8 +476,7 @@ func TestAHealthTurnIsToldOfWithinALook(t *testing.T) {
 			<-done
 		}()
 
-		// The failures leave the router's window of health, with no request
-		// since, and no one asking after it.
+		// With no request since, and no one asking.
 		time.Sleep(healthWindow + lookEvery)
 		synctest.Wait()
 		got := r.recent.events()
@@ -498,15 +486,12 @@ func TestAHealthTurnIsToldOfWithinALook(t *testing.T) {
 	})
 }
 
-// pressing is how work stands under pressure at a look: whether it's under
-// it, and when the session it's of resets.
 type pressing struct {
 	under  bool
 	resets time.Time
 }
 
-// work is work as the document gives it, as pressing has it stand: running
-// out an hour after start, at its rate over the half hour before it.
+// It runs out an hour after start, at its rate over the half hour before.
 func (p pressing) work() status.Account {
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.6, ResetsAt: p.resets}
 	return status.Account{
@@ -523,8 +508,8 @@ func TestPressureIsJudgedAsTheDocumentJudgesItWithThePoolsPin(t *testing.T) {
 	s := newState(resolve(reserving, testTokens.Read, unrecorded), unpooled(), testPolicy, claude.Provider{}.Family, clock.read, unkept, unkept)
 	sessions := newSessions(clock.read, unkept, unkept)
 	r := newRecent(s, sessions, clock.read)
-	// At the pace its use since it started sets, work's session reaches its
-	// reserve before it resets, but not its limit, which a pin spends to.
+	// At this pace the session reaches its reserve before it resets, but not
+	// its limit, which a pin spends to.
 	used := quota.Window{Key: "5h", Label: "Session", Utilization: 0.6, ResetsAt: start.Add(90 * time.Minute), Status: quota.StatusAllowed}
 	roomy := quota.Window{Key: "7d", Label: "Week", Utilization: 0.5, ResetsAt: start.Add(3 * day), Status: quota.StatusAllowed}
 	s.record("work", []quota.Window{used, roomy}, s.mark())
@@ -572,8 +557,8 @@ func TestRoomAgainOnceALimitLifts(t *testing.T) {
 func TestTheFirstLookKeepsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newRecording(t)
-		// Work's session reaches its limit before it resets, at the pace its
-		// use since it started sets; side's limit holds a minute more.
+		// At this pace the session reaches its limit before it resets. side's
+		// limit holds a minute more.
 		h.state.record("work", []quota.Window{h.session(0.9, 90*time.Minute), h.week(0.5)}, h.state.mark())
 		h.state.record("side", []quota.Window{h.session(0.2, 5*time.Hour), h.week(0.5)}, h.state.mark())
 		h.state.limit("side", nil, h.began.Add(time.Minute), h.state.mark())
@@ -597,8 +582,7 @@ func TestTheStoreLooksAgainAsItHearsAnEvent(t *testing.T) {
 		h.after(lookEvery)
 		h.expect()
 
-		// The limit lifts, and before the next look's due, the store hears an
-		// event.
+		// The lift comes before the next look is due, and an event prompts one.
 		h.after(10 * time.Second)
 		h.r.hear(RestartDue{Reason: "upgraded"})
 		synctest.Wait()
@@ -645,19 +629,14 @@ func TestEventsAreKeptWhateverTheNotificationsAreSetTo(t *testing.T) {
 	}
 }
 
-// newTestRecent keeps the events of a router over testAccounts, on clock's
-// time.
 func newTestRecent(clock *testClock) *recent {
 	return newRecent(newTestState(clock), newSessions(clock.read, unkept, unkept), clock.read)
 }
 
-// recording is the store at work in a synctest bubble, over the state of
-// testAccounts, on the bubble's clock read in UTC.
 type recording struct {
 	t     *testing.T
 	state *state
 	r     *recent
-	// began is when the clock began.
 	began time.Time
 }
 
@@ -666,7 +645,6 @@ func newRecording(t *testing.T) *recording {
 	return newRecordingOf(t, testConfigured)
 }
 
-// newRecordingOf is newRecording, of the accounts configured.
 func newRecordingOf(t *testing.T, configured []config.Account) *recording {
 	t.Helper()
 	now := func() time.Time { return time.Now().UTC() }
@@ -674,8 +652,6 @@ func newRecordingOf(t *testing.T, configured []config.Account) *recording {
 	return &recording{t: t, state: s, r: newRecent(s, newSessions(now, unkept, unkept), now), began: now()}
 }
 
-// start runs the store's looks until the test ends, returning once its first
-// is done.
 func (h *recording) start() {
 	ctx, cancel := context.WithCancel(h.t.Context())
 	done := make(chan struct{})
@@ -690,13 +666,11 @@ func (h *recording) start() {
 	synctest.Wait()
 }
 
-// after lets d pass, and the store look at all it brings.
 func (h *recording) after(d time.Duration) {
 	time.Sleep(d)
 	synctest.Wait()
 }
 
-// expect checks the events kept, the newest first.
 func (h *recording) expect(want ...status.Event) {
 	h.t.Helper()
 	if got := h.r.events(); !reflect.DeepEqual(got, want) {
@@ -704,14 +678,10 @@ func (h *recording) expect(want ...status.Event) {
 	}
 }
 
-// session is a five-hour window used as given, which resets left after the
-// clock began.
 func (h *recording) session(used float64, left time.Duration) quota.Window {
 	return quota.Window{Key: "5h", Label: "Session", Utilization: used, ResetsAt: h.began.Add(left), Status: quota.StatusAllowed}
 }
 
-// week is a week used as given, which resets three days after the clock
-// began.
 func (h *recording) week(used float64) quota.Window {
 	return quota.Window{Key: "7d", Label: "Week", Utilization: used, ResetsAt: h.began.Add(3 * day), Status: quota.StatusAllowed}
 }

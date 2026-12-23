@@ -17,9 +17,7 @@ import (
 func TestAFileOrFolderLockedInTheFinderIsSaidToBeLocked(t *testing.T) {
 	tests := []struct {
 		name string
-		// locks makes what the case locks, of the folder exported into, dir,
-		// and the Mac's folder in it, folder, exported into by x, and returns
-		// it.
+		// It returns the path it locks. folder is the Mac's own folder in dir.
 		locks func(t *testing.T, x *exports, dir, folder string) string
 	}{
 		{name: "the folder exported into", locks: func(_ *testing.T, _ *exports, dir, _ string) string { return dir }},
@@ -63,8 +61,7 @@ func TestAFileOrFolderLockedInTheFinderIsSaidToBeLocked(t *testing.T) {
 	}
 }
 
-// lock locks the file or folder at path, as the Finder's Get Info does, until
-// the test ends, skipping the test where it can't.
+// It skips the test if the file can't be locked.
 func lock(t *testing.T, path string) {
 	t.Helper()
 	if err := unix.Chflags(path, unix.UF_IMMUTABLE); err != nil {

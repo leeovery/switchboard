@@ -18,30 +18,22 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// yearZone is the zone the router's clock is read in as it tells of tokens'
-// years: five hours behind UTC, so the bubble's clock begins at 19:00 on
-// Friday 31 December 1999 there, its days turning five hours after UTC's.
+// The bubble's clock begins at midnight UTC, so here at 19:00 on Friday 31
+// December 1999.
 var yearZone = time.FixedZone("UTC-5", -5*60*60)
 
-// localOn is the hour given, in yearZone, days after the bubble's clock
-// begins there.
 func localOn(days, hour int) time.Time {
 	return time.Date(1999, time.December, 31+days, hour, 0, 0, 0, yearZone)
 }
 
-// takenEnding is when a token whose year is up at until was taken.
 func takenEnding(until time.Time) time.Time {
 	return until.Add(-claude.SetupTokenLifetime)
 }
 
-// yearSaid is the notification of 2's token's year, as it's worded after the
-// account.
 func yearSaid(ends string) string {
 	return "2 · two: token " + ends + " — switchboard setup makes a new one"
 }
 
-// newYearNotifying is newNotifying on the bubble's clock read in yearZone,
-// 2's token's year up at until, as its record says.
 func newYearNotifying(t *testing.T, settings config.Notifications, until time.Time) *notifying {
 	t.Helper()
 	as := resolve(numbered, numberedTokens.Read, recordsOf(map[string]time.Time{numberedTokens["2"]: takenEnding(until)}))
@@ -50,8 +42,8 @@ func newYearNotifying(t *testing.T, settings config.Notifications, until time.Ti
 
 func TestATokensYearIsToldOfOnceAMonthAheadThenOnceAWeekAhead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		// 31 days left as the router starts, counted in its zone: 30 in UTC,
-		// which would tell of it at once.
+		// Counted in the router's zone. In UTC it's 30, which would be told at
+		// once.
 		h := newYearNotifying(t, config.Notifications{Limits: true, Room: true, Warning: 0.9, Moves: true}, localOn(31, 1))
 		h.start()
 		h.expect()
@@ -84,7 +76,7 @@ func TestAsTheRouterStartsTheNearestWarningATokensYearIsWithinIsToldOfAlone(t *t
 		{name: "8 days left", until: localOn(8, 1), want: []string{yearSaid("expires 8 Jan 2000 · 8 days left")}},
 		{name: "7 days left", until: localOn(7, 1), want: []string{yearSaid("expires 7 Jan 2000 · 7 days left")}},
 		{name: "its last day", until: localOn(0, 23), want: []string{yearSaid("expires 31 Dec 1999 · last day")}},
-		// Up at 02:00 on 31 December in UTC.
+		// 02:00 on 31 December in UTC.
 		{name: "past its year, its date in the router's zone", until: localOn(-1, 21), want: []string{yearSaid("expired 30 Dec 1999")}},
 	}
 	for _, tt := range tests {
@@ -94,7 +86,7 @@ func TestAsTheRouterStartsTheNearestWarningATokensYearIsWithinIsToldOfAlone(t *t
 				h.start()
 				h.expect(tt.want...)
 
-				// The rest of the day the router started on, there.
+				// To the end of the day the router started on.
 				h.after(5*time.Hour - time.Second)
 				h.expect(tt.want...)
 			})
@@ -102,8 +94,6 @@ func TestAsTheRouterStartsTheNearestWarningATokensYearIsWithinIsToldOfAlone(t *t
 	}
 }
 
-// Once there's a second pool, a token's year is told of led by the label of
-// its account's pool, as every notification is.
 func TestATokensYearIsToldOfLedByItsPoolOnceThereIsASecond(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newYearNotifying(t, config.Notifications{}, localOn(30, 1))
@@ -134,7 +124,8 @@ func TestNoQuietMinuteHoldsATokensYearBackButItStartsOne(t *testing.T) {
 		h.after(5*time.Hour - 10*time.Second)
 		h.hear(moved("0b5c6f2e"))
 		h.after(10 * time.Second)
-		// A minute after the first move, but not after the token's year.
+		// A minute after the first move, but not after the token's year was
+		// told.
 		h.after(50 * time.Second)
 		h.hear(moved("18bb978f"))
 		h.expect("session 0b5c6f2e moved from 2 · two to 1 · one (moved by pin)", yearSaid("expires 31 Jan 2000 · 30 days left"))
@@ -148,9 +139,8 @@ func TestNoQuietMinuteHoldsATokensYearBackButItStartsOne(t *testing.T) {
 func TestATokensYearQuietsNothingDueAtTheSameLook(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newYearNotifying(t, config.Notifications{Room: true}, localOn(31, 1))
-		// Spent until 10 seconds before local midnight, so the look that
-		// finds it has room again, the first after, is midnight's, which
-		// finds the token's year within 30 days too.
+		// It resets 10 seconds before local midnight, so the first look to find
+		// it is midnight's, which finds the token's year within 30 days too.
 		h.read("2", h.session(1, 5*time.Hour-10*time.Second), h.week(0.5, 3*day))
 		h.start()
 		h.after(5*time.Hour - time.Second)
@@ -197,10 +187,7 @@ func TestAWarningToldOfATokenCountsForEveryFartherOne(t *testing.T) {
 	}
 }
 
-// newKeptNotifying is newNotifying on the bubble's clock read in yearZone,
-// over the numbered accounts with the tokens in files, each taken as records
-// says, by the token, keeping what's been told of their years in the state
-// file at path, which it loads, as the router does as it starts.
+// It loads the state file at path, as a router does as it starts.
 func newKeptNotifying(t *testing.T, path string, files tokenstest.Files, records map[string]time.Time) (*notifying, *stateFile) {
 	t.Helper()
 	changes := newChanges()
@@ -222,7 +209,6 @@ func TestWhatsToldOfATokensYearOutlastsARestartAndANewTokenStartsAfresh(t *testi
 			renewed["2"]:        takenEnding(localOn(45, 1)),
 		}
 		var posted []string
-		// run starts the router on the tokens in files, and stops it.
 		run := func(files tokenstest.Files) []string {
 			h, f := newKeptNotifying(t, path, files, records)
 			h.start()
@@ -235,7 +221,6 @@ func TestWhatsToldOfATokensYearOutlastsARestartAndANewTokenStartsAfresh(t *testi
 		steps := []struct {
 			name  string
 			files tokenstest.Files
-			// after is how long after the last step the router starts.
 			after time.Duration
 			want  []string
 		}{

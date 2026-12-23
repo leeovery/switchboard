@@ -28,11 +28,8 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// importingConfig is the config of a router of testConfigured's on start's
-// clock, listening on a port of its own, its state directory one of the
-// test's own, short enough to hold its control socket, its accounts record
-// noting the first pool, as one whose history's moves are done, as a router
-// imports only once they are, notes it.
+// Its record notes the first pool, as a router imports only once its history's
+// moves are done.
 func importingConfig(t *testing.T) Config {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "sb")
@@ -51,9 +48,6 @@ func importingConfig(t *testing.T) Config {
 	return cfg
 }
 
-// runImporting runs r until the test ends, returning once its control API
-// answers, with a client of it, and what stops it, which returns once Run
-// has.
 func runImporting(t *testing.T, r *Router) (*Client, func() error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -72,7 +66,6 @@ func runImporting(t *testing.T, r *Router) (*Client, func() error) {
 	return client, stop
 }
 
-// stageFile writes data as the file at path, making its directory.
 func stageFile(t *testing.T, path string, data []byte) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -83,9 +76,7 @@ func stageFile(t *testing.T, path string, data []byte) {
 	}
 }
 
-// stageOwn gives the folder staged first in the state directory given the
-// export.json of that install's own export, as one exported before
-// switchboard made ids, and returns the folder.
+// As a folder this install exported before switchboard made ids.
 func stageOwn(t *testing.T, stateDir string) string {
 	t.Helper()
 	folder := filepath.Join(ImportDir(stateDir), "1")
@@ -97,29 +88,20 @@ func stageOwn(t *testing.T, stateDir string) string {
 	return folder
 }
 
-// readingOn is a reading of work's session taken at at, as a line of the
-// readings history.
 func readingOn(at time.Time) string {
 	return `{"at":"` + at.UTC().Format(time.RFC3339) + `","account":"work","window":"5h","utilization":0.4,"status":"allowed","source":"answer"}` + "\n"
 }
 
-// heldImporting is a router of testConfigured's, run in a state directory of
-// the test's own, with a day of readings staged to import, and its readings
-// history's writer held at its first round, as by a round that takes a while,
-// until release is called: so an import waits on it.
+// heldImporting is a router whose readings writer is held at its first round
+// until release, so an import waits on it.
 type heldImporting struct {
-	r      *Router
-	client *Client
-	// dir is the router's state directory, and date the date of the day
-	// staged.
+	r         *Router
+	client    *Client
 	dir, date string
 	release   func()
-	// stop stops the router, and returns once Run has.
-	stop func() error
+	stop      func() error
 }
 
-// newHeldImporting runs a router as heldImporting says, until the test ends,
-// returning once its control API answers, and its writer is held.
 func newHeldImporting(t *testing.T) *heldImporting {
 	t.Helper()
 	cfg := importingConfig(t)
@@ -128,8 +110,7 @@ func newHeldImporting(t *testing.T) *heldImporting {
 	stageFile(t, staged.CompressedPath(h.date), gzipOf(t, readingOn(start.AddDate(0, 0, -10))))
 	busy, released := make(chan struct{}), make(chan struct{})
 	h.release = sync.OnceFunc(func() { close(released) })
-	// The writer goes free as the test ends, before its router is stopped,
-	// which waits on it.
+	// Released before the router is stopped, as that waits on the writer.
 	h.r.history.pruning = func(time.Time, time.Duration) {
 		close(busy)
 		select {
@@ -142,8 +123,6 @@ func newHeldImporting(t *testing.T) *heldImporting {
 	return h
 }
 
-// importing starts an import, and returns what it fails with once it's
-// answered, once the router has it under way.
 func (h *heldImporting) importing(t *testing.T) <-chan error {
 	t.Helper()
 	answered := make(chan error, 1)
@@ -155,8 +134,6 @@ func (h *heldImporting) importing(t *testing.T) <-chan error {
 	return answered
 }
 
-// filesUnder returns each file under the directories given, by its path, as
-// it's written and when it was last modified.
 func filesUnder(t *testing.T, dirs ...string) map[string]string {
 	t.Helper()
 	files := make(map[string]string)
@@ -183,7 +160,6 @@ func filesUnder(t *testing.T, dirs ...string) map[string]string {
 	return files
 }
 
-// waitFor waits a few seconds at most for done to report true.
 func waitFor(t *testing.T, what string, done func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -308,21 +284,17 @@ func TestTheRouterSaysWhetherAnImportIsRunning(t *testing.T) {
 	running("once it's done", false)
 }
 
-// pastKeeping stages a folder to import into a router whose ledger keeps its
-// lines 30 days, and its readings history 400, of a day sixty days before
-// start's: its readings, and those of the day before its week, so a round
-// summarises the day from them; and its one request's line, past keeping, so
-// its summary staged, of 2 lines, is their only record. It returns the
-// router's config, and where the router's summary of the day goes.
+// The day is sixty days back. The ledger keeps lines for 30, so the staged
+// summary, of 2 lines, is their only record. The history keeps readings for
+// 400, so a round would summarise the day from those alone.
 func pastKeeping(t *testing.T) (cfg Config, summary string) {
 	t.Helper()
 	cfg = importingConfig(t)
 	cfg.Ledger.Keep = 30 * 24 * time.Hour
 	day := start.AddDate(0, 0, -60)
 	date, weekBefore := dayfile.DateOf(day), dayfile.DateOf(day.AddDate(0, 0, -9))
-	// The Mac's ledger holds an older day's summary, so a round summarises
-	// the days after from their readings, where the readings history covers
-	// them.
+	// With an older day's summary held, a round summarises the days after it
+	// from their readings.
 	older := dayfile.DateOf(day.AddDate(0, 0, -10))
 	stageFile(t, ledger.SummaryFile(ledger.Dir(cfg.StateDir), older), []byte(`{"version":7,"day":"`+older+`","lines":0}`+"\n"))
 	folder := stageOwn(t, cfg.StateDir)
@@ -335,7 +307,6 @@ func pastKeeping(t *testing.T) (cfg Config, summary string) {
 	return cfg, ledger.SummaryFile(ledger.Dir(cfg.StateDir), date)
 }
 
-// linesCounted returns how many lines the summary at path counts.
 func linesCounted(t *testing.T, path string) int {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -378,8 +349,7 @@ func TestAnImportRetriedAfterOneCutShortTakesTheSummaryStagedOverARoundsBetween(
 	cfg, summary := pastKeeping(t)
 	first := newTestRouterOf(t, cfg)
 	client, stop := runImporting(t, first)
-	// The router stops as the folder's readings are in, cutting the import
-	// short before its ledger's days.
+	// The router stops once the readings are in, before the ledger's days.
 	first.imports.between = func() {
 		go func() { _ = stop() }()
 		<-first.imports.ctx.Done()
@@ -415,8 +385,6 @@ func TestAnAccountsRecordStagedThatDisagreesIsAConflict(t *testing.T) {
 	}
 }
 
-// A folder exported before pools, where the Mac's record notes no first pool
-// to give it, is the Mac's fault, not the folder's.
 func TestAFolderBeforePoolsWithNoFirstPoolToGiveItIsTheMacsFault(t *testing.T) {
 	cfg := importingConfig(t)
 	if err := identity.NewFile(cfg.StateDir).Update(func(r *identity.Record) error {
@@ -432,10 +400,6 @@ func TestAFolderBeforePoolsWithNoFirstPoolToGiveItIsTheMacsFault(t *testing.T) {
 	}
 }
 
-// A folder whose accounts or pools can't be told is answered as the folder's
-// fault: a 422 where its record or its config doesn't read, or it's another
-// Mac's from before switchboard made ids; a 409, to try again, where its
-// record or its config hasn't synced.
 func TestAFolderWhoseAccountsCantBeToldIsAnsweredAsTheFolders(t *testing.T) {
 	const otherInstall = `"install":"fedcba9876543210","exported_at":"2026-09-20T09:30:00Z"`
 	const record = `{"version":2,"accounts":[]}` + "\n"

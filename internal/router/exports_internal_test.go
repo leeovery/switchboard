@@ -28,19 +28,15 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The lines the router logs of its exports.
 const (
 	exportFailed  = `msg="can't export the history; trying again at each round"`
 	exportedAgain = `msg="exporting the history again"`
 )
 
-// macOSRefused is what an export macOS refused the folder dir says.
 func macOSRefused(dir string) string {
 	return "macOS refused access to " + dir + ": allow switchboard in System Settings → Privacy & Security"
 }
 
-// exportAs is an export into a folder that does as it's told: it gives
-// result and err, and records the folders it's asked to export into.
 type exportAs struct {
 	mu     sync.Mutex
 	result export.Result
@@ -55,23 +51,18 @@ func (e *exportAs) into(dir string) (export.Result, error) {
 	return e.result, e.err
 }
 
-// set has the export give result and err from now on.
 func (e *exportAs) set(result export.Result, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.result, e.err = result, err
 }
 
-// folders are the folders the export has been asked to export into.
 func (e *exportAs) folders() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return slices.Clone(e.asked)
 }
 
-// testExports are the service's router's exports into the folder dir names,
-// by start's clock, exporting with exportInto, the history's writers tended
-// at once, the home directory /Users/test, and no restart coming.
 func testExports(dir string, exportInto func(dir string) (export.Result, error)) *exports {
 	x := &exports{
 		every:      time.Hour,
@@ -89,17 +80,12 @@ func testExports(dir string, exportInto func(dir string) (export.Result, error))
 	return x
 }
 
-// tended has the history's writers tended at once, as none is kept.
 func tended(context.Context) error { return nil }
 
-// noRestart is a router that isn't to restart.
 func noRestart() bool { return false }
 
-// noMove is a router whose history waits on no move.
 func noMove() bool { return false }
 
-// exportNow makes a round as round does, but on the caller's goroutine,
-// returning once its export has ended.
 func (x *exports) exportNow(ctx context.Context) {
 	if target, began := x.begin(); began {
 		defer x.end(target.dir)
@@ -107,14 +93,12 @@ func (x *exports) exportNow(ctx context.Context) {
 	}
 }
 
-// idle reports whether no export runs, into any folder.
 func (x *exports) idle() bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	return len(x.running) == 0
 }
 
-// timesLogged is how many of the lines log holds hold every one of parts.
 func timesLogged(log *logstest.Log, parts ...string) int {
 	n := 0
 	for _, line := range log.Lines() {
@@ -179,8 +163,7 @@ func TestAnExportsFailureSaysItsCauseInPlainWords(t *testing.T) {
 	tests := []struct {
 		name string
 		err  error
-		// refused is set where macOS refusing the router the folder is
-		// what's said, else the error's own words.
+		// Whether macOS is blamed, else the error's own words are given.
 		refused bool
 	}{
 		{name: "macOS refusing a file made in the folder", err: failed("open", filepath.Join(folder, ".export.json.123"), syscall.EPERM), refused: true},
@@ -249,12 +232,9 @@ func TestMacOSRefusingTheRouterSaysWhatToAllow(t *testing.T) {
 
 func TestAFolderTheExportCantHaveIsSaidPlainly(t *testing.T) {
 	tests := []struct {
-		name string
-		// folder is the folder to export into, in root, made as the case
-		// has it.
+		name   string
 		folder func(t *testing.T, root string) string
-		// want is what the export into dir says, its Mac's folder at folder.
-		want func(dir, folder string) string
+		want   func(dir, folder string) string
 	}{
 		{
 			name:   "not there, nor the folder it goes in",
@@ -306,8 +286,7 @@ func TestAFolderTheExportCantHaveIsSaidPlainly(t *testing.T) {
 	}
 }
 
-// readOnly makes the folder at dir one that can't be written, as /Volumes,
-// which only the system writes, is to the user, until the test ends.
+// As /Volumes is, which only the system writes.
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Chmod(dir, 0o500); err != nil {
@@ -333,9 +312,6 @@ func TestAnExportIntoAFolderNotThereWritesNothing(t *testing.T) {
 	}
 }
 
-// The router's export carries a copy of the config file it was started from,
-// read in its home directory, as config.Copy makes it, its values alone, and
-// export.json says the folder holds it; and keeps it once the file's gone.
 func TestTheRoutersExportCarriesItsConfig(t *testing.T) {
 	logstest.Capture(t)
 	state, dir := t.TempDir(), t.TempDir()
@@ -367,8 +343,7 @@ func TestTheRoutersExportCarriesItsConfig(t *testing.T) {
 		t.Errorf("the folder's export.json reads %+v (%v), want it to say it holds the config", m, err)
 	}
 
-	// The router runs on as the config file goes, and the copy it made is
-	// the one a restore of this Mac wants.
+	// The copy already made is the one a restore of this Mac wants.
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
@@ -384,10 +359,8 @@ func TestTheRoutersExportCarriesItsConfig(t *testing.T) {
 
 func TestAnExportIntoAFolderInTheHomeDirectory(t *testing.T) {
 	tests := []struct {
-		name    string
-		homeDir func() (string, error)
-		// want is the folder exported into, "" for none; wantDir the folder
-		// reported, and wantError why the export failed.
+		name                     string
+		homeDir                  func() (string, error)
 		want, wantDir, wantError string
 	}{
 		{
@@ -432,8 +405,7 @@ func TestWhatAnExportPassesOverIsWarnedOfOnceAndFailsNoExport(t *testing.T) {
 		folder = dir + "/mac-0123456789abcdef"
 	)
 	kinds := []struct {
-		name string
-		// met is what an export that meets what's warned of did.
+		name   string
 		met    export.Result
 		warned []string
 	}{
@@ -499,9 +471,7 @@ func TestWhatAnExportPassesOverIsWarnedOfOnceAndFailsNoExport(t *testing.T) {
 	}
 }
 
-// heldExport is an export that holds, once it's asked, until it's released,
-// as a write into a folder macOS guards waits on its prompt, counting the
-// times it's asked.
+// A write into a folder macOS guards waits on its prompt like this.
 type heldExport struct {
 	asked    atomic.Int32
 	entered  chan struct{}
@@ -523,7 +493,6 @@ func (h *heldExport) into(string) (export.Result, error) {
 	return export.Result{}, nil
 }
 
-// await waits for the export to be asked.
 func (h *heldExport) await(t *testing.T) {
 	t.Helper()
 	select {
@@ -596,14 +565,12 @@ func TestARouterStartingWithARestartDueStartsNoExport(t *testing.T) {
 	s := newStartedFrom(t)
 	cfg, binary, execs := replacingConfig(t)
 	cfg.ConfigFile = Watch(s.config)
-	// Long enough that an export begun as the router starts is asked well
-	// before its first look.
+	// Long enough that an export begun as the router starts is asked for well
+	// before the first look.
 	cfg.WatchEvery = 500 * time.Millisecond
 	r := newTestRouterOf(t, cfg)
 	held := newHeldExport(t)
 	r.exports.exportInto = held.into
-	// The config file changes as the router starts, so its first look finds
-	// a restart due.
 	writeFile(t, s.kept, twoAccounts)
 
 	finished := runRouter(t, r)
@@ -654,12 +621,8 @@ func TestTheConfigIsTakenUpFromTheNextRound(t *testing.T) {
 		other = "/Volumes/Other/Switchboard"
 	)
 	tests := []struct {
-		name string
-		// from is the folder the exports went by, "" for none, and to the
-		// one they go by after.
-		from, to string
-		// want is how they stand once configured, and wantExported the
-		// folders exported into at the next round.
+		name         string
+		from, to     string
 		want         status.Export
 		wantExported []string
 	}{
@@ -790,9 +753,7 @@ func TestARestartComesWhereTheRouterTakesItUpItself(t *testing.T) {
 	tests := []struct {
 		name       string
 		supervised bool
-		// change changes what the router, running a copy of its own, was
-		// started from, as the case has it, and has it look, or try to
-		// restart.
+		// The router runs its own copy.
 		change func(t *testing.T, s startedFrom, r *restarts)
 		want   bool
 	}{
@@ -895,16 +856,12 @@ func TestARestartAskedForGoesOverNoExport(t *testing.T) {
 	const dir = "/Volumes/Backup/Switchboard"
 	tests := []struct {
 		name string
-		// running is whether an export runs as the restart is asked for;
-		// elsewhere whether the config has moved the exports on to another
-		// folder since it began; and gone whether the router's binary is
-		// gone, which refuses the restart.
+		// elsewhere is whether the config has moved the exports to another
+		// folder since. gone is whether the router's binary is gone, which
+		// refuses the restart.
 		running, elsewhere, gone bool
-		// wantErr is why the restart is refused, the router started from s:
-		// "" for none.
-		wantErr func(s startedFrom) string
-		// wantExported is whether a round after exports: not while the
-		// restart cleared holds every export off.
+		wantErr                  func(s startedFrom) string
+		// False while a cleared restart holds every export off.
 		wantExported bool
 	}{
 		{
@@ -960,7 +917,6 @@ func TestARestartAskedForGoesOverNoExport(t *testing.T) {
 	}
 }
 
-// putOff has r try to restart, failing the test where it does.
 func putOff(t *testing.T, r *restarts) {
 	t.Helper()
 	if r.restart(t.Context()) {
@@ -973,8 +929,8 @@ func TestARestartReportsTheExportUnderWayOnlyWhereThatHoldsIt(t *testing.T) {
 	tests := []struct {
 		name       string
 		supervised bool
-		// held is whether the binary refuses to start as the restart is
-		// tried, before the export begins, which holds the restart.
+		// Whether the binary refuses to start, which holds the restart, before
+		// the export begins.
 		held bool
 		want string
 	}{
@@ -1011,16 +967,12 @@ func TestARestartReportsTheExportUnderWayOnlyWhereThatHoldsIt(t *testing.T) {
 	}
 }
 
-// configChanged changes the config file of s into another valid config, and
-// has r look at it.
 func configChanged(t *testing.T, s startedFrom, r *restarts) {
 	t.Helper()
 	writeFile(t, s.kept, twoAccounts)
 	r.look()
 }
 
-// exportedKinds are the kinds of the history's files of lines, each by the
-// files it keeps in root, a state directory or a Mac's folder.
 var exportedKinds = []struct {
 	name  string
 	files func(root string) *dayfile.Files
@@ -1030,7 +982,6 @@ var exportedKinds = []struct {
 	{name: "the readings history", files: func(root string) *dayfile.Files { return readings.Files(readings.Dir(root), logger) }},
 }
 
-// setClock is a clock a test sets, read from any goroutine.
 type setClock struct {
 	mu  sync.Mutex
 	now time.Time
@@ -1048,9 +999,6 @@ func (c *setClock) set(now time.Time) {
 	c.now = now
 }
 
-// runHistory opens the history r keeps, its readings, its events and its
-// request ledger, in its state directory, and runs their writers until the
-// test ends, returning once each has made its first round.
 func runHistory(t *testing.T, r *Router) {
 	t.Helper()
 	r.openHistory()
@@ -1085,8 +1033,8 @@ func TestAnExportFollowsTheRoundsCompress(t *testing.T) {
 			stageFile(t, plain, []byte(readingOn(start.AddDate(0, 0, -2))))
 			runHistory(t, r)
 
-			// A day later, the day is the round's to compress, as the
-			// writers' own hourly rounds haven't come.
+			// The writers' own hourly rounds haven't come, so the day is left
+			// for this round to compress.
 			clock.set(start.AddDate(0, 0, 1))
 			r.exports.exportNow(t.Context())
 
@@ -1116,9 +1064,8 @@ func TestAConfigChangeIsHandedToTheExports(t *testing.T) {
 	tests := []struct {
 		name       string
 		supervised bool
-		// wantExported is whether the next round exports into the folder:
-		// not where the change makes a restart due that the router takes up
-		// itself, as the router it becomes exports as it starts.
+		// False if the router takes the restart up itself, as the one it
+		// becomes exports as it starts.
 		wantExported bool
 	}{
 		{name: "the service's router", supervised: true},
@@ -1149,9 +1096,6 @@ func TestAConfigChangeIsHandedToTheExports(t *testing.T) {
 	}
 }
 
-// exportingConfig is the config of a router run as importingConfig's is,
-// exporting into a folder of the test's own, which looks at what it was
-// started from often, so its first export comes soon after it starts.
 func exportingConfig(t *testing.T) Config {
 	t.Helper()
 	cfg := importingConfig(t)
@@ -1160,10 +1104,6 @@ func exportingConfig(t *testing.T) Config {
 	return cfg
 }
 
-// stopsWithin is how long a router's stop, or its restart in place, may take
-// with nothing in flight, waiting on no export: a few milliseconds on a
-// machine at rest, so one that waited on an export held for seconds would
-// take more.
 const stopsWithin = time.Second
 
 func TestTheRouterStoppingWaitsOnNoExport(t *testing.T) {
@@ -1173,8 +1113,8 @@ func TestTheRouterStoppingWaitsOnNoExport(t *testing.T) {
 	held := newHeldExport(t)
 	r.exports.exportInto = held.into
 	_, stop := runImporting(t, r)
-	// Released before the router's stopped as the test ends, so a stop that
-	// waits on it fails the test rather than hang it.
+	// Released before the router is stopped as the test ends, so a stop that
+	// waits on it fails the test, not hangs it.
 	t.Cleanup(held.release)
 	held.await(t)
 
@@ -1205,7 +1145,7 @@ func TestARestartDueMidExportWaitsForTheExportToEnd(t *testing.T) {
 
 	writeFile(t, s.kept, twoAccounts)
 	waitFor(t, "the restart falls due", func() bool { return r.upkeep.restartDue().Due() })
-	// Looks enough for a restart that didn't wait on the export to have come.
+	// Enough looks for a restart that didn't wait on the export to have come.
 	select {
 	case err := <-finished:
 		t.Fatalf("the router stopped with an export under way, Run() = %v, want it waiting until the export ends", err)
@@ -1225,8 +1165,7 @@ func TestARestartDueMidExportWaitsForTheExportToEnd(t *testing.T) {
 func TestTheStatusSaysWhichExportARestartWaitsFor(t *testing.T) {
 	tests := []struct {
 		name string
-		// kept is whether the config change that makes the restart due keeps
-		// the folder the export runs into, else dropping [export].
+		// False if the change drops [export].
 		kept bool
 	}{
 		{name: "the folder kept", kept: true},
@@ -1302,9 +1241,6 @@ func TestARestartAskedForWhileAnExportRunsIsRefused(t *testing.T) {
 	wantReplaced(t, finished, execs, binary, stopsWithin)
 }
 
-// replacingConfig is the config of a supervised router run as
-// exportingConfig's is, which replaces itself with its binary, returned, as
-// it restarts, telling execs of the path it execs.
 func replacingConfig(t *testing.T) (Config, string, chan string) {
 	t.Helper()
 	cfg := exportingConfig(t)
@@ -1320,8 +1256,6 @@ func replacingConfig(t *testing.T) (Config, string, chan string) {
 	return cfg, binary, execs
 }
 
-// runRouter runs r until the test ends, returning what Run's error comes on
-// as it returns.
 func runRouter(t *testing.T, r *Router) <-chan error {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -1331,9 +1265,6 @@ func runRouter(t *testing.T, r *Router) <-chan error {
 	return finished
 }
 
-// wantReplaced waits up to within for a router's Run to return, as finished
-// tells, failing the test where it doesn't, or where it hadn't replaced
-// itself with binary, as execs tells.
 func wantReplaced(t *testing.T, finished <-chan error, execs <-chan string, binary string, within time.Duration) {
 	t.Helper()
 	select {

@@ -20,7 +20,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Configs the tests' config file holds: two valid, and one that isn't.
 const (
 	oneAccount  = "[[account]]\nid = \"work\"\n"
 	twoAccounts = "[[account]]\nid = \"work\"\n\n[[account]]\nid = \"side\"\n"
@@ -29,11 +28,8 @@ const (
 
 func TestTheConfigFileIsLookedAtForAChange(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what the router was started from.
-		change func(t *testing.T, s startedFrom)
-		// wantDue is why a restart is due, if one is, and wantLog the line
-		// the change is logged with, if any.
+		name    string
+		change  func(t *testing.T, s startedFrom)
 		wantDue string
 		wantLog []string
 	}{
@@ -85,8 +81,7 @@ func TestTheConfigFileIsLookedAtForAChange(t *testing.T) {
 			r := newRestarts(Watch(s.config), Watch(s.binary), Watch(s.zone), true, newInFlight(), at(start), unheeded)
 
 			tt.change(t, s)
-			// Two looks, as a config file that's invalid at one may only be
-			// caught while it's saved.
+			// A config file that's invalid at one look may only be being saved.
 			r.look()
 			r.look()
 			if got := r.due(); got != tt.wantDue {
@@ -104,8 +99,7 @@ func TestTheConfigFileIsLookedAtForAChange(t *testing.T) {
 
 func TestTheBinaryIsUpgradedOnceItLeadsToAnotherFile(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes where the binary's path leads.
+		name        string
 		change      func(t *testing.T, s startedFrom)
 		wantUpgrade bool
 	}{
@@ -153,8 +147,7 @@ func TestTheBinaryIsUpgradedOnceItLeadsToAnotherFile(t *testing.T) {
 
 func TestTheTimeZoneChangesOnceItsFileLeadsToAnother(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes where the time zone's file leads.
+		name     string
 		change   func(t *testing.T, s startedFrom)
 		wantDue  string
 		wantNews bool
@@ -196,8 +189,7 @@ func TestTheTimeZoneChangesOnceItsFileLeadsToAnother(t *testing.T) {
 func TestAChangeMadeOnceWhatTheRouterStartsFromWasFoundIsSeen(t *testing.T) {
 	tests := []struct {
 		name string
-		// change changes what the router is started from, once it's found,
-		// as the router starts.
+		// It runs once the file is found, as the router starts.
 		change  func(t *testing.T, s startedFrom)
 		wantDue string
 	}{
@@ -271,16 +263,15 @@ func TestAnUpgradesBinaryJudgesTheConfigInPlaceOfTheRunningVersion(t *testing.T)
 	silent := binaryAnswer{err: errors.New("exit status 1")}
 	tests := []struct {
 		name string
-		// upgraded says whether the binary moves on, and answer is how the
-		// one it moves on to answers whether it could start; refused says
-		// whether the running version refuses the config.
+		// upgraded is whether the binary moves on, and refused whether the
+		// running version refuses the config. answer is the new binary's.
 		upgraded, refused bool
 		answer            binaryAnswer
 		wantDue           string
 		wantRestart       bool
 		wantAsked         int
-		// wantHeld is why the restart is held, or wantHeldAsRunning set
-		// where it's for the running version's refusal of the config.
+		// wantHeldAsRunning is set if it's held for the running version's
+		// refusal.
 		wantHeld          string
 		wantHeldAsRunning bool
 	}{
@@ -315,8 +306,7 @@ func TestAnUpgradesBinaryJudgesTheConfigInPlaceOfTheRunningVersion(t *testing.T)
 			if tt.upgraded {
 				relink(t, s.binary, s.version("1.1"))
 			}
-			// The running version refuses the config, if it does, at two looks
-			// in a row.
+			// A config is refused only after two looks.
 			r.look()
 			r.look()
 			wantHeld := tt.wantHeld
@@ -365,9 +355,8 @@ func TestARestartAskedForAfterAnUpgradeIsJudgedByItsBinary(t *testing.T) {
 	silent := binaryAnswer{err: errors.New("exit status 1")}
 	tests := []struct {
 		name string
-		// upgraded says whether the binary has moved on, and answer is how
-		// the one it leads to answers whether it could start; refused says
-		// whether the running version refuses the config.
+		// upgraded is whether the binary has moved on, and refused whether the
+		// running version refuses the config.
 		upgraded, refused bool
 		answer            binaryAnswer
 		wantErr           string
@@ -545,9 +534,8 @@ func TestARestartIsToldOfAsItFallsDue(t *testing.T) {
 	relink(t, s.binary, s.version("1.1"))
 	r.look()
 	r.look()
-	// Its reason changes while it stays due, then it's due no longer while
-	// the config file is invalid, at two looks, then falls due again once
-	// it's put right.
+	// The config file is invalid at two looks, so the restart isn't due, then
+	// is put right.
 	writeFile(t, s.kept, twoAccounts)
 	r.look()
 	writeFile(t, s.kept, notAConfig)
@@ -563,12 +551,8 @@ func TestARestartIsToldOfAsItFallsDue(t *testing.T) {
 
 func TestAConfigFileCaughtWhileItsSavedLeavesARestartDue(t *testing.T) {
 	tests := []struct {
-		name string
-		// looks is how many looks find the config file invalid before it's
-		// put right.
-		looks int
-		// wantDue is whether a restart stays due while it's invalid, and
-		// wantHeard the restarts told of as they fall due.
+		name      string
+		looks     int
 		wantDue   bool
 		wantHeard []Event
 		wantWarn  bool
@@ -637,8 +621,7 @@ func TestARestartLooksAgainBeforeItGoes(t *testing.T) {
 func TestARestartGoesAheadUnlessItsBinaryRefusesToStart(t *testing.T) {
 	const refusal = "invalid config /test/config.toml:\naccount work: its label is longer than 100 characters"
 	tests := []struct {
-		name string
-		// answer is how the binary answers whether it could start.
+		name        string
 		answer      binaryAnswer
 		wantRestart bool
 		wantLog     []string
@@ -729,9 +712,7 @@ func TestARestartHeldIsSaidOnceAndAskedAboutNoMore(t *testing.T) {
 
 func TestARestartHeldIsAskedAboutAgainOnceTheConfigFileOrTheBinaryChanges(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what the router was started from, once the binary
-		// has refused to start.
+		name    string
 		change  func(t *testing.T, s startedFrom)
 		wantDue string
 	}{
@@ -792,15 +773,12 @@ func TestARestartHeldStaysHeldThroughAFileGoneForAMoment(t *testing.T) {
 	upgrade := func(t *testing.T, s startedFrom) { relink(t, s.binary, s.version("1.1")) }
 	tests := []struct {
 		name string
-		// due makes a restart due, an upgrade where it's nil.
+		// nil is an upgrade.
 		due func(t *testing.T, s startedFrom)
-		// gone takes a file the router was started from away, for looks
-		// looks, and back puts it back as it was.
+		// The file is away for this many looks, then back as it was.
 		gone, back func(t *testing.T, s startedFrom)
 		looks      int
-		// wantHeard are the events told of, from the restart first falling
-		// due on.
-		wantHeard []Event
+		wantHeard  []Event
 	}{
 		{
 			name:      "the binary's link, as an upgrade moves it on",
@@ -922,10 +900,9 @@ func TestARequestBegunAsTheBinaryIsAskedPutsTheRestartOffToTheNextQuietMoment(t 
 func TestARestartPutOffIsAskedAboutAgainOnceTheConfigFileOrTheBinaryChanges(t *testing.T) {
 	tests := []struct {
 		name string
-		// change changes what the router was started from, once the binary
-		// has answered that it could start, and a request has begun.
-		change func(t *testing.T, s startedFrom)
-		// again is how the binary answers, asked again.
+		// It runs once the binary has cleared the restart and a request has
+		// begun.
+		change      func(t *testing.T, s startedFrom)
 		again       binaryAnswer
 		wantRestart bool
 	}{
@@ -982,17 +959,14 @@ func TestAFileChangedAsTheBinaryIsAskedIsLookedAtAgainBeforeTheRestart(t *testin
 	due := RestartDue{Reason: "upgraded"}
 	tests := []struct {
 		name string
-		// change changes what the router was started from as the binary is
-		// asked whether it could start, and answer is how it answers.
+		// It runs as the binary is asked, which then answers with answer.
 		change func(t *testing.T, s startedFrom)
 		answer binaryAnswer
-		// wantRestart is whether the next quiet moment restarts the router,
-		// the binary asked wantAsked times in all: not where the config file
-		// makes no valid config, which the binary isn't asked about.
+		// The binary is asked wantAsked times in all. It isn't asked about a
+		// config that isn't valid.
 		wantRestart bool
 		wantAsked   int
-		// wantHeard are the events told of, from the restart falling due.
-		wantHeard []Event
+		wantHeard   []Event
 	}{
 		{
 			name:      "the config file saved broken",
@@ -1091,7 +1065,6 @@ func TestABinaryNotThereIsntRestartedIntoTillItsBack(t *testing.T) {
 	}
 }
 
-// quiet reports whether ready is closed.
 func quiet(ready <-chan struct{}) bool {
 	select {
 	case <-ready:
@@ -1103,8 +1076,7 @@ func quiet(ready <-chan struct{}) bool {
 
 func TestABinaryThatHasntAnsweredInTimeIsRestartedInto(t *testing.T) {
 	tests := []struct {
-		name string
-		// restart restarts r as the router would, and reports whether it can.
+		name    string
 		restart func(t *testing.T, r *restarts) bool
 	}{
 		{name: "a restart due", restart: func(t *testing.T, r *restarts) bool { return r.restart(t.Context()) }},
@@ -1138,7 +1110,6 @@ func TestABinaryThatHasntAnsweredInTimeIsRestartedInto(t *testing.T) {
 	}
 }
 
-// unanswering runs a program that never answers, until ctx ends.
 func unanswering(ctx context.Context, _ string, _, _ []string) ([]byte, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -1170,8 +1141,7 @@ func TestARouterToldToStopAsItAsksItsBinaryNeitherRestartsNorHolds(t *testing.T)
 
 func TestARestartAskedForIsRefusedWhileItsBinaryRefusesToStart(t *testing.T) {
 	tests := []struct {
-		name string
-		// answer is how the binary answers whether it could start.
+		name    string
 		answer  binaryAnswer
 		wantErr string
 	}{
@@ -1207,12 +1177,8 @@ func TestARestartAskedForIsRefusedWhileItsBinaryRefusesToStart(t *testing.T) {
 	}
 }
 
-// silenceSaid is the log's line for a binary that couldn't answer, restarted
-// into all the same.
 const silenceSaid = `msg="its binary couldn't answer whether it could start; restarting all the same"`
 
-// askedFor has r restart at once, as POST /restart does, where restartable
-// clears it, and returns why it can't, as restartable fails.
 func askedFor(t *testing.T, r *restarts) error {
 	cleared, err := r.restartable(t.Context())
 	if err == nil {
@@ -1231,15 +1197,12 @@ func TestARestartAskedForIsRefusedWhenAFileChangesAsItsChecked(t *testing.T) {
 	binary := func(s startedFrom) string { return "binary, " + s.binary + "," }
 	tests := []struct {
 		name string
-		// change changes what the router was started from as the binary is
-		// asked whether it could start, answering as answer says; or, with
-		// asRead, as the config file is read, the router given no binary to
-		// ask.
+		// It runs as the binary is asked, or with asRead as the config file is
+		// read, with no binary to ask.
 		change func(t *testing.T, s startedFrom)
 		answer binaryAnswer
 		asRead bool
-		// named names what changed, as the refusal does.
-		named func(s startedFrom) string
+		named  func(s startedFrom) string
 	}{
 		{name: "the config file saved as the binary is asked", change: saved, named: configFile},
 		{
@@ -1293,10 +1256,9 @@ func TestARestartAskedForIsRefusedWhenAFileChangesAsItsChecked(t *testing.T) {
 func TestABinarysSilenceIsLoggedOnceAsTheRestartItClearedBegins(t *testing.T) {
 	tests := []struct {
 		name string
-		// meanwhile happens before the next quiet moment, once a request has
-		// put the restart off.
-		meanwhile func(t *testing.T, s startedFrom)
-		// again is how the binary answers, asked again.
+		// It runs after a request has put the restart off, before the next
+		// quiet moment.
+		meanwhile   func(t *testing.T, s startedFrom)
 		again       binaryAnswer
 		wantRestart bool
 		wantSaid    int
@@ -1398,16 +1360,14 @@ func TestARouterRestartingAlreadyCanRestartWithoutAskingItsBinary(t *testing.T) 
 	}
 }
 
-// binaryAnswer is how a router's binary answers whether it could start: why
-// it refuses, or why it couldn't answer.
+// It may start if both are "" or nil.
 type binaryAnswer struct {
 	refusal string
 	err     error
 }
 
-// askedOf has r ask its binary whether it could start, answered as answers
-// says, in turn, and past its end as its last does, and returns how many
-// times it's asked.
+// Answered in turn, and past the end as the last was. It returns how often it's
+// asked.
 func askedOf(r *restarts, answers ...binaryAnswer) *int {
 	asked := new(int)
 	r.ask = func(context.Context, string) (string, error) {
@@ -1445,8 +1405,7 @@ func TestRequestsInFlight(t *testing.T) {
 
 func TestTheRequestsCountedAreThoseInFlightButForUpgradedConnections(t *testing.T) {
 	tests := []struct {
-		name string
-		// header is the request's.
+		name      string
 		header    http.Header
 		wantQuiet bool
 	}{
@@ -1491,21 +1450,16 @@ func TestTheRequestsCountedAreThoseInFlightButForUpgradedConnections(t *testing.
 	}
 }
 
-// startedFrom is what a router was started from, in a directory of the
-// test's own: its config file, a link to one kept in a dotfiles directory;
-// its binary, a link to one of two versions, as Homebrew's is; and the time
-// zone's file, a link to one of two zones' files, as macOS's is.
+// Every file is reached through a link: the config from a dotfiles directory,
+// the binary as Homebrew's is, and the time zone as macOS's is.
 type startedFrom struct {
-	root string
-	// config is the config file's path, and kept where it's kept.
+	root         string
 	config, kept string
 	binary       string
 	zone         string
 }
 
-// newStartedFrom returns what a router was started from: a valid config, its
-// binary at version 1.0, and the time zone Etc/GMT, each last changed an
-// hour ago.
+// Each was last changed an hour ago.
 func newStartedFrom(t *testing.T) startedFrom {
 	t.Helper()
 	root := t.TempDir()
@@ -1535,18 +1489,14 @@ func newStartedFrom(t *testing.T) startedFrom {
 	return s
 }
 
-// version is where the binary of the version given is.
 func (s startedFrom) version(v string) string {
 	return filepath.Join(s.root, "Cellar", "switchboard", v, "bin", "switchboard")
 }
 
-// zoneInfo is where the file of the time zone named is.
 func (s startedFrom) zoneInfo(name string) string {
 	return filepath.Join(s.root, "zoneinfo", filepath.FromSlash(name))
 }
 
-// writeFile writes content to the file at path, in place of what it held,
-// making its directory first.
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -1557,7 +1507,6 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// link puts a link at path leading to target, making its directory first.
 func link(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -1568,7 +1517,6 @@ func link(t *testing.T, target, path string) {
 	}
 }
 
-// relink has the link at path lead to target from now on, as ln -sf does.
 func relink(t *testing.T, path, target string) {
 	t.Helper()
 	remove(t, path)

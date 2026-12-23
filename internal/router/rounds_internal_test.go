@@ -23,14 +23,12 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// errUnreadable is why a test's probe read nothing.
 var errUnreadable = errors.New("HTTP 529 · Overloaded")
 
 func TestTheRoundsProbeAnAccountNothingHasReadInFiveMinutes(t *testing.T) {
 	tests := []struct {
 		name string
-		// before readies side's state, on the clock the test then moves to
-		// start.
+		// The test then moves the clock to start.
 		before []step
 		want   bool
 	}{
@@ -112,8 +110,8 @@ func TestTheRoundsBackOffToTheHalfHourAsAnAccountsProbesKeepReadingNothing(t *te
 
 		time.Sleep(2*time.Hour + 5*time.Minute + 30*time.Second)
 		synctest.Wait()
-		// Unread since 10:00, side is first probed at 10:05, then 2, 4, 8 and
-		// 16 minutes on, then every half hour.
+		// It's unread since 10:00, so probed at 10:05, then 2, 4, 8 and 16
+		// minutes on, then every half hour.
 		want := []time.Time{
 			onDay(1, 10, 5), onDay(1, 10, 7), onDay(1, 10, 11), onDay(1, 10, 19), onDay(1, 10, 35),
 			onDay(1, 11, 5), onDay(1, 11, 35), onDay(1, 12, 5),
@@ -129,7 +127,6 @@ func TestAWindowAProbeCantReadIsWarnedOfEveryHalfHourAtMost(t *testing.T) {
 		log := logstest.Capture(t)
 		clock := newBubbleClock(onDay(1, 10, 0))
 		running := quota.Window{Key: "5h", Label: "Session", Utilization: 0.2, ResetsAt: onDay(1, 15, 0).UTC()}
-		// Side's probes read it, but never its Fable week.
 		prober := &stubProber{readings: map[string]quota.Probe{sideToken: partlyProbed(running, week)}}
 		r := newPrimingRouter(t, clock.read, prober, config.Prime{})
 		r.state.record("side", []quota.Window{running, week}, r.state.mark())
@@ -139,8 +136,8 @@ func TestAWindowAProbeCantReadIsWarnedOfEveryHalfHourAtMost(t *testing.T) {
 
 		time.Sleep(3*time.Hour + 30*time.Second)
 		synctest.Wait()
-		// Probed every five minutes from 10:05, side's Fable week is warned of
-		// at 10:05, 10:35, 11:05, 11:35, 12:05 and 12:35.
+		// It's probed every five minutes from 10:05, and the unread Fable week
+		// is warned of every half hour from then.
 		if n := prober.counts()[sideToken]; n != 36 {
 			t.Fatalf("side probed %d times, want 36, every five minutes", n)
 		}
@@ -162,9 +159,9 @@ func TestAWindowAProbeCantReadIsWarnedOfAgainOnlyOnceItWasReadSince(t *testing.T
 	steps := []struct {
 		name  string
 		after time.Duration
-		// read has an answer read side's Fable week first, and passedOver
-		// has the probe neither read it nor fail to, as one whose family
-		// answers without it.
+		// read has an answer read the Fable week first. passedOver has the
+		// probe neither read it nor fail to, as if its family answers without
+		// it.
 		read, passedOver bool
 		want             []string
 	}{
@@ -191,7 +188,6 @@ func TestAWindowAProbeCantReadIsWarnedOfAgainOnlyOnceItWasReadSince(t *testing.T
 	}
 }
 
-// partlyProbed is a probe that read windows, but not the Fable week.
 func partlyProbed(windows ...quota.Window) quota.Probe {
 	reading := probed(nil, windows...)
 	reading.Failures = []quota.Failure{{Label: "Fable", Window: fableWeek.Key, Error: errUnreadable.Error()}}
@@ -205,15 +201,14 @@ func TestTheRoundsProbeALapsedAccountOnlyWhereTheWindowItStartsResetsBeforeItsPr
 	limited := func(windows ...string) func(s *state) {
 		return func(s *state) { s.limit("side", windows, far, s.mark()) }
 	}
-	// Side's slot is 06:40. Its session, as last read at 00:20, ran till
-	// 00:30, and has lapsed since.
+	// side's slot is 06:40, and its session, read at 00:20, lapsed at 00:30.
 	tests := []struct {
 		name    string
 		prime   config.Prime
 		at      time.Time
 		running bool
-		// holdBack holds side back from 00:20 on, and readAgain, unless it's
-		// zero, has an answer read side's windows again then, as they were.
+		// holdBack applies from 00:20. readAgain, unless zero, is when an
+		// answer reads the same windows again.
 		holdBack  func(s *state)
 		readAgain time.Time
 		want      bool
@@ -262,12 +257,11 @@ func TestTheRoundsProbeALapsedAccountOnlyWhereTheWindowItStartsResetsBeforeItsPr
 }
 
 func TestTheRoundsProbeAnAccountFiveMinutesBeforeEachWeekOfItsResets(t *testing.T) {
-	// Side's slot is 06:40, and its session has lapsed.
+	// side's slot is 06:40.
 	lapsed, weekEnding, fableEnding := lapsedAtOne, endingAtFive(week), endingAtFive(fableWeek)
 	tests := []struct {
 		name string
-		// windows are side's as read at 04:45, and before what else befalls
-		// it.
+		// windows are as read at 04:45, and before what else happens to side.
 		windows []quota.Window
 		before  []step
 		at      time.Time
@@ -370,7 +364,6 @@ func TestTheRoundsProbeAnIdleAccountEveryFiveMinutesAndOneInUseNever(t *testing.
 		}
 		var answering sync.WaitGroup
 		answering.Go(func() {
-			// Work's sessions read it every four minutes, by their answers.
 			for range 15 {
 				time.Sleep(4 * time.Minute)
 				r.state.record("work", []quota.Window{running, week}, r.state.mark())
@@ -411,13 +404,12 @@ func TestTheRoundsProbeAnIdleAccountWhoseAnswersStoppedReportingItsSessionEveryF
 				running := quota.Window{Key: "5h", Label: "Session", Utilization: 0.2, ResetsAt: onDay(1, 15, 0).UTC()}
 				upstream.startElsewhere(workToken, running.ResetsAt)
 				r.state.record("work", []quota.Window{running, week}, r.state.mark())
-				// Side's session ran till 01:00, and its answers have stopped
-				// reporting it since.
+				// It ran till 01:00, and side's answers have stopped reporting
+				// it.
 				r.state.record("side", []quota.Window{lapsedAtOne, week}, r.state.mark())
 				r.state.recordAnswer("side", []quota.Window{week}, r.state.mark(), true)
 				var answering sync.WaitGroup
 				answering.Go(func() {
-					// Work's sessions read it every four minutes, by their answers.
 					for range 15 {
 						time.Sleep(4 * time.Minute)
 						r.state.record("work", []quota.Window{running, week}, r.state.mark())
@@ -444,8 +436,7 @@ func TestTheRoundsProbeAnIdleAccountWhoseAnswersStoppedReportingItsSessionEveryF
 func TestAnAccountWhoseAnswersStoppedReportingItsSessionIsProbedAsAnyOther(t *testing.T) {
 	tests := []struct {
 		name string
-		// due says whether side wants probing.
-		due func(s *state) func(id string, now time.Time) bool
+		due  func(s *state) func(id string, now time.Time) bool
 	}{
 		{name: "before a choice", due: func(s *state) func(string, time.Time) bool { return s.due }},
 		{name: "on a refresh", due: func(s *state) func(string, time.Time) bool { return s.refreshing(refreshAsk{}) }},
@@ -454,8 +445,8 @@ func TestAnAccountWhoseAnswersStoppedReportingItsSessionIsProbedAsAnyOther(t *te
 		t.Run(tt.name, func(t *testing.T) {
 			clock := &testClock{now: start}
 			s := newTestState(clock)
-			// Side's session ran till an hour before, and its answers have
-			// stopped reporting it since.
+			// It ran till an hour before, and side's answers have stopped
+			// reporting it.
 			lapsed := session
 			lapsed.ResetsAt = start.Add(-time.Hour)
 			s.record("side", []quota.Window{lapsed, week}, s.mark())
@@ -481,8 +472,7 @@ func TestAProbeMissedOnTheRoundsWhileTheMacSleptGoesOutAsItWakes(t *testing.T) {
 		stop := startRounds(r)
 		defer stop()
 
-		// The Mac sleeps from 10:03:30 till 12:03:30, past their probes due
-		// at 10:05.
+		// The Mac sleeps from 10:03:30, past the probes due at 10:05.
 		time.Sleep(3*time.Minute + 30*time.Second)
 		clock.sleep(2 * time.Hour)
 		time.Sleep(time.Minute)
@@ -504,8 +494,7 @@ func TestTheRoundsShareAProbeUnderWay(t *testing.T) {
 		r := newTestRouter(t, at(start), prober)
 		defer r.probes.stop()
 
-		// A choice's probe of side is under way as the rounds find it due,
-		// never having been read.
+		// side has never been read, so its rounds find it due too.
 		r.probes.start(r.accounts.only([]string{"side"}), func(string, time.Time) bool { return true })
 		time.AfterFunc(time.Second, func() { close(prober.gate) })
 		r.rounds.look(t.Context())
@@ -522,8 +511,7 @@ func TestOneProbeOnTheRoundsServesEveryReasonDueAtOnce(t *testing.T) {
 		upstream := newWindowsUpstream(clock)
 		r := newPrimingRouter(t, clock.read, upstream, config.Prime{})
 		running := quota.Window{Key: "5h", Label: "Session", Utilization: 0.2, ResetsAt: onDay(1, 15, 0).UTC()}
-		// Side's week resets at 10:10, so it falls due five minutes before,
-		// as it's five minutes unread.
+		// It falls due five minutes before, when it's also five minutes unread.
 		weekEnding := week
 		weekEnding.ResetsAt = onDay(1, 10, 10).UTC()
 		upstream.startElsewhere(sideToken, running.ResetsAt)
@@ -544,8 +532,8 @@ func TestAProbeBeforeAWeekResetsThatStartsALapsedWindowShiftsItsSlot(t *testing.
 	synctest.Test(t, func(t *testing.T) {
 		clock := newBubbleClock(onDay(1, 3, 0))
 		upstream := newWindowsUpstream(clock)
-		// Work's week resets at 04:05, five minutes before its slot, 04:10;
-		// its session, read at 03:00, lapsed at 01:00.
+		// The week resets five minutes before work's slot, 04:10. The session
+		// lapsed at 01:00.
 		weekEnding := week
 		weekEnding.ResetsAt = onDay(1, 4, 5).UTC()
 		upstream.readWeek(weekEnding)
@@ -580,7 +568,7 @@ func TestTheRoundsAskAfterThePrimeOnlyWhereItMatters(t *testing.T) {
 	running := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 6, 0).UTC()}
 	tests := []struct {
 		name string
-		// windows are side's as read at read, and at when it's asked of.
+		// side's, as read at read. at is when it's asked of.
 		windows  []quota.Window
 		read, at time.Time
 		want     bool
@@ -605,15 +593,13 @@ func TestTheRoundsAskAfterThePrimeOnlyWhereItMatters(t *testing.T) {
 	}
 }
 
-// takeUp is a way side comes to go out on another token, or its own again,
-// and the token it goes out on then.
+// token is the one side goes out on after.
 type takeUp struct {
 	name  string
 	token string
 	do    func(r *Router, files *changingFiles)
 }
 
-// replacements are the ways side comes to go out on another token.
 var replacements = []takeUp{
 	{
 		name:  "replaced, as the router looks at the token files",
@@ -634,8 +620,7 @@ var replacements = []takeUp{
 	},
 }
 
-// regainedUnchanged has side lose its token, its file holding none at two
-// looks in a row, and gain it back unchanged.
+// The file holds none at two looks in a row, then the same token.
 var regainedUnchanged = takeUp{
 	name:  "its own back, once its file held none",
 	token: sideToken,
@@ -648,8 +633,6 @@ var regainedUnchanged = takeUp{
 	},
 }
 
-// takeUps are the ways side comes to go out on another token, or its own
-// again.
 var takeUps = append(slices.Clone(replacements), regainedUnchanged)
 
 func TestAnAccountOnAnotherTokenIsProbedAfresh(t *testing.T) {
@@ -658,9 +641,8 @@ func TestAnAccountOnAnotherTokenIsProbedAfresh(t *testing.T) {
 			clock := &testClock{now: start}
 			files := &changingFiles{files: testTokens}
 			r := newTestRouterReading(t, clock.read, &stubProber{}, files.read)
-			// Read 30 minutes ago by a probe that couldn't read its Fable
-			// week, side's probes have read nothing since, three in a row,
-			// the last three minutes ago: it waits eight.
+			// It has failed three times in a row, the last three minutes ago,
+			// so waits eight.
 			for _, s := range []step{partlyRead(30 * time.Minute), unread(20 * time.Minute), unread(10 * time.Minute), unread(3 * time.Minute)} {
 				s(r, clock)
 			}
@@ -691,16 +673,11 @@ func TestAnAccountOnAnotherTokenIsProbedAfresh(t *testing.T) {
 func TestAProbeOnTheTokenBeforeTellsOfTheAccountsUsageAlone(t *testing.T) {
 	higher := week
 	higher.Utilization = 0.97
-	// partly read side's session and week, not its Fable week.
 	partly := partlyProbed(session, higher)
 	outcomes := []struct {
-		name string
-		// reading and err are what the probe on the token before finds.
-		reading quota.Probe
-		err     error
-		// wantWeek is what side's week reads once the probe has ended,
-		// wantLogs the lines the log has of the probe, and unwantedLogs those
-		// it hasn't.
+		name         string
+		reading      quota.Probe
+		err          error
 		wantWeek     float64
 		wantLogs     [][]string
 		unwantedLogs [][]string
@@ -741,8 +718,8 @@ func TestAProbeOnTheTokenBeforeTellsOfTheAccountsUsageAlone(t *testing.T) {
 					clock.now = start
 					due := r.state.rounding(r.rounds.clears)
 
-					// Side's rounds probe it, unread for 40 minutes, and the
-					// probe is still out on its token as side takes one up.
+					// The probe is still out on the old token as side takes one
+					// up.
 					underway := r.probes.start(r.accounts.only([]string{"side"}), due)
 					synctest.Wait()
 					if n := prober.counts()[sideToken]; n != 1 {
@@ -776,8 +753,8 @@ func TestAProbeOnTheTokenBeforeTellsOfTheAccountsUsageAlone(t *testing.T) {
 						}
 					}
 
-					// Whatever the probe on the token before read, the token
-					// side goes out on now is its rounds' to check.
+					// Whatever the probe on the old token read, the new one is
+					// still to be checked.
 					clock.now = start.Add(roundEvery)
 					if !due("side", clock.now) {
 						t.Fatal("side not due on the next round, want the token it goes out on now probed")
@@ -799,8 +776,7 @@ func TestAProbeOnTheTokenBeforeTellsOfTheAccountsUsageAlone(t *testing.T) {
 func TestAProbeThatEndsAfterItsAccountLostItsTokenLeavesNothing(t *testing.T) {
 	tests := []struct {
 		name string
-		// loseFirst has side lose its token before its probe is sent, rather
-		// than once it's out.
+		// Before the probe is sent, rather than once it's out.
 		loseFirst bool
 	}{
 		{name: "sent before side lost its token"},
@@ -822,8 +798,8 @@ func TestAProbeThatEndsAfterItsAccountLostItsTokenLeavesNothing(t *testing.T) {
 					r.upkeep.tokens.look()
 					r.upkeep.tokens.look()
 				}
-				// The probe goes out on side as the accounts stood before the
-				// loss, as a choice's or the rounds' do.
+				// As they stood before the loss, as a choice's or the rounds'
+				// accounts do.
 				sendable := r.accounts.sendable()
 				if tt.loseFirst {
 					lose()
@@ -833,7 +809,7 @@ func TestAProbeThatEndsAfterItsAccountLostItsTokenLeavesNothing(t *testing.T) {
 				if !tt.loseFirst {
 					lose()
 				}
-				// What the loss changed is saved before the probe ends.
+				// Before the probe ends.
 				r.file.save()
 				close(prober.gate)
 				<-underway[0].done
@@ -870,8 +846,8 @@ func TestAProbeOnATokenGainedBackUnchangedCountsAsTheAccounts(t *testing.T) {
 		answered(40*time.Minute)(r, clock)
 		clock.now = start
 
-		// Side's rounds probe it, and the probe is still out on its token as
-		// side loses it and gains it back unchanged; then it's refused.
+		// The probe is still out as side loses its token and gains it back
+		// unchanged, and is then refused.
 		underway := r.probes.start(r.accounts.only([]string{"side"}), r.state.rounding(r.rounds.clears))
 		synctest.Wait()
 		regainedUnchanged.do(r, files)
@@ -887,15 +863,12 @@ func TestAProbeOnATokenGainedBackUnchangedCountsAsTheAccounts(t *testing.T) {
 	})
 }
 
-// probesWent is how an account's probes went, as the state has it: when one
-// last ended, why it read nothing, and how many in a row did.
 type probesWent struct {
 	ended  time.Time
 	err    string
 	misses int
 }
 
-// probesOf returns how the probes of the account with the given id went.
 func probesOf(r *Router, id string) probesWent {
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
@@ -906,11 +879,11 @@ func probesOf(r *Router, id string) probesWent {
 func TestAWeekTheLastAnswerDidntCarryIsProbedBeforeItResetsAfterARestart(t *testing.T) {
 	tests := []struct {
 		name string
-		// windows are side's as read at 04:45, and answered those an answer
-		// read at 04:56.
+		// windows are side's as read at 04:45, and answered as an answer read
+		// them at 04:56.
 		windows, answered []quota.Window
-		// unkept has the state file keep no window's read time, as a router
-		// from before kept them.
+		// Whether the state file has no read times, as from a router before
+		// they were kept.
 		unkept bool
 		want   bool
 	}{
@@ -954,7 +927,7 @@ func TestAWeekTheLastAnswerDidntCarryIsProbedBeforeItResetsAfterARestart(t *test
 				}
 			}
 
-			// The router restarts at 04:57, the week resetting at 05:00.
+			// The week resets at 05:00.
 			clock.now = onDay(1, 4, 57)
 			after := newPrimingRouter(t, clock.read, &stubProber{}, daytime)
 			after.state.recall(kept, stillHeld)
@@ -968,12 +941,10 @@ func TestAWeekTheLastAnswerDidntCarryIsProbedBeforeItResetsAfterARestart(t *test
 func TestAReadingThatDoesntCountIsNoReadOfItsWeek(t *testing.T) {
 	clock := &testClock{now: onDay(1, 4, 40)}
 	r := newPrimingRouter(t, clock.read, &stubProber{}, daytime)
-	// A request goes out at 04:40, its answer slow; one sent after it is
-	// answered at 04:45.
+	// It's answered at 04:56, after one sent later is answered at 04:45.
 	slow := r.state.mark()
 	weekEnding := endingAtFive(week)
 	sideReadAt(onDay(1, 4, 45), lapsedAtOne, weekEnding)(r, clock)
-	// At 04:56 the slow answer comes, reading the week as it was before.
 	clock.now = onDay(1, 4, 56)
 	earlier := weekEnding
 	earlier.Utilization -= 0.1
@@ -988,17 +959,14 @@ func TestAReadingThatDoesntCountIsNoReadOfItsWeek(t *testing.T) {
 	}
 }
 
-// lapsedAtOne is side's session as read in the tests of its weeks: it ran
-// till 01:00, and has lapsed since. Side's slot is 06:40.
+// side's slot is 06:40, and this ran till 01:00.
 var lapsedAtOne = quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 1, 0).UTC()}
 
-// endingAtFive is w resetting at 05:00.
 func endingAtFive(w quota.Window) quota.Window {
 	w.ResetsAt = onDay(1, 5, 0).UTC()
 	return w
 }
 
-// sideReadAt has an answer read side's windows at a time.
 func sideReadAt(at time.Time, windows ...quota.Window) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = at
@@ -1006,7 +974,6 @@ func sideReadAt(at time.Time, windows ...quota.Window) step {
 	}
 }
 
-// probeReadAt has a probe of side read its windows at a time.
 func probeReadAt(at time.Time, windows ...quota.Window) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = at
@@ -1014,11 +981,8 @@ func probeReadAt(at time.Time, windows ...quota.Window) step {
 	}
 }
 
-// step readies the router's state for a test, on the clock it moves as it
-// goes.
 type step func(r *Router, clock *testClock)
 
-// answered has an answer read side's session and week ago before start.
 func answered(ago time.Duration) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = start.Add(-ago)
@@ -1026,8 +990,6 @@ func answered(ago time.Duration) step {
 	}
 }
 
-// probedSide has a probe of side, as from says, read its session and week
-// ago before start.
 func probedSide(ago time.Duration, from readings.Source) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = start.Add(-ago)
@@ -1035,8 +997,6 @@ func probedSide(ago time.Duration, from readings.Source) step {
 	}
 }
 
-// partlyRead has a probe of side read its session and week ago before start,
-// but not its Fable week.
 func partlyRead(ago time.Duration) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = start.Add(-ago)
@@ -1044,12 +1004,10 @@ func partlyRead(ago time.Duration) step {
 	}
 }
 
-// unread has a probe of side read nothing ago before start.
 func unread(ago time.Duration) step {
 	return unreadAt(start.Add(-ago))
 }
 
-// unreadAt has a probe of side read nothing at a time.
 func unreadAt(at time.Time) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = at
@@ -1057,12 +1015,10 @@ func unreadAt(at time.Time) step {
 	}
 }
 
-// refusedSide has the upstream refuse side's token ago before start.
 func refusedSide(ago time.Duration) step {
 	return refusedAt(start.Add(-ago))
 }
 
-// refusedAt has the upstream refuse side's token at a time.
 func refusedAt(at time.Time) step {
 	return func(r *Router, clock *testClock) {
 		clock.now = at
@@ -1070,8 +1026,6 @@ func refusedAt(at time.Time) step {
 	}
 }
 
-// startRounds runs the router's rounds until the stop it returns is called,
-// which waits for them, and their probes, to end.
 func startRounds(r *Router) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var rounding sync.WaitGroup

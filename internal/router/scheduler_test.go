@@ -19,15 +19,14 @@ import (
 const (
 	haiku = "claude-haiku-4-5-20251001"
 	fable = "claude-fable-5-1"
-	// sonnet's thinking is bound to the account that produced it.
+	// Its thinking is bound to the account that produced it.
 	sonnet = "claude-sonnet-5-5"
 )
 
 func TestNewSessionsLandByPerishability(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Side's week resets tomorrow, work's in five days: side's quota needs
-	// using first, until serving a session uses most of it.
+	// side's quota needs using first, until serving a session uses most of it.
 	sideWeek, workWeek := weekOf(0.5, 24*time.Hour), weekOf(0.5, 5*24*time.Hour)
 	r.readsAs(workToken, session, workWeek)
 	r.readsAs(sideToken, session, sideWeek)
@@ -46,14 +45,14 @@ func TestNewSessionsLandByPerishability(t *testing.T) {
 func TestASessionStaysOnItsAccount(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Side's week is all but spent, so the session goes to work.
+	// side's week is all but spent, so the session goes to work.
 	r.readsAs(workToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.99, 24*time.Hour))
 	if got := r.ask(t, "one", opus, ""); got != "work" {
 		t.Fatalf("the session went to %s, want work", got)
 	}
-	// Side's week starts afresh, which a request pinned there reads, and its
-	// quota needs using before work's.
+	// side's week starts afresh, and needs using before work's. A request
+	// pinned there reads it.
 	r.api.set(sideToken, session, weekOf(0, 7*24*time.Hour))
 	r.ask(t, "pinned", opus, "side")
 
@@ -76,7 +75,7 @@ func TestASessionIdlePastTheHourIsRescored(t *testing.T) {
 	if got := r.ask(t, "one", opus, ""); got != "work" {
 		t.Fatalf("the session went to %s, want work", got)
 	}
-	// While the session idles, side's week starts afresh, which probes read.
+	// side's week starts afresh, which probes read.
 	r.readsAs(sideToken, session, weekOf(0, 7*24*time.Hour))
 	r.clock.advance(time.Hour + time.Minute)
 
@@ -94,8 +93,7 @@ func TestASessionIdlePastTheHourIsRescored(t *testing.T) {
 func TestASessionWhoseThinkingIsBoundStaysOnItsAccountUntilItMustMove(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t)
-	// Side's week is all but spent, so the session's requests of both models
-	// go to work.
+	// side's week is all but spent, so both models go to work.
 	r.readsAs(workToken, session, weekOf(0.5, 5*24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.99, 24*time.Hour))
 	for _, model := range []string{sonnet, opus} {
@@ -103,7 +101,7 @@ func TestASessionWhoseThinkingIsBoundStaysOnItsAccountUntilItMustMove(t *testing
 			t.Fatalf("the session's first %s request went to %s, want work", model, got)
 		}
 	}
-	// While the session idles, side's week starts afresh, which probes read.
+	// side's week starts afresh, which probes read.
 	r.readsAs(sideToken, session, weekOf(0, 7*24*time.Hour))
 	r.clock.advance(2 * time.Hour)
 
@@ -131,13 +129,10 @@ func TestASessionWhoseThinkingIsBoundStaysOnItsAccountUntilItMustMove(t *testing
 	}
 }
 
-// Each event naming a session carries the directory the session ran in, and
-// its project, as its assignment held them when the router told of it: its
-// start; a move forced by a limit, by a request naming none, as the
-// assignment keeps its last; a move by choice, by a request naming another;
-// and its own pin set and cleared, the place of its model seen last to name
-// a directory: its opus's as it's pinned, then its sonnet's, asked since in
-// another directory, as it's unpinned. The status document tells each so.
+// Each event gives the place the session's assignment had when it was told. The
+// limit's move comes from a request that names none, so keeps the last. A pin
+// gives the place of the model seen last: opus as it's pinned, sonnet as it's
+// unpinned.
 func TestTheEventsOfASessionCarryItsDirectoryAndProject(t *testing.T) {
 	r := newRouted(t)
 	client := router.NewClient(serveControl(t, r.rt))
@@ -176,9 +171,7 @@ func TestTheEventsOfASessionCarryItsDirectoryAndProject(t *testing.T) {
 	}
 }
 
-// A move and a pin after a request that named a directory alone, as a run
-// from before projects tells one, carry that directory and no project: a
-// project goes only with the directory named with it.
+// A project goes only with the directory it was named with.
 func TestTheEventsAfterARequestNamingADirectoryAloneCarryNoProject(t *testing.T) {
 	r := newRouted(t)
 	client := router.NewClient(serveControl(t, r.rt))
@@ -195,10 +188,8 @@ func TestTheEventsAfterARequestNamingADirectoryAloneCarryNoProject(t *testing.T)
 	}
 }
 
-// startedAndMovedTwice sends the requests of session one's opus the events
-// tests start with: one in first, which starts the session on work; one
-// naming no place at work's limit, which moves it to side; and, two hours
-// idle, one in then, which moves it back to work, rescored.
+// It starts on work in first, moves to side at work's limit, naming no place,
+// then, two hours idle, moves back in then.
 func (r *routed) startedAndMovedTwice(t *testing.T, first, then place) {
 	t.Helper()
 	r.readsAs(workToken, session, weekOf(0.5, 5*24*time.Hour))
@@ -216,9 +207,6 @@ func (r *routed) startedAndMovedTwice(t *testing.T, first, then place) {
 	}
 }
 
-// movedTwice are the events startedAndMovedTwice brings about, as the
-// session's assignment places it: its start and the limit's move in first,
-// the request at the limit naming none, and the move by choice in then.
 func movedTwice(first, then place) []router.Event {
 	return []router.Event{
 		router.SessionStarted{Session: "one", Model: opus, Account: "work", Reason: status.ReasonNew, Dir: first.dir, Project: first.project},
@@ -230,8 +218,6 @@ func movedTwice(first, then place) []router.Event {
 	}
 }
 
-// sessionEvents are the events heard so far, but those of a limit reached
-// or lifted.
 func (r *routed) sessionEvents() []router.Event {
 	return slices.DeleteFunc(r.events.heard(), func(e router.Event) bool {
 		switch e.(type) {
@@ -267,8 +253,6 @@ func TestTheSessionPinHeader(t *testing.T) {
 	}
 }
 
-// A session started before switchboard made ids pins its account by the id
-// it had then, for as long as it runs.
 func TestASessionPinHeaderOfAnIDAnAccountHadBeforeIsHonoured(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, func(cfg *router.Config) {
@@ -363,7 +347,7 @@ func TestThePoolsPinOnSeveralAccounts(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, withPersonalToken)
 	client := router.NewClient(serveControl(t, r.rt))
-	// Work's quota needs using first, then side's, then personal's.
+	// work's quota needs using first, then side's, then personal's.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 2*24*time.Hour))
 	r.readsAs(personalToken, session, weekOf(0.5, 5*24*time.Hour))
@@ -395,9 +379,8 @@ func TestThePoolsPinOnSeveralAccounts(t *testing.T) {
 
 func TestAPinGivenWhileASessionRunsMovesItOnItsNextRequest(t *testing.T) {
 	tests := []struct {
-		name  string
-		model string
-		// launched is the pin the session was launched with.
+		name     string
+		model    string
 		launched string
 	}{
 		{name: "passing over the pin it was launched with", model: opus, launched: "work"},
@@ -409,7 +392,7 @@ func TestAPinGivenWhileASessionRunsMovesItOnItsNextRequest(t *testing.T) {
 			log := logstest.Capture(t)
 			r := newRouted(t)
 			client := router.NewClient(serveControl(t, r.rt))
-			// Work's quota needs using first.
+			// work's quota needs using first.
 			r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 			r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 			if got := r.ask(t, "one", tt.model, tt.launched); got != "work" {
@@ -442,9 +425,9 @@ func TestASessionsPinClearedWhileItRunsPassesOverTheOneItWasLaunchedWith(t *test
 	log := logstest.Capture(t)
 	r := newRouted(t)
 	client := router.NewClient(serveControl(t, r.rt))
-	// Side's quota needs using first, but the session is launched pinned to
-	// work. Nothing is read of side until the session is rescored, when its
-	// session, a little used, is on no pace to run out.
+	// side's quota needs using first, but the session is launched pinned to
+	// work. side is first read when the session is rescored, and its session,
+	// little used, isn't on pace to run out.
 	r.readsAs(workToken, session, weekOf(0.5, 5*24*time.Hour))
 	light := session
 	light.Utilization = 0.05
@@ -471,12 +454,9 @@ func TestASessionsPinClearedWhileItRunsPassesOverTheOneItWasLaunchedWith(t *test
 
 func TestForceClearsEverySessionsOwnPinLaunchPinsIncluded(t *testing.T) {
 	tests := []struct {
-		name  string
-		force func(t *testing.T, client *router.Client) status.Document
-		// idle is how long the sessions idle once forced.
-		idle time.Duration
-		// wantPin is the pool's pin once forced, and wantReason why the
-		// sessions go to work on their next requests.
+		name       string
+		force      func(t *testing.T, client *router.Client) status.Document
+		idle       time.Duration
 		wantPin    status.Pin
 		wantReason string
 	}{
@@ -516,8 +496,8 @@ func TestForceClearsEverySessionsOwnPinLaunchPinsIncluded(t *testing.T) {
 			log := logstest.Capture(t)
 			r := newRouted(t)
 			client := router.NewClient(serveControl(t, r.rt))
-			// Work's quota needs using first, but both sessions are pinned to
-			// side: one as it's launched, the other while it runs.
+			// work's quota needs using first, but both sessions are pinned to
+			// side, one at launch, the other while it runs.
 			r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 			r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 			r.ask(t, "launched", opus, "side")
@@ -548,8 +528,6 @@ func TestForceClearsEverySessionsOwnPinLaunchPinsIncluded(t *testing.T) {
 	}
 }
 
-// pinning has the router pin as p asks, and returns the status document as
-// that leaves it.
 func pinning(t *testing.T, client *router.Client, p router.PinRequest) status.Document {
 	t.Helper()
 	doc, err := client.Pin(t.Context(), p)
@@ -631,8 +609,6 @@ func TestARequestWithoutASessionIsChosenAlone(t *testing.T) {
 	}
 }
 
-// routed is a router in front of an accountsAPI, on a clock the test moves,
-// probing with a prober the test sets, and telling its events to a log.
 type routed struct {
 	api    *accountsAPI
 	prober *fakeProber
@@ -642,8 +618,6 @@ type routed struct {
 	proxy  string
 }
 
-// newRouted builds a routed router from testConfig, as each of configure
-// changes it.
 func newRouted(t *testing.T, configure ...func(*router.Config)) *routed {
 	t.Helper()
 	api := newAccountsAPI(t)
@@ -658,27 +632,19 @@ func newRouted(t *testing.T, configure ...func(*router.Config)) *routed {
 	return r
 }
 
-// readsAs has the account whose token is token read as windows by probes,
-// and by the API's answers, from now on.
 func (r *routed) readsAs(token string, windows ...quota.Window) {
 	r.prober.answer(token, probeResult{usage: quota.Usage{Windows: windows}})
 	r.api.set(token, windows...)
 }
 
-// ask sends a messages request of the session given for model, pinned to pin
-// unless it's empty, and returns the account it went out on, once the router
-// is done with it. Its client has the whole answer before the router tells
-// the request stream it's done, which tap.end, waiting on told, does before
-// the request's handler returns: so ask waits until the stream has no request
-// of the session and model in flight but those it had as ask sent its own,
-// which may be held there yet.
+// pin is "" for none. The client has its whole answer before the router tells
+// the stream the request is done, so ask waits for that. Requests of the
+// session already in flight as it began don't count.
 func (r *routed) ask(t *testing.T, session, model, pin string) string {
 	t.Helper()
 	return r.askIn(t, session, model, pin, place{})
 }
 
-// askIn is ask, run telling the router where the request ran, at: its
-// directory and its project, none for "".
 func (r *routed) askIn(t *testing.T, session, model, pin string, at place) string {
 	t.Helper()
 	before := r.rt.InFlightOf(session, model)
@@ -691,12 +657,10 @@ func (r *routed) askIn(t *testing.T, session, model, pin string, at place) strin
 	return r.api.lastAccount()
 }
 
-// messageFor is the body of a messages request for model, as ask sends it.
 func messageFor(model string) string {
 	return `{"model":"` + model + `","max_tokens":1,"messages":[{"role":"user","content":"hello"}]}`
 }
 
-// weekOf is a week used as given, which resets after left.
 func weekOf(used float64, left time.Duration) quota.Window {
 	return quota.Window{Key: "7d", Label: "Week", Utilization: used, ResetsAt: now.Add(left), Status: quota.StatusAllowed}
 }

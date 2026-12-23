@@ -18,9 +18,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// askedQueries is a router's control API that answers every question with
-// an answer of nothing, and remembers the query each was asked with, by its
-// method and path.
+// askedQueries answers every question with nothing, and keeps the query each
+// was asked with, by method and path.
 type askedQueries struct {
 	mu    sync.Mutex
 	asked map[string]string
@@ -39,16 +38,12 @@ func (a *askedQueries) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
-// queries returns the query each question was asked with, by its method and
-// path.
 func (a *askedQueries) queries() map[string]string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.asked
 }
 
-// askEveryRead has client ask every question of a pool, and the questions of
-// one session.
 func askEveryRead(t *testing.T, client *router.Client) {
 	t.Helper()
 	ctx := t.Context()
@@ -161,11 +156,8 @@ func TestClientHealthOfARouterFromBeforePoolsSaysItReportsNone(t *testing.T) {
 	}
 }
 
-// pooledControl serves a router's control API on a socket until the test
-// ends, that reports the pools given in its health answer, "" for none, as
-// one from before pools reports none, and answers GET /sessions of each pool
-// with a session of its own, last seen as the pool's place says, and GET
-// /status with its document, and returns the socket's path.
+// "" reports no pools, as a router from before pools does. Each pool's session
+// was last seen in the order given.
 func pooledControl(t *testing.T, pools ...string) string {
 	t.Helper()
 	path := filepath.Join(shortTempDir(t), "control.sock")
@@ -263,14 +255,11 @@ func TestAReadRefusedForWantOfAPoolIsPoolNeeded(t *testing.T) {
 	}
 }
 
-// isNeedFor reports whether err is a PoolNeeded of the pool named given.
 func isNeedFor(err error, named string) bool {
 	need, ok := errors.AsType[router.PoolNeeded](err)
 	return ok && need.Named == named
 }
 
-// pooledConfig is testConfig with work in Default and personal and side in
-// Acme, both fenced.
 func pooledConfig(now time.Time) router.Config {
 	cfg := testConfig("http://127.0.0.1:1")
 	cfg.Now = func() time.Time { return now }

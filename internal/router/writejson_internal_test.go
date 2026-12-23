@@ -13,7 +13,7 @@ import (
 
 func TestAnAnswerThatCantBeJSONIsA500(t *testing.T) {
 	log := logstest.Capture(t)
-	// A time RFC 3339 can't write, as JSON gives times.
+	// RFC 3339 can't write a year past 9999.
 	doc := status.Document{GeneratedAt: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}
 	w := httptest.NewRecorder()
 

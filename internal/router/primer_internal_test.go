@@ -22,20 +22,17 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// daytime is the day the tests prime over. Work, the first account with a
-// token, is primed just after 04:10, and side just after 06:40.
+// work, the first account with a token, is primed just after 04:10, and side
+// just after 06:40.
 var daytime = config.Prime{Day: config.Day{Start: 8 * time.Hour, End: 23 * time.Hour}}
 
-// local is the tests' local time zone: an hour east of UTC.
 var local = time.FixedZone("UTC+1", 60*60)
 
-// onDay is a time on the given day of September 2026, in local time.
 func onDay(day, hour, minute int) time.Time {
 	return time.Date(2026, time.September, 27+day, hour, minute, 0, 0, local)
 }
 
-// afterResets is t moved on by the few seconds a prime waits after each of n
-// resets, or slots.
+// A prime waits a few seconds after each reset or slot.
 func afterResets(t time.Time, n int) time.Time {
 	return t.Add(time.Duration(n) * 5 * time.Second)
 }
@@ -50,9 +47,9 @@ func TestTheRouterPrimesEachAccountThroughTheDay(t *testing.T) {
 
 		time.Sleep(29 * time.Hour)
 		synctest.Wait()
-		// Each prime goes out a few seconds after its slot or the reset
-		// before, and starts its window at the ten-minute mark it falls in,
-		// as the upstream does, so the resets keep to their marks.
+		// Each prime goes out a few seconds after its slot or the reset before.
+		// The upstream starts a window at the ten-minute mark it falls in, so
+		// the resets keep to their marks.
 		want := map[string][]time.Time{
 			workToken: {afterResets(onDay(1, 4, 10), 1), afterResets(onDay(1, 9, 10), 1), afterResets(onDay(1, 14, 10), 1), afterResets(onDay(1, 19, 10), 1), afterResets(onDay(2, 4, 10), 1)},
 			sideToken: {afterResets(onDay(1, 6, 40), 1), afterResets(onDay(1, 11, 40), 1), afterResets(onDay(1, 16, 40), 1), afterResets(onDay(1, 21, 40), 1)},
@@ -68,7 +65,7 @@ func TestAnAccountWhoseWindowRunsAtItsSlotIsPrimedAsItResets(t *testing.T) {
 		clock := newBubbleClock(onDay(1, 1, 0))
 		upstream := newWindowsUpstream(clock)
 		r := newPrimingRouter(t, clock.read, upstream, daytime)
-		// Work's session runs from a late night till 06:00.
+		// It runs from a late night till 06:00.
 		r.state.record("work", []quota.Window{{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 6, 0)}, week}, r.state.mark())
 		stop := startPriming(r)
 		defer stop()
@@ -84,8 +81,7 @@ func TestAnAccountWhoseWindowRunsAtItsSlotIsPrimedAsItResets(t *testing.T) {
 
 func TestAPrimeMissedWhileTheMacSleptGoesOutAsItWakes(t *testing.T) {
 	tests := []struct {
-		name string
-		// sleep is how long the Mac sleeps, from 03:00.
+		name  string
 		sleep time.Duration
 		want  map[string][]time.Time
 	}{
@@ -124,11 +120,9 @@ func TestAPrimeMissedWhileTheMacSleptGoesOutAsItWakes(t *testing.T) {
 func TestAPrimeThatFailsIsSentAgainFiveMinutesOnOrOnItsRoundsBackoffWhereItsReadWasRefused(t *testing.T) {
 	tests := []struct {
 		name string
-		// fail has the upstream fail side's probes.
 		fail func(u *windowsUpstream)
 		err  string
-		// want are the minutes past 06:00 side is primed at, after its
-		// session's reset.
+		// In minutes past 06:00, after side's session resets.
 		want []int
 	}{
 		{
@@ -241,9 +235,8 @@ func TestAPrimeThatFindsItsWindowRunningAlreadyIsNoEvent(t *testing.T) {
 		log := logstest.Capture(t)
 		clock := newBubbleClock(onDay(1, 4, 0))
 		upstream := newWindowsUpstream(clock)
-		// The Claude apps started work's session at 02:20, which the router
-		// knows nothing of as work's slot, 04:10, comes; side's primes start
-		// nothing.
+		// A Claude app started work's session at 02:20, which the router
+		// doesn't know as work's slot, 04:10, comes.
 		upstream.startElsewhere(workToken, onDay(1, 7, 20))
 		upstream.leaveIdle(sideToken, onDay(1, 1, 0))
 		r := newPrimingRouter(t, clock.read, upstream, daytime)
@@ -289,8 +282,7 @@ func TestAnAccountThatCantStartAWindowIsntPrimed(t *testing.T) {
 	spentWeek := week
 	spentWeek.Utilization, spentWeek.Status = 1, quota.StatusRejected
 	tests := []struct {
-		name string
-		// holdBack holds side back as its slot comes.
+		name     string
 		holdBack func(s *state)
 		wantDue  bool
 	}{
@@ -309,7 +301,6 @@ func TestAnAccountThatCantStartAWindowIsntPrimed(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			clock := &testClock{now: onDay(1, 1, 0)}
 			r := newPrimingRouter(t, clock.read, &stubProber{}, daytime)
-			// Side's session ran till 01:00, and has lapsed since.
 			lapsed := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 1, 0)}
 			r.state.record("side", []quota.Window{lapsed, week}, r.state.mark())
 			clock.now = afterResets(onDay(1, 6, 40), 1)
@@ -323,13 +314,13 @@ func TestAnAccountThatCantStartAWindowIsntPrimed(t *testing.T) {
 }
 
 func TestAnAccountThatCantStartAWindowIsPrimedOnceItCan(t *testing.T) {
-	// Past side's slot, 06:40, it can take no request until half a minute
-	// past 06:45, between the primer's looks a minute apart.
+	// side's slot is 06:40, and this falls between two of the primer's looks, a
+	// minute apart.
 	freed := onDay(1, 6, 45).Add(30 * time.Second)
 	spent := quota.Window{Key: "5h", Label: "Session", Utilization: 1, ResetsAt: freed.UTC(), Status: quota.StatusRejected}
 	tests := []struct {
 		name string
-		// holdBack holds side back till freed, from ten minutes before.
+		// From ten minutes before the slot until freed.
 		holdBack func(s *state)
 		want     time.Time
 	}{
@@ -362,7 +353,6 @@ func TestAnAccountThatCantStartAWindowIsPrimedOnceItCan(t *testing.T) {
 				clock := newBubbleClock(onDay(1, 6, 0))
 				upstream := newWindowsUpstream(clock)
 				r := newPrimingRouter(t, clock.read, upstream, daytime)
-				// Side's session ran till 01:00, and has lapsed since.
 				lapsed := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 1, 0).UTC()}
 				r.state.record("side", []quota.Window{lapsed, week}, r.state.mark())
 				stop := startPriming(r)
@@ -389,7 +379,6 @@ func TestAPrimeThatSharesAProbeUnderWayIsLoggedAsAPrime(t *testing.T) {
 		always := func(string, time.Time) bool { return true }
 		work := r.accounts.only([]string{"work"})
 
-		// A choice's probe of work is under way as work falls due a prime.
 		r.probes.start(work, always)
 		r.probes.prime(work, always)
 		close(prober.gate)
@@ -414,8 +403,8 @@ func TestAPrimeOnTheTokenBeforeStandsAsTheAccountsPrime(t *testing.T) {
 		stop := startPriming(r)
 		defer stop()
 
-		// Work's prime starts its session at its slot, 04:10, and its answer
-		// comes once work has taken up another token.
+		// work's slot is 04:10, and its answer comes once work has taken up
+		// another token.
 		time.Sleep(10*time.Minute + 30*time.Second)
 		synctest.Wait()
 		files.set(tokenstest.Files{"work": renewedToken, "side": sideToken})
@@ -443,10 +432,10 @@ func TestAPrimeOnTheTokenBeforeStandsAsTheAccountsPrime(t *testing.T) {
 func TestAPrimeOnTheTokenBeforeIsJudgedOnceAsToldAndAsThePrimerChooses(t *testing.T) {
 	tests := []struct {
 		name string
-		// idle has the upstream start no session on work's token.
+		// The upstream starts no session on work's token.
 		idle bool
-		// wantLog is how the prime is told, and wantFailed whether the primer
-		// judges it failed, as it chooses how long to wait before the next.
+		// wantFailed is whether the primer takes the prime as failed, and so
+		// waits longer before the next.
 		wantLog    []string
 		wantFailed bool
 	}{
@@ -472,8 +461,7 @@ func TestAPrimeOnTheTokenBeforeIsJudgedOnceAsToldAndAsThePrimerChooses(t *testin
 				r := newPrimingRouterReading(t, clock.read, prober, daytime, files.read)
 				defer r.probes.stop()
 
-				// Work's prime reads it, and its answer comes once work has
-				// taken up another token.
+				// Its answer comes once work has taken up another token.
 				underway := r.probes.prime(r.accounts.only([]string{"work"}), func(string, time.Time) bool { return true })
 				synctest.Wait()
 				files.set(tokenstest.Files{"work": renewedToken, "side": sideToken})
@@ -504,8 +492,8 @@ func TestAPrimeThatFailsOnTheTokenBeforeIsWarnedOfThoughItHoldsTheNewOneBackNot(
 		stop := startPriming(r)
 		defer stop()
 
-		// Work's prime at its slot, 04:10, is refused, and the answer comes
-		// at 04:10:30, once work has taken up another token.
+		// It went out at 04:10, and the refusal comes at 04:10:30, once work
+		// has taken up another token.
 		time.Sleep(10*time.Minute + 30*time.Second)
 		synctest.Wait()
 		files.set(tokenstest.Files{"work": renewedToken, "side": sideToken})
@@ -523,9 +511,8 @@ func TestAPrimeThatFailsOnTheTokenBeforeIsWarnedOfThoughItHoldsTheNewOneBackNot(
 	})
 }
 
-// lateProber probes as prober does, but holds the answer to each probe of
-// token, which has reached the upstream, until held is closed, or the probe's
-// context ends.
+// lateProber holds its answer to a probe of token until held is closed. The
+// probe has reached the upstream.
 type lateProber struct {
 	prober Prober
 	token  string
@@ -571,11 +558,9 @@ func TestTheRoutersDocumentSaysNothingOfWhenAnAccountThatCantStartAWindowIsNextP
 	far := onDay(4, 0, 0)
 	spentWeek := week
 	spentWeek.Utilization, spentWeek.Status = 1, quota.StatusRejected
-	// Side's session ran till 01:00, and has lapsed since.
 	lapsed := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 1, 0).UTC()}
 	tests := []struct {
-		name string
-		// holdBack holds side back.
+		name     string
 		holdBack func(s *state)
 	}{
 		{name: "its token refused", holdBack: func(s *state) { s.refuse("side", http.StatusUnauthorized, someRequest, s.mark()) }},
@@ -613,7 +598,7 @@ func TestTheScheduleIsWorkedOutAgainAsAnAccountGainsOrLosesItsToken(t *testing.T
 		t.Errorf("with personal's token, the slots are %q, want %q", got, want)
 	}
 
-	// A token is lost once its file holds none two looks in a row.
+	// A token is lost only once its file holds none at two looks in a row.
 	files.set(tokenstest.Files{"personal": personalToken, "side": sideToken})
 	r.upkeep.tokens.look()
 	r.upkeep.tokens.look()
@@ -639,8 +624,7 @@ func TestTheScheduleWorkedOutAgainAsAnAccountGainsItsTokenLeavesOutOneWithoutASe
 		defer stop()
 		synctest.Wait()
 
-		// Between two of the primer's looks, side's answers stop reporting its
-		// session, and personal gains its token.
+		// Both come between two of the primer's looks.
 		r.state.recordAnswer("side", []quota.Window{week}, r.state.mark(), true)
 		files.set(tokenstest.Files{"work": workToken, "personal": personalToken, "side": sideToken})
 		r.upkeep.tokens.look()
@@ -686,15 +670,14 @@ func TestAnAccountWhoseAnswersStoppedReportingItsSessionIsNeverPrimed(t *testing
 		upstream := newWindowsUpstream(clock)
 		upstream.noSession(sideToken)
 		r := newPrimingRouter(t, clock.read, upstream, daytime)
-		// Side's answers stopped reporting its session before the day.
 		r.state.recordAnswer("side", []quota.Window{week}, r.state.mark(), true)
 		stop := startPriming(r)
 		defer stop()
 
 		time.Sleep(29 * time.Hour)
 		synctest.Wait()
-		// Work alone has a slot, 05:30, its window's first reset halfway
-		// through the day's first five hours.
+		// Its window's first reset falls halfway through the day's first five
+		// hours.
 		want := map[string][]time.Time{
 			workToken: {afterResets(onDay(1, 5, 30), 1), afterResets(onDay(1, 10, 30), 1), afterResets(onDay(1, 15, 30), 1), afterResets(onDay(1, 20, 30), 1)},
 		}
@@ -711,8 +694,8 @@ func TestTheFirstPrimeOfAnAccountWithoutASessionRetiresTheOneTheStateFileKept(t 
 		upstream := newWindowsUpstream(clock)
 		upstream.noSession(sideToken)
 		r := newPrimingRouter(t, clock.read, upstream, daytime)
-		// The state file kept side's session as a router read it before its
-		// answers stopped reporting it: it ran till 01:00.
+		// It was saved before its answers stopped reporting the session, which
+		// ran till 01:00.
 		r.state.recall(savedUsage{Readings: map[string]savedReading{"side": {Windows: []quota.Window{lapsedAtOne, week}}}}, stillHeld)
 		stop := startPriming(r)
 		defer stop()
@@ -775,8 +758,7 @@ func TestTheScheduleIsWorkedOutAgainOnlyAsAnAccountsWindowToPrimeGoesOrComesBack
 		log := logstest.Capture(t)
 		clock := newBubbleClock(onDay(1, 2, 0))
 		r := newPrimingRouter(t, clock.read, newWindowsUpstream(clock), daytime)
-		// Side's answers stopped reporting its session before the primer
-		// first looked; from then on its answers and work's read as before.
+		// From then on both accounts' answers read as before.
 		r.state.recordAnswer("side", []quota.Window{week}, r.state.mark(), true)
 		var answering sync.WaitGroup
 		answering.Go(func() {
@@ -821,8 +803,6 @@ func TestAnAccountNeverReadKeepsItsSlot(t *testing.T) {
 	})
 }
 
-// slotsOf returns the slots of the router's schedule, each as its account and
-// its time of day.
 func slotsOf(r *Router) []string {
 	var slots []string
 	for _, slot := range r.Status().Prime.Slots {
@@ -831,15 +811,11 @@ func slotsOf(r *Router) []string {
 	return slots
 }
 
-// newPrimingRouter builds a router of testConfigured that primes on the
-// schedule prime gives, on now's time, probing with prober.
 func newPrimingRouter(t *testing.T, now func() time.Time, prober Prober, prime config.Prime) *Router {
 	t.Helper()
 	return newPrimingRouterReading(t, now, prober, prime, testTokens.Read)
 }
 
-// newPrimingRouterReading builds a router as newPrimingRouter does, reading
-// the accounts' tokens with read.
 func newPrimingRouterReading(t *testing.T, now func() time.Time, prober Prober, prime config.Prime, read func(id string) (tokens.Token, error)) *Router {
 	t.Helper()
 	r, err := New(Config{
@@ -858,8 +834,6 @@ func newPrimingRouterReading(t *testing.T, now func() time.Time, prober Prober, 
 	return r
 }
 
-// startPriming runs the router's primer until the stop it returns is called,
-// which waits for it, and its probes, to end.
 func startPriming(r *Router) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var priming sync.WaitGroup
@@ -871,9 +845,7 @@ func startPriming(r *Router) (stop func()) {
 	}
 }
 
-// bubbleClock reads the wall clock in a synctest bubble, from base on: time
-// passes on it as the bubble's does, and it jumps on as a Mac sleeps, which
-// the bubble's timers don't see. It's safe for concurrent use.
+// The wall clock jumps on as a Mac sleeps, which the bubble's timers don't see.
 type bubbleClock struct {
 	base, began time.Time
 
@@ -891,22 +863,15 @@ func (c *bubbleClock) read() time.Time {
 	return c.base.Add(time.Since(c.began) + c.slept)
 }
 
-// sleep has the Mac sleep for d: the wall clock moves on, and the bubble's
-// timers don't.
 func (c *bubbleClock) sleep(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.slept += d
 }
 
-// windowsUpstream answers probes as the upstream answers a request on an
-// account, by clock's time: a request starts the account's session when it
-// isn't running, at the ten-minute mark it falls in, and it resets five hours
-// after that mark. It notes when each token was
-// probed, refuses or overloads on the tokens it's told to, starts no session
-// on those it's told to leave idle, and answers those it's told have no
-// session with success, reporting their week alone. Every account's week
-// reads as week does, unless it's told otherwise.
+// windowsUpstream answers as the API does: a request starts the account's
+// session if none is running, from the ten-minute mark it falls in, to reset
+// five hours after that.
 type windowsUpstream struct {
 	clock *bubbleClock
 
@@ -949,40 +914,33 @@ func (u *windowsUpstream) Probe(_ context.Context, token string, _ http.RoundTri
 	return probed(nil, session, u.week), nil
 }
 
-// readWeek has every account's week read as w from now on.
 func (u *windowsUpstream) readWeek(w quota.Window) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.week = w
 }
 
-// refuse has the upstream refuse token from now on.
 func (u *windowsUpstream) refuse(token string) {
 	u.fail(token, claudetest.ErrTokenRefused)
 }
 
-// overload has the upstream answer token as overloaded from now on.
 func (u *windowsUpstream) overload(token string) {
 	u.fail(token, errUnreadable)
 }
 
-// fail has every probe on token fail with err from now on.
 func (u *windowsUpstream) fail(token string, err error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.failing[token] = err
 }
 
-// startElsewhere has the session of the account whose token is token run
-// till reset, started elsewhere, as by the Claude apps.
 func (u *windowsUpstream) startElsewhere(token string, reset time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.sessions[token] = reset
 }
 
-// leaveIdle has the upstream start no session on token from now on: its
-// probes read the session as it last ran, till it reset at lapsed.
+// Its probes read the session as it last ran, until it reset at lapsed.
 func (u *windowsUpstream) leaveIdle(token string, lapsed time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -990,16 +948,13 @@ func (u *windowsUpstream) leaveIdle(token string, lapsed time.Time) {
 	u.sessions[token] = lapsed
 }
 
-// noSession has the upstream answer token with success from now on,
-// reporting its week alone, as it answers an account whose plan has no
-// session.
+// As an account whose plan has no session is answered.
 func (u *windowsUpstream) noSession(token string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.sessionless[token] = true
 }
 
-// probes returns when each token was probed, by the token.
 func (u *windowsUpstream) probes() map[string][]time.Time {
 	u.mu.Lock()
 	defer u.mu.Unlock()

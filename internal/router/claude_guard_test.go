@@ -14,13 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// claudePackage is the Claude provider's import path, under switchboard's
-// module.
 const claudePackage = "github.com/leeovery/switchboard/internal/claude"
 
-// The router knows Claude only through the interfaces it declares, Provider
-// and Prober among them, which internal/claude satisfies as the CLI wires it:
-// none of its files but its tests imports it.
 func TestTheRouterImportsNoClaudeButInItsTests(t *testing.T) {
 	sourcecheck.ReportEach(t, claudeImported(t, filepath.Join(sourcecheck.ModuleRoot(t), "internal", "router")))
 }
@@ -44,13 +39,8 @@ func TestTheClaudeGuardFindsAFileButATestImportingClaude(t *testing.T) {
 	}
 }
 
-// claudeImportedFix says why a file of the router mustn't import Claude's
-// provider.
 const claudeImportedFix = " imports " + claudePackage + ": reach it through an interface the router declares, which internal/claude satisfies"
 
-// claudeImported are the Go files in dir, but its tests, that import Claude's
-// provider, in their names' order: every file, whatever its build
-// constraints, and none in a directory beneath it.
 func claudeImported(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)

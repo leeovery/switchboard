@@ -18,16 +18,12 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// movedToPools marks the move to pools done in stateDir, its accounts record
-// noting Default as the first pool, as the move does.
 func movedToPools(t *testing.T, stateDir string) {
 	t.Helper()
 	noteFirstPool(t, stateDir, defaultPool)
 	writeFile(t, filepath.Join(stateDir, "pools.moved"), "")
 }
 
-// membersOf are the pools the config file at path has each account in, by
-// its id.
 func membersOf(t *testing.T, path string) map[string]string {
 	t.Helper()
 	cfg, err := config.Load(path, nil)
@@ -50,13 +46,11 @@ func TestAConfigThatLosesItsPoolsIsGivenThemBackAtTheLookAsTheyLastStood(t *test
 	r.upkeep.look()
 	movedToPools(t, stateDir)
 
-	// Acme fenced to a second directory: its directories alone change, which
-	// the record keeps, as it keeps all it heals the config with.
+	// Only Acme's directories change, which the record keeps too.
 	widened := strings.Replace(acmeTOML, `["/work/acme"]`, `["/work/acme", "/work/acme-two"]`, 1)
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, widened))
 	r.upkeep.look()
 
-	// Put back from before pools: the look gives it them back, as they stood.
 	writeConfigFile(t, path, unpooledTOML("work", "personal", "side"))
 	r.upkeep.look()
 	acmeDirs := []string{"/work/acme", "/work/acme-two"}
@@ -73,7 +67,7 @@ func TestAConfigThatLosesItsPoolsIsGivenThemBackAtTheLookAsTheyLastStood(t *test
 		t.Errorf("healed, the config has the accounts in the pools %v, want %v", got, wantMembers)
 	}
 
-	// The look after routes within them.
+	// The pools are taken up at the look after the heal.
 	r.upkeep.look()
 	if got := r.proxy.pools.current().pools; !identicalPools(got, want) {
 		t.Errorf("the look after the heal routes within the pools %+v, want %+v", got, want)
@@ -86,7 +80,7 @@ func TestAHealThatFailsIsTriedOnceAMinuteHoweverTheConfigChangesAndToldOfOnce(t 
 	r, path := newWatchingPoolsRouter(t, stateDir)
 	clock := &testClock{now: start}
 	r.upkeep.heal.now = clock.read
-	// Done, but with no first pool noted, so there's none to heal with.
+	// Done, but no first pool is noted, so there's none to heal with.
 	writeFile(t, filepath.Join(stateDir, "pools.moved"), "")
 	unpooled := unpooledTOML("work", "personal", "side")
 
@@ -97,8 +91,8 @@ func TestAHealThatFailsIsTriedOnceAMinuteHoweverTheConfigChangesAndToldOfOnce(t 
 		t.Errorf("the config reads\n%s\n(%v), want it as it was\n%s", got, err, unpooled)
 	}
 
-	// The config changes, and what held the heal up passes: it's tried
-	// again once a minute has passed, not before.
+	// The heal could be written now, but isn't tried again until a minute has
+	// passed.
 	writeConfigFile(t, path, unpooledTOML("work", "personal"))
 	noteFirstPool(t, stateDir, defaultPool)
 	clock.now = clock.now.Add(healRetry - time.Second)
@@ -116,10 +110,9 @@ func TestAHealThatFailsIsTriedOnceAMinuteHoweverTheConfigChangesAndToldOfOnce(t 
 	}
 }
 
-// movedBothWays has the accounts record in stateDir keep work, personal and
-// side, each by the id it had before switchboard made ids as old-<id>, work
-// and side in Default, the first pool, fenced to defaultDirs where any are
-// given, personal in Acme, both this Mac's; and marks both moves done.
+// work and side are in Default, the first pool, and personal in Acme. Each had
+// the id old-<id> before switchboard made ids. Default is fenced only if
+// defaultDirs are given.
 func movedBothWays(t *testing.T, stateDir string, defaultDirs ...string) {
 	t.Helper()
 	err := identity.NewFile(stateDir).Update(func(r *identity.Record) error {
@@ -141,9 +134,8 @@ func movedBothWays(t *testing.T, stateDir string, defaultDirs ...string) {
 	writeFile(t, filepath.Join(stateDir, "pools.moved"), "")
 }
 
-// unwritableIDs is a config put back from before both moves, naming
-// old-work, old-personal and old-side in no pools, old-work's id under a key
-// written so the config's edit can't write its new id back.
+// old-work's id is under an escaped key, which the config's edit can't write
+// its new id back to.
 const unwritableIDs = "[[account]]\n\"i\\u0064\" = \"old-work\"\nlabel = \"old-work\"\n\n" +
 	"[[account]]\nid = \"old-personal\"\nlabel = \"old-personal\"\n\n" +
 	"[[account]]\nid = \"old-side\"\nlabel = \"old-side\"\n"
@@ -153,7 +145,6 @@ func TestALookThatCantWriteTheIDsBackWritesNoPoolsAndRoutesByTheRecord(t *testin
 	stateDir := t.TempDir()
 	movedBothWays(t, stateDir)
 	r, path := newWatchingPoolsRouter(t, stateDir, func(cfg *Config) { cfg.Formerly = formerlyOld })
-	// Personal's quota needs using first, then side's, then work's.
 	readWeeks(r, map[string]quota.Window{"personal": soonWeek, "side": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -178,7 +169,7 @@ func TestALookThatCantWriteTheIDsBackWritesNoPoolsAndRoutesByTheRecord(t *testin
 func TestAHealThatCantWriteThePoolsWritesTheIDsAloneIsToldOfOnceAndTriedAMinuteOn(t *testing.T) {
 	log := logstest.Capture(t)
 	stateDir := t.TempDir()
-	// Every pool fenced, so newcomer, in none, has none to go to.
+	// Every pool is fenced, so newcomer, in none, has none to go to.
 	movedBothWays(t, stateDir, "/work/own")
 	r, path := newWatchingPoolsRouter(t, stateDir, func(cfg *Config) { cfg.Formerly = formerlyOld })
 	clock := &testClock{now: start}
@@ -197,8 +188,7 @@ func TestAHealThatCantWriteThePoolsWritesTheIDsAloneIsToldOfOnceAndTriedAMinuteO
 		t.Errorf("the log says the config couldn't be healed %d times, want once\n%s", n, log)
 	}
 
-	// Newcomer leaves: the heal could be written now, but it's tried a
-	// minute on, not before.
+	// The heal could be written now, but is tried only a minute on.
 	writeConfigFile(t, path, unpooledTOML("work", "personal", "side"))
 	r.upkeep.look()
 	if got := membersOf(t, path); got["work"] != "" {
@@ -216,7 +206,6 @@ func TestAConfigPutBackFromBeforeBothMovesIsHealedUnderTheNewIDsAndRoutedInItsPo
 	stateDir := t.TempDir()
 	movedBothWays(t, stateDir)
 	r, path := newWatchingPoolsRouter(t, stateDir, func(cfg *Config) { cfg.Formerly = formerlyOld })
-	// Personal's quota needs using first, then side's, then work's.
 	readWeeks(r, map[string]quota.Window{"personal": soonWeek, "side": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -272,14 +261,12 @@ func TestARouterThatCantTellWhichPoolAnAccountIsInRoutesNothingSayingWhyTillItCa
 	if health := r.Status().Router; health.Healthy || !strings.Contains(health.Reason, why) {
 		t.Errorf("the status document says the router is %+v, want it unhealthy, saying %s", health, why)
 	}
-	// A launch routes through a router that answers, unhealthy, as one that
-	// isn't down: it reports pools, none of them, as it routes for none.
+	// It's unhealthy but not down, so a launch still goes through it. It
+	// reports pools, but none, as it routes for none.
 	if h := healthOf(t, r); h.OK || !strings.Contains(h.Reason, why) || !h.ReportsPools || len(h.Pools) != 0 {
 		t.Errorf("GET /health answers %+v, want it unhealthy, saying %s, reporting pools, none of them", h, why)
 	}
 
-	// The record is put right: the next look routes within the pools it
-	// keeps, the config as it was.
 	if err := os.Remove(identity.NewFile(stateDir).Path()); err != nil {
 		t.Fatal(err)
 	}
@@ -303,8 +290,8 @@ func TestARouterThatCantTellWhichPoolAnAccountIsInRoutesNothingSayingWhyTillItCa
 func TestARouterStartedOnAConfigItCouldntHealKeepsAClientsAccountInItsPool(t *testing.T) {
 	log := logstest.Capture(t)
 	stateDir := t.TempDir()
-	// Every pool fenced, and side, in none of them, has none to go to: the
-	// heal as the router starts couldn't be written.
+	// Every pool is fenced, so side, in none, has none to go to, and the heal
+	// at the start couldn't be written.
 	err := identity.NewFile(stateDir).Update(func(r *identity.Record) error {
 		r.Accounts = []identity.Entry{{ID: "work", Added: start, Pool: defaultPool}, {ID: "personal", Added: start, Pool: acmePool}}
 		r.Pools = []identity.PoolEntry{
@@ -323,7 +310,6 @@ func TestARouterStartedOnAConfigItCouldntHealKeepsAClientsAccountInItsPool(t *te
 	cfg.ConfigFile, cfg.StateDir = Watch(path), stateDir
 	cfg.Unhealed = errors.New("account side is in no pool the accounts record keeps")
 	r := newTestRouterOf(t, cfg)
-	// Side's quota needs using first, then personal's, then work's.
 	readWeeks(r, map[string]quota.Window{"side": soonWeek, "personal": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -343,11 +329,10 @@ func TestARouterStartedOnAConfigItCouldntHealKeepsAClientsAccountInItsPool(t *te
 func TestTheHealAsTheRouterStartedIsSaidToBeTriedAgainOnlyWhereItIs(t *testing.T) {
 	tests := []struct {
 		name string
-		// moved has the move to pools done; pooled has the config the router
-		// starts on name pools.
+		// moved is whether the move to pools is done, and pooled whether the
+		// config the router starts on names pools.
 		moved, pooled bool
-		// retried is whether the log says the heal is tried again.
-		retried bool
+		retried       bool
 	}{
 		{name: "the move done, the config naming no pools: tried again each minute", moved: true, retried: true},
 		{name: "the move done, the config naming pools", moved: true, pooled: true},
@@ -381,9 +366,8 @@ func TestAHealThatFailsOnceTheConfigHadItsPoolsAgainIsToldOfAndTriedAtOnce(t *te
 	log := logstest.Capture(t)
 	stateDir := t.TempDir()
 	r, path := newWatchingPoolsRouter(t, stateDir)
-	// The clock stands still throughout.
 	r.upkeep.heal.now = (&testClock{now: start}).read
-	// Done, but with no first pool noted, so there's none to heal with.
+	// Done, but no first pool is noted, so there's none to heal with.
 	writeFile(t, filepath.Join(stateDir, "pools.moved"), "")
 	unpooled := unpooledTOML("work", "personal", "side")
 
@@ -444,7 +428,6 @@ func TestTheRouterTakesUpThePoolsTheMoveWritesAtOnce(t *testing.T) {
 func TestALineOfARequestResolvedBeforeThePoolsWereTakenUpNamesThePoolItsIn(t *testing.T) {
 	tests := []struct {
 		name string
-		// pool is what the request's header names, "" for none.
 		pool string
 		want string
 	}{

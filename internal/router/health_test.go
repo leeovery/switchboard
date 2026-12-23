@@ -21,7 +21,7 @@ func TestTheRoutersHealthCountsTheFailuresItMakesAndTheAnswersBrokenOff(t *testi
 	tests := []struct {
 		name     string
 		upstream string
-		// answer is how the upstream answers, when there is one.
+		// nil if there's no upstream to answer.
 		answer     http.HandlerFunc
 		wantStatus int
 		wantFailed bool
@@ -43,7 +43,7 @@ func TestTheRoutersHealthCountsTheFailuresItMakesAndTheAnswersBrokenOff(t *testi
 			rt := newRouter(t, url)
 
 			resp := send(t, http.MethodPost, serveProxy(t, rt)+"/v1/messages", claudeCode(workToken), strings.NewReader(messages))
-			// An answer broken off reads short.
+			// An answer that's broken off reads short.
 			if _, _ = io.ReadAll(resp.Body); resp.StatusCode != tt.wantStatus {
 				t.Errorf("answered %d, want %d", resp.StatusCode, tt.wantStatus)
 			}

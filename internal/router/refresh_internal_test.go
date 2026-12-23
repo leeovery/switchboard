@@ -22,8 +22,7 @@ func TestRefreshProbesOnlyTheAccountsOlderThanAsked(t *testing.T) {
 	tests := []struct {
 		name   string
 		maxAge string
-		// before readies the router's state, on a clock the test then moves
-		// to start.
+		// The test then moves the clock to start.
 		before func(r *Router, clock *testClock)
 		want   map[string]int
 	}{
@@ -111,11 +110,9 @@ func TestRefreshProbesOnlyTheAccountsOlderThanAsked(t *testing.T) {
 
 func TestRefreshProbesAnAccountWhoseSessionHasLapsedWhenItCanTakeNoRequest(t *testing.T) {
 	tests := []struct {
-		name string
-		// spent is set when work's week was read spent.
+		name  string
 		spent bool
-		// holdBack holds work back, its session lapsed, at the moment it's
-		// called, a minute before start.
+		// Called a minute before start, with work's session lapsed.
 		holdBack   func(s *state)
 		wantProbed bool
 	}{
@@ -162,8 +159,7 @@ func TestRefreshProbesAnAccountWhoseSessionHasLapsedWhenItCanTakeNoRequest(t *te
 			clock := &testClock{now: start.Add(-6 * time.Hour)}
 			prober := &stubProber{readings: map[string]quota.Probe{workToken: probed(nil, session, week)}}
 			r := newTestRouter(t, clock.read, prober)
-			// Read six hours ago, work's session has lapsed since, with
-			// nothing read of it; side was read just now.
+			// work was read six hours ago, and its session has lapsed since.
 			lapsing, workWeek := session, week
 			lapsing.ResetsAt = start.Add(-time.Hour)
 			if tt.spent {
@@ -175,7 +171,6 @@ func TestRefreshProbesAnAccountWhoseSessionHasLapsedWhenItCanTakeNoRequest(t *te
 			r.state.record("side", []quota.Window{session, week}, r.state.mark())
 			clock.now = start
 
-			// As the dashboard's R asks: what hasn't been read in a minute.
 			askToRefresh(t.Context(), r, `{"max_age": "1m"}`)
 			if probed := prober.counts()[workToken] > 0; probed != tt.wantProbed {
 				t.Errorf("work probed = %v, want %v", probed, tt.wantProbed)
@@ -253,8 +248,6 @@ func TestRefreshesAreLogged(t *testing.T) {
 	}
 }
 
-// askToRefresh has the router's control API answer POST /refresh with body,
-// under ctx.
 func askToRefresh(ctx context.Context, r *Router, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/refresh", strings.NewReader(body))
 	rec := httptest.NewRecorder()
