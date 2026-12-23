@@ -13,48 +13,21 @@ import (
 	"github.com/leeovery/switchboard/internal/atomicfile"
 )
 
-// rewriteTries is how many times Rewrite starts a day's files afresh, where
-// they change otherwise than by lines appended as it rewrites them, as a
-// compress or a prune changes them, before it gives up.
 const rewriteTries = 5
 
-// Rewritten is what rewriting a day's files did: whether any of their lines
-// changed, and a look at them just before they were renamed into place and
-// just after, as Stat gives one: both zero where the day has neither file,
-// and alike where nothing changed.
+// Before and After are both zero if the day has no files, and alike if nothing changed.
 type Rewritten struct {
 	Changed       bool
 	Before, After DayStat
 }
 
-// Rewrite writes the files of the local day with the given date anew, each
-// line as rewrite makes it, given without its line ending, beside each file,
-// and renamed into place: a plain file as a plain file, a compressed one as a
-// compressed file of one gzip member. A file none of whose lines changes is
-// left as it is. A line cut short at a plain file's end is handed rewrite
-// too, and written without its line ending, so a writer ends it before it
-// appends, as it ends any.
-//
-// The files are read and written beside without holding them, so appends,
-// prunes and compresses go on meanwhile, and held only for the moment each is
-// checked and renamed, a plain file against other processes too, as Files
-// says: lines appended to a plain file meanwhile are rewritten too, under the
-// hold, and written after those before them, so none is lost.
-// Where a file changed otherwise meanwhile, replaced, compressed or pruned,
-// it starts afresh, rewriteTries times at most, failing after. A day with
-// both files, as a compress cut short leaves one, is compressed first, under
-// the hold, as a prune would compress it, so a stop between the two files'
-// renames can never leave one rewritten beside the other unrewritten, which
-// the next compress would take for lines it doesn't hold. A day with neither
-// file is left alone. A compressed file that's damaged, as one cut short, is
-// repaired first, as repairHeld repairs it: its whole lines before the
-// damage, which readers read, kept in its place, and the file itself set
-// aside; so the day's every line is rewritten, and none left as it was to be
-// read beside those rewritten.
+// Rewrite replaces each of a day's lines with what rewrite makes of it. Appends, prunes and
+// compresses go on meanwhile, and no line appended is lost.
 func (f *Files) Rewrite(date string, rewrite func(line []byte) []byte) (Rewritten, error) {
 	for range rewriteTries {
 		r, settled, err := f.rewriteOnce(date, rewrite)
 		if errors.Is(err, ErrDamaged) {
+			// Repaired first, or the damaged file's lines would be left unrewritten.
 			r, settled, err = Rewritten{}, false, f.repairHeld(date)
 		}
 		if err != nil {
@@ -67,9 +40,6 @@ func (f *Files) Rewrite(date string, rewrite func(line []byte) []byte) (Rewritte
 	return Rewritten{}, fmt.Errorf("rewrite the %s of %s: its files kept changing as they were rewritten", f.Name, date)
 }
 
-// rewriteOnce rewrites the day's files once, as Rewrite says, reporting
-// whether it settled them: not where they changed otherwise than by lines
-// appended meanwhile, or held both files, which it compresses into one.
 func (f *Files) rewriteOnce(date string, rewrite func([]byte) []byte) (Rewritten, bool, error) {
 	look, err := f.Stat(date)
 	switch {
@@ -78,6 +48,8 @@ func (f *Files) rewriteOnce(date string, rewrite func([]byte) []byte) (Rewritten
 	case err != nil:
 		return Rewritten{}, false, err
 	case !look.PlainModified.IsZero() && !look.CompressedModified.IsZero():
+		// Compressed first: a stop between two renames would leave one file rewritten and one
+		// not, which the next compress would take for lines it doesn't hold.
 		return Rewritten{}, false, f.compressHeld(date)
 	}
 	file := plainFile(date)
@@ -98,7 +70,6 @@ func (f *Files) rewriteOnce(date string, rewrite func([]byte) []byte) (Rewritten
 	return f.finishRewrite(date, file, staged, rewrite)
 }
 
-// compressHeld compresses the day's files, holding them, as a prune does.
 func (f *Files) compressHeld(date string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -108,11 +79,7 @@ func (f *Files) compressHeld(date string) error {
 	return nil
 }
 
-// stagedRewrite is one of a day's files read and rewritten beside, as
-// stageRewrite stages it: the file, still open, and how it looked as it was
-// opened; where it was read to, the end of its last line read whole, of a
-// plain file, or its size; the file written beside it; and whether any line
-// changed.
+// end is how far src was read: a plain file's last whole line, or a compressed file's size.
 type stagedRewrite struct {
 	src     *os.File
 	info    fs.FileInfo
@@ -121,9 +88,6 @@ type stagedRewrite struct {
 	changed bool
 }
 
-// stageRewrite reads file and writes it anew beside, as Rewrite says, holding
-// nothing: a plain file up to the end of its last line read whole, a
-// compressed one whole.
 func (f *Files) stageRewrite(file dayFile, rewrite func([]byte) []byte) (*stagedRewrite, error) {
 	src, err := os.Open(f.path(file))
 	if err != nil {
@@ -142,9 +106,6 @@ func (f *Files) stageRewrite(file dayFile, rewrite func([]byte) []byte) (*staged
 	return s, nil
 }
 
-// write writes the file's lines, as rewrite makes them, to w: a compressed
-// file's through gzip, whole, a plain file's up to the end of its last line
-// read whole, which it notes as where it was read to.
 func (s *stagedRewrite) write(file dayFile, w io.Writer, rewrite func([]byte) []byte) error {
 	if !file.compressed {
 		var err error
@@ -163,14 +124,8 @@ func (s *stagedRewrite) write(file dayFile, w io.Writer, rewrite func([]byte) []
 	})
 }
 
-// finishRewrite checks, holding the day's files, that the file staged is the
-// one there still, as its look tells, but for lines appended to a plain file
-// since, which it rewrites onto the file beside; and renames that into place
-// where any line changed. A plain file is held against other processes too,
-// exclusive, as holdAcross says, till the file staged closes, so none
-// appends to it between the check and the rename. It reports false,
-// renaming nothing, where the file's gone, was replaced or changed
-// otherwise, or the day came to have both files.
+// A plain file stays held exclusive until discard closes it, so nothing is appended between the
+// check and the rename.
 func (f *Files) finishRewrite(date string, file dayFile, s *stagedRewrite, rewrite func([]byte) []byte) (Rewritten, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -206,8 +161,6 @@ func (f *Files) finishRewrite(date string, file dayFile, s *stagedRewrite, rewri
 	return Rewritten{Changed: true, Before: before, After: after}, true, nil
 }
 
-// current reports whether the day, as look looks at it, still has the file
-// staged alone, as it was opened, but for a plain file grown since.
 func (s *stagedRewrite) current(file dayFile, look DayStat) bool {
 	now, err := os.Stat(s.src.Name())
 	if err != nil || !os.SameFile(s.info, now) {
@@ -219,8 +172,6 @@ func (s *stagedRewrite) current(file dayFile, look DayStat) bool {
 	return look.CompressedModified.IsZero() && now.Size() >= s.end
 }
 
-// catchUp rewrites what the plain file gained since it was read to, up to
-// size, onto the file beside it, synced.
 func (s *stagedRewrite) catchUp(size int64, rewrite func([]byte) []byte) error {
 	if size == s.end {
 		return nil
@@ -241,8 +192,6 @@ func (s *stagedRewrite) catchUp(size int64, rewrite func([]byte) []byte) error {
 	return errors.Join(err, tmp.Close())
 }
 
-// discard closes the file staged, and removes the file written beside it,
-// where it wasn't renamed into place.
 func (s *stagedRewrite) discard() {
 	_ = s.src.Close()
 	if s.tmp != "" {
@@ -250,7 +199,7 @@ func (s *stagedRewrite) discard() {
 	}
 }
 
-// statHeld looks at the day's files as Stat does, for one holding them.
+// The caller holds mu.
 func (f *Files) statHeld(date string) (DayStat, error) {
 	plain, err := f.stat(plainFile(date))
 	if err != nil {
@@ -273,7 +222,6 @@ func (f *Files) statHeld(date string) (DayStat, error) {
 	return s, nil
 }
 
-// ignoreGone is err, but nil where it's the day having no files.
 func ignoreGone(err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -281,10 +229,7 @@ func ignoreGone(err error) error {
 	return err
 }
 
-// rewriteLines writes each line src gives to dst, as rewrite makes it, and
-// returns how many bytes of src it took, and whether any line changed. A
-// line without its line ending, at src's end, is taken where whole is set,
-// written without one, and otherwise left for a later read.
+// A last line with no ending is taken only if whole is set, and written without one.
 func rewriteLines(src io.Reader, dst io.Writer, rewrite func([]byte) []byte, whole bool) (took int64, changed bool, err error) {
 	r := bufio.NewReader(src)
 	for {

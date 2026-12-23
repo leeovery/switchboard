@@ -14,44 +14,33 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// asText is a line as the text it holds, which every line reads as.
 func asText(line []byte) (string, bool) {
 	return string(line), true
 }
 
-// untimed is the time of a line read as text: none, so the lines keep the
-// order they came in.
 func untimed(string) time.Time {
 	return time.Time{}
 }
 
-// every keeps every line read.
 func every[T any](T) bool {
 	return true
 }
 
-// timed is a line of the tests that gives its time, as "<RFC 3339 time>
-// <text>".
 type timed struct {
 	at   time.Time
 	text string
 }
 
-// timedLine returns text as a line timed at at.
 func timedLine(at time.Time, text string) string {
 	return at.UTC().Format(time.RFC3339) + " " + text
 }
 
-// asTimed returns the timed line a line holds, reporting false for one that
-// gives no time.
 func asTimed(line []byte) (timed, bool) {
 	stamp, text, ok := strings.Cut(string(line), " ")
 	at, err := time.Parse(time.RFC3339, stamp)
 	return timed{at: at, text: text}, ok && err == nil
 }
 
-// readTimed returns the texts of the timed lines f holds of the local days
-// with the given dates, as Read gives them.
 func readTimed(f *Files, dates ...string) []string {
 	var texts []string
 	Read(f, dates, asTimed, func(l timed) time.Time { return l.at }, every[timed], func(l timed) bool {
@@ -61,9 +50,6 @@ func readTimed(f *Files, dates ...string) []string {
 	return texts
 }
 
-// readJSON returns the lines f holds of the local days with the given dates
-// that are JSON, as a line written whole is and one cut short isn't, as Read
-// gives them, and how many lines weren't.
 func readJSON(f *Files, dates ...string) (lines []string, unread int) {
 	asJSON := func(line []byte) (string, bool) { return string(line), json.Valid(line) }
 	unread = Read(f, dates, asJSON, untimed, every[string], func(line string) bool {
@@ -73,8 +59,6 @@ func readJSON(f *Files, dates ...string) (lines []string, unread int) {
 	return lines, unread
 }
 
-// readAll returns the lines f holds of the local days with the given dates,
-// as Read gives them.
 func readAll(f *Files, dates ...string) []string {
 	var lines []string
 	Read(f, dates, asText, untimed, every[string], func(line string) bool {
@@ -86,9 +70,7 @@ func readAll(f *Files, dates ...string) []string {
 
 func TestAReadNotesTheDaysWhoseFilesItCouldntReadForNow(t *testing.T) {
 	tests := []struct {
-		name string
-		// lay lays the day's files out in f, and listed is set where a listing
-		// of them before the read gave the day.
+		name   string
 		lay    func(t *testing.T, f *Files)
 		listed bool
 		fault  bool
@@ -145,8 +127,7 @@ func TestAReadNotesTheDaysWhoseFilesItCouldntReadForNow(t *testing.T) {
 
 func TestReadGivesEachDaysLinesOnceInTheOrderTheyCame(t *testing.T) {
 	tests := []struct {
-		name string
-		// files are the members each file holds, one after another.
+		name  string
 		files map[dayFile][]string
 		want  []string
 	}{
@@ -199,9 +180,7 @@ func TestReadGivesEachDaysLinesOnceInTheOrderTheyCame(t *testing.T) {
 func TestReadGivesTheLinesOldestFirstWhicheverDaysFileTheyreIn(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	at := func(day, hour, minute int) time.Time { return time.Date(2026, 9, day, hour, minute, 0, 0, time.Local) }
-	// A change of time zone files a line under the date beside its own: the
-	// 27th's file holds one of the 28th, as after a move west, and the 28th's
-	// one of the 27th, as after a move east, and the 29th's one of the 28th.
+	// A move west files a line a date early, and a move east a date late.
 	writeDay(t, f, plainFile("2026-09-27"), linesOf(timedLine(at(27, 22, 0), "a"), timedLine(at(28, 0, 30), "d")))
 	writeDay(t, f, plainFile("2026-09-28"), linesOf(timedLine(at(27, 23, 0), "b"), timedLine(at(28, 0, 10), "c"), timedLine(at(28, 12, 0), "e")))
 	writeDay(t, f, compressedFile("2026-09-29"), linesOf(timedLine(at(28, 23, 30), "f"), timedLine(at(29, 8, 0), "g")))
@@ -211,9 +190,6 @@ func TestReadGivesTheLinesOldestFirstWhicheverDaysFileTheyreIn(t *testing.T) {
 	}
 }
 
-// ReadDated hands decode each line with the date of the day whose files hold
-// it, plain or compressed, though a change of time zone filed it under a date
-// beside its own, and gives the lines in the order Read does.
 func TestReadDatedTellsTheDayWhoseFilesHoldEachLine(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	at := func(day, hour int) time.Time { return time.Date(2026, 9, day, hour, 0, 0, 0, time.Local) }
@@ -243,7 +219,7 @@ func TestReadHandsALineOnOnceNoLaterDaysFileCanHoldOneBeforeIt(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	writeDay(t, f, plainFile("2026-09-27"), linesOf(timedLine(time.Date(2026, 9, 27, 9, 0, 0, 0, time.Local), "first")))
 	writeDay(t, f, plainFile("2026-09-28"), linesOf(timedLine(time.Date(2026, 9, 28, 9, 0, 0, 0, time.Local), "second")))
-	// A file a read that has had enough by then has no need to open.
+	// Unreadable, so opening it would be told.
 	if err := os.WriteFile(f.path(plainFile("2026-09-29")), []byte("{}\n"), 0o000); err != nil {
 		t.Fatal(err)
 	}
@@ -260,9 +236,6 @@ func TestReadHandsALineOnOnceNoLaterDaysFileCanHoldOneBeforeIt(t *testing.T) {
 
 func TestADayCompressedAsItsFilesAreOpenedIsReadOnceWhole(t *testing.T) {
 	const date = "2026-09-25"
-	// compressing has another process, a router, compress the day: wholly,
-	// or only so far as writing its compressed file, as one stopped before it
-	// removed the plain file.
 	compressing := map[string]func(t *testing.T, f *Files){
 		"compressed": func(t *testing.T, f *Files) {
 			if err := requestLedger(f.Dir).compress(date); err != nil {
@@ -274,13 +247,8 @@ func TestADayCompressedAsItsFilesAreOpenedIsReadOnceWhole(t *testing.T) {
 		},
 	}
 	tests := []struct {
-		name string
-		// compressed are the lines the day's compressed file holds before it's
-		// compressed again, if any.
-		compressed []string
-		// before and between are how the day is compressed before its files
-		// are opened, and between the plain file's opening and the compressed
-		// file's, if it is.
+		name            string
+		compressed      []string
 		before, between string
 	}{
 		{name: "compressed between the openings", between: "compressed"},
@@ -303,8 +271,6 @@ func TestADayCompressedAsItsFilesAreOpenedIsReadOnceWhole(t *testing.T) {
 				compress(t, f)
 			}
 
-			// The day's files opened as openDay opens them, the plain file
-			// first.
 			plain, failed := f.openOne(plainFile(date), nil)
 			if compress := compressing[tt.between]; compress != nil {
 				compress(t, f)
@@ -327,8 +293,6 @@ func TestADayCompressedBetweenItsFilesOpeningsIsReadWhole(t *testing.T) {
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, compressedFile(date), linesOf("zero"))
 	writeDay(t, f, plainFile(date), linesOf("one", "two"))
-	// Another process, a router, compresses the day once the first of its
-	// files is opened, before the second is.
 	compressed := false
 	f.opened = func(dayFile) {
 		if !compressed {
@@ -347,8 +311,6 @@ func TestADayCompressedBetweenItsFilesOpeningsIsReadWhole(t *testing.T) {
 func TestReadNeverHoldsALineKeepPassesOver(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	at := func(day, hour int) time.Time { return time.Date(2026, 9, day, hour, 0, 0, 0, time.Local) }
-	// The 27th's file, of the day before the one asked for, holds a line of
-	// the 28th, as after a move west, and the 28th's one of the 29th.
 	writeDay(t, f, plainFile("2026-09-27"), linesOf(timedLine(at(27, 9), "the 27th's"), timedLine(at(28, 0), "the 28th's, filed under the 27th")))
 	writeDay(t, f, plainFile("2026-09-28"), linesOf(timedLine(at(28, 9), "the 28th's"), timedLine(at(29, 1), "the 29th's")))
 	from, to := at(28, 0), at(29, 0)
@@ -408,7 +370,6 @@ func TestReadStopsOnceTakeHasEnough(t *testing.T) {
 func TestALineLongerThanLineMaxIsSkippedWithoutBeingHeld(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	f.LineMax = 16
-	// A line of 16 bytes, its line ending included, is held; one longer isn't.
 	writeDay(t, f, plainFile("2026-09-28"), linesOf("fifteen bytes..", "sixteen bytes...", "short", strings.Repeat("x", 100)))
 
 	var got []string
@@ -424,8 +385,6 @@ func TestALineLongerThanLineMaxIsSkippedWithoutBeingHeld(t *testing.T) {
 func TestNewestTakesTheNewestDaysByTheirFilesNames(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.Local)
 	f := readingsHistory(t.TempDir())
-	// Tomorrow's file, as a change of time zone names one, and one of a day
-	// after tomorrow, as a clock once set ahead names one.
 	for _, file := range []dayFile{compressedFile("2026-09-20"), compressedFile("2026-09-26"), plainFile("2026-09-26"), plainFile("2026-09-29"), plainFile("2026-09-30")} {
 		writeDay(t, f, file, linesOf("a"))
 	}
@@ -448,8 +407,6 @@ func TestNewestTakesTheNewestDaysByTheirFilesNames(t *testing.T) {
 
 func TestAllTakesEveryDayByItsFilesNames(t *testing.T) {
 	f := readingsHistory(t.TempDir())
-	// Days done with, compressed and plain, today's, and a day after
-	// tomorrow's, as a clock once set ahead names one.
 	for _, file := range []dayFile{compressedFile("2026-09-20"), compressedFile("2026-09-26"), plainFile("2026-09-26"), plainFile("2026-09-28"),
 		plainFile("2026-09-30")} {
 		writeDay(t, f, file, linesOf("a"))
@@ -505,8 +462,6 @@ func TestCompressedTakesTheDaysOfRegularCompressedFilesAlone(t *testing.T) {
 func TestADaysStatGivesItsFilesSizesAndWhenEachWasModified(t *testing.T) {
 	const date = "2026-09-25"
 	plain, compressed := linesOf("one", "two"), gzipOf(t, linesOf("zero"))
-	// The plain file is modified after the compressed one, as lines appended
-	// to a day compressed before leave it.
 	appended := start.Add(time.Hour)
 	tests := []struct {
 		name  string
@@ -555,8 +510,6 @@ func TestFilesOfADayAfterTomorrowAreKeptButNotAmongTheNewest(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.Local)
 	f := readingsHistory(t.TempDir())
 	dated := func(offset int) string { return now.AddDate(0, 0, offset).Format(time.DateOnly) }
-	// A clock once set days ahead named files for days to come, and compressed
-	// one as more days went by.
 	files := map[dayFile]string{
 		plainFile(dated(-1)):     "yesterday",
 		plainFile(dated(0)):      "today",
@@ -617,9 +570,7 @@ func TestADamagedCompressedFileGivesTheLinesBeforeTheDamage(t *testing.T) {
 	first, second := linesOf("the first line"), linesOf("the second line")
 	tests := []struct {
 		name string
-		// data is what yesterday's compressed file holds.
 		data []byte
-		// want are the lines read back, today's last.
 		want []string
 		log  []string
 	}{
@@ -660,7 +611,7 @@ func TestAPlainFileThatReadsShortBesideACompressedOneIsWarnedOfAndReadAsFarAsItG
 	const date = "2026-09-25"
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, compressedFile(date), linesOf("zero"))
-	// The plain file opens, but fails as it's read, as a directory does.
+	// A directory opens, but fails as it's read.
 	if err := os.Mkdir(f.path(plainFile(date)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -692,9 +643,7 @@ func TestADamagedFileIsWarnedOfOnceUntilItReads(t *testing.T) {
 	yesterday := compressedFile(start.Local().AddDate(0, 0, -1).Format(time.DateOnly))
 	lines := linesOf("a line read yesterday")
 	tests := []struct {
-		name string
-		// data is what yesterday's compressed file holds, damaged, and
-		// warning what it's warned of.
+		name    string
 		data    []byte
 		warning string
 	}{
@@ -712,8 +661,6 @@ func TestADamagedFileIsWarnedOfOnceUntilItReads(t *testing.T) {
 			}
 			read := func() { readAll(f, yesterday.date) }
 
-			// Read again and again, as the readings history is, as the router
-			// starts and at each GET /history.
 			hold(tt.data)
 			read()
 			read()
@@ -723,7 +670,6 @@ func TestADamagedFileIsWarnedOfOnceUntilItReads(t *testing.T) {
 				t.Fatalf("log reads\n%s\nwant the file warned of once, as first read, a line with %s", log, tt.warning)
 			}
 
-			// Mended, it reads to its end; damaged again, it's warned of again.
 			hold(gzipOf(t, lines))
 			read()
 			hold(tt.data)
@@ -736,9 +682,6 @@ func TestADamagedFileIsWarnedOfOnceUntilItReads(t *testing.T) {
 	}
 }
 
-// traceFiled returns what ReadFiled hands on of the files f holds of the local
-// days with the given dates, as JSON, each line as "line <text>", and each day
-// read as "day <date>", and how many lines weren't JSON.
 func traceFiled(f *Files, dates ...string) (got []string, unread int) {
 	asJSON := func(line []byte) (string, bool) { return string(line), json.Valid(line) }
 	unread = ReadFiled(f, dates, asJSON, func(line string) bool {
@@ -753,8 +696,6 @@ func traceFiled(f *Files, dates ...string) (got []string, unread int) {
 
 func TestReadFiledGivesEachDaysLinesAsTheyWereFiledADayAtATime(t *testing.T) {
 	f := readingsHistory(t.TempDir())
-	// The 28th's files hold a line of a time days before the 27th's, which
-	// ReadFiled hands on where it was filed, not by its time.
 	writeDay(t, f, plainFile("2026-09-27"), linesOf(`"27th"`))
 	writeDay(t, f, compressedFile("2026-09-28"), linesOf(`"28th, compressed"`))
 	writeDay(t, f, plainFile("2026-09-28"), linesOf(`"20th, filed on the 28th"`, `"28th, after"`))
@@ -775,8 +716,6 @@ func TestReadFiledGivesEachDaysLinesAsTheyWereFiledADayAtATime(t *testing.T) {
 func TestReadFiledStopsOnceEitherHasEnough(t *testing.T) {
 	tests := []struct {
 		name string
-		// last is what's last wanted: a line, as "line <text>", or a day, as
-		// "day <date>".
 		last string
 		want []string
 	}{
@@ -788,7 +727,7 @@ func TestReadFiledStopsOnceEitherHasEnough(t *testing.T) {
 			log := logstest.Capture(t)
 			f := readingsHistory(t.TempDir())
 			writeDay(t, f, plainFile("2026-09-27"), linesOf("1", "2"))
-			// A file a read that has had enough by then has no need to open.
+			// Unreadable, so opening it would be told.
 			if err := os.WriteFile(f.path(plainFile("2026-09-28")), []byte("3\n"), 0o000); err != nil {
 				t.Fatal(err)
 			}
