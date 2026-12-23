@@ -9,12 +9,9 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// maxPoints is how many points GET /history gives of an account's window at
-// most: the steps it takes over the window's whole length.
+// For each account's window, in GET /history's answer.
 const maxPoints = 1000
 
-// leastStep is the shortest step GET /history takes over a window of the
-// given length: the one that covers its whole length in maxPoints steps.
 func leastStep(length time.Duration) time.Duration {
 	step := length / maxPoints
 	if length%maxPoints != 0 {
@@ -23,18 +20,13 @@ func leastStep(length time.Duration) time.Duration {
 	return step
 }
 
-// historyAsk is what GET /history asks for: the window, by its key, and the
-// step between points, as read and as asked.
+// asked is the step as the client wrote it.
 type historyAsk struct {
 	window string
 	step   time.Duration
 	asked  string
 }
 
-// windowHistory is what GET /history answers at now: the use of the window
-// asked of every account of the pool rd reads, as it is now, over the
-// window's current length, a point each step asked, from the readings history
-// and the readings held in memory since.
 func (r *Router) windowHistory(asked historyAsk, rd poolRead) History {
 	now := r.cfg.Now()
 	held := r.state.windowsHeld(asked.window, rd, now)
@@ -54,19 +46,15 @@ func (r *Router) windowHistory(asked historyAsk, rd poolRead) History {
 	return answer
 }
 
-// heldWindow is what the router holds of an account's window: the window as
-// the status document reads it, zero when it has none, and the readings of it
-// held in memory.
+// window is zero if the account has none.
 type heldWindow struct {
 	id       string
 	window   quota.Window
 	readings []readings.Reading
 }
 
-// windowsHeld returns what the router holds of the window with the given key
-// of each account of the pool rd reads, in the order configured: the window
-// as the status document reads it at now, and the readings of it in memory,
-// which take in those still queued for the history.
+// The readings in memory include those still queued for the history. In the
+// order configured.
 func (s *state) windowsHeld(key string, rd poolRead, now time.Time) []heldWindow {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -82,9 +70,7 @@ func (s *state) windowsHeld(key string, rd poolRead, now time.Time) []heldWindow
 	return held
 }
 
-// readingsOf returns the readings held in memory of the window with the given
-// key: its trail's levels, each as first read, and its latest, as of when a
-// reading of the account last came in.
+// Its last is as of when any reading of the account came in.
 func (u *usage) readingsOf(key string) []readings.Reading {
 	var held []readings.Reading
 	for _, level := range u.trails[key] {
@@ -96,18 +82,12 @@ func (u *usage) readingsOf(key string) []readings.Reading {
 	return held
 }
 
-// start returns when the account's window, as it runs now, started: as
-// quota.Window.Span says, its reset less its length, or when it started again
-// since. It reports false when the window can't be placed as running now: it
-// hasn't been read, has lapsed, was read without a reset, or has reset since.
+// It reports false if the window isn't known to be running.
 func (a heldWindow) start(now time.Time) (time.Time, bool) {
 	start, _, ok := a.window.Span()
 	return start, ok && a.window.ResetsAt.After(now)
 }
 
-// history returns the account's use of its window over its current length at
-// now, a point each step, from written, the readings of it the history holds,
-// and those held in memory.
 func (a heldWindow) history(written []readings.Reading, step time.Duration, now time.Time) AccountHistory {
 	answer := AccountHistory{ID: a.id}
 	start, ok := a.start(now)
@@ -119,9 +99,8 @@ func (a heldWindow) history(written []readings.Reading, step time.Duration, now 
 	return answer
 }
 
-// sinceStart returns those of read that are of a window as it has run since
-// start, in the order taken: taken at start or after, and of no earlier
-// window, whose reset, where they give one, is at or before start.
+// A window reset by hand starts again before its reset, so go by both the time
+// read and the reset.
 func sinceStart(read []readings.Reading, start time.Time) []readings.Reading {
 	read = slices.DeleteFunc(read, func(r readings.Reading) bool {
 		return r.At.Before(start) || r.Window().ResetBy(start)
@@ -130,9 +109,8 @@ func sinceStart(read []readings.Reading, start time.Time) []readings.Reading {
 	return read
 }
 
-// pointsOf returns the use of a window that started at start, a point each
-// step from then until now, each the use of the last of taken, in the order
-// taken, read at or before it, leaving out those before the first.
+// Each point is the last reading at or before it, with none before the first
+// reading. taken must be in order.
 func pointsOf(taken []readings.Reading, start time.Time, step time.Duration, now time.Time) []HistoryPoint {
 	var points []HistoryPoint
 	read := 0

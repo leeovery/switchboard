@@ -41,8 +41,7 @@ func TestRememberTellsAnAssignmentUsedAgainFromAChange(t *testing.T) {
 	req := Request{Session: "one", Model: opus}
 	stay := decision{account: "work", reason: reasonSticky, sticky: true}
 	tests := []struct {
-		name string
-		// req goes where d says, a minute after req gave the session work.
+		name                  string
 		req                   Request
 		d                     decision
 		wantChanged, wantUsed changeCount
@@ -75,13 +74,12 @@ func TestForgetForgetsAnAssignmentWhileItsRequestWasTheLastNotedOnIt(t *testing.
 	moved := decision{account: "side", reason: "moved: work hit its limit"}
 	stay := decision{account: "work", reason: reasonSticky, sticky: true}
 	tests := []struct {
-		name string
-		// since is what befell the session after req gave it work.
+		name       string
 		since      func(s *sessions)
 		wantForgot bool
-		// wantLeft is the account the session is taken off, "" where it isn't.
+		// "" if the session isn't taken off one.
 		wantLeft string
-		// want is the session's account once it's done, "" for none.
+		// "" if it has none.
 		want string
 	}{
 		{name: "made by the request", since: func(*sessions) {}, wantForgot: true, wantLeft: "work"},
@@ -137,18 +135,14 @@ func TestForgetPutsASessionBackAsItWasBeforeTheRequest(t *testing.T) {
 	toSide := decision{account: "side", reason: "moved: work was refused"}
 	toPersonal := decision{account: "personal", reason: "moved: side was refused"}
 	stay := decision{account: "work", reason: reasonSticky, sticky: true}
-	// onWork is the session's assignment before req, which another request
-	// made an hour before.
 	onWork := assignment{Account: "work", Reason: reasonNew, AssignedAt: start.Add(-time.Hour), LastSeen: start.Add(-time.Minute), by: other.ID}
 	tests := []struct {
-		name string
-		// moves are what befell the session from req on.
+		name     string
 		moves    func(s *sessions)
 		wantBack bool
-		// wantLeft is the account the session is taken off, "" where it isn't.
+		// "" if the session isn't taken off one.
 		wantLeft string
-		// want is the session's assignment once it's done.
-		want assignment
+		want     assignment
 	}{
 		{
 			name:     "moved by the request",
@@ -269,11 +263,9 @@ func TestSessionReportsItsPinAndItsAssignmentsTheOneUsedLastFirst(t *testing.T) 
 func TestASessionsOwnPin(t *testing.T) {
 	tests := []struct {
 		name string
-		// launched are the pins the session's requests of Opus, and of Haiku
-		// a minute later, carried.
+		// By its Opus requests, then its Haiku ones a minute later.
 		launched [2]string
-		// given is the pin the session is given while it runs, "" to clear
-		// it, and nil for none.
+		// "" clears the pin. Nil gives none.
 		given *string
 		want  string
 	}{
@@ -305,12 +297,9 @@ func TestASessionsOwnPin(t *testing.T) {
 func TestASessionsAssignmentsSayWhetherItsOwnPinYieldedAndWhenItWasGiven(t *testing.T) {
 	yields := decision{account: "work", reason: "pin yields: side has no room"}
 	tests := []struct {
-		name  string
-		model string
-		// route routes the session's requests of the model, on clock's time,
-		// its own pin naming side.
-		route func(s *sessions, clock *testClock, k key)
-		// after is how long after start the session is asked after.
+		name         string
+		model        string
+		route        func(s *sessions, clock *testClock, k key)
 		after        time.Duration
 		wantYielded  bool
 		wantPinnedAt time.Time
@@ -415,9 +404,8 @@ func TestPinningASessionSaysWhatItsOwnPinWas(t *testing.T) {
 func TestPinningASessionSaysThePinItsRequestsUsedLastCarried(t *testing.T) {
 	tests := []struct {
 		name string
-		// haikuSeen is when the session's Haiku requests, launched pinned to
-		// side, were last routed: its Opus requests, pinned to work, were at
-		// start.
+		// Its Haiku requests were launched pinned to side, and its Opus ones,
+		// last routed at start, to work.
 		haikuSeen time.Time
 		want      string
 	}{
@@ -473,9 +461,8 @@ func TestRunningListsTheSessionsRoutedInTheLastHourTheOneSeenLastFirst(t *testin
 func TestForceClearsEverySessionsOwnPin(t *testing.T) {
 	later := start.Add(time.Minute)
 	tests := []struct {
-		name  string
-		force func(s *sessions) int
-		// wantPin is the pool's pin once forced.
+		name    string
+		force   func(s *sessions) int
 		wantPin status.Pin
 	}{
 		{
@@ -615,7 +602,6 @@ func TestASessionsOwnPinInOnePoolLeavesItsPinInAnother(t *testing.T) {
 	}
 }
 
-// poolReadOf is a read of the pool with the given id, of testPools.
 func poolReadOf(pool string) poolRead {
 	return poolRead{pools: newPoolTable(pooledAccounts(), testPools, defaultPool, sameID), pool: pool}
 }
@@ -642,9 +628,8 @@ func TestPooledGivesWhatsKeptFromBeforePoolsTheFirstPool(t *testing.T) {
 	s := newSessions(at(start), changes.hear, unkept)
 	before := func(session string) key { return key{session: session, model: opus} }
 	first := func(session string) key { return key{session: session, pool: defaultPool, model: opus} }
-	// One is from before pools alone, with its own pin; two's assignment in
-	// the first was used later than the one from before, three's earlier;
-	// four is new, its request yet to be answered.
+	// In the first pool, two's assignment was used later than the one from
+	// before pools, and three's earlier. Four has no request answered yet.
 	assign(s, before("one"), "", decision{account: "work", reason: reasonNew}, start.Add(-time.Minute))
 	s.pinSession(sessionIn{session: "one"}, "side")
 	assign(s, before("two"), "", decision{account: "work", reason: reasonNew}, start.Add(-2*time.Minute))

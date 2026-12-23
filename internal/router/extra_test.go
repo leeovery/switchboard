@@ -20,9 +20,7 @@ func TestExtraUsageIsReadOffAnswers(t *testing.T) {
 	on := quota.ExtraUsage{Status: quota.StatusAllowed, Utilization: new(0.4), ResetsAt: now.Add(72 * time.Hour)}
 	warned := quota.ExtraUsage{Status: quota.StatusAllowedWarning, Utilization: new(0.85), ResetsAt: on.ResetsAt}
 	steps := []struct {
-		name string
-		// gives is the extra usage the answer's headers give: none where
-		// it's zero.
+		name        string
 		gives, want quota.ExtraUsage
 	}{
 		{name: "an answer's headers reach the document", gives: on, want: on},
@@ -106,8 +104,6 @@ func TestTheRoutersDocumentLeavesOutExtraUsageWhereNoneWasGiven(t *testing.T) {
 	}
 }
 
-// reportExtra sets the headers that give extra usage, as the API's do: each
-// of its fields given, and none where it's zero.
 func reportExtra(h http.Header, e quota.ExtraUsage) {
 	const prefix = "anthropic-ratelimit-unified-overage-"
 	if e.Status != "" {
@@ -121,8 +117,7 @@ func reportExtra(h http.Header, e quota.ExtraUsage) {
 	}
 }
 
-// extraText gives extra usage as JSON, its utilization's value rather than
-// its address.
+// Its utilization is a pointer, which would print as an address.
 func extraText(e quota.ExtraUsage) string {
 	data, err := json.Marshal(e)
 	if err != nil {

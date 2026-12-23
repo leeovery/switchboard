@@ -37,7 +37,6 @@ func TestRecordMergesEachWindowByItsReset(t *testing.T) {
 	nextFive := sessionAt(0.01, session.ResetsAt.Add(5*time.Hour))
 	lastFive := sessionAt(0.9, session.ResetsAt.Add(-5*time.Hour))
 	unsure, unsureLower := sessionAt(0.5, time.Time{}), sessionAt(0.2, time.Time{})
-	// startedAgain is w, started again at t, as by a reset made by hand.
 	startedAgain := func(w quota.Window, t time.Time) quota.Window {
 		w.RestartedAt = t
 		return w
@@ -47,8 +46,8 @@ func TestRecordMergesEachWindowByItsReset(t *testing.T) {
 		name     string
 		held     quota.Window
 		incoming quota.Window
-		// since is set when incoming's request was sent after held was taken
-		// in; otherwise it was sent before, and its answer arrives late.
+		// Whether incoming's request was sent after held was taken in. If not,
+		// its answer comes late.
 		since bool
 		want  quota.Window
 	}{
@@ -191,8 +190,7 @@ func TestRecordMergesEachWindowByItsReset(t *testing.T) {
 			s := newTestState(clock)
 			sent := s.mark()
 			s.record("work", []quota.Window{tt.held}, s.mark())
-			// Held stands as given, when it started again included, as a
-			// reading the state file kept does.
+			// Taken as the state file keeps it, with when it started again.
 			s.usage["work"].windows["5h"] = tt.held
 			clock.now = later
 			if tt.since {
@@ -216,8 +214,6 @@ func TestAReadingFromBeforeAResetMadeByHandIsStaleAfterIt(t *testing.T) {
 		return []quota.Window{w}
 	}
 	s.record("work", usedAt(0.5), s.mark())
-	// One request is sent, then another; the second is answered first,
-	// reading the session reset by hand.
 	before := s.mark()
 	clock.now = start.Add(time.Minute)
 	s.record("work", usedAt(0.02), s.mark())
@@ -237,10 +233,8 @@ func TestALimitFromBeforeAResetMadeByHandHoldsInTheWindowsNotReset(t *testing.T)
 	tests := []struct {
 		name    string
 		windows []string
-		// since is set when the limit's request was sent after the one whose
-		// answer showed the reset.
+		// Sent after the request whose answer showed the reset.
 		since bool
-		// want are the windows the limit holds in, when it holds.
 		want  []string
 		holds bool
 	}{
@@ -256,8 +250,6 @@ func TestALimitFromBeforeAResetMadeByHandHoldsInTheWindowsNotReset(t *testing.T)
 			reset := session
 			reset.Utilization = 0.02
 			s.record("work", []quota.Window{session, week}, s.mark())
-			// One request is sent, then another, answered first, reading the
-			// session reset by hand.
 			sent := s.mark()
 			clock.now = start.Add(time.Minute)
 			s.record("work", []quota.Window{reset}, s.mark())
@@ -284,8 +276,6 @@ func TestAReadingReadAgainSinceOutweighsALateAnswerToARequestSentBefore(t *testi
 	busier := session
 	busier.Utilization = 0.31
 	s.record("work", []quota.Window{busier}, s.mark())
-	// A request is sent, then another, sent after it, reads the session as
-	// it was; the first is answered last, reading it lower.
 	sent := s.mark()
 	s.record("work", []quota.Window{busier}, s.mark())
 	s.record("work", []quota.Window{session}, sent)
@@ -305,9 +295,6 @@ func TestAReadingFromBeforeALimitNeverLiftsIt(t *testing.T) {
 	s := newTestState(clock)
 	earlier, earlierStill := s.mark(), s.mark()
 	s.record("work", []quota.Window{sessionAt(0.97, quota.StatusAllowedWarning), week}, s.mark())
-	// A 429 reads the session a little lower than it stands, as an answer to
-	// a request sent earlier can, and rejects it; then an answer to one sent
-	// earlier still reads it with room.
 	clock.now = start.Add(time.Second)
 	s.record("work", []quota.Window{sessionAt(0.96, quota.StatusRejected)}, earlier)
 	s.limit("work", []string{"5h"}, session.ResetsAt, s.mark())
@@ -329,8 +316,8 @@ func TestAReadingAsHighArrivingLateLiftsNoLimit(t *testing.T) {
 	spent.Utilization, spent.Status = 0.97, quota.StatusRejected
 	s.record("work", []quota.Window{spent, week}, s.mark())
 	s.limit("work", []string{"5h"}, session.ResetsAt, s.mark())
-	// A request sent since the limit was set is answered late, reading the
-	// session as high, with room, after a probe sent later read it rejected.
+	// This answer comes late: a probe sent after its request has read the
+	// session rejected.
 	sent := s.mark()
 	s.record("work", []quota.Window{spent}, s.mark())
 	withRoom := spent
@@ -345,33 +332,24 @@ func TestAReadingAsHighArrivingLateLiftsNoLimit(t *testing.T) {
 	}
 }
 
-// A limit lifts on the answer to a request sent since it was set, and the
-// answer tells of it lifting early, the news of it, where it was in force
-// as it lifted: not of one that had ended by then.
 func TestALimitLiftsOnlyOnTheAnswerToARequestSentSinceItWasSet(t *testing.T) {
 	admitted := func(s *state, sent moment) []LimitLifted { return s.admitted("work", sent) }
-	// readRoom reads work's Fable week with room, which the 429 that set the
-	// limit didn't read.
 	readRoom := func(s *state, sent moment) []LimitLifted {
 		return s.record("work", []quota.Window{fableWeek}, sent)
 	}
-	// probeRoom has a probe read it so, answered with success.
 	probeRoom := func(s *state, sent moment) []LimitLifted {
 		return s.recordProbe("work", quota.Probe{Windows: []quota.Window{fableWeek}, Admitted: true}, nil, sent, readings.FromProbe).lifted
 	}
 	until := start.Add(72 * time.Hour)
 	tests := []struct {
-		name string
-		// reached are the windows the limit was reached in.
+		name    string
 		reached []string
-		// answer answers a request on work, sent at sent, at.
-		answer func(s *state, sent moment) []LimitLifted
-		at     time.Time
-		// since is set when the request was sent after the limit was set.
+		answer  func(s *state, sent moment) []LimitLifted
+		at      time.Time
+		// Sent after the limit was set.
 		since      bool
 		wantLifted bool
-		// wantTold is set where the answer tells of it lifting early.
-		wantTold bool
+		wantTold   bool
 	}{
 		{name: "a success since, of a limit in no window named", answer: admitted, since: true, wantLifted: true, wantTold: true},
 		{name: "a success sent before, of a limit in no window named", answer: admitted},
@@ -411,10 +389,6 @@ func TestALimitLiftsOnlyOnTheAnswerToARequestSentSinceItWasSet(t *testing.T) {
 	}
 }
 
-// An older limit a later one took the place of lifts as a reading shows its
-// windows with room, by the rule that lifts the one the account holds, and
-// the reading tells of it, the later limit holding still; lifted, it's
-// never reached again, so a limit reached in its window after is another.
 func TestAnOlderLimitLiftsAsTheReadingsShowItThoughALaterOneHolds(t *testing.T) {
 	clock := &testClock{now: start}
 	s := newTestState(clock)
@@ -435,10 +409,6 @@ func TestAnOlderLimitLiftsAsTheReadingsShowItThoughALaterOneHolds(t *testing.T) 
 	}
 }
 
-// An older limit, reached again before a later one took its place, lifts by
-// the rule the one the account holds does: only on the answer to a request
-// sent since it was last reached, as one sent before may show room there was
-// before it.
 func TestAnOlderLimitLiftsOnlyOnTheAnswerToARequestSentSinceItWasLastReached(t *testing.T) {
 	clock := &testClock{now: start}
 	s := newTestState(clock)
@@ -612,8 +582,7 @@ func TestDocument(t *testing.T) {
 		GeneratedAt: clock.now,
 		Source:      "router",
 		Best:        "side",
-		// Read once each, a minute apart, the pool has no use to tell of, and
-		// no answer has come.
+		// Two readings a minute apart show no use, and no answer has come.
 		Demand: &status.Demand{Hold: defaultHold, Learning: true},
 		Accounts: []status.Account{
 			{ID: "work", Label: "Work", TokenSet: true, FetchedAt: start, Windows: []quota.Window{session, week}},
@@ -749,12 +718,10 @@ func TestTheBestIsNeverAnAccountBarredFromEveryRequest(t *testing.T) {
 
 func TestTheBestIsWhereANewSessionGoes(t *testing.T) {
 	r := newTestRouter(t, at(start), &stubProber{})
-	// Work's quota needs using first.
 	r.state.record("work", []quota.Window{session, soonWeek}, r.state.mark())
 	r.state.record("side", []quota.Window{session, laterWeek}, r.state.mark())
 	steps := []struct {
-		name string
-		// change changes what the choice is made on.
+		name   string
 		change func()
 		want   string
 	}{
@@ -799,9 +766,8 @@ func TestTheWindowARequestStartsReadsEmptyOnceItHasLapsed(t *testing.T) {
 	started := session
 	started.Utilization, started.ResetsAt = 0.02, session.ResetsAt.Add(3*time.Hour)
 	steps := []struct {
-		name string
-		at   time.Time
-		// read are windows read of work at the step's time, if any.
+		name       string
+		at         time.Time
 		read       []quota.Window
 		want       []quota.Window
 		wantLapsed []string
@@ -832,11 +798,8 @@ func TestTheStateTellsOfEachChangeTheStateFileKeeps(t *testing.T) {
 	overloaded := errors.New("HTTP 529 · Overloaded")
 	tests := []struct {
 		name string
-		// change changes s, whose reading of work was taken in after earlier.
-		change func(s *state, earlier moment)
-		// want counts the changes told of, and wantRoutine the routine ones:
-		// readings off the answers to requests, readings as before, and how
-		// probes went.
+		// What s has read of work was taken in after earlier.
+		change            func(s *state, earlier moment)
 		want, wantRoutine changeCount
 	}{
 		{name: "a reading off an answer", change: func(s *state, _ moment) { s.record("side", []quota.Window{session}, s.mark()) }, wantRoutine: 1},
@@ -896,14 +859,12 @@ func TestStandings(t *testing.T) {
 	spent := session
 	spent.Utilization, spent.Status = 1, quota.StatusRejected
 	readWithRoom := func(s *state) { s.record("side", []quota.Window{session, week}, s.mark()) }
-	// judged is how a standing judges an account.
 	type judged struct {
 		quota, known, refused bool
 	}
 	tests := []struct {
 		name string
-		// side sets side up, which after has passed since; work has room
-		// throughout.
+		// after passes once side is set up.
 		side  func(s *state)
 		after time.Duration
 		want  judged
@@ -1038,8 +999,6 @@ func TestAWholeReadingRetiresEachSharedWindowItDoesntReport(t *testing.T) {
 	emptied := session
 	emptied.Utilization = 0.02
 	u := s.usage["work"]
-	// held says, of each of what's known of work's windows, whether it holds
-	// the session.
 	held := func() map[string]bool {
 		held := make(map[string]bool)
 		_, held["windows"] = u.windows["5h"]
@@ -1049,7 +1008,6 @@ func TestAWholeReadingRetiresEachSharedWindowItDoesntReport(t *testing.T) {
 		_, held["trails"] = u.trails["5h"]
 		return held
 	}
-	// Work's session is read, then read reset by hand, so each holds it.
 	s.record("work", []quota.Window{busier, week}, s.mark())
 	clock.now = start.Add(time.Minute)
 	s.record("work", []quota.Window{emptied}, s.mark())
@@ -1089,7 +1047,6 @@ func TestAWholeReadingRetiresEachSharedWindowItDoesntReport(t *testing.T) {
 func TestAReadingRetiresNothingUnlessItsWholeAndReportsASharedWindow(t *testing.T) {
 	tests := []struct {
 		name string
-		// read takes in a reading of work without its session.
 		read func(s *state)
 	}{
 		{name: "an answer that isn't whole", read: func(s *state) { s.recordAnswer("work", []quota.Window{week}, s.mark(), false) }},
@@ -1130,8 +1087,7 @@ func TestOnlyASuccessfulAnswerToARequestThatSpendsReadsTheAccountWhole(t *testin
 		}
 	}
 	tests := []struct {
-		name string
-		// answer is work's to every request, reporting its week alone.
+		name        string
 		answer      answer
 		wantRetired bool
 	}{
@@ -1159,8 +1115,7 @@ func TestOnlyASuccessfulAnswerToARequestThatSpendsReadsTheAccountWhole(t *testin
 
 func TestALateAnswerToARequestSentBeforeAWindowWasReadAgainRetiresNothing(t *testing.T) {
 	s := newTestState(&testClock{now: start})
-	// A request is sent, then another, which reads work's session; the first
-	// is answered last, whole, without it.
+	// This one is answered last.
 	slow := s.mark()
 	s.record("work", []quota.Window{session, week}, s.mark())
 
@@ -1176,9 +1131,8 @@ func TestALateAnswerToARequestSentBeforeAWindowWasReadAgainRetiresNothing(t *tes
 func TestAReadingOfARetiredWindowFromBeforeItsRetirementIsStale(t *testing.T) {
 	tests := []struct {
 		name string
-		// between is set when the request was sent after the one whose answer
-		// retired the window, before that was answered; otherwise it was sent
-		// before both.
+		// Sent after the request whose answer retired the window, but before
+		// that was answered. If not, sent before both.
 		between bool
 	}{
 		{name: "sent before the request whose answer retired it"},
@@ -1254,7 +1208,7 @@ func TestAWholeProbeRetiresEachSharedWindowItDoesntReport(t *testing.T) {
 	tests := []struct {
 		name     string
 		admitted bool
-		// before is set when the probe went out on the token before.
+		// The probe went out on the token before.
 		before      bool
 		wantRetired bool
 	}{

@@ -19,39 +19,27 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// sideSooner is when side's week resets in these tests, but where they say:
-// tomorrow, before work's, in five days.
 var sideSooner = start.Add(24 * time.Hour)
 
-// compactedToSide is why a session moves to side at its compaction, side's
-// week used as readRising has it read: at 0.6% an hour, it reaches its reset
-// 64.6% used, 35.4% of it lost.
+// At 0.6% an hour from 50.2%, side's week is 64.6% used at its reset, a day
+// away.
 var compactedToSide = status.Compacted("side", 0.354)
 
 func TestTheFirstRequestAfterACompactionMovesItsSessionWhereAChoiceAfreshWouldSendIt(t *testing.T) {
-	// The session is on work, its cache warm, side's week read rising as
-	// readRising has it: its quota needs using first, but where its week
-	// resets in six days, later than work's; and with work's week 30% used,
-	// work's needs using first.
 	later := start.Add(6 * 24 * time.Hour)
 	tests := []struct {
-		name string
-		// headers are what the request carries beside its session and pin.
+		name    string
 		headers map[string]string
-		// model is the request's, Opus where it's "".
+		// Opus if "".
 		model string
-		// pin is the session's own, as it was launched with it, which the
-		// request carries.
-		pin string
-		// sideResets is when side's week resets, and sideFresh has it read
-		// first as the request comes, too lately for its rate to be known.
+		pin   string
+		// sideFresh has side's week first read as the request comes, too lately
+		// for its rate to be known.
 		sideResets time.Time
 		sideFresh  bool
-		// workUsed is how much of work's week is used, 90% where it's 0.
+		// 0.9 if 0.
 		workUsed float64
-		// wantOn is the account the request goes out on, which the session is
-		// left on, and wantReason why; wantStays is the log's line of why the
-		// session stays where it is, nil for none.
+		// wantStays is nil if no line is logged.
 		wantOn, wantReason string
 		wantStays          []string
 	}{
@@ -190,9 +178,6 @@ func TestTheFirstRequestAfterACompactionMovesItsSessionWhereAChoiceAfreshWouldSe
 }
 
 func TestACompactionsMoveThatHitsALimitIsReplayedAsAnyRequestIsAndNotJudgedAgain(t *testing.T) {
-	// The session is on work, its cache warm; side's week resets sooner, its
-	// room at risk, so the session moves there; side answers the request at
-	// its limit, and work serves it.
 	log := logstest.Capture(t)
 	clock := &testClock{}
 	r := newTestRouter(t, clock.read, &stubProber{})
@@ -247,25 +232,18 @@ func TestARequestThatMovedItsSessionAtItsCompactionAndWentUnansweredPutsItBack(t
 }
 
 func TestACompactionsMoveIsJudgedAgainOnTheReadingsOfTheProbesItWaitsOn(t *testing.T) {
-	// Work's week and side's, as readRising has them read, were last read 20
-	// minutes before the request, and are stale: side's, rising at 0.3% an
-	// hour over the 40 minutes since it was first read, reaches its reset
-	// 57.3% used, 42.7% of it at risk, so the session moves there; but the
-	// move is made afresh, and waits on the probes of both, which read work's
-	// week as it was, and side's as given.
+	// Both weeks are 20 minutes stale. Side's rises 0.3% an hour over 40
+	// minutes, so it's 57.3% used at its reset.
 	stale := status.Compacted("side", 0.427)
 	tests := []struct {
-		name string
-		// sideRead is how much of side's week its probe reads used.
-		sideRead float64
-		// want is the choice made once the probes are in, wantMove the move it
-		// makes, if any, and wantLines the log's lines of it.
+		name      string
+		sideRead  float64
 		want      Choice
 		wantMove  []eventMove
 		wantLines [][]string
 	}{
 		{
-			// Used since at 67.5% an hour, side runs out before its reset.
+			// 67.5% an hour, so side runs out before its reset.
 			name:     "side read used faster since, nothing of it at risk: stays",
 			sideRead: 0.95,
 			want:     Choice{Account: "work", Reason: reasonSticky},
@@ -275,8 +253,7 @@ func TestACompactionsMoveIsJudgedAgainOnTheReadingsOfTheProbesItWaitsOn(t *testi
 			},
 		},
 		{
-			// Used since at 1.5% an hour, side reaches its reset 86.5% used,
-			// 13.5% of it at risk: the share the move says.
+			// 1.5% an hour, so 86.5% used at its reset.
 			name:     "side read a little more used, its room still at risk: moves, saying what the probe read",
 			sideRead: 0.51,
 			want:     Choice{Account: "side", Reason: status.Compacted("side", 0.135), From: "work"},
@@ -328,8 +305,6 @@ func TestACompactionsMoveIsJudgedAgainOnTheReadingsOfTheProbesItWaitsOn(t *testi
 }
 
 func TestNoteCompactionSaysWhyASessionStays(t *testing.T) {
-	// The session is on work, nothing read of either account: no account is
-	// chosen to judge moving it to.
 	unread := situation{
 		req: Request{Session: "0b5c6f2e", Model: opus, Client: "work", Compacted: true}, now: start,
 		current: *on("work", 5*time.Minute), assigned: true, accounts: known(nil, nil),
@@ -337,7 +312,7 @@ func TestNoteCompactionSaysWhyASessionStays(t *testing.T) {
 	tests := []struct {
 		name string
 		move score.Move
-		// want is the log's line, nil for none.
+		// Nil if nothing is logged.
 		want []string
 	}{
 		{
@@ -380,14 +355,10 @@ func TestNoteCompactionSaysWhyASessionStays(t *testing.T) {
 	}
 }
 
-// risingSession is the 5-hour window as readRising reads it of each account.
 var risingSession = quota.Window{Key: "5h", Label: "Session", Utilization: 0.1, ResetsAt: start.Add(3 * time.Hour)}
 
-// readRising has r read, on clock, work's week used as given, resetting in
-// five days, at 20 minutes before start and again at start; and side's,
-// resetting at sideResets, rising from 50% to 50.2% between the two, 0.6% an
-// hour, but where sideFresh has it read only at start. It leaves the clock at
-// start.
+// Side's week rises from 50% to 50.2% over the 20 minutes before start, 0.6% an
+// hour. The clock is left at start.
 func readRising(r *Router, clock *testClock, workUsed float64, sideResets time.Time, sideFresh bool) {
 	workWeek := quota.Window{Key: "7d", Label: "Week", Utilization: workUsed, ResetsAt: start.Add(5 * 24 * time.Hour)}
 	for i, u := range []float64{0.5, 0.502} {
@@ -401,14 +372,10 @@ func readRising(r *Router, clock *testClock, workUsed float64, sideResets time.T
 	}
 }
 
-// eventMove is a move of session one's requests as the router's events keep
-// it: the account they left, the one they went to, and why.
 type eventMove struct {
 	from, to, reason string
 }
 
-// movesOf returns the moves of session one's requests that r keeps among its
-// events, the oldest first.
 func movesOf(r *Router) []eventMove {
 	var moves []eventMove
 	for _, e := range r.recent.events() {
@@ -420,7 +387,6 @@ func movesOf(r *Router) []eventMove {
 	return moves
 }
 
-// logged is a value as the log writes it: quoted where it has a space.
 func logged(value string) string {
 	if strings.Contains(value, " ") {
 		return strconv.Quote(value)
@@ -428,14 +394,11 @@ func logged(value string) string {
 	return value
 }
 
-// afterCompaction are the headers of the first request of a conversation of
-// the class given after a compaction, which by started.
+// by is what started the compaction.
 func afterCompaction(class, by string) map[string]string {
 	return map[string]string{claude.ClassHeader: class, claude.CompactedHeader: by}
 }
 
-// routeWith has the router's proxy route a messages request of model, of the
-// session "one", on work's token, carrying headers beside its session.
 func routeWith(t *testing.T, r *Router, model string, headers map[string]string) {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"`+model+`","max_tokens":1}`))

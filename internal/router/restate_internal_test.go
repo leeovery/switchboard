@@ -20,14 +20,10 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// workReserving are work, keeping a tenth of every window, and side, keeping
-// none, with their tokens.
 func workReserving() accounts {
 	return resolve(config.Accounts{{ID: "work", Label: "Work", Reserve: 0.1}, {ID: "side", Label: "Side"}}, testTokens.Read, unrecorded)
 }
 
-// pinTo is the pin of the one pool there is, before pools, naming the
-// accounts given; none where none are.
 func pinTo(ids ...string) pins {
 	if len(ids) == 0 {
 		return nil
@@ -35,9 +31,8 @@ func pinTo(ids ...string) pins {
 	return pins{"": status.Pin{Accounts: ids, Since: start}}
 }
 
-// readingsHeard has s's readings history queue every line it's handed, as
-// queueing does, unless dropping reports true, and returns what gives the
-// lines it has queued since it was last asked.
+// It drops the lines while dropping reports true. heard gives those queued
+// since it was last called.
 func readingsHeard(s *state, dropping func() bool) (heard func() []readings.Reading) {
 	var read []readings.Reading
 	queue := queueing(&read)
@@ -49,7 +44,6 @@ func readingsHeard(s *state, dropping func() bool) (heard func() []readings.Read
 	}
 }
 
-// queuesAll drops no line.
 func queuesAll() bool { return false }
 
 func TestAReadingRecordsTheReserveTheRouterHoldsItsAccountTo(t *testing.T) {
@@ -86,11 +80,9 @@ func TestAPinThatSpendsAnAccountsReserveRestatesItsFreshWindows(t *testing.T) {
 	tests := []struct {
 		name          string
 		before, after pins
-		// held are work's windows, read at start; session and week where
-		// it's nil.
-		held []quota.Window
-		at   time.Time
-		// want are work's windows restated, under the reserve given.
+		// Session and week if nil.
+		held    []quota.Window
+		at      time.Time
 		want    []quota.Window
 		reserve float64
 	}{
@@ -136,10 +128,6 @@ func TestAPinThatSpendsAnAccountsReserveRestatesItsFreshWindows(t *testing.T) {
 	}
 }
 
-// A window the pin's restatement missed, its line dropped or its reading too
-// old to stand as read then, is recorded under the reserve in force at its
-// next reading, though that reads as before, which the state file keeps as
-// news.
 func TestAWindowNotRestatedIsRecordedAtItsNextReading(t *testing.T) {
 	stale := start.Add(staleAfter + time.Minute)
 	answered := func(s *state) { s.record("work", []quota.Window{session, week}, s.mark()) }
@@ -148,9 +136,8 @@ func TestAWindowNotRestatedIsRecordedAtItsNextReading(t *testing.T) {
 		name     string
 		dropping bool
 		pinnedAt time.Time
-		// read reads work's windows again, from the source given.
-		read func(*state)
-		from readings.Source
+		read     func(*state)
+		from     readings.Source
 	}{
 		{name: "the restatement dropped, the history's queue full", dropping: true, pinnedAt: start, read: answered, from: readings.FromAnswer},
 		{name: "read too long before the pin to stand as read then", pinnedAt: stale, read: answered, from: readings.FromAnswer},
@@ -186,19 +173,13 @@ func TestAWindowNotRestatedIsRecordedAtItsNextReading(t *testing.T) {
 	}
 }
 
-// A reading records each window it read whose last line recorded another
-// reserve than the one in force, or none, once, whether it reads otherwise
-// or not, and no window it didn't read.
 func TestAReadingRecordsEachWindowItReadOnceWhereItsReserveIsNew(t *testing.T) {
 	busier := week
 	busier.Utilization = 0.95
 	tests := []struct {
 		name string
-		// held, where it's set, are work's windows read at start, which the
-		// pool's pin comes to name once they're stale.
-		held []quota.Window
-		// read are work's windows read a minute after that, and want those
-		// recorded, under the reserve given.
+		// If set, the pool's pin comes to name work once these are stale.
+		held       []quota.Window
 		read, want []quota.Window
 		reserve    float64
 	}{
@@ -232,9 +213,6 @@ func TestAReadingRecordsEachWindowItReadOnceWhereItsReserveIsNew(t *testing.T) {
 	}
 }
 
-// An account that moves out of the pool whose pin named it is held to its
-// own reserve again, and its windows read lately are recorded under it as it
-// moves.
 func TestAnAccountMovedOutOfThePoolWhosePinNamedItIsRestated(t *testing.T) {
 	clock := &testClock{now: start}
 	cfg := testConfig(clock.read, &stubProber{}, poolTokens.Read)
@@ -259,9 +237,8 @@ func TestAnAccountMovedOutOfThePoolWhosePinNamedItIsRestated(t *testing.T) {
 	}
 }
 
-// A restart takes up no line that records a window again as its reserve
-// changed, as nothing read it then: a rise is spread over the time since the
-// window was last read.
+// Nothing was read when such a line was written, so a rise is spread over the
+// time since the window was last read.
 func TestARestartPassesOverTheWindowsRecordedAgainAsTheirReserveChanged(t *testing.T) {
 	now := start.Add(2 * time.Hour)
 	h := newHistory(config.History{}, at(now))
@@ -287,12 +264,9 @@ func TestTheRouterRestatesAsItStartsTheWindowsRecordedUnderAnotherReserve(t *tes
 	now := map[string]float64{"5h": 0.1, "7d": 0.1}
 	tests := []struct {
 		name string
-		// kept is what the state file kept work's windows as recorded
-		// under, and readAt when it kept them as read.
-		kept   map[string]float64
-		readAt time.Time
-		// want are work's windows restated, and recorded what the state
-		// file keeps them as recorded under then.
+		// readAt is when the state file last had them read.
+		kept     map[string]float64
+		readAt   time.Time
 		want     []quota.Window
 		recorded map[string]float64
 	}{
@@ -335,20 +309,13 @@ func TestTheRouterRestatesAsItStartsTheWindowsRecordedUnderAnotherReserve(t *tes
 	}
 }
 
-// A reserve changed while the router was down, its account's use as it was,
-// ends the stretch the reserve before held as the router starts again, or,
-// where the router's reading had grown stale by then, at the next reading:
-// the day's summary counts work's time at its cap by the reserve in force
-// through each part of it.
 func TestAReserveChangedAcrossARestartSplitsTheDay(t *testing.T) {
 	tests := []struct {
 		name          string
 		before, after float64
-		// lately is set where work was read again ten minutes before the
-		// restart, nothing changed; else its last reading is the hour's.
+		// Work was read again ten minutes before the restart, not an hour.
 		lately bool
-		// readAfter, where it's set, is how long after the restart work is
-		// read again, nothing changed.
+		// Never if zero.
 		readAfter time.Duration
 		restated  bool
 		atCap     int
@@ -362,7 +329,6 @@ func TestAReserveChangedAcrossARestartSplitsTheDay(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			logstest.Capture(t)
 			ten := time.Date(2026, 9, 28, 10, 0, 0, 0, time.Local)
-			// Work's week at 93%, at its cap with a tenth in reserve.
 			capped := quota.Window{Key: "7d", Label: "Week", Utilization: 0.93, ResetsAt: ten.AddDate(0, 0, 3).UTC(), Status: quota.StatusAllowed}
 			stateDir, clock := t.TempDir(), &setClock{now: ten}
 			started := func(reserve float64) *Router {
@@ -412,7 +378,6 @@ func TestAReserveChangedAcrossARestartSplitsTheDay(t *testing.T) {
 	}
 }
 
-// minutesSaid is n, or "never read" where it's nil.
 func minutesSaid(n *int) any {
 	if n == nil {
 		return "never read"
@@ -420,7 +385,6 @@ func minutesSaid(n *int) any {
 	return *n
 }
 
-// reserveRecorded is reserve, or "none recorded" where it's nil.
 func reserveRecorded(reserve *float64) any {
 	if reserve == nil {
 		return "none recorded"

@@ -17,22 +17,15 @@ import (
 )
 
 const (
-	// throttleRetries is how many times a throttled request is sent again on
-	// its account before the throttling goes to the client.
 	throttleRetries = 2
-	// throttleWait is how long a throttled request waits before it's sent
-	// again when the upstream doesn't say, and maxThrottleWait the longest it
-	// waits whatever the upstream says.
+	// maxThrottleWait caps what the upstream asks for.
 	throttleWait    = 2 * time.Second
 	maxThrottleWait = 10 * time.Second
-	// maxDiscard is how much of an answer held back from the client is read
-	// before it's closed, which lets its connection carry the next request.
-	// An answer the client may yet have is kept only when that's all of it.
+	// Reading an answer to its end lets its connection carry the next request.
+	// An answer kept for the client is dropped if it's longer than this.
 	maxDiscard = 64 << 10
 )
 
-// What went wrong on an account a request went out on, as the log, and the
-// reason for moving on from the account, give it.
 const (
 	whyLimit     = status.WhyLimit
 	whyRefused   = status.WhyRefused
@@ -44,45 +37,26 @@ const (
 	whyNoRoom    = status.WhyNoRoom
 )
 
-// reasonBack is why a session goes back to the account it was on before a
-// request every account it went out on refused, as the request stream tells
-// of it: the moves the request made came to nothing.
 const reasonBack = status.ReasonBack
 
-// replay is the transport a routed request goes upstream on. It sends the
-// request on the exchange's account, and again, before the client has any of
-// an answer, while the account can't serve it: on the same account after a
-// pause when the account is throttled, when it refuses a token the account
-// has replaced since, as after the token is rotated, or when the limit it
-// answers with was reset by hand since the request was sent, and on another
-// when its limit is reached or it refuses the request, or, where it was to go
-// out again on the same, that account can no longer be sent on. It reads the
-// usage off every answer. What the client gets is the answer to the last
-// attempt, unless that refused the request: then it's the answer of the first
-// account whose limit the request reached, if one did, and a refusal if not.
+// The request goes out again only before the client has any of an answer. The
+// client gets the last attempt's answer, unless that was a refusal: then the
+// first answer that reached a limit, if any did, as that's why no account was
+// left.
 type replay struct {
 	p  *proxy
 	ex *exchange
-	// sent is the token the last attempt went out with, and when the moment
-	// it went out, as the state orders what it takes in.
-	sent tokens.Token
-	when moment
-	// throttled counts the times the request was sent again on its account
-	// after being throttled there.
+	// when is when that attempt went out, which orders what the state takes in.
+	sent      tokens.Token
+	when      moment
 	throttled int
-	// newToken is set once the request has gone out again on its account for
-	// a new token, after the upstream refused the one before, which happens
-	// once an account: a token that changes between each attempt and its 401
-	// mustn't keep the request going round.
+	// Once an account, as a token that changed between each attempt and its 401
+	// would otherwise keep the request going round.
 	newToken bool
-	// limit is the answer of the first account whose limit the request
-	// reached, held back from the client, or nil while there's none.
+	// The first answer that reached a limit, nil if none has.
 	limit *heldAnswer
 }
 
-// heldAnswer is an answer held back from the client, its body read whole, so
-// the client can still have it, and the account that gave it, as it was
-// picked when the request went out on it.
 type heldAnswer struct {
 	pick
 	resp *http.Response
@@ -92,8 +66,8 @@ func (rp *replay) RoundTrip(out *http.Request) (*http.Response, error) {
 	for {
 		resp, err := rp.send(out)
 		if err != nil {
-			// A failure to reach the upstream isn't the account's, so
-			// another would fare no better.
+			// Failing to reach the upstream isn't the account's fault, so
+			// another would do no better.
 			return nil, err
 		}
 		answer, again, err := rp.settle(out.Context(), resp)
@@ -103,12 +77,8 @@ func (rp *replay) RoundTrip(out *http.Request) (*http.Response, error) {
 	}
 }
 
-// send sends the request out on the exchange's account, with a body of its
-// own and the account's token as the router holds it now, and reads off the
-// answer, which it returns, the account's usage and, of a request that spends
-// its quota, whether it took the request, telling of each of the account's
-// limits lifting early where either shows it. The usage off an answer that
-// took such a request is a whole reading, as the state's recordAnswer has it.
+// The body and the token are read afresh for each attempt. Only an answer with
+// success to a request that spends quota is a whole reading of the account.
 func (rp *replay) send(out *http.Request) (*http.Response, error) {
 	ex := rp.ex
 	ex.attempts++
@@ -120,9 +90,8 @@ func (rp *replay) send(out *http.Request) (*http.Response, error) {
 		}
 		attempt.Body = body
 	}
-	// when is marked before the token is read, so a token the account takes
-	// up after the read is marked after when, and the state's refuse notes no
-	// refusal of this one against the account.
+	// Marked before the token is read, so a token taken up in between counts as
+	// newer, and a refusal of this one isn't held against the account.
 	rp.when = rp.p.state.mark()
 	rp.sent = ex.account.token()
 	attempt.Header.Set("Authorization", "Bearer "+rp.sent.Reveal())
@@ -150,10 +119,8 @@ func (rp *replay) send(out *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// settle decides what's to become of an answer: the request goes out again,
-// when settle reports true, or else the client has an answer, this one or
-// one held back before it, or err instead. An answer the client isn't to
-// have is closed.
+// It reports whether the request goes out again. An answer the client won't
+// have must be closed.
 func (rp *replay) settle(ctx context.Context, resp *http.Response) (*http.Response, bool, error) {
 	outcome := rp.p.provider.Classify(resp.StatusCode, resp.Header)
 	switch outcome.Verdict {
@@ -170,24 +137,14 @@ func (rp *replay) settle(ctx context.Context, resp *http.Response) (*http.Respon
 	}
 }
 
-// tell tells the request stream of an answer, with status, that the router
-// has judged to hold against the account the request went out on, as kind
-// says: its limit reached, its throttling, or a refusal. An answer the router
-// takes as the client's is told of as the client has it.
 func (rp *replay) tell(kind string, status int) {
 	e := rp.ex.event(kind)
 	e.Status = status
 	rp.p.stream.publish(e)
 }
 
-// tokenRefused bars the account the request went out on from every request,
-// as the upstream refused the token it holds, and has the request move on, as
-// refused says. A token the account has replaced since, as after it's
-// rotated, is no refusal: its token file holds another, as renewed says, or
-// the router took another up while the request was out, as barToken says.
-// Then the request goes out again on the account, as again says, once an
-// account, and after that on another, as elsewhere says, the account not
-// barred, nor anything told of a refusal.
+// A 401 to a token since replaced isn't a refusal, so nothing is barred, and
+// the request goes out on the new token, once an account.
 func (rp *replay) tokenRefused(ctx context.Context, resp *http.Response) (*http.Response, bool, error) {
 	renewed := !rp.newToken && rp.renewed()
 	if !renewed {
@@ -203,12 +160,8 @@ func (rp *replay) tokenRefused(ctx context.Context, resp *http.Response) (*http.
 	return rp.again(ctx, whyNewToken)
 }
 
-// again has the request go out again on its account, for the reason why,
-// where the router can still send on that, and the account is still in the
-// request's pool: else, as a probe has found its token another
-// subscription's, or its file gone, or the pools have changed, since the
-// request went out, on another, as elsewhere says, the request answered as
-// unsendable says where none takes it.
+// A probe or a change of pools may have ruled the account out since the request
+// went out. Then it goes elsewhere.
 func (rp *replay) again(ctx context.Context, why string) (*http.Response, bool, error) {
 	ex, pools := rp.ex, rp.p.pools.current()
 	switch {
@@ -221,10 +174,8 @@ func (rp *replay) again(ctx context.Context, why string) (*http.Response, bool, 
 	return nil, true, nil
 }
 
-// whyOutside is why a request leaves an account outside its pool, as pools
-// has them: the account has left the pool, where there are pools to tell
-// apart; else, of the one pool, which nothing names, it has no room, as a
-// session's account out of it has, as the view's left says.
+// With only one pool there's no pool to have left, so the account reads as
+// having no room.
 func whyOutside(pools *poolTable) string {
 	if pools.apart() {
 		return whyLeftPool
@@ -232,11 +183,8 @@ func whyOutside(pools *poolTable) string {
 	return whyNoRoom
 }
 
-// barToken bars the account the request went out on from every request, as
-// the upstream refused its token, answering with status, and returns the news
-// of it. It reports false, barring nothing, when the account has gone out on
-// another token since the request went out, as the state's refuse says: the
-// token refused is the one before.
+// It reports false if the account has changed token since the request went out,
+// as it was the old one that was refused.
 func (rp *replay) barToken(status int) (Refused, bool) {
 	ex := rp.ex
 	until, barred := rp.p.state.refuse(ex.account.ID, status, ex.id, rp.when)
@@ -246,9 +194,8 @@ func (rp *replay) barToken(status int) (Refused, bool) {
 	return Refused{Account: ex.account.ID, Status: status, Request: ex.id, Until: until}, true
 }
 
-// forbid bars the account the request went out on from the requests of the
-// request's model family, as the upstream refused the request there,
-// answering with status, though not its token, and returns the news of it.
+// The upstream refused the request, not the token, so only its model family is
+// barred.
 func (rp *replay) forbid(status int) Refused {
 	ex := rp.ex
 	news := Refused{Account: ex.account.ID, Status: status, Request: ex.id, Family: rp.p.provider.Family(ex.req.Model)}
@@ -256,13 +203,9 @@ func (rp *replay) forbid(status int) Refused {
 	return news
 }
 
-// renewed reads the token file of the account the request went out on again,
-// and reports whether it holds another token than the one the request went
-// out with, which the account goes out on from then on, the one it replaces
-// still counting as the account's for clients started before, and no refusal
-// of it holding the account back. A file that holds no token the account can
-// use, as for a moment while it's rewritten, is no news: the account keeps
-// its token. It logs what it found, but never the token.
+// Reads the token file again, and reports whether the account now goes out on
+// another token. A file with no usable token may be mid-write, so the account
+// keeps the one it has.
 func (rp *replay) renewed() bool {
 	a := rp.ex.account
 	token, err := rp.p.readToken(a.ID)
@@ -292,14 +235,8 @@ func (rp *replay) renewed() bool {
 	return changed
 }
 
-// limitReached bars an account whose limit the request reached, as limit, its
-// answer, says, from the requests its windows count, as the state's reachLimit
-// does, tells the request stream of it, and moves on from it, when another
-// account can take the request, holding the answer back. When none can, the
-// answer is the client's. A limit reached only in windows reset by hand since
-// the request was sent, as reachLimit says, is no limit: the request goes out
-// again on the account, after the reset, as again says, where the answer is
-// the account's as it now stands.
+// A limit in windows reset by hand since the request was sent is no limit, so
+// the request goes out again on the account.
 func (rp *replay) limitReached(ctx context.Context, resp *http.Response, limit quota.Outcome) (*http.Response, bool, error) {
 	reached, ok := rp.p.state.reachLimit(rp.ex.account.ID, limit, rp.when)
 	if !ok {
@@ -327,10 +264,7 @@ func (rp *replay) limitReached(ctx context.Context, resp *http.Response, limit q
 	return nil, true, nil
 }
 
-// holdBack keeps the answer of the first account whose limit the request
-// reached, with the account, as it was picked, should no other account serve
-// the request: it's why. Any other, and one whose body can't be kept whole,
-// it discards.
+// Only the first is kept, as it's why the request moved on.
 func (rp *replay) holdBack(limited pick, resp *http.Response) {
 	if rp.limit != nil {
 		discard(resp)
@@ -341,12 +275,6 @@ func (rp *replay) holdBack(limited pick, resp *http.Response) {
 	}
 }
 
-// throttle waits, and has the request sent again on its account, as again
-// says, telling the request stream of the throttling, while it has been
-// throttled there no more than throttleRetries times; after that, the answer
-// is the client's, which the stream tells of as the request ends. The wait is
-// the one the upstream asks for, within reason, and ends early, failing,
-// should the client go.
 func (rp *replay) throttle(ctx context.Context, resp *http.Response, retryAfter time.Duration) (*http.Response, bool, error) {
 	id := rp.ex.account.ID
 	if rp.throttled >= throttleRetries {
@@ -364,10 +292,7 @@ func (rp *replay) throttle(ctx context.Context, resp *http.Response, retryAfter 
 	return rp.again(ctx, whyThrottled)
 }
 
-// refused tells the request stream of the upstream's refusal of the request
-// on the account it went out on, which has barred the account for a while, as
-// verdict says and news tells of, logs it, and moves on from the account, as
-// elsewhere says.
+// It closes resp.
 func (rp *replay) refused(ctx context.Context, resp *http.Response, verdict quota.Verdict, news Refused) (*http.Response, bool, error) {
 	rp.tell(StreamRefused, resp.StatusCode)
 	answer := rp.refusalOf(resp)
@@ -376,18 +301,15 @@ func (rp *replay) refused(ctx context.Context, resp *http.Response, verdict quot
 	return rp.elsewhere(ctx, whyRefused, answer)
 }
 
-// refusalOf returns the upstream's refusal of the request, resp, as the client
-// has it, its reason read off resp, which it closes.
+// It closes resp.
 func (rp *replay) refusalOf(resp *http.Response) refusedError {
 	reason := prose.Truncate(rp.p.provider.ErrorMessage(resp.Body, rp.sent.Reveal()), refusalShown)
 	discard(resp)
 	return refusedError{status: resp.StatusCode, reason: reason}
 }
 
-// elsewhere has the request go out next on another account, as the one it
-// went out on couldn't serve it, for the reason why. When none can take it,
-// the client has the answer of the first account whose limit the request
-// reached, as that's why no account was left, else answer.
+// With no account left, the client gets the first answer that reached a limit,
+// else answer.
 func (rp *replay) elsewhere(ctx context.Context, why string, answer error) (*http.Response, bool, error) {
 	switch {
 	case rp.moveOn(ctx, why, time.Time{}):
@@ -401,18 +323,10 @@ func (rp *replay) elsewhere(ctx context.Context, why string, answer error) (*htt
 	return nil, false, answer
 }
 
-// takeBack takes back what the request did when an account judged it, and
-// every account that did refused it, as a refusal of the request every
-// account that judged it gives says more of the request than of the
-// accounts: the moves of its session, which goes back where it was, as the
-// request stream is told, and the bars it placed on its model family, each
-// told of as it lifts. An account the request left for a new token judged
-// nothing, as its 401 was to a token it no longer held, nor one it left as it
-// could no longer be sent on, as that was the token's doing, nor one it left
-// as it had left the request's pool, as that was the pools'. A bar on an
-// account's token stands, as it says something of the account, and so does a
-// bar another request placed; and so do the session's moves, the request's
-// own among them, once another request of the session has been routed since.
+// If every account that judged the request refused it, the fault is the
+// request's: its session goes back and the bars on its model family lift. A
+// refused token stays barred, as does a bar another request placed. If another
+// request of the session has been routed since, the session stays.
 func (rp *replay) takeBack() {
 	if !rp.ex.req.refusedEverywhere() {
 		return
@@ -429,12 +343,8 @@ func (rp *replay) takeBack() {
 	}
 }
 
-// refusedEverywhere reports whether every account the request went out on
-// that judged it refused it, as takeBack takes it: one did, at least, and
-// none did otherwise. An account it left for a new token, as it could no
-// longer be sent on, or as it was outside the request's pool, as whyOutside
-// says, judged nothing: whyNoRoom, which a reason alone gives otherwise, is
-// tried only of an account out of the one pool.
+// An account left for a new token, for having no token or for being outside the
+// pool judged nothing. whyNoRoom is only ever tried for the last of these.
 func (r Request) refusedEverywhere() bool {
 	judged := slices.DeleteFunc(slices.Clone(r.Tried), func(a Attempt) bool {
 		return a.Why == whyNewToken || a.Why == whyTokenless || a.Why == whyLeftPool || a.Why == whyNoRoom
@@ -442,9 +352,6 @@ func (r Request) refusedEverywhere() bool {
 	return len(judged) > 0 && !slices.ContainsFunc(judged, func(a Attempt) bool { return a.Why != whyRefused })
 }
 
-// logRefused logs the upstream's refusal of a request, which news tells of,
-// for the reason given: of the account's token when the verdict says so,
-// else of the request alone.
 func logRefused(verdict quota.Verdict, news Refused, reason string) {
 	if verdict == quota.Refused {
 		logger.Warn("upstream refused the account's token", "id", news.Request, "account", news.Account, "status", news.Status, "error", reason)
@@ -453,10 +360,6 @@ func logRefused(verdict quota.Verdict, news Refused, reason string) {
 	logger.Warn("upstream refused the request on the account", "id", news.Request, "account", news.Account, "status", news.Status, "family", news.Family, "error", reason)
 }
 
-// moveOn has the request go out next on another account, as the one it went
-// out on couldn't serve it, for the reason why, until until where that's its
-// limit, as Attempt has them. It reports false, having said so, when no other
-// account has room for it.
 func (rp *replay) moveOn(ctx context.Context, why string, until time.Time) bool {
 	ex := rp.ex
 	from := ex.account.ID
@@ -474,22 +377,17 @@ func (rp *replay) moveOn(ctx context.Context, why string, until time.Time) bool 
 	return true
 }
 
-// replaying notes that the request goes out again, on the exchange's
-// account, as the account it went out on, from, couldn't serve it.
 func (rp *replay) replaying(from, why string) {
 	logger.Info("replaying", "id", rp.ex.id, "attempt", rp.ex.attempts+1, "from", from, "to", rp.ex.account.ID, "why", why)
 }
 
-// discard reads what's left of an answer the client isn't to have, up to
-// maxDiscard, and closes it.
 func discard(resp *http.Response) {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxDiscard))
 	_ = resp.Body.Close()
 }
 
-// hold reads the rest of an answer held back from the client, up to
-// maxDiscard, and closes it, returning the answer with a body of what was
-// read. It reports false when that isn't all of the body.
+// It closes the answer, and reports false if the body is longer than
+// maxDiscard.
 func hold(resp *http.Response) (*http.Response, bool) {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDiscard+1))
 	_ = resp.Body.Close()
@@ -501,7 +399,6 @@ func hold(resp *http.Response) (*http.Response, bool) {
 	return &held, true
 }
 
-// sleep waits for d, or fails as soon as ctx ends.
 func sleep(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
 	defer timer.Stop()

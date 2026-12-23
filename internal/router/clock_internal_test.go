@@ -55,8 +55,7 @@ func TestTheRoutersClockKeepsTheWallsTimeThroughASleep(t *testing.T) {
 
 func TestTheRouterStartsItsConnectionsAfreshOnceItNoticesTheMacWake(t *testing.T) {
 	tests := []struct {
-		name string
-		// between moves the clock on between two looks.
+		name     string
 		between  func(c *sleepingClock)
 		wantWake bool
 	}{
@@ -121,8 +120,6 @@ func TestTheRoutersProbesGoUpstreamOnConnectionsStartedAfreshOnceItNoticesTheMac
 	}
 }
 
-// sendingProber probes by getting its upstream over the transport it's
-// given, noting each transport, and reads nothing.
 type sendingProber struct {
 	upstream string
 
@@ -140,14 +137,12 @@ func (p *sendingProber) Probe(ctx context.Context, _ string, transport http.Roun
 	return quota.Probe{}, errors.New("read nothing")
 }
 
-// given returns the transports the prober was given, a probe at a time.
 func (p *sendingProber) given() []http.RoundTripper {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Clone(p.transports)
 }
 
-// probeWork has the router probe work, and waits for the probe to end.
 func probeWork(t *testing.T, r *Router) {
 	t.Helper()
 	always := func(string, time.Time) bool { return true }
@@ -158,8 +153,6 @@ func TestFailuresOfRequestsThatArrivedBeforeAWakeWasNoticedDontCount(t *testing.
 	clock := newSleepingClock(t)
 	r := newTestRouter(t, clock.read, &stubProber{})
 	r.upkeep.wakes.look()
-	// One request arrives before the Mac sleeps, and another as it wakes,
-	// before the router notices.
 	beforeSleep := clock.read().Round(0)
 	clock.sleep(time.Hour)
 	onWaking := clock.read().Round(0)
@@ -193,8 +186,6 @@ func TestRequestsUnderWayAsAWakeIsNoticedFailWithoutCountingAgainstTheRouter(t *
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// The upstream takes each request in, and drops its connection
-			// once the test lets it go.
 			var arrived sync.WaitGroup
 			arrived.Add(minFailures)
 			release := make(chan struct{})
@@ -236,8 +227,6 @@ func TestRequestsUnderWayAsAWakeIsNoticedFailWithoutCountingAgainstTheRouter(t *
 	}
 }
 
-// askFailing sends a messages request of session to the proxy at url, which
-// the router is to answer with a failure of its own: 502.
 func askFailing(t *testing.T, url, session string) {
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/v1/messages", strings.NewReader(`{"model":"`+opus+`","max_tokens":1}`))
 	if err != nil {
@@ -257,8 +246,7 @@ func askFailing(t *testing.T, url, session string) {
 	}
 }
 
-// sleepingClock is a clock whose readings carry a monotonic reading, as
-// time.Now's do, which a test moves on as the Mac sleeps. It's safe for
+// Its readings carry a monotonic reading, as time.Now's do. It's safe for
 // concurrent use.
 type sleepingClock struct {
 	t *testing.T
@@ -277,30 +265,26 @@ func (c *sleepingClock) read() time.Time {
 	return c.now
 }
 
-// sleep has the Mac sleep for d: the wall clock moves on, and the monotonic
-// clock, which stops in sleep, doesn't. Less than nothing is the wall clock
-// set back.
+// The monotonic clock stops while a Mac sleeps. A d below zero sets the wall
+// clock back.
 func (c *sleepingClock) sleep(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.now = asleep(c.t, c.now, d)
 }
 
-// pass has d pass while the Mac is awake: both clocks move on.
 func (c *sleepingClock) pass(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.now = c.now.Add(d)
 }
 
-// asleep returns what a clock that read before reads after a sleep of d.
 func asleep(t *testing.T, before time.Time, d time.Duration) time.Time {
 	t.Helper()
 	after := before.Add(d)
-	// time offers no way to move a reading's wall clock without its
-	// monotonic reading, so this moves the monotonic reading back, from the
-	// second word of time.Time, where it's held in nanoseconds. The check
-	// after proves the layout is as this takes it to be.
+	// time can't move a reading's wall clock alone, so this moves its monotonic
+	// reading back: the second word of time.Time, in nanoseconds. The check
+	// after proves the layout.
 	(*[2]int64)(unsafe.Pointer(&after))[1] -= int64(d)
 	if after.Sub(before) != 0 || after.Round(0).Sub(before.Round(0)) != d {
 		t.Fatal("time.Time isn't laid out as asleep takes it to be, so it can't make a reading after a sleep")

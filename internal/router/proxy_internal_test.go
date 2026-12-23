@@ -12,8 +12,7 @@ import (
 func TestARoutedRequestOffersTheEncodingsTheRouterCanCountIn(t *testing.T) {
 	tests := []struct {
 		name string
-		// offered are the request's Accept-Encoding lines, and want what it
-		// goes upstream with, "" for none.
+		// want is "" if no Accept-Encoding goes upstream.
 		offered []string
 		want    string
 	}{

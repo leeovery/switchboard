@@ -69,15 +69,14 @@ func TestQueriesGoUpstreamAsSent(t *testing.T) {
 
 func TestPins(t *testing.T) {
 	tokens := map[string]string{"work": workToken, "side": sideToken}
-	// The router has read no account's usage, so a request without a pin
-	// keeps to the client's own account.
+	// With no usage read, a request without a pin keeps to the client's own
+	// account.
 	const unpinned = `reason="no account has room"`
 	tests := []struct {
 		name        string
 		pin         string
 		wantAccount string
 		wantReason  string
-		// wantWarning is a line the log should have, when the pin is ignored.
 		wantWarning []string
 	}{
 		{name: "none leaves the choice to the scheduler", wantAccount: "work", wantReason: unpinned},
@@ -153,7 +152,6 @@ func TestSwitchboardsOwnHeadersNeverGoUpstream(t *testing.T) {
 	tests := []struct {
 		name string
 		path string
-		// want is the header the upstream should get.
 		want http.Header
 	}{
 		{name: "routed", path: "/v1/messages", want: routedOn(workToken)},
@@ -163,8 +161,7 @@ func TestSwitchboardsOwnHeadersNeverGoUpstream(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			up := newUpstream(t, answerOK)
 			proxy := serveProxy(t, newRouter(t, up.URL))
-			// The directory, and a header of a newer run's, which this router
-			// doesn't know.
+			// One is from a newer run, so this router doesn't know it.
 			header := with(with(claudeCode(workToken), router.DirHeader, "~/Code/caf%C3%A9"), "X-Switchboard-Anything", "a newer run's")
 
 			readAll(t, send(t, http.MethodPost, proxy+tt.path, header, strings.NewReader(messages)))
@@ -180,7 +177,7 @@ func TestRequestsNotRoutedPassThroughUntouched(t *testing.T) {
 		path   string
 		header http.Header
 		body   string
-		// wantHeader is the header the upstream should get, when it isn't header.
+		// header if it's nil.
 		wantHeader http.Header
 	}{
 		{
@@ -279,7 +276,7 @@ func TestBodiesGoUpstreamByteForByte(t *testing.T) {
 		name  string
 		token string
 		body  string
-		// chunked sends the body without a length.
+		// Sends the body without a length.
 		chunked bool
 	}{
 		{name: "routed", token: workToken, body: odd},
@@ -331,8 +328,6 @@ func TestStreamsPassThroughAsTheyArrive(t *testing.T) {
 	}
 }
 
-// readEvent reads one server-sent event, up to and including the blank line
-// that ends it.
 func readEvent(t *testing.T, r *bufio.Reader) string {
 	t.Helper()
 	var event strings.Builder
@@ -352,10 +347,9 @@ func TestUsageIsReadOffResponses(t *testing.T) {
 	spent := session
 	spent.Utilization, spent.Status = 1, quota.StatusRejected
 	tests := []struct {
-		name    string
-		status  int
-		windows []quota.Window
-		// wantLimit is the limit the account is under once it answers.
+		name      string
+		status    int
+		windows   []quota.Window
 		wantLimit status.Limit
 	}{
 		{name: "a 200", status: http.StatusOK, windows: []quota.Window{session, week}},
@@ -395,7 +389,6 @@ func TestRefusalsAreNeverRelayed(t *testing.T) {
 	const planted = "sk-ant-oat01-planted_fake"
 	tests := []struct {
 		refusal int
-		// wantLog is what the log says of each account's refusal.
 		wantLog []string
 	}{
 		{refusal: http.StatusUnauthorized, wantLog: []string{`msg="upstream refused the account's token"`}},
@@ -455,8 +448,6 @@ func TestARefusalsReasonIsLoggedAndAnsweredCutShort(t *testing.T) {
 	}
 }
 
-// refuseWith answers every request with status, and an API error giving
-// message as the reason.
 func refuseWith(status int, message string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -536,8 +527,6 @@ func TestBodyOverTheCapGives413(t *testing.T) {
 	}
 }
 
-// checkAPIError checks body is an error as the API shapes them, of the type
-// given, whose message starts as given.
 func checkAPIError(t *testing.T, body, kind, message string) {
 	t.Helper()
 	var got struct {
@@ -662,10 +651,8 @@ func TestAnUpstreamFailingMidStreamIsLogged(t *testing.T) {
 	}
 }
 
-// answerBrokenOff begins a streamed answer, then, once goOn closes, breaks it
-// off, ending its connection as end does. A reset throws away what's yet to
-// be sent, so goOn closing once the client has the answer's first event has
-// that through first.
+// A reset throws away what's yet to be sent, so close goOn only once the client
+// has the first event.
 func answerBrokenOff(t *testing.T, goOn <-chan struct{}, end func(*net.TCPConn) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -683,14 +670,13 @@ func answerBrokenOff(t *testing.T, goOn <-chan struct{}, end func(*net.TCPConn) 
 	}
 }
 
-// atOnce is closed, for an answer told to go on at once.
 func atOnce() <-chan struct{} {
 	goOn := make(chan struct{})
 	close(goOn)
 	return goOn
 }
 
-// resetConn ends conn with a reset, as a connection lost mid-answer can end.
+// As a connection lost mid-answer can end.
 func resetConn(conn *net.TCPConn) error {
 	if err := conn.SetLinger(0); err != nil {
 		return err
@@ -716,7 +702,6 @@ func TestAChoiceTheRouterCantSendOnIsRefusedNotSentOnTheClientsToken(t *testing.
 	waitForLine(t, log, "level=ERROR", `msg="chooser picked an account it can't send on; refusing the request"`, "picked=personal")
 }
 
-// fixedChooser picks one account for every request, and notes what it's asked.
 type fixedChooser struct {
 	account string
 
@@ -731,8 +716,6 @@ func (c *fixedChooser) Choose(_ context.Context, req router.Request) router.Choi
 	return router.Choice{Account: c.account, Reason: "fixed"}
 }
 
-// Answered starts nothing, Forget forgets nothing, and no session has been on
-// an account for any time: the chooser remembers no session.
 func (c *fixedChooser) Answered(router.Request, string, string) {}
 
 func (c *fixedChooser) Forget(router.Request) (string, bool) { return "", false }
@@ -745,9 +728,8 @@ func (c *fixedChooser) requests() []router.Request {
 	return slices.Clone(c.asked)
 }
 
-// waitForLine waits a few seconds at most for the log to have a line with
-// every one of parts: a request is logged as its handler returns, which can be
-// just after its client has read the whole response.
+// A request is logged as its handler returns, which can be after its client has
+// read the response.
 func waitForLine(t *testing.T, log *logstest.Log, parts ...string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

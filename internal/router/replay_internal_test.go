@@ -24,12 +24,12 @@ import (
 func TestAThrottledRequestIsSentAgainOnItsAccountAfterAPause(t *testing.T) {
 	tests := []struct {
 		name string
-		// answers are work's, in order.
+		// Work's, in order.
 		answers []answer
-		// goneAfter is when the client goes, if it does.
+		// Never if zero.
 		goneAfter time.Duration
 		wantWait  time.Duration
-		// wantStatus is what the client is answered, or zero when it's gone.
+		// Zero if the client has gone.
 		wantStatus int
 		wantSent   int
 		wantLog    [][]string
@@ -88,8 +88,6 @@ func TestAThrottledRequestIsSentAgainOnItsAccountAfterAPause(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				log := logstest.Capture(t)
-				// The session is on work. Side has room too, and its quota
-				// needs using sooner, but throttling never moves a session.
 				r := newTestRouter(t, at(start), &stubProber{})
 				r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 				r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
@@ -157,20 +155,17 @@ func TestEachAccountARequestMovesToThrottlesItAfresh(t *testing.T) {
 	})
 }
 
-// sideRenewed is a token side takes up in place of its own.
 const sideRenewed = "test-token-side-renewed"
 
 func TestARequestToGoOutAgainOnItsAccountGoesElsewhereOnceTheRouterCanNoLongerSendOnIt(t *testing.T) {
-	// reset is the session as a reset by hand leaves it.
+	// As a reset by hand leaves the session.
 	reset := session
 	reset.Utilization = 0.02
 	tests := []struct {
 		name string
-		// first returns side's answer to the request, which sends it again on
-		// side, given the router, what has side's file hold a token and what
-		// has a probe find the token side holds then another subscription's.
-		first func(r *Router, holds func(token string), found func()) answer
-		// workBarred has work refuse the request's model lately.
+		// first is side's answer. holds has side's token file hold a token, and
+		// found has a probe find that token to be another subscription's.
+		first      func(r *Router, holds func(token string), found func()) answer
 		workBarred bool
 		wantStatus int
 		wantSent   []string
@@ -257,8 +252,6 @@ func TestARequestToGoOutAgainOnItsAccountGoesElsewhereOnceTheRouterCanNoLongerSe
 func TestA429WithoutUsageHeadersIsTheClientsAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		log := logstest.Capture(t)
-		// The session is on work. Side has room too, and its quota needs
-		// using sooner.
 		r := newTestRouter(t, at(start), &stubProber{})
 		r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 		r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
@@ -291,20 +284,15 @@ func TestA429WithoutUsageHeadersIsTheClientsAtOnce(t *testing.T) {
 	})
 }
 
-// rotatedToken is work's token once renewedToken is replaced in its turn.
 const rotatedToken = "test-token-work-rotated"
 
 func TestA401ToATokenItsAccountHasReplacedSinceGoesOutAgainOnTheAccountOnce(t *testing.T) {
 	tests := []struct {
 		name string
-		// script returns work's answers, by the token each goes out with,
-		// given what has work's file hold a token, "" for one caught as it's
-		// rewritten, and what has the router take it up, as its look at the
-		// token files does. Side serves every request.
+		// holds has work's token file hold a token, "" for one caught as it's
+		// rewritten. lookAt has the router look at the files.
 		script func(holds func(token string) func(), lookAt func()) map[string][]answer
-		// wantTokens are the tokens the request went out with, in turn,
-		// wantRefused whether work is barred for it, and wantMove the reason
-		// the stream gives for the session's move off work, "" for none.
+		// wantMove is "" if the session doesn't leave work.
 		wantTokens  []string
 		wantRefused bool
 		wantMove    string
@@ -441,9 +429,6 @@ func TestARequestEveryAccountThatJudgedItRefusedIsTakenBackThoughItLeftOneForANe
 		holds := func(token string) func() {
 			return func() { files.set(tokenstest.Files{"work": token, "side": sideToken}) }
 		}
-		// Work's token is replaced as the request is out on it, and again as
-		// it goes out on the new one, so the request leaves work for side,
-		// which refuses it; no account is left.
 		r.proxy.transport = &scriptedUpstream{answers: map[string][]answer{
 			workToken:    {refusedAs(holds(renewedToken))},
 			renewedToken: {refusedAs(holds(rotatedToken), r.upkeep.tokens.look)},
@@ -478,10 +463,8 @@ func TestARequestNoAccountJudgedTakesNothingBack(t *testing.T) {
 		holds := func(token string) func() {
 			return func() { files.set(tokenstest.Files{"work": token}) }
 		}
-		// Session one is on side, which has no token, so its request moves it
-		// to work, the only account with one, whose token is replaced as the
-		// request is out on it, and again as it goes out on the new one; no
-		// account is left.
+		// Side has no token, so only work can take the request, and work's
+		// token changes twice as it's out.
 		r.proxy.transport = &scriptedUpstream{answers: map[string][]answer{
 			workToken:    {refusedAs(holds(renewedToken))},
 			renewedToken: {refusedAs(holds(rotatedToken), r.upkeep.tokens.look)},
@@ -500,8 +483,7 @@ func TestARequestNoAccountJudgedTakesNothingBack(t *testing.T) {
 	})
 }
 
-// refusedAs answers with a 401, refusing the account's token, once what's
-// given has happened as the request was out.
+// happen runs while the request is out.
 func refusedAs(happen ...func()) answer {
 	return func(r *http.Request) *http.Response {
 		for _, h := range happen {
@@ -548,7 +530,6 @@ func TestHoldKeepsAnAnswersBodyWholeOrNotAtAll(t *testing.T) {
 	}
 }
 
-// closing is a body that notes whether it was closed.
 type closing struct {
 	io.Reader
 	closed bool
@@ -559,47 +540,38 @@ func (c *closing) Close() error {
 	return nil
 }
 
-// answer is an upstream's answer to a request.
 type answer func(r *http.Request) *http.Response
 
-// served answers with a 200.
 func served(r *http.Request) *http.Response {
 	return respond(r, http.StatusOK, http.Header{}, `{"type":"message"}`)
 }
 
-// limitHit answers with a 429 saying the account's limit is reached.
 func limitHit(r *http.Request) *http.Response {
 	h := http.Header{"Anthropic-Ratelimit-Unified-Status": {"rejected"}}
 	return respond(r, http.StatusTooManyRequests, h, `{"type":"error","error":{"type":"rate_limit_error","message":"You've hit your limit"}}`)
 }
 
-// refusedAloneBody is the body of refusedAlone's 429.
 const refusedAloneBody = `{"type":"error","error":{"type":"rate_limit_error","message":"Error"}}`
 
-// refusedAlone answers with a 429 that carries no usage headers, refusing the
-// request itself, as the API refuses some requests whatever the account's
-// quota.
+// A 429 with no usage headers, as the API gives if it refuses the request
+// itself, whatever the account's quota.
 func refusedAlone(r *http.Request) *http.Response {
 	return respond(r, http.StatusTooManyRequests, http.Header{"X-Should-Retry": {"true"}}, refusedAloneBody)
 }
 
-// forbidden answers with a 403, refusing the request on the account.
 func forbidden(r *http.Request) *http.Response {
 	return respond(r, http.StatusForbidden, http.Header{}, `{"type":"error","error":{"type":"permission_error","message":"This model isn't on your plan"}}`)
 }
 
-// serverError answers with a 500.
 func serverError(r *http.Request) *http.Response {
 	return respond(r, http.StatusInternalServerError, http.Header{}, `{"type":"error","error":{"type":"api_error","message":"Internal server error"}}`)
 }
 
-// unreachable is no answer: the upstream is never reached.
 func unreachable(*http.Request) *http.Response {
 	return nil
 }
 
-// throttled answers with a 429 that throttles the account, its usage allowed,
-// asking for a wait of retryAfter seconds, or none when it's empty.
+// No wait is asked for if retryAfter is "".
 func throttled(retryAfter string) answer {
 	return func(r *http.Request) *http.Response {
 		h := http.Header{"Anthropic-Ratelimit-Unified-Status": {"allowed"}}
@@ -624,12 +596,8 @@ func respond(r *http.Request, status int, h http.Header, body string) *http.Resp
 	}
 }
 
-// scriptedUpstream is the upstream as a transport, for tests that can't reach
-// it over a network, as those whose clock is synctest's can't: it answers
-// each request, by the token it carries, with the account's next answer, the
-// last answering every request after, failing where the answer is none, and
-// notes the account each went out on, and the token. An answer that waits
-// holds up no other.
+// For tests whose clock is synctest's, which can't reach a network. Each
+// account's last answer repeats. An answer that waits holds up no other.
 type scriptedUpstream struct {
 	mu       sync.Mutex
 	answers  map[string][]answer
@@ -637,7 +605,6 @@ type scriptedUpstream struct {
 	tokens   []string
 }
 
-// scripted is an upstream that answers work's requests and side's as given.
 func scripted(work, side answer) *scriptedUpstream {
 	return &scriptedUpstream{answers: map[string][]answer{workToken: {work}, sideToken: {side}}}
 }
@@ -650,8 +617,6 @@ func (u *scriptedUpstream) RoundTrip(r *http.Request) (*http.Response, error) {
 	return nil, errors.New("dial tcp: connection refused")
 }
 
-// next returns the answer to r, by the token it carries, noting the account
-// it went out on.
 func (u *scriptedUpstream) next(r *http.Request) answer {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	u.mu.Lock()
@@ -665,23 +630,19 @@ func (u *scriptedUpstream) next(r *http.Request) answer {
 	return answers[0]
 }
 
-// sent returns the account each request went out on, in order.
 func (u *scriptedUpstream) sent() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return slices.Clone(u.accounts)
 }
 
-// sentWith returns the token each request went out with, in order.
 func (u *scriptedUpstream) sentWith() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return slices.Clone(u.tokens)
 }
 
-// routeAlone has the router's proxy route a messages request of session on
-// work's token, and returns the status it answered with, or zero when it
-// answered nothing, every answer here having a body.
+// Zero if it answered nothing.
 func routeAlone(ctx context.Context, r *Router, session string) int {
 	rec := route(ctx, r, session)
 	if rec.Body.Len() == 0 {
@@ -690,8 +651,7 @@ func routeAlone(ctx context.Context, r *Router, session string) int {
 	return rec.Code
 }
 
-// clientGoing returns the context of a client that goes after d, or stays
-// while the test runs where d is zero.
+// The client stays if d is zero.
 func clientGoing(t *testing.T, d time.Duration) context.Context {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -701,9 +661,7 @@ func clientGoing(t *testing.T, d time.Duration) context.Context {
 	return ctx
 }
 
-// cutOffAfter returns the context of a request of the client whose context is
-// ctx, which the router cuts off after d, as it stops, unless it has ended
-// first: never where d is zero.
+// Never if d is zero.
 func cutOffAfter(t *testing.T, ctx context.Context, d time.Duration) context.Context {
 	ctx, cut := context.WithCancelCause(ctx)
 	t.Cleanup(func() { cut(nil) })
@@ -713,8 +671,6 @@ func cutOffAfter(t *testing.T, ctx context.Context, d time.Duration) context.Con
 	return ctx
 }
 
-// route has the router's proxy route a messages request of session on work's
-// token, and returns what it answered.
 func route(ctx context.Context, r *Router, session string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"`+opus+`","max_tokens":1}`))
 	req.Header.Set("Authorization", "Bearer "+workToken)

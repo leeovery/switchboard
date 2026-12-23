@@ -25,10 +25,8 @@ func TestRunKeepsALineOfEachRoutedRequestInTheLedger(t *testing.T) {
 	up := newUpstream(t, answerOK)
 	cfg := runConfig(t, up.URL)
 	stop := runRouter(t, cfg)
-	// The request carries what the ledger never keeps: its messages, its
-	// system prompt, the ids its metadata gives, its keys, and fields
-	// switchboard doesn't know, one holding an MCP server's token, which is
-	// shaped like a token, though it's none.
+	// What the ledger must never keep. The MCP server's token is shaped like
+	// one, but isn't.
 	const (
 		prompt    = "a system prompt kept to itself"
 		message   = "a message kept to itself"
@@ -82,7 +80,6 @@ func TestRunKeepsALineOfEachRoutedRequestInTheLedger(t *testing.T) {
 func TestTheLedgerHoldsTheDirectoryARequestsSessionWasStartedIn(t *testing.T) {
 	tests := []struct {
 		name string
-		// sent is the request's directory header, "" for none.
 		sent string
 		want string
 	}{
@@ -162,11 +159,9 @@ func TestTheLedgerHoldsTheLineOfARequestFinishedAsTheRouterStops(t *testing.T) {
 
 func TestTheLedgerHoldsTheLineOfARequestTheRouterCutsOffAsItStops(t *testing.T) {
 	log := logstest.Capture(t)
-	// The upstream begins its answer, and holds the rest until the request is
-	// cut off, once the drain's time has passed. Counting the answer then
-	// takes a while to finish, as on a loaded machine, so the request is
-	// still unwinding once its connection has closed: the drain waits for it,
-	// its line with it, before the router stops writing.
+	// The upstream holds the rest of its answer until the request is cut off,
+	// and counting it then takes a while, so the request is still unwinding
+	// once its connection has closed. The drain must wait for its line.
 	up := newUpstream(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(w, claudetest.MessageStart)
@@ -195,9 +190,8 @@ func TestTheLedgerHoldsTheLineOfARequestTheRouterCutsOffAsItStops(t *testing.T) 
 func TestTheLedgerSaysWhetherTheUpstreamBrokeAnAnswerOff(t *testing.T) {
 	tests := []struct {
 		name string
-		// end ends the upstream's connection once the client has the answer's
-		// first event, breaking the answer off, where it's given: else the
-		// answer goes on to its end.
+		// If set, breaks the upstream's connection once the client has the
+		// answer's first event.
 		end        func(*net.TCPConn) error
 		wantBroken bool
 	}{
@@ -237,8 +231,6 @@ func TestTheLedgerSaysWhetherTheUpstreamBrokeAnAnswerOff(t *testing.T) {
 	}
 }
 
-// slowToFinish is Claude's provider, but for taking a while to finish counting
-// an answer once its body has ended.
 type slowToFinish struct {
 	claude.Provider
 }

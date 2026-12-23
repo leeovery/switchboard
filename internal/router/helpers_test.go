@@ -27,29 +27,23 @@ import (
 )
 
 const (
-	workToken = "test-token-work"
-	sideToken = "test-token-side"
-	// personalToken is personal's token, when a test gives it one.
+	workToken     = "test-token-work"
+	sideToken     = "test-token-side"
 	personalToken = "test-token-personal"
-	// sessionID is the Claude Code session the tests' requests belong to.
-	sessionID = "0b5c6f2e-7d41-4a3b-9c8e-1f2a3b4c5d6e"
-	opus      = "claude-opus-5-5"
-	// messages is a messages request's body, as Claude Code sends one.
-	messages = `{"model":"claude-opus-5-5","max_tokens":32000,"messages":[{"role":"user","content":"hello"}],"stream":true}`
+	sessionID     = "0b5c6f2e-7d41-4a3b-9c8e-1f2a3b4c5d6e"
+	opus          = "claude-opus-5-5"
+	messages      = `{"model":"claude-opus-5-5","max_tokens":32000,"messages":[{"role":"user","content":"hello"}],"stream":true}`
 )
 
-// now is the time by the router's clock in tests: a Monday, 13:12 UTC.
 var now = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
 var (
-	session = quota.Window{Key: "5h", Label: "Session", Utilization: 0.23, ResetsAt: time.Date(2026, 9, 28, 18, 10, 0, 0, time.UTC), Status: quota.StatusAllowed}
-	week    = quota.Window{Key: "7d", Label: "Week", Utilization: 0.93, ResetsAt: time.Date(2026, 10, 2, 21, 0, 0, 0, time.UTC), Status: quota.StatusAllowedWarning}
-	// fableWeek is the Fable week, which only Fable requests report.
+	session   = quota.Window{Key: "5h", Label: "Session", Utilization: 0.23, ResetsAt: time.Date(2026, 9, 28, 18, 10, 0, 0, time.UTC), Status: quota.StatusAllowed}
+	week      = quota.Window{Key: "7d", Label: "Week", Utilization: 0.93, ResetsAt: time.Date(2026, 10, 2, 21, 0, 0, 0, time.UTC), Status: quota.StatusAllowedWarning}
 	fableWeek = quota.Window{Key: "7d_oi", Label: "Fable week", Utilization: 0.05, ResetsAt: time.Date(2026, 10, 4, 1, 10, 0, 0, time.UTC), Status: quota.StatusAllowed}
 )
 
-// testConfig configures a router for three accounts, sending requests to
-// upstream: work and side, with tokens, and personal, without one.
+// personal has no token.
 func testConfig(upstream string) router.Config {
 	return router.Config{
 		Accounts: []config.Account{
@@ -73,12 +67,9 @@ func testConfig(upstream string) router.Config {
 	}
 }
 
-// personalMissing is why personal has no token, unless the test gives it one.
 var personalMissing = tokenstest.Missing("personal").Error()
 
-// asRead is windows as they were read, without the even pace and allowance
-// the status document works out of them, for a test whose question is what
-// was read: the status package's tests pin what's worked out.
+// Leaves out the pace and allowance the status document works out.
 func asRead(windows []quota.Window) []quota.Window {
 	read := slices.Clone(windows)
 	for i := range read {
@@ -87,8 +78,7 @@ func asRead(windows []quota.Window) []quota.Window {
 	return read
 }
 
-// withPersonalToken gives personal a token, so requests can go out on all
-// three accounts.
+// Tokens for all three accounts, so requests can go out on personal too.
 func withPersonalToken(cfg *router.Config) {
 	read := cfg.Token
 	cfg.Token = func(id string) (tokens.Token, error) {
@@ -99,9 +89,6 @@ func withPersonalToken(cfg *router.Config) {
 	}
 }
 
-// withTokenFiles has the router read work's and side's tokens from files of
-// their own, in a state directory of the test's, which it returns, so the
-// test can change them.
 func withTokenFiles(t *testing.T) (tokens.Store, func(*router.Config)) {
 	t.Helper()
 	store := tokens.NewStore(t.TempDir(), os.Getuid())
@@ -110,15 +97,11 @@ func withTokenFiles(t *testing.T) (tokens.Store, func(*router.Config)) {
 	return store, func(cfg *router.Config) { cfg.Token, cfg.Taken = store.Read, store.Taken }
 }
 
-// writeToken writes secret to the token file of the account with the given
-// id, recording it taken at now.
 func writeToken(t *testing.T, store tokens.Store, id, secret string) {
 	t.Helper()
 	writeTokenTaken(t, store, id, secret, now)
 }
 
-// writeTokenTaken writes secret to the token file of the account with the
-// given id, recording it taken at taken.
 func writeTokenTaken(t *testing.T, store tokens.Store, id, secret string, taken time.Time) {
 	t.Helper()
 	token, err := tokens.Parse(secret)
@@ -130,13 +113,11 @@ func writeTokenTaken(t *testing.T, store tokens.Store, id, secret string, taken 
 	}
 }
 
-// newRouter builds a router from testConfig.
 func newRouter(t *testing.T, upstream string) *router.Router {
 	t.Helper()
 	return newRouterFrom(t, testConfig(upstream))
 }
 
-// newRouterFrom builds a router from cfg.
 func newRouterFrom(t *testing.T, cfg router.Config) *router.Router {
 	t.Helper()
 	rt, err := router.New(cfg)
@@ -146,7 +127,6 @@ func newRouterFrom(t *testing.T, cfg router.Config) *router.Router {
 	return rt
 }
 
-// serveProxy serves the router's proxy until the test ends, and returns its URL.
 func serveProxy(t *testing.T, rt *router.Router) string {
 	t.Helper()
 	srv := httptest.NewServer(rt.Proxy())
@@ -154,15 +134,12 @@ func serveProxy(t *testing.T, rt *router.Router) string {
 	return srv.URL
 }
 
-// received is a request as it reached the upstream.
 type received struct {
 	method, path, query string
 	header              http.Header
 	body                []byte
 }
 
-// upstream is a fake API: it notes every request that reaches it, then
-// answers it as its handler does.
 type upstream struct {
 	*httptest.Server
 
@@ -188,13 +165,10 @@ func newUpstream(t *testing.T, answer http.HandlerFunc) *upstream {
 	return u
 }
 
-// answerOK answers every request with a 200 and a small body.
 func answerOK(w http.ResponseWriter, _ *http.Request) {
 	_, _ = io.WriteString(w, `{"type":"message"}`)
 }
 
-// answerWith answers every request with status, reporting windows in its
-// headers.
 func answerWith(status int, windows ...quota.Window) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		reportWindows(w.Header(), windows)
@@ -203,8 +177,6 @@ func answerWith(status int, windows ...quota.Window) http.HandlerFunc {
 	}
 }
 
-// reportWindows sets the headers that report windows, as the API's do. A
-// window without a reset reports none.
 func reportWindows(h http.Header, windows []quota.Window) {
 	for _, win := range windows {
 		prefix := "anthropic-ratelimit-unified-" + win.Key + "-"
@@ -216,7 +188,6 @@ func reportWindows(h http.Header, windows []quota.Window) {
 	}
 }
 
-// only returns the one request that reached the upstream.
 func (u *upstream) only(t *testing.T) received {
 	t.Helper()
 	u.mu.Lock()
@@ -227,23 +198,18 @@ func (u *upstream) only(t *testing.T) received {
 	return u.requests[0]
 }
 
-// all returns the requests that have reached the upstream, in the order they
-// came.
 func (u *upstream) all() []received {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return slices.Clone(u.requests)
 }
 
-// count returns how many requests have reached the upstream.
 func (u *upstream) count() int {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return len(u.requests)
 }
 
-// accounts returns the account each request that reached the upstream went
-// out on, by the token it carried, in the order they came.
 func (u *upstream) accounts() []string {
 	bearers := u.bearers()
 	ids := make([]string, len(bearers))
@@ -253,8 +219,6 @@ func (u *upstream) accounts() []string {
 	return ids
 }
 
-// bearers returns the token each request that reached the upstream carried,
-// in the order they came.
 func (u *upstream) bearers() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -265,7 +229,6 @@ func (u *upstream) bearers() []string {
 	return tokens
 }
 
-// bodies returns the body of each request that reached the upstream.
 func (u *upstream) bodies() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -276,7 +239,6 @@ func (u *upstream) bodies() []string {
 	return bodies
 }
 
-// claudeCode is the header of a messages request Claude Code sends with token.
 func claudeCode(token string) http.Header {
 	return http.Header{
 		"Authorization":            {"Bearer " + token},
@@ -289,15 +251,12 @@ func claudeCode(token string) http.Header {
 	}
 }
 
-// routedOn is the header of a messages request Claude Code sends with work's
-// token as the router sends it upstream on token: asking for those of the
-// encodings it offers that the router can count an answer in.
+// Asks only for the encodings Claude Code offers that the router can count an
+// answer in.
 func routedOn(token string) http.Header {
 	return with(with(claudeCode(workToken), "Authorization", "Bearer "+token), "Accept-Encoding", "gzip")
 }
 
-// with returns h with the header name set to value, or deleted when value is
-// empty.
 func with(h http.Header, name, value string) http.Header {
 	h = h.Clone()
 	if value == "" {
@@ -308,9 +267,7 @@ func with(h http.Header, name, value string) http.Header {
 	return h
 }
 
-// send sends a request to url with header, and returns the response, which is
-// closed when the test ends. Its transport adds no Accept-Encoding of its own,
-// so the header is all the proxy is sent.
+// Its transport adds no Accept-Encoding, so header is all the proxy is sent.
 func send(t *testing.T, method, url string, header http.Header, body io.Reader) *http.Response {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, url, body)
@@ -329,7 +286,6 @@ func send(t *testing.T, method, url string, header http.Header, body io.Reader) 
 	return resp
 }
 
-// readAll reads the rest of a response's body.
 func readAll(t *testing.T, resp *http.Response) string {
 	t.Helper()
 	body, err := io.ReadAll(resp.Body)
@@ -339,8 +295,6 @@ func readAll(t *testing.T, resp *http.Response) string {
 	return string(body)
 }
 
-// checkHeader checks the upstream got exactly the header want, but for the
-// Content-Length the transport sets.
 func checkHeader(t *testing.T, got received, want http.Header) {
 	t.Helper()
 	got.header.Del("Content-Length")
@@ -349,7 +303,6 @@ func checkHeader(t *testing.T, got received, want http.Header) {
 	}
 }
 
-// sorted shows a header a field to a line, in order, for a readable diff.
 func sorted(h http.Header) string {
 	var b strings.Builder
 	for _, name := range slices.Sorted(maps.Keys(h)) {
@@ -358,8 +311,6 @@ func sorted(h http.Header) string {
 	return b.String()
 }
 
-// fakeProber answers each token with its reading, and notes the tokens it's
-// given.
 type fakeProber struct {
 	mu       sync.Mutex
 	readings map[string]probeResult
@@ -367,10 +318,8 @@ type fakeProber struct {
 }
 
 type probeResult struct {
-	usage quota.Usage
-	// models are the models that reported each window, by its key.
-	models map[string][]string
-	// admitted is set when a request of the probe is answered with success.
+	usage    quota.Usage
+	models   map[string][]string
 	admitted bool
 	err      error
 }
@@ -383,7 +332,6 @@ func (p *fakeProber) Probe(_ context.Context, token string, _ http.RoundTripper)
 	return quota.Probe{Usage: r.usage, Models: r.models, Admitted: r.admitted}, r.err
 }
 
-// answer has the prober answer token with r from now on.
 func (p *fakeProber) answer(token string, r probeResult) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -393,21 +341,18 @@ func (p *fakeProber) answer(token string, r probeResult) {
 	p.readings[token] = r
 }
 
-// probed returns the tokens the prober was given, sorted.
 func (p *fakeProber) probed() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Sorted(slices.Values(p.tokens))
 }
 
-// probes returns how many times the prober was given token.
 func (p *fakeProber) probes(token string) int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return len(slices.DeleteFunc(slices.Clone(p.tokens), func(t string) bool { return t != token }))
 }
 
-// readingEvery is a prober that reads every account as windows.
 func readingEvery(windows ...quota.Window) *fakeProber {
 	p := &fakeProber{}
 	for _, token := range []string{workToken, sideToken, personalToken} {
@@ -416,8 +361,6 @@ func readingEvery(windows ...quota.Window) *fakeProber {
 	return p
 }
 
-// fakeClock is a clock a test moves as it goes, which the router can read
-// from any goroutine.
 type fakeClock struct {
 	mu  sync.Mutex
 	now time.Time
@@ -439,11 +382,7 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-// accountsAPI is a fake API that answers each request with the windows the
-// test last gave the account whose token it carries, as the real API reports
-// an account's usage on every response. A Fable week is reported only on
-// Fable requests, as the real API reports it. A test can script an account's
-// next answers instead, which it gives first, one a request.
+// Reports the Fable week only on Fable requests, as the real API does.
 type accountsAPI struct {
 	*upstream
 
@@ -469,15 +408,12 @@ func newAccountsAPI(t *testing.T) *accountsAPI {
 	return api
 }
 
-// script has the API give the next requests on token answers, in order,
-// before it goes back to answering with the account's windows.
 func (a *accountsAPI) script(token string, answers ...http.HandlerFunc) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.scripts[token] = append(a.scripts[token], answers...)
 }
 
-// scripted returns the next answer scripted for token, if one is.
 func (a *accountsAPI) scripted(token string) (http.HandlerFunc, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -489,7 +425,6 @@ func (a *accountsAPI) scripted(token string) (http.HandlerFunc, bool) {
 	return answers[0], true
 }
 
-// modelOf returns the model a request's body asks for.
 func modelOf(t *testing.T, r *http.Request) string {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -499,7 +434,6 @@ func modelOf(t *testing.T, r *http.Request) string {
 	return model
 }
 
-// set has the API report windows for the account whose token is token.
 func (a *accountsAPI) set(token string, windows ...quota.Window) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -512,14 +446,11 @@ func (a *accountsAPI) of(token string) []quota.Window {
 	return slices.Clone(a.windows[token])
 }
 
-// lastAccount returns the account whose token the last request to reach the
-// API carried.
 func (u *upstream) lastAccount() string {
 	accounts := u.accounts()
 	return accounts[len(accounts)-1]
 }
 
-// accountOf returns the account whose token is token.
 func accountOf(token string) string {
 	return map[string]string{workToken: "work", sideToken: "side", personalToken: "personal"}[token]
 }
@@ -528,8 +459,6 @@ func bearerOf(r *http.Request) string {
 	return strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 }
 
-// limitReached answers with a 429 whose windows report the account's limit
-// reached, and message as the error's.
 func limitReached(message string, windows ...quota.Window) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		reportWindows(w.Header(), windows)
@@ -540,7 +469,6 @@ func limitReached(message string, windows ...quota.Window) http.HandlerFunc {
 	}
 }
 
-// eventLog hears the router's events, and keeps them in the order they came.
 type eventLog struct {
 	mu     sync.Mutex
 	events []router.Event
@@ -552,23 +480,19 @@ func (l *eventLog) hear(e router.Event) {
 	l.events = append(l.events, e)
 }
 
-// heard returns the events heard so far.
 func (l *eventLog) heard() []router.Event {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Clone(l.events)
 }
 
-// isStart reports whether an event is a session started, which every new
-// session's first answer brings as it comes: so a test of the router's other
-// events looks past them.
+// Every new session brings one, so a test of other events looks past them.
 func isStart(e router.Event) bool {
 	_, started := e.(router.SessionStarted)
 	return started
 }
 
-// unnamed returns events without the ids of the requests they're of, which
-// count up from a random start.
+// Request ids count up from a random start.
 func unnamed(events []router.Event) []router.Event {
 	events = slices.Clone(events)
 	for i, e := range events {
@@ -584,8 +508,7 @@ func unnamed(events []router.Event) []router.Event {
 	return events
 }
 
-// shortTempDir returns a directory of the test's own with a path short enough
-// to hold a unix socket: t.TempDir's can be too long on macOS.
+// t.TempDir's path can be too long for a unix socket on macOS.
 func shortTempDir(t testing.TB) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "sb")

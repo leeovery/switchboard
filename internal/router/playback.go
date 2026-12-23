@@ -12,37 +12,24 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Playback is a router's state played back from what the router recorded,
-// the readings history and the request ledger, each taken in as the router
-// took it in as it came, through the router's own state and sessions, so its
-// document at a moment is the one the router would have built then, as far
-// as those records tell: for cmd/forecasttool, which scores the weeks'
-// forecasts against what happened. Nothing routes by it. What the records
-// don't hold, it has none of: no account reaches a limit, nor has its token
-// refused, as none has for a router that has just started, and no pin
-// holds, as no history of the pin is kept. Every account configured has a
-// usable token, though none is read, as a playback sends nothing. It isn't
-// safe for concurrent use.
+// Playback replays the readings history and the request ledger through the
+// router's own state and sessions, so its document at a moment is the one the
+// router would have built. The records hold no limit, refusal or pin, so it has
+// none. Only cmd/forecasttool uses it, to score forecasts. It isn't safe for
+// concurrent use.
 type Playback struct {
 	state    *state
 	sessions *sessions
-	// taking is the readings history as taken up so far, as seed takes it up,
-	// a reading at a time, from none.
-	taking seeding
-	// now is the time of the document asked for last, which the state's clock
-	// reads; pruned is when the sessions were last pruned, as the state file
-	// prunes them every pruneEvery.
+	taking   seeding
+	// now is the time of the last document asked for, which the state reads as
+	// its clock.
 	now, pruned time.Time
-	// ends are the ends of the requests taken in that are yet to come, and
-	// are to be taken in, soonest first, the first taken in first where they
-	// end together.
+	// Ends yet to come, soonest first.
 	ends []requestEnd
 }
 
-// requestEnd is the end of a request taken in, as the proxy takes it in once
-// the request is done: when; the request; the account whose answer its client
-// had; the tokens its answer's usage gave, where weighs says the hold curve
-// takes them in; and whether its session is forgotten then, as forgets says.
+// weighs is whether the hold curve takes its tokens in. forgets is whether its
+// session is then forgotten.
 type requestEnd struct {
 	at              time.Time
 	req             Request
@@ -51,8 +38,8 @@ type requestEnd struct {
 	weighs, forgets bool
 }
 
-// NewPlayback returns a playback of the accounts configured, as policy judges
-// them, before anything is taken in.
+// NewPlayback counts every account as having a usable token, as nothing is
+// sent.
 func NewPlayback(configured config.Accounts, policy score.Policy) *Playback {
 	p := &Playback{taking: newSeeding(nil, policy.Perishable)}
 	held := make(accounts, len(configured))
@@ -60,19 +47,14 @@ func NewPlayback(configured config.Accounts, policy score.Policy) *Playback {
 		held[i] = account{Account: a, secret: &secret{}}
 	}
 	clock := func() time.Time { return p.now }
-	// No family is needed: a playback takes no answer's windows in, which a
-	// model's family says which of count.
+	// A family only says which windows count a model's answer, and no answer is
+	// taken in.
 	p.state = newState(held, unpooled(), policy, nil, clock, func() {}, func() {})
 	p.sessions = newSessions(clock, func() {}, func() {})
 	return p
 }
 
-// Read takes in r, a reading of the readings history, as seed takes it up as
-// the router starts, and as the window it reads now stands, as the state
-// file would have kept it: started again at r's time where it shows the
-// window reset by hand, as startedAgain has it. A line takenUp passes over is
-// passed over, as seed passes it over. Readings are given in the order they
-// were read, as the history gives them.
+// Read must be given the readings in the order they were read.
 func (p *Playback) Read(r readings.Reading) {
 	s := p.state
 	s.mu.Lock()
@@ -87,19 +69,9 @@ func (p *Playback) Read(r readings.Reading) {
 	u.readAt[r.Key], u.updated = r.At, r.At
 }
 
-// Line takes in the request the line of the request ledger is of, as the
-// router took it in. As it arrived, its session is remembered on each account
-// it went out on, in the order it did, in the pool the line gives, as the
-// scheduler remembers where it sent the session at each choice: a session
-// comes to an account at its first request there, and stays on it while its
-// requests go there. As it ended, its answer's tokens, where its request
-// spends quota and its usage gave them, are taken into the hold curve by how
-// long its session had been on its account by then, as the proxy weighs an
-// answer; then its session is forgotten where the router forgot it: one new
-// to the request, as the request wasn't answered with success, and one the
-// router took the request's moves of back, as every account that judged it
-// refused it. Lines are given in the order their requests arrived, as the
-// ledger gives them, each after what was read before it.
+// Line must be given the lines in the order their requests arrived, after the
+// readings from before each. An answer is weighed by how long its session had
+// been on the account, so before the session is forgotten.
 func (p *Playback) Line(l ledger.Line) {
 	p.until(l.At)
 	req := Request{ID: l.Request, Session: l.Session, Model: l.Model, Pool: l.Pool, Check: l.Kind == ledger.KindCheck, Tried: attemptsOf(l.Tried)}
@@ -120,13 +92,8 @@ func (p *Playback) Line(l ledger.Line) {
 	p.ends = slices.Insert(p.ends, later, e)
 }
 
-// wentOut remembers the session of req, the request of l, on each account it
-// went out on, as the scheduler remembers it at each choice, all at once as
-// it arrived, and reports whether its session was new to it, as the
-// chooser's first choice for it says. It went out on each it was tried on,
-// in order, then on the account whose answer its client had, where that
-// isn't among them, as a request goes out on no account twice: one that is
-// had its answer from an account it was tried on, none being left.
+// A request never goes out twice on an account, so if the one that answered was
+// tried already, none was left. It reports whether the session was new.
 func (p *Playback) wentOut(req Request, l ledger.Line) (fresh bool) {
 	accounts := req.tried()
 	if _, tried := req.attempt(l.Account); !tried {
@@ -145,16 +112,13 @@ func (p *Playback) wentOut(req Request, l ledger.Line) (fresh bool) {
 	return fresh
 }
 
-// takenBack reports whether the router took back the moves of req, as it
-// does once every account that judged a request refused it, none being left:
-// the account whose answer its client had, account, is one it was tried on,
-// as no account was left to try after it.
+// The router takes a request's moves back once every account has refused it. If
+// the account that answered was already tried, none was left.
 func takenBack(req Request, account string) bool {
 	_, leftNone := req.attempt(account)
 	return leftNone && req.refusedEverywhere()
 }
 
-// attemptsOf are the attempts tried gives, as the request had them.
 func attemptsOf(tried []ledger.Tried) []Attempt {
 	attempts := make([]Attempt, len(tried))
 	for i, t := range tried {
@@ -163,19 +127,13 @@ func attemptsOf(tried []ledger.Tried) []Attempt {
 	return attempts
 }
 
-// Document is the status document the router would have built at at, with
-// what's worked out of it, as Status gives it, but for what a playback has
-// none of: of all it has taken in, and each answer that ended by then. at
-// comes no earlier than the times of what was taken in before.
+// Document's at can't be earlier than anything taken in.
 func (p *Playback) Document(at time.Time) status.Document {
 	p.until(at)
 	p.now = at
 	return p.state.document().WorkedOut(p.state.policy)
 }
 
-// until takes in what comes by at: each request's end that has come by then,
-// in the order they came, as end says, and the sessions pruned, as the state
-// file prunes them, where that's due.
 func (p *Playback) until(at time.Time) {
 	for len(p.ends) > 0 && !p.ends[0].at.After(at) {
 		e := p.ends[0]
@@ -188,8 +146,6 @@ func (p *Playback) until(at time.Time) {
 	}
 }
 
-// end takes in e, a request's end, as the proxy does once the request is
-// done: its answer weighed, then its session forgotten, each where e says.
 func (p *Playback) end(e requestEnd) {
 	if e.weighs {
 		p.state.answered(e.tokens, p.sessions.onAccount(e.req.key(), e.account, e.at), e.at)

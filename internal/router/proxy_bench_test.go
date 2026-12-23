@@ -29,17 +29,9 @@ func BenchmarkProxyLongSession(b *testing.B) {
 	benchmarkProxy(b, longSession(b), answerStreamed(pieces...), strings.Join(pieces, ""))
 }
 
-// benchmarkProxy times a messages request whose body is asked, as Claude
-// Code sends one on a session under way, started by run in a directory, after
-// tool calls of the prompt it serves, going through a running router's proxy
-// to an upstream that reads it whole and answers it as answer does, reporting
-// the account's usage in its headers as the API does, and back to a client
-// that reads the answer whole, which is to be body.
-//
-// The router's clock stands still, so no request's result ever leaves its
-// health's window, and each request scans them all: a request takes longer
-// the more came before it. Compare runs of the same -benchtime count, such as
-// 2000x.
+// The clock stands still, so the router's health keeps every result and each
+// request scans them all, slower than the last. Compare only runs of the same
+// -benchtime count, such as 2000x.
 func benchmarkProxy(b *testing.B, asked string, answer http.HandlerFunc, body string) {
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
@@ -54,7 +46,7 @@ func benchmarkProxy(b *testing.B, asked string, answer http.HandlerFunc, body st
 	placed := with(with(claudeCode(workToken), router.DirHeader, router.EncodeDir("~/Code/project")), router.ProjectHeader, router.EncodeDir("~/Code/project"))
 	header := hinted(placed,
 		map[string]string{claude.PromptHeader: promptID, claude.ClassHeader: "main", claude.ToolTimesHeader: "Bash=742;Read=9"})
-	// The session's first request, which chooses its account, goes untimed.
+	// Untimed, as it chooses the session's account.
 	postAsking(proxy, asked, header)
 	want := "200 " + body
 	b.ReportAllocs()
@@ -65,17 +57,12 @@ func benchmarkProxy(b *testing.B, asked string, answer http.HandlerFunc, body st
 	}
 }
 
-// answerMessage answers with a message whole, not streamed.
 func answerMessage(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = io.WriteString(w, claudetest.Message)
 }
 
-// longSession is the body of a messages request as Claude Code sends one deep
-// into a long session, the same every time: some 500 KB, of a system prompt
-// in three blocks, 30 tools' definitions and 200 messages, the assistant's
-// thinking, text and tool calls in turn with the user's tool results, asking
-// for 32,000 tokens at most, with thinking, streamed.
+// Some 500 KB, the same every time.
 func longSession(t testing.TB) string {
 	type object = map[string]any
 	tools := make([]object, 30)

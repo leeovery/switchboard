@@ -20,9 +20,7 @@ func TestWindowsCountTheFamiliesTheyveBeenSeenOn(t *testing.T) {
 	tests := []struct {
 		name  string
 		learn func(s *state)
-		// room says, by model, whether work, whose Fable week is spent, has
-		// room for a request of it.
-		room map[string]bool
+		room  map[string]bool
 	}{
 		{
 			name:  "a window seen on no family counts every model",
@@ -114,9 +112,7 @@ func TestARefusedAccountHasNoRoomForTenMinutes(t *testing.T) {
 	tests := []struct {
 		name   string
 		refuse func(s *state)
-		// room says, by model, whether work has room for a request of it
-		// while the refusal holds.
-		room map[string]bool
+		room   map[string]bool
 	}{
 		{
 			name:   "its token refused, for any request",
@@ -153,12 +149,9 @@ func TestARefusedAccountHasNoRoomForTenMinutes(t *testing.T) {
 
 func TestALimitHoldsBackTheRequestsItsWindowsCount(t *testing.T) {
 	tests := []struct {
-		name string
-		// windows are those the limit was reached in.
+		name    string
 		windows []string
-		// room says, by model, whether work has room for a request of it
-		// while the limit holds.
-		room map[string]bool
+		room    map[string]bool
 	}{
 		{
 			name:    "reached in a window every model shares, every request",
@@ -201,8 +194,7 @@ func TestALimitLiftsOnAReadingShowingItsWindowsWithRoom(t *testing.T) {
 	fresh := session
 	fresh.Utilization, fresh.ResetsAt = 0.01, session.ResetsAt.Add(5*time.Hour)
 	tests := []struct {
-		name string
-		// windows are those the limit was reached in.
+		name    string
 		windows []string
 		reading []quota.Window
 		want    bool
@@ -243,8 +235,7 @@ func TestALimitReachedAgainInAWindowItWasNamedInKeepsItsIdentity(t *testing.T) {
 	s := newTestState(clock)
 	s.record("work", []quota.Window{session, week, fableWeek}, s.mark())
 	steps := []struct {
-		name string
-		// after is how long after start the limit is reached.
+		name    string
 		after   time.Duration
 		windows []string
 		until   time.Time
@@ -294,9 +285,8 @@ func TestALimitReachedAgainInAnotherWindowHoldsAsItsLatestAnswerSays(t *testing.
 	s := newTestState(clock)
 	s.record("work", []quota.Window{session, week, fableWeek}, s.mark())
 	s.learn(fable, []quota.Window{session, week, fableWeek})
-	// A Fable request reaches the Fable week's limit, for three days; then a
-	// Haiku request, which that doesn't hold back, reaches the session's,
-	// which resets in two hours.
+	// The Haiku request isn't held back by the Fable week's limit, so it
+	// reaches the session's.
 	s.limit("work", []string{"7d_oi"}, start.Add(3*24*time.Hour), s.mark())
 	clock.now = start.Add(time.Hour)
 	s.limit("work", []string{"5h"}, start.Add(3*time.Hour), s.mark())
@@ -352,8 +342,7 @@ func TestAViewWithoutAccounts(t *testing.T) {
 func TestDueAgain(t *testing.T) {
 	tests := []struct {
 		name string
-		// read and probed are how long before start the account was last
-		// read and probed, or never when zero.
+		// Before start, or never if zero.
 		read, probed time.Duration
 		want         bool
 	}{
@@ -386,12 +375,10 @@ func TestDueAgain(t *testing.T) {
 func TestDue(t *testing.T) {
 	tests := []struct {
 		name string
-		// read and probed are how long before start the account was last
-		// read and probed, or never when zero.
+		// Before start, or never if zero.
 		read, probed time.Duration
-		// failed says whether that probe failed.
-		failed bool
-		want   bool
+		failed       bool
+		want         bool
 	}{
 		{name: "never read", want: true},
 		{name: "read 15 minutes ago", read: 15 * time.Minute, want: false},

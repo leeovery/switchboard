@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// place is where a session ran, as the router holds it: its directory and
-// its project.
 type place struct {
 	dir, project string
 }
@@ -26,7 +24,7 @@ func TestASessionsDirectoryAndProjectReachItsAssignmentTheStreamTheStateFileAndT
 	cut := "…" + strings.Repeat("a", 1024-len("…/project/")-len(redact.Placeholder)) + "/project/" + redact.Placeholder
 	tests := []struct {
 		name string
-		// dir and project are the headers' values run sends, "" for none.
+		// The header values run sends, "" for none.
 		dir, project string
 		want         place
 	}{
@@ -113,9 +111,7 @@ func TestAnAssignmentHoldsThePlaceItsSessionsLastRequestOfItsModelNamed(t *testi
 		name  string
 		at    place
 		model string
-		// want is where each of the session's models' assignments holds it
-		// ran.
-		want map[string]place
+		want  map[string]place
 	}{
 		{name: "naming none", model: opus, want: map[string]place{opus: {}}},
 		{name: "naming one", at: api, model: opus, want: map[string]place{opus: api}},
@@ -150,9 +146,6 @@ func TestAnAssignmentHoldsThePlaceItsSessionsLastRequestOfItsModelNamed(t *testi
 	}
 }
 
-// toldOfARequest reads the request stream of the router client reaches, as
-// it opens with a request in flight, releasing it once it has, until it tells
-// of the request done, and returns what it told of it.
 func toldOfARequest(t *testing.T, client *router.Client, release func()) []router.StreamEvent {
 	t.Helper()
 	events, err := client.Stream(t.Context())
@@ -170,8 +163,6 @@ func toldOfARequest(t *testing.T, client *router.Client, release func()) []route
 	return told
 }
 
-// sessionPlace is where the assignment of the session sessionID holds it
-// ran, as the router client reaches gives it.
 func sessionPlace(t *testing.T, client *router.Client) place {
 	t.Helper()
 	s, err := client.Session(t.Context(), sessionID)
@@ -181,8 +172,6 @@ func sessionPlace(t *testing.T, client *router.Client) place {
 	return place{s.Assignments[0].Dir, s.Assignments[0].Project}
 }
 
-// savedAssignment is what the state file at path holds of the one
-// assignment it keeps, each of its texts by its key.
 func savedAssignment(t *testing.T, path string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(path)

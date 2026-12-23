@@ -16,16 +16,12 @@ import (
 )
 
 const (
-	// promptID is the prompt the hints' tests' requests serve, and agentID
-	// the subagent that sends them, as Claude Code names them.
 	promptID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b"
 	agentID  = "a1b2c3d4e5f6"
-	// hintToken is shaped like a Claude token, though it's none.
+	// Shaped like a Claude token, but not one.
 	hintToken = "sk-ant-oat01-fake_hint-token-shaped"
 )
 
-// everyHint is each of the headers Claude Code tells of a request by, beside
-// its session.
 var everyHint = map[string]string{
 	claude.PromptHeader:      promptID,
 	claude.ClassHeader:       "subagent",
@@ -37,7 +33,6 @@ var everyHint = map[string]string{
 	claude.ToolTimesHeader:   "Bash=742;Read=9",
 }
 
-// hinted returns h with each of hints set, by its name, to its value.
 func hinted(h http.Header, hints map[string]string) http.Header {
 	h = h.Clone()
 	for name, value := range hints {
@@ -48,7 +43,6 @@ func hinted(h http.Header, hints map[string]string) http.Header {
 
 func TestTheLedgerHoldsWhatClaudeCodesHeadersSayOfARequest(t *testing.T) {
 	long := strings.Repeat("☃", 100)
-	// many are more tools' times than a line holds.
 	many := make([]string, ledger.ListMost+8)
 	for i := range many {
 		many[i] = fmt.Sprintf("Tool%02d=%d", i, i)
@@ -107,7 +101,6 @@ func TestTheRequestStreamTellsARequestsPromptClassAndAgentAsItsLineGivesThem(t *
 	tests := []struct {
 		name string
 		sent map[string]string
-		// want are the prompt, class and agent every event tells of.
 		want [3]string
 	}{
 		{name: "none"},
@@ -163,8 +156,6 @@ func TestTheRequestStreamTellsARequestsPromptClassAndAgentAsItsLineGivesThem(t *
 func TestClaudeCodesHeadersGoUpstreamUnchanged(t *testing.T) {
 	up := newUpstream(t, answerOK)
 	proxy := serveProxy(t, newRouter(t, up.URL))
-	// Each as Claude Code sends it, a token and a value longer than a line
-	// holds among them, which only the ledger hides and cuts.
 	sent := map[string]string{
 		claude.PromptHeader:    hintToken,
 		claude.ClassHeader:     "subagent",
