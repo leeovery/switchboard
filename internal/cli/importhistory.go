@@ -72,22 +72,10 @@ is passed over.`,
 }
 
 var (
-	// errImportUnanswered is what import fails with where the router closed
-	// without answering, as one stopping does, partway through or not.
-	errImportUnanswered = errors.New("the router closed before it answered, so the import may have stopped partway: what it took in stays, and importing again takes in the rest")
-	// errRouterBeforeImport is what import fails with where the router
-	// running is from before import, as one whose restart into an upgrade is
-	// still due.
+	errImportUnanswered   = errors.New("the router closed before it answered, so the import may have stopped partway: what it took in stays, and importing again takes in the rest")
 	errRouterBeforeImport = errors.New("the router running is older than this switchboard: restart it with switchboard service restart (or, run by hand, stop it and run switchboard serve again), then import again")
 )
 
-// importHistory imports the Macs' folders in dir, taken from the working
-// directory where it's relative, as importThrough does, holding the
-// import's lock throughout, and says what it took in, then each pool it kept
-// apart, as apartSaid says. It's refused at once, with
-// export.ErrImportRunning, where another holds the lock. Where no router
-// runs on a Mac with no config, it lays down the config of the Mac's folder
-// in dir instead, as restore does.
 func (a *app) importHistory(ctx context.Context, out, errOut io.Writer, dir string) error {
 	dir, err := a.absolute(dir)
 	if err != nil {
@@ -123,16 +111,12 @@ func (a *app) importHistory(ctx context.Context, out, errOut io.Writer, dir stri
 	return nil
 }
 
-// errNoRouterToAsk is what importThrough fails with where no router answers
-// on its control socket, as none runs, before it stages anything.
+// errNoRouterToAsk is its own value, so only a router missing before anything
+// is staged leads to a restore.
 var errNoRouterToAsk = fmt.Errorf("%w", errRouterDown)
 
-// importThrough has the router whose state directory is state import the
-// Macs' folders in dir, and returns what it took in: having asked it first
-// whether it's running an import, refusing, touching nothing, where it is,
-// and failing with errNoRouterToAsk where none runs; then staging the
-// folders foldersIn finds, as export.Stage stages them; then asking it to
-// take them in, and waiting for its answer.
+// The router is asked before anything is staged, so a running import's staged
+// folders aren't touched.
 func importThrough(ctx context.Context, client *router.Client, errOut io.Writer, state, dir string) (router.Imported, error) {
 	switch running, err := client.ImportRunning(ctx); {
 	case errors.Is(err, router.ErrNotRunning):
@@ -159,9 +143,6 @@ func importThrough(ctx context.Context, client *router.Client, errOut io.Writer,
 	return imported, nil
 }
 
-// fromImport is err, a router client's from asking of an import, as
-// fromRouter says, but errRouterBeforeImport where the router doesn't know
-// import.
 func fromImport(err error) error {
 	if errors.Is(err, router.ErrNoImport) {
 		return errRouterBeforeImport
@@ -169,11 +150,6 @@ func fromImport(err error) error {
 	return fromRouter(err)
 }
 
-// foldersIn returns the Macs' folders to import from dir into the Mac whose
-// state directory is state, as foldersFound finds them, saying on errOut
-// which it passed over, as sayPassed says them, the import carrying on
-// without them. It fails as foldersFound does, and where it passed over
-// every folder there was.
 func foldersIn(errOut io.Writer, state, dir string) ([]string, error) {
 	folders, passed, err := foldersFound(state, dir)
 	if sayErr := sayPassed(errOut, passed); sayErr != nil {
@@ -188,12 +164,7 @@ func foldersIn(errOut io.Writer, state, dir string) ([]string, error) {
 	return folders, nil
 }
 
-// foldersFound returns the Macs' folders in dir to import into the Mac whose
-// state directory is state, as export.Folders finds them, and those it
-// passes over, each as "<folder>: <why>": those export.Folders passes over,
-// and those the router would refuse, as idmove's Refusal says. It fails
-// where dir can't be read, as export.Folders does, and where a folder can't
-// be told, as Refusal does, giving those it passed over all the same.
+// foldersFound gives the folders passed over even when it fails.
 func foldersFound(state, dir string) (folders, passed []string, err error) {
 	found, err := export.Folders(dir, func(folder string, why error) { passed = append(passed, folder+": "+why.Error()) })
 	here := idmove.Here{Install: sync.OnceValues(func() (string, error) { return export.InstallID(state) })}
@@ -210,8 +181,6 @@ func foldersFound(state, dir string) (folders, passed []string, err error) {
 	return folders, passed, err
 }
 
-// sayPassed says on errOut, a line each, the folders an import passed over,
-// as foldersFound gives them.
 func sayPassed(errOut io.Writer, passed []string) error {
 	for _, said := range passed {
 		if _, err := fmt.Fprintln(errOut, "switchboard: passed over "+said); err != nil {
@@ -221,11 +190,6 @@ func sayPassed(errOut io.Writer, passed []string) error {
 	return nil
 }
 
-// apartSaid says a pool whose history an import keeps apart, why, as
-// identity.ApartSplit and its kin say, and how to read it: `kept the pool
-// "Acme" (q7mt) of mac-0123456789abcdef apart, as its accounts are in more
-// than one pool here: read it with --pool q7mt`; or, of one whose days an
-// import took in before alone, as identity.ApartBefore says, that those are.
 func apartSaid(p router.ApartPool) string {
 	pool := "the pool " + prose.Quoted(p.Label) + " (" + p.Pool + ") of " + export.FolderName(p.Install)
 	if p.Why == identity.ApartBefore {
@@ -241,18 +205,10 @@ func apartSaid(p router.ApartPool) string {
 	return "kept " + pool + " apart" + because + ": read it with --pool " + p.Pool
 }
 
-// importedSaid says what an import took in, as imported counts it: "imported
-// 1 folder: 27 days added, 3 merged, 12 past keeping left out, 27 days'
-// summaries".
 func importedSaid(imported router.Imported) string {
 	return "imported " + prose.Counted(imported.Folders, "folder") + ": " + daysImported(imported)
 }
 
-// daysImported says how an import took in its days: the summaries copied in,
-// as summariesImported says them, where it added and merged no day; else
-// those added, merged and left out as past keeping, each where there's any,
-// then every summary copied in, whichever days they're of, where any was;
-// else nothing new.
 func daysImported(imported router.Imported) string {
 	days := imported.Days
 	if days.Added == 0 && days.Merged == 0 && imported.Summaries > 0 {
@@ -280,9 +236,6 @@ func daysImported(imported router.Imported) string {
 	return strings.Join(said, ", ")
 }
 
-// summariesImported says the summaries an import copied in, then the days
-// whose lines it left out as past keeping, where there's any: "12 days'
-// summaries, 12 days' lines past keeping left out".
 func summariesImported(imported router.Imported) string {
 	said := daysOf(imported.Summaries, "summary", "summaries")
 	if imported.Days.PastKeep > 0 {
@@ -291,8 +244,6 @@ func summariesImported(imported router.Imported) string {
 	return said
 }
 
-// daysOf counts n days' things, one or many, as one and many name them: "1
-// day's summary", "12 days' summaries".
 func daysOf(n int, one, many string) string {
 	if n == 1 {
 		return "1 day's " + one

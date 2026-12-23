@@ -20,10 +20,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A config naming no pools once the move is done, the router down, has the
-// verbs that probe, count or list pools take them as the record keeps them,
-// as those reading the files do: the probe narrowed to the pool asked, one
-// not among them refused, and the pool named once there's a second.
 func TestTheVerbsProbingCountingOrListingPoolsTakeThemAsTheyStand(t *testing.T) {
 	deps := unpooledDeps(t, unpooledConfig, true)
 	probed := []struct {
@@ -74,8 +70,6 @@ func TestTheVerbsProbingCountingOrListingPoolsTakeThemAsTheyStand(t *testing.T) 
 	}
 }
 
-// A config naming no pools once the move is done labels a pool as the record
-// keeps it, as this Mac's config last wrote it, in every verb's JSON alike.
 func TestThePoolsOfAConfigNamingNoneAreLabelledAsTheRecordKeepsThem(t *testing.T) {
 	deps := unpooledDeps(t, unpooledConfig, true)
 	for _, args := range [][]string{{"requests"}, {"events"}} {
@@ -91,11 +85,6 @@ func TestThePoolsOfAConfigNamingNoneAreLabelledAsTheRecordKeepsThem(t *testing.T
 	}
 }
 
-// requests --account without --pool reads the account's requests in the
-// pool it's in now, as a verb naming accounts takes their pool from them,
-// none asked for where every pool is fenced: so one moved from Default into
-// Acme has its requests in Acme listed, never Default's with them; with
-// --pool, those in that pool alone.
 func TestRequestsOfAnAccountAreReadInThePoolItsInNow(t *testing.T) {
 	for _, fenced := range []bool{false, true} {
 		deps := pooledDeps(t, fenced)
@@ -118,9 +107,6 @@ func TestRequestsOfAnAccountAreReadInThePoolItsInNow(t *testing.T) {
 	}
 }
 
-// defaultFencedConfig is pooledConfig with Default fenced and Acme not, so
-// the pool the verbs act on without --pool is Acme, and the work in no pool
-// Default's.
 const defaultFencedConfig = `[[account]]
 id    = "work"
 label = "Work"
@@ -141,14 +127,6 @@ id    = "q7mt"
 label = "Acme"
 `
 
-// requests --account without --pool, of an account neither the config nor
-// the accounts record places in a pool, reads its requests in the pool its
-// newest one was routed in, as of a session: one an import brought, whose
-// pool the record doesn't keep, its requests in the other Mac's pool; and
-// one removed before pools, its requests in no pool, so the first's,
-// Default's, though Acme is the pool the verbs act on without --pool. Each
-// has an older request in another pool, never read beside them. One with no
-// requests has none read, in no pool named.
 func TestRequestsOfAnAccountNoPoolPlacesAreReadInThePoolItsNewestWasRoutedIn(t *testing.T) {
 	deps := pooledDeps(t, false)
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -190,9 +168,6 @@ func TestRequestsOfAnAccountNoPoolPlacesAreReadInThePoolItsNewestWasRoutedIn(t *
 	}
 }
 
-// requests --account without --pool, of an account removed from a pool the
-// accounts record no longer keeps, can't read it: refused, saying so, never
-// asking for a --pool that wasn't given.
 func TestRequestsOfAnAccountInAPoolNothingKeepsAreRefusedSayingSo(t *testing.T) {
 	deps := pooledDeps(t, false)
 	err := identity.NewFile(stateDir(t, deps)).Update(func(r *identity.Record) error {
@@ -209,9 +184,6 @@ func TestRequestsOfAnAccountInAPoolNothingKeepsAreRefusedSayingSo(t *testing.T) 
 	}
 }
 
-// Once the first pool the accounts record notes is no longer configured, as
-// after pool remove of an emptied Default, the work recorded in no pool is
-// the config's first pool's, as the router routes it: never in no pool.
 func TestWorkInNoPoolIsTheConfigsFirstOnceTheOneNotedIsRemoved(t *testing.T) {
 	deps := pooledDeps(t, false)
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -241,8 +213,6 @@ func TestWorkInNoPoolIsTheConfigsFirstOnceTheOneNotedIsRemoved(t *testing.T) {
 	}
 }
 
-// A damaged accounts record is read for the first pool once a verb, and
-// warned of once, by the pool's read and the ledger's alike.
 func TestTheFirstPoolIsReadOnceAVerb(t *testing.T) {
 	deps := pooledDeps(t, false)
 	writeStateFile(t, stateDir(t, deps), "accounts.json", []byte("{\n"))
@@ -254,10 +224,6 @@ func TestTheFirstPoolIsReadOnceAVerb(t *testing.T) {
 	}
 }
 
-// The dashboard's ledger reads the first pool afresh at each ask, as it may
-// stay open across the move to pools: opened before there's a history to
-// wait on it, its work in no pool is in no pool until the move notes the
-// first pool, then the first's.
 func TestTheDashboardsLedgerReadsTheFirstPoolAfresh(t *testing.T) {
 	cfg, state := dashboardBeforePools(t)
 	if n := sideInDefault(cfg.Ledger); n != 1 {
@@ -269,9 +235,6 @@ func TestTheDashboardsLedgerReadsTheFirstPoolAfresh(t *testing.T) {
 	}
 }
 
-// A turn's ledger reads the first pool afresh at each ask too, as the one
-// the dashboard opens with does: made before the move to pools, its work in
-// no pool is the first's once the move notes it.
 func TestATurnsLedgerReadsTheFirstPoolAfresh(t *testing.T) {
 	cfg, state := dashboardBeforePools(t)
 	turned, err := cfg.Turn(t.Context(), "", watch.SamePool)
@@ -288,10 +251,6 @@ func TestATurnsLedgerReadsTheFirstPoolAfresh(t *testing.T) {
 	}
 }
 
-// dashboardBeforePools is the dashboard opened on a config of two accounts
-// and no pools, its accounts moved onto their ids but its history not yet
-// moved to pools, and its state directory, whose ledger holds today
-// pooledLines: side's p3 in Default, and its p1 in no pool.
 func dashboardBeforePools(t *testing.T) (*watch.Config, string) {
 	t.Helper()
 	deps := testDeps(map[string]string{"XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
@@ -311,7 +270,6 @@ func dashboardBeforePools(t *testing.T) (*watch.Config, string) {
 	return cfg, state
 }
 
-// sideInDefault is how many of side's sessions l reads in Default today.
 func sideInDefault(l views.Ledger) int {
 	days := l.Days(ledgerNow)
 	for _, a := range days[len(days)-1].Accounts {
@@ -322,10 +280,6 @@ func sideInDefault(l views.Ledger) int {
 	return 0
 }
 
-// The dashboard reads the router's files of events of the pool it shows
-// alone, the one the verbs read with none named, so the Log's Events and
-// Runway's LATELY, which both read them through it, tell nothing of
-// another pool's.
 func TestTheDashboardReadsTheEventsOfThePoolItShowsAlone(t *testing.T) {
 	deps := pooledDeps(t, false)
 	fileEvent(t, deps, "2026-10-07", eventLine(runOne, 6, status.Event{At: october(7, 12, 10, 0), Kind: status.EventCap, Account: "side", Windows: []string{"5h"}}))
@@ -352,10 +306,6 @@ func TestTheDashboardReadsTheEventsOfThePoolItShowsAlone(t *testing.T) {
 	}
 }
 
-// The dashboard's Log names the pool a pin set or cleared with force cleared
-// the own pins of where the files hold more than one pool's work: with two
-// pools, and with one once the other is removed; but none where there never
-// was another.
 func TestTheDashboardNamesThePoolsOfItsEventsWhereThereAreSeveral(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -383,8 +333,6 @@ func TestTheDashboardNamesThePoolsOfItsEventsWhereThereAreSeveral(t *testing.T) 
 	}
 }
 
-// poolsNamedBy are the labels named gives the pools with the ids given, none
-// where named is nil.
 func poolsNamedBy(named func(id string) string, ids ...string) []string {
 	if named == nil {
 		return nil
@@ -396,8 +344,6 @@ func poolsNamedBy(named func(id string) string, ids ...string) []string {
 	return labels
 }
 
-// Where nothing names the pools, the dashboard reads none of the router's
-// files of events, warning why, never every pool's together.
 func TestTheDashboardReadsNoEventsWhereNothingNamesThePools(t *testing.T) {
 	deps := unpooledDeps(t, unpooledConfig, false)
 	cfg := recordWatch(t, &deps)
@@ -412,9 +358,6 @@ func TestTheDashboardReadsNoEventsWhereNothingNamesThePools(t *testing.T) {
 	}
 }
 
-// An event naming a pool since removed is no pool's; and where the accounts
-// record notes no first pool, work naming none is the config's first pool's,
-// as the router routes it.
 func TestWorkNamingAPoolRemovedIsNoPoolsAndNoneWithTheFirstUnknownTheConfigsFirsts(t *testing.T) {
 	deps := pooledDeps(t, false)
 	fileEvent(t, deps, "2026-10-07", eventLine(runOne, 6, status.Event{At: october(7, 12, 30, 0), Kind: status.EventStarted, Session: sessionC, Account: "work", Pool: "x9z9", Reason: status.ReasonNew}))
@@ -449,8 +392,6 @@ func TestWorkNamingAPoolRemovedIsNoPoolsAndNoneWithTheFirstUnknownTheConfigsFirs
 	}
 }
 
-// An account that worked in two pools on one day is read in each with its
-// work there alone, its requests and its day's sessions alike.
 func TestAnAccountsDayInTwoPoolsIsReadInEachByItsOwnWork(t *testing.T) {
 	deps := pooledDeps(t, false)
 	var lines bytes.Buffer
@@ -496,8 +437,6 @@ func TestAnAccountsDayInTwoPoolsIsReadInEachByItsOwnWork(t *testing.T) {
 	}
 }
 
-// With two pools, the text of the verbs reading the files names the pool it
-// reads first, as status and usage do, and tells of its accounts alone.
 func TestTheVerbsTextNamesThePoolOnceThereIsASecond(t *testing.T) {
 	deps := pooledDeps(t, false)
 	writeReadings(t, readings.Dir(stateDir(t, deps)),
@@ -536,8 +475,6 @@ func TestTheVerbsTextNamesThePoolOnceThereIsASecond(t *testing.T) {
 	}
 }
 
-// history --json, history --windows --json and sessions --json name the pool
-// they read alike, by its id and its label, the pool named, else the first.
 func TestTheVerbsJSONNamesThePoolItReadsAlike(t *testing.T) {
 	deps := pooledDeps(t, false)
 	tests := []struct {

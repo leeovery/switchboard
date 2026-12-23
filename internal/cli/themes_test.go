@@ -22,7 +22,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// lakeTheme is a theme file of Nord's base tokens, its canvas its own.
 const lakeTheme = `text.primary = #ECEFF4
 text.secondary = #E5E9F0
 text.tertiary = #D8DEE9
@@ -44,7 +43,6 @@ border = #4C566A
 text.on-attention = #ECEFF4
 `
 
-// truecolour is an environment whose terminal shows every colour.
 var truecolour = map[string]string{"CLICOLOR_FORCE": "1", "TERM": "xterm-256color", "COLORTERM": "truecolor"}
 
 func TestDashboardIsDrawnInTheThemesChosen(t *testing.T) {
@@ -188,7 +186,7 @@ func TestDashboardShowsGraphsSectionsKept(t *testing.T) {
 func TestDashboardGroupsTheOverviewsWindowsAsKeptElseAsConfigured(t *testing.T) {
 	tests := []struct {
 		name, prefs string
-		// layout is [usage] by in the config, "" for none.
+		// "" for none.
 		layout string
 		want   dashboard.By
 	}{
@@ -217,12 +215,6 @@ func TestDashboardGroupsTheOverviewsWindowsAsKeptElseAsConfigured(t *testing.T) 
 	}
 }
 
-// A prefs.json of a build with the History tab, showing it and keeping what
-// its views showed, opens the dashboard on Trends, its pictures' home, with
-// YEAR shown beside Trends' sections kept, to keep so; Accounts' Tokens
-// split as History's Tokens' was, where Accounts' kept none; the rest as
-// kept, but whether w showed each model's own window, which no build keeps
-// now.
 func TestDashboardOpensOnTrendsWhereHistoryWasKept(t *testing.T) {
 	tests := []struct {
 		name, prefs string
@@ -263,8 +255,6 @@ func TestDashboardOpensOnTrendsWhereHistoryWasKept(t *testing.T) {
 	}
 }
 
-// A prefs.json whose tab is no longer History's opens Trends with the
-// sections kept, keeping nothing as it opens.
 func TestDashboardKeepsTrendsAsItOpensOnlyInHistorysPlace(t *testing.T) {
 	deps := statusDeps(t, fakeClaudeAPI(t), nil)
 	writePrefs(t, deps, `{"tab": "graphs", "graphs_tab": {"sections": ["glance"]}}`)
@@ -276,9 +266,6 @@ func TestDashboardKeepsTrendsAsItOpensOnlyInHistorysPlace(t *testing.T) {
 	}
 }
 
-// Accounts opens on the sub-tab prefs.json keeps, and the dial on its period,
-// kept in its own place or, by a build from before, under Accounts; none
-// kept, as it opens at first: Compare, this week.
 func TestDashboardShowsAccountsAsKept(t *testing.T) {
 	tests := []struct {
 		name, prefs string
@@ -303,8 +290,6 @@ func TestDashboardShowsAccountsAsKept(t *testing.T) {
 	}
 }
 
-// Sessions opens on the sub-tab prefs.json keeps; none kept, as it opens at
-// first: the Switchboard.
 func TestDashboardShowsSessionsAsKept(t *testing.T) {
 	tests := []struct {
 		name, prefs string
@@ -327,8 +312,6 @@ func TestDashboardShowsSessionsAsKept(t *testing.T) {
 	}
 }
 
-// The Log shows the columns prefs.json keeps shown; none kept, those shown
-// at first.
 func TestDashboardShowsTheLogsColumnsAsKept(t *testing.T) {
 	tests := []struct {
 		name, prefs string
@@ -351,8 +334,6 @@ func TestDashboardShowsTheLogsColumnsAsKept(t *testing.T) {
 	}
 }
 
-// The Log's oldest day is as [ledger] keep says: 400 days where it doesn't
-// say, and forever as dayfile.Forever.
 func TestDashboardKeepsTheLedgerAsTheConfigSays(t *testing.T) {
 	tests := []struct {
 		name, ledger string
@@ -417,11 +398,9 @@ func TestACorruptPreferencesFileLeavesTheDefaults(t *testing.T) {
 func TestUsageIsPrintedInTheThemeForTheTerminalsBackground(t *testing.T) {
 	tests := []struct {
 		name string
-		// prefs is what prefs.json holds, "" for none.
-		prefs      string
-		background color.Color
-		// want is the theme's text.primary, as a foreground's SGR, and
-		// canvas its canvas, as a background's.
+		// "" for none.
+		prefs        string
+		background   color.Color
 		want, canvas string
 	}{
 		{name: "a dark terminal: the dark default, nord", background: color.Black, want: "38;2;236;239;244", canvas: "48;2;46;52;64"},
@@ -535,8 +514,6 @@ func TestTheTerminalsBackgroundIsntAskedOfAnythingButATerminal(t *testing.T) {
 	}
 }
 
-// writePrefs writes the preferences file commands run with deps find,
-// holding content.
 func writePrefs(t *testing.T, deps cli.Deps, content string) {
 	t.Helper()
 	path := filepath.Join(stateDir(t, deps), "prefs.json")
@@ -548,7 +525,6 @@ func writePrefs(t *testing.T, deps cli.Deps, content string) {
 	}
 }
 
-// writeTheme writes a theme file named for slug in dir, holding content.
 func writeTheme(t *testing.T, dir, slug, content string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -559,7 +535,6 @@ func writeTheme(t *testing.T, dir, slug, content string) {
 	}
 }
 
-// themesDir is where commands run with deps find the themes.
 func themesDir(t *testing.T, deps cli.Deps) string {
 	t.Helper()
 	dir, err := config.ThemesDir(deps.Getenv, deps.HomeDir)

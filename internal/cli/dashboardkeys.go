@@ -9,11 +9,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// keysColumns is the width the dashboard's help wraps its keys to.
 const keysColumns = 78
 
-// keysSaid says, of each page the dashboard's help names, by its name, what
-// its keys do where their words don't say it.
 var keysSaid = map[string]string{
 	"every page": "t, p and P work where they apply: t not under NO_COLOR, p neither with one account, " +
 		"unless a pin set from the command line stands, nor with --probe, nor in a pool with no accounts, and P " +
@@ -44,10 +41,6 @@ var keysSaid = map[string]string{
 		"opens the chosen turn into its requests, or the chosen request's details.",
 }
 
-// dashboardKeys are the dashboard's keys, a page's to a paragraph, as the
-// watch lists them for its help, so the two never drift: each page's name,
-// then its keys, each by its key and what it does, kept whole on a line; and
-// under them, what keysSaid says of the page.
 func dashboardKeys() string {
 	var pages []string
 	for _, p := range watch.EveryPagesKeys() {
@@ -67,9 +60,6 @@ func dashboardKeys() string {
 	return strings.Join(pages, "\n\n")
 }
 
-// wrapped are parts run together a space apart on lines keysColumns wide at
-// most, the first after lead, the rest four cells in, each part whole on a
-// line.
 func wrapped(lead string, parts []string) []string {
 	const indent = "   "
 	var lines []string

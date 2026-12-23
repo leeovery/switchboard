@@ -20,30 +20,22 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// The runs of the router in the events' tests: one started on the 6th, and
-// one after a restart on the 7th, whose ids start again from 1.
+// The second run is after a restart, and its ids start again from 1.
 var (
 	runOne = october(6, 8, 0, 0)
 	runTwo = october(7, 12, 20, 0)
 )
 
-// filed is a version of an event, as the router filed it under the local day
-// with the given date.
 type filed struct {
 	date string
 	line events.Line
 }
 
-// eventLine is the version of the event with the given id, of the run given,
-// as e has it.
 func eventLine(run time.Time, id int, e status.Event) events.Line {
 	e.ID = id
 	return events.Line{Event: e, Run: run}
 }
 
-// The events of the events' tests, as the router filed them: personal's
-// limit, filed again past midnight as it counts the session it moved; and
-// today's, the last of them told by the router started again.
 var (
 	limitTold  = eventLine(runOne, 1, status.Event{At: october(6, 22, 0, 0), Kind: status.EventLimit, Account: "personal", Windows: []string{"5h"}, Until: october(6, 23, 58, 0)})
 	limitMoved = eventLine(runOne, 1, status.Event{At: october(6, 22, 0, 0), Kind: status.EventLimit, Account: "personal", Windows: []string{"5h"}, Until: october(6, 23, 58, 0),
@@ -68,8 +60,6 @@ var (
 	}
 )
 
-// eventsDeps are deps whose state directory holds the events' tests' files,
-// a line among today's that isn't an event, by a clock stopped at ledgerNow.
 func eventsDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	deps := testDeps(nil, t.TempDir())
@@ -82,18 +72,13 @@ func eventsDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// fileEvent appends line to the router's events' file of the local day with
-// the given date, as the router files it, for commands run with deps: never
-// rewriting the file, as a follower reads on from where it last ended.
 func fileEvent(t *testing.T, deps cli.Deps, date string, line events.Line) {
 	t.Helper()
 	fileLines(t, deps, date, eventJSON(t, line))
 }
 
-// fileLines appends lines, each with its line ending, to the router's events'
-// file of the local day with the given date, as fileEvent does: as a router
-// files them that has moved the history onto the accounts' ids, as it does
-// as it first starts, so it's marked done.
+// A router that files events has moved the history onto the accounts' ids, so
+// the move is marked done.
 func fileLines(t *testing.T, deps cli.Deps, date, lines string) {
 	t.Helper()
 	state := stateDir(t, deps)
@@ -105,15 +90,11 @@ func fileLines(t *testing.T, deps cli.Deps, date, lines string) {
 	appendTo(t, filepath.Join(dir, "events-"+date+".jsonl"), lines)
 }
 
-// withALaterField is the JSON of lines, each a line, with a field no release
-// before a later one knows added to each.
 func withALaterField(lines string) string {
 	return strings.ReplaceAll("\n"+lines, "\n{", `
 {"a_later_field":{"kept":true},`)[1:]
 }
 
-// eventJSON is line's JSON, as the router files it, its times in UTC, and a
-// line ending.
 func eventJSON(t *testing.T, lines ...events.Line) string {
 	t.Helper()
 	var b strings.Builder
@@ -128,16 +109,11 @@ func eventJSON(t *testing.T, lines ...events.Line) string {
 	return b.String()
 }
 
-// printedJSON is what events prints as JSON of lines: each as the router
-// files it, as eventJSON gives it, its schema first.
 func printedJSON(t *testing.T, lines ...events.Line) string {
 	t.Helper()
 	return withSchema(eventJSON(t, lines...))
 }
 
-// todaysEvents is what events prints of today's events, each time as every
-// time of an event is said: today's by its time of day, in a column as wide
-// as a time with its weekday.
 const todaysEvents = `Wed 7 Oct 2026, so far
   09:00      18bb2c41  started   work
   10:00                pressure  work        its 5-hour to run out at 12:30
@@ -146,8 +122,6 @@ const todaysEvents = `Wed 7 Oct 2026, so far
   12:30                health                unhealthy: most requests failing
 `
 
-// eventsFromThe6th is what events prints of the 6th's events and today's,
-// another day's times with its weekday, every day's in one set of columns.
 const eventsFromThe6th = `Tue 6 Oct 2026
   Tue 22:00            limit     personal         its 5-hour window, till 23:58: its session moves to side
   Tue 22:05  5b0e7c1a  moved     personal → side  personal reached its limit
@@ -219,9 +193,6 @@ func TestEventsJSONPrintsEachEventAsTheRouterFilesIt(t *testing.T) {
 	}
 }
 
-// A move after midnight says when the pressure told the day before runs out,
-// as the Log's Events say it: the events are told from views.EventsFrom the
-// first day listed, those before it printed in no form.
 func TestEventsTellAMoveAfterMidnightWhenThePressureToldTheDayBeforeRunsOut(t *testing.T) {
 	hm := viewstest.PressureTheDayBefore()
 	deps := testDeps(nil, t.TempDir())
@@ -250,9 +221,6 @@ func TestEventsTellAMoveAfterMidnightWhenThePressureToldTheDayBeforeRunsOut(t *t
 	}
 }
 
-// A hold lifted across a restart says when it lifted, as the Log's Events
-// say it: its lift is the room again of its account a later run told,
-// paired with it as the text is told; the JSON prints each as it was filed.
 func TestEventsTellAHoldLiftedAcrossARestartWhenItLifted(t *testing.T) {
 	deps := testDeps(nil, t.TempDir())
 	deps.Now = func() time.Time { return ledgerNow }
@@ -288,10 +256,6 @@ func TestEventsWithoutAnyFilesSaysThereAreNone(t *testing.T) {
 	}
 }
 
-// follow runs switchboard with args, which follow the events' files, with
-// deps, looking for lines every few milliseconds, its output a terminal
-// where form says, and returns what it prints, and what interrupts it and
-// returns its exit status and what it printed on stderr.
 func follow(t *testing.T, deps cli.Deps, form printForm, args ...string) (*syncBuffer, func() (int, string)) {
 	t.Helper()
 	deps.FollowEvery = 5 * time.Millisecond
@@ -349,10 +313,8 @@ func TestEventsFollowPrintsEachLineAsItsFiled(t *testing.T) {
 }
 
 func TestEventsFollowPrintsAnEventFiledAsItStartsOnce(t *testing.T) {
-	// The router files an event each time the clock is read, the first few
-	// times: so one is filed at each step as events starts to follow, between
-	// the follower being set up and the listing reading the files among them,
-	// and as it follows.
+	// The router files an event each time the clock is read, the first few times, so
+	// one lands between the follower being set up and the listing reading.
 	const filings = 6
 	filedAsItStarts := make([]events.Line, filings)
 	for i := range filedAsItStarts {
@@ -405,8 +367,6 @@ func TestEventsFollowPrintsAnEventFiledAsItStartsOnce(t *testing.T) {
 	}
 }
 
-// appendLines appends lines to the file at path, as appendTo does, for a
-// goroutine other than the test's: it returns what failed.
 func appendLines(path, lines string) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err != nil {
@@ -447,8 +407,8 @@ func TestEventsFollowPrintsNothingAgainAsTheDayIsCompressed(t *testing.T) {
 
 	listed := printedJSON(t, restartDue, routerUnwell)
 	stdout.waitFor(t, listed)
-	// The router filed a last line under the day, and the day was compressed,
-	// before the follower looked again, as over a quiet weekend.
+	// The day is compressed before the follower looks again, as over a quiet
+	// weekend.
 	dir := ledger.Dir(stateDir(t, deps))
 	plain := filepath.Join(dir, "events-2026-10-07.jsonl")
 	last := eventLine(runTwo, 2, status.Event{At: october(7, 13, 10, 0), Kind: status.EventHealth})
@@ -496,8 +456,6 @@ func TestEventsFollowPrintsALineFiledUnderTheDayAfterOnce(t *testing.T) {
 			stdout, interrupt := follow(t, deps, tt.form, "events", "--since", "12:30", "-f")
 
 			stdout.waitFor(t, tt.listed)
-			// Past midnight, the follower comes to the day after, and hands on
-			// its lines from its first.
 			clock.Store(october(8, 0, 0, 10).UnixNano())
 			want := tt.listed + tt.filed
 			stdout.waitFor(t, want)
@@ -523,14 +481,13 @@ func TestEventsFollowMovesOnADayAtATime(t *testing.T) {
   12:30        health    unhealthy: most requests failing
 `
 	stdout.waitFor(t, printed)
-	// Past midnight, the day before is followed until the router files under
-	// the next.
+	// Past midnight, the day before is followed until the router files under the
+	// next.
 	clock.Store(october(8, 0, 0, 10).UnixNano())
 	fileEvent(t, deps, "2026-10-07", eventLine(runTwo, 2, status.Event{At: october(7, 23, 59, 50), Kind: status.EventRoom, Account: "personal", Windows: []string{"5h"}}))
 	printed += "  Wed 23:59    open    personal  its 5-hour window reset\n"
 	stdout.waitFor(t, printed)
-	// A day later, as after a follower was suspended, it reads the rest of
-	// the day it followed, then the day between, then today's.
+	// A day later, as after a follower was suspended.
 	clock.Store(october(9, 0, 0, 20).UnixNano())
 	fileEvent(t, deps, "2026-10-07", eventLine(runTwo, 3, status.Event{At: october(7, 23, 59, 55), Kind: status.EventHealth}))
 	fileEvent(t, deps, "2026-10-08", eventLine(runTwo, 4, status.Event{At: october(8, 0, 0, 5), Kind: status.EventStarted, Session: sessionB, Account: "side",

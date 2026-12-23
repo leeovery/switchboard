@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// A dashboard restarts as the dashboard command, run as the binary, with the
-// config file --config named, and its own flags and interval, the interval
-// only where it isn't the default; never the pool, which is carried.
 func TestARestartedDashboardsCommandLineIsTheDashboards(t *testing.T) {
 	const exe = "/test/bin/switchboard"
 	tests := []struct {
@@ -34,7 +31,6 @@ func TestARestartedDashboardsCommandLineIsTheDashboards(t *testing.T) {
 	}
 }
 
-// An upgrade's version is read as --version prints it, and only so.
 func TestAnUpgradesVersionIsReadAsVersionPrintsIt(t *testing.T) {
 	tests := []struct {
 		out     string

@@ -20,11 +20,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// The tokens the organizations API answers for, each in its organization:
-// personal's own; side's new one, its own subscription's; another of
-// personal's subscription; one it doesn't answer for; a stale one of side's,
-// which it refuses; work's, of a subscription of its own; and one it answers
-// for naming no organization.
 const (
 	personalsToken = "test-token-personal"
 	madeSide       = "test-token-side"
@@ -35,11 +30,8 @@ const (
 	madeUnnamed    = "test-token-unnamed"
 )
 
-// signIn is the sign-in address the fake setup-token hands over.
 const signIn = "https://claude.ai/oauth/authorize?code=test-sign-in"
 
-// What accounts token says of each step, as a making goes: starting is the
-// other accounts' tokens checked, then setup-token started, two lines.
 const (
 	starting = "Checking the other accounts' tokens, to tell their subscriptions from this one's.\n" +
 		"Starting claude setup-token: its sign-in page opens in the browser once it's ready."
@@ -49,9 +41,6 @@ const (
 	private = "Close any other private window first: they all share one sign-in."
 )
 
-// organizationsAPI takes the tokens it names an organization for, naming
-// it, refuses every other, and doesn't answer for madeUnanswered, noting
-// each token it's asked about.
 type organizationsAPI struct {
 	URL string
 
@@ -97,18 +86,12 @@ func newOrganizationsAPI(t *testing.T) *organizationsAPI {
 	return api
 }
 
-// askedAbout reports whether the API was asked about token.
 func (a *organizationsAPI) askedAbout(token string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return slices.Contains(a.asked, token)
 }
 
-// fakeTokenMaker stands in for claude setup-token: it opens the sign-in
-// address with the opener it's given, reports each step, and makes token,
-// or fails with err, before it says it made one, or, where made is set,
-// after. waiting runs as it waits for the approval, and stop has it wait
-// then till it's stopped; madeIt runs once it says it made the token.
 type fakeTokenMaker struct {
 	token   string
 	err     error
@@ -145,8 +128,6 @@ func (m *fakeTokenMaker) Make(ctx context.Context, s setuptoken.Signing) (tokens
 	return tokens.Parse(m.token)
 }
 
-// opener opens a sign-in address as opening says, or fails with err, noting
-// each it's asked to open.
 type opener struct {
 	opening setuptoken.Opening
 	err     error
@@ -158,8 +139,6 @@ func (o *opener) Open(_ context.Context, address setuptoken.Address) (setuptoken
 	return o.opening, o.err
 }
 
-// screenFailure is setup-token's failure, as a *setuptoken.ScreenError is,
-// having shown screen.
 type screenFailure struct {
 	screen string
 }
@@ -169,10 +148,6 @@ func (screenFailure) Error() string {
 }
 func (e screenFailure) Screen() string { return e.screen }
 
-// makingDeps are commands' deps at a terminal, personal, the primary, with
-// its token, and side, with a stale one, configured, checked by api, the
-// token made by maker, its sign-in opened by browser, and by private in a
-// private window.
 func makingDeps(t *testing.T, api *organizationsAPI, maker *fakeTokenMaker, browser, private *opener) cli.Deps {
 	t.Helper()
 	deps, _ := accountsDeps(t, api.URL, personalAndSide)
@@ -187,7 +162,6 @@ func makingDeps(t *testing.T, api *organizationsAPI, maker *fakeTokenMaker, brow
 	return deps
 }
 
-// lines are each of the lines given, ended.
 func lines(each ...string) string {
 	return strings.Join(each, "\n") + "\n"
 }
@@ -246,9 +220,6 @@ func TestAccountsTokenMakesTheTokenAtATerminal(t *testing.T) {
 	}
 }
 
-// The other accounts' tokens are checked before the token's made, so its
-// organization is compared with theirs; the account's own token isn't asked
-// about.
 func TestAccountsTokenRefusesAnotherAccountsSubscription(t *testing.T) {
 	api := newOrganizationsAPI(t)
 	maker := &fakeTokenMaker{token: madeTwice}
@@ -272,8 +243,6 @@ func TestAccountsTokenRefusesAnotherAccountsSubscription(t *testing.T) {
 	}
 }
 
-// A making that saves nothing says so in setup's words, what to do now
-// being to run the command again, or with --paste, and fails.
 func TestAccountsTokenSaysAMakingThatSavedNothing(t *testing.T) {
 	switchboard := filepath.Join(t.TempDir(), "switchboard")
 	if err := os.WriteFile(switchboard, []byte("#!/bin/sh\n"), 0o700); err != nil {
@@ -328,8 +297,6 @@ func TestAccountsTokenSaysAMakingThatSavedNothing(t *testing.T) {
 	}
 }
 
-// A token made, but unread or not saved, lasts a year on the account, so
-// it's shown, to copy, with why, and how to paste it.
 func TestAccountsTokenShowsATokenMadeButNotSaved(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -414,17 +381,12 @@ func TestAccountsTokenShowsATokenMadeButNotSaved(t *testing.T) {
 	}
 }
 
-// runHolding runs the command line as run does, at a terminal, and returns
-// too the lines it printed on stdout once a token was made while held held
-// no interrupts.
 func runHolding(t *testing.T, deps cli.Deps, held *heldInterrupts, args ...string) (result, []string) {
 	t.Helper()
 	got, stdout := runWriting(t, deps, &holdingWriter{held: held}, args...)
 	return got, stdout.unheld
 }
 
-// runWriting runs the command line as run does, at a terminal, writing its
-// stdout to stdout.
 func runWriting(t *testing.T, deps cli.Deps, stdout *holdingWriter, args ...string) (result, *holdingWriter) {
 	t.Helper()
 	root := cli.NewRootCommand(deps)
@@ -437,9 +399,6 @@ func runWriting(t *testing.T, deps cli.Deps, stdout *holdingWriter, args ...stri
 	return result{stdout: stdout.String(), stderr: stderr.String(), code: code}, stdout
 }
 
-// An interrupt once setup has let the interrupts go, as the ending prints,
-// reaches the command's own hold alone, which says it saves the token first
-// and ends the command as interrupted, the ending printed in full.
 func TestAccountsTokenInterruptedAsItsEndingPrintsEndsInterrupted(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -490,8 +449,6 @@ func TestAccountsTokenInterruptedAsItsEndingPrintsEndsInterrupted(t *testing.T) 
 	}
 }
 
-// With one account there's no other token to check, so none is, and
-// nothing says so.
 func TestAccountsTokenOfTheOnlyAccountChecksNoOther(t *testing.T) {
 	api := newOrganizationsAPI(t)
 	deps, _ := accountsDeps(t, api.URL, "[[account]]\nid    = \"personal\"  # do not edit: links the account to its history\nlabel = \"Personal\"\n")
@@ -511,10 +468,6 @@ func TestAccountsTokenOfTheOnlyAccountChecksNoOther(t *testing.T) {
 	}
 }
 
-// holdingWriter keeps what's written, noting each line written, once the
-// interrupts were first held, while none held them.
-// Where interruptAt is set, it sends an interrupt as that line is
-// written, noting how many holds held the interrupts then.
 type holdingWriter struct {
 	bytes.Buffer
 	held        *heldInterrupts
@@ -535,9 +488,6 @@ func (w *holdingWriter) Write(p []byte) (int, error) {
 	return w.Buffer.Write(p)
 }
 
-// Where an other account's token can't be checked, its organization isn't
-// known, so a token made for its subscription is saved, as the design
-// accepts.
 func TestAccountsTokenSavesATokenWhereAnotherAccountsOrganizationIsntKnown(t *testing.T) {
 	api := newOrganizationsAPI(t)
 	deps := makingDeps(t, api, &fakeTokenMaker{token: madeTwice}, &opener{}, &opener{opening: setuptoken.Opening{Opened: setuptoken.OpenedPrivately}})
@@ -612,9 +562,6 @@ func TestAccountsTokenInterruptedOnceTheTokensMadeSavesItFirst(t *testing.T) {
 	}
 }
 
-// heldInterrupts stands in for the process's interrupts, held as a token
-// made is saved, by any number of holds at once: one sent reaches each hold
-// while it's held, and none is ever a real signal.
 type heldInterrupts struct {
 	mu     sync.Mutex
 	caught []chan<- os.Signal
@@ -644,8 +591,6 @@ func (h *heldInterrupts) send(sig os.Signal) {
 	}
 }
 
-// state reports how many holds hold the interrupts now, and how many have
-// held them.
 func (h *heldInterrupts) state() (active, holds int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -666,8 +611,6 @@ func TestAccountsTokenMakesNoTokenForAnAccountNotConfigured(t *testing.T) {
 	}
 }
 
-// --paste, and a stdin or stdout that isn't a terminal, take a token given,
-// as the command took one before it made them.
 func TestAccountsTokenTakesATokenGiven(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -714,9 +657,6 @@ func TestAccountsTokenTakesATokenGiven(t *testing.T) {
 	}
 }
 
-// A token given that the API doesn't answer for isn't saved, however it's
-// given: the account keeps the token it had, and when it was taken, or still
-// has none.
 func TestAccountsTokenRefusesAGivenTokenTheAPIDoesntAnswerFor(t *testing.T) {
 	const why = "the API didn't answer for the token (HTTP 529 · Overloaded), so nothing is saved: "
 	hidden := func(io.Reader) (func() ([]byte, error), bool) {
@@ -773,14 +713,9 @@ func TestAccountsTokenRefusesAGivenTokenTheAPIDoesntAnswerFor(t *testing.T) {
 	}
 }
 
-// sameAsPersonal is what accounts add and token fail with, given a token of
-// personal's subscription.
 const sameAsPersonal = "Error: personal has that subscription already, so nothing is saved: " +
 	"make another with claude setup-token, run while signed in to the other subscription\n"
 
-// A token given, however it's given, is compared with the other accounts',
-// as a token made is: one of another account's subscription is refused,
-// saving nothing.
 func TestAccountsTokenRefusesAGivenTokenOfAnotherAccountsSubscription(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -820,14 +755,9 @@ func TestAccountsTokenRefusesAGivenTokenOfAnotherAccountsSubscription(t *testing
 	}
 }
 
-// configuredAsPersonal is what accounts add fails with, given a token of
-// personal's subscription.
 const configuredAsPersonal = `Error: the token is for "Personal" (personal), configured already, so nothing is saved: ` +
 	"give it a new token with switchboard accounts token personal\n"
 
-// accounts add compares the token given with the other accounts', adding
-// nothing where its subscription is another's, and the account where it's
-// its own.
 func TestAccountsAddComparesTheTokenGivenWithTheOtherAccounts(t *testing.T) {
 	tests := []struct {
 		name   string

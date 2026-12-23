@@ -19,12 +19,8 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// importRefused is what import says as it's refused while another import
-// runs.
 const importRefused = "Error: an import is running already\n"
 
-// importDeps are deps whose state directory's path is short enough to hold
-// the router's control socket, and that directory.
 func importDeps(t *testing.T) (cli.Deps, string) {
 	t.Helper()
 	deps := testDeps(map[string]string{"XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
@@ -32,8 +28,6 @@ func importDeps(t *testing.T) (cli.Deps, string) {
 	return deps, stateDir(t, deps)
 }
 
-// importFolder writes, at folder, a Mac's folder holding its export.json
-// and the request ledger's lines of a day, and returns it.
 func importFolder(t *testing.T, folder string) string {
 	t.Helper()
 	writeStateFile(t, folder, "export.json", []byte(`{"version":2,"install":"0123456789abcdef","exported_at":"2026-10-09T14:42:07Z","ids":true}`+"\n"))
@@ -41,8 +35,6 @@ func importFolder(t *testing.T, folder string) string {
 	return folder
 }
 
-// staged returns the paths of the files staged to import in state, from its
-// import directory.
 func staged(state string) ([]string, error) {
 	dir := router.ImportDir(state)
 	var paths []string
@@ -57,8 +49,6 @@ func staged(state string) ([]string, error) {
 	return paths, err
 }
 
-// answeringAsStaged answers POST /import with imported, once it has sent
-// what's staged in state, as staged finds it, on the channel it returns.
 func answeringAsStaged(t *testing.T, state string, imported router.Imported) (http.HandlerFunc, <-chan []string) {
 	t.Helper()
 	asStaged := make(chan []string, 1)
@@ -72,8 +62,6 @@ func answeringAsStaged(t *testing.T, state string, imported router.Imported) (ht
 	}, asStaged
 }
 
-// wantStaged fails t where what was staged in state as the router was asked
-// to import, as asStaged has it, isn't want.
 func wantStaged(t *testing.T, state string, asStaged <-chan []string, want ...string) {
 	t.Helper()
 	select {
@@ -86,18 +74,12 @@ func wantStaged(t *testing.T, state string, asStaged <-chan []string, want ...st
 	}
 }
 
-// imports is a router's import, as a fake router serves it.
 type imports struct {
-	// running is what GET /import answers.
-	running bool
-	// post answers POST /import.
-	post http.HandlerFunc
-	// asked counts the GET /import asked, and posted the POST /import.
+	running       bool
+	post          http.HandlerFunc
 	asked, posted atomic.Int64
 }
 
-// serve serves the imports on the control socket of the router whose state
-// directory is state.
 func (i *imports) serve(t *testing.T, state string) {
 	t.Helper()
 	serveRouter(t, router.SocketPath(state), new(atomic.Int64), map[string]http.HandlerFunc{
@@ -112,14 +94,12 @@ func (i *imports) serve(t *testing.T, state string) {
 	})
 }
 
-// answering answers POST /import with imported.
 func answering(imported router.Imported) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(imported)
 	}
 }
 
-// refusing refuses POST /import with the status given, saying why.
 func refusing(status int, why string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
@@ -241,8 +221,6 @@ func TestImportTakesARelativeFolderFromTheWorkingDirectory(t *testing.T) {
 	wantStaged(t, state, asStaged, filepath.Join("1", "export.json"), filepath.Join("1", "ledger", "requests-2026-10-02.jsonl.gz"))
 }
 
-// Without the router, on a Mac with a config, import stages nothing, and
-// leaves the config as it is, whatever config the folder holds.
 func TestImportWithoutTheRouterStagesNothing(t *testing.T) {
 	deps, state := importDeps(t)
 	path := hasConfig(t, deps)
@@ -299,8 +277,6 @@ func TestImportTheRouterRefusesSaysWhy(t *testing.T) {
 	}
 }
 
-// leftStaged writes a file into state's import directory, as an import the
-// router still runs reads, and returns its path.
 func leftStaged(t *testing.T, state string) string {
 	t.Helper()
 	dir := filepath.Join(router.ImportDir(state), "1", "ledger")
@@ -308,8 +284,6 @@ func leftStaged(t *testing.T, state string) string {
 	return filepath.Join(dir, "requests-2026-09-30.jsonl.gz")
 }
 
-// wantLeftStaged fails t where the file at path, left staged, isn't there as
-// it was, or the router was asked to import.
 func wantLeftStaged(t *testing.T, path string, i *imports) {
 	t.Helper()
 	if data, err := os.ReadFile(path); err != nil || string(data) != "being taken in\n" {
@@ -420,8 +394,6 @@ func TestImportSaysWhichFolderItPassedOverAsItsExportJSONDoesntReadThenCarriesOn
 	wantStaged(t, state, asStaged, filepath.Join("1", "export.json"), filepath.Join("1", "ledger", "requests-2026-10-02.jsonl.gz"))
 }
 
-// Another Mac's folder holding its days without its export.json, as its
-// export cut short leaves it, is passed over, said by its path and why.
 func TestImportSaysWhichFolderItPassedOverAsItHoldsAnExportWithoutItsExportJSONThenCarriesOn(t *testing.T) {
 	deps, state := importDeps(t)
 	dir := t.TempDir()
@@ -438,9 +410,6 @@ func TestImportSaysWhichFolderItPassedOverAsItHoldsAnExportWithoutItsExportJSONT
 	}
 }
 
-// A folder the router would refuse is passed over, said by its path and
-// why, and the rest imported: another Mac's exported before switchboard
-// made account ids, and one whose accounts record hasn't synced.
 func TestImportPassesOverAFolderTheRouterWouldRefuseThenCarriesOn(t *testing.T) {
 	deps, state := importDeps(t)
 	dir := t.TempDir()
@@ -463,9 +432,6 @@ func TestImportPassesOverAFolderTheRouterWouldRefuseThenCarriesOn(t *testing.T) 
 	wantStaged(t, state, asStaged, filepath.Join("1", "export.json"), filepath.Join("1", "ledger", "requests-2026-10-02.jsonl.gz"))
 }
 
-// This Mac's own folder exported before switchboard made account ids, as
-// its install id tells, is imported, and another Mac's whose accounts record
-// doesn't read is passed over, said by its path and why.
 func TestImportTakesThisMacsFolderFromBeforeIDsAndPassesOverOneWhoseRecordDoesntRead(t *testing.T) {
 	deps, state := importDeps(t)
 	writeStateFile(t, state, "install-id", []byte("0123456789abcdef\n"))
@@ -485,8 +451,6 @@ func TestImportTakesThisMacsFolderFromBeforeIDsAndPassesOverOneWhoseRecordDoesnt
 	wantStaged(t, state, asStaged, filepath.Join("1", "export.json"), filepath.Join("1", "ledger", "requests-2026-10-02.jsonl.gz"))
 }
 
-// An import every folder of which would be refused says why of each, then
-// fails, staging nothing.
 func TestImportOfNothingButFoldersTheRouterWouldRefuseSaysSoThenFails(t *testing.T) {
 	deps, state := importDeps(t)
 	i := &imports{post: answering(router.Imported{Folders: 1})}

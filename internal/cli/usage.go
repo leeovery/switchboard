@@ -21,14 +21,10 @@ import (
 )
 
 const (
-	// defaultWidth and defaultHeight are the size usage and the dashboard
-	// are drawn at when neither the terminal nor the environment gives it.
 	defaultWidth  = 80
 	defaultHeight = 24
 )
 
-// usageOptions are the usage command's flags. Their zero value prints every
-// window, laid out as the config says.
 type usageOptions struct {
 	probe   bool
 	refresh bool
@@ -101,11 +97,6 @@ it.`,
 	return cmd
 }
 
-// printUsage prints every account's windows once, a blank line first, read
-// as opts say: probing alone with --probe, and having the router refresh
-// first with --refresh. It reads the status document alone, as status does,
-// and prints the windows opts give, laid out as they say, else as the config
-// does, as wide as the terminal, in the theme the preferences keep.
 func (a *app) printUsage(ctx context.Context, out io.Writer, opts usageOptions) error {
 	cfg, doc, err := a.collect(ctx, opts.probe, readOnce(opts.refresh), opts.pool)
 	if err != nil {
@@ -116,8 +107,8 @@ func (a *app) printUsage(ctx context.Context, out io.Writer, opts usageOptions) 
 	if err != nil {
 		return err
 	}
-	// The printout is drawn in full colour; the writer brings it down to what
-	// the terminal shows, which is none when it isn't one.
+	// The printout is drawn in full colour; the writer brings it down to what the
+	// terminal shows, which is none when it isn't one.
 	colors := colorprofile.NewWriter(out, a.Environ())
 	t := a.themes()
 	width := a.terminalWidth(out)
@@ -136,10 +127,6 @@ func (a *app) printUsage(ctx context.Context, out io.Writer, opts usageOptions) 
 	return err
 }
 
-// printDocument prints the status document once, read as opts say, as
-// status --json prints it: what usage prints with --json, or where stdout
-// isn't a terminal, as for an agent or a pipe, which want data rather than a
-// printout's bars.
 func (a *app) printDocument(ctx context.Context, out io.Writer, opts usageOptions) error {
 	_, doc, err := a.collect(ctx, opts.probe, readOnce(opts.refresh), opts.pool)
 	if err != nil {
@@ -148,15 +135,12 @@ func (a *app) printDocument(ctx context.Context, out io.Writer, opts usageOption
 	return writeJSON(out, doc)
 }
 
-// layoutFlag is --by: the layout given, or "" where none is.
 type layoutFlag config.Layout
 
 func (l *layoutFlag) String() string {
 	return string(*l)
 }
 
-// Set takes a layout by its name. Cobra quotes what it was given in refusing
-// it, which hideTokens hides where it's shaped like a token.
 func (l *layoutFlag) Set(given string) error {
 	layout, ok := config.ParseLayout(given)
 	if !ok {
@@ -170,7 +154,6 @@ func (l *layoutFlag) Type() string {
 	return "window|account"
 }
 
-// or is the layout given, else the config's, as the printout draws it.
 func (l *layoutFlag) or(configured config.Layout) dashboard.By {
 	if *l != "" {
 		configured = config.Layout(*l)
@@ -181,8 +164,6 @@ func (l *layoutFlag) or(configured config.Layout) dashboard.By {
 	return dashboard.ByWindow
 }
 
-// windowFlag is one of usage's flags that print a window alone: --5h, --week,
-// or one for a model's own window, named for its model, as --fable.
 type windowFlag struct {
 	name, key string
 	// what names the window in a sentence, as "the Fable week".
@@ -190,13 +171,8 @@ type windowFlag struct {
 	given bool
 }
 
-// windowFlags are usage's window flags, in the order the owner reads windows
-// listed, as status.CompareWindows has it by Claude's policy.
 type windowFlags []*windowFlag
 
-// addWindowFlags registers usage's window flags on cmd, and returns them:
-// --5h, --week, and one for each model's own window internal/claude knows,
-// so each is known as the command line is parsed.
 func addWindowFlags(cmd *cobra.Command) windowFlags {
 	flags := windowFlags{
 		{name: "5h", key: claude.FiveHourWindow, what: "the " + status.NameOfKey(claude.FiveHourWindow) + " window"},
@@ -213,10 +189,6 @@ func addWindowFlags(cmd *cobra.Command) windowFlags {
 	return flags
 }
 
-// keys returns the keys of the windows given, in the flags' order: none
-// where none is, which prints every window. It fails for a window the
-// printout of the moment m wouldn't show, as its Listed has them, naming
-// those it would by their flags.
 func (ws windowFlags) keys(m status.Moment) ([]string, error) {
 	listed := m.Listed()
 	var keys []string
@@ -232,10 +204,6 @@ func (ws windowFlags) keys(m status.Moment) ([]string, error) {
 	return keys, nil
 }
 
-// unlisted is the error of the window flag f, for a window the printout
-// wouldn't show, as listed has those it would: a model's own some account
-// reports, as reported says, that none has used, or one no account has;
-// naming the flags of those it would show.
 func (ws windowFlags) unlisted(f *windowFlag, listed []string, reported bool) error {
 	var there []string
 	for _, w := range ws {
@@ -250,15 +218,11 @@ func (ws windowFlags) unlisted(f *windowFlag, listed []string, reported bool) er
 	return fmt.Errorf("no account has %s to show: give %s", f.what, give)
 }
 
-// IsTerminal reports whether out is a terminal: Deps.Terminal, for the
-// process's own output.
 func IsTerminal(out io.Writer) bool {
 	f, ok := out.(term.File)
 	return ok && term.IsTerminal(f.Fd())
 }
 
-// terminalWidth is how many cells wide out is: its size when it's a terminal,
-// else the environment's.
 func (a *app) terminalWidth(out io.Writer) int {
 	if f, ok := out.(term.File); ok && term.IsTerminal(f.Fd()) {
 		if width, _, err := term.GetSize(f.Fd()); err == nil && width > 0 {
@@ -268,14 +232,10 @@ func (a *app) terminalWidth(out io.Writer) int {
 	return a.environSize().Width
 }
 
-// environSize is the terminal's size as $COLUMNS and $LINES give it, each
-// where it's a positive whole number, else 80 by 24.
 func (a *app) environSize() watch.Size {
 	return watch.Size{Width: a.positiveEnv("COLUMNS", defaultWidth), Height: a.positiveEnv("LINES", defaultHeight)}
 }
 
-// positiveEnv is the environment variable key as a positive whole number, or
-// fallback when it isn't one.
 func (a *app) positiveEnv(key string, fallback int) int {
 	if n, err := strconv.Atoi(a.Getenv(key)); err == nil && n > 0 {
 		return n

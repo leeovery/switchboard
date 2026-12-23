@@ -85,8 +85,7 @@ func TestRunGoesWhereTheRouterListensWhateverTheConfigSays(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	srv.start(t)
 	routerListens := srv.listen
-	// The config's listen edited since the router started, which the router
-	// hasn't taken up: nothing listens there.
+	// The router hasn't taken the new listen up, so nothing listens there.
 	srv.listen = freeAddress(t)
 	srv.writeConfig(t)
 	handed := recordHandOffs(t, &srv.deps)
@@ -115,16 +114,12 @@ func TestRunWithoutAWorkingDirectory(t *testing.T) {
 	}
 }
 
-// downSetting is what the config and SWITCHBOARD_WHEN_ROUTER_DOWN say run does
-// with the router down, and whether Claude Code goes on without it for them.
 type downSetting struct {
 	name string
-	// key is the config's when_router_down, and variable
-	// SWITCHBOARD_WHEN_ROUTER_DOWN, each "" where it's unset.
+	// "" where unset.
 	key, variable string
 	wantGoesOn    bool
-	// wantSaid is what stderr hears of a variable it doesn't take.
-	wantSaid string
+	wantSaid      string
 }
 
 var downSettings = []downSetting{
@@ -140,7 +135,6 @@ var downSettings = []downSetting{
 	},
 }
 
-// environment is env with the setting's config, and its variable.
 func (d downSetting) environment(t *testing.T, env map[string]string) map[string]string {
 	t.Helper()
 	env = maps.Clone(env)
@@ -153,7 +147,6 @@ func (d downSetting) environment(t *testing.T, env map[string]string) map[string
 	return env
 }
 
-// notStarting is how run says it starts nothing, and how to go on.
 const notStarting = " — not starting claude: see to it with switchboard service status, or go direct this once with SWITCHBOARD_WHEN_ROUTER_DOWN=direct claude\n"
 
 func TestRunWithoutTheRouter(t *testing.T) {
@@ -205,9 +198,7 @@ func TestRunThroughAnUnhealthyRouter(t *testing.T) {
 			}
 			srv := newServeSetup(t, gone.URL, vars)
 			srv.start(t)
-			// The key, written into the config after the router started: run
-			// reads it, and the router, not run by the service, only logs that a
-			// restart is due.
+			// The router, not run by the service, only logs that a restart is due.
 			if d.key != "" {
 				config := fmt.Sprintf("when_router_down = %q\nlisten = %q\nupstream = %q\n", d.key, srv.listen, gone.URL) + threeAccounts
 				if err := os.WriteFile(srv.config, []byte(config), 0o600); err != nil {
@@ -245,9 +236,7 @@ func TestRunWithoutFindingTheRouter(t *testing.T) {
 			env := d.environment(t, map[string]string{"SWITCHBOARD_CONFIG": writeConfig(t, threeAccounts)})
 			deps := testDeps(env, t.TempDir())
 			handed := recordHandOffs(t, &deps)
-			// Without a home directory, or XDG_STATE_HOME, the state directory
-			// the router's socket is in can't be located; claude is found on
-			// PATH.
+			// With neither, the state directory can't be located; claude is found on PATH.
 			deps.HomeDir = func() (string, error) { return "", errors.New("no home directory") }
 			env["PATH"] = filepath.Dir(handed.claude)
 			const unfound = "locate state directory: no home directory"
@@ -279,9 +268,8 @@ func TestRunWithoutFindingTheRouter(t *testing.T) {
 func TestRunWithoutThePrimarysToken(t *testing.T) {
 	tests := []struct {
 		name string
-		// empty leaves the primary's token file empty, as a writer does for a
-		// moment before it writes the token, where it's otherwise missing;
-		// and written has the file hold the token again once run pauses.
+		// empty leaves the primary's token file empty, as a writer does for a moment,
+		// else it's missing; written writes the token once run pauses.
 		empty, written bool
 		wantAccount    string
 		wantToken      string
@@ -335,11 +323,6 @@ func TestRunWithoutThePrimarysToken(t *testing.T) {
 	}
 }
 
-// With the router down, a session going direct passes over the primary
-// where the router's state file keeps its last read refused, or its token
-// another subscription's, of the token its file holds, as the router, started
-// again, would hold it back from every request: once the token is replaced,
-// the router starts afresh on it, and so does the launch.
 func TestRunWithTheRouterDownPassesOverAPrimaryTheStateFileKeepsHeld(t *testing.T) {
 	keptOn := sha256.Sum256([]byte("test-token-work"))
 	hash := hex.EncodeToString(keptOn[:])
@@ -391,7 +374,6 @@ func TestRunWithoutAConfigItCanRead(t *testing.T) {
 		{name: "invalid", config: invalid, wantSaid: "switchboard: couldn't read the config (invalid config " + invalid + ") — starting claude without it\n"},
 	}
 	for _, tt := range tests {
-		// The router isn't running, or its state directory can't be located.
 		for _, located := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, the router's state directory located: %v", tt.name, located), func(t *testing.T) {
 				env := map[string]string{
@@ -402,8 +384,7 @@ func TestRunWithoutAConfigItCanRead(t *testing.T) {
 				deps := testDeps(env, t.TempDir())
 				handed := recordHandOffs(t, &deps)
 				if !located {
-					// Without a home directory, or XDG_STATE_HOME, the state
-					// directory can't be located; claude is found on PATH.
+					// With neither, the state directory can't be located; claude is found on PATH.
 					deps.HomeDir = func() (string, error) { return "", errors.New("no home directory") }
 					env["PATH"] = filepath.Dir(handed.claude)
 				}
@@ -423,8 +404,7 @@ func TestRunWithoutAConfigItCanRead(t *testing.T) {
 func TestRunWithoutAConfigItCanReadRoutesThroughTheRunningRouter(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), map[string]string{"ANTHROPIC_CUSTOM_HEADERS": "X-Trace: on"})
 	srv.start(t)
-	// The config the router took, as a newer binary's stricter rules refuse
-	// it, or gone: the router carries on routing by the one it has.
+	// The router carries on by the config it took.
 	missing := filepath.Join(t.TempDir(), "config.toml")
 	invalid := writeConfig(t, invalidConfig)
 	tests := []struct {
@@ -556,7 +536,6 @@ func TestRunDirect(t *testing.T) {
 }
 
 func TestRunStartsClaudeCodesLocalSubcommandsAsIfSwitchboardWerentThere(t *testing.T) {
-	// What a session started through the router hands the programs it runs.
 	srv := newServeSetup(t, fakeClaudeAPI(t), map[string]string{
 		"ANTHROPIC_BASE_URL":       "http://127.0.0.1:4747",
 		"CLAUDE_CODE_OAUTH_TOKEN":  "test-token-side",
@@ -565,10 +544,8 @@ func TestRunStartsClaudeCodesLocalSubcommandsAsIfSwitchboardWerentThere(t *testi
 	srv.start(t)
 	inherited := environMap(srv.deps.Environ())
 	tests := []struct {
-		name string
-		args []string
-		// local says whether claude starts as if switchboard weren't there,
-		// rather than through the router.
+		name  string
+		args  []string
 		local bool
 	}{
 		{name: "setup-token", args: []string{"setup-token"}, local: true},
@@ -642,7 +619,6 @@ func TestRunStartsLocalSubcommandsWithoutAConfig(t *testing.T) {
 }
 
 func TestTheClaudeLinkStartsWhatNeedsNoRouterWithTheRouterDown(t *testing.T) {
-	// The router isn't running, and the config says nothing of going direct.
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	inherited := environMap(srv.deps.Environ())
 	for _, args := range [][]string{{"doctor"}, {"--version"}, {"-v"}, {"--help"}, {"-h"}} {
@@ -695,10 +671,7 @@ func TestRunByTheNameClaude(t *testing.T) {
 	srv.start(t)
 	inherited := environMap(srv.deps.Environ())
 	tests := []struct {
-		name string
-		// args are claude's, after its name, and local says whether they
-		// start it as if switchboard weren't there, rather than through the
-		// router.
+		name  string
 		args  []string
 		local bool
 	}{
@@ -741,8 +714,6 @@ func TestRunByTheNameClaude(t *testing.T) {
 }
 
 func TestTheClaudeLinkNeverStartsSwitchboardAgain(t *testing.T) {
-	// switchboard, linked as Homebrew links it, and its claude link, which
-	// leads there through that link, ahead of Claude Code on PATH.
 	dir := t.TempDir()
 	brewLink := claudetest.Link(t, claudetest.Program(t, filepath.Join(dir, "Cellar", "switchboard")), filepath.Join(dir, "bin", "switchboard"))
 	claudeLink := claudetest.Link(t, brewLink, filepath.Join(dir, "links", "claude"))
@@ -751,8 +722,7 @@ func TestTheClaudeLinkNeverStartsSwitchboardAgain(t *testing.T) {
 	srv.start(t)
 	tests := []struct {
 		name string
-		// argv is how switchboard is run, and executable where
-		// os.Executable says it is, as it gives the path it was run by.
+		// executable is what os.Executable says: the path it was run by.
 		argv       []string
 		executable string
 	}{
@@ -796,9 +766,6 @@ func TestRunNeverLogsClaudesArguments(t *testing.T) {
 	}
 }
 
-// handOff is a hand-over run made: the program, and the arguments and
-// environment it was to start with, but for switchboard's mark of the claude
-// it starts, which is mark.
 type handOff struct {
 	path string
 	argv []string
@@ -806,27 +773,22 @@ type handOff struct {
 	mark string
 }
 
-// only returns the variables named that the program was to start with.
 func (h handOff) only(names ...string) map[string]string {
 	env := maps.Clone(h.env)
 	maps.DeleteFunc(env, func(name, _ string) bool { return !slices.Contains(names, name) })
 	return env
 }
 
-// markEnv is the variable switchboard marks the claude it starts with, and
-// setEnv the one run marks what it set in a session's environment with.
 const (
 	markEnv = "SWITCHBOARD_STARTED"
 	setEnv  = "SWITCHBOARD_SET"
 )
 
-// handOffs are the hand-overs run makes, and claude, the stand-in it finds.
 type handOffs struct {
 	claude string
 	made   []handOff
 }
 
-// only returns the one hand-over made.
 func (h *handOffs) only(t *testing.T) handOff {
 	t.Helper()
 	if len(h.made) != 1 {
@@ -835,9 +797,6 @@ func (h *handOffs) only(t *testing.T) handOff {
 	return h.made[0]
 }
 
-// recordHandOffs puts a stand-in for claude where its installer puts it, in
-// deps' home directory, and gives deps a stand-in for this switchboard
-// binary, and has deps note each hand-over to claude in place of making it.
 func recordHandOffs(t *testing.T, deps *cli.Deps) *handOffs {
 	t.Helper()
 	home, err := deps.HomeDir()
@@ -857,7 +816,6 @@ func recordHandOffs(t *testing.T, deps *cli.Deps) *handOffs {
 	return h
 }
 
-// environMap is an environment, as os.Environ gives it, by name.
 func environMap(environ []string) map[string]string {
 	vars := make(map[string]string)
 	for _, variable := range environ {

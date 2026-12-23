@@ -17,10 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup/screen"
 )
 
-// putKeptPlist puts a plist in the service's place that runs the router's
-// copy of this switchboard, and the copy in its place, with serve, --from and
-// args, its router's state under stateHome, as one installed from a shell
-// setting XDG_STATE_HOME to it would.
 func (s *serviceSetup) putKeptPlist(t *testing.T, stateHome string, args ...string) {
 	t.Helper()
 	var program strings.Builder
@@ -46,10 +42,6 @@ func (s *serviceSetup) putKeptPlist(t *testing.T, stateHome string, args ...stri
 	}
 }
 
-// keptRouter serves a router from before routers restarted when asked, at
-// pid 100, where the plist keeps its state, under a state home of its own,
-// which launchd, once it's signalled the router to stop, starts again at pid
-// 4242; and returns that state home.
 func (s *serviceSetup) keptRouter(t *testing.T) string {
 	t.Helper()
 	kept := shortTempDir(t)
@@ -119,7 +111,6 @@ func TestServiceRestartReadsABinaryPlistBack(t *testing.T) {
 	s.launchd.loaded = true
 	s.putKeptPlist(t, s.keptRouter(t))
 	xml := readFile(t, s.plist)
-	// As defaults writes it.
 	if err := os.WriteFile(s.plist, []byte("bplist00\xd1\x01\x02"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +134,6 @@ func TestSetupChecksTheRouterCouldStartFromWhatThePlistKeeps(t *testing.T) {
 	s := newServiceSetup(t)
 	s.launchd.loaded, s.launchd.pid = true, 100
 	kept := s.keptRouter(t)
-	// From before ProcessType, as a hand edit gave it a log level serve
-	// can't parse.
 	s.putKeptPlist(t, kept, "--log-level", "loud")
 	written := readFile(t, s.plist)
 	atATerminal(&s.srv.deps)
@@ -183,9 +172,7 @@ func TestSetupChecksTheRouterCouldStartFromWhatThePlistKeeps(t *testing.T) {
 
 func TestServiceInstallTakesHomeFromTheShell(t *testing.T) {
 	tests := []struct {
-		name string
-		// homeDecides has the shell set no XDG_STATE_HOME, so the home
-		// decides where the router keeps its state.
+		name        string
 		homeDecides bool
 	}{
 		{name: "the shell setting XDG_STATE_HOME"},
@@ -243,8 +230,6 @@ func TestServiceStatusSaysWhenTheRouterAnsweringIsntThePlists(t *testing.T) {
 	}
 }
 
-// putUnreadablePlist puts a binary plist in the service's place, which
-// plutil fails to read, saying something token-shaped.
 func (s *serviceSetup) putUnreadablePlist(t *testing.T) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(s.plist), 0o755); err != nil {
@@ -310,8 +295,6 @@ func TestServiceRestartLeavesLaunchdsJobWhereThePlistCantSayItsRouter(t *testing
 			s := newServiceSetup(t)
 			s.launchd.loaded = true
 			lay(s, t)
-			// A router from before routers restarted when asked, where this
-			// shell keeps its state.
 			var pid atomic.Int64
 			pid.Store(100)
 			serveRouter(t, s.srv.socket(), &pid, nil)

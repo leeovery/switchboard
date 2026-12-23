@@ -21,15 +21,11 @@ import (
 )
 
 const (
-	// defaultInterval is how often the dashboard probes every account, while
-	// it probes for itself, unless told otherwise.
 	defaultInterval = 30 * time.Minute
-	// minInterval is the shortest interval the dashboard takes: a full read
-	// can probe every account, once for each model family.
+	// A full read can probe every account, once for each model family.
 	minInterval = 5 * time.Minute
 )
 
-// The dashboard command's name, and its flags', but --pool's.
 const (
 	dashboardName = "dashboard"
 	noNotifyFlag  = "no-notify"
@@ -37,7 +33,6 @@ const (
 	probeFlag     = "probe"
 )
 
-// dashboardOptions are the dashboard command's flags, and its interval.
 type dashboardOptions struct {
 	noNotify bool
 	noCalm   bool
@@ -69,9 +64,8 @@ func newDashboardCommand(a *app) *cobra.Command {
 	return cmd
 }
 
-// keysPlace is where the dashboard's long help lists its keys, as
-// dashboardKeys says them: worked out as the help is asked for, as every
-// command builds the dashboard's, the launch of claude among them.
+// keysPlace is filled as the help is asked for, not as the command is built:
+// every command builds it, the launch of claude among them.
 const keysPlace = "{{keys}}"
 
 const dashboardLong = `Show a pool's accounts' usage as a dashboard, full screen until q: the
@@ -149,7 +143,6 @@ terminal is asked. Themes of your own are <slug>.theme files in
 $SWITCHBOARD_THEMES_DIR, else $XDG_CONFIG_HOME/switchboard/themes, else
 ~/.config/switchboard/themes. NO_COLOR draws it without colour.`
 
-// parseArgs reads the interval, if one is given.
 func (o *dashboardOptions) parseArgs(_ *cobra.Command, args []string) error {
 	switch len(args) {
 	case 0:
@@ -164,8 +157,6 @@ func (o *dashboardOptions) parseArgs(_ *cobra.Command, args []string) error {
 	}
 }
 
-// parseInterval reads the dashboard's interval: a duration such as 15m or
-// 1h, or a bare number of minutes.
 func parseInterval(s string) (time.Duration, error) {
 	interval, err := time.ParseDuration(s)
 	if err != nil {
@@ -180,15 +171,8 @@ func parseInterval(s string) (time.Duration, error) {
 	return interval, nil
 }
 
-// dashboard keeps the dashboard on screen, reading usage as each read falls
-// due, until the user quits: once the history's moved onto the accounts'
-// ids, where it waits on that, as awaitMove does. It shows the pool opts
-// names, else the one the verbs act on, as shownPools has it, P turning to
-// the next; refusing a pool the config doesn't configure. It restarts itself
-// onto an upgrade of this binary, as found before anything else, as
-// dashboardUpgrade has it; restarted so, it opens on what the dashboard
-// before showed, as takeShown takes it, in place of the preferences, and on
-// the pool it showed, where the config still has it.
+// The upgrade watch stats the binary, so it's made before anything slow: an
+// upgrade made as the dashboard opens is still seen.
 func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOptions) error {
 	before, restarted := a.takeShown()
 	upgrade := a.dashboardUpgrade(opts)
@@ -268,8 +252,6 @@ func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOption
 	return err
 }
 
-// keptBy is how the Overview groups its windows: as the preferences keep it,
-// where they name window or account, else as the config's [usage] by has it.
 func keptBy(kept string, configured config.Layout) dashboard.By {
 	layout, _ := config.ParseLayout(kept)
 	given := layoutFlag(layout)

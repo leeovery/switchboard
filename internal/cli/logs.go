@@ -12,10 +12,8 @@ import (
 	"github.com/leeovery/switchboard/internal/redact"
 )
 
-// defaultLines is how many lines logs shows unless told otherwise.
 const defaultLines = 50
 
-// logsOptions are the logs command's flags.
 type logsOptions struct {
 	lines  int
 	follow bool
@@ -59,7 +57,6 @@ info unless set.`,
 	return cmd
 }
 
-// parseArgs checks the log named, if any, and the number of lines.
 func (o *logsOptions) parseArgs(_ *cobra.Command, args []string) error {
 	switch {
 	case o.lines < 0:
@@ -76,8 +73,6 @@ func isRole(name string) bool {
 	return name == string(logs.RoleRouter) || name == string(logs.RoleCLI)
 }
 
-// logPath is the log the logs command shows: the one named, else the
-// router's once the router has logged, else the CLI's.
 func (a *app) logPath(args []string) (string, error) {
 	dir, err := a.logDir()
 	if err != nil {

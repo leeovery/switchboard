@@ -39,7 +39,6 @@ import (
 func TestServe(t *testing.T) {
 	api := newClaudeAPI(t)
 	srv := newServeSetup(t, api.URL, nil)
-	// Work's token as switchboard saves it, recording when it took it.
 	token, err := tokens.Parse("test-token-work")
 	if err != nil {
 		t.Fatal(err)
@@ -47,8 +46,7 @@ func TestServe(t *testing.T) {
 	if err := tokens.NewStore(stateDir(t, srv.deps), os.Getuid()).Write("work", token, testNow); err != nil {
 		t.Fatal(err)
 	}
-	// Probed from the same state directory, and so the same token files, which
-	// the document names, of the same accounts in the same pool.
+	// The same state directory, so the same token files, which the document names.
 	var probed status.Document
 	probing := statusDepsOf(t, fakeClaudeAPI(t), threeInFirstPool, map[string]string{"XDG_STATE_HOME": filepath.Dir(srv.state)})
 	if err := json.Unmarshal([]byte(run(t, probing, "status", "--json", "--probe").stdout), &probed); err != nil {
@@ -263,8 +261,7 @@ func TestPrimingAsTheConfigSetsIt(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	srv.extra = "\n[prime]\nday = \"08:00-23:00\"\n"
 	srv.writeConfig(t)
-	// Work and side have token files, so they're primed at 04:10 and 06:40,
-	// and personal has none.
+	// Personal has no token file, so isn't primed.
 	schedule := "priming 08:00-23:00: Work at 04:10 and Side at 06:40\n"
 
 	probed := run(t, srv.deps, "status", "--pretty")
@@ -273,9 +270,8 @@ func TestPrimingAsTheConfigSetsIt(t *testing.T) {
 	}
 
 	srv.start(t)
-	// Work's session runs till 18:10, so it's primed a few seconds after,
-	// and side, whose token the API refuses, is primed again five minutes
-	// after its probe as the router starts.
+	// Work's session runs till 18:10, so it's primed just after. Side's token is
+	// refused, so it's primed again five minutes after its probe at start.
 	doc := srv.waitForStatus(t, func(doc status.Document) bool {
 		work, _ := doc.Account("work")
 		side, _ := doc.Account("side")
@@ -296,11 +292,8 @@ func TestPrimingAsTheConfigSetsIt(t *testing.T) {
 
 func TestServeKeepsTheHistoryAndTheLedgerAsLongAsTheConfigSays(t *testing.T) {
 	tests := []struct {
-		// table says how long the files are kept, which are in the state
-		// directory's dir, each named for its day after prefix.
 		table, dir, prefix string
-		// line is a line of theirs, of something at the time given.
-		line func(at string) string
+		line               func(at string) string
 	}{
 		{table: "history", dir: "history", prefix: "readings", line: func(at string) string {
 			return `{"at":"` + at + `","account":"work","window":"5h","utilization":0.2,"source":"answer"}`
@@ -318,9 +311,6 @@ func TestServeKeepsTheHistoryAndTheLedgerAsLongAsTheConfigSays(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			// plainFile is the plain file of the day back days before today's,
-			// which the router compresses, adding .gz to its name, two days
-			// after it ends.
 			plainFile := func(back int) string {
 				return filepath.Join(dir, tt.prefix+"-"+testNow.Local().AddDate(0, 0, -back).Format(time.DateOnly)+".jsonl")
 			}
@@ -346,9 +336,6 @@ func TestServeKeepsTheHistoryAndTheLedgerAsLongAsTheConfigSays(t *testing.T) {
 	}
 }
 
-// The router serve runs digests each day of its ledger that has ended with
-// the views' Digests: a reader of the ledger finds a session of such a day
-// resting on its state there, of the version the views read.
 func TestServeDigestsTheLedgersEndedDaysAsTheViewsReadThem(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	dir := filepath.Join(srv.state, "ledger")
@@ -373,8 +360,7 @@ func TestServeDigestsTheLedgersEndedDaysAsTheViewsReadThem(t *testing.T) {
 
 func TestServeRestartsItselfWhenTheServiceRunsIt(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what serve was started from.
+		name       string
 		change     func(t *testing.T, srv *serveSetup)
 		wantReason string
 	}{
@@ -442,9 +428,7 @@ func TestServeRestartsItselfWhenTheServiceRunsIt(t *testing.T) {
 
 func TestServeRunAsTheServicesCopyCopiesAnUpgradeInAndReplacesItselfWithIt(t *testing.T) {
 	tests := []struct {
-		name string
-		// upgrade runs serve with args, upgrading the binary it upgrades from
-		// as it says, and returns serve's stop.
+		name    string
 		upgrade func(t *testing.T, srv *serveSetup, args ...string) (stop func() result)
 	}{
 		{
@@ -482,8 +466,7 @@ func TestServeRunAsTheServicesCopyCopiesAnUpgradeInAndReplacesItselfWithIt(t *te
 			if held, err := os.ReadFile(own); err != nil || string(held) != "switchboard 1.1" {
 				t.Errorf("the copy holds %q (%v), want the upgrade copied in", held, err)
 			}
-			// The serve it became runs the copy of the upgrade, which matches
-			// it, so it has nothing more due.
+			// The copy it became matches the upgrade, so nothing more is due.
 			client := router.NewClient(srv.socket())
 			waitUntil(t, "the router serve became answers", func() bool {
 				h, err := client.Health(t.Context())
@@ -503,9 +486,8 @@ func TestServeRunAsTheServicesCopyCopiesAnUpgradeInAndReplacesItselfWithIt(t *te
 	}
 }
 
-// runOwnCopy has serve run as a copy of its own of the binary watch gave it,
-// made as service install makes it, its next version built an hour on, as
-// releases are, so the copy tells the two apart; and returns the copy's path.
+// The next version is built an hour on, as releases are, so the copy tells the
+// two apart.
 func (s *serveSetup) runOwnCopy(t *testing.T) string {
 	t.Helper()
 	later := time.Now().Add(time.Hour)
@@ -522,9 +504,7 @@ func (s *serveSetup) runOwnCopy(t *testing.T) string {
 
 func TestServeChecksWhatItWouldStartFromWhenAsked(t *testing.T) {
 	tests := []struct {
-		name string
-		// config is what the config file holds, if there is one, and args
-		// what serve is run with.
+		name   string
 		config string
 		args   []string
 		want   func(path string) result
@@ -656,8 +636,6 @@ func TestServeHoldsARestartItsBinaryRefusesToStartFrom(t *testing.T) {
 	}
 }
 
-// refusedExit is a binary's exit refusing to start, as *exec.ExitError tells
-// it.
 type refusedExit struct{}
 
 func (refusedExit) Error() string {
@@ -698,9 +676,7 @@ func TestServeExitsForLaunchdToStartItAgainWhenItCantReplaceItself(t *testing.T)
 
 func TestServeRestartsItselfForAChangeMadeAsItStarts(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what serve was started from, once it has read its
-		// config, before its router runs.
+		name       string
 		change     func(srv *serveSetup) error
 		wantReason string
 	}{
@@ -722,8 +698,8 @@ func TestServeRestartsItselfForAChangeMadeAsItStarts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			srv := newServeSetup(t, fakeClaudeAPI(t), map[string]string{"XPC_SERVICE_NAME": service.Label})
 			srv.watch(t)
-			// Serve asks which launchd job it runs as once it has read its
-			// config, as its router is about to start.
+			// Serve asks its launchd job once it has read its config, as the router is about
+			// to start.
 			var changed sync.Once
 			var err error
 			getenv := srv.deps.Getenv
@@ -756,8 +732,7 @@ func TestServeRestartsItselfForAChangeMadeAsItStarts(t *testing.T) {
 func TestServeRunByHandLogsThatARestartIsDue(t *testing.T) {
 	tests := []struct {
 		name string
-		// job is the launchd job serve runs as, if any.
-		job string
+		job  string
 	}{
 		{name: "at a terminal"},
 		{name: "as another launchd job", job: "application.com.apple.Terminal.1234"},
@@ -832,24 +807,19 @@ func TestServeMakesTheTokensDirectoryPrivate(t *testing.T) {
 }
 
 func TestServeTrimsLaunchdsLogAsTheServiceStartsIt(t *testing.T) {
-	// A log of some 11 MiB, past the 10 a log rolls over at, its lines
-	// numbered.
+	// Some 11 MiB, past the 10 a log rolls over at.
 	var before strings.Builder
 	for n := 0; before.Len() <= 11<<20; n++ {
 		fmt.Fprintf(&before, "line %07d of what an earlier router printed\n", n)
 	}
-	// trimmed is the log cut to its newest 5 MiB, from the first line to
-	// start in them.
+	// The newest 5 MiB, from the first line to start in them.
 	trimmed := before.String()[before.Len()-(5<<20):]
 	trimmed = trimmed[strings.IndexByte(trimmed, '\n')+1:]
 	tests := []struct {
 		name string
-		// byService has the service run serve, its output and its errors
-		// launchd's log, held open to append, as launchd holds it; else its
-		// output is a terminal's, and the log is left as it was.
+		// Else its output is a terminal's.
 		byService bool
-		// want is what serve's output holds before the error it fails with.
-		want string
+		want      string
 	}{
 		{name: "run by the service", byService: true, want: trimmed},
 		{name: "run by hand", want: ""},
@@ -861,7 +831,7 @@ func TestServeTrimsLaunchdsLogAsTheServiceStartsIt(t *testing.T) {
 				env = map[string]string{"XPC_SERVICE_NAME": service.Label}
 			}
 			srv := newServeSetup(t, fakeClaudeAPI(t), env)
-			// A config that won't load, so serve fails as it starts.
+			// The config won't load, so serve fails as it starts.
 			srv.extra = "\n[notifications\n"
 			srv.writeConfig(t)
 			path := filepath.Join(srv.state, "logs", "launchd.log")
@@ -903,7 +873,6 @@ func TestServeTrimsLaunchdsLogAsTheServiceStartsIt(t *testing.T) {
 	}
 }
 
-// fileText returns what the file at path holds.
 func fileText(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -916,12 +885,9 @@ func fileText(t *testing.T, path string) string {
 func TestServeBringsTheSkillUpToDate(t *testing.T) {
 	version := strconv.Itoa(skill.Version())
 	tests := []struct {
-		name string
-		// install installs a copy of the skill at path, when it's given.
-		install func(t *testing.T, path string)
-		wantLog []string
-		// wantCurrent is whether the copy there is this switchboard's
-		// afterwards.
+		name        string
+		install     func(t *testing.T, path string)
+		wantLog     []string
 		wantCurrent bool
 	}{
 		{
@@ -977,8 +943,6 @@ func TestServeBringsTheSkillUpToDate(t *testing.T) {
 	}
 }
 
-// askPinned sends the router at url a messages request of one session, on
-// work's token and pinned to pin, and returns the status it's answered with.
 func askPinned(t *testing.T, url, pin string) int {
 	t.Helper()
 	body := `{"model":"claude-opus-5-5","max_tokens":1,"messages":[{"role":"user","content":"hello"}]}`
@@ -1000,33 +964,20 @@ func askPinned(t *testing.T, url, pin string) int {
 	return resp.StatusCode
 }
 
-// serveSetup is what serve runs with in a test: statusDeps' three accounts,
-// a free address to listen on, and a state directory short enough to hold the
-// control socket.
 type serveSetup struct {
 	deps     cli.Deps
 	upstream string
 	listen   string
-	// state is switchboard's state directory, under $XDG_STATE_HOME.
-	state  string
-	config string
-	// accounts are the config file's accounts, and its pools:
-	// threeInFirstPool where it's "". extra ends the config file.
-	accounts string
-	extra    string
-	// exited closes once the serve start runs has exited.
-	exited <-chan struct{}
-	// binary is the switchboard binary serve runs as, once watch has it
-	// watched: a link to one version, which upgrade moves on to next.
-	binary, next string
-	// zone is the time zone's file serve reads, once watch has it watched:
-	// a link to one zone's, which travel moves on to nextZone.
+	state    string
+	config   string
+	// "" for threeInFirstPool. extra ends the config file.
+	accounts       string
+	extra          string
+	exited         <-chan struct{}
+	binary, next   string
 	zone, nextZone string
 }
 
-// watch has serve run as a binary of the test's, which upgrade moves on to
-// another version, in a time zone of the test's, which travel moves on to
-// another, and look at what it was started from every few milliseconds.
 func (s *serveSetup) watch(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -1055,8 +1006,6 @@ func (s *serveSetup) watch(t *testing.T) {
 	s.deps.WatchEvery = 10 * time.Millisecond
 }
 
-// upgrade has the binary serve runs as lead to its next version, as an
-// upgrade does.
 func (s *serveSetup) upgrade(t *testing.T) {
 	t.Helper()
 	if err := s.moveOn(); err != nil {
@@ -1064,13 +1013,10 @@ func (s *serveSetup) upgrade(t *testing.T) {
 	}
 }
 
-// moveOn is upgrade, from any goroutine.
 func (s *serveSetup) moveOn() error {
 	return relink(s.binary, s.next)
 }
 
-// travel has the time zone's file serve reads lead to another zone's, as
-// taking the Mac to another time zone does.
 func (s *serveSetup) travel(t *testing.T) {
 	t.Helper()
 	if err := relink(s.zone, s.nextZone); err != nil {
@@ -1078,7 +1024,6 @@ func (s *serveSetup) travel(t *testing.T) {
 	}
 }
 
-// relink has the link at path lead to target, replacing it whole.
 func relink(path, target string) error {
 	moved := path + ".new"
 	if err := os.Symlink(target, moved); err != nil {
@@ -1087,8 +1032,6 @@ func relink(path, target string) error {
 	return os.Rename(moved, path)
 }
 
-// newServeSetup sets serve up against upstream, with env added to its
-// environment.
 func newServeSetup(t *testing.T, upstream string, env map[string]string) *serveSetup {
 	t.Helper()
 	stateHome := shortTempDir(t)
@@ -1104,17 +1047,11 @@ func newServeSetup(t *testing.T, upstream string, env map[string]string) *serveS
 	s.deps = testDeps(vars, t.TempDir())
 	writeToken(t, s.deps, "work", "test-token-work")
 	writeToken(t, s.deps, "side", "test-token-side")
-	// The history's moves are done, as on an install that has made them, so
-	// a test of anything else serve does isn't one of a move: the accounts
-	// record notes no first pool, so the router never heals the config with
-	// one, a test of pools giving the config its own.
 	markDone(t, s.state, idsMark, poolsMark)
 	return s
 }
 
-// shortTempDir returns a directory of the test's own with a path short enough
-// to hold the control socket, as XDG_STATE_HOME: t.TempDir's can be too long
-// on macOS.
+// t.TempDir's path can be too long for a control socket on macOS.
 func shortTempDir(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "sb")
@@ -1125,7 +1062,6 @@ func shortTempDir(t *testing.T) string {
 	return dir
 }
 
-// writeConfig writes the config file serve reads.
 func (s *serveSetup) writeConfig(t *testing.T) {
 	t.Helper()
 	if err := s.putConfig(); err != nil {
@@ -1133,15 +1069,11 @@ func (s *serveSetup) writeConfig(t *testing.T) {
 	}
 }
 
-// putConfig is writeConfig, from any goroutine.
 func (s *serveSetup) putConfig() error {
 	content := fmt.Sprintf("listen   = %q\nupstream = %q\n", s.listen, s.upstream) + cmp.Or(s.accounts, threeInFirstPool) + s.extra
 	return os.WriteFile(s.config, []byte(content), 0o600)
 }
 
-// threeInFirstPool are threeAccounts in the first pool, as the move to pools
-// writes them in the config of an install that has made it, as serve's tests
-// have.
 const threeInFirstPool = `
 [[account]]
 id      = "work"
@@ -1168,19 +1100,16 @@ func (s *serveSetup) socket() string {
 	return router.SocketPath(s.state)
 }
 
-// routerLog returns what the router's log holds.
 func (s *serveSetup) routerLog(t *testing.T) string {
 	t.Helper()
 	return s.log(t, "router.log")
 }
 
-// cliLog returns what the log every other command writes holds.
 func (s *serveSetup) cliLog(t *testing.T) string {
 	t.Helper()
 	return s.log(t, "cli.log")
 }
 
-// log returns what the log called name holds.
 func (s *serveSetup) log(t *testing.T, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(s.state, "logs", name))
@@ -1190,8 +1119,6 @@ func (s *serveSetup) log(t *testing.T, name string) string {
 	return string(data)
 }
 
-// start runs switchboard serve with args, as launch does, returning once its
-// control socket answers.
 func (s *serveSetup) start(t *testing.T, args ...string) (stop func() result) {
 	t.Helper()
 	stop = s.launch(t, args...)
@@ -1208,10 +1135,7 @@ func (s *serveSetup) start(t *testing.T, args ...string) (stop func() result) {
 	return stop
 }
 
-// launch runs switchboard serve with args in the background, until the test
-// calls the stop it returns, which returns what serve printed and exited
-// with, or until the test ends. exited is set before serve runs, as serve
-// replacing itself at once reads it.
+// exited is set before serve runs, as serve replacing itself at once reads it.
 func (s *serveSetup) launch(t *testing.T, args ...string) (stop func() result) {
 	t.Helper()
 	exited := make(chan struct{})
@@ -1219,9 +1143,6 @@ func (s *serveSetup) launch(t *testing.T, args ...string) (stop func() result) {
 	return launchWith(t, s.deps, append([]string{"serve"}, args...), exited)
 }
 
-// launchWith runs the command line args with deps in the background, until
-// the test calls the stop it returns, which returns what it printed and
-// exited with, or until the test ends. finished closes once it has exited.
 func launchWith(t *testing.T, deps cli.Deps, args []string, finished chan struct{}) (stop func() result) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -1245,20 +1166,14 @@ func launchWith(t *testing.T, deps cli.Deps, args []string, finished chan struct
 	return stop
 }
 
-// replacement is serve's replacing itself, as the router it runs restarts:
-// what it exec'd, and the stop of the serve that took its place.
 type replacement struct {
 	path      string
 	argv, env []string
 	stop      func() result
 }
 
-// replaceable has serve run as argv, and replace itself, as the router it
-// runs restarts, with a serve the test runs as exec would run it, once the
-// serve it replaces has gone: in place, as the binary at the path exec is
-// given, with the command line and the environment it's given, but by a
-// clock a minute on, so it's told from the serve it replaced. The
-// replacement is sent once it runs.
+// The replacement runs by a clock a minute on, which tells it from the serve it
+// replaced.
 func (s *serveSetup) replaceable(t *testing.T, argv ...string) <-chan replacement {
 	t.Helper()
 	made := make(chan replacement, 1)
@@ -1283,8 +1198,6 @@ func (s *serveSetup) replaceable(t *testing.T, argv ...string) <-chan replacemen
 	return made
 }
 
-// waitForReplacement waits a few seconds at most for serve to have replaced
-// itself, and returns the replacement.
 func waitForReplacement(t *testing.T, made <-chan replacement) replacement {
 	t.Helper()
 	select {
@@ -1296,8 +1209,6 @@ func waitForReplacement(t *testing.T, made <-chan replacement) replacement {
 	}
 }
 
-// waitForStatus waits a few seconds at most for the router to report a
-// document that done accepts, and returns it.
 func (s *serveSetup) waitForStatus(t *testing.T, done func(status.Document) bool) status.Document {
 	t.Helper()
 	var doc status.Document
@@ -1309,7 +1220,6 @@ func (s *serveSetup) waitForStatus(t *testing.T, done func(status.Document) bool
 	return doc
 }
 
-// freeAddress returns a loopback address whose port nothing listens on.
 func freeAddress(t *testing.T) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -1320,7 +1230,6 @@ func freeAddress(t *testing.T) string {
 	return ln.Addr().String()
 }
 
-// waitUntil waits a few seconds at most for ready to report true.
 func waitUntil(t *testing.T, what string, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

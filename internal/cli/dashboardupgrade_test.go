@@ -23,19 +23,13 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// shownVariable is the variable a dashboard restarted onto an upgrade is
-// given what the one before showed in.
 const shownVariable = "SWITCHBOARD_DASHBOARD_SHOWN"
 
-// ran is a program run, by its path, command line and environment.
 type ran struct {
 	path      string
 	argv, env []string
 }
 
-// upgradable has deps' dashboard run as a switchboard binary of its own at
-// version 1.3.1, answering 1.4.0 when asked its version, each ask and exec
-// noted in the ran returned, an exec failing; and returns the binary's path.
 func upgradable(t *testing.T, deps *cli.Deps) (string, *ran, *ran) {
 	t.Helper()
 	exe := filepath.Join(t.TempDir(), "switchboard")
@@ -54,7 +48,6 @@ func upgradable(t *testing.T, deps *cli.Deps) (string, *ran, *ran) {
 	return exe, &asked, &execed
 }
 
-// valueIn is the value of the variable called name in env: "" for none.
 func valueIn(env []string, name string) string {
 	for _, kv := range env {
 		if value, ok := strings.CutPrefix(kv, name+"="); ok {
@@ -64,13 +57,6 @@ func valueIn(env []string, name string) string {
 	return ""
 }
 
-// The dashboard restarts onto an upgrade of the binary it was run as: it
-// watches that binary's path from as it starts, asks the router's health,
-// asks the binary its version as --version prints it, and replaces the
-// process with it, run as the dashboard command, with the dashboard's flags
-// and interval but not --pool, never by the command line the process was
-// started by, in its environment, carrying what it shows. Run so, it opens
-// the dashboard as this one was opened.
 func TestTheDashboardRestartsOntoAnUpgradeOfItsBinary(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	exe, asked, execed := upgradable(t, &srv.deps)
@@ -122,13 +108,10 @@ func TestTheDashboardRestartsOntoAnUpgradeOfItsBinary(t *testing.T) {
 	}
 }
 
-// withoutShown is env without shownVariable.
 func withoutShown(env []string) []string {
 	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, shownVariable+"=") })
 }
 
-// A dashboard closes its log before it replaces itself, so the log ends with
-// its exit, and opens it again where it can't, saying so before the start.
 func TestTheDashboardsLogEndsWithItsExitAsItRestarts(t *testing.T) {
 	deps := pooledDeps(t, false)
 	deps.Getenv, deps.Environ = withVariable(deps, "SWITCHBOARD_LOG_LEVEL", "debug")
@@ -155,15 +138,11 @@ func TestTheDashboardsLogEndsWithItsExitAsItRestarts(t *testing.T) {
 	}
 }
 
-// lastLines are the last n lines of log.
 func lastLines(log string, n int) []string {
 	lines := strings.Split(strings.TrimSpace(log), "\n")
 	return lines[max(0, len(lines)-n):]
 }
 
-// A dashboard opened another way than the dashboard command, as setup opens
-// one at Done, restarts as the dashboard, never as the command the process
-// was started by, with the config file named as it was.
 func TestADashboardSetupOpenedRestartsAsTheDashboard(t *testing.T) {
 	deps := setupDeps(t)
 	exe, _, execed := upgradable(t, &deps)
@@ -184,8 +163,6 @@ func TestADashboardSetupOpenedRestartsAsTheDashboard(t *testing.T) {
 	}
 }
 
-// withVariable is deps' environment with the variable called name set to
-// value, as Getenv and Environ give it.
 func withVariable(deps cli.Deps, name, value string) (func(string) string, func() []string) {
 	getenv, environ := deps.Getenv, deps.Environ
 	return func(key string) string {
@@ -198,17 +175,11 @@ func withVariable(deps cli.Deps, name, value string) (func(string) string, func(
 		}
 }
 
-// A dashboard restarted onto an upgrade opens on what the one before
-// carried, whatever the preferences keep, and on the pool it showed where the
-// config still has it, else on the one the verbs act on, never refusing it;
-// passing over a field it doesn't know, and what it can't read, as the log
-// says. Nothing it runs, nor the dashboard it restarts into, inherits it.
 func TestARestartedDashboardOpensOnWhatTheOneBeforeShowed(t *testing.T) {
 	before := theme.Prefs{Tab: "runway", By: "account", Log: theme.LogPrefs{Columns: []string{"model"}}}
 	tests := []struct {
 		name string
-		// carried is what the dashboard before carried: a Shown, in the form
-		// a restart writes it, or as written.
+		// carried is a Shown in the form a restart writes it, or as written.
 		shown   *watch.Shown
 		written string
 		want    theme.Prefs
@@ -260,8 +231,6 @@ func TestARestartedDashboardOpensOnWhatTheOneBeforeShowed(t *testing.T) {
 	}
 }
 
-// carriedBy is shown as a dashboard restarting writes it in shownVariable,
-// for the one it restarts into.
 func carriedBy(t *testing.T, shown watch.Shown) string {
 	t.Helper()
 	deps := pooledDeps(t, false)
@@ -274,7 +243,6 @@ func carriedBy(t *testing.T, shown watch.Shown) string {
 	return valueIn(execed.env, shownVariable)
 }
 
-// The binary asked its version that doesn't say one isn't restarted onto.
 func TestTheDashboardsUpgradeFailsWhereTheBinaryDoesntSayItsVersion(t *testing.T) {
 	tests := []struct {
 		name string
@@ -303,7 +271,6 @@ func TestTheDashboardsUpgradeFailsWhereTheBinaryDoesntSayItsVersion(t *testing.T
 	}
 }
 
-// A dashboard that can't find its binary never restarts.
 func TestTheDashboardWithoutItsBinaryNeverRestarts(t *testing.T) {
 	deps := statusDeps(t, fakeClaudeAPI(t), nil)
 	deps.Executable = func() (string, error) { return "", errors.New("not found") }
@@ -315,7 +282,6 @@ func TestTheDashboardWithoutItsBinaryNeverRestarts(t *testing.T) {
 	}
 }
 
-// putBinary puts a binary at path: another file than any there before.
 func putBinary(t *testing.T, path string) {
 	t.Helper()
 	next := path + ".next"

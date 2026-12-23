@@ -11,13 +11,10 @@ import (
 	"github.com/leeovery/switchboard/internal/redact"
 )
 
-// versionSaid is what --version, and the version command, print between the
-// program's name and its version, as "switchboard version 1.2.3". A
-// dashboard asks an upgrade of itself for its version, as versionIn reads
-// it, so the form changes only in ways an older version can still read.
+// A dashboard reads an upgrade's version by this, so its form only changes in
+// ways an older version can still read.
 const versionSaid = " version "
 
-// versionTemplate is what --version prints, as the version command does.
 const versionTemplate = "{{.DisplayName}}" + versionSaid + "{{.Version}}\n"
 
 func newVersionCommand(a *app) *cobra.Command {
@@ -32,9 +29,6 @@ func newVersionCommand(a *app) *cobra.Command {
 	}
 }
 
-// versionIn reads the version a switchboard binary printed, out, as
-// --version prints it. It fails where out says none, as one word after
-// versionSaid.
 func versionIn(out []byte) (string, error) {
 	said := strings.TrimSpace(string(out))
 	_, version, ok := strings.Cut(said, versionSaid)

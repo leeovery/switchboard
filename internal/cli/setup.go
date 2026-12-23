@@ -41,23 +41,10 @@ command takes each step alone.`,
 	}
 }
 
-// carryOn is what setup says as it's left before Done.
 const carryOn = "run setup again to carry on"
 
-// savedFirst is what setup says of an interrupt held as a token it made was
-// saved, which it saved before it ended.
 const savedFirst = "interrupted once the token was saved, as it lasts a year on the account"
 
-// setup walks the user at the terminal through setting switchboard up, on
-// setup's screen, refusing a switchboard that won't last before it shows
-// anything. Once the screen has gone, it prints each step's line, as Done
-// says it, as wide as the terminal; then a making the screen gave back,
-// which saved nothing, or else, where an interrupt was held as a token was
-// saved, says the token was saved first; then leaves as the screen was
-// left. From the screen going with a token's making in hand, it holds the
-// process's interrupts, through the printing of a making given back, which
-// one would otherwise lose, the token lasting a year on the account; or
-// else till the screen has gone. One held leaves as an interrupt has it.
 func (a *app) setup(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	if !a.TerminalInput(cmd.InOrStdin()) || !a.Terminal(out) {
@@ -71,6 +58,8 @@ func (a *app) setup(cmd *cobra.Command) error {
 		return err
 	}
 	ctx := cmd.Context()
+	// From the screen closing on a making in hand, interrupts are held until it's
+	// printed: one would lose a token that lasts a year.
 	kept := &interrupts.Kept{Holder: a.Hold}
 	cfg := a.setupScreen(s)
 	cfg.Holding = func() { kept.Keep(nil) }
@@ -94,19 +83,12 @@ func (a *app) setup(cmd *cobra.Command) error {
 	return a.leave(ctx, out, left, err)
 }
 
-// printLines prints each of lines on out.
 func printLines(out io.Writer, lines []string) {
 	for _, line := range lines {
 		_, _ = fmt.Fprintln(out, line)
 	}
 }
 
-// leave ends setup as left says, its screen having failed as err says, where
-// it did: an interrupt, held as a token made was saved, as an interrupt ends
-// a command, with why the screen or the step failed, where either did; the
-// screen failing, with why; a step that failed, failing with why; before
-// Done, saying to run setup again; at Done by enter, opening the dashboard;
-// else, at Done by q, there and then.
 func (a *app) leave(ctx context.Context, out io.Writer, left screen.Left, err error) error {
 	failed := errors.Join(err, left.Err)
 	switch {
@@ -124,9 +106,6 @@ func (a *app) leave(ctx context.Context, out io.Writer, left screen.Left, err er
 	return nil
 }
 
-// setupScreen is setup's screen, of s, drawn as the dashboard is: in the
-// pair of themes the dashboard's picker chose, unless NO_COLOR says
-// otherwise, at the environment's size until the terminal says its own.
 func (a *app) setupScreen(s *setup.Setup) screen.Config {
 	cfg := screen.Config{Steps: s, Now: a.Now, Size: screen.Size(a.environSize())}
 	if !a.noColour() {
@@ -137,13 +116,8 @@ func (a *app) setupScreen(s *setup.Setup) screen.Config {
 	return cfg
 }
 
-// newSetup returns setup, making tokens as tokenSetup has it, for the
-// service, this switchboard binary, PATH, and the user's login shell; its
-// files for the shells loading the completions of root, the command tree;
-// and the skill and the session hook where Claude Code reads them. The
-// process's interrupts are held as a token's saved, telling no one, as the
-// screen's Left says one was held, and the service's install says nothing of
-// one it waits for, as setup's screen says it waits.
+// No Finishing for the service: setup's screen says itself that an interrupt
+// waits.
 func (a *app) newSetup(root *cobra.Command) (*setup.Setup, error) {
 	s, err := a.tokenSetup()
 	if err != nil {

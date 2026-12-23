@@ -18,9 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setuptoken"
 )
 
-// What accounts token says of a token's making, a line a step: where the
-// token card says the step, it leads with the card's words, then says the
-// rest itself, as the card's sentences after them say Setup does it.
 const (
 	makingCompares    = "Checking the other accounts' tokens, to tell their subscriptions from this one's."
 	makingStarts      = setup.MakingStarts + ": its sign-in page opens in the browser once it's ready."
@@ -31,21 +28,13 @@ const (
 	makingInterrupted = "interrupted: saving the token first, as it lasts a year on the account"
 )
 
-// errTokenNotSaved is what accounts token fails with where the token it made
-// isn't saved, having said why.
 var errTokenNotSaved = errors.New("the token isn't saved")
 
-// tokenSetup is setup as far as making and saving an account's token takes
-// it: the accounts, as accountFiles has them; tokens made with claude
-// setup-token, looking where Claude Code installs, or with the TokenMaker
-// given, their sign-ins opened by the CLI's openers; and the process's
-// interrupts taken as Interrupt and Hold take them.
 func (a *app) tokenSetup() (*setup.Setup, error) {
 	registry, err := a.accountFiles()
 	if err != nil {
 		return nil, err
 	}
-	// Without a home directory, only the install paths outside it are tried.
 	home, _ := a.HomeDir()
 	installPaths := claude.InstallPaths(home)
 	maker := a.TokenMaker
@@ -64,12 +53,6 @@ func (a *app) tokenSetup() (*setup.Setup, error) {
 	}, nil
 }
 
-// makeToken makes the account's token with claude setup-token, as setup
-// does, saying each step as it comes, once the other accounts' tokens are
-// checked, so the duplicate check knows their organizations; then says how
-// it ended. An interrupt before the token's made stops setup-token, saving
-// nothing; after, it's held till the token's saved, or printed to copy, and
-// the command ends as interrupted.
 func (a *app) makeToken(cmd *cobra.Command, id string) error {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -110,8 +93,6 @@ func (a *app) makeToken(cmd *cobra.Command, id string) error {
 	return heldBack(ended)
 }
 
-// heldBack is the interrupt held through a making, with why the making
-// failed, as err says, where it did.
 func heldBack(err error) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", accounts.ErrInterrupted, err)
@@ -119,12 +100,9 @@ func heldBack(err error) error {
 	return accounts.ErrInterrupted
 }
 
-// makingSaid says a token's making as it goes, a line at a time, in the
-// order it's told, from whichever goroutine tells it: each step, and how it
-// ended, on out, and an interrupt held, once, on errOut. From the token
-// made till its end is said, it keeps the process's interrupts, as setup
-// does through the save, so the token isn't lost to one as it's printed to
-// copy.
+// The interrupts stay held past the save until the end is said, so a token
+// printed to copy isn't lost to one. mu guards the writes, as several
+// goroutines tell of a making.
 type makingSaid struct {
 	out, errOut io.Writer
 	interrupts.Kept
@@ -132,15 +110,12 @@ type makingSaid struct {
 	told sync.Once
 }
 
-// lines says each of lines.
 func (m *makingSaid) lines(lines ...string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	printLines(m.out, lines)
 }
 
-// step says the making has got to at, holding the interrupts from the token
-// made.
 func (m *makingSaid) step(at setup.Making) {
 	if at.Step == setup.TokenMade {
 		m.Keep(m.interrupted)
@@ -148,9 +123,6 @@ func (m *makingSaid) step(at setup.Making) {
 	m.lines(stepSaid(at)...)
 }
 
-// interrupted says, the first time it's told, that an interrupt came once
-// the token was made, which is saved first. Told again, as by the making as
-// it ends, it waits for the first to have said so.
 func (m *makingSaid) interrupted() {
 	m.told.Do(func() {
 		m.mu.Lock()
@@ -159,11 +131,6 @@ func (m *makingSaid) interrupted() {
 	})
 }
 
-// ended says how the making of the account's token ended, failing where it
-// saved nothing: saved, as SetToken's are said, warning where the API didn't
-// answer for it; interrupted before it was made; cancelled; or else, saved
-// nothing, as setup prints it, what to do now being to run the command
-// again, or to paste the token.
 func (m *makingSaid) ended(cmd *cobra.Command, id string, t setup.Tokened) error {
 	switch t.Result {
 	case setup.TokenSaved:
@@ -188,11 +155,6 @@ func (m *makingSaid) ended(cmd *cobra.Command, id string, t setup.Tokened) error
 	return fmt.Errorf("%w: %s", errTokenNotSaved, t.Why)
 }
 
-// stepSaid is what's said of the making having got to at: the sign-in
-// address ready, as it opened, in setup's words where it's more than open,
-// a private window's others sharing its sign-in, and one not opened, made
-// safe to show, set in by two spaces, to open by hand; the wait for its
-// approval; the token made; and its check.
 func stepSaid(at setup.Making) []string {
 	switch at.Step {
 	case setup.AddressReady:
@@ -207,7 +169,6 @@ func stepSaid(at setup.Making) []string {
 	return nil
 }
 
-// addressSaid is what's said of the sign-in address, ready, as at has it.
 func addressSaid(at setup.Making) []string {
 	switch at.Opened {
 	case setuptoken.OpenedInBrowser:

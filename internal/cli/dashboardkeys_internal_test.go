@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/watch"
 )
 
-// What the dashboard's help says of a page's keys is said of a page it
-// names, so a page renamed never leaves its sentence unsaid.
 func TestEveryPageKeysSaidOfIsOneTheHelpNames(t *testing.T) {
 	var pages []string
 	for _, p := range watch.EveryPagesKeys() {
@@ -23,7 +21,6 @@ func TestEveryPageKeysSaidOfIsOneTheHelpNames(t *testing.T) {
 	}
 }
 
-// The help's keys, and what's said of them, are wrapped to keysColumns.
 func TestTheHelpsKeysFitTheirColumns(t *testing.T) {
 	for l := range strings.SplitSeq(dashboardKeys(), "\n") {
 		if n := utf8.RuneCountInString(l); n > keysColumns {

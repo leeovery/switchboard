@@ -22,10 +22,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// movingDeps are commands' deps with a config of their own, whose history
-// waits on its move onto the accounts' ids: the state directory they find
-// holds a request ledger's directory, the move not marked done. It returns
-// the state directory too.
 func movingDeps(t *testing.T) (cli.Deps, string) {
 	t.Helper()
 	deps := testDeps(map[string]string{"SWITCHBOARD_CONFIG": writeConfig(t, "[[account]]\nid = \"work\"\n")}, t.TempDir())
@@ -36,18 +32,11 @@ func movingDeps(t *testing.T) (cli.Deps, string) {
 	return deps, dir
 }
 
-// The marks, in the state directory, of the history's moves done.
 const (
 	idsMark   = "accounts.moved"
 	poolsMark = "pools.moved"
 )
 
-// markMoved marks the moves of the history done in the state directory dir,
-// onto the accounts' ids and to pools, as the router does once it has made
-// them: a test whose history isn't one waiting on a move has it marked so.
-// The accounts record notes the first pool, as the move to pools notes it
-// before anything else, where it notes none: b2n8, Default, unfenced, so a
-// config naming no pools has every account in it, as the verbs read it.
 func markMoved(t *testing.T, dir string) {
 	t.Helper()
 	markDone(t, dir, idsMark, poolsMark)
@@ -62,8 +51,6 @@ func markMoved(t *testing.T, dir string) {
 	}
 }
 
-// markDone marks the moves of the history done in the state directory dir
-// that the marks given mark.
 func markDone(t *testing.T, dir string, marks ...string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -76,8 +63,6 @@ func markDone(t *testing.T, dir string, marks ...string) {
 	}
 }
 
-// noRouter is what a command says holds the move onto the accounts' ids up
-// where no router answers, and noRouterPools the move to pools.
 var (
 	noRouter      = status.Moving{Stage: status.MoveNoRouter}.Said()
 	noRouterPools = status.Moving{Stage: status.MoveNoRouter, Move: status.MovingPools}.Said()
@@ -87,7 +72,6 @@ func TestTheVerbsThatReadTheHistoryWaitOnItsMoves(t *testing.T) {
 	folder := t.TempDir()
 	moves := []struct {
 		name string
-		// done marks the moves done before it.
 		done []string
 		said string
 	}{
@@ -117,8 +101,6 @@ func TestTheVerbsThatReadTheHistoryWaitOnItsMoves(t *testing.T) {
 	}
 }
 
-// A router that's there but doesn't say how the move stands, as one busy or
-// restarting, is told apart from none.
 func TestAVerbWaitingOnTheMoveSaysWhereTheRouterDidntSayHowItStands(t *testing.T) {
 	deps := testDeps(map[string]string{"SWITCHBOARD_CONFIG": writeConfig(t, "[[account]]\nid = \"work\"\n"), "XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
 	dir := stateDir(t, deps)
@@ -257,8 +239,6 @@ func TestServeMovesTheAccountsAndTheirHistoryOntoTheirIDsAcrossTheRestartItCalls
 		}
 	}
 
-	// The config put back as it was, as from a repository it's kept in, a
-	// router starting heals it.
 	if got := stop(); got.code != 0 {
 		t.Fatalf("switchboard serve = %+v, want exit status 0", got)
 	}
@@ -273,10 +253,6 @@ func TestServeMovesTheAccountsAndTheirHistoryOntoTheirIDsAcrossTheRestartItCalls
 	}
 }
 
-// The router moves the history to pools in one run, taking up the first
-// pool the move writes to its config at once, without the restart a router
-// from before needed; and a router starting on the config put back from
-// before pools heals it.
 func TestServeMovesTheHistoryToPoolsTakingTheFirstPoolUpAtOnce(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	srv.accounts = threeAccounts
@@ -314,8 +290,6 @@ func TestServeMovesTheHistoryToPoolsTakingTheFirstPoolUpAtOnce(t *testing.T) {
 		t.Errorf("switchboard requests, moved, = %+v, want the ledger read", got)
 	}
 
-	// The config put back as it was, as from a repository it's kept in, a
-	// router starting heals it.
 	if got := stop(); got.code != 0 {
 		t.Fatalf("switchboard serve = %+v, want exit status 0", got)
 	}
@@ -331,10 +305,6 @@ func TestServeMovesTheHistoryToPoolsTakingTheFirstPoolUpAtOnce(t *testing.T) {
 	}
 }
 
-// A router starting on a config put back from before both moves whose pools
-// can't be written back, as an account the record has in no pool has no
-// unfenced pool to go to, starts on the accounts' new ids all the same, the
-// ids its token files are named by, which the heal writes alone.
 func TestServeStartedOnAConfigWhosePoolsCantBeHealedStartsOnTheNewIDsWithTheirTokens(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	srv.deps.WatchEvery = time.Hour
@@ -367,13 +337,9 @@ func TestServeStartedOnAConfigWhosePoolsCantBeHealedStartsOnTheNewIDsWithTheirTo
 	}
 }
 
-// A router starting on a config it can't heal starts all the same, and
-// tells of the heal serve tried as it started, once.
 func TestServeStartedOnAConfigItCantHealTellsOfItOnce(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
-	// No look runs to try the heal again: what's told is serve's.
 	srv.deps.WatchEvery = time.Hour
-	// Moved to pools, the accounts record noting no first pool to heal with.
 	srv.accounts = threeAccounts
 	srv.writeConfig(t)
 	was, err := os.ReadFile(srv.config)

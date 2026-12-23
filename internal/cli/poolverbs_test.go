@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// unfencedBesideFenced are fencedAccounts with Default fenced to no
-// directory: the pool the verbs act on.
 const unfencedBesideFenced = `
 [[account]]
 id    = "work"
@@ -43,19 +41,13 @@ label = "Acme"
 dirs  = ["/work/acme"]
 `
 
-// everyPoolFenced is what a verb says, asking for --pool, where every pool
-// of fencedAccounts is fenced and none is named.
 const everyPoolFenced = "every pool is fenced: name a pool, b2n8 (Default) or q7mt (Acme), with --pool"
 
-// documentRead is what a status document read names: its pool, and its
-// accounts' ids.
 type documentRead struct {
 	pool     string
 	accounts []string
 }
 
-// readDocument reads the pool and the accounts of the status document a
-// verb printed as JSON.
 func readDocument(t *testing.T, got result) documentRead {
 	t.Helper()
 	var doc status.Document
@@ -174,7 +166,6 @@ func TestPinAutoClearsThePinOfThePoolNamedElseOfTheOneTheVerbsActOn(t *testing.T
 	srv.writeConfig(t)
 	srv.start(t)
 
-	// Each pool keeps its own pin: clearing one leaves the other's standing.
 	steps := []struct {
 		args       []string
 		said       string
@@ -225,8 +216,6 @@ func TestPinningAccountsOfTwoPoolsIsRefused(t *testing.T) {
 	}
 }
 
-// poolPin returns the accounts the pin of the pool with the given id names,
-// as status --json --pool reads it.
 func poolPin(t *testing.T, deps cli.Deps, pool string) []string {
 	t.Helper()
 	var doc status.Document
@@ -237,9 +226,6 @@ func poolPin(t *testing.T, deps cli.Deps, pool string) []string {
 	return doc.Pin.Accounts
 }
 
-// A verb given accounts or a session passes --pool on to the router, which
-// pins the accounts of the pool named alone, and finds the session in it
-// alone; --pool "" is --pool not given.
 func TestTheVerbsGivenAccountsOrASessionPassThePoolOn(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	srv.accounts = unfencedBesideFenced
@@ -275,10 +261,6 @@ func TestTheVerbsGivenAccountsOrASessionPassThePoolOn(t *testing.T) {
 	}
 }
 
-// A session resumed in Acme while it runs on in Default has a pin in each,
-// and --pool names the one pin --session clears. Its requests are seen at
-// the one time, the commands' clock's, so by its id alone it reads as routed
-// last in Default, whose id sorts first: --pool names Acme.
 func TestPinningASessionThatRunsInTwoPoolsActsInThePoolNamed(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token := r.Header.Get("Authorization"); token != "Bearer test-token-work" && token != "Bearer test-token-side" {
@@ -308,8 +290,6 @@ func TestPinningASessionThatRunsInTwoPoolsActsInThePoolNamed(t *testing.T) {
 	}
 }
 
-// sessionPin returns the pin of the session with the given id in the pool
-// with the given id, as the router answers for it there.
 func (s *serveSetup) sessionPin(t *testing.T, pool, id string) string {
 	t.Helper()
 	session, err := router.NewClient(s.socket()).InPool(pool).Session(t.Context(), id)

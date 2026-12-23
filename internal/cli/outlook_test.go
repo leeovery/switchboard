@@ -15,8 +15,6 @@ import (
 
 func TestStatusWorksOutWhatARouterFromBeforeDoesntGive(t *testing.T) {
 	built := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
-	// As a router from before the status document gave each window's even
-	// pace and allowance, the pool and what's coming up gives it.
 	given := status.Document{
 		GeneratedAt: built, Source: status.SourceRouter, Best: "side", Router: status.Health{Healthy: true},
 		Accounts: []status.Account{
@@ -44,8 +42,6 @@ func TestStatusWorksOutWhatARouterFromBeforeDoesntGive(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// A config without pools, as the router from before reads it,
-			// its health, serveRouter's own, reporting none.
 			srv := newServeSetup(t, "http://127.0.0.1:1", nil)
 			srv.accounts = threeAccounts
 			srv.writeConfig(t)

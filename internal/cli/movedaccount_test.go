@@ -13,15 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// sessionM is a session work served in Default, before it moved to Acme.
 const sessionM = "4e2f1a0b-0006-4a00-8000-000000000006"
 
-// movedSaid is how the verbs' text names work seen from Default, which it
-// left for Acme.
 const movedSaid = "Work (now in Acme)"
 
-// movedDeps are pooledDeps with work's work in Default before it moved to
-// Acme, where the config has it now: a request of sessionM's, and its start.
 func movedDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	deps := pooledDeps(t, false)
@@ -32,9 +27,6 @@ func movedDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// Seen from the pool it left, each verb's text names an account moved by
-// its label and where it is now, never by its id; seen from the pool it's
-// in, by its label alone.
 func TestTheVerbsNameAnAccountMovedByItsLabelAndWhereItIsNow(t *testing.T) {
 	tests := []struct {
 		name string
@@ -66,9 +58,6 @@ func TestTheVerbsNameAnAccountMovedByItsLabelAndWhereItIsNow(t *testing.T) {
 	}
 }
 
-// Seen from the pool it left, history's totals give an account moved a
-// column of its own, so every request all accounts count is in a column;
-// and its JSON lists it among the accounts moved, with the pool it's in.
 func TestHistoryOfThePoolAnAccountLeftGivesItAColumn(t *testing.T) {
 	deps := movedDeps(t)
 	text := run(t, deps, "history", "--pretty", "--since", "2026-10-07", "--pool", "b2n8").stdout
@@ -108,9 +97,6 @@ func TestHistoryOfThePoolAnAccountLeftGivesItAColumn(t *testing.T) {
 	}
 }
 
-// status names a session the router still lists on an account moved out of
-// the pool read, as it does till the session's next request, by the
-// account's label and where it is now, never by its id.
 func TestStatusNamesASessionOnAnAccountMovedOutByItsLabelAndWhereItIsNow(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	srv.accounts = pooledAccounts

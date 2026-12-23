@@ -21,25 +21,18 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// october is the local time on the given day of October 2026, at
-// hour:minute:second: the ledger files its lines under local days.
 func october(day, hour, minute, second int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, second, 0, time.Local)
 }
 
-// ledgerNow is the time by the clock in the tests of the commands that read
-// the ledger: Wednesday 7 October, 13:12 local time.
 var ledgerNow = october(7, 13, 12, 0)
 
-// The sessions of the ledger's tests: the first two share the start of their
-// ids.
 const (
 	sessionA = "5b0e7c1a-1f2a-4b3c-9d8e-7f6a5b4c3d2e"
 	sessionB = "5b0e9d33-8a41-4c2e-b7f0-1d2c3b4a5e6f"
 	sessionC = "18bb2c41-6d5e-4f3a-8b2c-9e0d1f2a3b4c"
 )
 
-// The usages the ledger's tests' answers give.
 const (
 	cachedUsage = `{"input_tokens":12,"cache_creation_input_tokens":3120,"cache_read_input_tokens":182340,` +
 		`"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":3120},"output_tokens":845,"service_tier":"standard"}`
@@ -48,10 +41,8 @@ const (
 	unknownUsage  = `{"input_tokens":100,"output_tokens":10}`
 )
 
-// fixtureLines are the ledger's tests' lines, in the order their requests
-// ended, by the day each arrived on: the 4th's compressed, and summarised;
-// the 6th's not yet summarised, as when the router stopped as it ended; and
-// today's.
+// The 4th's is compressed and summarised; the 6th's isn't summarised, as when
+// the router stopped as it ended.
 var fixtureLines = map[string][]ledger.Line{
 	"2026-10-04": {
 		{At: october(4, 9, 0, 0), Request: "a1", Kind: ledger.KindMessage, Session: sessionA, Model: "claude-opus-5-5", Account: "work", Reason: "sticky",
@@ -78,8 +69,6 @@ var fixtureLines = map[string][]ledger.Line{
 	},
 }
 
-// hoursJSON is a model's hours in a day's summary, as its JSON gives them, of
-// a request upstream in each local hour given.
 func hoursJSON(hours ...int) string {
 	var counts [24]int
 	for _, h := range hours {
@@ -88,21 +77,14 @@ func hoursJSON(hours ...int) string {
 	return `"hours":` + strings.ReplaceAll(fmt.Sprint(counts), " ", ",")
 }
 
-// heldSummary is the summary the ledger holds of the 4th, as the router wrote
-// it.
 var heldSummary = `{"version":7,"day":"2026-10-04","lines":1,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,` +
 	`"checks":0,"counts":0,` + hoursJSON(9) + `,"sessions":1,"session_ids":["` + sessionA + `"],` +
 	`"usage":{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},` +
 	`"cache_creation_input_tokens":3120,"cache_read_input_tokens":182340,"input_tokens":12,"output_tokens":845}}],"sessions":1,` +
 	`"session_ids":["` + sessionA + `"],"moved_on":0,"moved_off":0,"highest":{"5h":0.5},"rise":{"5h":0.2},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0}]}`
 
-// ledgerConfig is the config the ledger's tests run with: work, keeping a
-// tenth of every window in reserve, and side.
 const ledgerConfig = "[[account]]\nid = \"work\"\nreserve = 0.1\n\n[[account]]\nid = \"side\"\n"
 
-// configure writes ledgerConfig where commands run with deps find their
-// config, its accounts' ids those the move onto them gave them, as it has
-// marked in the state directory.
 func configure(t *testing.T, deps cli.Deps) {
 	t.Helper()
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -113,9 +95,6 @@ func configure(t *testing.T, deps cli.Deps) {
 	markMoved(t, stateDir(t, deps))
 }
 
-// fixtureReadings are the readings history's readings in the ledger's tests:
-// work reaching its session's limit on the 6th, its window reset by the next
-// day, and side's still running into it.
 var fixtureReadings = []readings.Reading{
 	{At: october(6, 21, 0, 0), Account: "work", Key: "5h", Utilization: 0.9, ResetsAt: october(6, 23, 10, 0), Status: quota.StatusAllowed},
 	{At: october(6, 22, 14, 0), Account: "work", Key: "5h", Utilization: 1, ResetsAt: october(6, 23, 10, 0), Status: quota.StatusRejected},
@@ -125,9 +104,6 @@ var fixtureReadings = []readings.Reading{
 	{At: october(7, 10, 0, 0), Account: "side", Key: "5h", Utilization: 0.05, ResetsAt: october(7, 15, 0, 0), Status: quota.StatusAllowed},
 }
 
-// ledgerDeps are deps whose state directory holds the ledger's tests' lines,
-// summary and readings, by a clock stopped at ledgerNow, configured as
-// ledgerConfig says, and the JSON of each line written, by its request's id.
 func ledgerDeps(t *testing.T) (cli.Deps, map[string]string) {
 	t.Helper()
 	deps := testDeps(nil, t.TempDir())
@@ -158,8 +134,6 @@ func ledgerDeps(t *testing.T) (cli.Deps, map[string]string) {
 	return deps, written
 }
 
-// writeReadings writes read to the readings history in dir, each from an
-// answer, read at its time in UTC, in the file of the day it was read on.
 func writeReadings(t *testing.T, dir string, read ...readings.Reading) {
 	t.Helper()
 	for _, r := range read {
@@ -172,7 +146,6 @@ func writeReadings(t *testing.T, dir string, read ...readings.Reading) {
 	}
 }
 
-// gzipOf returns data compressed, as a gzip member.
 func gzipOf(t *testing.T, data []byte) []byte {
 	t.Helper()
 	var compressed bytes.Buffer
@@ -186,8 +159,6 @@ func gzipOf(t *testing.T, data []byte) []byte {
 	return compressed.Bytes()
 }
 
-// writeStateFile writes data to the file with the given name in dir, making
-// dir, private, where it isn't there.
 func writeStateFile(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -198,8 +169,6 @@ func writeStateFile(t *testing.T, dir, name string, data []byte) {
 	}
 }
 
-// appendStateFile appends data to the file with the given name in dir, as
-// writeStateFile writes it.
 func appendStateFile(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	held, err := os.ReadFile(filepath.Join(dir, name))
@@ -209,8 +178,6 @@ func appendStateFile(t *testing.T, dir, name string, data []byte) {
 	writeStateFile(t, dir, name, append(held, data...))
 }
 
-// linesOf returns the JSON of the lines of the requests with the given ids,
-// as requests prints them: each as written, its schema first, a line each.
 func linesOf(written map[string]string, requests ...string) string {
 	var lines strings.Builder
 	for _, request := range requests {
@@ -219,7 +186,6 @@ func linesOf(written map[string]string, requests ...string) string {
 	return withSchema(lines.String())
 }
 
-// todaysRequests is what requests prints of today's lines.
 const todaysRequests = `Wed 7 Oct 2026, so far
   09:00:00  18bb2c41  claude-haiku-4-5  work  200           8 in, 1 out       0.6s
   09:01:00  5b0e7c1a  claude-opus-5-5   work  200           185k in, 845 out  14.2s
@@ -229,13 +195,11 @@ const todaysRequests = `Wed 7 Oct 2026, so far
   12:00:00  5b0e7c1a  claude-opus-5-5   work  200                             0.1s
 `
 
-// requestsFromThe6th is what requests prints of the 6th's lines and today's.
 const requestsFromThe6th = `Tue 6 Oct 2026
   22:15:00  5b0e9d33  claude-opus-5-5  side  200  20k in, 50 out  3.1s
 
 ` + todaysRequests
 
-// everyRequest is what requests prints of every line the ledger holds.
 const everyRequest = `Sun 4 Oct 2026
   09:00:00  5b0e7c1a  claude-opus-5-5  work  200  185k in, 845 out  14.2s
 
@@ -434,10 +398,8 @@ func TestSinceIsADayATimeTodayOrHowLongAgo(t *testing.T) {
 func TestSinceATimeTodayIsWhenTheClocksFirstReadItThatDay(t *testing.T) {
 	tests := []struct {
 		name, zone string
-		// now is the time by the clock, in the zone, and want when --since
-		// 00:00 starts, in UTC.
-		now  [3]int
-		want time.Time
+		now        [3]int
+		want       time.Time
 	}{
 		{name: "as the clocks went forward over midnight", zone: "America/Santiago", now: [3]int{2026, 9, 6}, want: time.Date(2026, 9, 6, 4, 0, 0, 0, time.UTC)},
 		{name: "at the first of a midnight that came twice", zone: "Asia/Gaza", now: [3]int{2020, 10, 24}, want: time.Date(2020, 10, 23, 21, 0, 0, 0, time.UTC)},
@@ -458,14 +420,12 @@ func TestSinceATimeTodayIsWhenTheClocksFirstReadItThatDay(t *testing.T) {
 	}
 }
 
-// historyFromThe4th is what history prints of the 4th's table.
 const historyFromThe4th = `Sun 4 Oct 2026
   work  claude-opus-5-5  1 request  186k tokens  1 session  $0.08
   work: 1 session  ·  highest: 5-hour 50%
 
 ` + historyFromThe6th
 
-// historyFromThe6th is what history prints of the 6th's table and today's.
 const historyFromThe6th = `Tue 6 Oct 2026
   side  claude-opus-5-5  1 request  20k tokens  1 session  $0.02
   side: 1 session  ·  1 moved on  ·  highest: 5-hour 10%
@@ -473,10 +433,8 @@ const historyFromThe6th = `Tue 6 Oct 2026
 
 ` + historyOfToday
 
-// historyOfToday is what history prints of today's table: side's request,
-// canceled, gave no usage, so its worth isn't known; and work's quota check
-// and count of tokens are no requests, so its Claude Haiku 4.5, of its check
-// alone, has no row.
+// Side's canceled request gave no usage, so its worth isn't known. Work's
+// Haiku, of its quota check alone, has no row.
 const historyOfToday = `Wed 7 Oct 2026, so far
   no account  claude-opus-5-5  1 request  0 tokens     1 session  $0.00
   side        claude-opus-5-5  1 request  0 tokens     1 session  $0.00+
@@ -486,16 +444,10 @@ const historyOfToday = `Wed 7 Oct 2026, so far
   work: 2 sessions  ·  highest: week 41%, 5-hour 30%
 `
 
-// historyPricedAt is what history prints last, the prices its worth is at.
 const historyPricedAt = `
 worth is what they'd have cost through the API, at its prices as of 22 Dec 2026
 `
 
-// historyTotalsFromThe6th are the totals history prints over the 6th to
-// today: work's requests are its messages; side's session moved onto it is
-// one of every account's moves; side's limit is work's alone; work's time at
-// its cap and its limit is the 6th's; and Haiku, of work's quota check alone,
-// wasn't used, so has no row by model.
 const historyTotalsFromThe6th = `
 Over these days           work       side        all accounts
   requests                2          2           5
@@ -514,8 +466,6 @@ Over these days           work       side        all accounts
     opus-9                -          -           -
 `
 
-// The weeks history prints, from the 28th and from this week, of which the
-// readings history read no week's reset, so no week's peak is known.
 const (
 	historyNoWeeksFromThe28th = `
 Weeks at their peaks  28 Sep  5 Oct
@@ -592,10 +542,8 @@ Over these days           work       side        all accounts
 	}
 }
 
-// historyBegan is a reading the readings history began with, more than a
-// week and a day before the 5th, which no day from the 4th on reads: with it,
-// the history covers the 5th on, so a day of no requests among them is
-// summarised of its readings alone.
+// With a reading over a week before the 5th, the history covers the 5th on, so a
+// day of no requests is summarised of its readings alone.
 var historyBegan = readings.Reading{At: time.Date(2026, 9, 26, 10, 0, 0, 0, time.Local), Account: "work", Key: "5h", Utilization: 0.1,
 	ResetsAt: time.Date(2026, 9, 26, 13, 0, 0, 0, time.Local), Status: quota.StatusAllowed}
 
@@ -605,8 +553,6 @@ func TestHistoryNotesADayOfNoRequestsOnlyWhereALimitWasReachedOrAWeekReset(t *te
 	}
 	tests := []struct {
 		name string
-		// read is side's window, read on the 5th, resetting in it, and note
-		// side's note of the 5th: "" for none.
 		read readings.Reading
 		note string
 	}{
@@ -620,8 +566,6 @@ func TestHistoryNotesADayOfNoRequestsOnlyWhereALimitWasReachedOrAWeekReset(t *te
 			deps, _ := ledgerDeps(t)
 			writeReadings(t, readings.Dir(stateDir(t, deps)), historyBegan, tt.read)
 
-			// The 5th has no rows, as it served no request, and side's note
-			// alone, where it has one.
 			days := historyFromThe6th
 			if tt.note != "" {
 				days = "Mon 5 Oct 2026\n  " + tt.note + "\n\n" + days
@@ -645,14 +589,8 @@ func TestHistoryNotesADayOfNoRequestsOnlyWhereALimitWasReachedOrAWeekReset(t *te
 	}
 }
 
-// historyBlocks are the blocks history's JSON gives over the 4th to today,
-// after the days, as ledgerConfig configures the accounts, on no plan, and
-// starts the weeks on Monday: today's quota check and count of tokens are no
-// requests; work's check is of claude-haiku-4-5, which, of that alone, wasn't
-// used, so neither its family nor its version is listed. The
-// readings history read no week's reset, so no week's peak is known, and
-// work's limit of the 6th is in the calendar week it was reached in. No
-// account is removed, so the list of those is empty.
+// Work's check is of claude-haiku-4-5, unused but for it, so neither its family
+// nor its version is listed. No week's reset was read, so no peak is known.
 const historyBlocks = `"year":{"cuts":[1,1,4],"days":[{"day":"2026-10-04","requests":1,"level":3},{"day":"2026-10-05","requests":0,"level":0},` +
 	`{"day":"2026-10-06","requests":1,"level":3},{"day":"2026-10-07","requests":4,"level":4}]},` +
 	`"months":[{"month":"2026-10","requests":6,"worth":0.171772,"unpriced":["claude-opus-9","no_usage"],"plans":{"known":0,"of":2},"limits":{"5h":1},` +
@@ -674,9 +612,8 @@ const historyBlocks = `"year":{"cuts":[1,1,4],"days":[{"day":"2026-10-04","reque
 	`"by_model":[{"model":"claude-opus-5-5","on":["work","side"],"on_labels":["work","side"],"input":17,"output":895,"cache_write":3120,"cache_read":202340,"total":206372,` +
 	`"worth":0.093396,"unpriced":["no_usage"]},` +
 	`{"model":"claude-opus-9","on":["work"],"on_labels":["work"],"input":100,"output":10,"cache_write":0,"cache_read":0,"total":110,"unpriced":["claude-opus-9"]}]}],` +
-	// Every account's counts the requests no account answered, and session B
-	// once, though it ran on side and on none. Work's 5-hour window ran out on
-	// the 6th, in the run its last reset ended.
+	// All accounts count the requests none answered, and session B once, though it
+	// ran on side and on none.
 	`"totals":{"accounts":[{"account":"work","label":"work","requests":3,"sessions":2,"moved_on":0,"moved_off":1,"limits":{"5h":1},"minutes_at_cap":74,"minutes_at_limit":56,` +
 	`"left_at_reset":{"5h":0},"ran_out":{"5h":"2026-10-06"},"worth":0.156752,"unpriced":["claude-opus-9"],"by_model":[{"model":"claude-opus-5-5","share":1,"worth":0.156752},` +
 	`{"model":"claude-opus-9","unpriced":["claude-opus-9"]}],` +
@@ -692,13 +629,9 @@ const historyBlocks = `"year":{"cuts":[1,1,4],"days":[{"day":"2026-10-04","reque
 	`"capacity":{"weeks":0,"judged":[],"short":0,"with_one_fewer":0,"with_one_more":0,"accounts":[` +
 	`{"account":"work","label":"work","weeks":0,"limits":0,"without_it":0},{"account":"side","label":"side","weeks":0,"limits":0,"without_it":0},{"all":true,"weeks":0,"limits":0}]},"removed":[],"moved":[]`
 
-// Each day's accounts name the pool they're read in, the first, as the
-// accounts record notes it once the move to pools is done, its config naming
-// none.
 func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 	deps, _ := ledgerDeps(t)
 	limit, sideReset := fixtureReadings[1], fixtureReadings[2]
-	// at is t as the JSON gives it.
 	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 	want := `{"schema":1,"pool":"b2n8","pool_label":"Default","prices_as_of":"2026-12-22","days":[` +
 		`{"day":"2026-10-04","accounts":[{"account":"work","pool":"b2n8","sessions":1,"session_ids":["` + sessionA + `"],"moved_on":0,"moved_off":0,` +
@@ -714,15 +647,13 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`,"sessions":1,"session_ids":["` + sessionB + `"],` +
 		`"usage":{"cache_read_input_tokens":20000,` +
 		`"input_tokens":5,"output_tokens":50,"server_tool_use":{"web_search_requests":1}},"worth":0.01502}]},` +
-		// Work at its cap, by its reserve, from 21:00, and at its limit from
-		// 22:14 to its session's reset.
+		// Work is at its cap, by its reserve, from 21:00, and at its limit from 22:14
+		// to its session's reset.
 		`{"account":"work","pool":"b2n8","sessions":0,"session_ids":[],"moved_on":0,"moved_off":1,"highest":{"5h":1},"rise":{"5h":1},` +
 		`"resets":[{"window":"5h","at":"` + at(limit.ResetsAt) + `","before":1}],` +
 		`"limits":[{"window":"5h","at":"` + at(limit.At) + `","resets_at":"` + at(limit.ResetsAt) + `"}],"minutes_at_cap":74,"minutes_at_limit":56,"pool_label":"Default"}],` +
 		`"by_family":[{"family":"opus","worth":0.01502}]},` +
 		`{"day":"2026-10-07","accounts":[` +
-		// The requests no account answered, of no window the readings
-		// history held.
 		`{"pool":"b2n8","sessions":1,"session_ids":["` + sessionB + `"],"moved_on":0,"moved_off":0,"pool_label":"Default",` +
 		`"models":[{"model":"claude-opus-5-5","upstream":0,"no_usage":0,"unsent":1,"checks":0,"counts":0,` + hoursJSON() +
 		`,"sessions":1,"session_ids":["` + sessionB + `"],"worth":0}]},` +
@@ -733,7 +664,7 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`"worth":0,"unpriced":["no_usage"]}]},` +
 		`{"account":"work","pool":"b2n8","sessions":2,"session_ids":["` + sessionC + `","` + sessionA + `"],"moved_on":0,"moved_off":0,"highest":{"5h":0.3,"7d":0.41},` +
 		`"rise":{"5h":0.3,"7d":0},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default","models":[` +
-		// Work's quota check, whose usage is left out, so it's worth nothing.
+		// Work's quota check, its usage left out, so it's worth nothing.
 		`{"model":"claude-haiku-4-5","upstream":0,"no_usage":0,"unsent":0,"checks":1,"counts":0,` + hoursJSON() + `,"sessions":0,"session_ids":[],"worth":0},` +
 		`{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":1,` + hoursJSON(9) +
 		`,"sessions":1,"session_ids":["` + sessionA + `"],` +
@@ -742,8 +673,6 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`{"model":"claude-opus-9","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(11) +
 		`,"sessions":1,"session_ids":["` + sessionC + `"],` +
 		`"usage":{"input_tokens":100,"output_tokens":10},"unpriced":["claude-opus-9"]}]}],` +
-		// Of Opus, claude-opus-9, which the price table doesn't know, and
-		// side's request that gave no usage are unpriced.
 		`"by_family":[{"family":"opus","worth":0.078376,"unpriced":["claude-opus-9","no_usage"]}]}],` +
 		historyBlocks + `}`
 	for _, form := range jsonForms() {
@@ -760,9 +689,6 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 	}
 }
 
-// A day's requests by the hour are its models' hours in history's days; a
-// day summarised before version 6, which counted none, its lines gone since,
-// gives none, never as many of none.
 func TestHistoryJSONGivesTheHoursOfEachDayThatCountedThem(t *testing.T) {
 	deps, _ := ledgerDeps(t)
 	// The 3rd, summarised before version 6, its lines pruned since.
@@ -814,10 +740,8 @@ func TestHistoryJSONPricesThePlansAndStartsTheWeeksAsTheConfigSays(t *testing.T)
 	if want := []string{"2026-10-04"}; !slices.Equal(weeks, want) {
 		t.Errorf("switchboard history --json gives the weeks %q, want %q: the 4th to today, a week from Sunday", weeks, want)
 	}
-	// Asked for the last 30 days, of a ledger begun on Sunday the 4th, the
-	// plans are priced from then to today, 4 days at 12/365 of a month:
-	// work's costs them, and side's isn't known, so every account's worth
-	// against them is over 1 of the 2 plans.
+	// 4 days at 12/365 of a month. Side's plan isn't known, so the worth against
+	// plans is over 1 of the 2.
 	want := `[{"account":"work","label":"work","plan":"ultra","price":200,"cost":26.301369863014,"against":0.005959841666666598,"worth":0.156752,"unpriced":["claude-opus-9"]},` +
 		`{"account":"side","label":"side","worth":0.01502,"unpriced":["no_usage"]},` +
 		`{"all":true,"price":200,"cost":26.301369863014,"against":0.005959841666666598,"plans":{"known":1,"of":2},"worth":0.156752,"unpriced":["claude-opus-9"]}]`
@@ -829,10 +753,8 @@ func TestHistoryJSONPricesThePlansAndStartsTheWeeksAsTheConfigSays(t *testing.T)
 
 func TestHistoryPricesAtTheConfigsPricesWhereItGivesAny(t *testing.T) {
 	tests := []struct {
-		name   string
-		prices string
-		// worth is what work's requests of Claude Opus 5.5 today are worth,
-		// as the text gives it and as the JSON does.
+		name             string
+		prices           string
 		worth, worthJSON string
 	}{
 		{name: "a model's, in place of the table's", prices: "\n[prices.models.claude-opus-5-5]\noutput = 0\n", worth: "$0.06", worthJSON: "0.061476"},
@@ -960,8 +882,6 @@ func TestHistoryReportsASummaryOfADayThatIsntOne(t *testing.T) {
 
 func TestTheLedgersCommandsNeverEchoAToken(t *testing.T) {
 	deps, _ := ledgerDeps(t)
-	// Of a token given as an id, the text says there are no requests, and the
-	// JSON is none.
 	for _, flag := range []string{"--session", "--account"} {
 		for _, tt := range []struct {
 			forms []printForm

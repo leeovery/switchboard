@@ -13,16 +13,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// namingASession says, in the help of the commands that take a session, how
-// to name one, and where its id is to be found.
 const namingASession = `Name a session by its id, or as much of it as is unique among the sessions
 routed in the last hour: switchboard status lists them, Claude Code's /status
 shows a session's own, and inside one, $CLAUDE_CODE_SESSION_ID holds its id.`
 
-// findSession returns the id of the session given names, in the pool with
-// the id given, "" for whatever pool, as lookUpSession finds it. Where a
-// pool is named, it fails as the router does where it hasn't seen the
-// session in that pool, so nothing is asked of a session of another.
+// With a pool named, a session the router hasn't seen there fails here, so
+// nothing is asked of another pool's.
 func (a *app) findSession(ctx context.Context, client *router.Client, names status.Names, given, pool string) (string, error) {
 	id, answered, err := a.lookUpSession(ctx, client, names, given, pool)
 	if err != nil || answered != nil || pool == "" {
@@ -32,15 +28,9 @@ func (a *app) findSession(ctx context.Context, client *router.Client, names stat
 	return id, err
 }
 
-// lookUpSession returns the id of the session given names, and the session
-// as the router answers for it, where it has seen a session of that whole
-// id, in the pool with the id given, "" for whatever pool; else nil, and the
-// id of the one given names among those routed in the last hour in that
-// pool, else in every pool, as views.NamedRouted names it, listing them,
-// where it starts several, as they stand now, their accounts as names has
-// them. Given one that starts no such session's id, it returns it as it is,
-// as the whole id of a session idle for longer, for the router to say
-// whether it has seen it.
+// The session is returned only if the router answers for given as a whole id.
+// An id that starts none listed comes back as it is: it may be the whole id of
+// a session idle for over an hour.
 func (a *app) lookUpSession(ctx context.Context, client *router.Client, names status.Names, given, pool string) (string, *status.Session, error) {
 	client = client.InPool(pool)
 	s, err := client.Session(ctx, given)
@@ -65,8 +55,6 @@ func (a *app) lookUpSession(ctx context.Context, client *router.Client, names st
 	return named.ID, nil, nil
 }
 
-// several is the error of given starting the ids of several sessions,
-// listing them, in the order they came, a line each, as lines name them.
 func several(given string, lines []string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "session %s could be any of these, so give more of its id:", redact.Text(prose.Clean(given)))

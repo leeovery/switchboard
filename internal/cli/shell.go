@@ -11,9 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// shellFiles are switchboard's files for the shells, where the CLI finds its
-// shell and bin directories, each loading the completions of root, the
-// command tree.
 func (a *app) shellFiles(root *cobra.Command) (shell.Files, error) {
 	dir, err := config.ShellDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -26,9 +23,8 @@ func (a *app) shellFiles(root *cobra.Command) (shell.Files, error) {
 	return shell.Files{Dir: dir, Bin: bin, Completion: completions(root)}, nil
 }
 
-// completions returns what makes the completion script of root, the command
-// tree, for a shell: its commands and flags, completed by cobra's
-// __complete, which serves them with the completion command left out.
+// The scripts work with cobra's completion command disabled: they call its
+// hidden __complete.
 func completions(root *cobra.Command) func(shell.Shell) ([]byte, error) {
 	return func(sh shell.Shell) ([]byte, error) {
 		var gen func(io.Writer) error
@@ -50,9 +46,6 @@ func completions(root *cobra.Command) func(shell.Shell) ([]byte, error) {
 	}
 }
 
-// refreshShellFiles brings switchboard's files for the shells up to date, as
-// the router starts, and logs what it did: it writes no shell's own file that
-// setup didn't.
 func (a *app) refreshShellFiles(root *cobra.Command) {
 	files, err := a.shellFiles(root)
 	if err != nil {

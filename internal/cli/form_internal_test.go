@@ -12,7 +12,7 @@ func TestTheFormFlagsRefuseJSONWithPrettyBeforeTheCommandsOwnCheck(t *testing.T)
 	const both = "--json prints JSON, so it takes no --pretty"
 	tests := []struct {
 		name string
-		// check is the command's own argument check: nil for none.
+		// nil for none.
 		check   cobra.PositionalArgs
 		args    []string
 		wantErr string
@@ -96,7 +96,6 @@ func TestWriteStoredRefusesALineThatIsntAnObject(t *testing.T) {
 	}
 }
 
-// errText is err's text, or "" for none.
 func errText(err error) string {
 	if err == nil {
 		return ""

@@ -102,12 +102,8 @@ func newServiceStatusCommand(a *app) *cobra.Command {
 	}
 }
 
-// finishingInstall is what the CLI says of an interrupt held while it
-// installs the service, which it finishes first.
 const finishingInstall = "interrupted: finishing installing the service first, so the router isn't left down; it can take a minute or two"
 
-// service returns the LaunchAgent, whose router's control socket is in the
-// state directory, saying on errOut where an interrupt waits for its install.
 func (a *app) service(errOut io.Writer) (*service.Service, error) {
 	cfg, err := a.serviceConfig()
 	if err != nil {
@@ -117,9 +113,6 @@ func (a *app) service(errOut io.Writer) (*service.Service, error) {
 	return service.New(cfg)
 }
 
-// serviceConfig is the LaunchAgent's config, whose router's control socket
-// is in the state directory, telling no one where an interrupt waits for its
-// install.
 func (a *app) serviceConfig() (service.Config, error) {
 	home, err := a.HomeDir()
 	if err != nil {
@@ -144,11 +137,8 @@ func (a *app) serviceConfig() (service.Config, error) {
 	}, nil
 }
 
-// installedService returns the LaunchAgent as the router it runs sees it,
-// in the environment its plist keeps, where its state directory, and its
-// router, may be other than this shell's; or, where there's no plist, as
-// service sees it, and where it can't be read back, so too, saying so on
-// errOut.
+// The installed router's environment is its plist's, so its state directory may
+// not be this shell's.
 func (a *app) installedService(ctx context.Context, errOut io.Writer) (*service.Service, error) {
 	svc, err := a.service(errOut)
 	if err != nil {
@@ -170,13 +160,8 @@ func (a *app) installedService(ctx context.Context, errOut io.Writer) (*service.
 	return installed, nil
 }
 
-// installService installs the LaunchAgent to run this switchboard binary as
-// opts says, serving the config given, else the one its router finds, once
-// it has checked what the router would start from, as serve's check does, so
-// a router that couldn't start never replaces one that runs, and says how
-// the router it starts answers. It's seen as the router it installs sees it,
-// in the environment it writes, which keeps the variables added to the plist
-// in place by hand.
+// installService checks what the router would start from first, so one that
+// couldn't start never replaces one that runs.
 func (a *app) installService(ctx context.Context, out, errOut io.Writer, opts service.InstallOptions) error {
 	svc, err := a.service(errOut)
 	if err != nil {
@@ -215,9 +200,6 @@ func (a *app) installService(ctx context.Context, out, errOut io.Writer, opts se
 	return started(out, svc, installed.Router)
 }
 
-// uninstallService stops the router and removes the LaunchAgent and the
-// router's copy of switchboard, then the notifications' app, saying on errOut
-// where that can't be removed, or unregistered.
 func (a *app) uninstallService(ctx context.Context, out, errOut io.Writer) error {
 	removal, err := a.removeService(ctx, errOut)
 	if err != nil {
@@ -234,18 +216,12 @@ func (a *app) uninstallService(ctx context.Context, out, errOut io.Writer) error
 	return err
 }
 
-// serviceRemoval is what removeService did: whether there was a LaunchAgent
-// to remove, and where its plist was; and why the notifications' app
-// couldn't be removed, or unregistered, where it couldn't.
 type serviceRemoval struct {
 	removed bool
 	plist   string
 	app     error
 }
 
-// removeService stops the router and removes the LaunchAgent and the
-// router's copy of switchboard, then the notifications' app, as the
-// service's uninstall does, and says what it did.
 func (a *app) removeService(ctx context.Context, errOut io.Writer) (serviceRemoval, error) {
 	svc, err := a.service(errOut)
 	if err != nil {
@@ -258,8 +234,6 @@ func (a *app) removeService(ctx context.Context, errOut io.Writer) (serviceRemov
 	return serviceRemoval{removed: removed, plist: svc.Plist(), app: a.Notifier.Uninstall(ctx)}, nil
 }
 
-// restartService restarts the router, saying how while a router finishes its
-// requests in flight first, and says how the one it becomes answers.
 func (a *app) restartService(ctx context.Context, out, errOut io.Writer) error {
 	svc, err := a.installedService(ctx, errOut)
 	if err != nil {
@@ -280,9 +254,6 @@ func (a *app) restartService(ctx context.Context, out, errOut io.Writer) error {
 	return started(out, svc, h)
 }
 
-// serviceStatus prints whether the LaunchAgent is installed and loaded,
-// whether the router's copy it runs is missing or not run at all, and how
-// the router answers.
 func (a *app) serviceStatus(ctx context.Context, out, errOut io.Writer) error {
 	svc, err := a.installedService(ctx, errOut)
 	if err != nil {
@@ -327,8 +298,6 @@ func (a *app) serviceStatus(ctx context.Context, out, errOut io.Writer) error {
 	return writeTable(out, append(rows, []string{"launchd", loaded}, []string{"router", answer}))
 }
 
-// started says how the router launchd started answered, failing, with where
-// to find out why, when it didn't.
 func started(out io.Writer, svc *service.Service, h *router.Health) error {
 	if err := svc.Answered(h); err != nil {
 		return err
