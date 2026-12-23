@@ -92,8 +92,6 @@ func TestStatusJSONGivesWhenATokenSwitchboardSavedWasTaken(t *testing.T) {
 	}
 }
 
-// statusDocument is what status prints as JSON of the accounts statusDeps
-// configures.
 func statusDocument(t *testing.T, deps cli.Deps) result {
 	t.Helper()
 	return result{
@@ -230,9 +228,6 @@ func statusDocument(t *testing.T, deps cli.Deps) result {
 }
 
 func TestStatusRefreshWithoutTheRouterProbesAsStatusDoes(t *testing.T) {
-	// runStatus runs switchboard status with args, with a token for personal,
-	// as goldenDeps gives it, and returns how it went and what the API was
-	// asked.
 	runStatus := func(t *testing.T, args ...string) (result, []string) {
 		api := newClaudeAPI(t)
 		deps := statusDeps(t, api.URL, nil)
@@ -294,17 +289,14 @@ from the router: healthy  ·  2 sessions  ·  routing automatically
 func TestStatusSaysWhenClaudeOnPathIsntSwitchboard(t *testing.T) {
 	const unrouted = "claude on PATH isn't switchboard, so the sessions it starts don't go through the router: run switchboard setup\n\n"
 	root := t.TempDir()
-	// switchboard, its claude link in its bin directory, and Claude Code.
 	binary := claudetest.Program(t, filepath.Join(root, "brew", "switchboard"))
 	linked := filepath.Dir(claudetest.Link(t, binary, filepath.Join(root, "switchboard", "bin", "claude")))
 	claudeCode := filepath.Dir(claudetest.Program(t, filepath.Join(root, "claude-code", "claude")))
 	tests := []struct {
-		name string
-		// path lists the directories on PATH.
+		name     string
 		path     []string
 		args     []string
 		wantCode int
-		// wantSaid is set when the text starts saying so.
 		wantSaid bool
 	}{
 		{name: "switchboard, first on PATH", path: []string{linked, claudeCode}, args: []string{"status", "--pretty"}},
@@ -360,8 +352,7 @@ func TestStatusWithAConfigItCantReadAsksTheRouterOnce(t *testing.T) {
 func TestStatusWithAConfigItCantReadShowsTheRoutersDocument(t *testing.T) {
 	const refusal = "invalid config: unknown key \"account.when_quiet\""
 	built := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
-	// The router routes on, holding its restart, as the binary it's to become
-	// refuses the config, as this one does.
+	// The router holds its restart, as the newer binary refuses the config.
 	held := status.Document{
 		GeneratedAt: built, Source: status.SourceRouter, Router: status.Health{Healthy: true},
 		Restart:  status.Restart{Reason: status.RestartForUpgrade, Since: built, Held: refusal},
@@ -369,9 +360,8 @@ func TestStatusWithAConfigItCantReadShowsTheRoutersDocument(t *testing.T) {
 	}
 	heldShown := "the router's document, its restart held"
 	tests := []struct {
-		name string
-		args []string
-		// shows reports whether stdout shows what want says.
+		name  string
+		args  []string
 		shows func(stdout string) bool
 		want  string
 	}{
@@ -460,15 +450,11 @@ func TestStatusNeverPrintsTheToken(t *testing.T) {
 	}
 }
 
-// statusDeps configures three accounts against upstream: work, whose token
-// fakeClaudeAPI accepts; personal, without a token file; and side, whose token
-// fakeClaudeAPI rejects. env adds to their environment.
 func statusDeps(t *testing.T, upstream string, env map[string]string) cli.Deps {
 	t.Helper()
 	return statusDepsOf(t, upstream, threeAccounts, env)
 }
 
-// statusDepsOf is statusDeps, the config's accounts and pools those given.
 func statusDepsOf(t *testing.T, upstream, accounts string, env map[string]string) cli.Deps {
 	t.Helper()
 	path := writeConfig(t, fmt.Sprintf("upstream = %q\n", upstream)+accounts)
@@ -480,9 +466,7 @@ func statusDepsOf(t *testing.T, upstream, accounts string, env map[string]string
 	return deps
 }
 
-// threeAccounts are the accounts statusDeps configures. Work, the first, is
-// the primary, keeping a twentieth of each window back, short of what
-// fakeClaudeAPI reads of it.
+// Work keeps a twentieth back, short of what fakeClaudeAPI reads of it.
 const threeAccounts = `
 [[account]]
 id      = "work"
@@ -498,68 +482,47 @@ id    = "side"
 label = "Side"
 `
 
-// fakeClaudeAPI serves a probe of the work account from Claude Code
-// testClaudeVersion with its usage headers, and rejects anything else, as a
-// token refused, with Anthropic's id for the answer, as the API's own carry,
-// unless a test has it read another account too, as readsToo does. The
-// account has used up its Fable week, which only Fable requests count, so
-// it's still the account to use next. It returns the API's URL.
+// The account's Fable week is used up, which only Fable requests count, so it's
+// still the one to use next.
 func fakeClaudeAPI(t *testing.T) string {
 	t.Helper()
 	return newClaudeAPI(t).URL
 }
 
-// claudeAPI is the API fakeClaudeAPI serves, noting what it's asked.
 type claudeAPI struct {
 	URL string
 
-	mu sync.Mutex
-	// asked holds each request's token and model, as "token model".
-	asked []string
-	// session is the share of its session work reads as having used, and
-	// limited is set while work is at the limit of its week.
+	mu      sync.Mutex
+	asked   []string
 	session string
 	limited bool
-	// reads are the tokens whose requests it answers with work's usage:
-	// work's, and those readsToo adds.
-	reads []string
+	reads   []string
 }
 
-// readSessionAs has the API read work's session as used as given, such as
-// "0.41", from now on.
 func (a *claudeAPI) readSessionAs(used string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.session = used
 }
 
-// readsToo has the API answer requests on the token given with work's usage
-// from now on, as it does work's, rather than refuse them: so a test has a
-// second account a request can go to, as one refused is held back.
 func (a *claudeAPI) readsToo(token string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.reads = append(a.reads, token)
 }
 
-// limitWeek has the API answer every request on work's token at the limit of
-// its week from now on, or, given false, take them again, as after the week
-// is reset by hand.
 func (a *claudeAPI) limitWeek(limited bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.limited = limited
 }
 
-// questions returns what the API has been asked, sorted: each request's token
-// and model, as "token model".
 func (a *claudeAPI) questions() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return slices.Sorted(slices.Values(a.asked))
 }
 
-// newClaudeAPI starts the API fakeClaudeAPI describes.
 func newClaudeAPI(t *testing.T) *claudeAPI {
 	t.Helper()
 	api := &claudeAPI{session: "0.23", reads: []string{"test-token-work"}}

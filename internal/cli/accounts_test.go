@@ -95,8 +95,8 @@ func TestAccountsSaysATokenTheRouterFoundAnothersInAFencedPoolIsTheWrongToken(t 
 			deps := testDeps(map[string]string{"SWITCHBOARD_CONFIG": path, "XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
 			writeToken(t, deps, "work", "test-token-work")
 			writeToken(t, deps, "side", "test-token-side")
-			// The router answers for each pool named alone, as one with every
-			// pool fenced does.
+			// The router answers for each pool named alone, as one with every pool fenced
+			// does.
 			docs := map[string]status.Document{
 				"b2n8": {Accounts: []status.Account{{ID: "work", TokenSet: true}}},
 				"q7mt": {Accounts: []status.Account{{ID: "side", TokenForeign: true}}},
@@ -176,8 +176,6 @@ func TestAccountsWithoutAStateDirectory(t *testing.T) {
 	}
 }
 
-// An account, and a pool, whose hand-written label shows nothing once
-// cleaned is listed by its id in the LABEL column.
 func TestALabelThatShowsNothingIsListedAsTheID(t *testing.T) {
 	deps, _ := accountsDeps(t, "http://127.0.0.1:1", strings.Replace(strings.Replace(unfencedBesideFenced,
 		`label = "Work"`, `label = "\u200e"`, 1), `label = "Acme"`, `label = "\u200e"`, 1))
@@ -203,7 +201,6 @@ func TestAccountsCleansLabels(t *testing.T) {
 	}
 }
 
-// personalAndSide are the accounts configured before work is added.
 const personalAndSide = `
 [[account]]
 id    = "personal"  # do not edit: links the account to its history
@@ -214,11 +211,9 @@ id    = "side"  # do not edit: links the account to its history
 label = "Side"
 `
 
-// tokenShaped is shaped like a Claude token, though it's none, as a user
-// might give one where an id or a label goes.
+// tokenShaped is no real token.
 const tokenShaped = "sk-ant-oat01-fake_token-shaped"
 
-// probedWork is what the Claude API is asked, probing the token it takes.
 var probedWork = []string{"test-token-work claude-fable-5-2", "test-token-work claude-haiku-4-5-20251001"}
 
 func TestAccountsToken(t *testing.T) {
@@ -297,8 +292,7 @@ func TestAccountsTokenWithoutConfig(t *testing.T) {
 
 func TestAccountsRemove(t *testing.T) {
 	tests := []struct {
-		name string
-		// token is set when side has a token file.
+		name    string
 		token   bool
 		wantOut string
 	}{
@@ -328,9 +322,7 @@ func TestAccountsRemove(t *testing.T) {
 
 func TestAccountsRemoveThePrimary(t *testing.T) {
 	tests := []struct {
-		name string
-		// sideToken is set when side, the primary once personal goes, has a
-		// token file.
+		name      string
 		sideToken bool
 		wantOut   string
 	}{
@@ -367,8 +359,7 @@ func TestAccountsRemoveThePrimary(t *testing.T) {
 func TestAccountsRemoveATokenFileThatsALink(t *testing.T) {
 	deps, _ := accountsDeps(t, newClaudeAPI(t).URL, personalAndSide)
 	writeToken(t, deps, "personal", "test-token-work")
-	// side's token file, a link to a file kept elsewhere, as by a dotfiles
-	// step.
+	// A link to a file kept elsewhere, as a dotfiles step leaves it.
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -394,8 +385,7 @@ func TestAccountsRemoveATokenFileThatsALink(t *testing.T) {
 func TestAccountsRemoveATokenFileThatsALinkToASecondNameOfIt(t *testing.T) {
 	deps, _ := accountsDeps(t, newClaudeAPI(t).URL, personalAndSide)
 	writeToken(t, deps, "personal", "test-token-work")
-	// side's token file, a link to its record's path, a second name of a
-	// file kept elsewhere.
+	// A link to its record's path, a second name of a file kept elsewhere.
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -431,8 +421,7 @@ func TestAccountsRemoveATokenFileThatsALinkToASecondNameOfIt(t *testing.T) {
 
 func TestAccountsRemoveThatCantDeleteTheTokenFileSaysTheAccountIsTakenOut(t *testing.T) {
 	deps, path := accountsDeps(t, newClaudeAPI(t).URL, personalAndSide)
-	// Where side's token file goes, a directory with something in it, which
-	// the token file's removal can't delete.
+	// A directory with something in it, which removing the token file can't delete.
 	where := tokenPath(t, deps, "side")
 	if err := os.MkdirAll(filepath.Join(where, "kept"), 0o700); err != nil {
 		t.Fatal(err)
@@ -474,33 +463,18 @@ func TestAccountsRemoveRefuses(t *testing.T) {
 	}
 }
 
-// sideOnAPlan is personalAndSide with side on a plan, with a reserve, a
-// comment beside each.
 const sideOnAPlan = personalAndSide + "plan    = \"pro\"   # for now\nreserve = 0.1     # the app's share\n"
 
-// primaryFromPersonal is what accounts edit says of the sessions already
-// running once it's made another account the primary in place of personal.
 var primaryFromPersonal = keepingTheFormer("personal")
 
-// keepingTheFormer is what accounts edit says of the sessions already
-// running, once it's made another account the primary in place of the one
-// with the given id, which has a usable token.
 func keepingTheFormer(former string) string {
 	return "sessions running through the router keep " + former + "'s token as Claude Code's own until they restart, " +
 		"so what they send outside the conversation, such as artifacts and uploads, still goes out on " + former + heldThen + "\n"
 }
 
-// heldThen is what accounts edit says, after what the sessions running keep,
-// of those that started while the router held back, or didn't route yet, the
-// account they were to start on, which started on another's, unless every
-// account was so.
 const heldThen = "; where the router held back the account a session was to start on, or didn't route that account yet, " +
 	"the session started on another account's token, unless every account was so"
 
-// onTheFirst is what accounts edit says of the sessions running through the
-// router, once it's made another account the primary in place of former,
-// which has no usable token, where first is the first account with one, and
-// pinned, whether another account has one, which a session can be pinned to.
 func onTheFirst(former, first string, pinned bool) string {
 	var orPinned string
 	if pinned {
@@ -511,10 +485,6 @@ func onTheFirst(former, first string, pinned bool) string {
 		"and keep it until they restart, so what they send outside the conversation, such as artifacts and uploads, still goes out there" + heldThen + "\n"
 }
 
-// onTheirPins is what accounts edit says of the sessions running through the
-// router, once it's made the first account with a usable token the primary
-// in place of former, which has none, while another account has one: only
-// the pinned ones started on another account's.
 func onTheirPins(former string) string {
 	return former + " has no usable token, so sessions running through the router pinned to another account " +
 		"started on their pinned account's token as Claude Code's own, and keep it until they restart, " +
@@ -523,11 +493,10 @@ func onTheirPins(former string) string {
 
 func TestAccountsEdit(t *testing.T) {
 	tests := []struct {
-		name    string
-		config  string
-		args    []string
-		wantOut string
-		// old is what the config held that the edit replaces with new.
+		name     string
+		config   string
+		args     []string
+		wantOut  string
 		old, new string
 	}{
 		{
@@ -1034,9 +1003,6 @@ func TestAccountsEditRefuses(t *testing.T) {
 	}
 }
 
-// accountsDeps gives commands a config, whose path it returns, holding the
-// accounts given and sending requests to upstream, and a state directory of
-// their own.
 func accountsDeps(t *testing.T, upstream, accounts string) (cli.Deps, string) {
 	t.Helper()
 	path := writeConfig(t, fmt.Sprintf("upstream = %q\n", upstream)+accounts)
@@ -1052,8 +1018,6 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// checkTokenFile checks the token file of the account with the given id holds
-// want, and no one else can read or write it.
 func checkTokenFile(t *testing.T, deps cli.Deps, id, want string) {
 	t.Helper()
 	path := tokenPath(t, deps, id)
@@ -1076,7 +1040,6 @@ func checkNoTokenFile(t *testing.T, deps cli.Deps, id string) {
 	}
 }
 
-// checkNoToken checks a run showed none of secrets.
 func checkNoToken(t *testing.T, got result, secrets ...string) {
 	t.Helper()
 	for _, secret := range secrets {

@@ -8,9 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The commands read a scratchpad's project against the filesystem, home,
-// temporary directory and user they're given; with no filesystem, as
-// status.ProjectOf reads it.
 func TestTheCommandsReadProjectsAgainstTheMachineTheyreGiven(t *testing.T) {
 	pad := "/scratch/tmp/claude-501/-Users-you-Code-api/0b5c6f2e-6a1d-4c3e-9f7a-2b8d4e6f1a3c/scratchpad"
 	dir := &fstest.MapFile{Mode: fs.ModeDir}

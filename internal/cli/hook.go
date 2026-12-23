@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/sessionhook"
 )
 
-// newHookCommand is the hooks Claude Code runs, which setup puts in its
-// settings: hidden, as no one runs them by hand.
 func newHookCommand(a *app) *cobra.Command {
 	hook := &cobra.Command{
 		Use:    "hook",
@@ -38,9 +36,7 @@ config, and always succeeds.`,
 	return hook
 }
 
-// sessionStart prints what a session starting hears from switchboard, from
-// Claude Code's hook input on in, to out. It never fails the hook, so never
-// holds the session up: what goes wrong is logged, and it says nothing.
+// sessionStart never fails the hook, so never holds the session up.
 func (a *app) sessionStart(in io.Reader, out io.Writer) {
 	var input []byte
 	if !a.TerminalInput(in) {
@@ -59,8 +55,6 @@ func (a *app) sessionStart(in io.Reader, out io.Writer) {
 	}
 }
 
-// IsTerminalInput reports whether in is a terminal: Deps.TerminalInput, for
-// the process's own input.
 func IsTerminalInput(in io.Reader) bool {
 	f, ok := in.(term.File)
 	return ok && term.IsTerminal(f.Fd())

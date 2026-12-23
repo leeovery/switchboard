@@ -21,7 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// eventsOptions are the events command's flags.
 type eventsOptions struct {
 	since, pool string
 	follow      bool
@@ -73,8 +72,6 @@ stdout is.`,
 	return cmd
 }
 
-// events prints the router's events as opts ask, following their files
-// until ctx ends where it's asked to.
 func (a *app) events(ctx context.Context, out io.Writer, opts eventsOptions) error {
 	dir, err := config.StateDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -106,13 +103,6 @@ func (a *app) events(ctx context.Context, out io.Writer, opts eventsOptions) err
 	return pool.followed(ctx, follower, logs.PollEvery(a.FollowEvery), printer.follow)
 }
 
-// eventsPool is how events reads the pool named, as filedPool has it, of the
-// files in the state directory dir, and the config as its pools stand, as
-// filedPool gives it, which labels and names the pools the events name.
-// Where the config can't be read, as events reads without one: before the
-// move to pools, every pool's, where none is named, of a config naming none;
-// once it's done, the pools are those the router routes for, else those the
-// accounts record keeps, as filedPool has them of a config naming none.
 func (a *app) eventsPool(ctx context.Context, dir, named string) (filedPool, *config.Config, error) {
 	cfg, err := a.loadConfig()
 	switch moved := a.poolsMoved(); {
@@ -128,22 +118,14 @@ func (a *app) eventsPool(ctx context.Context, dir, named string) (filedPool, *co
 	return a.filedPool(ctx, cfg, dir, named)
 }
 
-// eventsPrinter prints the router's events in a form.
 type eventsPrinter interface {
-	// readFrom is when the events it lists from from on are read from.
+	// readFrom is when to read from to list from from on: earlier events can tell
+	// what later ones mean.
 	readFrom(from time.Time) time.Time
-	// list prints the events held, read from readFrom, that happened from
-	// from on, read at now.
 	list(held iter.Seq[events.Held], from, now time.Time) error
-	// follow prints a line as it's filed, after the listing.
 	follow(h events.Held) error
 }
 
-// eventsPrinter returns the printer of the form f chooses, printing to out,
-// its text naming accounts as accountNames names them, those of moved as in
-// another pool than the one read, and pools as named does, as Telling's
-// NamingPools has it, under heading, as filedPool's heading names the pool,
-// its JSON labelling a pool as label does.
 func (a *app) eventsPrinter(out io.Writer, f formFlags, label, named func(pool string) string, heading string, moved status.MovedAccounts) eventsPrinter {
 	if a.printsJSON(f, out) {
 		return eventsJSON{out: out, label: label}
@@ -152,16 +134,13 @@ func (a *app) eventsPrinter(out io.Writer, f formFlags, label, named func(pool s
 	return &eventsText{out: out, now: a.Now, telling: telling, names: a.accountNames().WithMoved(moved), heading: heading}
 }
 
-// eventsJSON prints each event as the router files it, its schema first, a
-// JSON object a line, fields a later release added included, and the label
-// of the pool it names, as label labels it.
+// eventsJSON prints each event as filed, so fields a later release added are
+// kept.
 type eventsJSON struct {
 	out   io.Writer
 	label func(pool string) string
 }
 
-// readFrom is from: an event printed as the router filed it tells nothing
-// the events before it told.
 func (eventsJSON) readFrom(from time.Time) time.Time {
 	return from
 }
@@ -187,29 +166,16 @@ func (p eventsJSON) follow(h events.Held) error {
 	return writeStoredInPool(p.out, data, poolLabel)
 }
 
-// eventsText prints the events as text, under the day each happened on, a
-// line each, as views.Telling tells them, each hold listed with its lift, as
-// its Pairing pairs them, as the Log's Events do.
 type eventsText struct {
 	out     io.Writer
 	now     func() time.Time
 	telling *views.Telling
-	// names name the accounts the events name, as each row is told.
-	names status.Names
-	// heading names the pool the events are of, printed before the listing,
-	// as filedPool's heading has it.
+	names   status.Names
 	heading string
-	// day is the day of the last heading printed: zero before one is. widths
-	// are the columns every row printed is aligned to: its time's as wide as
-	// prose.DatedWidth, and each as wide as the widest cell of the rows listed
-	// and followed since.
-	day    time.Time
-	widths []int
+	day     time.Time
+	widths  []int
 }
 
-// readFrom is views.EventsFrom the first day it lists, as the Log's Events
-// read: a line after midnight tells what the events before it told, as when
-// a pressure runs out, those before from told, but not listed.
 func (*eventsText) readFrom(from time.Time) time.Time {
 	return views.EventsFrom(from)
 }
@@ -237,9 +203,6 @@ func (p *eventsText) list(held iter.Seq[events.Held], from, now time.Time) error
 	return err
 }
 
-// follow prints h's row, aligned to the rows before it, under its day's
-// heading where that isn't the last printed, as a change of day, or a
-// changed event of an earlier day, brings.
 func (p *eventsText) follow(h events.Held) error {
 	now := p.now()
 	told := p.telling.Row(h, now).Named(p.names)
@@ -254,9 +217,6 @@ func (p *eventsText) follow(h events.Held) error {
 	return writeRow(p.out, row, p.widths)
 }
 
-// row is the row of the event r, at now: when it happened, as prose.Dated
-// says every time of an event, its session's id cut short, its kind, its
-// account and what happened, as views.Telling tells them.
 func eventRow(r views.EventRow, now time.Time) []string {
 	return []string{prose.Dated(now, r.At), status.ShortID(prose.Clean(r.Session)), r.Kind, r.Account.String(), r.What.String()}
 }

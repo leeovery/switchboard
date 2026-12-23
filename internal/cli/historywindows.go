@@ -10,12 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// writeWindows writes each account's windows' readings as history --windows's
-// text, as windows.Listed lists them: a heading a window, its account as its
-// Said names it and its name, as status.NameOfKey names a window, as "Week",
-// then a line a reading, when it was read, its use, when the window resets,
-// its status and where it came from, times in now's time zone; or says there
-// were none since from.
 func writeWindows(out io.Writer, windows views.Windows, from, now time.Time) error {
 	if len(windows.Windows) == 0 {
 		_, err := fmt.Fprintf(out, "no readings since %s\n", prose.DayInYear(from))
@@ -41,8 +35,6 @@ func writeWindows(out io.Writer, windows views.Windows, from, now time.Time) err
 	return nil
 }
 
-// resetsText says when a window resets, as "resets Tue 6 Oct 23:10", in
-// now's time zone: a dash where the reading didn't say.
 func resetsText(at, now time.Time) string {
 	if at.IsZero() {
 		return dash

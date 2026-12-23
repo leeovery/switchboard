@@ -17,9 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// exportDeps are deps whose state directory holds two days: the 2nd's
-// request ledger's lines and summary, and the 8th's readings, but no config,
-// which export needs none of, nor a router.
 func exportDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	deps := testDeps(nil, t.TempDir())
@@ -31,8 +28,6 @@ func exportDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// macsFolder is the folder of the install commands run with deps export as,
-// in dir.
 func macsFolder(t *testing.T, deps cli.Deps, dir string) string {
 	t.Helper()
 	id, err := export.InstallID(stateDir(t, deps))
@@ -58,8 +53,6 @@ func TestExportSaysHowManyDaysItWroteAndLeftAsTheyWere(t *testing.T) {
 	}
 }
 
-// The accounts record is exported with each account the config configures
-// labelled as it's configured, so a Mac that doesn't configure it names it.
 func TestExportLabelsTheAccountsConfigured(t *testing.T) {
 	deps := exportDeps(t)
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -79,10 +72,6 @@ func TestExportLabelsTheAccountsConfigured(t *testing.T) {
 	}
 }
 
-// The config is exported as a copy beside the history; one that can't be
-// copied, as one giving a value shaped like a token, isn't, its copy
-// removed, and export says why, without the token, the history exported all
-// the same.
 func TestExportCopiesTheConfigOrSaysWhyNot(t *testing.T) {
 	const copied = "[[account]]\nid = \"b6s7\"\nlabel = \"Work\"\n"
 	deps := exportDeps(t)

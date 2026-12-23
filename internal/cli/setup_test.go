@@ -99,14 +99,11 @@ func TestSetupLeavesAsTheScreenWasLeft(t *testing.T) {
 	stepFailed := errors.New("write the skill: permission denied")
 	screenFailed := errors.New("run setup's screen: read the terminal: input/output error")
 	tests := []struct {
-		name      string
-		left      screen.Left
-		screenErr error
-		// want is all setup printed once the screen had gone, stdout and
-		// stderr as one, as a terminal shows them.
-		want     string
-		wantCode int
-		// wantDashboard is set where the dashboard opens.
+		name          string
+		left          screen.Left
+		screenErr     error
+		want          string
+		wantCode      int
 		wantDashboard bool
 	}{
 		{name: "q before Done", left: screen.Left{Ending: screen.Paused}, want: "run setup again to carry on\n"},
@@ -167,15 +164,10 @@ func TestSetupLeavesAsTheScreenWasLeft(t *testing.T) {
 	}
 }
 
-// stepRow is a step's line as setup prints it: its mark at the third
-// column, its label at the sixth, and what it says at the 27th, as Done
-// draws it.
 func stepRow(mark, label, detail string) string {
 	return strings.TrimRight(fmt.Sprintf("  %s  %-21s%s", mark, label, detail), " ")
 }
 
-// underRow is what a step's line leaves to add by hand, as setup prints it
-// under the line, whole, from the label's column.
 func underRow(add string) string {
 	return strings.Repeat(" ", 5) + add
 }
@@ -206,15 +198,12 @@ func TestSetupPrintsEachStepsLineAsItLeaves(t *testing.T) {
 	stepFailed := errors.New(why)
 	screenFailed := errors.New("run setup's screen: read the terminal: input/output error")
 	tests := []struct {
-		name      string
-		left      screen.Left
-		screenErr error
-		// rows are the steps' lines setup prints first, then leaving what it
-		// prints after them, and wantCode its exit status.
-		rows     []string
-		leaving  string
-		wantCode int
-		// wantDashboard is set where the dashboard opens, after.
+		name          string
+		left          screen.Left
+		screenErr     error
+		rows          []string
+		leaving       string
+		wantCode      int
 		wantDashboard bool
 	}{
 		{
@@ -342,17 +331,13 @@ func TestSetupPrintsEachStepsLineAsItLeaves(t *testing.T) {
 func TestSetupShowsATokenItCouldntSaveOnceTheScreenHasGone(t *testing.T) {
 	screenFailed := errors.New("run setup's screen: read the terminal: input/output error")
 	tests := []struct {
-		name    string
-		unsaved setup.Tokened
-		// interrupted has an interrupt held as the token was saved, and
-		// screenErr the screen failing.
+		name        string
+		unsaved     setup.Tokened
 		interrupted bool
 		screenErr   error
 		want        []string
-		// leaving is what setup says last, as it leaves, and wantCode its
-		// exit status.
-		leaving  string
-		wantCode int
+		leaving     string
+		wantCode    int
 	}{
 		{
 			name:    "made but unread",
@@ -421,11 +406,6 @@ func TestSetupShowsATokenItCouldntSaveOnceTheScreenHasGone(t *testing.T) {
 	}
 }
 
-// From the screen going with a token's making in hand, as it tells Holding,
-// setup holds the interrupts through the printing of a making it gave back,
-// one coming then ending setup as interrupted once it's printed whole,
-// saying nothing of a save; and with none given back, lets them go before
-// it prints anything, an interrupt as it prints ending it as one always has.
 func TestSetupHoldsTheInterruptsTillATokenGivenBackIsShown(t *testing.T) {
 	const carryOn = "run setup again to carry on"
 	unread := &setup.Tokened{Result: setup.TokenUnread, Shown: []string{" Your token:", " test-token-personal"}}
@@ -439,19 +419,12 @@ func TestSetupHoldsTheInterruptsTillATokenGivenBackIsShown(t *testing.T) {
 		"Then run switchboard setup again, and press p on its token card to paste it.",
 	}
 	tests := []struct {
-		name string
-		// holding has the screen tell Holding, as it does going with a
-		// token's making in hand, and goneInterrupt then sends an interrupt,
-		// as one comes while its jobs are waited for; unsaved is the making
-		// it gives back.
+		name                   string
 		holding, goneInterrupt bool
 		unsaved                []screen.TokenLeft
-		// interruptAt is the line printed as an interrupt is sent.
-		interruptAt string
-		want        result
-		// heldAt is how many holds held the interrupts as it was sent,
-		// holds how many held them in all.
-		heldAt, holds int
+		interruptAt            string
+		want                   result
+		heldAt, holds          int
 	}{
 		{
 			name:        "a token given back, an interrupt as its last line prints",
@@ -479,7 +452,7 @@ func TestSetupHoldsTheInterruptsTillATokenGivenBackIsShown(t *testing.T) {
 			holds:   1,
 		},
 		{
-			// Ended as interrupted, saying nothing of a token saved.
+			// Ends as interrupted, saying nothing of a token saved.
 			name:          "none given back, an interrupt as the screen's jobs end",
 			holding:       true,
 			goneInterrupt: true,
@@ -540,9 +513,8 @@ func TestSetupHoldsTheInterruptsTillATokenGivenBackIsShown(t *testing.T) {
 
 func TestSetupsScreenIsSetupsOwn(t *testing.T) {
 	tests := []struct {
-		name string
-		env  map[string]string
-		// wantPair is set where the screen is drawn in colour.
+		name     string
+		env      map[string]string
 		wantPair bool
 		wantSize screen.Size
 	}{
@@ -604,8 +576,6 @@ func TestSetupsScreenIsSetupsOwn(t *testing.T) {
 	}
 }
 
-// fakeOpener stands in for an opener of a sign-in address, which no test
-// opens, told apart from another by its name.
 type fakeOpener struct {
 	name string
 }
@@ -650,8 +620,6 @@ func TestSetupsStepsAreSetUpAsTheCLIFindsThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The login shell finds the real claude, then, once switchboard's line is
-	// added, the link; and says it reads .zshrc in the home.
 	var asked [][]string
 	s.srv.deps.LoginShell = func(_ context.Context, path string, args, env []string) ([]byte, error) {
 		asked = append(asked, slices.Concat([]string{path}, args, env))
@@ -694,8 +662,6 @@ func TestSetupsStepsAreSetUpAsTheCLIFindsThem(t *testing.T) {
 			t.Errorf("setup's steps said\n%s\nwant row %d to begin\n%s", strings.Join(said, "\n"), i, w)
 		}
 	}
-	// The prober asks the CLI's API of the tokens in the CLI's token files:
-	// it takes work's, and refuses side's, and personal has none.
 	if want := map[string]setup.TokenState{"work": setup.TokenWorking, "personal": setup.NoToken, "side": setup.TokenNotTaken}; !maps.Equal(reviewed, want) {
 		t.Errorf("the accounts were reviewed as %v, want %v", reviewed, want)
 	}
@@ -727,9 +693,7 @@ func TestSetupsStepsAreSetUpAsTheCLIFindsThem(t *testing.T) {
 	if rc := readFile(t, filepath.Join(home, ".zshrc")); rc != line+"\n" {
 		t.Errorf("~/.zshrc reads %q, want switchboard's line alone", rc)
 	}
-	// The question itself is the shell package's to pin: here, that it's
-	// asked of an interactive login zsh, in the environment a new terminal
-	// gives it.
+	// The question itself is the shell package's to pin.
 	env := []string{"LANG=en_GB.UTF-8", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "SHELL=/bin/zsh", "TMPDIR=" + s.srv.deps.Getenv("TMPDIR")}
 	wantAsked := slices.Concat([]string{"/bin/zsh", "-l", "-i", "-c", "<question>"}, env)
 	for i := range asked {
@@ -743,10 +707,6 @@ func TestSetupsStepsAreSetUpAsTheCLIFindsThem(t *testing.T) {
 	}
 }
 
-// takeAccountsAndPriming takes the Accounts and Priming steps as a user
-// would: the accounts reviewed, each token checked, work made the primary,
-// and priming's day set where none is. It returns how each account's token
-// stood, by its id.
 func takeAccountsAndPriming(t *testing.T, ctx context.Context, steps screen.Steps) map[string]setup.TokenState {
 	t.Helper()
 	review, err := steps.Review()
@@ -777,10 +737,6 @@ func takeAccountsAndPriming(t *testing.T, ctx context.Context, steps screen.Step
 	return reviewed
 }
 
-// takeSteps takes the steps the screen takes past Accounts, as a user
-// pressing enter through them does, adding switchboard's line where the
-// claude link step offers it, and returns the rows they said, each its
-// label and detail.
 func takeSteps(t *testing.T, ctx context.Context, steps screen.Steps) []string {
 	t.Helper()
 	var said []string
@@ -816,9 +772,6 @@ func takeSteps(t *testing.T, ctx context.Context, steps screen.Steps) []string {
 	return said
 }
 
-// setupDeps are commands' deps for setup at a terminal, with accounts to
-// set up, and a switchboard that lasts, whose screen fails the test where
-// it's run: a test that has it run gives its own.
 func setupDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	deps, _ := accountsDeps(t, fakeClaudeAPI(t), personalAndSide)
@@ -832,7 +785,6 @@ func setupDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// noScreen stands in for setup's screen where it mustn't run.
 func noScreen(t *testing.T) func(context.Context, screen.Config, io.Writer, []string) (screen.Left, error) {
 	return func(context.Context, screen.Config, io.Writer, []string) (screen.Left, error) {
 		t.Error("setup's screen ran")
@@ -840,7 +792,6 @@ func noScreen(t *testing.T) func(context.Context, screen.Config, io.Writer, []st
 	}
 }
 
-// withEnv is getenv, but for key, which it gives as value.
 func withEnv(getenv func(string) string, key, value string) func(string) string {
 	return func(k string) string {
 		if k == key {
@@ -850,9 +801,6 @@ func withEnv(getenv func(string) string, key, value string) func(string) string 
 	}
 }
 
-// runSeen executes the command line in-process with deps, as runWithInput
-// does, but with stdout and stderr as one, as a terminal shows them, so what
-// each printed is in the order it was printed.
 func runSeen(t *testing.T, deps cli.Deps, args ...string) (string, int) {
 	t.Helper()
 	root := cli.NewRootCommand(deps)
@@ -865,15 +813,11 @@ func runSeen(t *testing.T, deps cli.Deps, args ...string) (string, int) {
 	return seen.String(), code
 }
 
-// atATerminal has commands run with deps take stdin and stdout for a
-// terminal.
 func atATerminal(deps *cli.Deps) {
 	deps.TerminalInput = func(io.Reader) bool { return true }
 	deps.Terminal = func(io.Writer) bool { return true }
 }
 
-// sameEnviron reports whether two environments hold the same variables, in
-// whatever order.
 func sameEnviron(a, b []string) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }

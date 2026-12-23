@@ -21,13 +21,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// splitSession is a session whose work is split between pools, as on the
-// owner's first day with pools: refused as having left Default, then
-// resumed in Acme.
 const splitSession = "7c1d2e3f-0005-4a00-8000-000000000005"
 
-// splitDeps are pooledDeps whose day holds splitSession's requests: two in
-// Default, on side, then one in Acme, on work.
 func splitDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	deps := pooledDeps(t, false)
@@ -39,7 +34,6 @@ func splitDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// loadedConfig is the config deps load, failing the test where it can't be.
 func loadedConfig(t *testing.T, deps cli.Deps) *config.Config {
 	t.Helper()
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -53,17 +47,12 @@ func loadedConfig(t *testing.T, deps cli.Deps) *config.Config {
 	return cfg
 }
 
-// poolReadOf is how the dashboard reads the work of the pool with the given
-// id from the files deps' state directory holds, Default the first pool, as
-// its PoolRead.
 func poolReadOf(t *testing.T, deps cli.Deps, id string) views.PoolRead {
 	t.Helper()
 	record := func() identity.Record { return identity.Record{} }
 	return views.PoolRead{ID: id, First: "b2n8", PoolOf: status.AccountPools(loadedConfig(t, deps).Accounts, record)}
 }
 
-// dashboardsFollower follows the request ledger in deps' state directory,
-// knowing Default the first pool, as the dashboard reads it.
 func dashboardsFollower(t *testing.T, deps cli.Deps) *ledger.Follower {
 	t.Helper()
 	cfg := loadedConfig(t, deps)
@@ -71,9 +60,6 @@ func dashboardsFollower(t *testing.T, deps cli.Deps) *ledger.Follower {
 	return ledger.NewFollower(stateDir(t, deps), deps.Now, ledger.CapsOf(cfg.Accounts, claude.SharedWindows()), views.DigestVersion, slog.New(slog.DiscardHandler), first)
 }
 
-// dashboardsPage is the page of the session with the given id as the
-// dashboard reads it in the pool with the given id, with no router, its
-// accounts named, as the JSON sessions <id> prints holds it.
 func dashboardsPage(t *testing.T, deps cli.Deps, pool, id string) map[string]any {
 	t.Helper()
 	now := deps.Now()
@@ -89,7 +75,6 @@ func dashboardsPage(t *testing.T, deps cli.Deps, pool, id string) map[string]any
 	return jsonObject(t, string(data))
 }
 
-// jsonObject is the JSON object text holds, its schema left out.
 func jsonObject(t *testing.T, text string) map[string]any {
 	t.Helper()
 	var object map[string]any
@@ -100,10 +85,6 @@ func jsonObject(t *testing.T, text string) map[string]any {
 	return object
 }
 
-// A session split between pools has, in each pool named, a page of its work
-// there alone, as the dashboard's page of it in that pool: its requests,
-// turns, worth, tokens and points. Without --pool, it's the page of its work
-// in the pool it's in now, the one its newest request was routed in.
 func TestASplitSessionsPageIsOfItsWorkInThePoolAlone(t *testing.T) {
 	deps := splitDeps(t)
 	for _, tt := range []struct {
@@ -131,10 +112,6 @@ func TestASplitSessionsPageIsOfItsWorkInThePoolAlone(t *testing.T) {
 	}
 }
 
-// digestedAsTheRouter has the days before today of the request ledger in
-// deps' state directory summarised and digested as the router digests them,
-// at deps' now, Default the first pool, failing where yesterday's digest
-// isn't written.
 func digestedAsTheRouter(t *testing.T, deps cli.Deps) {
 	t.Helper()
 	quiet, state, now := slog.New(slog.DiscardHandler), stateDir(t, deps), deps.Now()
@@ -148,11 +125,6 @@ func digestedAsTheRouter(t *testing.T, deps cli.Deps) {
 	}
 }
 
-// A session split between pools on a day since digested, as the owner's
-// first day with pools is read any later day, rests on the day's digest,
-// with no lines after it: its page and its requests are read in the pool
-// its newest request was routed in, else in the pool named, its page as the
-// dashboard's in that pool.
 func TestASplitSessionOnADigestedDayIsReadInItsPoolNowElseInThePoolNamed(t *testing.T) {
 	deps := pooledDeps(t, false)
 	appendRequests(t, deps,
@@ -191,11 +163,6 @@ func TestASplitSessionOnADigestedDayIsReadInItsPoolNowElseInThePoolNamed(t *test
 	}
 }
 
-// A session's page names the pool it's of, once there's a second: its text
-// headed by it, as requests' is, and its JSON giving its id and its label,
-// as every verb's JSON gives a pool. That's the pool named, else the one the
-// session is in now: a split session's, the pool its newest request was
-// routed in; a session of one pool's work, that pool.
 func TestASessionsPageNamesThePoolItsOf(t *testing.T) {
 	deps := splitDeps(t)
 	for _, tt := range []struct {
@@ -221,9 +188,6 @@ func TestASessionsPageNamesThePoolItsOf(t *testing.T) {
 	}
 }
 
-// A session with no work in the pool named isn't found there, as a session
-// the ledger doesn't hold isn't, the pool named: one ended wholly in
-// Default, one from before pools among them, asked for in Acme.
 func TestASessionWithNoWorkInThePoolNamedIsNotFoundThere(t *testing.T) {
 	deps := pooledDeps(t, false)
 	for _, id := range []string{sessionA, sessionC} {
@@ -238,12 +202,6 @@ func TestASessionWithNoWorkInThePoolNamedIsNotFoundThere(t *testing.T) {
 	}
 }
 
-// requests --session without --pool reads the session's requests in the
-// pool it's in now, the one its newest request was routed in, so a session
-// split between pools never has every pool's requests listed together;
-// with --pool, those in that pool alone. An account given beside it has no
-// say in the pool: side's requests of the session, all in Default, are read
-// in Acme, where it's now, so none.
 func TestASplitSessionsRequestsAreThoseInItsPoolNowElseInThePoolNamed(t *testing.T) {
 	deps := splitDeps(t)
 	for _, tt := range []struct {
@@ -267,9 +225,6 @@ func TestASplitSessionsRequestsAreThoseInItsPoolNowElseInThePoolNamed(t *testing
 	}
 }
 
-// A split session whose newest request names a pool neither the config nor
-// the accounts record keeps can't be read in it without --pool: refused,
-// saying so, never asking for a --pool that wasn't given.
 func TestASplitSessionInAPoolNothingKeepsIsRefusedSayingSo(t *testing.T) {
 	deps := pooledDeps(t, false)
 	appendRequests(t, deps,
@@ -285,8 +240,6 @@ func TestASplitSessionInAPoolNothingKeepsIsRefusedSayingSo(t *testing.T) {
 	}
 }
 
-// acmeLaterConfig is pooledConfig with work on a plan, so its worth is
-// priced against it.
 const acmeLaterConfig = `[[account]]
 id    = "work"
 label = "Work"
@@ -308,14 +261,6 @@ label = "Acme"
 dirs  = ["/work/acme"]
 `
 
-// history --pool of a pool whose first work falls after the days asked for
-// begin, in a later month than the first of them, counts its plans, months
-// and tokens from that first day, as the dashboard counts them, its Past
-// begun where the pool's read's Start tells it begins: the verb's plans as
-// Accounts over its 30 days, the days the verb reads by default, its months
-// as Trends' BY MONTH, every one, and its weeks' tokens as Accounts' Tokens'
-// weeks. Its days, Year, months and tokens list no period before the pool
-// worked, as Trends' YEAR and Accounts' Tokens list none.
 func TestHistoryOfAPoolCountsItsDaysFromItsFirstWork(t *testing.T) {
 	deps := pooledDeps(t, false)
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -364,11 +309,6 @@ func TestHistoryOfAPoolCountsItsDaysFromItsFirstWork(t *testing.T) {
 	}
 }
 
-// dashboardsPast is the Past the dashboard's Accounts and Trends read of the pool
-// with the given id, of the files in deps' state directory, as the watch
-// reads the last 12 months, begun where the pool's read's Start tells it
-// begins, which must be at want; and that Past not begun, as it stands
-// before Start is learned.
 func dashboardsPast(t *testing.T, deps cli.Deps, pool string, want time.Time) (begun, unbegun views.Past) {
 	t.Helper()
 	cfg, now := loadedConfig(t, deps), deps.Now()
@@ -387,8 +327,6 @@ func dashboardsPast(t *testing.T, deps cli.Deps, pool string, want time.Time) (b
 	return unbegun.Begun(began), unbegun
 }
 
-// pastPlans are the plans the dashboard's Accounts prices over its 30
-// days, each account's and every account's, as history's JSON gives them.
 func pastPlans(p views.Past) any {
 	page := p.Accounts(views.LengthThirtyDays.Now())
 	var plans []views.PlanCost
@@ -398,8 +336,6 @@ func pastPlans(p views.Past) any {
 	return append(plans, page.All.Plan)
 }
 
-// pastMonths are the months of Trends' BY MONTH, every one, as
-// history's JSON gives them.
 func pastMonths(p views.Past) any {
 	rows := p.Year(views.YearAsk{}).ByMonth
 	months := make([]views.Month, len(rows))
@@ -409,8 +345,6 @@ func pastMonths(p views.Past) any {
 	return months
 }
 
-// pastTokens are the weeks of Accounts' Tokens over 12 weeks with anything
-// recorded, oldest first, as history's JSON gives them.
 func pastTokens(p views.Past) any {
 	periods := p.TokensOver(views.LengthTwelveWeeks.Now()).Periods
 	weeks := make([]views.TokenWeek, 0, len(periods))
@@ -420,8 +354,6 @@ func pastTokens(p views.Past) any {
 	return weeks
 }
 
-// firstListed is the value under key of the first row of a block of JSON,
-// printed: "" where it lists none.
 func firstListed(printed any, key string) string {
 	rows, _ := printed.([]any)
 	if len(rows) == 0 {
@@ -431,7 +363,6 @@ func firstListed(printed any, key string) string {
 	return value
 }
 
-// asJSON is v as JSON decodes it once marshalled.
 func asJSON(t *testing.T, v any) any {
 	t.Helper()
 	data, err := json.Marshal(v)

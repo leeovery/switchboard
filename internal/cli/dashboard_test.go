@@ -74,8 +74,6 @@ func TestDashboard(t *testing.T) {
 	}
 }
 
-// The dashboard's help tells every page's keys, as the dashboard's own help
-// lists them, each page's on a paragraph of its own, each key whole.
 func TestDashboardHelpTellsEveryPagesKeys(t *testing.T) {
 	got := run(t, testDeps(nil, t.TempDir()), "dashboard", "--help")
 	help := strings.Join(strings.Fields(got.stdout), " ")
@@ -93,8 +91,6 @@ func TestDashboardHelpTellsEveryPagesKeys(t *testing.T) {
 	}
 }
 
-// Under a page's keys, the dashboard's help says what those do whose words
-// don't say it, and that t and p work only where they apply.
 func TestDashboardHelpSaysWhatTheKeysWordsDont(t *testing.T) {
 	got := run(t, testDeps(nil, t.TempDir()), "dashboard", "--help")
 	help := strings.Join(strings.Fields(got.stdout), " ")
@@ -122,8 +118,6 @@ func TestDashboardHelpSaysWhatTheKeysWordsDont(t *testing.T) {
 	}
 }
 
-// History is gone as a tab: the dashboard's help names no page of it, nor
-// the tab anywhere.
 func TestDashboardHelpNamesNoHistoryTab(t *testing.T) {
 	got := run(t, testDeps(nil, t.TempDir()), "dashboard", "--help")
 	if strings.Contains(got.stdout, "History") {
@@ -131,9 +125,6 @@ func TestDashboardHelpNamesNoHistoryTab(t *testing.T) {
 	}
 }
 
-// GRAPHS is gone from the Overview, and its keys with it: the dashboard's
-// help names neither it, nor g, which showed it, nor v, which flipped its
-// charts, nor the focus that served it, among the Overview's keys.
 func TestDashboardHelpNamesNoGRAPHSAmongTheOverviewsKeys(t *testing.T) {
 	got := run(t, testDeps(nil, t.TempDir()), "dashboard", "--help")
 	help := strings.Join(strings.Fields(got.stdout), " ")
@@ -214,7 +205,6 @@ func TestDashboardReadsWhatStatusReads(t *testing.T) {
 	if err := enc.Encode(doc); err != nil {
 		t.Fatal(err)
 	}
-	// status --json prints the document with its schema first.
 	printed := run(t, deps, "status", "--json").stdout
 	if want, ok := strings.CutPrefix(printed, "{\n  \"schema\": 1,\n"); !ok || fetched.String() != "{\n"+want {
 		t.Errorf("the dashboard reads\n%s\nwant what status --json reads, its schema first\n%s", fetched.String(), printed)
@@ -271,10 +261,6 @@ func TestDashboardReadsTheLedgerTheReadingsAndTheEventsInTheStateDirectory(t *te
 	}
 }
 
-// The pages built of the ledger's days are given what the history command
-// builds its blocks of: the configured accounts, whose plans their worth is
-// priced against, the day the config starts its weeks on, Claude's week,
-// and Claude's families.
 func TestDashboardGivesThePagesTheAccountsTheWeeksAndTheFamilies(t *testing.T) {
 	path := writeConfig(t, "week_starts = \"sunday\"\n\n[[account]]\nid = \"work\"\nplan = \"max20x\"\n\n[[account]]\nid = \"side\"\n")
 	deps := testDeps(map[string]string{"SWITCHBOARD_CONFIG": path}, t.TempDir())
@@ -301,8 +287,6 @@ func TestDashboardGivesThePagesTheAccountsTheWeeksAndTheFamilies(t *testing.T) {
 	}
 }
 
-// The dashboard shows a session's directory under the home it's given, as
-// ~; without one, whole.
 func TestDashboardGivesTheWatchTheHome(t *testing.T) {
 	home := t.TempDir()
 	deps := testDeps(map[string]string{"SWITCHBOARD_CONFIG": writeConfig(t, "[[account]]\nid = \"work\"\n")}, home)
@@ -318,8 +302,6 @@ func TestDashboardGivesTheWatchTheHome(t *testing.T) {
 	}
 }
 
-// The dashboard reads which way the Mac scrolls once, as it opens, and gives
-// the watch it; without a way to read it, it's natural, macOS's default.
 func TestDashboardGivesTheWatchTheMacsScrolling(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -401,8 +383,6 @@ func TestDashboardReadsNothingWithoutAStateDirectory(t *testing.T) {
 	}
 }
 
-// jsonLine returns v as a line of JSON, as the state directory's files hold
-// it.
 func jsonLine(t *testing.T, v any) []byte {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -513,8 +493,6 @@ func TestDashboardNeedsATerminal(t *testing.T) {
 	}
 }
 
-// recordWatch has deps' Watch record the config it's given instead of taking
-// over the terminal, and returns where it records it.
 func recordWatch(t *testing.T, deps *cli.Deps) *watch.Config {
 	t.Helper()
 	var cfg watch.Config

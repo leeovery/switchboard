@@ -18,15 +18,10 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// routerDown is what a command that needs the router says when it isn't
-// running.
 const routerDown = "Error: the router isn't running: start it with switchboard service install (or switchboard serve)\n"
 
-// changeUnanswered is what a change asked of the router says when the router
-// closed as it was asked, as one stopping does.
 const changeUnanswered = "the router closed as it was asked, so it may or may not have made the change: switchboard status shows which"
 
-// The sessions the tests route: two whose ids start alike, and another.
 const (
 	sessionOne   = "0b5c6f2e-7d41-4a3b-9c8e-1f2a3b4c5d6e"
 	sessionTwo   = "0b5c9a01-2b3c-4d5e-8f90-a1b2c3d4e5f6"
@@ -336,8 +331,8 @@ func TestCommandsThatNeedTheRouterAsItClosesUnanswered(t *testing.T) {
 		{args: []string{"pin", "side", "--move"}, want: changeCut},
 		{args: []string{"pin", "auto"}, want: changeCut},
 		{args: []string{"pin", "auto", "--force"}, want: changeCut},
-		// Only the session's lookup is asked before the router closes, so no
-		// change was asked for.
+		// Only the session's lookup is asked before the router closes, so no change was
+		// asked for.
 		{args: []string{"pin", "side", "--session", "0b5c"}, want: routerDown},
 		{args: []string{"pin", "auto", "--session", "0b5c"}, want: routerDown},
 		{args: []string{"status", "--session", sessionOne}, want: routerDown},
@@ -391,7 +386,6 @@ func TestStatusSession(t *testing.T) {
 	srv.route(t, sessionOne, "claude-haiku-4-5-20251001")
 	srv.route(t, sessionThree, "claude-haiku-4-5-20251001")
 
-	// A statusline reads the account's bare label, wherever stdout is.
 	for _, form := range append(prettyForms(), offATerminal) {
 		t.Run(form.name, func(t *testing.T) {
 			for _, given := range []string{sessionOne, "0b5c6", "0"} {
@@ -420,10 +414,6 @@ func TestStatusSession(t *testing.T) {
 	}
 }
 
-// status --session names the session's account as the verbs' text does: by
-// its configured label, by the label the accounts record kept for one
-// removed, saying when, and by its id where nothing names it. Its JSON
-// carries the id, as the router gave it.
 func TestStatusSessionNamesTheAccountByItsLabel(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -462,9 +452,6 @@ func TestStatusSessionNamesTheAccountByItsLabel(t *testing.T) {
 	}
 }
 
-// status --session, asked at every refresh of a statusline, names the account
-// by its id where the config can't be loaded, as every verb does, noting it
-// in cli.log at debug alone, never as a warning at every refresh.
 func TestStatusSessionWhoseConfigCantBeLoadedWarnsOfNothing(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	session := status.Session{ID: sessionOne, Assignments: []status.Assignment{{Model: "claude-haiku-4-5-20251001", Account: "side"}}, Account: status.Account{ID: "side"}}
@@ -499,7 +486,6 @@ func TestStatusSessionTheRouterHasntSeen(t *testing.T) {
 	}
 }
 
-// status returns the router's status document.
 func (s *serveSetup) status(t *testing.T) status.Document {
 	t.Helper()
 	doc, err := router.NewClient(s.socket()).Status(t.Context())
@@ -509,10 +495,6 @@ func (s *serveSetup) status(t *testing.T) status.Document {
 	return doc
 }
 
-// told returns the router's newest event of routing set by hand, a pin or
-// its clearing, failing the test when it has told of none: side's read
-// refused, as the fake API refuses it, puts side on a hold whenever the
-// router's probes read it, told among them.
 func (s *serveSetup) told(t *testing.T) status.Event {
 	t.Helper()
 	events := s.status(t).Events
@@ -523,7 +505,6 @@ func (s *serveSetup) told(t *testing.T) status.Event {
 	return events[i]
 }
 
-// session returns what the router says of the session with the given id.
 func (s *serveSetup) session(t *testing.T, id string) status.Session {
 	t.Helper()
 	session, err := router.NewClient(s.socket()).Session(t.Context(), id)
@@ -533,16 +514,11 @@ func (s *serveSetup) session(t *testing.T, id string) status.Session {
 	return session
 }
 
-// route sends a messages request of the session given, for model, through
-// the router on work's token, as Claude Code does.
 func (s *serveSetup) route(t *testing.T, session, model string) {
 	t.Helper()
 	s.routePinned(t, session, model, "")
 }
 
-// routePinned sends a messages request of the session given, for model,
-// through the router on work's token, as Claude Code launched pinned to pin
-// does, or as one launched without a pin does when pin is "".
 func (s *serveSetup) routePinned(t *testing.T, session, model, pin string) {
 	t.Helper()
 	client := &http.Client{Timeout: 10 * time.Second}
@@ -556,9 +532,6 @@ func (s *serveSetup) routePinned(t *testing.T, session, model, pin string) {
 	}
 }
 
-// messages is a messages request of the session given, for model, to the
-// router on work's token, as Claude Code launched pinned to pin sends it, or
-// as one launched without a pin does when pin is "".
 func (s *serveSetup) messages(t *testing.T, session, model, pin string) *http.Request {
 	t.Helper()
 	body := `{"model":"` + model + `","max_tokens":1,"messages":[{"role":"user","content":"hello"}]}`

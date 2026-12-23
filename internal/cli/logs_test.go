@@ -149,8 +149,6 @@ func TestLogsFollow(t *testing.T) {
 	}
 }
 
-// writeLog writes the log called name for commands run with deps, and returns
-// its path.
 func writeLog(t *testing.T, deps cli.Deps, name, content string) string {
 	t.Helper()
 	dir := logDir(t, deps)
@@ -178,7 +176,6 @@ func appendTo(t *testing.T, path, content string) {
 	}
 }
 
-// syncBuffer is a buffer one goroutine can write while another reads it.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -196,7 +193,6 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// waitFor waits a few seconds at most for the buffer to hold exactly want.
 func (b *syncBuffer) waitFor(t *testing.T, want string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

@@ -15,13 +15,11 @@ func TestAHiddenReadTheUserInterruptsPutsTheTerminalBack(t *testing.T) {
 	cantRestore := errors.New("inappropriate ioctl for device")
 	tests := []struct {
 		name string
-		// interrupted has the user interrupt the read, which otherwise ends
-		// with the line typed.
-		interrupted bool
-		restoreErr  error
-		wantLine    string
-		wantErr     string
-		// wantRestored is set when the terminal is put back.
+		// Else the read ends with the line typed.
+		interrupted  bool
+		restoreErr   error
+		wantLine     string
+		wantErr      string
 		wantRestored bool
 	}{
 		{name: "read to its end", wantLine: "test-token-work"},
@@ -36,7 +34,7 @@ func TestAHiddenReadTheUserInterruptsPutsTheTerminalBack(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// A read the user interrupts ends only once the test does.
+			// The interrupted read ends only once the test does.
 			finished := make(chan struct{})
 			t.Cleanup(func() { close(finished) })
 			read := func() ([]byte, error) {
@@ -87,7 +85,6 @@ func TestAnInterruptAtAHiddenPromptEndsTheCommand130(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			deps, path := accountsDeps(t, newClaudeAPI(t).URL, personalAndSide)
 			writeToken(t, deps, "side", "test-token-stale")
-			// The user at a terminal, who interrupts the token's typing.
 			deps.Hidden = func(io.Reader) (func() ([]byte, error), bool) {
 				return func() ([]byte, error) { return nil, accounts.ErrInterrupted }, true
 			}

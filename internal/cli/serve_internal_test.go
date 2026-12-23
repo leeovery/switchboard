@@ -35,8 +35,7 @@ func TestTheRouterIsGivenTheFolderToExportInto(t *testing.T) {
 
 func TestTheRoutersProbesGoOutOnTheTransportItGivesThem(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
-	// Nothing listens upstream: a probe sent otherwise than on the transport
-	// given fails.
+	// Nothing listens upstream: a probe sent on another transport fails.
 	if err := os.WriteFile(path, []byte("upstream = \"http://127.0.0.1:1\"\n\n[[account]]\nid = \"work\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +65,6 @@ func TestTheRoutersProbesGoOutOnTheTransportItGivesThem(t *testing.T) {
 	}
 }
 
-// roundTripper is a transport that answers each request as it says.
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {

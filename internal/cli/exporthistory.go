@@ -54,9 +54,6 @@ exported; then export names each it passed over, and why, and fails.`,
 	}
 }
 
-// oneFolder takes one folder, to export into or import from as purpose says,
-// refusing one whose path holds something shaped like a token, which
-// switchboard never does as never says, nor repeats.
 func oneFolder(purpose, never string) cobra.PositionalArgs {
 	return func(_ *cobra.Command, args []string) error {
 		switch {
@@ -69,14 +66,8 @@ func oneFolder(purpose, never string) cobra.PositionalArgs {
 	}
 }
 
-// errUnexported is what export fails with where it passed over a day's file
-// it couldn't read, once it has exported the rest and said which.
 var errUnexported = errors.New("some days couldn't be exported")
 
-// configured are the accounts and pools the config configures, an export's
-// record labelled as they're labelled: none, warning, where the config can't
-// be loaded, so the history exports all the same, the record's labels as it
-// keeps them.
 func (a *app) configured() (config.Accounts, config.Pools) {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -86,11 +77,6 @@ func (a *app) configured() (config.Accounts, config.Pools) {
 	return cfg.Accounts, cfg.Pools
 }
 
-// export exports the history in the state directory into the Mac's folder in
-// dir, taken from the working directory where it's relative, and says what
-// it did, then, on errOut, each day's file it couldn't read, failing with
-// errUnexported where there's any. A file writes cut short left that it
-// couldn't remove is logged, at warn.
 func (a *app) export(out, errOut io.Writer, dir string) error {
 	dir, err := a.absolute(dir)
 	if err != nil {
@@ -104,8 +90,7 @@ func (a *app) export(out, errOut io.Writer, dir string) error {
 		return err
 	}
 	accounts, pools := a.configured()
-	// A config file that can't be found is one configured has warned of, and
-	// none to copy.
+	// configured has already warned of a config that can't be found.
 	path, _ := a.configFile()
 	x := export.Exporter{StateDir: state, Now: a.Now, Logger: logger, Accounts: accounts, Pools: pools, Config: path, HomeDir: a.HomeDir}
 	r, err := x.Export(dir)
@@ -127,9 +112,6 @@ func (a *app) export(out, errOut io.Writer, dir string) error {
 	return sayUnexported(errOut, r.Unread)
 }
 
-// sayUnexported says on errOut, a line each, why each of unread, the days'
-// files an export passed over, couldn't be exported, failing with
-// errUnexported, and why each couldn't, where there's any.
 func sayUnexported(errOut io.Writer, unread []export.DayError) error {
 	if len(unread) == 0 {
 		return nil
@@ -144,8 +126,6 @@ func sayUnexported(errOut io.Writer, unread []export.DayError) error {
 	return fmt.Errorf("%w: %w", errUnexported, errors.Join(errs...))
 }
 
-// absolute is the path given, taken from the working directory where it's
-// relative.
 func (a *app) absolute(path string) (string, error) {
 	if filepath.IsAbs(path) {
 		return path, nil

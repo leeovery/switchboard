@@ -10,19 +10,12 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// themes are the dashboard's themes, as the theme picker takes them: the
-// built-ins and the themes directory's, and the preferences file the user's
-// choice is kept in, beside the view shown, which the dashboard keeps it in.
 type themes struct {
 	library *theme.Library
-	// prefs is the preferences file: nil where the state directory can't be
-	// found, leaving nowhere to keep a choice.
+	// nil when there's no state directory to keep a choice in.
 	prefs *theme.PrefsFile
 }
 
-// themes finds the dashboard's themes: in the themes directory, and the
-// choice in the preferences file, in the state directory. Without a home to
-// find them in, there are the built-ins alone, and the default pair.
 func (a *app) themes() themes {
 	dir, err := config.ThemesDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -39,8 +32,6 @@ func (a *app) themes() themes {
 	return t
 }
 
-// kept are the preferences the dashboard kept: the defaults where there's no
-// preferences file to say.
 func (t themes) kept() theme.Prefs {
 	if t.prefs == nil {
 		return theme.Prefs{}
@@ -48,29 +39,21 @@ func (t themes) kept() theme.Prefs {
 	return t.prefs.Read()
 }
 
-// List lists every theme there is to pick from.
 func (t themes) List() theme.Listing {
 	return t.library.List()
 }
 
-// Chosen is the user's choice as the preferences file keeps it now.
 func (t themes) Chosen() theme.Choice {
 	return t.kept().Choice
 }
 
-// noColour reports whether NO_COLOR is set, to anything at all, as
-// no-color.org has it.
+// no-color.org: any value but "" counts.
 func (a *app) noColour() bool {
 	return a.Getenv("NO_COLOR") != ""
 }
 
-// printLook is how usage prints its windows into the scrollback, on out,
-// which shows the colours its profile says: under NO_COLOR, or where out
-// shows no colour, without colour; else, of the themes, in the one chosen for
-// the terminal's background, as the terminal says it is when asked, its
-// blends worked out against it, and no canvas painted. As it paints none, one
-// theme chosen is printed only on a background as dark, or as light, as its
-// own: on another, the default pair's half for that background is.
+// No canvas is painted, so a single chosen theme is used only on a background
+// as dark, or as light, as its own.
 func (a *app) printLook(out io.Writer, shows colorprofile.Profile, t themes, chosen theme.Choice) dashboard.Look {
 	if a.noColour() || shows <= colorprofile.ASCII {
 		return dashboard.NoColour()

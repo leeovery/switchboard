@@ -220,8 +220,6 @@ func TestCommandsNeverEchoATokenGivenAsAnArgument(t *testing.T) {
 	}
 }
 
-// commandLines are the command lines that name each of cmd's subcommands, and
-// theirs, switchboard's own name left out.
 func commandLines(cmd *cobra.Command) [][]string {
 	var lines [][]string
 	for _, sub := range cmd.Commands() {
@@ -232,8 +230,7 @@ func commandLines(cmd *cobra.Command) [][]string {
 }
 
 func TestCommandsLogOnlyToTheirLog(t *testing.T) {
-	// Both runs share a state directory, and so the token files, which the
-	// document names.
+	// Both runs share the token files, which the document names.
 	state := t.TempDir()
 	deps := statusDeps(t, fakeClaudeAPI(t), map[string]string{"SWITCHBOARD_LOG_LEVEL": "debug", "XDG_STATE_HOME": state})
 
@@ -282,12 +279,10 @@ func TestFailedCommandsAreLogged(t *testing.T) {
 func TestAStatuslinesEverydayFailuresAreLoggedAtDebug(t *testing.T) {
 	const session = "0b5c6f2e-7d41-4a3b-9c8e-1f2a3b4c5d6e"
 	tests := []struct {
-		name string
-		// running starts the router first.
-		running bool
-		args    []string
-		wantErr string
-		// wantLevel is the level the failure is logged at.
+		name      string
+		running   bool
+		args      []string
+		wantErr   string
 		wantLevel string
 	}{
 		{
@@ -416,21 +411,16 @@ func TestACommandCanLogAsTheRouter(t *testing.T) {
 	}
 }
 
-// result is what one run of the command line printed and returned.
 type result struct {
 	stdout, stderr string
 	code           int
 }
 
-// run executes the command line in-process with deps, with nothing on its
-// stdin, capturing its output.
 func run(t *testing.T, deps cli.Deps, args ...string) result {
 	t.Helper()
 	return runWithInput(t, deps, "", args...)
 }
 
-// runWithInput executes the command line in-process with deps, input piped to
-// its stdin, capturing its output.
 func runWithInput(t *testing.T, deps cli.Deps, input string, args ...string) result {
 	t.Helper()
 	if args == nil {
@@ -446,30 +436,16 @@ func runWithInput(t *testing.T, deps cli.Deps, input string, args ...string) res
 	return result{stdout: stdout.String(), stderr: stderr.String(), code: code}
 }
 
-// testNow is the time by every command's clock in tests: a Monday, 13:12 UTC.
 var testNow = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
-// testClaudeVersion is the Claude Code version every command's probes claim in tests.
 const testClaudeVersion = "2.1.300"
 
-// testPID is every command's process id in tests.
 const testPID = 5150
 
-// testDeps gives commands env as their whole environment, home as their home
-// directory, its Code/project as their working directory, a stopped clock, a
-// fixed Claude Code version and a notifier that posts nothing, so no test
-// reads the real ones, runs the real claude or posts a notification. A
-// router that isn't running is asked after once, so every test that meets
-// one isn't held up waiting for it to come back. The
-// switchboard binary can't be found, so nor can claude, which is found past
-// it, and starting a program, asking one, or running launchctl fails, so a
-// router's binary can't answer whether it could start, unless a test says
-// otherwise; the system is macOS, for the user the test runs as, who owns the
-// token files it writes. Watch, Hidden, Terminal and Background are the real
-// ones: a test's output and input are never a terminal, so Watch fails before
-// it would take one over, Hidden finds none to read, every data verb prints
-// its JSON, unless a test says otherwise, as a printForm does, and no
-// terminal is asked its background.
+// A router that isn't running is asked after once, so no test waits for it to
+// come back. The switchboard binary isn't found, and starting a program or
+// launchctl fails, unless a test says otherwise. Watch, Hidden, Terminal and
+// Background are real: a test's streams are never a terminal.
 func testDeps(env map[string]string, home string) cli.Deps {
 	return cli.Deps{
 		Getenv: func(key string) string { return env[key] },
@@ -510,12 +486,9 @@ func testDeps(env map[string]string, home string) cli.Deps {
 	}
 }
 
-// invalidConfig is a config that parses, but that no command can use: one
-// from before the token files, naming each account's token variable.
+// It parses, but no command can use it: it's from before the token files.
 const invalidConfig = "[[account]]\nid = \"work\"\ntoken_env = \"CLAUDE_TOKEN_WORK\"\n"
 
-// writeToken writes secret to the token file of the account with the given
-// id, as commands run with deps find it, only its owner able to read it.
 func writeToken(t *testing.T, deps cli.Deps, id, secret string) {
 	t.Helper()
 	path := tokenPath(t, deps, id)
@@ -527,8 +500,6 @@ func writeToken(t *testing.T, deps cli.Deps, id, secret string) {
 	}
 }
 
-// removeToken removes the token file of the account with the given id, as
-// commands run with deps find it.
 func removeToken(t *testing.T, deps cli.Deps, id string) {
 	t.Helper()
 	if err := os.Remove(tokenPath(t, deps, id)); err != nil {
@@ -536,17 +507,12 @@ func removeToken(t *testing.T, deps cli.Deps, id string) {
 	}
 }
 
-// tokenPath is where commands run with deps find the token file of the
-// account with the given id.
 func tokenPath(t *testing.T, deps cli.Deps, id string) string {
 	t.Helper()
 	return filepath.Join(stateDir(t, deps), "tokens", id)
 }
 
-// recordingNotifier notes each notification it's given, and posts none, and
-// counts the times it's prepared and uninstalled. Prepare waits for hold to
-// close, where it's set, or for its context to end, noting that it did, and
-// Uninstall fails with failUninstall.
+// Prepare waits for hold to close, where it's set, or for its context to end.
 type recordingNotifier struct {
 	mu                    sync.Mutex
 	messages              []string
@@ -587,35 +553,29 @@ func (n *recordingNotifier) Uninstall(context.Context) error {
 	return n.failUninstall
 }
 
-// counts returns the times it's been prepared, and uninstalled.
 func (n *recordingNotifier) counts() (prepared, uninstalled int) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.prepared, n.uninstalled
 }
 
-// readyingCut reports whether its readying was cut short, its context ending
-// while hold was open.
 func (n *recordingNotifier) readyingCut() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.cut
 }
 
-// posted returns the notifications given so far.
 func (n *recordingNotifier) posted() []string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return slices.Clone(n.messages)
 }
 
-// logDir is where commands run with deps log.
 func logDir(t *testing.T, deps cli.Deps) string {
 	t.Helper()
 	return filepath.Join(stateDir(t, deps), "logs")
 }
 
-// stateDir is the state directory commands run with deps find.
 func stateDir(t *testing.T, deps cli.Deps) string {
 	t.Helper()
 	dir, err := config.StateDir(deps.Getenv, deps.HomeDir)
@@ -625,7 +585,6 @@ func stateDir(t *testing.T, deps cli.Deps) string {
 	return dir
 }
 
-// readLog returns what the log called name holds, for commands run with deps.
 func readLog(t *testing.T, deps cli.Deps, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(logDir(t, deps), name))
@@ -635,7 +594,6 @@ func readLog(t *testing.T, deps cli.Deps, name string) string {
 	return string(data)
 }
 
-// hasLine reports whether a line of log contains every one of parts.
 func hasLine(log string, parts ...string) bool {
 	for line := range strings.Lines(log) {
 		if !slices.ContainsFunc(parts, func(part string) bool { return !strings.Contains(line, part) }) {
@@ -645,7 +603,6 @@ func hasLine(log string, parts ...string) bool {
 	return false
 }
 
-// writeConfig writes a config file under the test's temp dir and returns its path.
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")

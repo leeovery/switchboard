@@ -2,9 +2,6 @@ package cli
 
 import "testing"
 
-// An account added says it's the primary: there, as the first in it, of a
-// pool named; the primary alone where it's marked so, or no pool's named, as
-// of a config's one pool; and nothing where it isn't.
 func TestAnAccountAddedSaysItsThePrimaryThereOnlyOfAPoolNamed(t *testing.T) {
 	tests := []struct {
 		name, in  string

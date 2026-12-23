@@ -23,7 +23,7 @@ func TestUsagePrettyOffATerminalIsPrintedWithoutColourUnlessCLIColorForceAsks(t 
 	truecolor := map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor"}
 	tests := []struct {
 		name string
-		// force is CLICOLOR_FORCE, "" for unset.
+		// "" for unset.
 		force      string
 		wantColour bool
 	}{
@@ -42,8 +42,7 @@ func TestUsagePrettyOffATerminalIsPrintedWithoutColourUnlessCLIColorForceAsks(t 
 			if got.code != 0 || coloured != tt.wantColour || escaped != tt.wantColour {
 				t.Fatalf("switchboard usage --pretty, off a terminal, = %+v, want exit status 0, and in colour: %v", got, tt.wantColour)
 			}
-			// Without colour, a bar's fill is drawn in █; in colour, its cells
-			// are spaces on the ramp's colours.
+			// Without colour a bar's fill is █; in colour it's coloured spaces.
 			noColour := maps.Clone(env)
 			noColour["NO_COLOR"] = "1"
 			want := ansi.Strip(run(t, goldenDeps(t, noColour), "usage").stdout)
@@ -62,8 +61,6 @@ func TestUsagePrettyOffATerminalIsPrintedWithoutColourUnlessCLIColorForceAsks(t 
 }
 
 func TestUsageRefreshWithoutTheRouterProbesAsUsageDoes(t *testing.T) {
-	// usage runs switchboard usage with args, set up as goldenDeps sets it
-	// up, and returns how it went and what the API was asked.
 	usage := func(args ...string) (result, []string) {
 		api := newClaudeAPI(t)
 		deps := statusDeps(t, api.URL, nil)
@@ -95,9 +92,7 @@ func TestUsageRefreshWithoutTheRouterProbesAsUsageDoes(t *testing.T) {
 
 func TestUsageAsJSONPrintsWhatStatusJSONPrints(t *testing.T) {
 	tests := []struct {
-		name string
-		// args are given to usage and to status --json alike, and printout
-		// to usage alone.
+		name           string
 		args, printout []string
 	}{
 		{name: "as the document stands"},
@@ -143,7 +138,7 @@ func TestUsageAsJSONIgnoresAWindowNoAccountReports(t *testing.T) {
 func TestUsagePrintsTheWindowsGivenLaidOutAsAsked(t *testing.T) {
 	tests := []struct {
 		name string
-		// layout is [usage] by in the config, "" for none.
+		// "" for none.
 		layout  string
 		args    []string
 		by      dashboard.By
@@ -182,9 +177,6 @@ func TestUsagePrintsTheWindowsGivenLaidOutAsAsked(t *testing.T) {
 	}
 }
 
-// A window the printout wouldn't show is refused: one no account reports,
-// and a model's own no account has used, as the printout shows it only where
-// some account has, said so.
 func TestUsageRefusesAWindowNoAccountHasToShowNamingThoseThereAre(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -221,9 +213,6 @@ func TestUsageRefusesAWindowNoAccountHasToShowNamingThoseThereAre(t *testing.T) 
 	}
 }
 
-// Where every account is verified Ultra, none has a 5-hour window: --5h is
-// refused as any window no account reports is, and the JSON, which window
-// flags never shape, is the document still.
 func TestUsageRefusesThe5HourWindowWhereEveryAccountIsUltra(t *testing.T) {
 	ultraDeps := func(t *testing.T) cli.Deps {
 		deps := statusDeps(t, ultraAPI(t), nil)
@@ -263,7 +252,6 @@ func TestUsagePrintsEveryAccountBeforeAnyWindowIsRead(t *testing.T) {
 	words := map[string]string{"Work": "not read yet", "Personal": "no token", "Side": "not read yet"}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
-			// At 80 columns the windows stack, a section each, as printedRow reads them.
 			deps := statusDeps(t, refusingAPI(t), map[string]string{"COLUMNS": "80"})
 
 			got := run(t, deps, append([]string{"usage", "--pretty"}, tt.args...)...)
@@ -292,41 +280,26 @@ func TestUsageRefusesALayoutItHasNone(t *testing.T) {
 	}
 }
 
-// sharedWindowsAPI serves a probe of the work account, of any model, with
-// the windows every model shares alone, and rejects anything else. It returns
-// the API's URL.
 func sharedWindowsAPI(t *testing.T) string {
 	t.Helper()
 	return reportingAPI(t, "5h", "7d")
 }
 
-// reportingAPI serves a probe of the work account, of any model, with the
-// windows with the keys given alone, each a fifth used, and rejects anything
-// else. It returns the API's URL.
 func reportingAPI(t *testing.T, keys ...string) string {
 	t.Helper()
 	return answeringAPI(t, []string{"test-token-work"}, keys...)
 }
 
-// unusedModelAPI serves a probe of the work account, of any model, with the
-// week and the 5-hour each a fifth used, and Fable's week unused. It
-// returns the API's URL.
 func unusedModelAPI(t *testing.T) string {
 	t.Helper()
 	return usedAPI(t, []string{"test-token-work"}, map[string]string{"5h": "0.2", "7d": "0.2", "7d_oi": "0"})
 }
 
-// ultraAPI serves a probe of every account statusDeps configures, its
-// personal token written too, with the week alone, as every verified Ultra
-// account's answers have it. It returns the API's URL.
 func ultraAPI(t *testing.T) string {
 	t.Helper()
 	return answeringAPI(t, []string{"test-token-work", "test-token-personal", "test-token-side"}, "7d")
 }
 
-// answeringAPI serves a probe on any of the tokens given, of any model, with
-// the windows with the keys given alone, each a fifth used, and rejects
-// anything else. It returns the API's URL.
 func answeringAPI(t *testing.T, tokens []string, keys ...string) string {
 	t.Helper()
 	used := make(map[string]string, len(keys))
@@ -336,9 +309,6 @@ func answeringAPI(t *testing.T, tokens []string, keys ...string) string {
 	return usedAPI(t, tokens, used)
 }
 
-// usedAPI serves a probe on any of the tokens given, of any model, with the
-// windows used alone, each used as it says, and rejects anything else. It
-// returns the API's URL.
 func usedAPI(t *testing.T, tokens []string, used map[string]string) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -357,8 +327,6 @@ func usedAPI(t *testing.T, tokens []string, used map[string]string) string {
 	return srv.URL
 }
 
-// refusingAPI rejects every request, so no account reports a window. It
-// returns the API's URL.
 func refusingAPI(t *testing.T) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -369,10 +337,6 @@ func refusingAPI(t *testing.T) string {
 	return srv.URL
 }
 
-// printedRow is the row usage printed on stdout, stripped of its escapes and
-// of the spaces it ends with, of the account labelled, in the section under
-// heading, as the windows stacked print it, or a window alone, its heading
-// over its bars: "" where there's none.
 func printedRow(stdout, heading, label string) string {
 	rows := strings.Split(ansi.Strip(stdout), "\n")
 	at := slices.IndexFunc(rows, func(row string) bool { return strings.TrimSpace(row) == heading })
@@ -387,10 +351,8 @@ func printedRow(stdout, heading, label string) string {
 	return ""
 }
 
-// goldenDeps are statusDeps on a terminal, so usage draws its printout, with
-// env added to their environment, but for a token for personal, which
-// fakeClaudeAPI refuses: the reason for one missing names the test's own
-// state directory, so what two of them print would differ.
+// personal's token is one fakeClaudeAPI refuses: a missing one's reason would
+// name the test's own state directory, so two printouts would differ.
 func goldenDeps(t *testing.T, env map[string]string) cli.Deps {
 	t.Helper()
 	deps := statusDeps(t, fakeClaudeAPI(t), env)

@@ -21,7 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// runOptions are the run command's flags.
 type runOptions struct {
 	account string
 	direct  bool
@@ -103,7 +102,7 @@ own, so claude --help is Claude Code's.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			err := a.run(cmd.Context(), cmd.ErrOrStderr(), opts, args)
 			if errors.Is(err, launch.ErrNotStarted) {
-				// run has said why already, and how to go on.
+				// run has already said why, and how to go on.
 				cmd.SilenceErrors = true
 				return expected{err}
 			}
@@ -115,8 +114,7 @@ own, so claude --help is Claude Code's.`,
 	return cmd
 }
 
-// parseArgs checks the flags go together, and that Claude Code's arguments
-// come after --. None is echoed back: they can hold a prompt.
+// No argument is echoed back: it can hold a prompt.
 func (o *runOptions) parseArgs(cmd *cobra.Command, args []string) error {
 	switch {
 	case cmd.Flags().Changed("account") && o.account == "":
@@ -129,16 +127,9 @@ func (o *runOptions) parseArgs(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// run starts Claude Code with args in this process's place: through
-// switchboard, or as if switchboard weren't there, for one of Claude Code's
-// local subcommands, when its environment sets a key Claude Code may use in
-// place of an account's token, or when it can't read its config and can't
-// route through the running router either. With the config read and the
-// router down, or the state directory its socket is in not located, it
-// starts nothing, unless told to go direct.
 func (a *app) run(ctx context.Context, stderr io.Writer, opts runOptions, args []string) error {
-	// Without a home directory, only the install paths outside it are tried;
-	// without a working directory, the router is told none.
+	// Without a home directory only the install paths outside it are tried, and
+	// without a working directory the router is told none.
 	home, _ := a.HomeDir()
 	dir, _ := a.Getwd()
 	l := launch.Launcher{
@@ -159,8 +150,7 @@ func (a *app) run(ctx context.Context, stderr io.Writer, opts runOptions, args [
 	}
 	switch {
 	case opts.direct && claude.IsLocal(args):
-		// A local subcommand looks after Claude Code, not a session, so it
-		// starts on its own login wherever it's asked for.
+		// A local subcommand starts no session, so no pool's fence applies.
 		return l.Direct(args, nil)
 	case opts.direct:
 		pools, known := a.ownLoginPools(ctx)
@@ -199,12 +189,6 @@ func (a *app) run(ctx context.Context, stderr io.Writer, opts runOptions, args [
 	return l.Run(ctx, r, args)
 }
 
-// runUnread starts Claude Code with args in this process's place where the
-// config can't be read, as unread says why: through the running router, on
-// the pools and accounts it routes for, where its state directory can be
-// located, as it can without a config; otherwise as if switchboard weren't
-// there, but never inside a fenced pool's directories, as the config file's
-// pools, read whatever else in it is wrong, say.
 func (a *app) runUnread(ctx context.Context, l launch.Launcher, opts runOptions, args []string, unread error) error {
 	written := a.writtenPools()
 	client, err := a.routerClient()
@@ -226,14 +210,6 @@ func (a *app) runUnread(ctx context.Context, l launch.Launcher, opts runOptions,
 	return l.RunUnread(ctx, r, args, unread)
 }
 
-// ownLoginPools returns the pools a launch on Claude Code's own login is
-// refused inside the fences of: the config's, where it names any or the
-// move to pools isn't done; else as launch.OwnLoginFences finds them, as
-// RunUnread keeps its own login out of them, the config file's, read
-// whatever else in it is wrong, where it can't be read (see writtenPools),
-// the running router's, as its health answer reports them, asked once, and
-// those the accounts record keeps. It reports false where none of those can
-// be had once the move to pools is done.
 func (a *app) ownLoginPools(ctx context.Context) (config.Pools, bool) {
 	cfg, err := a.loadConfig()
 	if err == nil && (len(cfg.Pools) > 0 || !a.poolsMoved()) {
@@ -257,15 +233,10 @@ func (a *app) ownLoginPools(ctx context.Context) (config.Pools, bool) {
 	return launch.OwnLoginFences(written, a.poolsMoved(), routers, kept)
 }
 
-// routersPools returns the pools the running router routes for, as its
-// health answer reports them, asked once, as routersHealth asks: false where
-// it can't be asked, doesn't answer, or reports none.
 func (a *app) routersPools(ctx context.Context) (config.Pools, bool) {
 	return launch.RoutedPools(a.routersHealth(ctx))
 }
 
-// routersHealth returns the running router's health answer, asked once, as
-// askHealth asks: zero where it can't be asked, or doesn't answer.
 func (a *app) routersHealth(ctx context.Context) router.Health {
 	h, err := a.askHealth(ctx)
 	if err != nil {
@@ -275,8 +246,6 @@ func (a *app) routersHealth(ctx context.Context) router.Health {
 	return h
 }
 
-// askHealth asks the running router's health check once, as patiently as run
-// does, failing where it can't be asked, or doesn't answer.
 func (a *app) askHealth(ctx context.Context) (router.Health, error) {
 	client, err := a.routerClient()
 	if err != nil {
@@ -286,32 +255,20 @@ func (a *app) askHealth(ctx context.Context) (router.Health, error) {
 	return patience.Ask(ctx, client)
 }
 
-// routerBeforePools reports whether the router answering its health check,
-// as askHealth asks it, is one from before pools, as status.BeforePools has
-// it of the config's pools as poolsStanding gives them: so a verb asks it
-// nothing of a pool's, as usageSource reads none of its documents as one.
-// It's false where the router doesn't answer, so the verb fails as it would.
+// routerBeforePools is false if the router doesn't answer, so the verb fails as
+// it would have.
 func (a *app) routerBeforePools(ctx context.Context) bool {
 	h, err := a.askHealth(ctx)
 	return err == nil && status.BeforePools(h.ReportsPools, func() config.Pools { return a.poolsStanding(ctx) })
 }
 
-// poolsMoved reports whether the move to pools is done, as idmove's mark in
-// the state directory says: false where the state directory can't be
-// located.
 func (a *app) poolsMoved() bool {
 	dir, err := config.StateDir(a.Getenv, a.HomeDir)
 	return err == nil && idmove.PoolsMoved(dir)
 }
 
-// keptHolds returns what the router's state file keeps holding each account
-// back from every request, of the token given, as router.KeptHolds has it,
-// for launch.Route's Held: a read refused, or a token another
-// subscription's. The file is read on the first call alone, so a launch with
-// the router running, which never asks, never reads it. A refusal in a file
-// from before, kept by its text alone, is read by Claude's provider, as the
-// router this CLI runs reads it. Where the file can't be read, or the state
-// directory can't be located, nothing is held.
+// The state file is read on the first call alone, so a launch with the router
+// running, which never asks, never reads it.
 func (a *app) keptHolds() func(id string, token tokens.Token) router.KeptHold {
 	kept := sync.OnceValue(func() router.KeptHolds {
 		dir, err := config.StateDir(a.Getenv, a.HomeDir)
@@ -330,14 +287,6 @@ func (a *app) keptHolds() func(id string, token tokens.Token) router.KeptHold {
 	}
 }
 
-// keptPools returns cfg, a config naming no pools, with the pools the
-// accounts record keeps, as launch.Route's Kept does: those idmove's
-// PoolsKept gives, read as the config reads them, each account in the pool
-// PoolsKept has it in, none for one it has in none, and each pool's primary
-// as idmove's PrimaryKept marks it, as the router routes within them till
-// the config is healed. It reports false where the state directory can't be
-// located, the record can't be read or keeps no pools, or they can't be read
-// as the config's.
 func (a *app) keptPools(cfg *config.Config) (*config.Config, bool) {
 	dir, err := config.StateDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -369,10 +318,6 @@ func (a *app) keptPools(cfg *config.Config) (*config.Config, bool) {
 	return &pooled, true
 }
 
-// writtenPools returns the pools the config file writes, read whatever else
-// in it is wrong, as config.PoolsOf reads them; where they break the
-// config's rules for them, each pool's directories, as config.FencesOf finds
-// them, unchecked; none where the file can't be read even so.
 func (a *app) writtenPools() launch.Written {
 	path, err := a.configFile()
 	if err != nil {

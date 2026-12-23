@@ -58,8 +58,6 @@ func TestASourceWithoutTheRouterHasNoneInAPool(t *testing.T) {
 	}
 }
 
-// serveControl serves handler as a router's control API on a socket until
-// the test ends, and returns a client of it.
 func serveControl(t *testing.T, handler http.Handler) *router.Client {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "sb")
@@ -77,9 +75,6 @@ func serveControl(t *testing.T, handler http.Handler) *router.Client {
 	return router.NewClient(ln.Addr().String())
 }
 
-// A router refusing for want of a pool is never read as one down: the read
-// fails with the refusal, giving the router's health as it answered, healthy,
-// with the restart it has due.
 func TestARouterRefusingForWantOfAPoolIsNeverReadAsOneDown(t *testing.T) {
 	refusing := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == "/health" {
@@ -101,8 +96,6 @@ func TestARouterRefusingForWantOfAPoolIsNeverReadAsOneDown(t *testing.T) {
 	}
 }
 
-// pooledProbe is a probe of work in Default, unfenced, and personal and side
-// in Acme, fenced, all fenced where fenced is set.
 func pooledProbe(fenced bool) probeSource {
 	pools := config.Pools{{ID: "b2n8", Label: "Default"}, {ID: "q7mt", Label: "Acme", Dirs: []string{"/work/acme"}}}
 	if fenced {
@@ -111,7 +104,6 @@ func pooledProbe(fenced bool) probeSource {
 	return probeOf(&config.Config{Accounts: config.Accounts{{ID: "work", Pool: "b2n8"}, {ID: "personal", Pool: "q7mt"}, {ID: "side", Pool: "q7mt"}}, Pools: pools})
 }
 
-// probeOf is a probe of the config given, as its pools stand.
 func probeOf(cfg *config.Config) probeSource {
 	return probeSource{pooled: func() (*config.Config, error) { return cfg, nil }}
 }

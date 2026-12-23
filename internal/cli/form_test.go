@@ -12,24 +12,18 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/watch"
 )
 
-// printForm is where a data verb prints, and the flags that choose its form.
 type printForm struct {
 	name     string
 	terminal bool
 	args     []string
 }
 
-// run runs switchboard with args, then f's flags, its output a terminal
-// where f says.
 func (f printForm) run(t *testing.T, deps cli.Deps, args ...string) result {
 	t.Helper()
 	f.on(&deps)
 	return run(t, deps, slices.Concat(args, f.args)...)
 }
 
-// on has commands run with deps take their output for a terminal where f
-// says, and for none where it doesn't: every test's faked terminal is set
-// here.
 func (f printForm) on(deps *cli.Deps) {
 	deps.Terminal = func(io.Writer) bool { return f.terminal }
 }
@@ -37,8 +31,7 @@ func (f printForm) on(deps *cli.Deps) {
 var (
 	onATerminal  = printForm{name: "on a terminal", terminal: true}
 	offATerminal = printForm{name: "off a terminal"}
-	// withJSON and withPretty ask for each form wherever stdout is.
-	withJSON = []printForm{
+	withJSON     = []printForm{
 		{name: "with --json, on a terminal", terminal: true, args: []string{"--json"}},
 		{name: "with --json, off a terminal", args: []string{"--json"}},
 	}
@@ -48,8 +41,6 @@ var (
 	}
 )
 
-// prettyForms are those that print a data verb's form for a person, and
-// jsonForms those that print its JSON.
 func prettyForms() []printForm { return append([]printForm{onATerminal}, withPretty...) }
 func jsonForms() []printForm   { return append([]printForm{offATerminal}, withJSON...) }
 
@@ -103,9 +94,6 @@ func TestTheDataVerbsRefuseJSONWithPretty(t *testing.T) {
 
 				got := where.run(t, deps, args...)
 				const want = "Error: --json prints JSON, so it takes no --pretty\n"
-				// The usage a mistyped command line is answered with goes where
-				// the command prints, which a test captures: switchboard's own
-				// goes to stderr.
 				if got.code != 1 || !strings.HasPrefix(got.stdout, "Usage:") || !strings.HasPrefix(got.stderr, want) {
 					t.Errorf("switchboard %s, %s, = %+v, want exit status 1, nothing printed but the usage, and an error starting %q",
 						strings.Join(args, " "), where.name, got, want)
