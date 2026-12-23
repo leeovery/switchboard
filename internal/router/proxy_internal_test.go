@@ -3,7 +3,6 @@ package router
 import (
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -33,27 +32,6 @@ func TestARoutedRequestOffersTheEncodingsTheRouterCanCountIn(t *testing.T) {
 				t.Errorf("Accept-Encoding goes upstream as %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestWithBodyReadsAsOftenAsAsked(t *testing.T) {
-	original := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader("sent"))
-	r := withBody(original, []byte(`{"model":"claude-opus-5-5"}`))
-
-	if got := read(t, r.Body); got != `{"model":"claude-opus-5-5"}` {
-		t.Errorf("body reads %q, want the bytes given", got)
-	}
-	for range 2 {
-		again, err := r.GetBody()
-		if err != nil {
-			t.Fatalf("GetBody() error = %v", err)
-		}
-		if got := read(t, again); got != `{"model":"claude-opus-5-5"}` {
-			t.Errorf("GetBody() reads %q, want the bytes given", got)
-		}
-	}
-	if got := read(t, original.Body); got != "sent" {
-		t.Errorf("the original request's body reads %q, want it untouched", got)
 	}
 }
 

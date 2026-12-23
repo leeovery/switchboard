@@ -1,13 +1,11 @@
 package router
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"log/slog"
 	"math/rand/v2"
@@ -82,6 +80,7 @@ type proxy struct {
 type exchange struct {
 	// All zero for a request passed through.
 	req     Request
+	body    *heldBody
 	account account
 	reason  string
 	shape   ledger.Shape
@@ -164,7 +163,7 @@ func (p *proxy) route(w http.ResponseWriter, r *http.Request, client sender) {
 		defer p.routing.end()
 	}
 	ex := &exchange{id: newID(), started: time.Now(), arrived: p.now(), spends: p.provider.Spends(r.URL.Path), hints: p.provider.Hints(r.Header).Cut()}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	body, err := readBody(w, r)
 	if err != nil {
 		p.unread(w, r, ex, err)
 		return
@@ -193,7 +192,8 @@ func (p *proxy) route(w http.ResponseWriter, r *http.Request, client sender) {
 	}
 	ex.account, ex.reason = a, choice.Reason
 	p.moved(ex, choice.From)
-	p.forward(w, withBody(r, body), ex)
+	ex.body = newHeldBody(body)
+	p.forward(w, r, ex)
 }
 
 // It leaves out the pin, which is read only once the request is to be routed. A
@@ -737,16 +737,6 @@ func writeError(w http.ResponseWriter, status int, kind, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
-}
-
-// A body that can be read again lets the request go out more than once, and
-// lets the transport resend one the upstream never began on, as when an HTTP/2
-// connection closes under it.
-func withBody(r *http.Request, body []byte) *http.Request {
-	r = r.WithContext(r.Context())
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
-	return r
 }
 
 // Random at the start, so ids differ from those of the last run.
