@@ -8,11 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// Runway's tail carries in each window's run from before its start: its
-// readings back to the first of the unbroken run that ends with its last, no
-// reset any of them gives passed before the next was read, each window's
-// apart, those filed late in their places, ordered by when they were read;
-// then those from the start, as they were read.
 func TestRunwaysTailCarriesInEachWindowsRun(t *testing.T) {
 	start := time.Date(2026, 9, 27, 0, 0, 0, 0, time.UTC)
 	from, end := start.AddDate(0, 0, -7), start.AddDate(0, 0, 1)

@@ -119,8 +119,6 @@ func TestAnEmptyHistoryReadsNothing(t *testing.T) {
 	}
 }
 
-// The first day the history holds is the oldest its files' names give, plain
-// or compressed; with none, or no directory, there's none.
 func TestAReadersFirstDayIsTheOldestTheHistoryHolds(t *testing.T) {
 	read := linesOf(t, workRead(time.Date(2026, 9, 27, 9, 0, 0, 0, time.Local), 0.1))
 	tests := []struct {
