@@ -9,7 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/swipe"
 )
 
-// errExited is defaults exiting non-zero, as it does for a setting not set.
 var errExited = errors.New("exit status 1")
 
 func TestParseIsTraditionalOnlyForZero(t *testing.T) {
@@ -80,8 +79,6 @@ func TestDirectionsAreNamedAsTheMacNamesThem(t *testing.T) {
 	}
 }
 
-// Under natural scrolling, fingers down reach the terminal as the wheel
-// turned up; under traditional, as the wheel turned down.
 func TestFingersAreTheWheelReversedOnlyUnderNatural(t *testing.T) {
 	tests := []struct {
 		d          swipe.Direction
