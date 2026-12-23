@@ -2,11 +2,9 @@ package interrupts
 
 import "sync"
 
-// Kept is the process's interrupts held with Holder, Process where it's nil,
-// from when Keep first holds them till Let lets them go, as a token made is
-// held till it's saved or shown: from whichever goroutines call them, each
-// as often as they like. Once let go, they're never held again, so a Keep
-// racing a Let can't leave them held with nothing to let them go.
+// Kept is a Held that any goroutine may Keep or Let, any number of times. Once
+// let go it's never held again, so a Keep racing a Let can't leave it held. A
+// nil Holder is Process.
 type Kept struct {
 	Holder Holder
 	mu     sync.Mutex
@@ -14,9 +12,6 @@ type Kept struct {
 	let    bool
 }
 
-// Keep holds the interrupts, where they aren't held already, nor let go,
-// telling told, where it's set, of the first caught, as Held's Watch tells
-// it.
 func (k *Kept) Keep(told func()) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -26,9 +21,7 @@ func (k *Kept) Keep(told func()) {
 	}
 }
 
-// Let lets the interrupts go, where they're held, reporting whether one was
-// caught while they were, as Held's End has it: false where they were never
-// held, or were let go before.
+// Let reports whether an interrupt was caught, and false if nothing was held.
 func (k *Kept) Let() bool {
 	k.mu.Lock()
 	held := k.held

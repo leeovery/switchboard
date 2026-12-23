@@ -25,7 +25,6 @@ func TestASignalTheProcessIgnoresIsntHeld(t *testing.T) {
 	}{
 		{name: "none ignored: all held", want: interrupts.Signals},
 		{name: "SIGHUP ignored, as under nohup", ignored: []os.Signal{syscall.SIGHUP}, want: []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGPIPE}},
-		// notify given no signals would send every signal on the channel.
 		{name: "all ignored: none held, notify never asked", ignored: interrupts.Signals},
 	}
 	for _, tt := range tests {
@@ -63,9 +62,7 @@ func TestASignalTheProcessIgnoresIsntHeld(t *testing.T) {
 	}
 }
 
-// fakeProcess stands in for the process's signals, held as Hold holds them:
-// one sent reaches the hold only while it's held, and none is ever a real
-// signal. atRelease, where it's set, is sent as they're released.
+// No signal here is real. atRelease, if not nil, is sent as the hold releases.
 type fakeProcess struct {
 	caught    chan<- os.Signal
 	atRelease os.Signal
@@ -83,7 +80,6 @@ func (f *fakeProcess) hold(caught chan<- os.Signal) func() {
 	}
 }
 
-// send sends sig, which reaches the hold only while it's held.
 func (f *fakeProcess) send(sig os.Signal) {
 	if f.caught != nil {
 		f.caught <- sig
@@ -120,8 +116,6 @@ func TestAnInterruptHeldBeforeAnyWatchIsCaught(t *testing.T) {
 	}
 }
 
-// A watch tells of the first interrupt, past a SIGPIPE, and ends there,
-// leaving a second, as a second Ctrl-C, held as the first, waiting for End.
 func TestAWatchTellsOfTheFirstInterruptAlone(t *testing.T) {
 	process := &fakeProcess{}
 	h := interrupts.Hold(process.hold)
@@ -144,9 +138,8 @@ func TestAWatchTellsOfTheFirstInterruptAlone(t *testing.T) {
 	}
 }
 
-// An interrupt waiting as End comes is told of, though the watch may meet it
-// and End's stop at once: run many times, as which it meets first is the
-// scheduler's.
+// Run many times: the scheduler picks whether the watch meets the interrupt or
+// End's stop first.
 func TestAWatchTellsOfAnInterruptWaitingAsEndComes(t *testing.T) {
 	for i := range 200 {
 		process := &fakeProcess{}
@@ -160,9 +153,6 @@ func TestAWatchTellsOfAnInterruptWaitingAsEndComes(t *testing.T) {
 	}
 }
 
-// Kept holds the interrupts once however often it's kept, telling of the
-// first caught, and lets them go once however often it's let: the second Let
-// finds none held, and a Keep after it holds nothing.
 func TestKeptHoldsOnceAndLetsGoOnce(t *testing.T) {
 	process := &fakeProcess{}
 	k := &interrupts.Kept{Holder: process.hold}
@@ -197,7 +187,6 @@ func TestKeptHoldsOnceAndLetsGoOnce(t *testing.T) {
 	}
 }
 
-// Kept never kept lets nothing go, and reports no interrupt.
 func TestKeptNeverKeptLetsNothingGo(t *testing.T) {
 	process := &fakeProcess{}
 	k := &interrupts.Kept{Holder: process.hold}
