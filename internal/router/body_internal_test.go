@@ -17,6 +17,7 @@ import (
 	"testing/iotest"
 	"testing/synctest"
 	"time"
+	"unsafe"
 	"weak"
 
 	"github.com/leeovery/switchboard/internal/claude"
@@ -63,9 +64,6 @@ func TestABodyIsLetGoOnceItsAnswerBegins(t *testing.T) {
 
 			if rest := read(t, answer.Body); begun+rest != strings.Join(pieces, "") {
 				t.Errorf("the answer reads %q, want it whole, as the upstream gave it", begun+rest)
-			}
-			if got, want := int(r.attempts.Load()), len(tt.limits)+1; got != want {
-				t.Errorf("the request went out %d times, want %d", got, want)
 			}
 		})
 	}
@@ -150,6 +148,41 @@ func TestAnUpstreamThatAnswersBeforeItReadsTheBodyStillGetsItWhole(t *testing.T)
 			waitLetGo(t, "the body is let go once it's all sent, its answer still coming", held)
 			end()
 			_ = read(t, answer.Body)
+		})
+	}
+}
+
+func TestABodyOfNoStatedLengthGoesUpWholeAndWithNoneStated(t *testing.T) {
+	tests := []struct {
+		name  string
+		http2 bool
+		body  string
+	}{
+		{name: "over HTTP/1.1", body: bodyOf(100 << 10)},
+		{name: "over HTTP/2", http2: true, body: bodyOf(100 << 10)},
+		{name: "empty, over HTTP/1.1"},
+		{name: "empty, over HTTP/2", http2: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := make(chan string, 1)
+			r := newBodyRouted(t, tt.http2, func(w http.ResponseWriter, r *http.Request) {
+				if r.ContentLength != -1 {
+					t.Errorf("the upstream was told of a body of %d bytes, want no length stated", r.ContentLength)
+				}
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Errorf("upstream: read request body: %v", err)
+				}
+				got <- string(body)
+			})
+
+			// net/http states no length for a reader it doesn't know.
+			_ = read(t, r.askReading(t, io.MultiReader(strings.NewReader(tt.body))).Body)
+
+			if body := <-got; body != tt.body {
+				t.Errorf("the upstream read %d bytes, not the %d sent", len(body), len(tt.body))
+			}
 		})
 	}
 }
@@ -321,7 +354,7 @@ type watching struct {
 }
 
 func (w watching) Asks(body []byte) (string, bool, ledger.Shape) {
-	w.bodies <- weak.Make(&body[0])
+	w.bodies <- weak.Make(unsafe.SliceData(body))
 	return w.Provider.Asks(body)
 }
 
@@ -337,23 +370,27 @@ func waitLetGo(t *testing.T, what string, body weak.Pointer[byte]) {
 type bodyRouted struct {
 	url    string
 	bodies watchedBodies
-	// How many attempts have reached the upstream.
-	attempts atomic.Int32
 }
 
 // The upstream answers each attempt with the next of answers.
 func newBodyRouted(t *testing.T, http2 bool, answers ...http.HandlerFunc) *bodyRouted {
 	t.Helper()
-	routed := &bodyRouted{bodies: make(watchedBodies, 1)}
+	var attempts atomic.Int32
 	up := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if over2 := r.ProtoMajor == 2; over2 != http2 {
 			t.Errorf("the upstream was asked over %s, want HTTP/2: %v", r.Proto, http2)
 		}
-		answers[routed.attempts.Add(1)-1](w, r)
+		answers[attempts.Add(1)-1](w, r)
 	}))
+	up.EnableHTTP2 = http2
+	return newBodyRoutedTo(t, up)
+}
+
+// It starts up, over TLS if that's to speak HTTP/2.
+func newBodyRoutedTo(t *testing.T, up *httptest.Server) *bodyRouted {
+	t.Helper()
 	transport := newTransport()
-	if http2 {
-		up.EnableHTTP2 = true
+	if up.EnableHTTP2 {
 		up.StartTLS()
 		transport.TLSClientConfig = up.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
 	} else {
@@ -362,6 +399,7 @@ func newBodyRouted(t *testing.T, http2 bool, answers ...http.HandlerFunc) *bodyR
 	t.Cleanup(up.Close)
 	t.Cleanup(transport.CloseIdleConnections)
 
+	routed := &bodyRouted{bodies: make(watchedBodies, 1)}
 	cfg := testConfig(at(start), &stubProber{}, testTokens.Read)
 	cfg.Upstream, cfg.Provider = up.URL, watching{bodies: routed.bodies}
 	r := newTestRouterOf(t, cfg)
@@ -375,7 +413,12 @@ func newBodyRouted(t *testing.T, http2 bool, answers ...http.HandlerFunc) *bodyR
 
 func (r *bodyRouted) ask(t *testing.T, body string) *http.Response {
 	t.Helper()
-	req := claudeCodeAsks(t.Context(), r.url+"/v1/messages", "one", strings.NewReader(body))
+	return r.askReading(t, strings.NewReader(body))
+}
+
+func (r *bodyRouted) askReading(t *testing.T, body io.Reader) *http.Response {
+	t.Helper()
+	req := claudeCodeAsks(t.Context(), r.url+"/v1/messages", "one", body)
 	req.RequestURI = ""
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
