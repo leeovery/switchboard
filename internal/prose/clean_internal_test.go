@@ -6,7 +6,6 @@ import (
 	"unicode"
 )
 
-// strung are runes, each a string of its own.
 func strung(runes ...rune) []string {
 	pieces := make([]string, len(runes))
 	for i, r := range runes {
@@ -15,8 +14,6 @@ func strung(runes ...rune) []string {
 	return pieces
 }
 
-// eachOf calls check with every string of at most most pieces, each one of
-// pieces, the empty string among them.
 func eachOf(pieces []string, most int, check func(string)) {
 	var walk func(prefix string, left int)
 	walk = func(prefix string, left int) {
@@ -31,8 +28,6 @@ func eachOf(pieces []string, most int, check func(string)) {
 	walk("", most)
 }
 
-// Plain ASCII Clean leaves as it is, judged a byte at a time, is what the
-// whole rule makes of it, and so is any other ASCII.
 func TestCleansASCIIPathAgreesWithTheWholeRule(t *testing.T) {
 	ascii := strung('a', '~', ' ', '\t', '\n', 0, 0x7f)
 	eachOf(ascii, 5, func(s string) {
@@ -42,11 +37,6 @@ func TestCleansASCIIPathAgreesWithTheWholeRule(t *testing.T) {
 	})
 }
 
-// Whatever it's given, Clean leaves one tidy line, holding no control, no
-// bidirectional control, no prepended concatenation mark, no character drawn
-// as nothing that does nothing that shows, and no direction mark at its
-// edges, nor anywhere in text holding no letter written right to left; and
-// nothing it would clean again.
 func TestCleanLeavesOneTidyLineWhateverItsGiven(t *testing.T) {
 	pieces := append(strung(
 		'a', ' ', 1, '1', 0xa0,

@@ -83,9 +83,6 @@ func TestPercentSet(t *testing.T) {
 	}
 }
 
-// What a window has left is what its use, as said, leaves of 100%, so the two
-// sum to it within its limit, at a half-percent as anywhere; and past its
-// limit, none, never below.
 func TestAWindowsRoomLeftIsWhatItsUseAsSaidLeaves(t *testing.T) {
 	tests := []struct {
 		utilization float64
@@ -113,8 +110,6 @@ func TestAWindowsRoomLeftIsWhatItsUseAsSaidLeaves(t *testing.T) {
 	}
 }
 
-// A window used whole is said "100%", as wide as Percent says any use to its
-// limit.
 func TestPercentWholeIsAWindowUsedWhole(t *testing.T) {
 	if got := prose.PercentWhole(); got != prose.Percent(1) {
 		t.Errorf("PercentWhole = %q, want %q", got, prose.Percent(1))
@@ -126,9 +121,6 @@ func TestPercentWholeIsAWindowUsedWhole(t *testing.T) {
 	}
 }
 
-// A figure to a tenth rounds a half to the even one, as every figure does,
-// so 0.25 is 0.2 and 0.75 is 0.8; a sliver under nothing is 0.0, never -0.0.
-// A ratio that rounds to 100 or more is written whole, 99.95 as 100×.
 func TestAFigureToATenthRoundsAHalfToTheEvenOne(t *testing.T) {
 	tests := []struct {
 		x       float64
@@ -164,8 +156,6 @@ func TestAFigureToATenthRoundsAHalfToTheEvenOne(t *testing.T) {
 	}
 }
 
-// A figure to places is written to them at most, with no trailing zeros, its
-// thousands set apart.
 func TestAFigureGroupedToPlacesSetsItsThousandsApart(t *testing.T) {
 	tests := []struct {
 		x      float64

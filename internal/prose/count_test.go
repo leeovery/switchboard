@@ -63,8 +63,6 @@ func TestANumberGroupedSetsItsThousandsApart(t *testing.T) {
 	}
 }
 
-// A figure bound to most says it whole up to most, and past it, most and
-// "+", grouped; and counting a noun, the noun after it.
 func TestAFigureHeldWithinItsMostSaysItsPastIt(t *testing.T) {
 	tests := []struct {
 		n, most          int
@@ -87,8 +85,6 @@ func TestAFigureHeldWithinItsMostSaysItsPastIt(t *testing.T) {
 	}
 }
 
-// No count of tokens is said wider than TokensWidest, at each form's widest
-// or past it.
 func TestTokensWidestIsAsWideAsTokensEverSays(t *testing.T) {
 	widest := len(prose.TokensWidest())
 	if prose.TokensWidest() != "999.9M" {
