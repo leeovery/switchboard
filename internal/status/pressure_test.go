@@ -11,9 +11,8 @@ import (
 )
 
 func TestPressureFrom(t *testing.T) {
-	// The session rose from 15%, read an hour ago, to 40% now, 25% an hour,
-	// resetting in 3 hours: work keeping 5% of it back reaches that in 2h 12m,
-	// and, spending it, its limit in 2h 24m.
+	// From 15% to 40% in an hour, it reaches a reserve of 5% in 2h12m, and its
+	// limit in 2h24m, before its reset in three.
 	session := windowIn("5h", 0.4, 3*time.Hour)
 	trails := map[string][]score.Reading{"5h": {{At: built.Add(-time.Hour), Utilization: 0.15}, {At: built, Utilization: 0.4}}}
 	since := built.Add(-time.Hour)

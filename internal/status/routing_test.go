@@ -29,8 +29,8 @@ func TestHowAnAccountStandsWithTheRouter(t *testing.T) {
 	tests := []struct {
 		name    string
 		account status.Account
-		// others are the document's other accounts, best the account new
-		// sessions go to, and pin the accounts the global pin names.
+		// best is the account ▲ marks, and pin the accounts the pool's pin
+		// names.
 		others []status.Account
 		best   string
 		pin    []string
@@ -326,9 +326,6 @@ func TestHowAnAccountStandsWithTheRouter(t *testing.T) {
 	}
 }
 
-// At each hard moment, ROUTING says new sessions go elsewhere of an account
-// its cap holds back where ▲ marks another account, and only there: where it
-// marks none, as where no account has room, there's nowhere else they go.
 func TestROUTINGSendsNewSessionsElsewhereOnlyWhereAnotherIsNext(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -343,15 +340,12 @@ func TestROUTINGSendsNewSessionsElsewhereOnlyWhereAnotherIsNext(t *testing.T) {
 	}
 }
 
-// ROUTING judges an account's cap at now, whether or not the router noted its
-// reserve as the document was built: not yet reached, reached, and lifted on
-// the tick its session resets, before it's read again.
 func TestROUTINGJudgesAnAccountsCapAtNow(t *testing.T) {
 	reset := at(1, 17, 10)
 	tests := []struct {
 		name string
-		// session is how much of the session is used, built when the
-		// document was, and now when the account is judged.
+		// session is how much of it is used, built when the document was, and
+		// now when it's judged.
 		session    float64
 		built, now time.Time
 		routing    status.RoutingKind
@@ -380,7 +374,6 @@ func TestAnAccountAtItsCapIsIdleOnTheTickItsSessionResets(t *testing.T) {
 	built := at(1, 17, 9)
 	a := with(readNow(0.95, 0.3, 0), func(a *status.Account) { a.Reserve = 0.1 }).AsOf(policy, built)
 	doc := status.Document{GeneratedAt: built.UTC(), Source: status.SourceRouter, Accounts: []status.Account{a}}
-	// A moment after its session resets at 17:10, before it's read again.
 	got := routingOf(doc, a, at(1, 17, 10).Add(time.Second))
 	want := status.Routing{Kind: status.RoutingIdle, Says: "idle", Clauses: []string{"window starts with its next request"}, Short: []string{"idle"}}
 	if got.Kind != want.Kind || got.Says != want.Says || !slices.Equal(got.Clauses, want.Clauses) || !slices.Equal(got.Short, want.Short) {
@@ -388,9 +381,6 @@ func TestAnAccountAtItsCapIsIdleOnTheTickItsSessionResets(t *testing.T) {
 	}
 }
 
-// ROUTING judges an account idle at now, as the pool does: an account new
-// sessions go to, read before its session resets, says it's idle on the tick
-// after the reset, before it's read again.
 func TestAnOpenAccountIsIdleOnTheTickItsSessionResets(t *testing.T) {
 	reset := at(1, 17, 10)
 	built := reset.Add(-30 * time.Second)
@@ -413,9 +403,7 @@ func TestAnOpenAccountIsIdleOnTheTickItsSessionResets(t *testing.T) {
 	}
 }
 
-// An account is idle where its document notes its session lapsed, though it
-// lists no session, as an older router's document, or one whose probe dropped
-// the window, has it.
+// As in an older router's document, or one whose probe dropped the window.
 func TestAnAccountIsIdleWhereItsSessionIsNotedLapsedThoughItsNotListed(t *testing.T) {
 	a := with(readNow(0, 0.3, 0), func(a *status.Account) {
 		a.Windows = a.Windows[1:]
@@ -427,10 +415,6 @@ func TestAnAccountIsIdleWhereItsSessionIsNotedLapsedThoughItsNotListed(t *testin
 	}
 }
 
-// Pressure holds while its window runs: an account under pressure in its
-// session, read before the session resets, is idle on the tick after the
-// reset, before it's read again, as the router, judging pressure afresh,
-// finds none in a window that has reset.
 func TestAnAccountUnderPressureIsIdleOnTheTickItsSessionResets(t *testing.T) {
 	reset := at(1, 17, 10)
 	a := with(readNow(0.58, 0.34, 0.12), pressing).AsOf(policy, stateNow)
@@ -492,8 +476,6 @@ func TestAnAccountsStandingInWords(t *testing.T) {
 	}
 }
 
-// routingOf is how doc's account a stands with the router at now, as the
-// document's moment then has it.
 func routingOf(doc status.Document, a status.Account, now time.Time) status.Routing {
 	got, _ := doc.At(now, policy).Account(a.ID)
 	return got.Routing

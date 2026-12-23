@@ -9,21 +9,17 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// said is how Accounts says an account stands: its state in a word, as
-// Compare's head and Detail's list say it, and Detail's head, each after its
-// glyph.
+// state is its word in Compare's head and Detail's list, and head Detail's
+// head, each after its glyph.
 type said struct {
 	state, head string
 }
 
-// saidOf is how Accounts says the account a stands.
 func saidOf(a status.AccountNow) said {
 	state, head := a.Routing.Kind.State(), a.Headed()
 	return said{state: state.Glyph() + " " + state.Word(), head: head.Kind.Glyph() + " " + head.String()}
 }
 
-// At each hard moment, Accounts says how each account stands as its state
-// in a word and Detail's head: every hard moment's every account listed.
 func TestAccountsSaysHowEachAccountStandsAtEachHardMoment(t *testing.T) {
 	want := map[string]map[string]said{
 		"just after a reset, before the reread": {
@@ -213,23 +209,12 @@ func TestAccountsSaysHowEachAccountStandsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// What's said of where new sessions go, by Detail's head.
 const (
 	comeHere      = "new sessions come here"
 	stillComeHere = "new sessions still come here"
 	goElsewhere   = "new sessions go elsewhere"
 )
 
-// At each hard moment, what Accounts says of each account agrees with
-// ROUTING and with ▲: Detail's head is of ROUTING's kind, its glyph and
-// colour, and its first words, never says when room returns, says new
-// sessions come to an account open or under pressure where ▲ marks it alone,
-// and says they go elsewhere from one held back from every request where ▲
-// marks another account alone, as where none is ▲, there's nowhere else they
-// go; the pool's states counted, as ROUTING counts them, are each of its
-// accounts' once, in the state its kind wants; and all accounts takes every
-// account's windows whose use is known, whatever the pool, or with one
-// account, none.
 func TestAccountsAgreesWithROUTINGAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -243,9 +228,6 @@ func TestAccountsAgreesWithROUTINGAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// checkHeadAgrees checks Detail's head of the account a against ROUTING's
-// words and ▲, which marks the account with the id next, "" where none is
-// marked.
 func checkHeadAgrees(t *testing.T, next string, a status.AccountNow) {
 	t.Helper()
 	head, routing := a.Headed(), a.Routing
@@ -267,9 +249,6 @@ func checkHeadAgrees(t *testing.T, next string, a status.AccountNow) {
 	}
 }
 
-// checkPoolsStatesCounted checks the moment m's pool's states counted, as
-// ROUTING counts them, against the pool's accounts, each in the state its
-// kind, as wanted, has it.
 func checkPoolsStatesCounted(t *testing.T, m status.Moment, want statustest.Facts) {
 	t.Helper()
 	var pooled []status.AccountNow
@@ -291,9 +270,6 @@ func checkPoolsStatesCounted(t *testing.T, m status.Moment, want statustest.Fact
 	}
 }
 
-// checkAllTakesEveryAccount checks all accounts' windows at the moment m
-// against every account's: each window counts every account whose use of it
-// is known, whatever the pool; and with one account, there are none.
 func checkAllTakesEveryAccount(t *testing.T, m status.Moment) {
 	t.Helper()
 	all := m.All()

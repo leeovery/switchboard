@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// configuredOf are the configured accounts with the ids given, in that
-// order, each labelled by its id.
 func configuredOf(ids ...string) config.Accounts {
 	accounts := make(config.Accounts, len(ids))
 	for i, id := range ids {
@@ -18,7 +16,6 @@ func configuredOf(ids ...string) config.Accounts {
 	return accounts
 }
 
-// idsOf are the accounts' ids, in their order.
 func idsOf(accounts []status.AccountNow) []string {
 	ids := make([]string, len(accounts))
 	for i, a := range accounts {
@@ -27,8 +24,6 @@ func idsOf(accounts []status.AccountNow) []string {
 	return ids
 }
 
-// The configured accounts keep the config's order, whatever the router's
-// document holds and in what order, and with no document at all.
 func TestTheConfiguredAccountsKeepTheConfigsOrder(t *testing.T) {
 	trio := routerDocOf(readAt("work"), readAt("personal"), readAt("side"))
 	tests := []struct {
@@ -52,9 +47,6 @@ func TestTheConfiguredAccountsKeepTheConfigsOrder(t *testing.T) {
 	}
 }
 
-// A configured account the moment holds is as the moment has it, its place
-// the document's; one it doesn't hold yet is as the config names and marks
-// it, nothing read of it and placed nowhere.
 func TestAConfiguredAccountIsTheMomentsElseTheConfigs(t *testing.T) {
 	m := routerDocOf(readAt("work"), readAt("side")).At(built, policy)
 	configured := configuredOf("side", "client")

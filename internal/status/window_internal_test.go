@@ -35,8 +35,6 @@ func TestAnAccountsWindowsStandOnTheHoldWorkedOutOnceForThemAll(t *testing.T) {
 	}
 }
 
-// A layout asks a held moment which accounts have a window without working
-// the moment out.
 func TestAHeldMomentSaysWhichAccountsHaveAWindowWithoutWorkingTheMomentOut(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 7, 0, time.UTC)
 	week := quota.Window{Key: "7d", Utilization: 0.3, ResetsAt: now.Add(4 * 24 * time.Hour)}

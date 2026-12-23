@@ -8,11 +8,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// readEvery is how often the tests' read loop reads when nothing brings a
-// read on.
 const readEvery = 30 * time.Minute
 
-// probedOf is the document probing built of the accounts given.
 func probedOf(accounts ...status.Account) status.Document {
 	return status.Document{GeneratedAt: built, Source: status.SourceProbe, Accounts: accounts}
 }
@@ -90,8 +87,7 @@ func TestRereadAfterResetAsRead(t *testing.T) {
 		name  string
 		doc   status.Document
 		since time.Time
-		// want is how long after the document was built the reread is due:
-		// none where it's zero.
+		// None if zero.
 		want time.Duration
 	}{
 		{name: "a grace after the soonest reset", doc: probedOf(readAt("work", windowIn("5h", 0.4, 20*time.Minute), week), readAt("side", windowIn("5h", 0.4, 10*time.Minute), week)), since: built, want: 11 * time.Minute},

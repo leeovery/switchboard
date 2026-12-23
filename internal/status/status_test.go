@@ -21,9 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// policy scores the windows as Claude's are: the session and the week apply
-// to every model, the week is perishable, and the session's reset decides
-// between accounts scoring near enough equal.
 var policy = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
 
 func TestCollect(t *testing.T) {
@@ -114,16 +111,14 @@ func TestCollectGivesThePrimaryAndTheWindowsAtEachReserve(t *testing.T) {
 
 func TestAnAccountsWindowsProjected(t *testing.T) {
 	now := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
-	// The session began two hours ago, 30% used: its use since it started
-	// ends it at 75%. The week and Fable's began five days ago, 50% used:
-	// their use since they started ends them at 70%.
+	// Two hours in, 30% used ends the session at 75%. Five days in, 50% used
+	// ends the weeks at 70%.
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.3, ResetsAt: now.Add(3 * time.Hour)}
 	week := quota.Window{Key: "7d", Label: "Week", Utilization: 0.5, ResetsAt: now.Add(2 * 24 * time.Hour)}
 	fable := quota.Window{Key: "7d_oi", Label: "Fable week", Utilization: 0.5, ResetsAt: now.Add(2 * 24 * time.Hour)}
 	sinceStarted := func(atReset float64) status.Heading {
 		return status.Heading{Kind: score.OnPace, AtReset: atReset}
 	}
-	// recent is the window's recent rate, over the last half hour.
 	recent := func(key string, rate float64) status.Rate {
 		return status.Rate{Window: key, Rate: rate, Since: now.Add(-30 * time.Minute)}
 	}
@@ -184,8 +179,8 @@ func TestAnAccountsWindowsProjected(t *testing.T) {
 
 func TestWhereAnAccountsWindowRunsOut(t *testing.T) {
 	now := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
-	// The session, 58% used, at 30% an hour lately, reaches its limit in 1h
-	// 24m and a 10% reserve in 1h 4m, before it resets in three.
+	// From 58% at 30% an hour, it reaches a tenth's reserve in 1h4m and its
+	// limit in 1h24m, before its reset in three.
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.58, ResetsAt: now.Add(3 * time.Hour)}
 	pressed := status.Pressure{Window: "5h", Rate: 0.3, Recent: true}
 	rates := []status.Rate{{Window: "5h", Rate: 0.3, Since: now.Add(-30 * time.Minute)}}
@@ -227,10 +222,9 @@ func TestWhereAnAccountsWindowRunsOut(t *testing.T) {
 
 func TestAProjectionStaysPutWhileTheDocumentDoes(t *testing.T) {
 	read := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
-	// The session, 58% used two hours in, heads at its pace for 97% by its
-	// reset in three, and at 30% an hour lately reaches its limit in 1h 24m;
-	// the week, used at its pace, runs out in a day, and as the forecast
-	// plays it, at 1% an hour, in 20 hours.
+	// Two hours in, 58% used ends the session at 97%, but at 30% an hour it
+	// runs out in 1h24m. The week runs out in a day at its own pace, and in 20
+	// hours at the forecast's 1% an hour.
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.58, ResetsAt: read.Add(3 * time.Hour)}
 	week := quota.Window{Key: "7d", Label: "Week", Utilization: 0.8, ResetsAt: read.Add(4 * 24 * time.Hour)}
 	paced := status.Account{ID: "work", FetchedAt: read.Add(-time.Minute), Windows: []quota.Window{session, week}}
@@ -271,11 +265,9 @@ func TestAnAccountAsItStands(t *testing.T) {
 	empty := quota.Window{Key: "5h", Label: "Session"}
 	week := quota.Window{Key: "7d", Label: "Week", Utilization: 0.93, ResetsAt: now.Add(24 * time.Hour), Status: quota.StatusAllowedWarning}
 	tests := []struct {
-		name    string
-		read    []quota.Window
-		reserve float64
-		// want are its windows as they stand, wantLapsed those that have
-		// lapsed, and wantAtReserve those at its reserve.
+		name          string
+		read          []quota.Window
+		reserve       float64
 		want          []quota.Window
 		wantLapsed    []string
 		wantAtReserve []string
@@ -326,9 +318,6 @@ func TestAnAccountAsItStands(t *testing.T) {
 	}
 }
 
-// A window lapses on the clock: read running, the session has lapsed on the
-// tick after it resets, before it's read again, though nothing noted it; a
-// week reset by then hasn't, as no request need start it.
 func TestAWindowHasLapsedAtNowThoughItWasReadRunning(t *testing.T) {
 	read := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: read.Add(time.Hour)}
@@ -431,8 +420,7 @@ func TestCollectBest(t *testing.T) {
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.1, ResetsAt: now.Add(3 * time.Hour)}
 	sessionEndingSooner := session
 	sessionEndingSooner.ResetsAt = now.Add(time.Hour)
-	// sessionUsedUp, 70% used three hours in, runs out at that pace before it
-	// resets in two.
+	// Three hours in, 70% used runs out before the reset in two.
 	sessionUsedUp := quota.Window{Key: "5h", Label: "Session", Utilization: 0.7, ResetsAt: now.Add(2 * time.Hour)}
 	week := func(utilization float64, resetsIn time.Duration) quota.Window {
 		return quota.Window{Key: "7d", Label: "Week", Utilization: utilization, ResetsAt: now.Add(resetsIn)}
@@ -442,9 +430,8 @@ func TestCollectBest(t *testing.T) {
 	fableRefused := quota.Window{Key: "7d_oi", Label: "Fable week", Utilization: 1, ResetsAt: now.Add(48 * time.Hour), Status: quota.StatusRejected}
 	unreadable := probeResult{err: errors.New("HTTP 401 · Invalid bearer token")}
 	tests := []struct {
-		name       string
-		work, side probeResult
-		// workReserve is the share of work's every window left unused.
+		name        string
+		work, side  probeResult
 		workReserve float64
 		want        string
 	}{
@@ -532,10 +519,9 @@ func TestBestOfThePinnedWhileOneHasRoom(t *testing.T) {
 	account := func(id string, windows []quota.Window) status.Account {
 		return status.Account{ID: id, Label: id, TokenSet: true, Windows: windows}
 	}
-	// Spare's week needs using first, then side's, then work's. Each
-	// session resets in 3 hours: used at pressing an hour, it runs out before
-	// then, and at atReserve, it reaches a reserve of a tenth before then,
-	// but its limit after.
+	// Spare's week needs using first, then side's, then work's. Used at
+	// pressing an hour, a session runs out before its reset in 3 hours. At
+	// atReserve, it reaches a tenth's reserve before then, but not its limit.
 	const pressing, atReserve = 0.5, 0.28
 	accounts := []status.Account{
 		account("work", week(0.5, 5*24*time.Hour)),
@@ -545,7 +531,7 @@ func TestBestOfThePinnedWhileOneHasRoom(t *testing.T) {
 	tests := []struct {
 		name   string
 		pinned []string
-		// change changes the accounts before the best is chosen of them.
+		// Applied before the best is chosen.
 		change func(accounts []status.Account)
 		want   string
 	}{
@@ -1598,7 +1584,7 @@ func TestPinJSON(t *testing.T) {
 
 func TestAPinThatNamesItsAccountAloneReadsAsAPinToThatOne(t *testing.T) {
 	var read status.Pin
-	// As a switchboard from before pins named several wrote it.
+	// From a switchboard from before pins named several accounts.
 	err := json.Unmarshal([]byte(`{"account":"side","since":"2026-09-28T12:12:00Z","move":true}`), &read)
 	want := status.Pin{Accounts: []string{"side"}, Since: time.Date(2026, 9, 28, 12, 12, 0, 0, time.UTC), Move: true}
 	if err != nil || !reflect.DeepEqual(read, want) {
@@ -1664,12 +1650,10 @@ type probeResult struct {
 	err   error
 }
 
-// withWindows is a probe that reads windows.
 func withWindows(windows ...quota.Window) probeResult {
 	return probeResult{usage: quota.Usage{Windows: windows}}
 }
 
-// fakeProber answers each token with its result, and records the tokens it's given.
 type fakeProber struct {
 	results map[string]probeResult
 
@@ -1685,15 +1669,14 @@ func (p *fakeProber) Probe(_ context.Context, token string) (quota.Probe, error)
 	return quota.Probe{Usage: result.usage}, result.err
 }
 
-// probed returns the tokens the prober was given, sorted.
 func (p *fakeProber) probed() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Sorted(slices.Values(p.tokens))
 }
 
-// gatheringProber holds each probe until waitFor of them have started, which
-// they only can when they run at the same time.
+// Holds each probe until waitFor have started, which they can only do if they
+// run at once.
 type gatheringProber struct {
 	waitFor  int
 	gathered chan struct{}
@@ -1717,8 +1700,8 @@ func (p *gatheringProber) Probe(ctx context.Context, _ string) (quota.Probe, err
 }
 
 func TestPressureOf(t *testing.T) {
-	// The session is 40% used, resetting in 3 hours, work keeping 5% of it
-	// back: at 25% an hour it reaches that in 2h 12m, at 15% in 3h 40m.
+	// From 40% with 5% kept back, 25% an hour reaches the reserve in 2h12m, and
+	// 15% in 3h40m, after its reset in three.
 	session := []quota.Window{windowIn("5h", 0.4, 3*time.Hour)}
 	since := built.Add(-30 * time.Minute).In(time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -1727,8 +1710,7 @@ func TestPressureOf(t *testing.T) {
 		takes bool
 		outIn time.Duration
 		under bool
-		// asked are the reserves it's asked whether the account takes a
-		// request at.
+		// The reserves takes is asked about.
 		asked []float64
 	}{
 		{name: "reaching its reserve before its reset, and taking a request", rate: 0.25, takes: true, outIn: 132 * time.Minute, under: true, asked: []float64{0.05}},
@@ -1759,8 +1741,7 @@ func TestPressureOf(t *testing.T) {
 
 func TestRatesOf(t *testing.T) {
 	windows := []quota.Window{windowIn("5h", 0.4, 3*time.Hour), windowIn("7d", 0.5, 2*day), windowIn("7d_oi", 0.1, 3*day)}
-	// The session rose from 30%, read 40 minutes ago, to 40% now; the weeks
-	// have no trail.
+	// From 30% to 40% in 40 minutes is 15% an hour. The weeks have no trail.
 	trails := map[string][]score.Reading{"5h": {{At: built.Add(-40 * time.Minute), Utilization: 0.3}, {At: built, Utilization: 0.4}}}
 	session := status.Rate{Window: "5h", Rate: 0.15, Since: built.Add(-40 * time.Minute)}
 	tests := []struct {
@@ -1791,8 +1772,8 @@ func TestRatesOf(t *testing.T) {
 
 func TestAWindowWithAFastRateAloneIsProjectedAsWithoutARecentRate(t *testing.T) {
 	now := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
-	// The session began two hours ago, 30% used: its use since it started
-	// ends it at 75%. The router has a fast rate of it, but no recent rate.
+	// Two hours in, 30% used ends it at 75%. It has a fast rate, but no recent
+	// one.
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.3, ResetsAt: now.Add(3 * time.Hour)}
 	a := status.Account{
 		ID: "work", Windows: []quota.Window{session}, Pressure: status.Pressure{Window: "5h"},
@@ -1858,8 +1839,6 @@ func TestAnAccountsPlanIsLeftOutWhereItIsntKnown(t *testing.T) {
 	}
 }
 
-// bothWindows is a limit of the session, which resets at session, and of the
-// Fable week, which holds for a day.
 func bothWindows(session time.Time) status.Limit {
 	return status.Limit{ID: 1, Windows: []string{"5h", "7d_oi"}, Until: built.Add(24 * time.Hour), Resets: map[string]time.Time{"5h": session}}
 }
@@ -1944,7 +1923,6 @@ func TestShut(t *testing.T) {
 	}
 }
 
-// accounts are three accounts, which the tests give tokens as they need.
 var accounts = []config.Account{
 	{ID: "work", Label: "Work"},
 	{ID: "personal", Label: "Personal"},
@@ -1997,12 +1975,6 @@ func TestARouterReportingNoPoolsIsFromBeforePoolsWhereTheConfigHasThem(t *testin
 	}
 }
 
-// An account takes requests while nothing bars it, and Barred names the
-// first cause that does: a token another subscription's, which is no usable
-// token of its own; no usable token; its token refused by the upstream,
-// though a refusal of a model family alone leaves it the rest; its last read
-// refused, till a read comes back clean. A refusal this build doesn't know
-// is none.
 func TestAnAccountTakesRequestsWhileNothingBarsIt(t *testing.T) {
 	now := time.Date(2026, 11, 17, 15, 0, 0, 0, time.UTC)
 	refused := status.Refusal{Until: now.Add(time.Minute), Status: 401}

@@ -8,13 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Detail's head says how an account stands in ROUTING's kind and first
-// words, then where new sessions go, never when room returns: a limit
-// holding back every request, or its cap, sends them elsewhere; a model's
-// limit, cap or refusal, its cap the pin spends, and its token refused say
-// what ROUTING says; under pressure, and open, say they come here where ▲
-// marks it, and nothing of them where it doesn't; and the rest say what
-// ROUTING says.
 func TestDetailsHeadSaysWhereNewSessionsGo(t *testing.T) {
 	limited := func(windows ...string) func(*status.Account) {
 		return func(a *status.Account) { a.Limit = status.Limit{Windows: windows, Until: at(1, 15, 54).UTC()} }
@@ -35,8 +28,7 @@ func TestDetailsHeadSaysWhereNewSessionsGo(t *testing.T) {
 	tests := []struct {
 		name    string
 		account status.Account
-		// others are the document's other accounts, best the account new
-		// sessions go to, which ▲ marks, and pin the accounts the global pin
+		// best is the account ▲ marks, and pin the accounts the pool's pin
 		// names.
 		others []status.Account
 		best   string
@@ -97,9 +89,6 @@ func TestDetailsHeadSaysWhereNewSessionsGo(t *testing.T) {
 	}
 }
 
-// Detail's head follows ▲ and the account's state from look to look: under
-// pressure where new sessions go to it, then idle once its session resets,
-// before it's read again; and of another read, where they go elsewhere.
 func TestDetailsHeadFollowsTheAccountFromLookToLook(t *testing.T) {
 	reset := at(1, 17, 10)
 	a := with(readNow(0.58, 0.34, 0.12), pressing).AsOf(policy, stateNow)
@@ -125,9 +114,6 @@ func TestDetailsHeadFollowsTheAccountFromLookToLook(t *testing.T) {
 	}
 }
 
-// Where a mark beside its words says the pin, an account's cap the pin
-// spends says nothing of the pin in its clauses or its short form; any
-// other state is as it was.
 func TestUnpinnedLeavesOffWhatSaysThePin(t *testing.T) {
 	tests := []struct {
 		name string
@@ -158,9 +144,6 @@ func TestUnpinnedLeavesOffWhatSaysThePin(t *testing.T) {
 	}
 }
 
-// A state says a time where its first clause says when room returns, or
-// when its pressure runs out; never where it says neither, as when a prime
-// starts an idle account's window.
 func TestTimedSaysWhetherAStateSaysATime(t *testing.T) {
 	back := time.Date(2026, 10, 1, 17, 10, 0, 0, time.UTC)
 	tests := []struct {

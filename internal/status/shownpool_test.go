@@ -11,9 +11,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// shownPools are the dashboard's pools in these tests: Default, unfenced,
-// with side in it; Acme, fenced, with work in it; and Client, fenced to two
-// directories, with none.
+// Default is unfenced and holds side, Acme is fenced and holds work, and Client
+// is fenced and holds none.
 var shownPools = config.Pools{
 	{ID: "b2n8", Label: "Default"},
 	{ID: "q7mt", Label: "Acme", Dirs: []string{"/home/me/Code/acme"}, WrittenDirs: []string{"~/Code/acme"}},
@@ -22,9 +21,6 @@ var shownPools = config.Pools{
 
 var shownAccounts = config.Accounts{{ID: "work", Label: "Work", Pool: "q7mt"}, {ID: "side", Label: "Side", Pool: "B2N8"}}
 
-// A pool shown is the config's, by its id, ignoring case: its label, its
-// directories as the config writes them, and its accounts and the pools
-// counted; and none but the count where no pool has the id.
 func TestAPoolShownIsTheConfigsByItsID(t *testing.T) {
 	tests := []struct {
 		name string
@@ -47,10 +43,7 @@ func TestAPoolShownIsTheConfigsByItsID(t *testing.T) {
 	}
 }
 
-// A pool's hue is turned from the badge's by its id, ignoring case, the
-// same each time and whatever pools come after it, never within 75 degrees
-// of the badge's, either way; and pools' are kept 50 degrees apart, even
-// where two ids hash to turns side by side, the later stepping away.
+// The later of two ids that hash to turns side by side steps away.
 func TestAPoolsTurnFollowsFromItsIDAndStandsApart(t *testing.T) {
 	sets := [][]string{
 		{"b2n8", "q7mt"},
@@ -87,9 +80,6 @@ func TestAPoolsTurnFollowsFromItsIDAndStandsApart(t *testing.T) {
 	}
 }
 
-// A pool shown is named, turns to another and is fenced only as its pools
-// say: named and turning once there's a second, never with no pool shown;
-// pooled with any; empty with no accounts, as no pool shown never is.
 func TestAPoolShownIsNamedOnceThereIsASecond(t *testing.T) {
 	tests := []struct {
 		name                         string
@@ -115,8 +105,6 @@ func TestAPoolShownIsNamedOnceThereIsASecond(t *testing.T) {
 	}
 }
 
-// A screen names the pool it tells of once there's a second, never with
-// one or none.
 func TestThePoolIsNamedOnceThereIsASecond(t *testing.T) {
 	for pools, want := range []bool{false, false, true, true} {
 		if got := status.NamesThePool(pools); got != want {
@@ -125,9 +113,6 @@ func TestThePoolIsNamedOnceThereIsASecond(t *testing.T) {
 	}
 }
 
-// The accounts a dashboard shows are the pool's alone, by its id, ignoring
-// case: every one in a config without pools, and none with no pool shown,
-// so no pool's accounts are listed in another's.
 func TestTheAccountsShownAreThePoolsAlone(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -151,11 +136,6 @@ func TestTheAccountsShownAreThePoolsAlone(t *testing.T) {
 	}
 }
 
-// A pool shown is empty as the router's document of it has it, once one is
-// read: the accounts it routes there, ignoring the id's case. One the config
-// gives accounts the router hasn't taken up is waiting on it. A probed
-// document, one of another pool, and one of none, as a router that can't
-// tell its pools answers, leave it as the config has it.
 func TestAPoolShownIsEmptyAsTheRoutersDocumentOfItHasIt(t *testing.T) {
 	one := []status.AccountNow{{ID: "work"}}
 	acme := status.ShownPool{ID: "q7mt", Label: "Acme", Pools: 2}
@@ -188,10 +168,6 @@ func TestAPoolShownIsEmptyAsTheRoutersDocumentOfItHasIt(t *testing.T) {
 	}
 }
 
-// A pool shown the router refuses a read of, not knowing it, as one added
-// since it started, routes none: empty, and waiting where the config gives
-// it accounts, as one it knows and routes none in, holding how the router
-// answered. No pool shown is never empty.
 func TestAPoolShownTheRouterRefusesRoutesNone(t *testing.T) {
 	acme := status.ShownPool{ID: "q7mt", Label: "Acme", Pools: 2}
 	acmeOfOne := acme
@@ -219,9 +195,6 @@ func TestAPoolShownTheRouterRefusesRoutesNone(t *testing.T) {
 	}
 }
 
-// Placements are the same where every pool's id, label and directories, in
-// order, and every account, in everything the config gives it, are; any one
-// of them changed, they differ.
 func TestPlacementsAreTheSameWhereEveryPoolAndAccountIs(t *testing.T) {
 	was := status.Placed(shownPools, shownAccounts)
 	pools := func(change func(config.Pools)) config.Pools {
@@ -261,8 +234,6 @@ func TestPlacementsAreTheSameWhereEveryPoolAndAccountIs(t *testing.T) {
 	}
 }
 
-// The pool shown is read again by its id, ignoring case; where it's gone,
-// it's the one P would turn to from it.
 func TestThePoolShownIsReadAgainElseTheOnePWouldTurnTo(t *testing.T) {
 	tests := []struct{ id, want string }{
 		{id: "Q7MT", want: "q7mt"},
@@ -278,8 +249,6 @@ func TestThePoolShownIsReadAgainElseTheOnePWouldTurnTo(t *testing.T) {
 	}
 }
 
-// P turns to the next pool in the config's order, the first after the last,
-// and to the first from none shown or one no longer configured.
 func TestPTurnsToTheNextPoolInTheConfigsOrder(t *testing.T) {
 	tests := []struct {
 		from, want string
@@ -300,8 +269,6 @@ func TestPTurnsToTheNextPoolInTheConfigsOrder(t *testing.T) {
 	}
 }
 
-// A document's accounts have changed where the document before, read,
-// held others, by their ids; never against none read before.
 func TestADocumentsAccountsHaveChangedWhereTheOneBeforeHeldOthers(t *testing.T) {
 	work, side := status.Account{ID: "work"}, status.Account{ID: "side"}
 	read := func(accounts ...status.Account) status.Document {

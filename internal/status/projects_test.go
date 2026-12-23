@@ -12,22 +12,17 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The sessions whose scratchpads the tests' paths are in.
 const (
 	scratchOne = "0b5c6f2e-6a1d-4c3e-9f7a-2b8d4e6f1a3c"
 	scratchTwo = "7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b"
 )
 
-// bareConfig is a bare repository's config, as git writes one.
 const bareConfig = "[core]\n\trepositoryformatversion = 0\n\tbare = true\n"
 
-// machine is a filesystem of a home with three repositories, one with a
-// worktree Claude Code made; a bare repository with its worktrees kept in
-// its folder, and one in .bare with its worktrees beside it; two folders
-// whose names differ only in case, as a volume that keeps case can hold;
-// its scratch root kept beside another temporary directory than the
-// reader's; and a scratch root of the same user kept in the home, and one
-// kept above it, as a CLAUDE_CODE_TMPDIR of either would keep it.
+// A bare repository has worktrees in its folder, and one in .bare has them
+// beside it. Two folders differ only in case, as a volume that keeps case can
+// hold. A scratch root is in the home and one is above it, as a
+// CLAUDE_CODE_TMPDIR there would put it.
 func machine() fstest.MapFS {
 	dir := &fstest.MapFile{Mode: fs.ModeDir}
 	return fstest.MapFS{
@@ -50,8 +45,7 @@ func machine() fstest.MapFS {
 	}
 }
 
-// gitWalk is the project of a directory of fsys as a walk up from it to the
-// first directory holding a .git finds it, as launch.FindProject walks.
+// As launch.FindProject walks.
 func gitWalk(fsys fs.FS) func(string) (string, bool) {
 	return func(dir string) (string, bool) {
 		for at := dir; at != "/"; at = path.Dir(at) {
@@ -63,10 +57,8 @@ func gitWalk(fsys fs.FS) func(string) (string, bool) {
 	}
 }
 
-// repositoryOf is the project of the repository a directory of fsys is in,
-// and whether it's in one, as launch.RepositoryOf has them: of the nearest
-// directory up from it that's a bare repository's directory, that; that
-// holds one named .bare, that; or that holds a .git, the repository's.
+// As launch.RepositoryOf finds it: the nearest directory up that's a bare
+// repository, holds one named .bare, or holds a .git.
 func repositoryOf(fsys fs.FS) func(string) (string, bool) {
 	bare := func(dir string) bool {
 		config, err := fs.ReadFile(fsys, dir+"/config")
@@ -85,22 +77,16 @@ func repositoryOf(fsys fs.FS) func(string) (string, bool) {
 	}
 }
 
-// machineProjectsIn reads projects against the machine, its user 501, the
-// reader's temporary directory the one given.
 func machineProjectsIn(fsys fs.FS, tempDir string) status.Projects {
 	return status.NewProjects(status.ProjectsConfig{
 		Root: fsys, Home: "/Users/you", TempDir: tempDir, UID: 501, Find: gitWalk(machine()), Repository: repositoryOf(machine()),
 	})
 }
 
-// machineProjects reads projects against the machine, its user 501, the
-// reader's temporary directory /var/run/tmp.
 func machineProjects(fsys fs.FS) status.Projects {
 	return machineProjectsIn(fsys, "/var/run/tmp/")
 }
 
-// scratchpad is the scratchpad of the session given, started in the
-// directory whose slug is given, under root, with the rest given below it.
 func scratchpad(root, slug, session, rest string) string {
 	return root + "/claude-501/" + slug + "/" + session + "/scratchpad" + rest
 }
@@ -161,11 +147,6 @@ func TestAProjectInAScratchpadIsTheProjectItsSlugNames(t *testing.T) {
 	}
 }
 
-// A path is temporary in a temporary root, the reader's temporary directory
-// among them where it isn't the home or above it; at or under a folder
-// named for Claude Code's scratch root, whatever holds it; or at or under
-// the folder holding the scratch root, where that holder isn't the home or
-// above it. Each is compared with its case folded. Nothing else is.
 func TestAProjectInATemporaryFolderIsTemporaryFolders(t *testing.T) {
 	tests := []struct {
 		name, project, dir, want string
@@ -209,8 +190,6 @@ func TestAProjectInATemporaryFolderIsTemporaryFolders(t *testing.T) {
 	}
 }
 
-// A reader's temporary directory that's the home, or above it, makes none
-// of the home temporary.
 func TestATemporaryDirectoryOfTheHomeOrAboveIsNoTemporaryRoot(t *testing.T) {
 	for _, tempDir := range []string{"/Users/you", "/users/you/", "/Users", "/"} {
 		p := machineProjectsIn(machine(), tempDir)
@@ -222,8 +201,6 @@ func TestATemporaryDirectoryOfTheHomeOrAboveIsNoTemporaryRoot(t *testing.T) {
 	}
 }
 
-// A path is given in the case its folders have: a folder named as one of two
-// a case apart is that one, and one named as neither is the first of them.
 func TestAPathIsGivenAsItsFoldersAreCasedTheExactFirst(t *testing.T) {
 	p := machineProjects(machine())
 	for dir, want := range map[string]string{"~/notes": "~/notes", "~/Notes": "~/Notes", "~/NOTES": "~/Notes", "/users/you/nOtes": "~/Notes"} {
@@ -249,14 +226,12 @@ func TestWithoutFindADecodedDirectoryIsReadAsProjectOfReadsIt(t *testing.T) {
 	}
 }
 
-// openings is a filesystem counting what it opens, by its name.
 type openings struct {
 	fs.FS
 	mu     *sync.Mutex
 	opened map[string]int
 }
 
-// countingOpens is fsys, counting what it opens.
 func countingOpens(fsys fs.FS) openings {
 	return openings{FS: fsys, mu: new(sync.Mutex), opened: make(map[string]int)}
 }
@@ -268,7 +243,6 @@ func (o openings) Open(name string) (fs.File, error) {
 	return o.FS.Open(name)
 }
 
-// total is how many opens there have been.
 func (o openings) total() int {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -303,9 +277,8 @@ func TestEachPathAndEachSlugIsReadAgainstTheFilesystemOnce(t *testing.T) {
 	}
 }
 
-// Each folder is listed once for its case, and looked in for the scratch
-// root once, however many of the projects read are in it. A slug's walk
-// keeps no listing: it's decoded against the folders as they are then.
+// A slug's walk keeps no listing, as it's decoded against the folders as they
+// are then.
 func TestEachFolderIsListedAndLookedInOnce(t *testing.T) {
 	m := machine()
 	for i := range 50 {
@@ -326,10 +299,6 @@ func TestEachFolderIsListedAndLookedInOnce(t *testing.T) {
 	}
 }
 
-// A slug is decoded against the folders there as it's first read, however
-// long the Projects reading it has run: a folder made since its parent was
-// first read is found, and a worktree removed since is gone, its folder
-// left giving its repository's project.
 func TestASlugIsDecodedAgainstTheFoldersThereAsItsRead(t *testing.T) {
 	m := machine()
 	m["Users/you/Code/web.git/wt/feature"] = &fstest.MapFile{Mode: fs.ModeDir}
@@ -356,8 +325,7 @@ func TestASlugIsDecodedAgainstTheFoldersThereAsItsRead(t *testing.T) {
 	}
 }
 
-// Projects is read from several goroutines at once, as the watch's reads
-// and its event loop read it, each getting the one project.
+// The watch's reads and its event loop share one Projects.
 func TestProjectsIsReadFromSeveralGoroutinesAtOnce(t *testing.T) {
 	p := machineProjects(machine())
 	dirs := []string{

@@ -9,10 +9,8 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// The lows find the last value before a place, and the first after one,
-// below a bound, as a scan of the list does: at every place, for bounds
-// below, among and above its values, over lists of every length to one past
-// a power of two, those spent beyond any use or short of any among them.
+// Lists of every length to one past a power of two, as that's where the tree's
+// size changes.
 func TestLowsFindTheLastAndFirstBelowABoundAsAScanDoes(t *testing.T) {
 	values := []float64{0.4, math.Inf(1), 0.9, 0.2, math.Inf(-1), 0.95, 0.9, 1, 0.3}
 	bounds := []float64{0.1, 0.25, 0.9, 0.95, math.Inf(1)}
@@ -32,8 +30,6 @@ func TestLowsFindTheLastAndFirstBelowABoundAsAScanDoes(t *testing.T) {
 	}
 }
 
-// scanBelow is the place of the last value before k below bound, and of the
-// first after it, each -1 where there's none, as a scan finds them.
 func scanBelow(values []float64, k int, bound float64) (last, first int) {
 	last, first = -1, -1
 	for i, v := range values {
@@ -48,9 +44,6 @@ func scanBelow(values []float64, k int, bound float64) (last, first int) {
 	return last, first
 }
 
-// Readings given out of order are indexed in order, those read at the one
-// moment as given, so each window's last reading by a moment is the one a
-// scan of them in order finds.
 func TestReadingsGivenOutOfOrderAreIndexedInOrder(t *testing.T) {
 	at := time.Date(2026, 10, 14, 13, 0, 0, 0, time.UTC)
 	read := []readings.Reading{

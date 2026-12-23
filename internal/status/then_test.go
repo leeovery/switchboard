@@ -13,40 +13,31 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// readOf is work's window with the given key as the readings history read it
-// at when: used so far, resetting at resets, zero where it didn't say.
+// resets is zero if the reading didn't say.
 func readOf(when time.Time, key string, used float64, resets time.Time) readings.Reading {
 	return readings.Reading{At: when, Account: "work", Key: key, Utilization: used, ResetsAt: resets, Source: readings.FromAnswer}
 }
 
-// rejected is the reading r, its window read rejected.
 func rejected(r readings.Reading) readings.Reading {
 	r.Status = quota.StatusRejected
 	return r
 }
 
-// workAt is the moment, at stateNow, of the router's document of work alone,
-// read just now with room, a tenth of each window its reserve, as change
-// leaves the document: its policy is what Then judges windows by.
+// A tenth of each window is its reserve.
 func workAt(change func(*status.Document)) status.Moment {
 	doc := status.Document{GeneratedAt: stateNow.UTC(), Source: status.SourceRouter, Accounts: []status.Account{with(readNow(0.2, 0.4, 0.2), reserving)}}
 	change(&doc)
 	return doc.At(stateNow, policy)
 }
 
-// sameWas reports whether a and b say the same, their times the same
-// instants.
 func sameWas(a, b status.Was) bool {
 	return a.Kind == b.Kind && a.Since.Equal(b.Since) && a.Until.Equal(b.Until)
 }
 
-// wasString shows w, its times on their days as stateNow's zone has them.
 func wasString(w status.Was) string {
 	return fmt.Sprintf("{Kind:%d Since:%s Until:%s}", w.Kind, onDay(w.Since), onDay(w.Until))
 }
 
-// onDay shows t on its day, as stateNow's zone has it: "none" where it's
-// zero.
 func onDay(t time.Time) string {
 	if t.IsZero() {
 		return "none"
@@ -54,43 +45,31 @@ func onDay(t time.Time) string {
 	return t.In(stateNow.Location()).Format("Mon 2 Jan 15:04:05")
 }
 
-// Then is how an account stood at a moment gone, by the last reading of each
-// window every model shares by then, a reset passed counting as reset, and
-// by the holds the router told of, those of a window telling only when one
-// the readings show began: the first that holds of no token now, a limit,
-// its token refused, nothing read, its cap by its reserve as it holds now,
-// and room. A window's hold lifts at its reset, or where a reading after,
-// before then, no longer shows it, as a reset made by hand, at that reading.
 func TestHowAnAccountStoodThen(t *testing.T) {
-	// Work's week, and its 5-hour window on Thursday: at its limit in the
-	// morning; afresh from 12:10; at its cap from 14:31:03, as the auto
-	// world has it; and at its limit from 15:02, till 17:10.
+	// Work's 5-hour is at its limit in the morning, fresh from 12:10, at its
+	// cap from 14:31:03, and at its limit from 15:02 until 17:10.
 	week := readOf(at(1, 8, 0), "7d", 0.4, at(4, 21, 0))
 	morningLimit := rejected(readOf(at(1, 11, 50), "5h", 1, at(1, 12, 10)))
 	afresh := readOf(at(1, 12, 20), "5h", 0.05, at(1, 17, 10))
 	capped := readOf(at(1, 14, 31).Add(3*time.Second), "5h", 0.95, at(1, 17, 10))
 	stillCapped := readOf(at(1, 14, 40), "5h", 0.97, at(1, 17, 10))
 	limited := rejected(readOf(at(1, 15, 2), "5h", 1, at(1, 17, 10)))
-	// handReset is the 5-hour reset by hand at 15:30, as claude.ai's banked
-	// reset does, its use dropped and its reset kept.
+	// A reset by hand drops the use and keeps the reset time, as claude.ai's
+	// banked reset does.
 	handReset := readOf(at(1, 15, 30), "5h", 0.05, at(1, 17, 10))
-	// weekOut is the v0.1.6 case: the week at its limit from Monday till it
-	// reset at Thursday's 21:00, read again 30 seconds after.
+	// At its limit from Monday until its reset on Thursday at 21:00, and read
+	// again 30 seconds after.
 	weekOut := rejected(readOf(at(1, 10, 0).AddDate(0, 0, -3), "7d", 1, at(1, 21, 0)))
 	weekReread := readOf(at(1, 21, 0).Add(30*time.Second), "7d", 0, at(8, 21, 0))
-	// keptFrom is Tuesday's start, the first day the readings history keeps
-	// in the moments that say so; weekKept is work's week as it read it first
-	// that day, at its limit since before, as weekOut has it.
+	// The history begins on Tuesday, and its first reading of the week is
+	// already at the limit.
 	keptFrom := at(1, 0, 0).AddDate(0, 0, -2)
 	weekKept := rejected(readOf(keptFrom.Add(8*time.Hour), "7d", 1, at(1, 21, 0)))
-	// yesterday is Wednesday's 5-hour window, read at 93% at 15:00.
 	yesterday := at(1, 0, 0).AddDate(0, 0, -1)
 	nearlySpent := readOf(yesterday.Add(15*time.Hour), "5h", 0.93, yesterday.Add(17*time.Hour))
 	refusal := status.Span{Kind: status.WasRefused, From: at(1, 14, 12), Until: at(1, 15, 0)}
 	untoldLimit := status.Span{Kind: status.WasLimited, Until: at(1, 15, 30)}
-	// fiveHourLimit is the router's limit of work's 5-hour from 15:01:30, as
-	// its event tells, a little before the reading shows it; capReached its
-	// cap from 14:31, read at 14:31:03.
+	// The events come a little before the readings that show the same holds.
 	fiveHourLimit := status.Span{Kind: status.WasLimited, From: at(1, 15, 1).Add(30 * time.Second), Until: at(1, 17, 10), Windows: []string{"5h"}}
 	capReached := status.Span{Kind: status.WasCapped, From: at(1, 14, 31), Until: at(1, 17, 10), Windows: []string{"5h"}}
 
@@ -100,13 +79,10 @@ func TestHowAnAccountStoodThen(t *testing.T) {
 	tokenless := workAt(func(d *status.Document) { d.Accounts[0] = status.Account{ID: "work", Label: "work"} })
 	ended := workAt(func(d *status.Document) { refusedRead(quota.SubscriptionEnded)(&d.Accounts[0]) })
 	tests := []struct {
-		name string
-		// moment is of work as it's configured and read now: its reserve,
-		// the global pin, and whether its token is usable.
+		name   string
 		moment status.Moment
 		read   []readings.Reading
-		// reach is how far back the readings reach: where the readings
-		// history's keep begins, and the dashboard's own reads.
+		// Where the history begins, and the dashboard's own reads.
 		reach status.Reach
 		told  []status.Span
 		t     time.Time
@@ -359,34 +335,25 @@ func TestHowAnAccountStoodThen(t *testing.T) {
 	}
 }
 
-// under is the reading r, recorded under the reserve given.
 func under(r readings.Reading, reserve float64) readings.Reading {
 	r.Reserve = new(reserve)
 	return r
 }
 
-// restated is the reading r recorded again at when, under the reserve
-// given, as the router records a window as its account's reserve changes.
+// As the router records a window again when its account's reserve changes.
 func restated(r readings.Reading, when time.Time, reserve float64) readings.Reading {
 	r.At, r.Source = when, readings.FromReserve
 	return under(r, reserve)
 }
 
-// A past cap is judged by the reserve each reading recorded, holding till
-// the window's next line, a pin's 0 among them, and by the reserve in force
-// today only where a line recorded none: so a reserve changed since, or a
-// pin set or lifted since, leaves the past as it stood.
 func TestThenJudgesACapByTheReserveEachReadingRecorded(t *testing.T) {
 	resets := at(1, 17, 10)
-	// Work's session at 0.85 from 14:00, under a fifth, its cap at 0.8,
-	// recorded again at 15:00 under a tenth, its cap at 0.9.
+	// At 0.85, past a fifth's cap of 0.8 but short of a tenth's of 0.9.
 	underAFifth := under(readOf(at(1, 14, 0), "5h", 0.85, resets), 0.2)
 	underATenth := restated(underAFifth, at(1, 15, 0), 0.1)
-	// recordedNone is its session read at 14:20 on a line that recorded no
-	// reserve, as one from before the history kept them.
+	// As a line from before the history kept reserves.
 	recordedNone := readOf(at(1, 14, 20), "5h", 0.87, resets)
-	// Its session at 0.95 from 14:00 under the pool's pin, which spent its
-	// reserve, the pin lifted at 15:00.
+	// A pin records a reserve of 0, which it spends.
 	pinnedThen := under(readOf(at(1, 14, 0), "5h", 0.95, resets), 0)
 	unpinned := restated(pinnedThen, at(1, 15, 0), 0.1)
 
@@ -441,12 +408,8 @@ func TestThenJudgesACapByTheReserveEachReadingRecorded(t *testing.T) {
 	}
 }
 
-// Then at a moment's Now is how the moment has each account stand, at every
-// hard moment, given the readings its document read and the holds the
-// router told of: its kind, as ROUTING's has it, and when its hold lifts.
-// When a hold began is told by the readings and the router's events each as
-// they can, so the two may differ where the event doesn't tell; where it
-// does, Then, given it, says what the moment does, by the one rule.
+// Since can differ if no event tells, as the readings then date the hold as
+// best they can.
 func TestThenAtNowIsHowTheMomentHasEachAccountStand(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -465,8 +428,6 @@ func TestThenAtNowIsHowTheMomentHasEachAccountStand(t *testing.T) {
 	}
 }
 
-// readingsOf are the readings of the account a as its document read it: a
-// reading each of its windows, when it was read, none where it wasn't.
 func readingsOf(a status.Account) []readings.Reading {
 	if a.FetchedAt.IsZero() {
 		return nil
@@ -474,10 +435,6 @@ func readingsOf(a status.Account) []readings.Reading {
 	return readings.Of(a.ID, a.Windows, a.FetchedAt, readings.FromAnswer)
 }
 
-// The resets a window's readings give are each reset as read, and each reset
-// by hand, at the reading that shows it, its use fallen by a tenth of the
-// window or more, its reset the same; a smaller dip is noise, and another
-// window's readings give none of its.
 func TestTheResetsAWindowsReadingsGiveIncludeThoseMadeByHand(t *testing.T) {
 	reset, next := at(1, 17, 10), at(1, 22, 10)
 	byHand := readOf(at(1, 15, 30), "5h", 0.05, reset)
@@ -496,18 +453,9 @@ func TestTheResetsAWindowsReadingsGiveIncludeThoseMadeByHand(t *testing.T) {
 	}
 }
 
-// The holds the router told of, as Then takes them: a limit, as its event
-// tells, a span each window it names, from when the window joined it, till
-// it lifts, as the router brings its event's until forward as it lifts
-// early, or till the account has room again after that, as a router from
-// before told of a limit lifting early without bringing its until forward;
-// a cap alike; the refusal of its token, as its event tells, whose until the
-// router brings forward too; and a limit naming no window, or a refusal,
-// holding at Now that no event tells of, from before anything.
 func TestTheHoldsTheRouterToldOf(t *testing.T) {
 	unnamed := status.Event{At: at(1, 14, 20).UTC(), Kind: status.EventLimit, Account: "work", Until: at(1, 15, 30).UTC(), Limit: 3}
 	refused := status.Event{At: at(1, 14, 12).UTC(), Kind: status.EventRefused, Account: "work", Until: at(1, 15, 0).UTC(), Status: 401}
-	// earlier is a limit naming no window from 12:00, held till 13:30.
 	earlier := status.Event{At: at(1, 12, 0).UTC(), Kind: status.EventLimit, Account: "work", Until: at(1, 13, 30).UTC(), Limit: 2}
 	roomAt := func(h, m int) status.Event {
 		return status.Event{At: at(1, h, m).UTC(), Kind: status.EventRoom, Account: "work"}
@@ -516,8 +464,7 @@ func TestTheHoldsTheRouterToldOf(t *testing.T) {
 	refusalHolding := status.Refusal{Until: at(1, 15, 0).UTC(), Status: 401}
 	tests := []struct {
 		name string
-		// events are the router's, newest first; limit and refused are
-		// work's, as its document has them.
+		// events are newest first.
 		events  []status.Event
 		limit   status.Limit
 		refused status.Refusal
@@ -679,14 +626,10 @@ func TestTheHoldsTheRouterToldOf(t *testing.T) {
 	}
 }
 
-// sameSpan reports whether a and b say the same, their times the same
-// instants.
 func sameSpan(a, b status.Span) bool {
 	return a.Kind == b.Kind && a.From.Equal(b.From) && a.Until.Equal(b.Until) && slices.Equal(a.Windows, b.Windows)
 }
 
-// spansString shows the spans, their times on their days as stateNow's zone
-// has them.
 func spansString(spans []status.Span) string {
 	shown := make([]string, len(spans))
 	for i, s := range spans {
@@ -695,17 +638,8 @@ func spansString(spans []status.Span) string {
 	return "[" + strings.Join(shown, " ") + "]"
 }
 
-// When a hold began is told by the router's event of it, as the moment has
-// it, and by the first reading of the unbroken run that shows it, as Then has
-// it of the readings alone: where both tell, they agree, and Then, given the
-// holds told, says it too; where the event is missing, the readings tell;
-// and a hold neither tells of, as a limit naming no window untold, began
-// before anything given. A hold of a window every model shares that joined
-// the event of a model's own window's hold began as it joined, not as that
-// event began, however long before.
 func TestWhenAHoldBeganByItsEventAndByItsReadings(t *testing.T) {
-	// The auto world's cap: work's 5-hour window at 95% at 14:31:03, as
-	// the router's event of it tells, and 97% at 14:40.
+	// The event and the first reading agree on 14:31:03.
 	capping := with(readNow(0.97, 0.4, 0.2), reserving)
 	capReached := status.Event{At: at(1, 14, 31).Add(3 * time.Second).UTC(), Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Until: at(1, 17, 10).UTC(), Reserve: 0.1}
 	capRead := []readings.Reading{
@@ -713,9 +647,8 @@ func TestWhenAHoldBeganByItsEventAndByItsReadings(t *testing.T) {
 		readOf(at(1, 14, 31).Add(3*time.Second), "5h", 0.95, at(1, 17, 10)),
 		readOf(at(1, 14, 40), "5h", 0.97, at(1, 17, 10)),
 	}
-	// fableCapped is work's Fable week at its reserve too, its cap's event
-	// begun as that week reached it, at fableAt, which holds back Fable's
-	// requests alone, the 5-hour joining it at 14:31:03.
+	// The cap began with the Fable week, which holds back only Fable. The
+	// 5-hour joined it at 14:31:03.
 	fableCapped := with(readNow(0.97, 0.4, 0.95), reserving)
 	fableCap := func(fableAt time.Time) status.Event {
 		return status.Event{
@@ -723,16 +656,13 @@ func TestWhenAHoldBeganByItsEventAndByItsReadings(t *testing.T) {
 			Joined: map[string]time.Time{"5h": capReached.At}, Until: at(5, 21, 0).UTC(), Reserve: 0.1,
 		}
 	}
-	// spent is work's 5-hour window read rejected at 14:20, the router's
-	// limit of it holding till it resets.
 	spent := with(readNow(0.2, 0.4, 0.2), func(a *status.Account) {
 		a.Windows[0].Utilization, a.Windows[0].Status = 1, quota.StatusRejected
 		a.Limit = status.Limit{ID: 4, Windows: []string{"5h"}, Until: at(1, 17, 10).UTC()}
 	})
 	spentRead := []readings.Reading{rejected(readOf(at(1, 14, 20), "5h", 1, at(1, 17, 10)))}
-	// fableSpent is work's Fable week spent since the day before, the
-	// router's limit of it holding till it resets, the 5-hour joining that
-	// limit as an answer at 14:20 named both.
+	// The limit began with the Fable week the day before. The 5-hour joined it
+	// at 14:20.
 	fableSpent := with(spent, func(a *status.Account) {
 		a.Windows[2].Utilization, a.Windows[2].Status = 1, quota.StatusRejected
 		a.Limit = status.Limit{ID: 4, Windows: []string{"7d_oi", "5h"}, Until: at(5, 21, 0).UTC()}
@@ -749,8 +679,7 @@ func TestWhenAHoldBeganByItsEventAndByItsReadings(t *testing.T) {
 		events  []status.Event
 		read    []readings.Reading
 		kind    status.WasKind
-		// event is when the hold began as the router's event tells, and
-		// then as Then tells, given the holds told: zero where they don't.
+		// Zero if neither tells.
 		event, then time.Time
 	}{
 		{name: "a cap, its event and its first reading agreeing", account: capping, events: []status.Event{capReached}, read: capRead, kind: status.WasCapped, event: capReached.At, then: capReached.At},
@@ -816,28 +745,16 @@ func TestWhenAHoldBeganByItsEventAndByItsReadings(t *testing.T) {
 	}
 }
 
-// A hold of every request one window every model shares began and another
-// took over, with no room between, began as the first did, though that one
-// has reset since: as the router's event tells it, as the moment has it, and
-// as Then has it given the holds told. Where the account had room between,
-// it began as the second did. The readings alone tell it too, with no event
-// telling, as far as they reach: where the run of the window that began it
-// is among them, as it began; where it isn't, as the window holding it now
-// began its own run; and where that window's run began before what they
-// reach, at no time they tell.
 func TestAHoldOfEveryRequestBeganAsItsUnbrokenRunAcrossWindowsDid(t *testing.T) {
-	// The 5-hour's period before this one, which reset at 12:10, and the
-	// week's.
+	// The 5-hour's last period ended at 12:10.
 	earlierReset, weekReset := at(1, 12, 10).UTC(), at(5, 21, 0).UTC()
 	capped := with(readNow(0.3, 0.95, 0.2), reserving)
 	ownCapped := with(readNow(0.3, 0.95, 0.95), reserving)
-	// spent is work's week read spent, the router's limit holding it alone.
 	spent := with(readNow(0.3, 1, 0.2), func(a *status.Account) {
 		a.Windows[1].Status = quota.StatusRejected
 		a.Limit = status.Limit{ID: 4, Windows: []string{"7d"}, Until: weekReset}
 	})
-	// reachedAt has work's 5-hour reach its reserve at reached, before its
-	// reset at 12:10, read afresh at 12:20, and the week reach it at joined.
+	// The 5-hour resets at 12:10 and is read afresh at 12:20.
 	reachedAt := func(reached, joined time.Time) []readings.Reading {
 		return []readings.Reading{
 			readOf(at(1, 9, 0), "5h", 0.5, earlierReset), readOf(at(1, 9, 0), "7d", 0.85, weekReset),
@@ -861,11 +778,10 @@ func TestAHoldOfEveryRequestBeganAsItsUnbrokenRunAcrossWindowsDid(t *testing.T) 
 		account status.Account
 		events  []status.Event
 		read    []readings.Reading
-		// reach is how far back the readings reach.
-		reach status.Reach
-		kind  status.WasKind
-		// want is when the hold began, as the events tell, and ownRun as the
-		// readings alone do.
+		reach   status.Reach
+		kind    status.WasKind
+		// want is when the hold began by the events, and ownRun by the readings
+		// alone.
 		want, ownRun time.Time
 	}{
 		{
@@ -924,8 +840,6 @@ func TestAHoldOfEveryRequestBeganAsItsUnbrokenRunAcrossWindowsDid(t *testing.T) 
 	}
 }
 
-// eventSince is when the hold of the given kind holding the account a at
-// its moment began, as the router's event of it tells, as the moment has it.
 func eventSince(a status.AccountNow, kind status.WasKind) time.Time {
 	switch kind {
 	case status.WasLimited:
@@ -938,15 +852,8 @@ func eventSince(a status.AccountNow, kind status.WasKind) time.Time {
 	return time.Time{}
 }
 
-// asTheMomentHasIt is how the moment has the account a stand, as Then says
-// it, by ROUTING's kind, each hold lifting as that hold alone does, as Then
-// says a kind at a time, though another may hold the account back after it:
-// held back from every request by a limit, till its hold lifts; its token
-// refused, till the refusal ends, but where its read was refused, its
-// subscription's end among it, as asLastRead says; nothing read of it; at
-// its cap, which holds it back, till its cap lets it go; and room, as a hold
-// of some models' requests alone, a cap the global pin spends, pressure and
-// an idle window all leave it.
+// Then says one kind at a time, so each hold lifts as it does alone, though
+// another may hold the account for longer.
 func asTheMomentHasIt(a status.AccountNow) status.Was {
 	switch a.Routing.Kind {
 	case status.RoutingTokenless:
@@ -966,13 +873,7 @@ func asTheMomentHasIt(a status.AccountNow) status.Was {
 	return status.Was{Kind: status.WasRoom}
 }
 
-// asLastRead is how the moment has the account a, whose read was refused,
-// stand, as Then says it: as last read, as Runway draws its lane, the
-// readings keeping no read refused, so what holds it back beneath the
-// refusal, in Then's precedence: a limit holding back every request, till it
-// lifts; its token refused by the router, till the refusal ends; nothing read
-// of it, as where its first read was the one refused; its cap, till its cap
-// lets it go; else room.
+// The readings keep no refused read, so Then gives what's beneath it.
 func asLastRead(a status.AccountNow) status.Was {
 	switch {
 	case a.Held && a.Hold.Every:

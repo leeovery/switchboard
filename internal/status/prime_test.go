@@ -143,8 +143,7 @@ func TestComing(t *testing.T) {
 		name     string
 		prime    status.Prime
 		accounts []status.Account
-		// want are what comes next, as what, account and when it comes.
-		want []string
+		want     []string
 	}{
 		{
 			name:     "the next session to reset, of the router's document, and its next prime",

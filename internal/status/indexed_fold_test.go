@@ -13,17 +13,9 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// Judging how an account stood by its readings indexed, as Index has them,
-// judges as the fold of every one of them in turn that came before did,
-// kept here as the reference: each window every model shares, its last
-// reading by a moment and its runs, their starts and their lifts; Then; and
-// RoomThen in each window, a model's own among them, each reading judged by
-// the reserve it recorded, else today's. Over random histories, each from a
-// seed of its own so a failure is judged again from its number: of reserves
-// none, 5%, 10% and 20%, held or not, today and recorded by a reading; reaches from the keep and
-// from the readings seen, or neither; readings rejected, readings without a
-// reset, readings at one moment, and other accounts' readings; and the holds
-// the router told of, of every kind, naming a window or none.
+// The fold, which reads every reading in turn, is kept here as the reference
+// the index is judged against. Each random history has a seed of its own, so a
+// failure can be run again from its number.
 func TestTheIndexJudgesAsTheFoldOfEveryReadingDid(t *testing.T) {
 	const histories, moments = 1500, 12
 	m := Moment{policy: score.Policy{Shared: []string{"5h", "7d"}, Started: "5h", Pressure: "5h"}}
@@ -50,11 +42,6 @@ func TestTheIndexJudgesAsTheFoldOfEveryReadingDid(t *testing.T) {
 	}
 }
 
-// history is a random history of readings, oldest first, of work, the
-// account judged, and of side; what's judged of work besides; how far the
-// readings reach; the holds the router told of; and the rand it was drawn
-// from, which draws the moments it's judged at, across it and from before
-// its first reading.
 type history struct {
 	read    []readings.Reading
 	account AccountNow
@@ -65,15 +52,12 @@ type history struct {
 	rng     *rand.Rand
 }
 
-// uses are the uses a history reads, about each reserve's cap, and at and
-// past a limit.
+// Around each reserve's cap, and at and past a limit.
 var uses = []float64{0.1, 0.5, 0.79, 0.8, 0.85, 0.9, 0.95, 0.99, 1, 1.2}
 
-// reserves are the reserves a history's account has today, and those its
-// readings record, a third of them, the rest recording none.
+// A third of the readings record one of these, the rest none.
 var reserves = []float64{0, 0.05, 0.1, 0.2}
 
-// randomHistory is the history drawn from the seed given.
 func randomHistory(seed uint64) history {
 	rng := rand.New(rand.NewPCG(seed, 0x5eed))
 	h := history{from: time.Date(2026, 10, 14, 0, 0, 0, 0, time.UTC), rng: rng}
@@ -114,7 +98,6 @@ func randomHistory(seed uint64) history {
 	return h
 }
 
-// edge is an edge of a history's reach: none, or a moment across it.
 func (h history) edge() time.Time {
 	if h.rng.IntN(2) == 0 {
 		return time.Time{}
@@ -122,9 +105,6 @@ func (h history) edge() time.Time {
 	return h.across()
 }
 
-// span is a hold the router told of, of a kind drawn: a limit or a cap,
-// naming no window or one, or a refusal; from a moment across the history,
-// till a while after, or a time not known.
 func (h history) span() Span {
 	s := Span{Kind: []WasKind{WasLimited, WasCapped, WasRefused}[h.rng.IntN(3)], From: h.across()}
 	if s.Kind != WasRefused {
@@ -136,13 +116,11 @@ func (h history) span() Span {
 	return s
 }
 
-// across is a moment across the history.
 func (h history) across() time.Time {
 	return h.from.Add(time.Duration(h.rng.Int64N(int64(h.length))))
 }
 
-// moment is a moment a history is judged at: one of its readings', or one
-// across it, from before the first.
+// Can be before the first reading.
 func (h history) moment() time.Time {
 	if h.rng.IntN(4) == 0 {
 		return h.read[h.rng.IntN(len(h.read))].At
@@ -150,7 +128,6 @@ func (h history) moment() time.Time {
 	return h.across().Add(-30 * time.Minute)
 }
 
-// sameWindowsRead reports whether two accounts' windows read are the one.
 func sameWindowsRead(a, b map[string]windowRead) bool {
 	if len(a) != len(b) {
 		return false
@@ -164,18 +141,14 @@ func sameWindowsRead(a, b map[string]windowRead) bool {
 	return true
 }
 
-// sameRun reports whether two runs are the one, instant for instant.
 func sameRun(a, b run) bool {
 	return a.shown == b.shown && a.from.Equal(b.from) && a.lifted.Equal(b.lifted)
 }
 
-// sameWas reports whether two Wases are the one, instant for instant.
 func sameWas(a, b Was) bool {
 	return a.Kind == b.Kind && a.Since.Equal(b.Since) && a.Until.Equal(b.Until)
 }
 
-// foldThen is Then as the fold judged it: by the windows read as foldBy has
-// them, and a hold's start run back as foldRanBack has it.
 func foldThen(m Moment, a AccountNow, read []readings.Reading, reach Reach, told []Span, t time.Time) Was {
 	if !a.TokenSet {
 		return Was{Kind: WasTokenless}
@@ -187,8 +160,6 @@ func foldThen(m Moment, a AccountNow, read []readings.Reading, reach Reach, told
 	return was
 }
 
-// foldRanBack is ranBack as the fold had it, reading the windows back at
-// each start as foldBy has them.
 func foldRanBack(m Moment, a AccountNow, read []readings.Reading, reach Reach, told []Span, kind WasKind, from time.Time) time.Time {
 	for !from.IsZero() {
 		began := ranFrom(told, kind, m.policy.IsShared, from)
@@ -203,8 +174,6 @@ func foldRanBack(m Moment, a AccountNow, read []readings.Reading, reach Reach, t
 	return from
 }
 
-// foldRoomThen is RoomThen as the fold judged it: by the windows read as
-// foldBy has them, and a model's own window by a scan of every reading.
 func foldRoomThen(m Moment, a AccountNow, read []readings.Reading, told []Span, key string, t time.Time) (float64, bool) {
 	if !a.TokenSet {
 		return 0, true
@@ -240,8 +209,6 @@ func foldRoomThen(m Moment, a AccountNow, read []readings.Reading, told []Span, 
 	return score.Room(w.last, 1-w.reserve, t), true
 }
 
-// foldReserve is the reserve the fold judged the reading r of the account a
-// by: the one it recorded, else the one in force on a today.
 func foldReserve(a AccountNow, r readings.Reading) float64 {
 	switch {
 	case r.Reserve != nil:
@@ -252,9 +219,8 @@ func foldReserve(a AccountNow, r readings.Reading) float64 {
 	return 0
 }
 
-// folded is a window as the fold read it by a moment: the last of its
-// readings; its runs; and whether one was read from each of the reach's
-// edges on.
+// reached says, for each of the reach's edges, whether a reading was taken from
+// it on.
 type folded struct {
 	last          quota.Window
 	reserve       float64
@@ -262,9 +228,6 @@ type folded struct {
 	reached       [2]bool
 }
 
-// foldBy are the windows of the account a every model shares, as the fold
-// read them by t: each of the readings given in turn, those by t read again,
-// those after lifting a run early while one could still lift.
 func foldBy(m Moment, a AccountNow, read []readings.Reading, reach Reach, t time.Time) map[string]windowRead {
 	windows := make(map[string]folded)
 	for _, r := range read {
@@ -289,12 +252,10 @@ func foldBy(m Moment, a AccountNow, read []readings.Reading, reach Reach, t time
 	return byKey
 }
 
-// liftable reports whether a reading at at could still lift a run of w.
 func (w folded) liftable(at time.Time) bool {
 	return !w.last.ResetBy(at) && (w.spent.unlifted() || w.capped.unlifted())
 }
 
-// readAfter is w read again at at, after the moment it's had by.
 func (w folded) readAfter(window quota.Window, at time.Time, reserve float64) folded {
 	hold := score.HoldOf(window, reserve)
 	w.spent = w.spent.liftedBy(w.last, hold >= score.HeldAtLimit, at)
@@ -302,7 +263,6 @@ func (w folded) readAfter(window quota.Window, at time.Time, reserve float64) fo
 	return w
 }
 
-// liftedBy is r read again at at, after the moment it's had by.
 func (r run) liftedBy(last quota.Window, holds bool, at time.Time) run {
 	if r.unlifted() && !holds && !last.ResetBy(at) {
 		r.lifted = at
@@ -310,12 +270,10 @@ func (r run) liftedBy(last quota.Window, holds bool, at time.Time) run {
 	return r
 }
 
-// unlifted reports whether r shows a hold that hasn't lifted early.
 func (r run) unlifted() bool {
 	return r.shown && r.lifted.IsZero()
 }
 
-// readAgain is w read again at at, by the moment it's had by.
 func (w folded) readAgain(window quota.Window, at time.Time, reach Reach, reserve float64) folded {
 	ranOn, begun := !w.last.ResetBy(at), at
 	if w.untold(window, at, reach) {
@@ -333,8 +291,6 @@ func (w folded) readAgain(window quota.Window, at time.Time, reach Reach, reserv
 	return read
 }
 
-// untold reports whether a run begun by w's reading at at began at no time
-// the readings tell.
 func (w folded) untold(window quota.Window, at time.Time, reach Reach) bool {
 	for i, edge := range reach.edges() {
 		if edge.IsZero() || at.Before(edge) || w.reached[i] {
@@ -347,7 +303,6 @@ func (w folded) untold(window quota.Window, at time.Time, reach Reach) bool {
 	return false
 }
 
-// joined is r once a reading, which shows its hold, or not, joins it.
 func (r run) joined(ranOn, shows bool, begun time.Time) run {
 	switch {
 	case !shows:

@@ -11,27 +11,20 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so no package but status can place
-// an account in the accounts' order, setting the Place of an AccountNow,
-// rather than read the place the moment gives it, without failing here. A
-// view ordering accounts by a loop's index, never setting a Place, is beyond
-// what the source can tell from any other count, so the tests of the order
-// drawn hold that. An unkeyed AccountNow literal, which would set a Place by
-// its position, is left to go vet's composites check, which the gates run.
+// These tests read the module's source, so only status can set an AccountNow's
+// Place. They can't see a view that orders accounts by a loop's index, which
+// the tests of the order drawn hold. An unkeyed AccountNow literal is left to
+// go vet's composites check.
 
-// placedType and placedField are where an account's place is set: its type,
-// by its name, and its field.
 const (
 	placedType  = "status.AccountNow"
 	placedField = "Place"
 )
 
-// placeOwner is the one package, by directory from the module's root, that
-// sets an account's place. Every other is held to it, statustest among
-// them, as a fixture's places come from a moment as a view's do.
+// statustest is held to it too, as a fixture's places come from a moment as a
+// view's do.
 const placeOwner = "internal/status"
 
-// placeFix is the fix a breach gives.
 const placeFix = "read the place the moment gives it, as Moment.Account or Moment.Configured has it"
 
 func TestOnlyStatusPlacesAnAccount(t *testing.T) {
@@ -53,19 +46,14 @@ func TestThePlaceGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// placesSet are where the non-test files of the packages in dirs, of the
-// module at root with the given path, set an account's place: a Place keyed
-// in an AccountNow's literal, an AccountNow's Place assigned, ranged into or
-// stepped, or its address taken, a write by pointer; each through any struct
-// that embeds an AccountNow too.
+// Finds an assignment, a literal's key, a range or step, and an address taken,
+// as that's a write by pointer.
 func placesSet(t *testing.T, root, module string, dirs []string) []string {
 	t.Helper()
 	names := sourcecheck.NamesIn(module)
 	return sourcecheck.Check(t, root, module, sourcecheck.Rule{Names: names, Node: placeSetBy(names)}, dirs, sourcecheck.Allowance{})
 }
 
-// placeSetBy says how a node sets an account's place, by names: "" where
-// it doesn't.
 func placeSetBy(names sourcecheck.Names) func(ast.Node, *types.Info) string {
 	says := "sets an account's place, " + placedType + "." + placedField + "; " + placeFix
 	return func(n ast.Node, info *types.Info) string {
@@ -90,8 +78,6 @@ func placeSetBy(names sourcecheck.Names) func(ast.Node, *types.Info) string {
 	}
 }
 
-// placeAt reports whether e is an account's place, an AccountNow's Place,
-// as a selector resolves it, promoted through an embedding struct or not.
 func placeAt(e ast.Expr, info *types.Info, names sourcecheck.Names) bool {
 	if e == nil {
 		return false
@@ -100,8 +86,6 @@ func placeAt(e ast.Expr, info *types.Info, names sourcecheck.Names) bool {
 	return ok && isPlace(info.Uses[sel.Sel], names)
 }
 
-// isPlace reports whether obj is the field an account's place is: the Place
-// field of the struct status.AccountNow is.
 func isPlace(obj types.Object, names sourcecheck.Names) bool {
 	field, ok := obj.(*types.Var)
 	if !ok || !field.IsField() || field.Name() != placedField || field.Pkg() == nil {
@@ -115,11 +99,8 @@ func isPlace(obj types.Object, names sourcecheck.Names) bool {
 	return ok && slices.Contains(slices.Collect(s.Fields()), field)
 }
 
-// placeFixture is a module whose status gives an account's place, and a
-// view package that sets it each way the guard finds, through the type and
-// through a struct embedding it, beside what it lets be: a literal keyed
-// without it, its place read, and a type of the view's own with a field of
-// the name, set and its address taken.
+// Has each way the guard finds, also through a struct embedding the type, and
+// beside them what it lets be.
 var placeFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/status/status.go": `package status

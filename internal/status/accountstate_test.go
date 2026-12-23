@@ -7,9 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Every kind of how an account stands with the router is in one state in a
-// word: held back from some models' requests alone, or idle, it's open, and
-// without a token or unreadable, not read.
 func TestEachKindIsInOneStateInAWord(t *testing.T) {
 	tests := []struct {
 		name string
@@ -68,10 +65,6 @@ func TestEachStateInAWordLeadsWithItsGlyph(t *testing.T) {
 	}
 }
 
-// Each state in a word means what State maps into it: open, among the rest,
-// an account a limit, a refusal or its cap in a model's own window holds
-// back from some models; at cap, one a pin spends too; and not read, one
-// without a usable token, unreadable or not yet read.
 func TestEachStateInAWordMeansWhatItsKindsAre(t *testing.T) {
 	tests := []struct {
 		state status.AccountState
@@ -95,9 +88,6 @@ func TestEachStateInAWordMeansWhatItsKindsAre(t *testing.T) {
 	}
 }
 
-// Accounts' states are counted in their order, open, pressure, at cap,
-// limit, refused, lapsed and not read, whatever the accounts' own, those none
-// is in left out; and too wide, how many are open, pressure counting as open.
 func TestAccountsStatesAreCountedInTheirOrder(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -155,9 +145,6 @@ func TestAccountsStatesAreCountedInTheirOrder(t *testing.T) {
 	}
 }
 
-// The accounts asked for are counted, those the config has, whatever the
-// moment holds: one it lacks yet as not read, and one it holds that isn't
-// asked for, not at all.
 func TestTheAccountsAskedForAreCountedThoseTheMomentLacksNotRead(t *testing.T) {
 	accounts := accountsOfKinds(status.RoutingCapped, status.RoutingOpen, status.RoutingIdle)
 	for i, id := range []string{"work", "personal", "side"} {
@@ -187,8 +174,6 @@ func TestTheAccountsAskedForAreCountedThoseTheMomentLacksNotRead(t *testing.T) {
 	}
 }
 
-// accountsOfKinds are accounts at a moment, each standing with the router as
-// the kind given.
 func accountsOfKinds(kinds ...status.RoutingKind) []status.AccountNow {
 	accounts := make([]status.AccountNow, len(kinds))
 	for i, k := range kinds {

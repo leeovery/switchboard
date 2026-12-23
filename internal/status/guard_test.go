@@ -14,12 +14,9 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// These tests read the module's source, so a view can't work out a fact of a
-// document at a moment for itself, rather than read the one moment status
-// works it out in, without failing here.
+// These tests read the module's source, so a view that works out a fact of a
+// document for itself, rather than read status's moment, fails here.
 
-// viewPackages are the packages that read documents to show them, by
-// directory from the module's root: each reads the moment alone.
 var viewPackages = []string{
 	"internal/cli",
 	"internal/dashboard",
@@ -28,82 +25,57 @@ var viewPackages = []string{
 	"internal/views",
 }
 
-// readsAllowed are the files of viewPackages allowed to break the rule, by
-// path from the module's root. The list only shrinks: a file it names must
-// still be there, and still break the rule.
+// The list only shrinks: a file it names must still be there, and still break
+// the rule.
 var readsAllowed = []string{
-	// Producers, which build the documents moments are of.
+	// Builds the documents moments are of.
 	"internal/cli/source.go",
-	// History's points, worked out of the readings the ledger keeps of
-	// requests' answers, each a window as read: no document's, so of no
-	// moment.
+	// History's points come from the readings the ledger keeps, not from a
+	// document, so they have no moment.
 	"internal/views/points.go",
 }
 
-// callsAllowed are the functions and methods of status, quota and score
-// that take a wire type, as their receiver or a parameter, that a view may
-// call all the same, each by its name, as nameOf has it. Any other fails, as
-// one added later would. The list only shrinks: one no view calls fails.
+// What a view may call though it takes a wire type. The list only shrinks: one
+// that no view calls fails.
 var callsAllowed = []string{
-	// The moment of a document at a time, which every fact a view says is
-	// read off; and that moment held, for every look at the one document at
-	// the one time to share, known by the document it's of.
+	// The moment every fact is read off, and that moment held for looks to
+	// share.
 	"status.Document.At", "status.Document.HoldAt", "status.HeldMoment.Of",
-	// The watch's read loop, which asks for the next read by the document
-	// as it was read, when it was read, rather than at a moment; and reads
-	// the pool shown again where a read's accounts are others than the last
-	// read's, by their ids alone, judging nothing of either.
+	// The watch's read loop decides when to read next by the document as it was
+	// read, not at a moment.
 	"status.Document.IncompleteAsRead", "status.Document.NextFetchAsRead", "status.Document.RereadAfterResetAsRead",
 	"status.Document.AccountsChanged",
-	// The accounts removed, which the watch knows from the accounts record
-	// and the document doesn't, handed to the document as it's read, for its
-	// moments to name them; and the accounts in another pool than the one
-	// shown, which the watch knows from the config and a pool's document
-	// doesn't, handed to it alike, or the config given, for status to work
-	// them out of for the document's pool, as the status verb does.
+	// These hand the document the accounts it doesn't hold, for its moments to
+	// name.
 	"status.Document.WithRemoved",
 	"status.Document.WithMoved",
 	"status.Document.WithMovedOf",
 }
 
-// momentsMade are the functions and methods of viewPackages that work out a
-// document's moment, as worksOut names what does, each by its name, as nameOf
-// has it: where a look starts, which reads the one moment it works out, or
-// hands it on, for every view of it. Any other fails, as one added later
-// would, so a look holding a moment works out no second of the same document
-// at the same time. The list only shrinks: one that works none out fails.
+// The only functions of the views that may work out a moment: where a look
+// starts, which hands it on. Any other would work out the same document twice.
+// The list only shrinks.
 var momentsMade = []string{
-	// The frame's, which holds the moment of the document it draws for each
-	// of its looks to share, else works it out for the one look asking.
+	// The frame's, of the document it draws, shared by its looks.
 	"dashboard.Frame.At", "dashboard.Frame.Moment",
-	// The watch's: the moment of the message Update takes in, held for every
-	// look it takes; a read's, as it lands, which show holds in its place;
-	// whether a read is the router's, before the watch takes it in; the
-	// moment Update holds, else worked out where no frame is asked for; and
-	// each last look's, taken to a new look's moment, once for every account
-	// it last read.
+	// The watch's: Update's for the message it takes in, a read's as it lands,
+	// and each last look's, taken to a new look's time.
 	"dashboard/watch.Model.Update", "dashboard/watch.Model.fetched", "dashboard/watch.fetchFrom",
 	"dashboard/watch.Model.moment", "dashboard/watch.takenTo",
 	// The commands', each of the one document it reads.
 	"cli.app.foreignTokens", "cli.app.pinning", "cli.app.printUsage", "cli.newStatusCommand",
 }
 
-// worksOut are what work out a document's moment.
 var worksOut = []string{"status.Document.At", "status.Document.HoldAt", "status.Moment.At"}
 
-// What breaks the rule, each by its package's name under the module's
-// internal directory, then its type's, where it's a method, then its own.
 var (
-	// wireTypes are the types of the documents status and quota give, whose
-	// fields hold the facts as read, for the moment to judge: a view reads
-	// none of their fields.
+	// Their fields hold facts as read, which only the moment may judge.
 	wireTypes = []string{
 		"quota.ExtraUsage", "quota.Failure", "quota.Usage", "quota.Window",
 		"status.Account", "status.Demand", "status.Document", "status.HoldPoint", "status.Limit", "status.Pool", "status.PoolWindow",
 		"status.Pressure", "status.Prime", "status.Rate", "status.Slot",
 	}
-	// judges are the functions that judge a window: a view calls none,
-	// whether or not it takes a wire type.
+	// A view calls none, whether or not it takes a wire type.
 	judges = []string{
 		"quota.Window.ResetBy", "quota.Window.Span",
 		"score.AllowanceOf", "score.AtReserve", "score.Available", "score.Current", "score.Elapsed", "score.EvenPace",
@@ -113,26 +85,19 @@ var (
 		"score.Policy.PickPinned", "score.Policy.PressureOf",
 		"status.PressureFrom", "status.Account.AsOf",
 	}
-	// absorbed are what status works a fact out with that the moment has:
-	// a view calls none, but reads the moment's fact. What the moment
-	// absorbed that nothing outside status called, status no longer gives.
+	// What the moment now gives, so a view reads its fact instead.
 	absorbed = []string{
 		"status.Best", "status.ProbedBest",
 		"status.Account.HeldBy", "status.Account.Shut", "status.Account.TokenRefused", "status.Account.WindowAt",
 		"status.Document.Destination", "status.Document.Floor", "status.Document.Reserved", "status.Document.RunsOut",
 		"status.Document.StateOf", "status.Document.Text", "status.Document.WindowStatesOf",
-		// The windows every model shares, as the policy has them: the
-		// moment's SharedWindows are those some account has or may have.
+		// The moment's SharedWindows leaves out those no account has.
 		"score.Policy.Shared",
 	}
 )
 
-// wirePackages are the packages, by name under the module's internal
-// directory, whose functions and methods that take a wire type a view calls
-// only where callsAllowed names them.
 var wirePackages = []string{"quota", "score", "status"}
 
-// The fix each kind of breach gives.
 const (
 	wireFix        = "read the fact off the moment the document is at, as Document.At has it"
 	judgeFix       = "read the moment's verdict of the window, its WindowNow"
@@ -187,11 +152,7 @@ func TestTheMomentGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// How an account stood at a moment gone is worked out by status, for a view
-// to draw the past by: Then, RoomThen, the room it had left in a window then,
-// Told, which gives them the holds the router told of, Index, which indexes
-// the readings they're judged by, and Resets, the resets those give, take
-// and give none of the wire's types, so a view calls them without
+// These take and give no wire type, so a view may call them without
 // callsAllowed naming them.
 func TestAViewMayAskHowAnAccountStoodThen(t *testing.T) {
 	methods := []struct {
@@ -213,9 +174,7 @@ func TestAViewMayAskHowAnAccountStoodThen(t *testing.T) {
 	}
 }
 
-// wireTypeIn names the one of wireTypes t is, or holds as the guard looks
-// for one, through pointers, slices, arrays, maps, channels and functions,
-// but never a struct's fields: "" where it's none.
+// A struct's fields aren't looked into.
 func wireTypeIn(t reflect.Type) string {
 	if name := path.Base(t.PkgPath()) + "." + t.Name(); t.Name() != "" && slices.Contains(wireTypes, name) {
 		return name
@@ -261,12 +220,10 @@ func TestTheMomentsMadeGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// madeFixture is a module whose status works out a document's moment, and a
-// view package of functions that work one out: one allowed to, at a frame's
-// method; one that works out two, the second of the first; one that does so
-// in a function literal; a package-level declaration; one allowed to that
-// works out none; and one that may, through a document whose type the
-// loader lost to a package it stubs, beside what may not.
+// One function may work a moment out, at a frame's method, and one is allowed
+// to but doesn't. The rest break the rule: a second moment of the first, a
+// function literal, a package-level declaration, and one through a document
+// whose type the loader lost to a package it stubs.
 var madeFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/status/status.go": `package status
@@ -329,11 +286,8 @@ func lost(msg tea.Msg, now time.Time) []any {
 `,
 }
 
-// guardFixture is a module of the wire's types, the judges, what the moment
-// absorbed, and functions and methods that take a wire type, as one added
-// later would, by path from its root; and a view package with a file of each
-// kind of breach, one that keeps the rule, calling what the allow-list
-// allows, one the allow-list allows, and one it allows that keeps it.
+// A file for each kind of breach, one that keeps the rule, one the allow-list
+// lets break it, and one it lets that doesn't.
 var guardFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/quota/quota.go": `package quota
@@ -519,21 +473,13 @@ func tested(doc status.Document) int { return len(doc.Accounts) }
 `,
 }
 
-// guarded is what the guard reads, and what it lets be: the packages it
-// reads, by directory from the module's root; the files allowed to break the
-// rule, by path from the root; and the calls allowed that take a wire type.
+// dirs and files are by path from the module's root.
 type guarded struct {
 	dirs, files, calls []string
 }
 
-// momentBreaches are where the non-test files of the packages g reads, of the
-// module at root with the given path, break the rule, but in the files g
-// allows: each read of a wire type's field, through any field it's embedded
-// in; each use of a judge, called or not; each use of what the moment
-// absorbed; and each use of any other function or method of wirePackages
-// that takes a wire type, but the calls g allows. Then each file allowed
-// that's gone, or keeps the rule, and each call allowed that none of the
-// other files makes.
+// Also lists each file g allows that's gone or keeps the rule, and each call it
+// allows that nothing makes.
 func momentBreaches(t *testing.T, root, module string, g guarded) []string {
 	t.Helper()
 	return sourcecheck.Check(t, root, module, newRule(module, g.calls), g.dirs, sourcecheck.Allowance{
@@ -542,10 +488,6 @@ func momentBreaches(t *testing.T, root, module string, g guarded) []string {
 	})
 }
 
-// newRule is the moment's rule, of the module with the given path, the calls
-// given allowed: no wire type's field read; no judge used, nor what the
-// moment absorbed; and no other function or method of wirePackages called
-// that takes a wire type.
 func newRule(module string, calls []string) sourcecheck.Rule {
 	used := make(map[string]sourcecheck.Ban)
 	for _, name := range judges {
@@ -565,13 +507,8 @@ func newRule(module string, calls []string) sourcecheck.Rule {
 	}
 }
 
-// momentsMadeOutside are where the non-test files of the packages in dirs, of
-// the module at root with the given path, work out a document's moment, as
-// worksOut names what does, or may, through what the type checker lost the
-// type of, but in the functions and methods made names: each use, called or
-// not, in any other, a function literal's counting as its function's, or in
-// a package-level declaration. Then each that made names that works none
-// out.
+// Also lists each of made that works none out. A function literal's use counts
+// as its function's.
 func momentsMadeOutside(t *testing.T, root, module string, dirs, made []string) []string {
 	t.Helper()
 	names := sourcecheck.NamesIn(module)
@@ -602,10 +539,6 @@ func momentsMadeOutside(t *testing.T, root, module string, dirs, made []string) 
 	return problems
 }
 
-// momentsIn are where the declaration in f, of who, works out a document's
-// moment, saying with what of worksOut; and where it may, through what the
-// type checker lost the type of, which the guard can't judge: in the order
-// they come in it.
 func momentsIn(f sourcecheck.File, decl ast.Decl, names sourcecheck.Names, who string) []sourcecheck.Breach {
 	var found []sourcecheck.Breach
 	ast.Inspect(decl, func(n ast.Node) bool {
