@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-23
+
+See where your tokens' worth goes, by who asked for them and by kind of token.
+
+✨ Added
+- Accounts' Tokens can be split by who asked — press `v` to see the share of the period's worth that went to subagents, conversations, side requests and compactions, with a row for requests that didn't say.
+- A new line under the whole period's rows in Tokens shows what its worth went on: re-reading the cache, cache writes, output and new input.
+- `switchboard history` gives both in its JSON for each week, and the skill switchboard installs tells Claude so, so you can ask a session what your subagents cost.
+
+🔧 Changed
+- The router uses less memory during long answers — it lets go of each request's body once it can't need to send it again.
+- After this upgrade the router sums up each past day again, once, in the background. Older days take longer to open until it's done.
+
+🐛 Fixed
+- History no longer counts a session's move twice for an account that works in more than one pool.
+
 ## [1.5.2] - 2026-12-23
 
 Usage limits now report more accurately when you can use your accounts again.
