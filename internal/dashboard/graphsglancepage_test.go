@@ -10,9 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// glanceFrame is Graphs of trio's accounts at the size given, its sections
-// those named, drawn in nord, of trio's trails, and the pool's room over the
-// week's span built of trio at printNow, as glanceOf builds it.
 func glanceFrame(t *testing.T, width, height int, names ...string) Frame {
 	t.Helper()
 	f := graphsFrame(width, height, GraphsSectionsNamed(names))
@@ -21,8 +18,6 @@ func glanceFrame(t *testing.T, width, height int, names ...string) Frame {
 	return f
 }
 
-// glanceWhole is Graphs of the frame drawn whole, of trio at printNow, and
-// how it's laid out.
 func glanceWhole(f Frame) (*canvas, graphsLaid) {
 	laid := f.graphsLaid()
 	c := newCanvas(f.Width, laid.rows)
@@ -30,18 +25,10 @@ func glanceWhole(f Frame) (*canvas, graphsLaid) {
 	return c, laid
 }
 
-// pairsFrom is the width GLANCE and WHEN YOU WORK pair from, of the
-// configured accounts given: GLANCE's natural, glanceWhenGap and WHEN YOU
-// WORK's natural.
 func pairsFrom(accounts config.Accounts) int {
 	return glancePart(accounts).Natural + glanceWhenGap + hoursPart().Natural
 }
 
-// pairedAt are GLANCE's and WHEN YOU WORK's columns side by side across
-// width cells, of the configured accounts given: each from its natural,
-// glanceWhenGap between, sharing what's spare evenly, the odd cell
-// GLANCE's; then WHEN YOU WORK keeping of its share what its 24 equal hours
-// take, to the width's end, and GLANCE the cells left over.
 func pairedAt(accounts config.Accounts, width int) (glance, when flex.Span) {
 	spare := width - pairsFrom(accounts)
 	glance = flex.Span{Size: glancePart(accounts).Natural + (spare+1)/2}
@@ -51,10 +38,6 @@ func pairedAt(accounts config.Accounts, width int) (glance, when flex.Span) {
 	return glance, flex.Span{At: width - whole, Size: whole}
 }
 
-// GLANCE is drawn under its heading and blank row, from the section's left,
-// by glance.draw as layGlance lays it across the width, cell for cell,
-// filling its rows, its key last: across the width at 173, 108 and 73, its
-// words whole, and on the narrowest phone, 52, its words narrowed.
 func TestGraphsDrawsGlanceInItsRows(t *testing.T) {
 	tests := []struct {
 		width, height int
@@ -85,13 +68,6 @@ func TestGraphsDrawsGlanceInItsRows(t *testing.T) {
 	}
 }
 
-// GLANCE and WHEN YOU WORK sit side by side where both show and both fit at
-// their naturals with 10 cells between, GLANCE from column 0 and WHEN YOU
-// WORK after it to the width's end, sharing what's spare evenly, their
-// headings on the one row; a cell short of that, WHEN YOU WORK comes under
-// GLANCE, each across the width. So with the sample's names, from 123
-// columns, GLANCE's natural 61; and so of one account and of four, one named
-// at a label's most.
 func TestGlanceSitsBesideWhenYouWorkWhereBothFitAtTheirNaturals(t *testing.T) {
 	if got := pairsFrom(trioConfigured()); got != 123 || glancePart(trioConfigured()).Natural != 61 {
 		t.Errorf("with the sample's names, GLANCE's natural is %d and the pair fits from %d columns, want 61 and 123", glancePart(trioConfigured()).Natural, got)
@@ -130,9 +106,6 @@ func TestGlanceSitsBesideWhenYouWorkWhereBothFitAtTheirNaturals(t *testing.T) {
 	}
 }
 
-// Side by side, the pair takes the rows of the taller, the planner counting
-// each at the width it's laid at: WHEN YOU WORK's of one account; GLANCE's
-// of four.
 func TestGlanceBesideWhenYouWorkTakesTheTallersRows(t *testing.T) {
 	four := append(trioConfigured(), config.Account{ID: "lab", Label: "lab"})
 	tests := []struct {
@@ -161,10 +134,6 @@ func TestGlanceBesideWhenYouWorkTakesTheTallersRows(t *testing.T) {
 	}
 }
 
-// Side by side, each heading is on the one row across its own columns, as
-// headSection draws one, its key in bold accent.key in its own last column,
-// the 10 cells between blank; and each is a target over its own columns, a
-// click on which presses its key.
 func TestGraphsHeadsGlanceAndWhenYouWorkSideBySide(t *testing.T) {
 	f := glanceFrame(t, 180, 53, "glance", "when")
 	rows := textOf(f.Draw(trio(), printNow))
@@ -199,9 +168,6 @@ func TestGraphsHeadsGlanceAndWhenYouWorkSideBySide(t *testing.T) {
 	}
 }
 
-// Beside GLANCE, WHEN YOU WORK is drawn from its own left, by hoursGrid.draw
-// at the width flex lays it at in its columns, cell for cell; GLANCE from
-// column 0 across its own, by glance.draw.
 func TestGraphsDrawsGlanceAndWhenYouWorkEachInItsOwnColumns(t *testing.T) {
 	sample := hoursSample("20", "50", "90")
 	for _, width := range []int{180, 220} {
@@ -219,8 +185,6 @@ func TestGraphsDrawsGlanceAndWhenYouWorkEachInItsOwnColumns(t *testing.T) {
 	}
 }
 
-// Graphs reads the lanes of the week while WEEK or GLANCE shows, which
-// place GLANCE's ✕ as a card's; none where neither shows.
 func TestGraphsWindowsAreThoseItsSectionsShownDraw(t *testing.T) {
 	week := []views.RunwayWindow{views.RunwayWeek}
 	tests := []struct {
@@ -240,10 +204,6 @@ func TestGraphsWindowsAreThoseItsSectionsShownDraw(t *testing.T) {
 	}
 }
 
-// Scrolled, the page shows GLANCE's head row, the week's name, with the
-// first row under its blank row, or not at all, as it shows each section's
-// heading: at every height a phone's page scrolls at, and every offset it
-// scrolls to.
 func TestGraphsPagesGlancesHeadRowWithItsFirstRow(t *testing.T) {
 	c, laid := glanceWhole(glanceFrame(t, 52, 40, "week", "glance"))
 	g := placedOf(t, laid, GraphsGlance)
@@ -263,13 +223,6 @@ func TestGraphsPagesGlancesHeadRowWithItsFirstRow(t *testing.T) {
 	}
 }
 
-// GLANCE and WHEN YOU WORK each run the section's columns, as its heading's
-// rule does: alone, the width; side by side, each its own. GLANCE's rule
-// under its accounts ends in its last column, and its sparklines take what
-// its names, figures and words leave, as the watch builds the pool's across
-// them; WHEN YOU WORK's weekdays' rows end at its last whole hour, a cell
-// short for its gap, the odd cells left blank at the end where it's alone,
-// and none left where it's beside GLANCE, which takes them.
 func TestGlanceAndWhenYouWorkRunTheirSectionsWidth(t *testing.T) {
 	sample := hoursSample("20", "50", "90")
 	for _, tt := range []struct {

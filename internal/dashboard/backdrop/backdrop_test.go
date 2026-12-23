@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// lightBackground and darkBackground are what a terminal says its
-// background is.
 var (
 	lightBackground = color.RGBA{R: 0xFA, G: 0xFA, B: 0xFA, A: 0xff}
 	darkBackground  = color.RGBA{R: 0x1A, G: 0x1B, B: 0x26, A: 0xff}
@@ -53,8 +51,7 @@ func TestTheHalfOfThePairInForceGoesByTheTerminalsBackground(t *testing.T) {
 	pair := defaultPair(t)
 	tests := []struct {
 		name string
-		// answer is what the terminal says its background is, or nil for it
-		// to say nothing in time.
+		// nil says nothing in time.
 		answer color.Color
 		want   string
 	}{
@@ -151,9 +148,8 @@ func TestTheBackgroundSetIsTheCanvasOfAThemeThatPaints(t *testing.T) {
 	tests := []struct {
 		name   string
 		answer color.Color
-		// drawn are the themes the screen is drawn in, in turn.
-		drawn []theme.Theme
-		want  color.Color
+		drawn  []theme.Theme
+		want   color.Color
 	}{
 		{name: "a theme that paints: its canvas", answer: darkBackground, drawn: []theme.Theme{pair.Dark}, want: pair.Dark.Colour(theme.Canvas)},
 		{name: "one that doesn't, nothing set: left alone", answer: darkBackground, drawn: []theme.Theme{terminal}},
@@ -183,10 +179,8 @@ func TestTheBackgroundIsPutBackAsItWas(t *testing.T) {
 	tests := []struct {
 		name   string
 		answer color.Color
-		// drawn are the themes the screen is drawn in, in turn, the terminal
-		// asked first: none, as under NO_COLOR, asks it nothing.
-		drawn []theme.Theme
-		want  string
+		drawn  []theme.Theme
+		want   string
 	}{
 		{name: "set, and the terminal said what it was", answer: darkBackground, drawn: []theme.Theme{lake}, want: ansi.SetBackgroundColor("#1a1b26")},
 		{name: "set, and the terminal didn't say", drawn: []theme.Theme{lake}, want: ansi.ResetBackgroundColor},
@@ -212,8 +206,6 @@ func TestTheBackgroundIsPutBackAsItWas(t *testing.T) {
 	}
 }
 
-// settle has the terminal say its background is answer, in pair, or, with
-// nil, say nothing in time.
 func settle(b backdrop.Backdrop, answer color.Color, pair theme.Pair) (backdrop.Backdrop, bool) {
 	if answer == nil {
 		return b.NoAnswer()
@@ -221,14 +213,11 @@ func settle(b backdrop.Backdrop, answer color.Color, pair theme.Pair) (backdrop.
 	return b.Answered(answer, pair)
 }
 
-// defaultPair is the pair drawn in where the user chose none.
 func defaultPair(t *testing.T) theme.Pair {
 	t.Helper()
 	return theme.Listing{}.Pair(theme.Choice{})
 }
 
-// lakeTheme is a theme of the user's: Nord's colours, but its canvas,
-// #102030.
 func lakeTheme(t *testing.T) theme.Theme {
 	t.Helper()
 	nord, _ := theme.Builtin("nord")
@@ -247,20 +236,17 @@ func lakeTheme(t *testing.T) theme.Theme {
 	return lake
 }
 
-// putBack is what b writes putting the terminal's background back.
 func putBack(b backdrop.Backdrop) string {
 	var out strings.Builder
 	b.PutBack(&out)
 	return out.String()
 }
 
-// hex is c written #rrggbb, as the terminal's background is set.
 func hex(c color.Color) string {
 	r, g, b, _ := c.RGBA()
 	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 }
 
-// hexOrNone is c written #rrggbb, or "none".
 func hexOrNone(c color.Color) string {
 	if c == nil {
 		return "none"
@@ -268,7 +254,6 @@ func hexOrNone(c color.Color) string {
 	return hex(c)
 }
 
-// inForce is the slug of the theme of pair b has the screen drawn in.
 func inForce(b backdrop.Backdrop, pair theme.Pair) string {
 	_, t := b.DrawInForce(pair)
 	return t.Slug

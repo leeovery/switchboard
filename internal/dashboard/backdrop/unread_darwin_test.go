@@ -15,14 +15,9 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/backdrop"
 )
 
-// fionread is FIONREAD of <sys/filio.h>, which x/sys doesn't name: how many
-// bytes a terminal holds unread.
+// FIONREAD of <sys/filio.h>, which x/sys doesn't name.
 const fionread = 0x4004667f
 
-// What was typed at a terminal and never read is thrown away as the screen
-// reading it stops, and only that: a pseudo-terminal of the test's own,
-// typed at through its master, holds nothing unread once Unread has run,
-// and what was drawn on it, yet to reach the master, is all still there.
 func TestUnreadThrowsAwayWhatWasTypedAtATerminalAndNothingDrawn(t *testing.T) {
 	master, tty := pseudoTerminal(t)
 	if _, err := io.WriteString(tty, "drawn"); err != nil {
@@ -48,7 +43,6 @@ func TestUnreadThrowsAwayWhatWasTypedAtATerminalAndNothingDrawn(t *testing.T) {
 	}
 }
 
-// queued is how many bytes the terminal tty holds in the queue req asks of.
 func queued(t *testing.T, tty *os.File, req uint) int {
 	t.Helper()
 	n, err := unix.IoctlGetInt(int(tty.Fd()), req)
@@ -58,11 +52,8 @@ func queued(t *testing.T, tty *os.File, req uint) int {
 	return n
 }
 
-// pseudoTerminal opens a pseudo-terminal, its master and its terminal, as
-// grantpt, unlockpt and ptsname do, its terminal echoing nothing typed, so
-// all it holds drawn is what's drawn on it. As the test ends the master is
-// closed first: a terminal closed first waits on what it holds drawn to
-// reach the master.
+// The master is closed first: a terminal closed first waits for what it holds
+// drawn to reach the master.
 func pseudoTerminal(t *testing.T) (master, tty *os.File) {
 	t.Helper()
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)

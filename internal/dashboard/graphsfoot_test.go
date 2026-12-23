@@ -9,10 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// The pool's line says the week's room as Runway's pool lane words it,
-// three cells after Σ pool, and nothing of the 5-hour; pinned, · pinned
-// after it; and where it doesn't fit, whole parts go from the end, the pin
-// first, then the week's.
 func TestGraphsPoolsLineSaysTheWeeksRoomDroppingWholePartsFromTheEnd(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -36,10 +32,6 @@ func TestGraphsPoolsLineSaysTheWeeksRoomDroppingWholePartsFromTheEnd(t *testing.
 	}
 }
 
-// The pool's line keeps its row, laid out by the config, whatever the
-// document holds: blank where it has no pool, as with no account in it yet,
-// or one, as usage's pool row says none then; and Σ pool alone where its
-// accounts are none of them read yet, as Runway's pool lane has it.
 func TestGraphsPoolsLineIsBlankWithoutAPoolAndBareOfUnreadAccounts(t *testing.T) {
 	unread := func(id string) status.Account { return status.Account{ID: id, Label: id, TokenSet: true} }
 	tests := []struct {
@@ -60,9 +52,6 @@ func TestGraphsPoolsLineIsBlankWithoutAPoolAndBareOfUnreadAccounts(t *testing.T)
 	}
 }
 
-// The pool's line is Σ in text.subtle and pool in text.secondary; each
-// window's name in text.subtle, its room bold text.secondary, brightening as
-// it changes, and " of 3 left" in text.muted.
 func TestGraphsPoolsLineIsInkedAsTheDesignHasIt(t *testing.T) {
 	f := graphsFrame(160, 37, GraphsSections{})
 	l := f.poolLine(f.Moment(threeRouted(), now), 160)
@@ -83,10 +72,6 @@ func TestGraphsPoolsLineIsInkedAsTheDesignHasIt(t *testing.T) {
 	}
 }
 
-// v0.1's legend: each mark in its ink, a lasting window's, and what it means
-// in text.muted, three cells apart; the reserve's only where an account has
-// one; flowed onto as many rows as it takes, each item whole, as at 52
-// columns.
 func TestGraphsLegendIsV01sFlowedWholeTheReserveOnlyWhereThereIsOne(t *testing.T) {
 	room := line{{"▆▆", ink{token: theme.VizRamp1, fade: roomFade}}, {" room left", mutedInk}}
 	heading := line{{"⠂⠄⡀", ink{token: theme.VizRamp1}}, {" where it's heading", mutedInk}}
@@ -112,8 +97,6 @@ func TestGraphsLegendIsV01sFlowedWholeTheReserveOnlyWhereThereIsOne(t *testing.T
 	}
 }
 
-// The legend is the view's last rows, over the blank row before the key
-// line, while WEEK shows; the rest of the rows over it blank.
 func TestGraphsLegendIsTheViewsLastRowsWhileWeekShows(t *testing.T) {
 	tests := []struct {
 		name          string

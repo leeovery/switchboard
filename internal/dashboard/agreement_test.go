@@ -13,16 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// At each hard moment, the views that say a fact of an account say the same
-// of it: how it stands, when it's back, whether each window is running, how
-// much of it is used, whether its reading is stale, where it runs out and
-// when, when it next resets, and where new sessions go, as the document's
-// best has them go. Each view's say is read off what it draws from, and a
-// disagreement names both views. A view that says a fact otherwise by design
-// is left out of it, as its say notes; and Runway's pool's count at now's
-// column is held to none, as it counts the pool's accounts with room, a
-// run-out among them till it runs out, where ROUTING counts those open to new
-// sessions, by design another count.
+// A view that says a fact otherwise by design is left out of it. Runway's pool's
+// count at now is held to none: it counts a run-out till it runs out.
 func TestTheViewsAgreeAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(claudeLike) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -44,12 +36,10 @@ func TestTheViewsAgreeAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// viewSays is what a view says of a fact.
 type viewSays struct {
 	view, says string
 }
 
-// agree fails where any view says otherwise than the first that says it.
 func agree(t *testing.T, fact string, says []viewSays) {
 	t.Helper()
 	for _, s := range says[min(len(says), 1):] {
@@ -59,10 +49,6 @@ func agree(t *testing.T, fact string, says []viewSays) {
 	}
 }
 
-// drawn are the views of a document at a moment, each as it's drawn: USAGE,
-// ROUTING, the routing card, COMING UP, the status line, and Runway's live
-// view; and the moment, which says which accounts and windows there are, and
-// which account and window each thing COMING UP says is of, in its order.
 type drawn struct {
 	now        time.Time
 	moment     status.Moment
@@ -74,9 +60,6 @@ type drawn struct {
 	runway     Frame
 }
 
-// drawnAt is each view of doc at now, as a frame as wide as the frames draws
-// it: Runway's with its lanes built at the moment, as the watch builds them,
-// with nothing read before.
 func drawnAt(t *testing.T, doc status.Document, now time.Time) drawn {
 	t.Helper()
 	f := frameOf(160, 40).At(doc, now)
@@ -99,15 +82,11 @@ func drawnAt(t *testing.T, doc status.Document, now time.Time) drawn {
 	return d
 }
 
-// lane is account a's lane in Runway's live view, as laid out with every
-// lane shown.
 func (d drawn) lane(a status.AccountNow) laidLane {
 	lanes := d.runway.laidLanes(d.moment, runwayFit{fits: true, shown: len(d.moment.Accounts)})
 	return lanes[slices.IndexFunc(lanes, func(ln laidLane) bool { return ln.ID == a.ID })]
 }
 
-// runwaySays are the phrases under account a's lane in Runway's live view,
-// each as a terminal shows it.
 func (d drawn) runwaySays(a status.AccountNow) []string {
 	var phrases []string
 	for _, words := range d.runway.Runway.view().wordsUnder(d.lane(a), d.now, 0) {
@@ -116,12 +95,6 @@ func (d drawn) runwaySays(a status.AccountNow) []string {
 	return phrases
 }
 
-// destination is where each view says new sessions go, after where the
-// document's best, the router's choice for a new session, has them go, as the
-// moment reads it: the account ▲ marks in USAGE and in the status line, and
-// the one ROUTING says they come to; "none" where a view marks none. The
-// status line of a probed document says nothing of it, nor ROUTING where it
-// says they come to none.
 func (d drawn) destination() []viewSays {
 	usage, next := "none", cmp.Or(d.moment.Next, "none")
 	var routing string
@@ -147,8 +120,6 @@ func (d drawn) destination() []viewSays {
 	return append(says, viewSays{"the status line", marked})
 }
 
-// named is the id of the account the views name as given: the name itself
-// where none is.
 func (d drawn) named(n string) string {
 	for _, a := range d.moment.Accounts {
 		if name(a) == n {
@@ -158,10 +129,7 @@ func (d drawn) named(n string) string {
 	return n
 }
 
-// stands is how each view says account a stands: taking new sessions, or
-// what holds it back from them. ROUTING's "can't read it" is a state it
-// says, not a hold: the router keeps a pin to an account nothing has been
-// read of, and the card lets it be picked.
+// ROUTING's "can't read it" is a state, not a hold: a pin to the account is kept.
 func (d drawn) stands(a status.AccountNow) []viewSays {
 	i := d.place(a)
 	return []viewSays{
@@ -170,20 +138,12 @@ func (d drawn) stands(a status.AccountNow) []viewSays {
 	}
 }
 
-// place is account a's place among the moment's, from 0.
 func (d drawn) place(a status.AccountNow) int {
 	return a.Place - 1
 }
 
-// back is when each view says account a is back, where ROUTING says a limit
-// or its cap holds it back from every request until a time it knows:
-// ROUTING, and Runway's lane, in the words of the run of stretches holding it
-// at now, its last's, as "back 17:10", those before it saying when they lift
-// alone. Where a window running out before then carries the hold
-// on to the window's reset, Runway says it's back then, as ROUTING doesn't,
-// so Runway is left out. A hold on some models' requests alone, which no
-// lane draws, and a refused token, of which ROUTING says no back and Runway
-// the refusal's until, say none.
+// Runway is left out where a run-out carries the hold on to the window's reset: it
+// says back then, as ROUTING doesn't.
 func (d drawn) back(a status.AccountNow) []viewSays {
 	routing := d.routing.accounts[d.place(a)].standing
 	said := backSaid(standingWords(routing, false, 200).plain())
@@ -201,10 +161,6 @@ func (d drawn) back(a status.AccountNow) []viewSays {
 	return append(says, viewSays{"Runway", runway})
 }
 
-// runBack is when the first run of stretches the phrases given say is back,
-// as backSaid has it of the first phrase that says so: "no back" where none
-// does. A lane says "resets 17:10" only where room returns as the window
-// resets, so that's read as back then.
 func runBack(phrases []string) string {
 	for _, p := range phrases {
 		p = strings.Replace(p, prose.Separator+"resets ", prose.Separator+"back ", 1)
@@ -215,8 +171,6 @@ func runBack(phrases []string) string {
 	return "no back"
 }
 
-// backSaid is when the words given first say something's back, as "back
-// 17:10", up to the next dot or comma: "no back" where they don't.
 func backSaid(words string) string {
 	_, back, ok := strings.Cut(words, "back ")
 	if !ok {
@@ -228,7 +182,6 @@ func backSaid(words string) string {
 	return "back " + strings.TrimSpace(back)
 }
 
-// What holds an account back from new sessions, as the views agree on it.
 const (
 	takes       = "takes new sessions"
 	heldNoToken = "held: no token"
@@ -238,7 +191,6 @@ const (
 	heldCap     = "held: cap"
 )
 
-// routingStands is how ROUTING's kind k says an account stands.
 func routingStands(k status.RoutingKind) string {
 	switch k {
 	case status.RoutingTokenless:
@@ -256,7 +208,6 @@ func routingStands(k status.RoutingKind) string {
 	}
 }
 
-// cardStands is how the routing card's row r says its account stands.
 func cardStands(r RoutingRow) string {
 	switch {
 	case r.Open:
@@ -276,9 +227,6 @@ func cardStands(r RoutingRow) string {
 	}
 }
 
-// running is whether each view says account a's window w is running, or
-// hasn't started: USAGE's words, Graphs' card's chart, spanned or not, and
-// of the window a request starts, ROUTING where it says the account's idle.
 func (d drawn) running(a status.AccountNow, w status.WindowNow) []viewSays {
 	chart := "running"
 	if !chartOf(a, w.Key, Trail{}, d.now).spanned {
@@ -298,8 +246,6 @@ func (d drawn) running(a status.AccountNow, w status.WindowNow) []viewSays {
 	return says
 }
 
-// gauge is USAGE's gauge of account a's window w, reporting false where
-// USAGE doesn't show the window.
 func (d drawn) gauge(a status.AccountNow, w status.WindowNow) (gauge, bool) {
 	for j, shown := range d.usage.windows {
 		if shown.key == w.Key {
@@ -309,9 +255,6 @@ func (d drawn) gauge(a status.AccountNow, w status.WindowNow) (gauge, bool) {
 	return gauge{}, false
 }
 
-// used is how much of account a's window w each view says is used: USAGE's
-// bar, and the routing card's figure of the 5-hour window and the week every
-// model shares; "none" where a view draws it empty.
 func (d drawn) used(a status.AccountNow, w status.WindowNow) []viewSays {
 	var says []viewSays
 	if g, ok := d.gauge(a, w); ok {
@@ -331,15 +274,10 @@ func (d drawn) used(a status.AccountNow, w status.WindowNow) []viewSays {
 	return says
 }
 
-// figure is the routing card's figure of account a's window w, reporting
-// false where the card has none of it.
 func (d drawn) figure(a status.AccountNow, w status.WindowNow) (Figure, bool) {
 	return cardFigure(d.card[d.place(a)+1], w.Key)
 }
 
-// stale is whether each view says account a's window w reads as last read,
-// since which its reading has gone stale: USAGE's words, and the routing
-// card's figure.
 func (d drawn) stale(a status.AccountNow, w status.WindowNow) []viewSays {
 	var says []viewSays
 	if g, ok := d.gauge(a, w); ok {
@@ -351,7 +289,6 @@ func (d drawn) stale(a status.AccountNow, w status.WindowNow) []viewSays {
 	return says
 }
 
-// staleness says whether a reading's stale.
 func staleness(stale bool) string {
 	if stale {
 		return "stale"
@@ -359,15 +296,8 @@ func staleness(stale bool) string {
 	return "fresh"
 }
 
-// runsOut is where each view says account a's window w runs out, as "out ~"
-// and when, or "nowhere": USAGE's words; Graphs' burn-down card, where it
-// runs out; COMING UP, of an account that could
-// take a request as the document was built, as it gates those that couldn't
-// (D3); ROUTING's pressure, of the pressure window while it says the
-// account's under pressure, but of one stale, as the router's pressure goes
-// by the window's projection, stale or not; and Runway's lane, of a window
-// every model shares of an account that can take a request now, as a run-out
-// of one that can't is carried into what holds it, where its words fit.
+// ROUTING's pressure is left out of a stale reading: the router's goes by the
+// window's projection, stale or not.
 func (d drawn) runsOut(a status.AccountNow, w status.WindowNow) []viewSays {
 	var says []viewSays
 	if g, ok := d.gauge(a, w); ok {
@@ -395,10 +325,6 @@ func (d drawn) runsOut(a status.AccountNow, w status.WindowNow) []viewSays {
 	return says
 }
 
-// runwayOut is where Runway's lane of account a says its window w runs out,
-// as "out ~16:05", or "nowhere", in the live view: the words of the run-out
-// said to end as w next resets, as its run-out ends. It reports false where
-// the lane draws that run-out where its words don't fit, as they're left off.
 func (d drawn) runwayOut(a status.AccountNow, w status.WindowNow) (string, bool) {
 	for _, phrase := range d.runwaySays(a) {
 		head, back, _ := strings.Cut(phrase, prose.Separator)
@@ -411,8 +337,6 @@ func (d drawn) runwayOut(a status.AccountNow, w status.WindowNow) (string, bool)
 	return "nowhere", !drawn
 }
 
-// outSaid is the run-out words say, from "out ~" to the next separator,
-// "nowhere" where they say none.
 func outSaid(words string) string {
 	_, out, ok := strings.Cut(words, "out ~")
 	if !ok {
@@ -422,7 +346,6 @@ func outSaid(words string) string {
 	return "out ~" + out
 }
 
-// comingOut is where COMING UP says account a's window w runs out.
 func (d drawn) comingOut(a status.AccountNow, w status.WindowNow) string {
 	for i, u := range d.moment.ComingUp {
 		if u.Account == a.ID && u.Window == w.Key && d.coming[i].runsOut {
@@ -432,9 +355,6 @@ func (d drawn) comingOut(a status.AccountNow, w status.WindowNow) string {
 	return "nowhere"
 }
 
-// resets is when each view says account a's window w next resets: Graphs'
-// card, where its chart ends, of one running; and COMING UP, where it says
-// the window resets.
 func (d drawn) resets(a status.AccountNow, w status.WindowNow) []viewSays {
 	var says []viewSays
 	if ch := chartOf(a, w.Key, Trail{}, d.now); ch.spanned {

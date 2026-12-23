@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// graphsHelping is Graphs' help in the look given, open at width columns,
-// tall enough to show it whole, listing keys.
 func graphsHelping(width int, look Look, keys ...Key) Card {
 	f := frameOf(width, 400)
 	f.View, f.Look = Graphs, look
@@ -18,14 +16,10 @@ func graphsHelping(width int, look Look, keys ...Key) Card {
 	return f.Card.card(f)
 }
 
-// graphsSaid is what Graphs' help says at 160 columns, its rows run
-// together.
 func graphsSaid() string {
 	return strings.Join(plainLines(graphsHelping(160, Look{}).body), " ")
 }
 
-// graphsHelpGlyphs are the glyphs Graphs' help explains under the part
-// headed heading, in the look given.
 func graphsHelpGlyphs(look Look, heading string) []glyph {
 	parts := Frame{View: Graphs, Look: look}.graphsHelp()
 	if i := slices.IndexFunc(parts, func(p helpPart) bool { return p.heading == heading }); i >= 0 {
@@ -34,7 +28,6 @@ func graphsHelpGlyphs(look Look, heading string) []glyph {
 	return nil
 }
 
-// drawnGlyphs are the glyphs as they're drawn.
 func drawnGlyphs(glyphs []glyph) []line {
 	drawn := make([]line, len(glyphs))
 	for i, g := range glyphs {
@@ -66,8 +59,6 @@ func TestGraphsHelpListsItsKeysThenEachSectionInThePagesOrder(t *testing.T) {
 	}
 }
 
-// A card's marks are explained as v0.1's legend draws them, so help and the
-// page's foot never draw one apart.
 func TestGraphsHelpDrawsACardsMarksAsTheLegendDoes(t *testing.T) {
 	glyphs := drawnGlyphs(graphsHelpGlyphs(Look{}, "WEEK"))
 	for _, item := range burnLegend(400, true) {
@@ -85,9 +76,6 @@ func TestGraphsHelpDrawsACardsMarksAsTheLegendDoes(t *testing.T) {
 	}
 }
 
-// In colour, the room left is keyed in each ink a window's state gives it,
-// as a card fills it; without colour, which can't tell them apart, in the
-// lasting window's alone.
 func TestGraphsHelpKeysAWindowsInkOnlyInColour(t *testing.T) {
 	rooms := func(look Look) []theme.Token {
 		var tokens []theme.Token
@@ -113,8 +101,6 @@ func TestGraphsHelpKeysAWindowsInkOnlyInColour(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK's shades are drawn as its grid draws an hour at each level,
-// in each look.
 func TestGraphsHelpDrawsTheFiveShadesAsTheGridDrawsAnHour(t *testing.T) {
 	for _, tc := range []struct {
 		name string

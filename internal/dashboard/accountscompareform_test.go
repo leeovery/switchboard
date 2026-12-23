@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// comparedAccounts are n accounts configured, by short ids alone, or, where
-// long is set, each labelled 24 cells, the most a name column takes.
 func comparedAccounts(n int, long bool) config.Accounts {
 	accounts := make(config.Accounts, n)
 	for i := range accounts {
@@ -29,17 +27,10 @@ func comparedAccounts(n int, long bool) config.Accounts {
 	return accounts
 }
 
-// compareWidths are the widths Compare's form is held to.
 const compareWidthsFrom, compareWidthsTo = 40, 220
 
-// Compare is drawn wide from the width where its wide form's parts fit at
-// their leasts, and turned narrower, switching once as the width grows: the
-// labels' column, 24, and its gap, 2, then the first two accounts' columns
-// and all accounts', which never give way, each at least 19 cells, or the
-// widest head and a cell: from 83 with short names, from 101 with names of
-// 24 cells, however many there are, as no number heads a name. The rest of
-// the accounts' columns give way, so how many there are past two moves nothing.
-// With fewer than two there's nothing to compare, and it's never wide.
+// Labels 24, gap 2, then three columns of 19 or the widest head and a cell: from
+// 83 with short names, 101 with names of 24 cells.
 func TestCompareIsWideFromWhereItsLeastsFit(t *testing.T) {
 	never := compareWidthsTo + 1
 	tests := []struct {
@@ -72,8 +63,6 @@ func TestCompareIsWideFromWhereItsLeastsFit(t *testing.T) {
 	}
 }
 
-// With no accounts configured, Compare draws nothing, and help tells of no
-// focus at any width.
 func TestComparesHelpTellsOfNoFocusWithNoAccounts(t *testing.T) {
 	t.Parallel()
 	const focus = "← and → move the focus along the columns"
@@ -84,9 +73,6 @@ func TestComparesHelpTellsOfNoFocusWithNoAccounts(t *testing.T) {
 	}
 }
 
-// Compare's form never hangs on the data: it's the same before the period's
-// page is read and after, over every period, as its parts are the config's
-// alone.
 func TestComparesFormNeverHangsOnTheData(t *testing.T) {
 	versions := comparedVersions(t)
 	pages := []*views.AccountsPage{nil}
@@ -107,11 +93,6 @@ func TestComparesFormNeverHangsOnTheData(t *testing.T) {
 	}
 }
 
-// What's drawn, its focus told by help and its accounts told by the heading
-// agree with CompareWide at every width: wide, a column an account under
-// their heads, its focus in help, and the heading saying which it shows of
-// more than fit; turned, a row an account, its groups headed down the left,
-// no focus in help and nothing in the heading.
 func TestComparesDrawingHelpAndHeadingAgreeWithItsForm(t *testing.T) {
 	const focus = "← and → move the focus along the columns"
 	for _, configured := range []config.Accounts{threeFramed, tenFramed, comparedAccounts(10, true)} {
@@ -135,9 +116,6 @@ func TestComparesDrawingHelpAndHeadingAgreeWithItsForm(t *testing.T) {
 	}
 }
 
-// The bounds Compare's least is reckoned at say every figure whole and
-// positive, however many accounts are configured, the ledger's most dollars
-// holding all accounts' plans and worth where the bounds would pass it.
 func TestComparesBoundsSayEveryFigureWhole(t *testing.T) {
 	for _, n := range []int{1, 10, 100, 1000} {
 		for _, figure := range compareFigures(n) {
@@ -149,12 +127,6 @@ func TestComparesBoundsSayEveryFigureWhole(t *testing.T) {
 	}
 }
 
-// The moves are bound by their shortest form, the count alone, as every
-// row's bound is, so they leave the least at 19, with three accounts
-// configured or ten: every one of three shows at 108, and six of ten at
-// 160. A column says the moves whole, in and out, where they fit it less a
-// cell, else their count: side's at their bound, 28 cells whole, in a column
-// of 29 and of 28.
 func TestComparesMovesAreBoundByTheirShortestForm(t *testing.T) {
 	for _, configured := range []config.Accounts{threeFramed, tenFramed} {
 		f := frameOf(108, 37)
@@ -189,9 +161,6 @@ func TestComparesMovesAreBoundByTheirShortestForm(t *testing.T) {
 	}
 }
 
-// Every form of all accounts' worth against its price, where some plans
-// aren't known, says how many are, as its ratio is of those alone: so no
-// form drops it while a shorter one holds it.
 func TestAllAccountsAgainstItsPriceKeepsThePlansKnownInEveryForm(t *testing.T) {
 	page := comparedPage(views.LengthThisWeek.Now(), comparedVersions(t), compareWork, comparePersonal, compareSide, compareAll)
 	page.All.Plan.Plans = views.PlansKnown{Known: 2, Of: 3}
@@ -202,8 +171,6 @@ func TestAllAccountsAgainstItsPriceKeepsThePlansKnownInEveryForm(t *testing.T) {
 	}
 }
 
-// comparedWorld is a world Compare is drawn of: the accounts configured,
-// the rows of its page, every account's last, and its document.
 type comparedWorld struct {
 	name       string
 	configured config.Accounts
@@ -211,10 +178,6 @@ type comparedWorld struct {
 	doc        status.Document
 }
 
-// comparedWorlds are the worlds of Compare's frames at their widest
-// figures: ten accounts, work's extra usage on and its limits hit by two
-// windows, as over a month; the first two, three and nine of them; and
-// three, side's plan not known.
 func comparedWorlds() []comparedWorld {
 	ten := tenRows()
 	ten[0].limits = map[string]int{"5h": 19, "7d": 2}
@@ -235,15 +198,8 @@ func comparedWorlds() []comparedWorld {
 	})
 }
 
-// formTaken is the form a row's value takes in a column the cells given, by
-// its place among its forms, the fullest 0.
 type formTaken struct{ cells, form int }
 
-// Wherever Compare is drawn wide, in every world and over every period, each
-// row's value takes the fullest of its forms its column holds, and never a
-// figure cut: the form it takes fits its column whole, and a wider column
-// never gives it a shorter form. Its form switches once as the frame widens,
-// at the one width over every period.
 func TestComparesValuesCutNoFigureAtAnyWidth(t *testing.T) {
 	t.Parallel()
 	versions := comparedVersions(t)

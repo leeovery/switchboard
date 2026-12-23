@@ -278,7 +278,6 @@ func TestLay(t *testing.T) {
 	}
 }
 
-// An example row's parts, in switchboard's order.
 const (
 	callIDPart = iota
 	callDirPart
@@ -292,12 +291,6 @@ const (
 	wordsPart
 )
 
-// switchboard is an example row of parts, shaped as the Switchboard's once
-// were: a call's id, its directory, what it's doing, ▸'s from and the
-// account; the bends' room, after the plugs' gap; the jacks, the gap to the
-// lines and the lines' label and percentage; the lines' bars past 16 cells,
-// and their first 16; and the lines' words, or usage's short form. Its
-// turns interleave narrowing, leaving and a part that grows.
 var switchboard = []flex.Part{
 	callIDPart:      {Least: 4, Natural: 4},
 	callDirPart:     {Least: 6, Natural: 12, Narrows: 2, Gap: 1},
@@ -311,9 +304,6 @@ var switchboard = []flex.Part{
 	wordsPart:       {Least: 22, Natural: 22, Leaves: 4, Kept: 14},
 }
 
-// Lay takes an example row's turns in order, each only while the parts pass
-// the room, and gives what a leaving frees past what's lacking to the part
-// that grows.
 func TestLayTakesAnExampleRowsTurnsInOrder(t *testing.T) {
 	type columns struct {
 		room, bars, dir, account int
@@ -361,7 +351,6 @@ func TestLayTakesAnExampleRowsTurnsInOrder(t *testing.T) {
 	}
 }
 
-// The Log's tail's parts, in logTail's order.
 const (
 	beforePart = iota
 	extraPart
@@ -370,11 +359,6 @@ const (
 	shortPart
 )
 
-// logTail are the Log's Requests' last columns as its spread has them: the
-// columns before, from its left; an extra, which leaves first; stopped;
-// routing, cut to 24 cells before it folds into stopped, and taking the odd
-// cell where the two share; and the cells short of the last column it ends,
-// once whole, which fold with it.
 var logTail = []flex.Part{
 	beforePart:  {Least: 100, Natural: 100},
 	extraPart:   {Least: 6, Natural: 6, Leaves: 1, Gap: 2},
@@ -384,8 +368,7 @@ var logTail = []flex.Part{
 }
 
 func TestLaySharesTheLogsTailAsItsSpreadDoes(t *testing.T) {
-	// Each row's spans are logTail's parts', in its order: the columns before,
-	// the extra, stopped, routing and the cells short.
+	// Spans are in logTail's order: the columns before, extra, stopped, routing, short.
 	tests := []struct {
 		width int
 		want  []flex.Span
@@ -411,8 +394,6 @@ func TestLaySharesTheLogsTailAsItsSpreadDoes(t *testing.T) {
 	}
 }
 
-// laid is what Lay made of the parts given in room: the parts as it holds
-// them, their spans, and whether they fit.
 type laid struct {
 	given, parts []flex.Part
 	room         int
@@ -420,8 +401,6 @@ type laid struct {
 	fits         bool
 }
 
-// layRules are what Lay holds to, whatever it's given, each saying how a
-// layout breaks it, or nothing.
 var layRules = []struct {
 	name  string
 	broke func(laid) string
@@ -437,9 +416,6 @@ var layRules = []struct {
 	{"more room never takes more away", tookMoreWithMore},
 }
 
-// A part a first pass decided on is laid again by a second: gone where it
-// gave way keeping nothing; fixed at what it kept, its gap kept, where it
-// gave way; and any other as it was, giving way and narrowing no more.
 func TestAPartDecidedOnIsLaidAgain(t *testing.T) {
 	part := flex.Part{Least: 4, Natural: 12, Most: 20, Grows: true, Narrows: 2, Leaves: 3, Kept: 4, Gap: 2, Odd: true}
 	tests := []struct {
@@ -480,11 +456,6 @@ func TestLayHoldsItsRulesWhateverItsGiven(t *testing.T) {
 	}
 }
 
-// drawnParts are as many as seven parts r draws, of every kind Lay is given:
-// fixed and narrowing, growing to a most and with none, narrowing in a turn
-// or freely, giving way to nothing or keeping some, with gaps and odd cells;
-// and now and then one with a number past what Lay holds it to, as unheld
-// draws it.
 func drawnParts(r *rand.Rand) []flex.Part {
 	parts := make([]flex.Part, r.IntN(8))
 	for i := range parts {
@@ -507,9 +478,6 @@ func drawnParts(r *rand.Rand) []flex.Part {
 	return parts
 }
 
-// unheld are the ways a part's numbers pass what Lay holds them to: a natural
-// past its most or under its least; a most under its least; what it keeps
-// past its least; and a least, most, turn to narrow in, Kept or gap under 0.
 var unheld = []func(r *rand.Rand, p *flex.Part){
 	func(r *rand.Rand, p *flex.Part) { p.Natural = p.Most + 1 + r.IntN(10) },
 	func(r *rand.Rand, p *flex.Part) { p.Natural = p.Least - 1 - r.IntN(10) },
@@ -522,9 +490,6 @@ var unheld = []func(r *rand.Rand, p *flex.Part){
 	func(r *rand.Rand, p *flex.Part) { p.Gap = -1 - r.IntN(3) },
 }
 
-// heldParts are the parts as Lay holds them: no number under 0, a most no
-// less than the least, a natural within the two, and what a part keeps no
-// more than its least.
 func heldParts(parts []flex.Part) []flex.Part {
 	held := make([]flex.Part, len(parts))
 	for i, p := range parts {
@@ -539,12 +504,10 @@ func heldParts(parts []flex.Part) []flex.Part {
 	return held
 }
 
-// free reports whether the part narrows freely and hasn't given way.
 func free(p flex.Part, s flex.Span) bool {
 	return p.Narrows == 0 && !s.Left
 }
 
-// end is the cell after the spans' last.
 func end(spans []flex.Span) int {
 	if len(spans) == 0 {
 		return 0
@@ -552,10 +515,6 @@ func end(spans []flex.Span) int {
 	return spans[len(spans)-1].At + spans[len(spans)-1].Size
 }
 
-// floorAt is how many cells the parts take, their gaps among them, with the
-// turns before turn taken, and turn's narrowing too where narrowed says: each
-// part that gave way at its Kept, shown only where it keeps some; each free
-// part, and each that narrowed, at its least; and the rest at their naturals.
 func floorAt(parts []flex.Part, turn int, narrowed bool) int {
 	taken, first := 0, true
 	for _, p := range parts {
@@ -701,8 +660,6 @@ func sharedUnevenly(l laid) string {
 	return ""
 }
 
-// sharers are the free parts that grow, to a most or with none as mosts says,
-// those marked Odd first.
 func sharers(l laid, mosts bool) []int {
 	var odd, rest []int
 	for i, p := range l.parts {
@@ -717,7 +674,6 @@ func sharers(l laid, mosts bool) []int {
 	return append(odd, rest...)
 }
 
-// grown is how far part i grew past its natural.
 func grown(l laid, i int) int {
 	return l.spans[i].Size - l.parts[i].Natural
 }

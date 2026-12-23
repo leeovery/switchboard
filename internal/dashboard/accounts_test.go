@@ -11,9 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// What the preferences keep of Accounts reads back as it was kept: the
-// sub-tab and Tokens' split, by their names; never what's chosen in it,
-// which is the run's alone.
 func TestAccountsChoicesAreKeptByNameAndReadBack(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -40,8 +37,6 @@ func TestAccountsChoicesAreKeptByNameAndReadBack(t *testing.T) {
 	}
 }
 
-// What the preferences kept that names nothing Accounts knows, as a later
-// build's, shows as Accounts opens: Compare.
 func TestAccountsChoicesKeptThatNameNothingReadAsItOpens(t *testing.T) {
 	for _, kept := range []theme.AccountsPrefs{{View: "chart"}, {View: "Detail"}, {Period: "30-days"}, {Split: "by model"}} {
 		if got := AccountsKept(kept); !reflect.DeepEqual(got, AccountsShown{}) {
@@ -50,10 +45,6 @@ func TestAccountsChoicesKeptThatNameNothingReadAsItOpens(t *testing.T) {
 	}
 }
 
-// With one account, Compare goes, whatever was kept: Detail shows it in its
-// place, the one there is, whatever was chosen, and Tokens stays. With more,
-// the sub-tab shown is drawn, and Detail shows the account chosen, or all
-// accounts.
 func TestOneAccountIsShownInDetailAlone(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -80,11 +71,6 @@ func TestOneAccountIsShownInDetailAlone(t *testing.T) {
 	}
 }
 
-// Accounts' heading row names it and its sub-tabs, Compare, Detail and
-// Tokens, the one drawn picked out, and [ ] after them; with one account,
-// Detail and Tokens, Compare gone; and at its right its period's readout,
-// the range between - and +, when between < and >, the rule ending three
-// cells short of it.
 func TestAccountsHeadingRow(t *testing.T) {
 	const named = "ACCOUNTS    Compare  Detail  Tokens  [ ]  "
 	tests := []struct {
@@ -125,9 +111,6 @@ func TestAccountsHeadingRow(t *testing.T) {
 	}
 }
 
-// On a phone, Accounts' heading sets its sub-tabs two cells after its name, its
-// period's readout on the row under them, at the right, and the view starts two rows
-// on, as accounts-phone-compare-52 draws it.
 func TestAccountsHeadingOnAPhone(t *testing.T) {
 	f := frameOf(52, 49)
 	f.View, f.Accounts = Accounts, AccountsShown{Accounts: threeConfigured}
@@ -144,11 +127,6 @@ func TestAccountsHeadingOnAPhone(t *testing.T) {
 	}
 }
 
-// Accounts' form is built once a frame, as the Overview's sections are:
-// every look a frame Built of a moment takes, its page, how it scrolls, its
-// click targets and its bars filled, shares one drawing of Compare's body,
-// Detail's panel or its stack, naming the windows no more often than
-// the page alone does; and its bars filled draw nothing.
 func TestAccountsFormIsBuiltOnceAFrame(t *testing.T) {
 	doc, page := phoneDoc(), phonePage(t)
 	tests := []struct {
@@ -185,8 +163,6 @@ func TestAccountsFormIsBuiltOnceAFrame(t *testing.T) {
 	}
 }
 
-// namingCounted is the frame naming each window by its key, and how many
-// times it has named one.
 func namingCounted(f Frame) (Frame, *int) {
 	named := new(int)
 	f.WindowName = func(key string) string {
@@ -196,12 +172,6 @@ func namingCounted(f Frame) (Frame, *int) {
 	return f, named
 }
 
-// Accounts' views, scrolled a row at a time, show each heading with the
-// first row under it, or end the page over the heading, at any height and
-// however far they're scrolled: Compare's groups; Detail's USAGE, the rule
-// over the last six weeks and SESSIONS; and turned and stacked, Compare's and
-// Detail's parts, each under its heading. A heading on the page's first row
-// stays, as the page has no row over it to end on.
 func TestAccountsShowNoHeadingWithoutItsFirstRow(t *testing.T) {
 	t.Parallel()
 	_, sessions, _ := overviewWorld()
@@ -244,14 +214,10 @@ func TestAccountsShowNoHeadingWithoutItsFirstRow(t *testing.T) {
 	}
 }
 
-// plain is a row's text, trimmed at its right.
 func plain(row string) string {
 	return strings.TrimRight(row, " ")
 }
 
-// headingAlone is the first of the view's rows, as cells reads them, that
-// leads with one of the headings given with none of the rows under it
-// drawn on, -1 where none does.
 func headingAlone(view []string, cells func(string) string, headings []string) int {
 	for y, row := range view {
 		text := strings.TrimLeft(cells(row), " ")

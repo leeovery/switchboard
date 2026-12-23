@@ -29,8 +29,6 @@ func TestCOMINGUPSaysWhatsNextSoonestFirst(t *testing.T) {
 	capped.Reserve = 0.1
 	modelCapped := readAccount("fable", sessionOf(0.2, 2*time.Hour), weekOf(0.3, 3*quota.Day), windowOf("7d_oi", "Fable week", 0.95, 2*quota.Day))
 	modelCapped.Reserve = 0.1
-	// refusedAt is an account at its limit till now and limit, holding back
-	// its every request, its token refused till now and refused.
 	refusedAt := func(limit, refused time.Duration) status.Account {
 		a := readAccount("held", sessionOf(0.3, 3*time.Hour), weekOf(0.3, 3*quota.Day))
 		a.Limit = status.Limit{ID: 1, Until: now.Add(limit)}
@@ -197,16 +195,12 @@ func TestCOMINGUPListsEverythingTheDocumentGivesWhateverItsWindow(t *testing.T) 
 	}
 }
 
-// comingDrawn is COMING UP of doc at now drawn in body, on a canvas of the
-// frame's size, in its look.
 func comingDrawn(f Frame, doc status.Document, now time.Time, body bounds) []string {
 	c := newCanvas(f.Width, f.Height)
 	f.comingSection(doc, now).draw(c, body)
 	return c.rows(f.Look)
 }
 
-// comingOf is a document of the accounts work, personal and side whose
-// COMING UP is the things given.
 func comingOf(things ...status.Upcoming) status.Document {
 	doc := routerDoc("side", 0, readAccount("work", sessionOf(0.2, time.Hour), weekOf(0.3, 3*quota.Day)), readAccount("personal", sessionOf(0.4, 2*time.Hour), weekOf(0.6, 2*quota.Day)), readAccount("side", sessionOf(0.1, 4*time.Hour), weekOf(0.7, 5*quota.Day)))
 	doc.ComingUp = things
@@ -380,9 +374,6 @@ func TestCOMINGUPNamesAnAccountOutOfThePoolFaint(t *testing.T) {
 	}
 }
 
-// COMING UP's time carries its weekday on another day, even within a day;
-// a run-out's, more than a day ahead, is its weekday alone, but on now's
-// weekday, dated.
 func TestCOMINGUPsTimeCarriesItsWeekdayOnAnotherDayEvenWithinADay(t *testing.T) {
 	tests := map[string]struct {
 		h    happening

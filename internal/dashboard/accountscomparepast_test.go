@@ -15,15 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// comparedWidths are the widths Compare's rules over a past period hold at:
-// turned at 52 and 73, wide at 104, 160 and 173.
 var comparedWidths = []int{52, 73, 104, 160, 173}
 
-// goneCharted is chartedPage as the views give it of the period gone given:
-// its weeks ending before this week, each whole, none so far, the last named
-// on the axis so a bold name would show; its worth's buckets gone, none to
-// come; and work's week run out after the period's last day, named by its
-// date.
 func goneCharted(t *testing.T, period views.Period) views.AccountsPage {
 	page := chartedPage(t)
 	page.Period, page.ThisWeek = period, false
@@ -39,15 +32,10 @@ func goneCharted(t *testing.T, period views.Period) views.AccountsPage {
 	return page
 }
 
-// chartedRows are the page's rows Compare charts: each account's, then all
-// accounts'.
 func chartedRows(page *views.AccountsPage) []*views.AccountsRow {
 	return []*views.AccountsRow{&page.Rows[0], &page.Rows[1], &page.Rows[2], &page.All}
 }
 
-// toFriday is the page with each column's worth run to Friday, as
-// chartedWorth has it and $10 more, so at now the bucket now falls in is
-// one the axis names at every width; none to come where the period is gone.
 func toFriday(page views.AccountsPage) views.AccountsPage {
 	for i, row := range chartedRows(&page) {
 		gone := row.WorthBy[0].Gone
@@ -59,7 +47,6 @@ func toFriday(page views.AccountsPage) views.AccountsPage {
 	return page
 }
 
-// lastWeek is the week before now's, as < steps back to it.
 func lastWeek(t *testing.T) views.Period {
 	t.Helper()
 	last, ok := views.LengthThisWeek.Now().Back(now, time.Monday, time.Time{})
@@ -69,17 +56,12 @@ func lastWeek(t *testing.T) views.Period {
 	return last
 }
 
-// comparedOver is Compare of the auto world's three accounts, work's token's
-// year up in 21 days, as text alone, of a terminal the width given, over
-// the page's period, its dial gone where the period is.
 func comparedOver(t *testing.T, width int, page views.AccountsPage) (Frame, status.Document) {
 	f, _ := threeCompared(t, width, turnedRows)
 	f.Accounts.Page = &page
 	return f.over(page.Period), usageWorld(extraOff, tokenLeft("work", 21))
 }
 
-// comparedCanvas is Compare's rows under its heads as its form draws them:
-// wide, its rows' own canvas; turned, the whole of it.
 func comparedCanvas(f Frame, doc status.Document) *canvas {
 	if f.CompareWide() {
 		return f.comparing(doc, routedAt).rows()
@@ -87,11 +69,6 @@ func comparedCanvas(f Frame, doc status.Document) *canvas {
 	return f.turned(doc, routedAt).turnedWhole().c
 }
 
-// In a past period what tells the moment leaves Compare, wide or turned:
-// the state under each name, the token's row and WEEK USED. Wide, the heads
-// are the names alone, a click on them their one row, and BY MODEL moves up
-// to the row after a blank under them; turned, BY MODEL is its first row.
-// At now each shows.
 func TestAPastComparesMomentLeavesAndBYMODELMovesUp(t *testing.T) {
 	for _, width := range comparedWidths {
 		for _, page := range []views.AccountsPage{chartedPage(t), goneCharted(t, lastWeek(t))} {
@@ -125,9 +102,6 @@ func TestAPastComparesMomentLeavesAndBYMODELMovesUp(t *testing.T) {
 	}
 }
 
-// In a past period Compare draws no WEEK USED, but fills its bars as at
-// now, as they're the moment's: so n, within the ease after a reading
-// lands, doesn't raise them from empty.
 func TestAPastCompareFillsWEEKUSEDsBarsAsAtNow(t *testing.T) {
 	for _, width := range comparedWidths {
 		f, doc := comparedOver(t, width, chartedPage(t))
@@ -139,10 +113,6 @@ func TestAPastCompareFillsWEEKUSEDsBarsAsAtNow(t *testing.T) {
 	}
 }
 
-// A past period's WEEKS names no week so far and no month bold, as this
-// week doesn't show: its last week's name, or at 12 months back its last
-// month's, in text.subtle, as every other's; and wherever WEEKS draws its
-// peaks, none is so far.
 func TestAPastComparesWEEKSNameNoneBoldOrSoFar(t *testing.T) {
 	year, ok := views.LengthTwelveMonths.Now().Back(now, time.Monday, time.Time{})
 	if !ok {
@@ -177,8 +147,6 @@ func TestAPastComparesWEEKSNameNoneBoldOrSoFar(t *testing.T) {
 	}
 }
 
-// A past period's WORTH marks no bucket as now's: no name on its axis is
-// bold. At now, today's is.
 func TestAPastComparesWORTHMarksNoBucketNow(t *testing.T) {
 	for _, width := range comparedWidths {
 		for _, page := range []views.AccountsPage{toFriday(chartedPage(t)), toFriday(goneCharted(t, lastWeek(t)))} {
@@ -203,8 +171,6 @@ func TestAPastComparesWORTHMarksNoBucketNow(t *testing.T) {
 	}
 }
 
-// In a past period left at its last reset names the day the week ran out
-// as the views name it, by its date: "0% (limit 30 Sep)".
 func TestAPastComparesLeftAtItsLastResetNamesTheDayItRanOut(t *testing.T) {
 	for _, width := range comparedWidths[2:] {
 		f, doc := comparedOver(t, width, goneCharted(t, lastWeek(t)))
@@ -220,10 +186,6 @@ func TestAPastComparesLeftAtItsLastResetNamesTheDayItRanOut(t *testing.T) {
 	}
 }
 
-// A period gone whose last week is this week, as yesterday on any day but
-// a week's first, draws this week as now does: under each column's last
-// week its so far, …, and the last name on the axis bold where no …
-// stands in its place, as of a row whose last week isn't so far.
 func TestAGonePeriodEndingThisWeekDrawsItAsNow(t *testing.T) {
 	yesterday, ok := views.LengthToday.Now().Back(routedAt, time.Monday, time.Time{})
 	if !ok {
@@ -259,10 +221,6 @@ func TestAGonePeriodEndingThisWeekDrawsItAsNow(t *testing.T) {
 	}
 }
 
-// Wide, in a past period, a click on a column's heads is on its name alone:
-// one zone a column shown, on the names' row; the focused column's
-// bg.selection is on that row alone; and the rows scroll from two rows
-// under it, BY MODEL's, the blank row between held.
 func TestAPastComparesHeadsAreOneRow(t *testing.T) {
 	for _, width := range comparedWidths[2:] {
 		f, doc := comparedOver(t, width, goneCharted(t, lastWeek(t)))

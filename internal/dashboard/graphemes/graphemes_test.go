@@ -10,13 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/graphemes"
 )
 
-// glyph is a character and the cells it takes.
 type glyph struct {
 	text  string
 	cells int
 }
 
-// all are text's characters, as In gives them.
 func all(text string) []glyph {
 	var gs []glyph
 	for g, cells := range graphemes.In(text) {
@@ -74,11 +72,6 @@ func TestRangingOverInAllocatesNothing(t *testing.T) {
 	}
 }
 
-// Every pair of ASCII bytes, box drawing characters and block elements, and
-// each of those before a character that can join it, a wide one and a flag,
-// splits as the grapheme cluster rules split it, each part the cells they
-// give it: telling a plain character alone, as In does, never parts what
-// they'd join.
 func TestInSplitsPlainCharactersAsTheClusterRulesDo(t *testing.T) {
 	var firsts []string
 	for r := range rune(utf8.RuneSelf) {
@@ -98,8 +91,6 @@ func TestInSplitsPlainCharactersAsTheClusterRulesDo(t *testing.T) {
 	}
 }
 
-// clusters are text's characters as the grapheme cluster rules split them,
-// each with its cells, two at the most, as In gives them.
 func clusters(text string) []glyph {
 	var gs []glyph
 	for text != "" {

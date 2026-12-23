@@ -5,17 +5,10 @@ import (
 	"strconv"
 )
 
-// graphsHelp are Trends' parts as help explains them, after its keys, in the
-// page's order: WEEK's burn-down cards, with the pool's line under them;
-// POOL; GLANCE; WHEN YOU WORK; YEAR; BY MONTH; MODELS BY DAY; and the room
-// the page gives its sections, and how it scrolls.
 func (f Frame) graphsHelp() []helpPart {
 	return []helpPart{f.burnDownsHelp(), f.poolStackHelp(), glanceHelp(), f.whenHelp(), f.trendsYearHelp(), byMonthHelp(), modelsHelp(), graphsRoomHelp()}
 }
 
-// trendsYearHelp is YEAR as help explains it: its grid over the last 12
-// months, its shades and v; its totals; then its five shades, each drawn as
-// the grid draws a day at its level.
 func (f Frame) trendsYearHelp() helpPart {
 	return helpPart{
 		heading: GraphsYear.heading(),
@@ -30,8 +23,6 @@ func (f Frame) trendsYearHelp() helpPart {
 	}
 }
 
-// modelsHelp is MODELS BY DAY as help explains it: each family's worth a day
-// over eight weeks, on one scale; then the days to come's mark.
 func modelsHelp() helpPart {
 	return helpPart{
 		heading: GraphsModels.heading(),
@@ -44,14 +35,6 @@ func modelsHelp() helpPart {
 	}
 }
 
-// burnDownsHelp is WEEK's cards as help explains them: what a card charts,
-// how they lie across, and over what clock; its words, Runway's, and what
-// changes them; where it's heading, why that's straight and its ✕; the
-// reserve; the window's ink; an account with nothing to draw; and the pool's
-// line.
-// Then a key to a card's marks, each drawn as v0.1's legend draws it, the
-// room left, where the look has colour, in each ink a window's state gives
-// it.
 func (f Frame) burnDownsHelp() helpPart {
 	room := glyph{drawn: line{roomIn(lastingInk)}, means: "the room left, to now"}
 	var inks []glyph
@@ -101,9 +84,6 @@ func (f Frame) burnDownsHelp() helpPart {
 	}
 }
 
-// poolStackHelp is POOL as help explains it: its span; each account's room
-// stacked, the total its top edge; where it's heading, faint; how two
-// accounts share a cell; and what it draws without colour.
 func (f Frame) poolStackHelp() helpPart {
 	return helpPart{
 		heading: GraphsPool.heading(),
@@ -123,8 +103,6 @@ func (f Frame) poolStackHelp() helpPart {
 	}
 }
 
-// glanceHelp is GLANCE as help explains it: a row an account and the pool,
-// its week a sparkline, its room and usage's words; and its width.
 func glanceHelp() helpPart {
 	return helpPart{
 		heading: GraphsGlance.heading(),
@@ -143,9 +121,6 @@ func glanceHelp() helpPart {
 	}
 }
 
-// whenHelp is WHEN YOU WORK as help explains it: its grid, the weeks it
-// counts and the requests it counts; then its shades, each drawn as the grid
-// draws an hour at its level.
 func (f Frame) whenHelp() helpPart {
 	grid := hoursGrid{look: f.Look}
 	return helpPart{
@@ -167,10 +142,6 @@ func (f Frame) whenHelp() helpPart {
 	}
 }
 
-// graphsRoomHelp is the room Graphs gives its sections as help explains it:
-// each shown at any size, in its order, and kept; where rows to spare go;
-// how the page scrolls short of room; and the charts moving on with the
-// clock.
 func graphsRoomHelp() helpPart {
 	return helpPart{
 		heading: "ROOM",

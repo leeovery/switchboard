@@ -13,8 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// placedAt are the rows the sections laid out are at, from the first
-// heading, in the page's order.
 func placedAt(l graphsLaid) []int {
 	var at []int
 	for _, s := range l.sections {
@@ -23,10 +21,6 @@ func placedAt(l graphsLaid) []int {
 	return at
 }
 
-// The design's worked sizes, with WEEK shown, three accounts two cards a row
-// where two fit: at 160 by 37, the words have rows of their own and the
-// charts 8 rows; at 108 by 44, 12; on a phone of 73 by 62, a card a row, 11;
-// and with four accounts on that phone, 7.
 func TestGraphsLaysTheDesignsWorkedSizesOut(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -59,7 +53,6 @@ func TestGraphsLaysTheDesignsWorkedSizesOut(t *testing.T) {
 	}
 }
 
-// rowsToLastDrawn are the rows from c's first to its last that isn't blank.
 func rowsToLastDrawn(c *canvas) int {
 	rows := 0
 	for y := range c.height() {
@@ -70,14 +63,6 @@ func rowsToLastDrawn(c *canvas) int {
 	return rows
 }
 
-// Each section takes its heading's rows and its own, as what draws it
-// counts them: WEEK's to the foot of its last card's axis; POOL's as
-// its stack takes them; GLANCE's to the last row it draws across its
-// columns, of the configured accounts and whether they're a pool; WHEN YOU
-// WORK's as its grid counts them across its columns; and GLANCE and WHEN
-// YOU WORK side by side, each the taller's. So at the design's sections
-// frame, 173 by 53, with WEEK, POOL, GLANCE and WHEN YOU WORK shown, at 180
-// by 53, where they pair, and on a phone, of one account and of three.
 func TestGraphsHoldsEachSectionToItsOwnRows(t *testing.T) {
 	shown := GraphsSectionsNamed([]string{"week", "pool", "glance", "when"})
 	tests := []struct {
@@ -119,7 +104,6 @@ func TestGraphsHoldsEachSectionToItsOwnRows(t *testing.T) {
 	}
 }
 
-// stepIndex is the step's place among graphsSteps.
 func stepIndex(t *testing.T, s graphsStep) int {
 	t.Helper()
 	i := slices.Index(graphsSteps(), s)
@@ -129,11 +113,6 @@ func stepIndex(t *testing.T, s graphsStep) int {
 	return i
 }
 
-// Rows to spare go first to the cards' words, a row of their own in every
-// card at once, then to every chart, the cards' and POOL's,
-// the same height, a row at a time, to 19; the rest is blank at the foot. A
-// step is taken only where it fits, and the steps are taken in order, one
-// at a time, as the rows grow from the least.
 func TestGraphsRowsToSpareGoToTheWordsThenToEveryChartARowAtATime(t *testing.T) {
 	for _, shown := range []GraphsSections{{}, GraphsSectionsNamed([]string{"week", "pool"})} {
 		name := strings.Join(shown.Names(), " and ")
@@ -171,8 +150,6 @@ func TestGraphsRowsToSpareGoToTheWordsThenToEveryChartARowAtATime(t *testing.T) 
 	}
 }
 
-// cardChartRows is how tall WEEK's cards' charts are, as laid out: -1 where
-// they differ.
 func cardChartRows(l graphsLaid, s graphsPlaced) int {
 	cards := l.cards(s)
 	h := cards[0].chart.rows - 1
@@ -184,8 +161,6 @@ func cardChartRows(l graphsLaid, s graphsPlaced) int {
 	return h
 }
 
-// sectionsNamed are the sections of the bits of mask shown, the first bit
-// WEEK's.
 func sectionsNamed(mask int) GraphsSections {
 	names := []string{}
 	for _, s := range EveryGraphsSection() {
@@ -196,13 +171,6 @@ func sectionsNamed(mask int) GraphsSections {
 	return GraphsSectionsNamed(names)
 }
 
-// Every section shown is laid out, in the page's order, a hidden one taking
-// no room, a blank row between two; the pool's line after WEEK, where it
-// shows, after its blank row, and a blank row before the next; and the
-// legend while WEEK shows, none else: at 120 columns, where GLANCE and WHEN
-// YOU WORK don't sit side by side, and at 173, where they do, WHEN YOU WORK
-// on GLANCE's row, from a column past its start, the next section after the
-// taller of the two.
 func TestGraphsLaysOutEverySectionShownAndNoneHidden(t *testing.T) {
 	for _, width := range []int{120, 173} {
 		for mask := 1; mask < 1<<len(EveryGraphsSection()); mask++ {
@@ -246,7 +214,6 @@ func TestGraphsLaysOutEverySectionShownAndNoneHidden(t *testing.T) {
 	}
 }
 
-// With one account there's no pool, and no pool's line; with two, there is.
 func TestGraphsHasThePoolsLineOnlyWithAPool(t *testing.T) {
 	for _, tt := range []struct {
 		accounts []string
@@ -264,11 +231,6 @@ func TestGraphsHasThePoolsLineOnlyWithAPool(t *testing.T) {
 	}
 }
 
-// Cards lie across as the design's rule has them: two side by side at the
-// most, where both are 35 cells or more, 4 apart, ⌊(w + 4) / k⌋ − 4 each, the
-// odd cells left at the end, the rest on the rows under, in the same columns;
-// one account's card across the width; and where two don't fit, a card
-// across the width.
 func TestGraphsCardsLieAcrossByTheDesignsRule(t *testing.T) {
 	two := func(each int) []flex.Span { return []flex.Span{{At: 0, Size: each}, {At: each + 4, Size: each}} }
 	tests := []struct {
@@ -295,10 +257,6 @@ func TestGraphsCardsLieAcrossByTheDesignsRule(t *testing.T) {
 	}
 }
 
-// Each card lies in its column of its row of cards, a blank row between two
-// rows: its label; its words on a row of their own and a blank row under
-// them, or on the label's; then its chart and its axis. An odd one last lies
-// under the first, as wide, so every card is the same size.
 func TestGraphsPlacesEachCardsRowsUnderItsSectionsHeading(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -341,9 +299,6 @@ func TestGraphsPlacesEachCardsRowsUnderItsSectionsHeading(t *testing.T) {
 	}
 }
 
-// changedRouted is threeRouted with every account's every reading changed,
-// and new sessions pinned to two of them, so every word the page says of them
-// changes.
 func changedRouted() status.Document {
 	return status.Document{
 		GeneratedAt: now.UTC(), Source: status.SourceRouter, Best: "personal", Router: status.Health{Healthy: true},
@@ -352,13 +307,6 @@ func changedRouted() status.Document {
 	}.WorkedOut(claudeLike)
 }
 
-// The layout changes only on a key, a resize or the config, never as the
-// data does: a read that changes every word, and pins the pool to two of its
-// three accounts, leaves every heading, the pool's line and the legend on
-// their rows, at 120 columns, each heading at a row's start; at 173, where
-// WHEN YOU WORK's heading is on GLANCE's row, beside it; at 68 columns too,
-// where POOL's key of the two pinned would take a row fewer than of the
-// three configured.
 func TestGraphsLayoutHoldsStillAsTheDataChanges(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	marks := []string{"WEEK ", "POOL ", "GLANCE ", "WHEN YOU WORK ", "Σ pool", "▆▆ room left"}

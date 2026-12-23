@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// dayField is the field Your day, holding 08:00-23:00, as frame 7 has it,
-// with the changes given.
 func dayField(changes ...func(*textField)) textField {
 	f := textField{name: "Your day", hint: "start and end, as HH:MM-HH:MM", field: Field{Value: "08:00-23:00", Cursor: 11}}
 	for _, change := range changes {
@@ -18,8 +16,6 @@ func dayField(changes ...func(*textField)) textField {
 	return f
 }
 
-// fieldDrawn is the field drawn from column 2 along row 0, on a canvas width
-// cells wide and 4 rows tall, and the row after it.
 func fieldDrawn(f textField, width int) (*canvas, int) {
 	c := newCanvas(width, 4)
 	return c, f.draw(c, 2, 0, width-2)
@@ -111,7 +107,6 @@ func TestAnEmptyFieldTypedInHasItsCursorFirst(t *testing.T) {
 	}
 }
 
-// A value of 30 cells, wider than the 23 its box holds.
 func TestAValueWiderThanItsRoom(t *testing.T) {
 	const wide = "abcdefghijklmnopqrstuvwxyz0123"
 	tests := []struct {
@@ -148,11 +143,6 @@ func TestAValueWiderThanItsRoom(t *testing.T) {
 	}
 }
 
-// InView moves a field's view as little as shows its cursor: held still
-// while the cursor moves within it; on, where the cursor's past its end;
-// back to the cursor, where it's before its start; and back as far as the
-// value from there to its end fits, so no room's left blank that it could
-// fill.
 func TestAFieldsViewHoldsStillWhileItsCursorMovesWithinIt(t *testing.T) {
 	const wide = "abcdefghijklmnopqrstuvwxyz0123"
 	tests := []struct {
@@ -179,10 +169,7 @@ func TestAFieldsViewHoldsStillWhileItsCursorMovesWithinIt(t *testing.T) {
 	}
 }
 
-// A value of 15 of one glyph, typed in, its cursor at the start, mid-way
-// and at the end: its box 24 cells, from column 11, whatever the glyph's
-// cells; the cursor on a whole glyph, or after the last, inside it; the
-// cells after it blank up to the hint, at column 38.
+// The box is 24 cells from column 11, and the hint at column 38.
 func TestAFieldTypedInLaysItsGlyphsOutInCells(t *testing.T) {
 	glyphs := []struct {
 		name, text string
@@ -236,9 +223,6 @@ func TestAFieldTypedInLaysItsGlyphsOutInCells(t *testing.T) {
 	}
 }
 
-// The cursor reversed where the look has no colour for text.primary as a
-// surface, without colour and in the terminal theme; else on text.primary's
-// colour.
 func TestAFieldsCursorShowsInEveryLook(t *testing.T) {
 	nord := builtin(t, "nord")
 	tests := []struct {
@@ -312,10 +296,6 @@ func TestAFieldsHintGivesWayWhereTheresNoRoom(t *testing.T) {
 	}
 }
 
-// A hidden field draws a dot for each glyph of its value, whatever the
-// glyph, never the value: typed in, its cursor and its view as the dots
-// lay them out, its start cut and marked where they're wider than its box;
-// not typed in, its dots plain, cut so.
 func TestAHiddenFieldDrawsADotAGlyph(t *testing.T) {
 	const secret = "test-token-漢e\u0301😀-hidden-and-more"
 	dots := func(n int) string { return strings.Repeat("•", n) }

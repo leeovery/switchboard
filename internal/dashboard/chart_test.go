@@ -10,25 +10,20 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// chartAt is a chart of a window ten hours long, from 08:00, at now, its
-// readings as given.
+// A window ten hours long, from 08:00.
 func chartAt(now time.Time, readings ...score.Reading) chart {
 	start := time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
 	return chart{start: start, length: 10 * time.Hour, spanned: true, readings: readings, now: now}
 }
 
-// readOn is a reading of use, at the time given on 1 October 2026.
 func readOn(hour, minute int, used float64) score.Reading {
 	return score.Reading{At: time.Date(2026, 10, 1, hour, minute, 0, 0, time.UTC), Utilization: used}
 }
 
-// clockOn is the time given on 1 October 2026, in UTC.
 func clockOn(hour, minute int) time.Time {
 	return time.Date(2026, 10, 1, hour, minute, 0, 0, time.UTC)
 }
 
-// accountAt is doc's account with the given id as it stands at the moment
-// given.
 func accountAt(doc status.Document, id string, at time.Time) status.AccountNow {
 	a, _ := doc.At(at, claudeLike).Account(id)
 	return a
@@ -46,10 +41,6 @@ func TestAWindowResetSinceItWasReadIsChartedFromItsReset(t *testing.T) {
 	}
 }
 
-// Graphs charts a window as the router's next document has it: on the tick
-// after work's session resets, before it's read again, the session has
-// lapsed, and its card is drawn as once the router's next document has it
-// empty, without a reset, rather than over a span it hasn't started.
 func TestOnTheTickASessionLapsesItsCardIsAsTheRoutersNextDocumentHasIt(t *testing.T) {
 	doc := trio()
 	work, _ := doc.Account("work")

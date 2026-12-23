@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/textfield"
 )
 
-// key is the key a terminal sends for name: a key by its name, as left, or
-// one that types name.
 func key(name string) tea.KeyPressMsg {
 	switch name {
 	case "left":
@@ -39,8 +37,6 @@ func key(name string) tea.KeyPressMsg {
 	return tea.KeyPressMsg{Code: []rune(name)[0], Text: name}
 }
 
-// pressed is the field once each key is pressed in it, failing the test at
-// a key it doesn't take.
 func pressed(t *testing.T, field textfield.Text, keys ...string) textfield.Text {
 	t.Helper()
 	for _, k := range keys {
@@ -53,8 +49,6 @@ func pressed(t *testing.T, field textfield.Text, keys ...string) textfield.Text 
 	return field
 }
 
-// graphemes are characters a terminal draws as one, each of more than one
-// rune or two cells wide.
 var graphemes = []struct{ name, text string }{
 	{name: "a CJK character, two cells", text: "漢"},
 	{name: "an emoji, two cells", text: "😀"},
@@ -64,8 +58,6 @@ var graphemes = []struct{ name, text string }{
 	{name: "a letter and a combining accent", text: "e\u0301"},
 }
 
-// edit is a field edited from from by keys, holding value, its cursor at
-// cursor.
 type edit struct {
 	name   string
 	from   textfield.Text
@@ -137,8 +129,7 @@ func TestAFieldLeavesTheKeysThatDontEditIt(t *testing.T) {
 		"esc":    key("esc"),
 		"tab":    key("tab"),
 		"ctrl+c": key("ctrl+c"),
-		// As a terminal with Kitty's keyboard protocol sends them, with the
-		// text the key would type.
+		// As a terminal with Kitty's keyboard protocol sends them.
 		"ctrl+a, carrying its text": {Code: 'a', Mod: tea.ModCtrl, Text: "a"},
 		"alt+b, carrying its text":  {Code: 'b', Mod: tea.ModAlt, Text: "b"},
 	}
@@ -183,11 +174,6 @@ func TestAPastePutsItsTextInAtTheCursor(t *testing.T) {
 	}
 }
 
-// What the field leaves out, typed or pasted: what would disturb the
-// terminal or the line, every control, C0 and C1, the line and paragraph
-// separators, and every control that turns the text's direction; and what
-// it keeps wherever it comes: joiners, tags, variation selectors, spaces of
-// every kind and private-use characters.
 func TestTheFieldLeavesOutOnlyWhatDisturbsTheTerminalOrTheLine(t *testing.T) {
 	tests := []struct {
 		name, put string
@@ -240,9 +226,6 @@ func TestTheFieldLeavesOutOnlyWhatDisturbsTheTerminalOrTheLine(t *testing.T) {
 	}
 }
 
-// Joiners typed a key at a time, in the order they're written, or coming as
-// the keys of a paste a terminal doesn't bracket: each kept where it comes,
-// the cursor after it.
 func TestJoinersTypedInWritingOrderAreKept(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -264,8 +247,6 @@ func TestJoinersTypedInWritingOrderAreKept(t *testing.T) {
 	}
 }
 
-// A paste a terminal doesn't bracket comes as keys, at times many characters
-// to one.
 func TestAPasteThatComesAsAKeyTypesItAll(t *testing.T) {
 	got, ok := textfield.Text{}.Pressed(tea.KeyPressMsg{Code: '0', Text: "08:00-23:00"})
 	if !ok || got.Value() != "08:00-23:00" || got.Cursor() != 11 {

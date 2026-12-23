@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// cardsPage is Graphs width by height showing WEEK, of the accounts
-// configured with the ids given, as text alone, with Runway's lanes over its
-// live view of the week built of doc at at, as the watch builds them.
 func cardsPage(doc status.Document, at time.Time, width, height int, ids ...string) Frame {
 	f := Frame{Width: width, Height: height, View: Graphs, Policy: printPolicy}
 	f.Graphs.Accounts = configured(ids...)
@@ -31,11 +28,8 @@ func cardsPage(doc status.Document, at time.Time, width, height int, ids ...stri
 	return f
 }
 
-// trioIDs are the ids of trio's accounts, in the config's order.
 var trioIDs = []string{"work", "personal", "side"}
 
-// pageCards is f's Graphs of doc at at drawn whole, as the page lays it out,
-// and where it lays WEEK's cards.
 func pageCards(f Frame, doc status.Document, at time.Time) (*canvas, []cardLaid) {
 	laid := f.graphsLaid()
 	c := newCanvas(f.Width, laid.rows)
@@ -48,7 +42,6 @@ func pageCards(f Frame, doc status.Document, at time.Time) (*canvas, []cardLaid)
 	return c, nil
 }
 
-// regionOf is the text of c in the bounds given, a row each, trimmed.
 func regionOf(c *canvas, b bounds) []string {
 	rows := make([]string, b.rows)
 	for y := range rows {
@@ -61,17 +54,10 @@ func regionOf(c *canvas, b bounds) []string {
 	return rows
 }
 
-// labelOf is the text of the card's label row on c, from its first column
-// to its last.
 func labelOf(c *canvas, card cardLaid) string {
 	return regionOf(c, bounds{x: card.chart.x, y: card.label, width: card.chart.width, rows: 1})[0]
 }
 
-// Each configured account has a card in WEEK, in the config's order, where
-// the page lays it out: its label, its name and marks, from its first
-// column, and its chart and axis as the card of its week draws them, its ✕
-// where Runway's lane says its hold began; two across where two fit, one
-// where they don't.
 func TestGraphsDrawsEveryAccountsCardWhereThePageLaysItOut(t *testing.T) {
 	four := trio(func(d *status.Document) { d.Accounts = append(d.Accounts, printAccount("client", 0.2, 0.47, 0)) })
 	tests := []struct {
@@ -124,9 +110,6 @@ func TestGraphsDrawsEveryAccountsCardWhereThePageLaysItOut(t *testing.T) {
 	}
 }
 
-// A card's words are on a row of their own under its label where the page
-// has rows to spare for them, as at 160 by 37; else on the label's row,
-// ending at the card's last column, as at 108 by 44.
 func TestGraphsCardsHeadsTakeTheFormTheStepGives(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -156,14 +139,11 @@ func TestGraphsCardsHeadsTakeTheFormTheStepGives(t *testing.T) {
 	}
 }
 
-// chartOnly are the rows of the card's chart on c, its axis left off.
 func chartOnly(c *canvas, card cardLaid) []string {
 	rows := regionOf(c, card.chart)
 	return rows[:len(rows)-1]
 }
 
-// emptyButNow reports whether the rows given hold now's line alone, the
-// same column down every one.
 func emptyButNow(rows []string) bool {
 	for _, row := range rows {
 		if strings.TrimLeft(row, " ") != nowLine || len(row) != len(rows[0]) {
@@ -173,9 +153,6 @@ func emptyButNow(rows []string) bool {
 	return true
 }
 
-// A card whose account has nothing to draw, not read yet, whose first read
-// failed, or with no usable token, has its chart empty but for now's line;
-// its words as Runway's lane has them, not a stale one's.
 func TestGraphsCardWithNothingToDrawIsEmptyButForNowsLine(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -208,9 +185,6 @@ func TestGraphsCardWithNothingToDrawIsEmptyButForNowsLine(t *testing.T) {
 	}
 }
 
-// disagreement is a config over a router's document, as Graphs names its
-// accounts: the document; the ids configured, in the config's order; and
-// the ids of the accounts the document lacks.
 type disagreement struct {
 	name   string
 	doc    status.Document
@@ -218,10 +192,6 @@ type disagreement struct {
 	lacked []string
 }
 
-// disagreements are configs over documents that disagree with them: an
-// account added, last and among the rest; one removed and one added; two
-// added; one removed, still the router's; and ten the router holds,
-// configured in another order.
 func disagreements() []disagreement {
 	return []disagreement{
 		{name: "an account added, not yet the router's", doc: trio(), ids: []string{"work", "personal", "side", "client"}, lacked: []string{"client"}},
@@ -233,7 +203,6 @@ func disagreements() []disagreement {
 	}
 }
 
-// config is the disagreement's config, as the document marks its primary.
 func (n disagreement) config() config.Accounts {
 	accounts := configured(n.ids...)
 	for i := range accounts {
@@ -242,10 +211,8 @@ func (n disagreement) config() config.Accounts {
 	return accounts
 }
 
-// tenIDs are the ids of tenHeld's accounts, in its order.
 var tenIDs = []string{"work", "personal", "side", "client", "lab", "team", "ops", "studio", "spare", "research"}
 
-// tenHeld is the router's document of ten accounts, read as trio's are.
 func tenHeld() status.Document {
 	doc := trio()
 	doc.Accounts = nil
@@ -255,9 +222,6 @@ func tenHeld() status.Document {
 	return doc
 }
 
-// want is the label the account with the given id takes: as Runway's lanes
-// label it, byte for byte, where the document holds it; else its id, as the
-// config labels it.
 func (n disagreement) want(id string) (label string, lacked bool) {
 	if slices.Contains(n.lacked, id) {
 		return id, true
@@ -267,18 +231,11 @@ func (n disagreement) want(id string) (label string, lacked bool) {
 	return namesOf(m)[i].label, false
 }
 
-// labelledAs reports whether a label drawn is the one wanted: whole, or
-// followed by what comes after it on its row.
 func labelledAs(drawn, want string) bool {
 	rest, ok := strings.CutPrefix(drawn, want)
 	return ok && (rest == "" || strings.HasPrefix(rest, " "))
 }
 
-// A card is labelled as Runway's lane labels its account, unnumbered,
-// whatever the config's order, as while the router keeps a config the
-// dashboard's no longer has. A configured account the moment doesn't hold
-// yet, as just after it's added at the config's end, has its card in the
-// config's order, its label alone over its chart, empty but for now's line.
 func TestGraphsCardsAreLabelledAsRunwayLabelsTheirAccounts(t *testing.T) {
 	for _, tt := range disagreements() {
 		t.Run(tt.name, func(t *testing.T) {
@@ -298,9 +255,6 @@ func TestGraphsCardsAreLabelledAsRunwayLabelsTheirAccounts(t *testing.T) {
 	}
 }
 
-// The router holding ten accounts, one of them removed from the config,
-// Graphs names the nine the config keeps as Runway names them, marks and
-// all.
 func TestGraphsNamesTheAccountsAsRunwayDoes(t *testing.T) {
 	m := tenHeld().At(printNow, printPolicy)
 	_, names := graphsNamed(m, configured(tenIDs[:9]...))
@@ -312,10 +266,6 @@ func TestGraphsNamesTheAccountsAsRunwayDoes(t *testing.T) {
 	}
 }
 
-// A stale account's card is faded as a stale reading is everywhere, and one
-// the pool leaves out faint, as the Overview draws it, its label among it:
-// so side's week, read at half its room since Thursday began, fills the
-// column before now's in its ink, faded as either fades it.
 func TestGraphsStaleCardIsFadedAndOneOutOfThePoolFaint(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -342,8 +292,6 @@ func TestGraphsStaleCardIsFadedAndOneOutOfThePoolFaint(t *testing.T) {
 	}
 }
 
-// crossColumn is the column of ✕ in the card's chart on c, from its first,
-// reporting false where it has none.
 func crossColumn(c *canvas, card cardLaid) (int, bool) {
 	for _, row := range chartOnly(c, card) {
 		if i := slices.Index([]rune(row), []rune(outMark)[0]); i >= 0 {
@@ -353,8 +301,6 @@ func crossColumn(c *canvas, card cardLaid) (int, bool) {
 	return 0, false
 }
 
-// A week its cap holds has its ✕ in the column its hold began, as the
-// router's event tells it; none where nothing tells when.
 func TestGraphsHeldCardCrossesWhereItsHoldBeganAndNowhereElse(t *testing.T) {
 	atCap := account("work", func(a *status.Account) { a.Windows[0].Utilization, a.Windows[1].Utilization = 0.5, 0.95 })
 	told := on(1, 14, 31)
@@ -376,8 +322,6 @@ func TestGraphsHeldCardCrossesWhereItsHoldBeganAndNowhereElse(t *testing.T) {
 			}
 			f := cardsPage(tt.doc, printNow, 160, 37, trioIDs...)
 			c, cards := pageCards(f, tt.doc, printNow)
-			// The week runs a week to Sun 4 Oct 21:00, across the card's
-			// columns: the event's time falls in the column it's told in.
 			reset := on(4, 21, 0)
 			want := views.Timeline{Start: reset.Add(-7 * 24 * time.Hour), End: reset, Columns: cards[0].chart.width}.Column(told)
 			col, crossed := crossColumn(c, cards[0])
@@ -388,8 +332,6 @@ func TestGraphsHeldCardCrossesWhereItsHoldBeganAndNowhereElse(t *testing.T) {
 	}
 }
 
-// nowColumnOf is the column of now's line in the card's chart on c, the first
-// it's drawn in from its top, -1 where it's in none.
 func nowColumnOf(c *canvas, card cardLaid) int {
 	for _, row := range chartOnly(c, card) {
 		if i := slices.Index([]rune(row), []rune(nowLine)[0]); i >= 0 {
@@ -399,11 +341,8 @@ func nowColumnOf(c *canvas, card cardLaid) int {
 	return -1
 }
 
-// A card's chart moves on with the clock: a column's time later, its now is
-// a column on.
 func TestGraphsCardsMoveOnWithTheClock(t *testing.T) {
 	var columns []int
-	// Week cards of 78 columns, a week's 78th each.
 	step := 7 * 24 * time.Hour / 78
 	for _, at := range []time.Time{printNow, printNow.Add(step)} {
 		f := cardsPage(trio(), at, 160, 37, trioIDs...)
@@ -418,8 +357,6 @@ func TestGraphsCardsMoveOnWithTheClock(t *testing.T) {
 	}
 }
 
-// Before the watch builds the lanes, a card has its label alone over its
-// chart, and no words.
 func TestGraphsCardBeforeItsLanesAreBuiltIsLabelledAlone(t *testing.T) {
 	f := cardsPage(trio(), printNow, 160, 37, trioIDs...)
 	f.Graphs.Lanes = nil
@@ -434,9 +371,6 @@ func TestGraphsCardBeforeItsLanesAreBuiltIsLabelledAlone(t *testing.T) {
 	}
 }
 
-// sideWeek is trio, side's week used as given, resetting 148 hours after
-// printNow, past the end of Runway's live week view, side keeping the
-// reserve given.
 func sideWeek(used, reserve float64) status.Document {
 	return trio(account("side", func(a *status.Account) {
 		a.Reserve = reserve
@@ -448,12 +382,6 @@ func sideWeek(used, reserve float64) status.Document {
 	}))
 }
 
-// A card's words say where its window runs out, or reaches its cap, at its
-// pace, at the time usage and GLANCE give, wherever that falls before the
-// window resets: past the end of Runway's live view of it, as inside it;
-// never that it has room all week, over a chart that runs out. Runway's lane
-// over its view says the same of the same moment, past its end too, and
-// never that it has room all week.
 func TestGraphsCardsSayWhereTheirWindowRunsOutPastRunwaysView(t *testing.T) {
 	moments := []struct {
 		name string
@@ -493,10 +421,6 @@ func TestGraphsCardsSayWhereTheirWindowRunsOutPastRunwaysView(t *testing.T) {
 	}
 }
 
-// A card whose window newly runs out cues its words, as the frame's
-// TurnedOut has it, where the run-out falls past the end of Runway's live
-// view as where it falls inside it. Runway cues its own words of the same
-// lane alike, past its view's end as inside it.
 func TestGraphsCardsCueARunOutPastRunwaysView(t *testing.T) {
 	tests := []struct {
 		name string
