@@ -46,8 +46,8 @@ type agent struct {
 	Log         string
 	// Seconds.
 	ExitTimeOut int
-	own   routercopy.Copy
-	from  string
+	own         routercopy.Copy
+	from        string
 	// built is from with its links followed, "" for an agent not described.
 	built string
 }

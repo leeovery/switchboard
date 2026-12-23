@@ -48,8 +48,8 @@ type run struct {
 	made, shown bool
 	showBy      time.Time
 	// madeScreen is the fullest drawing that said the token's made.
-	madeScreen  string
-	madeDrawn   int
+	madeScreen string
+	madeDrawn  int
 	// exit is nil while setup-token runs, and where it exited 0. stopped is Make
 	// having killed it, its grace over, before ctx ended.
 	exit    error
