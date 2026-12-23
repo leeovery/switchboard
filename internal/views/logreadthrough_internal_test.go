@@ -16,20 +16,10 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// readHeldBack is the Log's read at now through l, as the watch reads it,
-// and the store its rows are told by: today's lines whole as it opens, then
-// each day before, newest first, back to the local day with the given date,
-// read as ReadDay reads it through the filter through gives of its date,
-// each taken in as TakenBack takes it, s telling what's under way, the store
-// it reads taken into the one held, holding none as it begins.
 func readHeldBack(l Ledger, through func(date string) LogFilter, from string, s Stream, prices ledger.Table, now time.Time) (LogRead, HeldSessions) {
 	return readBeside(l, HoldSessions(prices), through, from, s, now)
 }
 
-// readBeside is the Log's read at now through l, and the store its rows are
-// told by, as readHeldBack has them, but beside the store held as it
-// begins, as the dashboard's store holds sessions a read before read, at
-// its prices: so only those it doesn't hold are read into it.
 func readBeside(l Ledger, held HeldSessions, through func(date string) LogFilter, from string, s Stream, now time.Time) (LogRead, HeldSessions) {
 	read := ReadLog(held.prices)
 	take := func(day LogDay) {
@@ -46,19 +36,11 @@ func readBeside(l Ledger, held HeldSessions, through func(date string) LogFilter
 	return read, held
 }
 
-// heldWhole is the Log's read at now through l, every day held whole, as
-// readHeldBack has it.
 func heldWhole(l Ledger, from string, s Stream, prices ledger.Table, now time.Time) LogRead {
 	read, _ := readHeldBack(l, func(string) LogFilter { return LogFilter{} }, from, s, prices, now)
 	return read
 }
 
-// shownThrough is what the Log's Requests built of read through the filter
-// f show at now, through l, reaching back to the local day with the given
-// date, its oldest kept, s telling what's under way: each of its lines, a
-// row, a rule with its figures, as TotalsOn gives them, or the oldest day's
-// line, each row with its details; then what today's lines count, and the
-// days its rows await a line on. No past day's count is shown.
 func shownThrough(l Ledger, read LogRead, f LogFilter, from string, s Stream, prices ledger.Table, now time.Time) []any {
 	start, _, _ := dayfile.Day(from)
 	table := LogRows(LogSources{
@@ -74,10 +56,6 @@ func shownThrough(l Ledger, read LogRead, f LogFilter, from string, s Stream, pr
 	return append(shown, table.Count(today.Date), table.Awaited(today))
 }
 
-// widened is a filter r draws that serves f, as serves has it, of the ids
-// given: each choice ticking none, as nil or empty, or those f ticks and now
-// and then another; keeping those that failed alone only where f does, now
-// and then; and of any kinds.
 func widened(r *rand.Rand, f LogFilter, ids filterIDs) LogFilter {
 	return LogFilter{
 		Accounts: widenedChoice(r, f.Accounts, ids.accounts), Models: widenedChoice(r, f.Models, ids.models),
@@ -86,9 +64,6 @@ func widened(r *rand.Rand, f LogFilter, ids filterIDs) LogFilter {
 	}
 }
 
-// widenedChoice is a choice r draws keeping every one choice keeps, of the
-// ids given, as widened has it: none ticked, nil or empty, where choice
-// ticks none, and a third of the time besides.
 func widenedChoice(r *rand.Rand, choice, ids []string) []string {
 	switch {
 	case len(choice) == 0 || r.IntN(3) == 0:
@@ -102,10 +77,6 @@ func widenedChoice(r *rand.Rand, choice, ids []string) []string {
 	return slices.Compact(slices.Sorted(slices.Values(choice)))
 }
 
-// drawnStream is a stream r draws of the chain's lines: one telling nothing
-// half the time; else one telling of a request of a day the lines are filed
-// on, its line held, and one whose line is yet to come, as toldBack tells
-// of them, so that day is read whole.
 func (c *digestChain) drawnStream(r *rand.Rand) Stream {
 	if r.IntN(2) == 0 {
 		return Stream{}
@@ -114,8 +85,6 @@ func (c *digestChain) drawnStream(r *rand.Rand) Stream {
 	return toldBack(c.lines, []string{filed[r.IntN(len(filed))]})
 }
 
-// The moments a read held through filters meets, each met by some of
-// throughWorlds.
 const (
 	heldDropped  = "a past day held through a filter, dropping lines the read whole holds"
 	heldNone     = "a past day held through a filter, holding none of its lines"
@@ -123,13 +92,8 @@ const (
 	heldRefilter = "a past day held through a filter read again through its join with another"
 )
 
-// heldFilters is how many filters a read is held through at each moment.
 const heldFilters = 4
 
-// readsThrough runs check at half an hour past the midnight after the last
-// day the chain's lines are filed on, that day's head yet to be built, and
-// at half past one, its head built, the chain digested day by day up to
-// them, each with a source of random numbers of the chain's seed.
 func readsThrough(t *testing.T, check func(c *digestChain, f *ledger.Follower, r *rand.Rand)) {
 	t.Helper()
 	for _, w := range throughWorlds {
@@ -152,14 +116,6 @@ func readsThrough(t *testing.T, check func(c *digestChain, f *ledger.Follower, r
 	}
 }
 
-// The Log's read with its past days held through a filter, as ReadDay reads
-// each through the filter the watch reads it through, as ThroughOn has it,
-// shows through any filter that filter serves what the read with every day
-// held whole shows: its lines, rules, the oldest day's line, each row's
-// details, what today's lines count, and the days its rows await a line
-// on. Of throughWorlds at readsThrough's moments, heldFilters a moment, as
-// drawnFilter draws what's shown and widened what the days are held
-// through, of a stream drawnStream draws.
 func TestAReadHeldThroughAFilterShowsThroughOneItServesWhatTheReadWholeShows(t *testing.T) {
 	t.Parallel()
 	met := make(map[string]bool)
@@ -184,9 +140,6 @@ func TestAReadHeldThroughAFilterShowsThroughOneItServesWhatTheReadWholeShows(t *
 	}
 }
 
-// notedHeld notes in met the moments a read held through filters meets,
-// beside the read whole, its past days read through within, s telling
-// what's under way.
 func notedHeld(met map[string]bool, read, whole LogRead, within LogFilter, s Stream) {
 	if read.Len() < whole.Len() {
 		met[heldDropped] = true
@@ -201,16 +154,6 @@ func notedHeld(met map[string]bool, read, whole LogRead, within LogFilter, s Str
 	}
 }
 
-// The Log's read with its past days held through a filter, those that
-// don't serve another read again through the join, as RefilterThrough has
-// it, a day at a time, the newest first, and taken in as Refiltered takes
-// them, holds what the read afresh holds, each day read through what the
-// refiltered day was read through: it shows alike through the filter each
-// was held through, the other, and every line; it shows through the other
-// what the read whole shows; and it's another read than the one
-// refiltered. Of throughWorlds at readsThrough's moments, heldFilters a
-// moment, each filter as drawnFilter draws it, of a stream drawnStream
-// draws.
 func TestAReadRefilteredHoldsWhatTheReadAfreshThroughTheJoinHolds(t *testing.T) {
 	t.Parallel()
 	met := make(map[string]bool)
@@ -251,11 +194,6 @@ func TestAReadRefilteredHoldsWhatTheReadAfreshThroughTheJoinHolds(t *testing.T) 
 	}
 }
 
-// refilteredAll is read with each day that doesn't serve the filter f read
-// again through l, as Unserved has them, the newest first, a day a read,
-// through RefilterThrough, and taken in as Refiltered takes it, the store
-// held taken in as each read gives it, s telling what's under way, at now;
-// and what each day was read again through, by its date.
 func refilteredAll(l Ledger, read LogRead, held HeldSessions, f LogFilter, s Stream, now time.Time) (LogRead, map[string]LogFilter) {
 	through := make(map[string]LogFilter)
 	for _, day := range read.Unserved(f) {
@@ -268,17 +206,12 @@ func refilteredAll(l Ledger, read LogRead, held HeldSessions, f LogFilter, s Str
 	return read, through
 }
 
-// throughDay is a day of the lines given read through the filter given, as
-// ReadDay reads one, of the local day with the given date, every line its
-// record.
 func throughDay(date string, f LogFilter, lines ...ledger.Held) LogDay {
 	day := RecordsOf(lines)
 	day.through, day.date = f.through(), date
 	return day
 }
 
-// heldRequests are the ids of the requests of the lines read holds, in
-// order, one without an id as "-".
 func heldRequests(read LogRead) []string {
 	var ids []string
 	for l := range read.lines() {
@@ -287,18 +220,6 @@ func heldRequests(read LogRead) []string {
 	return ids
 }
 
-// The Log's read takes in a day read through a filter, as ReadDay reads
-// one, keeping of its lines those the filter keeps, as chose keeps their
-// rows, and every one of a request the stream tells of: each counted, as
-// countedOnce counts it, before the filter drops it, so a line given again
-// is held as often as the day held whole holds it, of those kept; and two
-// copies of a request saying otherwise of its account hold neither where
-// the first is dropped, as the day held whole holds the first, which the
-// filter hides. A line read late onto the day, as a read of it again whole
-// gives, is kept as the day keeps one. Every line counted, kept or dropped,
-// tells when the ledger last wrote, and none passed over as given again
-// does, so a line read late that the filter drops changes the read where it
-// ended after every line before it.
 func TestADayHeldThroughAFilterKeepsWhatItKeepsAndToldLinesEachCountedFirst(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	date, now := dayfile.DateOf(at), at.Add(48*time.Hour)
@@ -323,8 +244,7 @@ func TestADayHeldThroughAFilterKeepsWhatItKeepsAndToldLinesEachCountedFirst(t *t
 		late        []ledger.Held
 		want        []string
 		lateChanged bool
-		// last is the line counted that ended last, when the ledger last
-		// wrote.
+		// The counted line that ended last.
 		last ledger.Held
 	}{
 		{name: "the lines its filter keeps", read: []ledger.Held{line("r1", "work", 0), line("r2", "personal", 2)}, want: []string{"r1"},
@@ -370,8 +290,6 @@ func TestADayHeldThroughAFilterKeepsWhatItKeepsAndToldLinesEachCountedFirst(t *t
 	}
 }
 
-// sessionsAsked is a ledger of lines filed by now noting the ids of the
-// sessions each read of them asks for.
 type sessionsAsked struct {
 	filedLedger
 	ids *[]string
@@ -387,13 +305,6 @@ func (a sessionsAsked) SessionsOf(in ledger.RoutedIn, ids []string, rest func(st
 	return a.filedLedger.SessionsOf(in, ids, rest, take)
 }
 
-// The Log wants the store to hold the sessions of the lines its read keeps,
-// a day held through a filter keeping those the filter keeps and those of
-// the requests the stream tells of, never the sessions of the lines it
-// drops: of a day read through a filter, and of a line read late onto it.
-// A day read back feeds the store only the sessions it keeps lines of,
-// whether the read holds no day yet, or today whole, as the watch's read
-// back finds it.
 func TestTheLogWantsOnlyTheSessionsOfTheLinesItsReadKeeps(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	date, now := dayfile.DateOf(at), at.Add(48*time.Hour)
@@ -441,9 +352,6 @@ func TestTheLogWantsOnlyTheSessionsOfTheLinesItsReadKeeps(t *testing.T) {
 	}
 }
 
-// heldThrough is a read at now holding today whole, and each of the past
-// days given held through its filter, as ReadDay reads one, each a line of
-// its own arriving at noon on it, of the session s on the account work.
 func heldThrough(now time.Time, days map[string]LogFilter) LogRead {
 	line := func(at time.Time) ledger.Held {
 		return ledger.Held{At: at, Request: "r-" + dayfile.DateOf(at), Kind: ledger.KindMessage, Session: "s", Model: foldOpus, Account: "work", Status: 200}
@@ -457,12 +365,6 @@ func heldThrough(now time.Time, days map[string]LogFilter) LogRead {
 	return read
 }
 
-// A read serves a filter where each day it holds serves it, as the day
-// held through its filter serves it, today held whole serving every one;
-// Unserved are those that don't, the newest first; and the Requests are
-// built through the filter shown where the read serves it, else through
-// the one they were last built through. A filter ticking none, nil or
-// empty, ticks the same.
 func TestAReadServesAFilterEachDayItHoldsServes(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	work, personal, s := []string{"work"}, []string{"personal"}, []string{"s"}
@@ -502,12 +404,6 @@ func TestAReadServesAFilterEachDayItHoldsServes(t *testing.T) {
 	}
 }
 
-// A day held through a filter is read again through the join of its
-// filter and the one shown, as joined has it; whole where the stream tells
-// of a request whose line may be filed on it, as ThroughOn has it; and of a
-// day held whole, whole. A day the read holds none of is read through the
-// one shown, as ThroughOn has it: whole, too, where the stream tells of a
-// request on it.
 func TestADayIsRefilteredThroughTheJoinOfItsFilterAndTheOneShown(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	work, personal := []string{"work"}, []string{"personal"}
@@ -536,11 +432,6 @@ func TestADayIsRefilteredThroughTheJoinOfItsFilterAndTheOneShown(t *testing.T) {
 	}
 }
 
-// A read refiltered holds the day read again in place of the day it held,
-// through the filter it was read through, its other days as they were; and
-// is another read, so lines tabled of the read before are tabled of it
-// afresh. A day read again whole of no line is held no longer, as no day
-// read whole is held of none.
 func TestARefilteredReadHoldsTheDayReadAgainInPlaceOfTheDayItHeld(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	start, _, _ := dayfile.Day("2026-10-07")
@@ -591,8 +482,6 @@ func TestARefilteredReadHoldsTheDayReadAgainInPlaceOfTheDayItHeld(t *testing.T) 
 	}
 }
 
-// A read refuses to refilter a day it doesn't hold, which only a read back
-// adds: it's the read it was, reading no store, whatever the day gives.
 func TestARefilteredReadRefusesADayItDoesntHold(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	start, _, _ := dayfile.Day("2026-10-06")
@@ -609,8 +498,6 @@ func TestARefilteredReadRefusesADayItDoesntHold(t *testing.T) {
 	}
 }
 
-// A filter keeps a line's record as it chooses the row the line's record
-// makes, of generated runs' lines through the filters drawnFilter draws.
 func TestAFilterKeepsARecordAsItChoosesItsRow(t *testing.T) {
 	for seed := range uint64(60) {
 		lines := generatedRun(seed)
@@ -628,8 +515,6 @@ func TestAFilterKeepsARecordAsItChoosesItsRow(t *testing.T) {
 	}
 }
 
-// Lines tabled through a filter say they're tabled through it; those never
-// tabled, through the zero LogFilter.
 func TestLinesTabledSayTheFilterTheyreTabledThrough(t *testing.T) {
 	f := LogFilter{Sessions: []string{"s"}, Kinds: []RowKind{RowRequest}}
 	if got := LogLinesOf(LogLines{}, LogSources{Read: ReadLog(ledger.Pricing), Filter: f, Now: time.Now()}).Filter(); !got.Equal(f) {
@@ -640,8 +525,6 @@ func TestLinesTabledSayTheFilterTheyreTabledThrough(t *testing.T) {
 	}
 }
 
-// eventFiles are the router's files of events holding those given, oldest
-// first, each as it was last filed.
 type eventFiles []events.Line
 
 func (f eventFiles) Between(from, to time.Time) iter.Seq[events.Line] {
@@ -658,9 +541,6 @@ func (f eventFiles) FirstDay() (time.Time, error) {
 	return Today(f[0].At).Start, nil
 }
 
-// eventsShown is what the Log's Events built of src show: their rows, their
-// lines and today's count; then the card of each event they read, those
-// the filter hides among them, as src's Read tells it.
 func eventsShown(src LogEventSources) []any {
 	table := LogEvents(src)
 	shown := []any{table.Rows, table.Lines, table.Today}
@@ -671,12 +551,6 @@ func eventsShown(src LogEventSources) []any {
 	return shown
 }
 
-// The Log's Events read only the days the Log's read holds whole after the
-// newest it holds through a filter, as its wholeFrom has them: of a read
-// holding yesterday through a filter, they show, cards and all, what they
-// show of the read without yesterday or any day before; and once yesterday
-// is refiltered whole, what they show of the read with every day whole. A
-// move's row on a day held whole tells of its session's story.
 func TestTheLogsEventsReadOnlyTheDaysItsReadHoldsWhole(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	today, yesterday, before := Today(now), Today(dayfile.DayStart(now, -1)), Today(dayfile.DayStart(now, -2))
@@ -754,10 +628,6 @@ func TestTheLogsEventsReadOnlyTheDaysItsReadHoldsWhole(t *testing.T) {
 	}
 }
 
-// A read serves a filter from the day after the newest day it holds that
-// doesn't serve it, whatever it holds before it or after, as a read part-way
-// refiltered holds them: of every line, the day after the newest held
-// through a filter; of a filter every day serves, no day.
 func TestAReadServesAFilterFromTheDayAfterTheNewestDayThatDoesnt(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	ofA, ofB, failed, whole := LogFilter{Sessions: []string{"a"}}, LogFilter{Sessions: []string{"b"}}, LogFilter{Failed: true}, LogFilter{}
@@ -784,9 +654,6 @@ func TestAReadServesAFilterFromTheDayAfterTheNewestDayThatDoesnt(t *testing.T) {
 	}
 }
 
-// The Log's Events show from the day after the newest the Log's read holds
-// through a filter, whatever it holds before it or after, as a read part-way
-// refiltered holds them; else from the day the table starts on.
 func TestTheEventsShowFromTheDayAfterTheNewestHeldThroughAFilter(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	from, _, _ := dayfile.Day("2026-10-06")
@@ -812,13 +679,6 @@ func TestTheEventsShowFromTheDayAfterTheNewestHeldThroughAFilter(t *testing.T) {
 	}
 }
 
-// A day read again since the Requests paused, as a refilter reads one, adds
-// none of its lines to those come since: of the read with its past days
-// held through a filter, read again whole a day at a time, the Requests
-// through every line count as many rows come since they paused, through
-// the filter, as those of the read with every day whole: none, yesterday
-// read again; one, a line of today taken in, and still, the day before read
-// again; then two, a line taken in late onto yesterday.
 func TestADayReadAgainSincePausedAddsNoneOfItsLinesToThoseComeSince(t *testing.T) {
 	now := time.Date(2026, 10, 9, 9, 0, 0, 0, time.Local)
 	today, yesterday, before := Today(now), Today(dayfile.DayStart(now, -1)), Today(dayfile.DayStart(now, -2))

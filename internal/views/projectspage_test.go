@@ -18,9 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// linesLedger is a ledger holding the lines given, filed under the local day
-// each arrived on, and no day's head: each day's sessions are read of its
-// lines.
 type linesLedger struct {
 	ledger.Empty
 	days map[string][]ledger.Held
@@ -30,8 +27,6 @@ func (l linesLedger) Day(date string) []ledger.Held {
 	return l.days[date]
 }
 
-// FirstLinesDay is the start of the first day the ledger holds lines of,
-// failing with fs.ErrNotExist where it holds none, as a Follower tells it.
 func (l linesLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	if len(l.days) == 0 {
 		return time.Time{}, fmt.Errorf("no day's lines: %w", fs.ErrNotExist)
@@ -40,7 +35,6 @@ func (l linesLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// ledgerOfLines is the ledger of the lines given.
 func ledgerOfLines(lines ...ledger.Held) linesLedger {
 	l := linesLedger{days: make(map[string][]ledger.Held)}
 	for _, h := range lines {
@@ -50,16 +44,12 @@ func ledgerOfLines(lines ...ledger.Held) linesLedger {
 	return l
 }
 
-// projectAsk is a session's request of its own conversation, in dir, of the
-// project given, on the account given, asking for the model given, arrived
-// at at, its answer's usage hourUsage's.
 func projectAsk(session, dir, project, account, model string, at time.Time) ledger.Held {
 	return ledger.Held{
 		At: at.UTC(), Request: fmt.Sprintf("%s-%d", session, at.UnixNano()), Session: session, Kind: ledger.KindMessage, Dir: dir, Project: project,
 		Account: account, Model: model, Status: 200, Class: ledger.ClassMain, Usage: json.RawMessage(hourUsage)}
 }
 
-// times are n times from at, a minute apart.
 func times(at time.Time, n int) []time.Time {
 	all := make([]time.Time, n)
 	for i := range all {
@@ -68,8 +58,6 @@ func times(at time.Time, n int) []time.Time {
 	return all
 }
 
-// projectAsks are a session's requests as projectAsk has them, one at each time
-// given.
 func projectAsks(session, dir, project, account string, at ...time.Time) []ledger.Held {
 	lines := make([]ledger.Held, len(at))
 	for i, t := range at {
@@ -78,16 +66,11 @@ func projectAsks(session, dir, project, account string, at ...time.Time) []ledge
 	return lines
 }
 
-// heldDays are the sessions of the lines given, the days before now's read
-// from a year back, as ReadSessionDays reads them, and today's as the tail
-// gives them, every one of today's.
 func heldDays(now time.Time, lines ...ledger.Held) views.SessionDays {
 	l := ledgerOfLines(lines...)
 	return views.ReadSessionDays(l, now.AddDate(-1, 0, 0), now, views.PoolRead{}).Tailed(l.days[dayfile.DateOf(now)], true, nil, nil, now, views.PoolRead{})
 }
 
-// projectsIn is what Projects' page is built of over the period given at
-// now, the List's sessions given, weeks starting on Monday.
 func projectsIn(period views.Period, now time.Time, listed ...views.ListedSession) views.PeriodInput {
 	return views.PeriodInput{
 		Period: period, List: views.SessionList{Sessions: listed}, Names: status.Names{}, Prices: ledger.Pricing,
@@ -95,15 +78,10 @@ func projectsIn(period views.Period, now time.Time, listed ...views.ListedSessio
 	}
 }
 
-// hoursWorth is n requests of Claude Opus 5.5 worth what hourUsage's are.
 func hoursWorth(n int64) views.Worth {
 	return priced(n * hourWorth)
 }
 
-// The sessions of the projects' tests: two of switchboard's, one in a
-// worktree Claude Code made, from a line before projects, the other in its
-// repository, running; one of each of two projects named api; and one in
-// no directory.
 const (
 	worktreeSession = "5b0a0000-0000-4000-8000-000000000001"
 	repoSession     = "5b0a0000-0000-4000-8000-000000000002"
@@ -112,10 +90,6 @@ const (
 	nowhereSession  = "00d00000-0000-4000-8000-000000000005"
 )
 
-// projectsWorld is the projects' tests' lines, at now, Wednesday 7 October:
-// switchboard's seven requests, three on Monday in a worktree of it, two on
-// Tuesday and two today in it; five on Monday in no directory; client/api's
-// one on Tuesday, in a subdirectory of it; and own/api's two today.
 func projectsWorld() []ledger.Held {
 	return slices.Concat(
 		projectAsks(worktreeSession, "/code/switchboard/.claude/worktrees/fix", "", "work", times(october(5, 10, 0), 3)...),
@@ -127,15 +101,10 @@ func projectsWorld() []ledger.Held {
 	)
 }
 
-// listedRunning is the List's session with the given id the router lists, in dir
-// of the project given.
 func listedRunning(id, dir, project string) views.ListedSession {
 	return views.ListedSession{Session: id, Dir: dir, Project: project, Running: true, Activity: views.Activity{Doing: views.Idle}}
 }
 
-// The list ranks the projects with a session in the period by their worth,
-// the sessions with no directory one row among them, each named by its
-// folder, with its parent where two share it; and totals every project's.
 func TestProjectsListsEachProjectByWorthWithEveryProjectsTotals(t *testing.T) {
 	page := heldDays(now, projectsWorld()...).Projects(projectsIn(views.LengthThisWeek.Now(), now, listedRunning(repoSession, "/code/switchboard", "/code/switchboard")))
 	type row struct {
@@ -167,8 +136,6 @@ func TestProjectsListsEachProjectByWorthWithEveryProjectsTotals(t *testing.T) {
 	}
 }
 
-// A project's row does what its busiest session running does, so its last
-// request reads as now while one is busy; one with none running is idle.
 func TestAProjectsRowDoesWhatItsBusiestSessionRunningDoes(t *testing.T) {
 	answering := listedRunning(worktreeSession, "/code/switchboard/.claude/worktrees/fix", "/code/switchboard")
 	answering.Activity = views.Activity{Doing: views.Answering, Since: october(7, 9, 1)}
@@ -185,10 +152,6 @@ func TestAProjectsRowDoesWhatItsBusiestSessionRunningDoes(t *testing.T) {
 	}
 }
 
-// A session is its project's as status.ProjectOf reads its lines: one in a
-// worktree Claude Code made, from a line before projects, its repository's;
-// one in a subdirectory, the project run told. Inside its project, a session
-// keeps its own directory.
 func TestASessionIsItsProjectsAsItsLinesName(t *testing.T) {
 	page := heldDays(now, projectsWorld()...).Projects(projectsIn(views.LengthThisWeek.Now(), now))
 	tests := []struct {
@@ -213,9 +176,6 @@ func TestASessionIsItsProjectsAsItsLinesName(t *testing.T) {
 	}
 }
 
-// SESSIONS lists a project's sessions in the List's order, those running
-// first, each as the List has it, its requests and worth over the period;
-// those ended after, the latest ended first, each with the day it ended on.
 func TestAProjectsSessionsAreRowedAsTheListRowsThem(t *testing.T) {
 	listed := listedRunning(repoSession, "/code/switchboard", "/code/switchboard")
 	listed.Requests, listed.Worth = 2, hoursWorth(2)
@@ -243,10 +203,6 @@ func TestAProjectsSessionsAreRowedAsTheListRowsThem(t *testing.T) {
 	}
 }
 
-// A session ended on a day gone is brought to its account as the List says
-// it of one ended today: by its model's latest move, onto the account it's
-// named on, its words the router's reason and what writing its context
-// again there cost, marked ▸.
 func TestAnEndedSessionKeepsTheMoveThatBroughtItToItsAccount(t *testing.T) {
 	moved := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(6, 10, 0))
 	moved.From, moved.Reason = "side", "moved: side hit its limit"
@@ -263,10 +219,6 @@ func TestAnEndedSessionKeepsTheMoveThatBroughtItToItsAccount(t *testing.T) {
 	}
 }
 
-// BY MODEL gives each version's share of the project's worth as Accounts
-// reckons a row's, the greatest first, one whose share rounds to none left
-// out; ON ACCOUNTS each account's, the greatest first, of the worth of the
-// requests that went to one, so their shares make the whole.
 func TestAProjectsWorthIsSharedByModelAndByAccount(t *testing.T) {
 	small := projectAsk(repoSession, "/code/switchboard", "", "work", haiku, october(7, 9, 30))
 	small.Usage = json.RawMessage(smallUsage)
@@ -305,10 +257,6 @@ func TestAProjectsWorthIsSharedByModelAndByAccount(t *testing.T) {
 	}
 }
 
-// The page's Most are the most versions and accounts any of its projects'
-// pages has, each of another project, and the widest name of a version
-// among them; and each row carries its project's
-// share of every project's worth and its tokens, as its page does.
 func TestTheProjectsPageHasTheMostOfItsProjectsPages(t *testing.T) {
 	lines := []ledger.Held{
 		projectAsk(repoSession, "/code/switchboard", "", "work", opus, october(7, 9, 0)),
@@ -334,9 +282,6 @@ func TestTheProjectsPageHasTheMostOfItsProjectsPages(t *testing.T) {
 	}
 }
 
-// Where the work began part-way through the period, as a young pool's did,
-// a project's WORTH BY charts it from the day it began, as Accounts charts
-// an account's, no bucket before it as a day of none.
 func TestAProjectsWorthIsChartedFromTheDayTheWorkBegan(t *testing.T) {
 	days := heldDays(now,
 		slices.Concat(
@@ -352,14 +297,6 @@ func TestAProjectsWorthIsChartedFromTheDayTheWorkBegan(t *testing.T) {
 	}
 }
 
-// WORTH BY gives a project's worth in each of the period's buckets, the
-// finest first: today's by hour and by two hours, this week's by day, the
-// last 30 days' and 12 weeks' by day and by week, the last 12 months' by
-// week and by month; each its label, the peak the first bucket worth most,
-// and those of the period still to come counted, the one now falls in the
-// last before them. The peak is named as the line under the chart says it,
-// a month with its year where the period touches two of its name; the axis
-// names each hour, day and month, and a week only where its month starts.
 func TestAProjectsWorthIsBucketedAsItsPeriodHasIt(t *testing.T) {
 	world := slices.Concat(
 		projectAsks(repoSession, "/code/switchboard", "", "work", times(october(7, 13, 0), 2)...),
@@ -432,9 +369,6 @@ func TestAProjectsWorthIsBucketedAsItsPeriodHasIt(t *testing.T) {
 	}
 }
 
-// Over 12 months, the axis names the first week by the month of its first
-// day in the period, not of a day before it, where the week begins in the
-// month before.
 func TestTwelveMonthsAxisNamesAWeekByItsFirstDayInThePeriod(t *testing.T) {
 	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.Local)
 	days := heldDays(now, projectAsks(repoSession, "/code/switchboard", "", "work", now.Add(-time.Hour))...)
@@ -445,7 +379,6 @@ func TestTwelveMonthsAxisNamesAWeekByItsFirstDayInThePeriod(t *testing.T) {
 	}
 }
 
-// sumOf is a and b summed.
 func sumOf(a, b views.Worth) views.Worth {
 	switch {
 	case a.Amount == nil:
@@ -457,11 +390,6 @@ func sumOf(a, b views.Worth) views.Worth {
 	return views.Worth{Amount: &sum}
 }
 
-// As the day turns while the days are held, what was folded of the day gone
-// is kept as its, none of it lost or taken twice; and its lines given again
-// whole, as the tail gives a day it followed no further, take its place, a
-// line that came late among them: so the page is the one the days read
-// afresh give.
 func TestTheDayTurningLosesNoLineAndTakesNoneTwice(t *testing.T) {
 	tuesday := october(6, 23, 0)
 	early := projectAsk(repoSession, "/code/switchboard", "", "work", opus, october(6, 10, 0))
@@ -504,11 +432,6 @@ func TestTheDayTurningLosesNoLineAndTakesNoneTwice(t *testing.T) {
 	}
 }
 
-// Built once the day has turned, before the tail is read again, the page
-// counts what was folded of the day gone as that day's; and the days held
-// say the day gone is owed a read of its lines whole, each day the watch
-// slept through too, till the tail's late read gives them, the lines of the
-// day gone that came after its last read among them.
 func TestTheDayGoneIsOwedTillItsLinesAreReadWhole(t *testing.T) {
 	tuesday := october(6, 23, 0)
 	early := projectAsk(repoSession, "/code/switchboard", "", "work", opus, october(6, 10, 0))
@@ -553,12 +476,6 @@ func TestTheDayGoneIsOwedTillItsLinesAreReadWhole(t *testing.T) {
 	}
 }
 
-// The days read, joined to those the tail fed, take today's sessions from
-// the tail, never the read; the day the tail turned and read again whole in
-// place of the read's of it, read before its last line came; the read's
-// other days; and the read's walk back for the sessions running into its
-// first day: so a read landing after the tail's turn builds the page the
-// days read afresh give.
 func TestTheDaysReadJoinTheDaysTheTailFed(t *testing.T) {
 	sunday := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(4, 22, 0))
 	monday := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(5, 9, 0))
@@ -585,8 +502,6 @@ func TestTheDaysReadJoinTheDaysTheTailFed(t *testing.T) {
 	}
 }
 
-// Today's fold alone lets go of the days gone the days hold, owing none of
-// them a read, and folds on what the tail gives of today, each fold told.
 func TestTodayAloneLetsGoOfTheDaysGone(t *testing.T) {
 	tuesday, wednesday := october(6, 23, 0), october(7, 0, 5)
 	early := projectAsk(repoSession, "/code/switchboard", "", "work", opus, october(6, 10, 0))
@@ -609,11 +524,6 @@ func TestTodayAloneLetsGoOfTheDaysGone(t *testing.T) {
 	}
 }
 
-// A line the ledger's files hold twice is counted once, as the List and the
-// Log count it, by its id, in a day read whole, in a day's side, and across
-// the tail's reads of today; one with no id as often as a read gives it
-// beyond those held alike, as countedOnce has it, as a read can't tell two
-// such requests apart.
 func TestALineHeldTwiceIsCountedOnce(t *testing.T) {
 	twice := projectAsk(repoSession, "/code/switchboard", "", "work", opus, october(6, 10, 0))
 	idless := projectAsk(repoSession, "/code/switchboard", "", "work", opus, october(6, 11, 0))
@@ -661,11 +571,6 @@ func TestALineHeldTwiceIsCountedOnce(t *testing.T) {
 	}
 }
 
-// A session's start is its first request wherever it fell: before the
-// period, as the days held give it, or as ReadSessionDays walks back for it
-// from the first day it reads, while it ran on the day after, so a session
-// that ran over midnight starts yesterday on today's page; and the walk
-// stops 31 days back.
 func TestASessionStartsAtItsFirstRequestBeforeThePeriod(t *testing.T) {
 	sunday := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(4, 22, 0))
 	monday := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(5, 9, 0))
@@ -708,9 +613,6 @@ func TestASessionStartsAtItsFirstRequestBeforeThePeriod(t *testing.T) {
 	}
 }
 
-// tailedSince are the days the ledger's tail fed of l, from the day of
-// from, read at noon each day, and today at now, each day gone read again
-// whole the day after, as a watch reading the tail feeds them.
 func tailedSince(l linesLedger, from time.Time) views.SessionDays {
 	at := dayfile.DayStart(from, 0).Add(12 * time.Hour)
 	tailed := views.SessionDays{}.Tailed(l.days[dayfile.DateOf(at)], true, nil, nil, at, views.PoolRead{})
@@ -724,12 +626,6 @@ func tailedSince(l linesLedger, from time.Time) views.SessionDays {
 	return tailed
 }
 
-// The days read from a later day hold none before it, those the tail fed
-// letting go of theirs once Without is given them, and what's built of them
-// over the period from that day is built as of the days held before: a
-// session running into it started at its first request before it, whether
-// the day before it was among the days read or those the tail fed. From an
-// earlier day, they're as they were.
 func TestTheDaysReadFromALaterDayHoldNoneBeforeIt(t *testing.T) {
 	saturday := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(3, 22, 0))
 	sunday := projectAsk(worktreeSession, "/code/switchboard", "", "work", opus, october(4, 22, 0))
@@ -765,10 +661,6 @@ func TestTheDaysReadFromALaterDayHoldNoneBeforeIt(t *testing.T) {
 	}
 }
 
-// A session is one project's, the one of where its latest day ran, however
-// its days name it: one in a subdirectory running across the upgrade that
-// began recording projects, its lines first naming none, then the project
-// run told, is counted once, in that project.
 func TestASessionAcrossTheUpgradeIsOneProjects(t *testing.T) {
 	before := projectAsk(repoSession, "/code/switchboard/internal", "", "work", opus, october(5, 10, 0))
 	after := projectAsk(repoSession, "/code/switchboard/internal", "/code/switchboard", "work", opus, october(6, 10, 0))
@@ -782,13 +674,6 @@ func TestASessionAcrossTheUpgradeIsOneProjects(t *testing.T) {
 	}
 }
 
-// The design's world sums as the design says: this week, six projects of
-// 27 sessions, 5,410 requests and $635.00, each running one session;
-// switchboard first, of eight sessions, 1,874 requests and $221.40, its
-// worktrees' among them, each named by its own directory, its worth by day
-// peaking on Wednesday at $84.70; and over the last 12 months, kit and
-// old-site too, though no session of theirs ran this week, last active on
-// 14 June and 2 March.
 func TestTheDesignsWorldSumsAsTheDesignSays(t *testing.T) {
 	w := viewstest.NewProjectsWorld()
 	days := w.Days()
@@ -841,7 +726,6 @@ func TestTheDesignsWorldSumsAsTheDesignSays(t *testing.T) {
 	}
 }
 
-// cents is a worth of n cents, priced.
 func cents(n int64) views.Worth {
 	return priced(n * 10_000)
 }

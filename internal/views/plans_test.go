@@ -13,17 +13,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// usedToday are the days of the plans' tests: today's alone, work's Claude
-// Opus 5.5 and a model the price table doesn't know, side's Claude Sonnet
-// 5.5, and spare's Claude Haiku 4.5.
 var usedToday = []ledger.Summary{day("2026-10-07",
 	account("side", sent("claude-sonnet-5-5", 1, inputUsage)),
 	account("spare", sent("claude-haiku-4-5", 1, inputUsage)),
 	account("work", sent("claude-opus-5-5", 1, inputUsage), sent("claude-opus-9", 1, inputUsage)),
 )}
 
-// sinceJuly are the days of a ledger begun on 1 July, of no requests but
-// usedToday's.
 var sinceJuly = daysFrom("2026-07-01", usedToday...)
 
 func TestPlansAreEachAccountsPlanAndTheWorthAgainstIt(t *testing.T) {
@@ -35,8 +30,7 @@ func TestPlansAreEachAccountsPlanAndTheWorthAgainstIt(t *testing.T) {
 		want     string
 	}{
 		{
-			// Spare's plan isn't known, so it has its worth alone, and every
-			// account's sums work's and side's: (4 + 2) / 220.
+			// spare has no plan, so: (4 + 2) / 220.
 			name: "over the last 30 days, a month",
 			days: sinceJuly,
 			want: `[{"account":"work","label":"work","plan":"ultra","price":200,"cost":200,"against":0.02,"worth":4,"unpriced":["claude-opus-9"]},` +
@@ -44,8 +38,7 @@ func TestPlansAreEachAccountsPlanAndTheWorthAgainstIt(t *testing.T) {
 				`{"all":true,"price":220,"cost":220,"against":0.02727272727272727,"plans":{"known":2,"of":3},"worth":6,"unpriced":["claude-opus-9"]}]`,
 		},
 		{
-			// Begun today, the ledger prices the plans from today, a day's
-			// worth.
+			// Begun today, the plans are priced for one day.
 			name: "the empty ledger",
 			days: []ledger.Summary{day("2026-10-07")},
 			want: `[{"account":"work","label":"work","plan":"ultra","price":200,"cost":6.575342465753,"against":0},` +
@@ -86,10 +79,9 @@ func TestAPlansCostIsProratedAsThePeriodAskedFor(t *testing.T) {
 		name       string
 		from       string
 		weekStarts time.Weekday
-		// began is the ledger's first day: "", 1 July.
+		// "" is 1 July.
 		began string
-		// want is what work's Ultra and side's Pro cost, and every
-		// account's together.
+		// work's Ultra, side's Pro and every account's together.
 		want string
 	}{
 		{name: "today, a day at 12/365 of a month", from: "2026-10-07", weekStarts: time.Monday,
@@ -130,11 +122,6 @@ func TestAPlansCostIsProratedAsThePeriodAskedFor(t *testing.T) {
 	}
 }
 
-// On the week's first day, today and this week begin together: the days
-// asked for from it are the shorter, today, priced a day, as Accounts'
-// today is, so a day asked for is never priced a week. Accounts' this week,
-// priced a week, as the tokens' row of it still is, is the one period
-// history can't be asked for by its first day.
 func TestOnTheWeeksFirstDayTheDaysAskedForFromItAreToday(t *testing.T) {
 	monday := on("2026-10-05").Add(15 * time.Hour)
 	days := daysTo("2026-10-01", monday, day("2026-10-05", account("work", sent("claude-opus-5-5", 1, inputUsage))))
@@ -169,9 +156,6 @@ func TestAPeriodAPlanPriceChangedInCostsItsPriceOnItsFirstDay(t *testing.T) {
 	}
 }
 
-// The plans at their most are each configured account's plan at the most it
-// has cost, whatever the day, and every account's those summed, its plans
-// counted: an account whose plan isn't known has no price.
 func TestThePlansAtTheirMostAreEachPlansMostAndTheirSum(t *testing.T) {
 	accounts := config.Accounts{{ID: "work", Plan: "ultra"}, {ID: "personal", Plan: "pro"}, {ID: "side"}}
 	table := ledger.Table{Plans: []ledger.Plan{
@@ -205,25 +189,22 @@ func TestAMonthOrWeekTheDaysAskedForBeginPartWayThroughCostsItsDays(t *testing.T
 	tests := []struct {
 		name string
 		from string
-		// months and weeks are what BY MONTH's months and Tokens' weeks
-		// cost, work's Ultra and side's Pro together.
+		// work's Ultra and side's Pro together.
 		months, weeks string
 	}{
 		{
-			// September from the 29th is 2 days at 12/365 of a month, the
-			// week of the 28th 6; October and this week are whole.
+			// September from the 29th is 2 days at 12/365 of a month, the week of the 28th
+			// 6 days.
 			name: "from a Tuesday at September's end", from: "2026-09-29",
 			months: "14.465753424658 220", weeks: "43.397260273973 50.769230769231",
 		},
 		{
-			// October is whole, from its first day; the week of the 28th
-			// from the Thursday is 4 days.
+			// The week of the 28th from the Thursday is 4 days.
 			name: "from the first of the month", from: "2026-10-01",
 			months: "220", weeks: "28.931506849315 50.769230769231",
 		},
 		{
-			// A month or week still running is priced to its end: October
-			// from the 6th is 26 days, this week from the Tuesday 6.
+			// October from the 6th is 26 days, this week from Tuesday 6.
 			name: "from part-way through this week and month", from: "2026-10-06",
 			months: "188.054794520548", weeks: "43.397260273973",
 		},
@@ -250,11 +231,6 @@ func TestAMonthOrWeekTheDaysAskedForBeginPartWayThroughCostsItsDays(t *testing.T
 	}
 }
 
-// How many plans every account's plan sums is said once, by PlansKnown, for
-// every view and verb: after its price, "3 plans", or of how many, "2 of 3
-// plans", the counts its figures; and after its ratio, where some aren't
-// known, "2 of 3 plans known", or short, "2 of 3 plans", or compact, as a
-// phone says it, "2/3".
 func TestThePlansKnownAreSaidOnceForEveryViewAndVerb(t *testing.T) {
 	tests := []struct {
 		name               string

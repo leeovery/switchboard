@@ -15,80 +15,58 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions of the page's tests: paged, whose page is built, and other,
-// another session on its accounts.
 const (
 	paged = "0a1b2c3d-6666-4000-8000-000000000006"
 	other = "0a1b2c3d-7777-4000-8000-000000000007"
 )
 
-// fable is the model of the tests' requests that read Fable's own week.
 const fable = "claude-fable-5-1"
 
-// The prompts of the turns' tests.
 const (
 	p1 = "prompt-1"
 	p2 = "prompt-2"
 )
 
-// took returns l, its request taking the given time from its arrival to its
-// end.
 func took(d time.Duration, l ledger.Line) ledger.Line {
 	l.TotalMS = d.Milliseconds()
 	return l
 }
 
-// headersAfter returns l, its answer's first byte, and its headers with it,
-// passing on the given time after it arrived.
 func headersAfter(d time.Duration, l ledger.Line) ledger.Line {
 	ms := d.Milliseconds()
 	l.FirstMS = &ms
 	return l
 }
 
-// serving returns l, a request of the class given serving the prompt given,
-// as its client's headers say.
 func serving(prompt, class string, l ledger.Line) ledger.Line {
 	l.Prompt, l.Class = prompt, class
 	return l
 }
 
-// stopped returns l, its answer stopping as stop says, after calling the
-// tools given.
 func stopped(stop string, l ledger.Line, tools ...string) ledger.Line {
 	l.Answer.Stop, l.Answer.Tools = stop, tools
 	return l
 }
 
-// mainOn is a request of paged's own conversation on side, of Claude Opus 5.5,
-// serving prompt, arriving at at and taking a minute, its answer stopping as
-// stop says.
 func mainOn(prompt string, at time.Time, stop string) ledger.Line {
 	return stopped(stop, took(time.Minute, serving(prompt, ledger.ClassMain, line(paged, opus, "side", "sticky", at, hourUsage))))
 }
 
-// onAccount returns l, its request answered on the account given.
 func onAccount(account string, l ledger.Line) ledger.Line {
 	l.Account = account
 	return l
 }
 
-// subagent is a request of paged's subagent with the given id on work, of
-// Claude Haiku 4.5, serving prompt, as its client names it, arriving at at
-// and taking a minute; started by the subagent parent, where it's given.
 func subagent(agent, parent, prompt string, at time.Time) ledger.Line {
 	l := took(time.Minute, serving(prompt, "subagent", line(paged, haiku, "work", "sticky", at, smallUsage)))
 	l.AgentID, l.ParentAgentID = agent, parent
 	return l
 }
 
-// local is the local time on 7 October at hour:minute:second.
 func local(hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 7, hour, minute, second, 0, time.Local)
 }
 
-// turnSaid is what a turn's tests hold of it: its number, when it started and
-// ended, its requests and the accounts they went to.
 type turnSaid struct {
 	turn           int
 	started, ended time.Time
@@ -96,7 +74,6 @@ type turnSaid struct {
 	accounts       []string
 }
 
-// saidOf returns what the turns' tests hold of turns.
 func saidOf(turns []views.Turn) []turnSaid {
 	said := make([]turnSaid, len(turns))
 	for i, t := range turns {
@@ -105,8 +82,6 @@ func saidOf(turns []views.Turn) []turnSaid {
 	return said
 }
 
-// pageOf builds paged's page from lines, oldest first, the router listing
-// routed, at now, the ledger keeping a day's lines 90 days.
 func pageOf(t *testing.T, lines []ledger.Line, routed *status.Session) views.SessionPage {
 	t.Helper()
 	page, ok := views.SessionPageOf(paged, views.PageSources{Routed: routed, Read: readOf(summarisedLedger(lines), routed), Prices: ledger.Pricing,
@@ -117,8 +92,6 @@ func pageOf(t *testing.T, lines []ledger.Line, routed *status.Session) views.Ses
 	return page
 }
 
-// readOf is the read of l, at now, for paged's page, the router listing
-// routed, where it's given.
 func readOf(l views.Ledger, routed *status.Session) views.SessionsRead {
 	var running []status.Session
 	if routed != nil {
@@ -127,9 +100,6 @@ func readOf(l views.Ledger, routed *status.Session) views.SessionsRead {
 	return views.ReadSessions(l, running, now, paged)
 }
 
-// summarisedLedger is a ledger of lines, oldest first, read at now, whose
-// summaries of the days before now's name each day's sessions, as work's, as
-// the ledger summarises its days.
 func summarisedLedger(lines []ledger.Line) fakeLedger {
 	sessions := make(map[string][]string)
 	for _, l := range lines {
@@ -145,14 +115,10 @@ func summarisedLedger(lines []ledger.Line) fakeLedger {
 	return f
 }
 
-// runningOn is paged as the router lists it, its Claude Opus 5.5 on the
-// account given.
 func runningOn(account string) *status.Session {
 	return &status.Session{ID: paged, Assignments: []status.Assignment{{Model: opus, Account: account, Reason: "sticky", LastSeen: now}}}
 }
 
-// A page's turn is found by its number among its turns, newest first, as
-// they're numbered, or however they're numbered: -1 where it has none such.
 func TestAPagesTurnIsFoundByItsNumber(t *testing.T) {
 	numbered := func(numbers ...int) views.SessionPage {
 		var p views.SessionPage
@@ -295,7 +261,6 @@ func TestATurnIsAPromptAndEveryRequestThatServesIt(t *testing.T) {
 	}
 }
 
-// zeroOrUTC is t in UTC, or zero where it's zero.
 func zeroOrUTC(t time.Time) time.Time {
 	if t.IsZero() {
 		return t
@@ -348,9 +313,6 @@ func TestTheAccountsItRanOnFollowItsRequestsWhicheverModelEachWas(t *testing.T) 
 	}
 }
 
-// limited returns l, its answer's usage headers reading each window with the
-// given key at the use given, resetting at the time given: as key, use,
-// reset, and so on.
 func limited(l ledger.Line, windows ...any) ledger.Line {
 	l.Limits = make(map[string]string)
 	for i := 0; i < len(windows); i += 3 {
@@ -361,15 +323,12 @@ func limited(l ledger.Line, windows ...any) ledger.Line {
 	return l
 }
 
-// tokens is a usage of n input tokens.
 func tokens(n int) string {
 	return `{"input_tokens":` + strconv.Itoa(n) + `}`
 }
 
 func TestThePointsOfAWindowAreItsRisesSharedOutByTokens(t *testing.T) {
 	fiveHour, week, fableWeek := local(15, 0, 0), october(12, 10, 0), october(12, 10, 0)
-	// ours is a request of paged, and theirs of other, of the model given on
-	// work, arriving at at, taking a second, its answer's usage as given.
 	ours := func(model string, at time.Time, usage string) ledger.Line {
 		return took(time.Second, line(paged, model, "work", "sticky", at, usage))
 	}
@@ -384,16 +343,16 @@ func TestThePointsOfAWindowAreItsRisesSharedOutByTokens(t *testing.T) {
 		{
 			name: "two sessions' requests sharing each rise, by when they ended, every kind of token alike",
 			lines: []ledger.Line{
-				// other's request arrives before paged's first, but ends after
-				// it, in the rise to paged's second.
+				// other's request arrives before paged's first but ends after it, in the rise to
+				// paged's second.
 				took(2*time.Minute, theirs(opus, local(9, 59, 0), tokens(100))),
 				limited(ours(opus, local(9, 59, 59), tokens(100)), "5h", "0.20", fiveHour, "7d", "0.40", week),
 				limited(ours(opus, local(10, 2, 0), `{"cache_read_input_tokens":200,"output_tokens":100}`), "5h", "0.28", fiveHour, "7d", "0.44", week),
 				limited(theirs(opus, local(10, 3, 0), tokens(100)), "5h", "0.30", fiveHour, "7d", "0.44", week),
 				limited(ours(opus, local(10, 4, 0), tokens(100)), "5h", "0.31", fiveHour, "7d", "0.44", week),
 			},
-			// 5h: three quarters of 0.08, none of 0.02 and all of 0.01; 7d:
-			// three quarters of 0.04.
+			// 5h: three quarters of 0.08, none of 0.02 and all of 0.01. 7d: three quarters
+			// of 0.04.
 			want: map[string]int{"5h": 7, "7d": 3},
 		},
 		{
@@ -402,19 +361,19 @@ func TestThePointsOfAWindowAreItsRisesSharedOutByTokens(t *testing.T) {
 				limited(ours(opus, local(10, 0, 0), tokens(100)), "5h", "0.90", local(10, 30, 0)),
 				limited(ours(opus, local(11, 0, 0), tokens(100)), "5h", "0.05", local(15, 30, 0)),
 			},
+			// 0.05 before the reset, of the first request. None of the 0.02 after it, as
+			// none ended since.
 			want: map[string]int{"5h": 5},
 		},
 		{
 			name: "requests running in parallel across a reset, each reading taken as its answer's headers came",
 			lines: []ledger.Line{
 				limited(headersAfter(time.Second, took(30*time.Second, ours(opus, local(11, 50, 0), tokens(100)))), "5h", "0.90", local(12, 0, 0)),
-				// Read before the reset, it ends after the reading read after
-				// it, which it never climbs on from.
+				// Read before the reset, it ends after the reading read after it, which it
+				// never climbs on from.
 				limited(headersAfter(time.Second, took(5*time.Minute, ours(haiku, local(11, 58, 0), tokens(100)))), "5h", "0.95", local(12, 0, 0)),
 				limited(headersAfter(time.Second, took(30*time.Second, ours(haiku, local(12, 1, 0), tokens(100)))), "5h", "0.02", local(17, 0, 0)),
 			},
-			// 0.05 before the reset, of the first request, ended before it;
-			// the 0.02 after it, from nothing, of none ended since.
 			want: map[string]int{"5h": 5},
 		},
 		{
@@ -425,9 +384,7 @@ func TestThePointsOfAWindowAreItsRisesSharedOutByTokens(t *testing.T) {
 				limited(headersAfter(time.Second, took(10*time.Second, theirs(opus, local(10, 5, 0), tokens(100)))), "5h", "0.15", fiveHour),
 				limited(headersAfter(time.Second, took(10*time.Second, theirs(opus, local(10, 11, 0), tokens(100)))), "5h", "0.30", fiveHour),
 			},
-			// None of 0.02, of no request ended, nor of 0.03, of other's
-			// first; three quarters of 0.15, of other's second and its own
-			// long one, which ended before the reading at 10:11.
+			// None of 0.02 or 0.03, and three quarters of 0.15.
 			want: map[string]int{"5h": 11},
 		},
 		{
@@ -460,7 +417,7 @@ func TestThePointsOfAWindowAreItsRisesSharedOutByTokens(t *testing.T) {
 				limited(ours(opus, local(10, 2, 0), tokens(100)), "5h", "0.50", local(15, 30, 0)),
 				limited(ours(opus, local(10, 3, 0), tokens(100)), "5h", "0.14", local(15, 40, 0)),
 			},
-			// 0.12 from nothing as it began again, then 0.02.
+			// 0.12 from nothing as the window began again, then 0.02.
 			want: map[string]int{"5h": 14},
 		},
 		{
@@ -666,14 +623,12 @@ func TestAPageIsBuiltFromOneReadOfItsDays(t *testing.T) {
 	}
 }
 
-// agentOf returns l, a request of the subagent with the given id.
 func agentOf(agent string, l ledger.Line) ledger.Line {
 	l.AgentID = agent
 	return l
 }
 
 func TestAMovesCostIsItsConversationsFirstRequestOnTheAccountItMovedTo(t *testing.T) {
-	// A subagent's own context, written for an hour: 200 tokens.
 	const subagentUsage = `{"input_tokens":10,"cache_creation_input_tokens":200,"cache_creation":{"ephemeral_1h_input_tokens":200},"output_tokens":5}`
 	conversation := func(account string, at time.Time) ledger.Line {
 		return serving(p1, ledger.ClassMain, line(paged, opus, account, "sticky", at, hourUsage))
@@ -711,8 +666,6 @@ func TestAMovesCostIsItsConversationsFirstRequestOnTheAccountItMovedTo(t *testin
 	}
 }
 
-// What the router lists joins what its lines tell: its turn goes on, as
-// the router lists a request of it in flight that no line places.
 func TestTheRoutersSayJoinsWhatItsLinesTell(t *testing.T) {
 	lines := []ledger.Line{
 		in("~/Code/api", serving(p1, ledger.ClassMain, line(paged, opus, "work", "new", local(13, 0, 0), hourUsage))),

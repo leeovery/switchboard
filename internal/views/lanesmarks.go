@@ -8,9 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// useOf is the account a's use of the view's window, as Use has it: as the
-// moment has the window stand, live; stepped back, the highest the days shown
-// read.
 func (from LanesFrom) useOf(a status.AccountNow) Use {
 	key := from.viewKey()
 	if _, _, named := from.Timeline.Named(); named {
@@ -36,9 +33,6 @@ func (from LanesFrom) useOf(a status.AccountNow) Use {
 	return use
 }
 
-// highest is the use of the window with the given key by the account with
-// the given id the days a timeline stepped back to shows read, as their
-// summaries have it: the highest any of them read, not read where none did.
 func (from LanesFrom) highest(id, key string) Use {
 	first, last, _ := from.Timeline.Named()
 	use := Use{Key: key, Highest: true}
@@ -55,9 +49,6 @@ func (from LanesFrom) highest(id, key string) Use {
 	return use
 }
 
-// resetsKnown are the resets of the view's window of the account a that are
-// known: those its readings give, as its past holds them, and its next, as
-// the moment has the window.
 func (from LanesFrom) resetsKnown(a status.AccountNow, past pastOf) []time.Time {
 	known := past.resets
 	if w, ok := a.Window(from.viewKey()); ok {
@@ -66,13 +57,8 @@ func (from LanesFrom) resetsKnown(a status.AccountNow, past pastOf) []time.Time 
 	return known
 }
 
-// marked are the resets of the view's window the account a's lane marks, in
-// order, Back set where one of its stretches ends at it, as its own hold
-// lifts, its Back before backWithRoom carries it on to the room after: where
-// a stretch of a run lifts, as its Ends says, and where one alone is back.
-// They're its next, as the moment has the window, and, stepped back, those
-// the days shown saw, as their summaries have them, each where the timeline
-// holds it.
+// Call before backWithRoom: Back marks the reset where a stretch's own hold
+// lifts, and backWithRoom carries Back on to the room after.
 func (from LanesFrom) marked(a status.AccountNow, stretches []LaneStretch) []Reset {
 	tl, key := from.Timeline, from.viewKey()
 	var at []time.Time
@@ -93,8 +79,6 @@ func (from LanesFrom) marked(a status.AccountNow, stretches []LaneStretch) []Res
 	return resets
 }
 
-// resetsSeen are the resets of the window with the given key of the account
-// with the given id that the days given saw, as their summaries have them.
 func (from LanesFrom) resetsSeen(id, key string) []time.Time {
 	var seen []time.Time
 	for _, s := range from.Days {

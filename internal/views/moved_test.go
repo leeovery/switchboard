@@ -11,8 +11,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The moved accounts' pools: Default, which work left for Acme, keeping
-// personal; and Acme, where acme-1 comes before work in the config.
+// work left Default for Acme, where acme-1 comes before it in the config.
 var (
 	movedPools   = config.Pools{{ID: "b2n8", Label: "Default"}, {ID: "q7mt", Label: "Acme"}}
 	poolAccounts = config.Accounts{
@@ -22,9 +21,6 @@ var (
 	}
 )
 
-// seenFrom is the input of the days given read in the pool with the given
-// id: its accounts those configured in it, and those moved to another, as
-// status.MovedOf gives them.
 func seenFrom(pool string, days []ledger.Summary) views.HistoryInput {
 	in := input(days)
 	in.Accounts = poolAccounts.InPool(pool)
@@ -32,15 +28,12 @@ func seenFrom(pool string, days []ledger.Summary) views.HistoryInput {
 	return in
 }
 
-// movedDays are Default's days: work's 9 requests before it moved to Acme,
-// and personal's 6.
 func movedDays() []ledger.Summary {
 	return daysFrom("2026-10-05", day("2026-10-05",
 		account("personal", sent("claude-opus-5-5", 6, inputUsage)),
 		account("work", sent("claude-opus-5-5", 9, inputUsage))))
 }
 
-// totalsBy are the totals' accounts, each by its id, "" every account's.
 func totalsBy(h views.History) map[string]views.AccountTotals {
 	by := make(map[string]views.AccountTotals, len(h.Totals.Accounts))
 	for _, a := range h.Totals.Accounts {
@@ -49,11 +42,6 @@ func totalsBy(h views.History) map[string]views.AccountTotals {
 	return by
 }
 
-// Seen from the pool it left, an account moved keeps its work there: the
-// totals give it a column of its own, after the pool's accounts and before
-// every account's, named by its label and where it is now, so each of
-// these days' 15 requests is in a column; acme-1, which did no work there,
-// has none; and its tokens name it so.
 func TestTheTotalsOfThePoolAnAccountLeftGiveItAColumn(t *testing.T) {
 	h := views.NewHistory(seenFrom("b2n8", movedDays()))
 	var ids []string
@@ -78,10 +66,6 @@ func TestTheTotalsOfThePoolAnAccountLeftGiveItAColumn(t *testing.T) {
 	}
 }
 
-// Seen from the pool it's in now, an account moved is one of the pool's: its
-// column comes in the config's order, after acme-1 though the days name it
-// first, named by its label alone, with the work it did there; and the
-// History lists no account moved.
 func TestTheTotalsOfThePoolAnAccountJoinedGiveItAColumnAsItsOwn(t *testing.T) {
 	days := daysFrom("2026-10-05", day("2026-10-05",
 		account("work", sent("claude-opus-5-5", 5, inputUsage)),
@@ -102,8 +86,6 @@ func TestTheTotalsOfThePoolAnAccountJoinedGiveItAColumnAsItsOwn(t *testing.T) {
 	}
 }
 
-// An account moved that the days don't name has no column, as it did no
-// work in the pool read.
 func TestAnAccountMovedWithNoWorkInThePoolHasNoColumn(t *testing.T) {
 	days := daysFrom("2026-10-05", day("2026-10-05", account("personal", sent("claude-opus-5-5", 6, inputUsage))))
 	if _, ok := totalsBy(views.NewHistory(seenFrom("b2n8", days)))["work"]; ok {
@@ -111,9 +93,6 @@ func TestAnAccountMovedWithNoWorkInThePoolHasNoColumn(t *testing.T) {
 	}
 }
 
-// History's JSON gives each account moved that its days name, by its id,
-// its label, and the pool it's in now, by its id and label: an empty list
-// where its days name none.
 func TestHistorysJSONGivesTheAccountsMovedItsDaysName(t *testing.T) {
 	got := jsonOf(t, views.NewHistory(seenFrom("b2n8", movedDays())))
 	want := `"moved":[{"id":"work","label":"work","pool":"q7mt","pool_label":"Acme"}]}`
@@ -126,8 +105,6 @@ func TestHistorysJSONGivesTheAccountsMovedItsDaysName(t *testing.T) {
 	}
 }
 
-// Accounts' Tokens names an account moved by its label and where it is now,
-// set apart, over any period.
 func TestTokensNamesAnAccountMovedByItsLabelAndWhereItIsNow(t *testing.T) {
 	page := views.NewPast(seenFrom("b2n8", nil), movedDays()).TokensOver(views.LengthTwelveWeeks.Now())
 	if page.Total == nil {

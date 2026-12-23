@@ -5,10 +5,6 @@ import (
 	"time"
 )
 
-// The parts of a hold, a hold at now and run-outs to it under way, are one:
-// since the first began, projected where it is, or from before anything
-// known, where one is; until the last lifts, or at no known time, where one
-// does.
 func TestAHoldsPartsAreOne(t *testing.T) {
 	at := func(minutes int) time.Time { return time.Date(2026, 10, 1, 16, minutes, 0, 0, time.UTC) }
 	fiveHour := stood{cell: CellLimited, since: at(4), until: at(55), projected: true}
@@ -36,9 +32,6 @@ func TestAHoldsPartsAreOne(t *testing.T) {
 	}
 }
 
-// A stretch without room is a run of columns held back alike: a hold whose
-// until is still to come at a later column, room between, as where a window
-// reset by hand lifts a limit early and is held again, is two stretches.
 func TestAStretchIsARunOfColumnsHeldAlike(t *testing.T) {
 	start := time.Date(2026, 10, 1, 14, 0, 0, 0, time.UTC)
 	tl := Timeline{Start: start, End: start.Add(30 * time.Minute), Columns: 3}

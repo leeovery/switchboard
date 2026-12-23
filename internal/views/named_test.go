@@ -14,15 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// named is the account and model naming a session.
 type named struct{ account, model string }
 
-// A session is named by its main thread: the model of its latest main
-// request, as its lines and the request stream tell, and the account that
-// model goes to now, as the router lists it and the stream has moved it
-// since, else the one that request went to; where none of its requests is
-// its main thread's, by the model the router saw last, and its account,
-// else by its latest request. The List and a session's page name it alike.
 func TestASessionIsNamedByItsMainThread(t *testing.T) {
 	conversation := func(account string, at time.Time) ledger.Line {
 		return serving(p1, ledger.ClassMain, line(paged, opus, account, "sticky", at, hourUsage))
@@ -128,13 +121,6 @@ func TestASessionIsNamedByItsMainThread(t *testing.T) {
 	}
 }
 
-// At each moment the views have to get right, the List, a session's page
-// and the Log's panel name each session alike, as the moment has it; and on
-// the account the List names it on, where it runs there, cold as its main
-// thread may be there, SESSIONS and Detail name it by the model the List
-// names, and its family, and say why that model is there, as the List gives
-// its reason and since when, as its call on the Switchboard does, come from
-// where the List has it come from.
 func TestTheListAPageAndSESSIONSNameEachSessionAlikeAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -176,12 +162,6 @@ func TestTheListAPageAndSESSIONSNameEachSessionAlikeAtEachHardMoment(t *testing.
 	}
 }
 
-// checkRowNamed checks the session s, as the List names it, is named alike
-// at the moment m by r, its row on that account, as SESSIONS and Detail list
-// it, and by c, its call there, as the Switchboard draws it, the stream
-// given telling what it told: by its model and family; why that model is
-// there, as the List gives its reason and since when; and the account it
-// came from, as the List has it, else none, or one the stream alone told of.
 func checkRowNamed(t *testing.T, m status.Moment, s views.ListedSession, r views.Running, c views.Call, stream views.Stream) {
 	t.Helper()
 	id := s.Session[:4]

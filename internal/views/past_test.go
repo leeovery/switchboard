@@ -8,9 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// gridDay is the day with the given date of the Year's grid: its requests,
-// and whether it's left out, as a day to come is; reporting false where the
-// grid has no such day.
 func gridDay(page views.YearPage, date string) (views.GridDay, bool) {
 	for _, w := range page.Weeks {
 		for _, d := range w.Days {
@@ -22,9 +19,6 @@ func gridDay(page views.YearPage, date string) (views.GridDay, bool) {
 	return views.GridDay{}, false
 }
 
-// Since takes the days given in place of those the Past held of them, from
-// the first given on, as a look reads today's afresh: today's counts what it
-// has grown to, and the days before it stand as they were.
 func TestSinceTakesTheDaysGivenInPlaceOfThoseHeld(t *testing.T) {
 	past := views.NewPast(input(overTheYear), overTheYear)
 	today := day("2026-10-07", usedBy("work", sessionsOf(sent("claude-opus-5-5", 5, inputUsage), sessionE)))
@@ -41,8 +35,6 @@ func TestSinceTakesTheDaysGivenInPlaceOfThoseHeld(t *testing.T) {
 	}
 }
 
-// The first look on a new date reads the day before it, finished, and the
-// new day: the Past then runs to it, its grid's today the new day's.
 func TestSinceMovesThePastToANewDay(t *testing.T) {
 	past := views.NewPast(input(overTheYear), overTheYear)
 	tomorrow := now.Add(24 * time.Hour)
@@ -60,7 +52,6 @@ func TestSinceMovesThePastToANewDay(t *testing.T) {
 	}
 }
 
-// Given no days, Since moves the Past to the time given alone.
 func TestSinceWithNoDaysMovesThePastAlone(t *testing.T) {
 	past := views.NewPast(input(overTheYear), overTheYear)
 

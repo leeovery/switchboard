@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// momentsHeld is the page of the session with the given id at the moment hm
-// held, as a session's page holds it, and what's live then: the router
-// listing it, where it does, and the request stream telling what it told.
 func momentsHeld(hm viewstest.SessionMoment, id string) (views.HeldPage, views.PageLive) {
 	var routed *status.Session
 	if i := slices.IndexFunc(hm.Sessions, func(s status.Session) bool { return s.ID == id }); i >= 0 {
@@ -27,8 +24,6 @@ func momentsHeld(hm viewstest.SessionMoment, id string) (views.HeldPage, views.P
 	return views.HoldPage(id, read, ledger.Pricing, 0, hm.Now), views.PageLive{Routed: routed, Unlisted: hm.Unlisted, Stream: hm.Stream, Now: hm.Now}
 }
 
-// factsOf are the facts of a session's page p, and its story s, that the
-// moments hold.
 func factsOf(p views.SessionPage, s views.Story) viewstest.PageFacts {
 	facts := viewstest.PageFacts{Runs: p.Runs(), Going: len(p.Turns) > 0 && p.Turns[0].Ended.IsZero(), Waiting: p.Activity.Waiting(), Marks: len(s.Moves)}
 	for _, m := range p.Goes {
@@ -43,10 +38,6 @@ func factsOf(p views.SessionPage, s views.Story) viewstest.PageFacts {
 	return facts
 }
 
-// At each hard moment, each session's page tells whether it runs, where its
-// models go, whether its newest turn goes on, whether it waits for an
-// answer, the accounts of its rows, and its story's ribbon and marks, as
-// the moment has them.
 func TestWhatEachSessionsPageTellsAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -67,10 +58,6 @@ func TestWhatEachSessionsPageTellsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// shortened is what a session's doing, as its page says it on row 6, reads
-// as in SESSIONS' few cells: asking and throttled alike as a request still
-// waiting, answering by its arrow, and idle by its word, as refused reads
-// there too, having no word of its own.
 func shortened(said string) string {
 	switch {
 	case strings.HasPrefix(said, "↑ asking"), strings.HasPrefix(said, "… "):
@@ -83,15 +70,6 @@ func shortened(said string) string {
 	return said
 }
 
-// At each hard moment, each session's page and the List agree: its account
-// and model, what it's doing, when it started and ended, and whether a move
-// brought it where it is; SESSIONS shortens what the page says it's doing
-// on the account the page names, by rule 1's mapping; its newest turn goes
-// on while it waits for an answer, and while it runs, its last answer of its
-// own conversation having called a tool; its accounts' requests, with those
-// the router answered itself, are its requests, as TURNS' heading counts
-// them; and its story's last 30 minutes are the session's trace, which
-// leaves out those the router answered itself.
 func TestASessionsPageAgreesWithTheListSessionsAndTheTracesAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -130,8 +108,6 @@ func TestASessionsPageAgreesWithTheListSessionsAndTheTracesAtEachHardMoment(t *t
 	}
 }
 
-// At each hard moment, each session's rows' worths, as they say them to the
-// cent, add up to TURNS' total, as it says it.
 func TestASessionsRowsAddUpToTURNSTotalAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -150,8 +126,6 @@ func TestASessionsRowsAddUpToTURNSTotalAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// routerAnswered counts the requests of the session with the given id at
-// the moment hm that the router answered itself, sending them to no account.
 func routerAnswered(hm viewstest.SessionMoment, id string) int {
 	n := 0
 	for _, l := range hm.Lines {
@@ -162,9 +136,6 @@ func routerAnswered(hm viewstest.SessionMoment, id string) int {
 	return n
 }
 
-// checkTurnGoes checks the newest turn of page, a session's at the moment
-// hm, goes on while it waits for an answer, and while it runs, its last line
-// of its own conversation having called a tool.
 func checkTurnGoes(t *testing.T, hm viewstest.SessionMoment, page views.SessionPage) {
 	t.Helper()
 	if len(page.Turns) == 0 {
@@ -185,9 +156,6 @@ func checkTurnGoes(t *testing.T, hm viewstest.SessionMoment, page views.SessionP
 	}
 }
 
-// checkStoryTraces checks the story s of the session with the given id at
-// the moment hm counts, over its last 30 minutes, what the session's trace
-// counts of its lines and what the stream told.
 func checkStoryTraces(t *testing.T, hm viewstest.SessionMoment, id string, s views.Story) {
 	t.Helper()
 	held := make([]ledger.Held, len(hm.Lines))

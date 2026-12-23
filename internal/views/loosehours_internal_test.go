@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// looseAsk is a request of no session, on work, its id the one given,
-// arrived at 10:00 on 7 October.
 func looseAsk(id string) ledger.Held {
 	return ledger.Held{
 		At: time.Date(2026, 10, 7, 10, 0, 0, 0, time.Local).UTC(), Request: id, Kind: ledger.KindMessage, Account: "work",
@@ -18,8 +16,6 @@ func looseAsk(id string) ledger.Held {
 	}
 }
 
-// A fold taking a read in leaves the fold it was taken from as it was: its
-// hours of requests of no session among what it shares with none.
 func TestWithLeavesAnEarlierFoldsLooseHoursAsTheyWere(t *testing.T) {
 	earlier := todaysSessions().with(RecordsOf([]ledger.Held{looseAsk("first")}).records)
 	was := *earlier.loose["work"]

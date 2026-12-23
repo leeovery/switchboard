@@ -13,17 +13,11 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// The pools these tests' lines are routed in, by their ids: Acme, and the
-// first pool, where a line naming none is.
 const (
 	acmePool  = "q7mt"
 	firstPool = "b2n8"
 )
 
-// poolReads are the reads of a day these tests hold to its lines read raw:
-// Acme's and the first pool's, once the move to pools is done; every
-// pool's; and none's. whole is how each reads a past day whole: from its
-// rows alone, but none's, passing it over unread.
 var poolReads = []struct {
 	name, whole string
 	read        PoolRead
@@ -34,14 +28,10 @@ var poolReads = []struct {
 	{name: "no pool's", whole: readNothing, read: NoPool()},
 }
 
-// placedNowhere places no account in any pool, as of accounts removed before
-// pools.
 func placedNowhere(string) (string, bool) {
 	return "", false
 }
 
-// pooledLine is a request's line, of the session with the given id, routed
-// in the pool with the given id, "" for none, arriving at at.
 func pooledLine(request, session, pool string, at time.Time) ledger.Line {
 	return ledger.Line{
 		At: at, Request: request, Kind: ledger.KindMessage, Session: session, Model: foldOpus, Account: "work", Reason: "sticky", Status: 200,
@@ -49,18 +39,12 @@ func pooledLine(request, session, pool string, at time.Time) ledger.Line {
 	}
 }
 
-// rawIn is the LogDay of the local day with the given date read raw, through
-// l, in the pool read p: of its lines in the pool, as Day gives them and p's
-// Held keeps them.
 func rawIn(l Ledger, date string, p PoolRead) LogDay {
 	return RecordsOf(p.Held(l.Day(date)))
 }
 
-// pooledBusyDays are busyDays' lines, each routed in the pool of its
-// session: s0 to s3 in Acme, s4 to s7 in the first pool, and the rest naming
-// none, as before pools, so the first pool's too; but on s3's last day, the
-// lines counting toward it alternate between Acme and none, as of a session
-// resumed in another pool.
+// s0 to s3 are Acme's, s4 to s7 the first pool's, the rest name none. On its
+// last day s3 alternates between Acme and none.
 func pooledBusyDays(seed uint64) []ledger.Line {
 	lines := busyDays(seed)
 	last := ""
@@ -92,14 +76,6 @@ func pooledBusyDays(seed uint64) []ledger.Line {
 	return lines
 }
 
-// Each past day of busy days split between pools, read back in a pool as
-// ReadDay reads it, its head built, gives the records of the day's lines in
-// the pool read raw, as Held keeps them, in order, its rows read and its
-// lines never: whole, Acme's its own alone, the first pool's those naming it
-// and those naming none, and every pool's every one; none's reads neither
-// and gives none. Read back
-// through a filter, it keeps every record of those the filter keeps, in
-// order, among others of the pool alone.
 func TestAPoolsDayBackIsItsLinesInThePoolReadRaw(t *testing.T) {
 	t.Parallel()
 	c := newDigestChain(t, fmt.Sprintf("busy days in pools %d", busySeed), busySeed, pooledBusyDays(busySeed))
@@ -127,13 +103,6 @@ func TestAPoolsDayBackIsItsLinesInThePoolReadRaw(t *testing.T) {
 	}
 }
 
-// A day back in a pool restores only the chunks of its rows whose meta names
-// a pool the read keeps, as a filter's read restores those that may keep a
-// line, and keeps the pool's records of them alone, summarising no day
-// through no filter: of a day of Acme's lines in the morning, a chunk and
-// part of the next, and the first pool's in the afternoon, some naming it
-// and some none, Acme's read restores the first two chunks, the first
-// pool's the last two, every pool's all three, and none's none.
 func TestAPoolsDayBackRestoresOnlyTheChunksThatMayHoldItsRows(t *testing.T) {
 	at := func(hour int, i int) time.Time {
 		return time.Date(2026, 10, 7, hour, 0, i, 0, time.Local)
@@ -165,14 +134,6 @@ func TestAPoolsDayBackRestoresOnlyTheChunksThatMayHoldItsRows(t *testing.T) {
 	}
 }
 
-// A sparse pool's day back through no filter passes over a day the
-// summaries the ledger holds rule out, of the day and the days beside it
-// whose files may hold its lines, none telling of the pool's work, reading
-// neither its head nor its lines, and summarising none: of Acme's lines on
-// the first day and the fifth alone, and the first pool's every day, Acme's
-// read passes over the third, and reads the second and the fourth, beside a
-// day of its work, the first pool's reading each, every read as the day's
-// lines in the pool read raw give it.
 func TestASparsePoolsDayBackPassesOverTheDaysItsSummariesRuleOut(t *testing.T) {
 	at := func(d, hour int) time.Time {
 		return time.Date(2026, 10, 5+d, hour, 0, 0, 0, time.Local)
@@ -203,14 +164,6 @@ func TestASparsePoolsDayBackPassesOverTheDaysItsSummariesRuleOut(t *testing.T) {
 	}
 }
 
-// A sparse pool's day back through no filter reads a day where a summary
-// that would rule it out doesn't stand, summarising none: of Acme's lines on
-// the first day alone, and the first pool's every day of five, Acme's read of
-// the fourth day, passed over once every day beside it is summarised, is
-// read where the fifth is today, or yesterday not summarised yet; and of
-// the third, summarised with no line of Acme's, where an Acme line is filed
-// under it late, giving that line, as the day's lines in the pool read raw
-// do.
 func TestASparsePoolsDayBackReadsADayNoStandingSummaryRulesOut(t *testing.T) {
 	at := func(d, hour int) time.Time {
 		return time.Date(2026, 10, 5+d, hour, 0, 0, 0, time.Local)
@@ -218,8 +171,7 @@ func TestASparsePoolsDayBackReadsADayNoStandingSummaryRulesOut(t *testing.T) {
 	tests := []struct {
 		name string
 		day  int
-		// then has the ledger's round summarise as of the chain's clock, and
-		// moves it on or files lines since, as the case has it.
+		// then runs after the round has summarised.
 		then    func(c *digestChain)
 		read    bool
 		records int
@@ -264,11 +216,6 @@ func TestASparsePoolsDayBackReadsADayNoStandingSummaryRulesOut(t *testing.T) {
 	}
 }
 
-// A day's head built of lines naming no pool, as before pools and in a
-// config without them, names no pool: neither its chunks' metas nor its
-// side's sessions; and is read as of lines naming none, the first pool's
-// read keeping each of its chunks and its sessions, read from its side,
-// and Acme's none.
 func TestADayOfLinesNamingNoPoolHasAHeadNamingNone(t *testing.T) {
 	at := func(i int) time.Time {
 		return time.Date(2026, 10, 7, 9, 0, i, 0, time.Local)
@@ -307,10 +254,6 @@ func TestADayOfLinesNamingNoPoolHasAHeadNamingNone(t *testing.T) {
 	}
 }
 
-// A session whose lines name none and the first pool, as before and after
-// the move to pools, is the first pool's whole, as each of its lines is:
-// read from the day's side, its lines unread, in the first pool's read,
-// all six of its lines; and in Acme's, none of it, from the side too.
 func TestASessionNamingNoneAndTheFirstPoolIsTheFirstPoolsFromItsSide(t *testing.T) {
 	at := func(i int) time.Time {
 		return time.Date(2026, 10, 7, 9, i, 0, 0, time.Local)
@@ -335,12 +278,6 @@ func TestASessionNamingNoneAndTheFirstPoolIsTheFirstPoolsFromItsSide(t *testing.
 	}
 }
 
-// The sessions of each day of busy days split between pools, read in a
-// pool as DaySessionsOn reads them, are those of the day's lines in the pool
-// read raw: from the day's side, its lines unread, where each session's
-// lines are all in the pool read or none; and of its lines where one's are
-// in the pool and another, as s3's on its last day are in Acme and the
-// first pool, as the side counts none of its lines by pool.
 func TestAPoolsSessionsOfADayAreThoseOfItsLinesInThePool(t *testing.T) {
 	t.Parallel()
 	c := newDigestChain(t, fmt.Sprintf("busy days in pools %d", busySeed), busySeed, pooledBusyDays(busySeed))

@@ -20,15 +20,10 @@ func TestEachLineIsFoundByItsOwnIdentityAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// lineSaid says a line of a table, as the moments want it, for a failure
-// to show.
 func lineSaid(l views.LogLine) string {
 	return logSaid([]viewstest.LogLine{logLineOf(l)})
 }
 
-// pausedAndNow are the Log's tables at a paused moment: as it paused, of
-// the read of the moment then at once, and the same of every line; and now, of that read grown by the
-// moment's lines now, as a read of the tail gives each day's whole again.
 func pausedAndNow(hm viewstest.LogMoment) (then, all, table views.LogTable) {
 	l := ledgerHolding(hm.Now, hm.Lines...)
 	reading := readingAtOnce(*hm.Then, ledgerHolding(hm.Then.Now, hm.Then.Lines...))
@@ -45,12 +40,6 @@ func pausedAndNow(hm viewstest.LogMoment) (then, all, table views.LogTable) {
 	return then, all, views.LogRows(src)
 }
 
-// TestAChosenLineStaysChosenAndNewRowsAreCountedAtEachPausedMoment holds
-// the table at each hard moment paused, to the table as it paused, its read
-// grown since: the line chosen then is found where it is now, every line
-// then is found now, and the rows new since, as the mark it paused at
-// counts them, are those of requests the table then didn't hold, as the
-// table then counts them itself.
 func TestAChosenLineStaysChosenAndNewRowsAreCountedAtEachPausedMoment(t *testing.T) {
 	paused := 0
 	for _, hm := range viewstest.LogMoments() {
@@ -91,10 +80,6 @@ func TestARowAFilterShowsAgainWhilePausedIsntNew(t *testing.T) {
 	}
 }
 
-// TestAMomentsFirstRequestIsTheOneThatCameFirstAtOrAfterItAtEachHardMoment
-// asks, at each hard moment, for the first request at or after each row's
-// own time, and after the last: each row's is itself, or one before it
-// that came together with it, and after the last there's none.
 func TestAMomentsFirstRequestIsTheOneThatCameFirstAtOrAfterItAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.LogMoments() {
 		table := views.LogRows(logSourcesOf(hm))
@@ -132,10 +117,6 @@ func TestTheLogNotLiveIsToTheLatestEndOfTheLinesReadAtEachHardMoment(t *testing.
 	}
 }
 
-// A row chosen while the stream told of it in flight is found once its line
-// comes, the stream no longer telling of it, as the router stopped
-// answering: its line sits where it arrived, moments before it was sent,
-// and on the day before where it was sent just after midnight.
 func TestARowChosenInFlightIsFoundOnceItsLineComesUntold(t *testing.T) {
 	tests := []struct {
 		name string

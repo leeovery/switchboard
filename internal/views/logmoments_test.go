@@ -17,10 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// logSourcesOf are what the Log's table is built from at the moment given:
-// the lines of the days it spans, read with their sessions' through the
-// ledger holding the moment's lines, as readAtOnce reads them, and the rest
-// as the moment gives them.
 func logSourcesOf(hm viewstest.LogMoment) views.LogSources {
 	return views.LogSources{
 		From: hm.From, Oldest: hm.Oldest, Now: hm.Now, Read: readAtOnce(hm, ledgerHolding(hm.Now, hm.Lines...)),
@@ -28,16 +24,10 @@ func logSourcesOf(hm viewstest.LogMoment) views.LogSources {
 	}
 }
 
-// readAtOnce is the Log's read of the moment's lines through l, as the watch
-// reads it on opening: today's, as the ledger's Today gives them, then each
-// day before, newest first, as its Day gives one, as spannedDays has them,
-// each placed as the moment's stream tells.
 func readAtOnce(hm viewstest.LogMoment, l views.LedgerSessions) views.LogRead {
 	return readingAtOnce(hm, l).Read
 }
 
-// readingAtOnce is the Log's read of the moment's lines, as readAtOnce has
-// it, and the store its rows are told by.
 func readingAtOnce(hm viewstest.LogMoment, l views.LedgerSessions) viewstest.LogReading {
 	read := viewstest.ReadingLog(ledger.Pricing)
 	for _, day := range spannedDays(hm) {
@@ -46,10 +36,6 @@ func readingAtOnce(hm viewstest.LogMoment, l views.LedgerSessions) viewstest.Log
 	return read
 }
 
-// spannedDays are the moment's lines of the days the Log reads, as the
-// ledger holds them, a day's together, in the order the moment gives them:
-// today's first, then each day before, newest first, as the oldest day's
-// DayBefore gives them, back to the table's first; none for a day with none.
 func spannedDays(hm viewstest.LogMoment) [][]ledger.Held {
 	byDate := make(map[string][]ledger.Held)
 	for _, l := range hm.Lines {
@@ -64,8 +50,6 @@ func spannedDays(hm viewstest.LogMoment) [][]ledger.Held {
 	return days
 }
 
-// logLineOf is what a line of the table says of what the Log's rules decide,
-// as a moment wants it.
 func logLineOf(l views.LogLine) viewstest.LogLine {
 	if r := l.Rule; r != nil {
 		return viewstest.LogLine{Rule: r.Ended.Date + " → " + r.Began.Date}
@@ -85,8 +69,6 @@ func logLineOf(l views.LogLine) viewstest.LogLine {
 	return viewstest.LogLine{Row: row}
 }
 
-// keptSaid is how long the ledger keeps its lines, as a moment wants it:
-// "400 days", or "for good".
 func keptSaid(keep time.Duration) string {
 	if keep == dayfile.Forever {
 		return "for good"
@@ -94,8 +76,6 @@ func keptSaid(keep time.Duration) string {
 	return strconv.Itoa(int(keep/(24*time.Hour))) + " days"
 }
 
-// secondsOf is a time a row knows, as prose.Seconds says it: "" for one it
-// doesn't.
 func secondsOf(d *time.Duration) string {
 	if d == nil {
 		return ""
@@ -129,16 +109,10 @@ func TestTheLogsRowsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// countOf is what a day's lines count of what a moment wants.
 func countOf(c views.LogCount) viewstest.Count {
 	return viewstest.Count{Shown: c.Shown, Requests: c.Requests, Checks: c.Checks, Counts: c.Counts, Failed: c.Failed, HiddenBy: c.HiddenBy()}
 }
 
-// TestANarrowTableAndABriefOneFoldARowsRoutingInAlikeAtEachHardMoment holds the
-// table under 160 columns, its routing folded into stopped, to the brief one's,
-// at each row of each hard moment, every kind shown: each says the row's
-// routing in its stopped's place for the same rows, the narrow table as the
-// routing column says it, the brief one in its own form.
 func TestANarrowTableAndABriefOneFoldARowsRoutingInAlikeAtEachHardMoment(t *testing.T) {
 	folding, staying := 0, 0
 	for _, hm := range viewstest.LogMoments() {
@@ -171,8 +145,6 @@ func TestANarrowTableAndABriefOneFoldARowsRoutingInAlikeAtEachHardMoment(t *test
 	}
 }
 
-// ruleFigures are the figures of the day with the given date among those
-// given: none but its date where they hold none.
 func ruleFigures(totals []views.DayTotals, date string) views.DayTotals {
 	if i := slices.IndexFunc(totals, func(t views.DayTotals) bool { return t.Date == date }); i >= 0 {
 		return totals[i]
@@ -180,7 +152,6 @@ func ruleFigures(totals []views.DayTotals, date string) views.DayTotals {
 	return views.DayTotals{Date: date}
 }
 
-// logSaid says a table's lines, a line each, for a failure to show.
 func logSaid(lines []viewstest.LogLine) string {
 	said := make([]string, len(lines))
 	for i, l := range lines {
@@ -204,9 +175,6 @@ func boolSaid(b bool) string {
 	return "no"
 }
 
-// agreeing is a moment the List and the Log are held to each other at: the
-// lines the ledger holds, the router's sessions, whether no router lists
-// them, what the stream told, and when the table starts and both are read.
 type agreeing struct {
 	name      string
 	lines     []ledger.Line
@@ -216,9 +184,6 @@ type agreeing struct {
 	from, now time.Time
 }
 
-// agreeingAt are the moments of the ledger and the stream, and those of the
-// sessions, the table of each of the latter spanning every day its lines
-// are of.
 func agreeingAt() []agreeing {
 	var at []agreeing
 	for _, hm := range viewstest.LogMoments() {
@@ -236,11 +201,6 @@ func agreeingAt() []agreeing {
 	return at
 }
 
-// TestTheListAndTheLogAgreeOnASessionsLatestRequest holds the List's mark
-// and routing to the Log's row of each listed session's latest request, at
-// each hard moment of the ledger and the stream, and of the sessions, where
-// both apply: the row in flight, the session's one request in flight, or the
-// row's move the one that brought the session's listed model to its account.
 func TestTheListAndTheLogAgreeOnASessionsLatestRequest(t *testing.T) {
 	compared := 0
 	for _, hm := range agreeingAt() {
@@ -265,9 +225,6 @@ func TestTheListAndTheLogAgreeOnASessionsLatestRequest(t *testing.T) {
 	}
 }
 
-// latestOf is the row of the latest request of the session with the given
-// id among the table's, as it places them, and how many of its requests are
-// in flight: false where it holds none.
 func latestOf(table views.LogTable, session string) (latest views.RequestRow, flying int, ok bool) {
 	for _, l := range table.Lines() {
 		if !l.IsRow() || l.Row.Session != session || l.Row.Kind != views.RowRequest {
@@ -281,9 +238,6 @@ func latestOf(table views.LogTable, session string) (latest views.RequestRow, fl
 	return latest, flying, ok
 }
 
-// bothApply reports whether the row's mark says what the List's says of the
-// session s: in flight, where it's the session's one request in flight; a
-// move, where it brought the session's listed model to its account.
 func bothApply(row views.RequestRow, flying int, s views.ListedSession) bool {
 	switch row.Mark {
 	case views.MarkAsking, views.MarkAnswering:
