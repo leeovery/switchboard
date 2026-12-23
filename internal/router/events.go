@@ -273,16 +273,22 @@ func newLimitMoves(e LimitReached) *limitMoves {
 // perhaps, and until later. The news of a limit can come after the news of
 // it reached again, so it holds until the latest it's told of.
 func (m *limitMoves) join(e LimitReached) {
-	l := reachedToo(m.asLimit(), e.asLimit())
+	l := reachedToo(m.asLimit(), e.asLimit(), score.Later)
 	m.Windows, m.Until, m.Resets = l.Windows, l.Until, l.Resets
 }
 
-// limitIn is the limit in windows till until, which lifts off each window as
-// lifts says, where that's sooner.
-func limitIn(windows []string, until time.Time, lifts func(key string) time.Time) status.Limit {
-	l := status.Limit{Windows: windows, Until: until}
+// limitIn is the limit in windows which lifts off each as lifts says, and ends
+// as the last of them does: in none, as lifts says of "".
+func limitIn(windows []string, lifts func(key string) time.Time) status.Limit {
+	if len(windows) == 0 {
+		return status.Limit{Until: lifts("")}
+	}
+	l := status.Limit{Windows: windows}
 	for _, key := range windows {
-		if at := lifts(key); at.Before(until) {
+		l.Until = score.Later(l.Until, lifts(key))
+	}
+	for _, key := range windows {
+		if at := lifts(key); at.Before(l.Until) {
 			l.Resets = withTime(l.Resets, key, at)
 		}
 	}
@@ -290,15 +296,17 @@ func limitIn(windows []string, until time.Time, lifts func(key string) time.Time
 }
 
 // reachedToo is l, reached again as more says while it holds: in the windows
-// of both, lifting off each as the later of them does.
-func reachedToo(l, more status.Limit) status.Limit {
-	windows, until, _ := widen(l.Windows, l.Until, more.Windows, more.Until)
-	return limitIn(windows, until, func(key string) time.Time { return score.Later(l.LiftsOff(key), more.LiftsOff(key)) })
+// of both, lifting off each as of says, given when l does and when more does,
+// zero for one that names others alone.
+func reachedToo(l, more status.Limit, of func(l, more time.Time) time.Time) status.Limit {
+	both := limitIn(withEach(l.Windows, more.Windows...), func(key string) time.Time { return of(l.LiftsOff(key), more.LiftsOff(key)) })
+	both.ID = l.ID
+	return both
 }
 
 // endedBy is l, ending at end where it would hold past it.
 func endedBy(l status.Limit, end time.Time) status.Limit {
-	return limitIn(l.Windows, score.Earlier(l.Until, end), l.LiftsOff)
+	return limitIn(l.Windows, func(key string) time.Time { return score.Earlier(l.LiftsOff(key), end) })
 }
 
 // withTime is times, made where it's nil, with at as key's.
@@ -308,16 +316,6 @@ func withTime(times map[string]time.Time, key string, at time.Time) map[string]t
 	}
 	times[key] = at
 	return times
-}
-
-// widen returns windows with each of more that isn't among them after them,
-// and the later of until and later, reporting whether that changed either:
-// what holds an account back, reached again while it holds, in more windows
-// perhaps, and till later.
-func widen(windows []string, until time.Time, more []string, later time.Time) ([]string, time.Time, bool) {
-	had, was := len(windows), until
-	windows, until = withEach(windows, more...), score.Later(until, later)
-	return windows, until, len(windows) != had || !until.Equal(was)
 }
 
 // withEach returns keys with each of more that isn't among them after them.

@@ -439,15 +439,9 @@ func (d detailing) followedTill() string {
 	case status.EventHeld:
 		return status.HeldTill(d.row.At, d.fact.lifted)
 	case status.EventLimit:
-		return status.Till(d.row.At, d.back())
+		return status.Till(d.row.At, backFrom(d.event))
 	}
 	return status.Till(d.row.At, d.event.Until)
-}
-
-// back is when the account is back from the limit the event tells of, taking
-// requests of some model again.
-func (d detailing) back() time.Time {
-	return d.event.Back(claude.Policy().IsShared)
 }
 
 // timeWords say a time, as prose.Dated says it beside the event: none for
@@ -638,7 +632,7 @@ func (d detailing) resets(windows []WindowThen) time.Time {
 	e := d.event
 	switch {
 	case !e.Until.IsZero() && e.Kind == status.EventLimit:
-		return d.back()
+		return backFrom(d.event)
 	case !e.Until.IsZero() && (e.Kind == status.EventCap || e.Kind == status.EventPrimed):
 		return e.Until
 	case len(windows) == 0:

@@ -1,6 +1,7 @@
 package router
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"reflect"
@@ -210,6 +211,63 @@ func TestAWindowReachedAgainOnceALimitLiftedOffItIsAnotherLimits(t *testing.T) {
 	}
 }
 
+// An answer naming a limit's session alone says nothing of its Fable week,
+// which the limit holds on, whatever becomes of the session.
+func TestALimitReachedAgainInItsSessionAloneHoldsItsFableWeekStill(t *testing.T) {
+	fresh, stillSpent := used("5h", 0.01, 6*time.Hour), spent("7d_oi", 5*day)
+	tests := []struct {
+		name string
+		// read is work's windows as read after since, if any, and lifted
+		// whether that tells of the limit lifting.
+		after  time.Duration
+		read   []quota.Window
+		lifted bool
+		// reached are the windows reached next, at next, two hours on where
+		// it's zero, and want whether they're that limit reached again.
+		next    time.Duration
+		reached []quota.Window
+		want    bool
+	}{
+		{name: "as its session has reset", reached: []quota.Window{stillSpent}, want: true},
+		{name: "read since its session reset", after: 90 * time.Minute, read: []quota.Window{fresh, stillSpent}, reached: []quota.Window{stillSpent}, want: true},
+		{name: "its session reset by hand", after: time.Minute, read: []quota.Window{fresh, stillSpent}, reached: []quota.Window{stillSpent}, want: true},
+		{
+			name: "its session reset by hand, then reached again before it would have reset", after: time.Minute, read: []quota.Window{fresh, stillSpent},
+			next: 30 * time.Minute, reached: []quota.Window{spent("5h", 6*time.Hour)},
+		},
+		{
+			name: "both reset by hand", after: time.Minute, read: []quota.Window{fresh, used("7d_oi", 0.01, 7*day)}, lifted: true,
+			reached: []quota.Window{spent("7d_oi", 7*day)},
+		},
+		{
+			name: "both reset by hand, its session having reset", after: 90 * time.Minute, read: []quota.Window{fresh, used("7d_oi", 0.01, 7*day)}, lifted: true,
+			reached: []quota.Window{spent("7d_oi", 7*day)},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clock := &testClock{now: start}
+			s := newTestState(clock)
+			s.record("work", []quota.Window{used("5h", 0.9, time.Hour), used("7d_oi", 0.9, 5*day)}, s.mark())
+			s.reachLimit("work", reachingEach(start.Add(5*day), spent("5h", time.Hour), stillSpent), s.mark())
+			s.reachLimit("work", reachingEach(start.Add(time.Hour), spent("5h", time.Hour)), s.mark())
+			if tt.read != nil {
+				clock.now = start.Add(tt.after)
+				if got := slices.Contains(s.record("work", tt.read, s.mark()), LimitLifted{Account: "work", Limit: 1}); got != tt.lifted {
+					t.Errorf("the reading tells of the limit lifting: %v, want %v", got, tt.lifted)
+				}
+			}
+			clock.now = start.Add(cmp.Or(tt.next, 2*time.Hour))
+
+			got, _ := s.reachLimit("work", reachingEach(tt.reached[0].ResetsAt, tt.reached...), s.mark())
+
+			if again := got.Limit == 1 && got.Again; again != tt.want {
+				t.Errorf("reached next, the limit is %+v, want it the first reached again: %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // The upstream's latest word on a window takes the place of the one before,
 // where it gives no reset of the window's own too.
 func TestALimitReachedAgainHoldsAWindowTillItsLatestReset(t *testing.T) {
@@ -221,6 +279,13 @@ func TestALimitReachedAgainHoldsAWindowTillItsLatestReset(t *testing.T) {
 	clock.now = start.Add(2 * time.Hour)
 	if got, _ := s.limit("work", []string{"5h"}, start.Add(3*time.Hour), s.mark()); got.Limit != 1 || !got.Again {
 		t.Errorf("reached past the session's first reset and before its latest, the limit is %+v, want the first reached again", got)
+	}
+
+	// Its latest word brings the session's reset sooner.
+	s.limit("work", []string{"5h"}, start.Add(150*time.Minute), s.mark())
+	clock.now = start.Add(150 * time.Minute)
+	if got, _ := s.limit("work", []string{"5h"}, start.Add(8*time.Hour), s.mark()); got.Limit != 2 || got.Again {
+		t.Errorf("reached past the session's latest reset, brought sooner, the limit is %+v, want a second", got)
 	}
 }
 

@@ -233,7 +233,7 @@ func capUse(e status.Event) float64 {
 // loggedLimit tells of an account reaching its limit: "its 5-hour window,
 // till 23:58", in the windows it began with, those it lifts off at other times
 // apart, "its 5-hour window, till 19:00, and its Fable week window, till Sat
-// 14:00", and the sessions it moved.
+// 14:00", when its account is back said first, and the sessions it moved.
 func loggedLimit(e status.Event, f eventFact, at time.Time) (status.Words, status.Words) {
 	said := make([]string, len(f.lifts))
 	for i, l := range f.lifts {

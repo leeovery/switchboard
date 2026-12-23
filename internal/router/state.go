@@ -1,6 +1,7 @@
 package router
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -229,8 +230,7 @@ func limitOf(reached quota.Outcome, windows []string, now time.Time) limit {
 	if last, _ := named.Lifts(anyWindow); last.Before(named.Until) {
 		named.Resets = nil
 	}
-	until, _ := named.Lifts(among(windows))
-	return limit{Limit: limitIn(windows, until, named.LiftsOff), guessed: guess}
+	return limit{Limit: limitIn(windows, named.LiftsOff), guessed: guess}
 }
 
 // among returns what reports whether a window's key is among keys.
@@ -890,8 +890,11 @@ func (u *usage) reachedAgain(windows []string, now time.Time) (int, bool) {
 }
 
 // noteReached notes l, the limit the account reached last, among those it
-// has reached: as a new one, or as the one with its identity, named in its
-// windows too, set and holding as l is, so it lifts as l does.
+// has reached: as a new one, or as the one with its identity, set as l is, and
+// named in its windows too. That one lifts off the windows l names as l does,
+// as the upstream's latest word on them can bring their resets sooner, as
+// after one made by hand, and off any other as it did, as l says nothing of
+// those.
 func (u *usage) noteReached(l limit) {
 	i := slices.IndexFunc(u.reached, func(r limit) bool { return r.ID == l.ID })
 	if i < 0 {
@@ -900,21 +903,29 @@ func (u *usage) noteReached(l limit) {
 		return
 	}
 	r := &u.reached[i]
-	resets := maps.Clone(l.Resets)
-	for key, reset := range r.Resets {
-		if !slices.Contains(l.Windows, key) {
-			resets = withTime(resets, key, reset)
-		}
-	}
-	r.Windows, r.Until, r.Resets, r.set = withEach(r.Windows, l.Windows...), l.Until, resets, l.set
+	r.Limit = reachedToo(r.Limit, l.Limit, func(was, latest time.Time) time.Time { return cmp.Or(latest, was) })
+	r.set = l.set
 }
 
 // lift lifts the limit the account reached last, as it's seen to have lifted
-// before its time: a limit reached after is another.
+// before its time, off the windows its latest answer named, or off all where
+// that named none: a limit reached in them after is another. Any other window
+// it was reached in before, it holds still.
 func (u *usage) lift() {
-	lifted := u.limited.ID
-	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool { return l.ID == lifted })
+	lifted := u.limited
 	u.limited = limit{}
+	i := slices.IndexFunc(u.reached, func(l limit) bool { return l.ID == lifted.ID })
+	if i < 0 {
+		return
+	}
+	r := &u.reached[i]
+	rest := slices.DeleteFunc(slices.Clone(r.Windows), among(lifted.Windows))
+	if len(lifted.Windows) == 0 || len(rest) == 0 {
+		u.reached = slices.Delete(u.reached, i, i+1)
+		return
+	}
+	r.Limit = limitIn(rest, r.LiftsOff)
+	r.ID = lifted.ID
 }
 
 // sinceReset returns windows, those a limit reached as the answer to a request
@@ -1159,9 +1170,9 @@ func (u *usage) primeFailed(policy score.Policy) bool {
 // with its reserve, the pace its pressure window is being used at and its
 // perishable window's recent rate, which windows count the request, which
 // accounts have no room for it whatever their windows read, which of those
-// refused it lately, or had their read refused, and which limits hold it back
-// on the others. It notes in the log how the accounts' reserves hold them
-// back, as noteReserves says.
+// refused it lately, or had their read refused, and the limits in force on
+// them, whether or not they hold it back. It notes in the log how the
+// accounts' reserves hold them back, as noteReserves says.
 func (s *state) view(pool, model string, now time.Time) view {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -732,6 +732,11 @@ func TestTheSoonestLimitIsWhatHoldsTheRequestBackThere(t *testing.T) {
 			want:   &quota.Limit{Until: start.Add(3 * day), Window: "7d", Windows: []quota.Window{spent("5h", time.Hour), spent("7d", 3*day)}},
 		},
 		{
+			name: "a window at its limit, though it doesn't read rejected, beside the last to reset",
+			read: []quota.Window{used("5h", 1, time.Hour), spent("7d", 3*day)},
+			want: &quota.Limit{Until: start.Add(3 * day), Window: "7d", Windows: []quota.Window{spent("5h", time.Hour), spent("7d", 3*day)}},
+		},
+		{
 			name:   "none known, of a limit the upstream gave no end",
 			read:   []quota.Window{used("7d", 0.9, 3*day)},
 			limits: []LimitReached{{Windows: []string{"7d"}}},
