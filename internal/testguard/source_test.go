@@ -18,59 +18,31 @@ import (
 	"testing"
 )
 
-// These tests read the module's source, so a package can't leave the guard
-// out, nor a test or the code under it slip around it, without failing here.
-
-// processStarters are the functions in production code allowed to start a
-// process, as "file:function". Each runs one program, and tests replace it,
-// so none runs the real one. A new one goes here deliberately.
+// The functions in production code allowed to start a process. Each runs one
+// program, and tests replace it. A new one goes here deliberately.
 var processStarters = []string{
 	"internal/claude/version.go:commandOutput",
 	"internal/notify/notify.go:runCommand",
-	// run's hand-over to claude, and the router's to its own binary as it
-	// restarts, each replacing the process: main passes it to the CLI, and
-	// tests pass a fake that notes what it was given.
+	// Replaces the process: claude, or the router's own binary restarting.
 	"internal/launch/exec_unix.go:Exec",
-	// tmux, by name, asked the name of the session run runs in, inside tmux
-	// alone: main passes it to the CLI, and tests pass a fake that answers as
-	// they need.
 	"internal/launch/tmux.go:TmuxSession",
-	// The router's binary, asked before the router hands over to it whether
-	// it could start: main passes it to the CLI, and tests pass a fake that
-	// answers as they need.
 	"internal/handover/check.go:Run",
-	// launchctl, by name, for the service: main passes it to the CLI, and
-	// tests pass a fake that notes each call.
 	"internal/service/launchctl.go:Launchctl",
-	// claude setup-token, the claude claude.Find finds, on a pseudo-terminal,
-	// for a setup token: tests put a stand-in of their own where it's found.
 	"internal/setuptoken/pty_darwin.go:start",
-	// /usr/bin/osascript and /usr/bin/open, by path, and nothing else, for the
-	// browser a sign-in opens in, as the Runner setuptoken.Programs gives:
-	// tests pass a fake that notes each call.
+	// osascript and open
 	"internal/setuptoken/browser.go:runCommand",
-	// /usr/bin/plutil, by its path, converting a binary plist the service
-	// reads back to XML: main passes it to the CLI, and tests pass a fake.
 	"internal/service/plutil.go:Plutil",
-	// The user's login shell, asked which claude it runs: main passes it to
-	// the CLI, and tests pass a fake that answers as they need.
+	// The login shell
 	"internal/shell/run_unix.go:Run",
-	// /usr/bin/defaults, by its path, reading the Mac's scroll setting as the
-	// dashboard opens, as swipe.Defaults has it: main passes that to the CLI,
-	// and tests pass a fake, or run this on a stand-in of their own.
 	"internal/swipe/defaults.go:readSetting",
 }
 
 const (
-	guardImport = "github.com/leeovery/switchboard/internal/testguard"
-	// guardDir is testguard's directory, the one place allowed to change the
-	// environment.
-	guardDir = "internal/testguard"
-	// allowListFile is this file, which holds processStarters.
+	guardImport   = "github.com/leeovery/switchboard/internal/testguard"
+	guardDir      = "internal/testguard"
 	allowListFile = guardDir + "/source_test.go"
 )
 
-// The fix each problem found gives.
 const (
 	testMainFix    = "func TestMain(m *testing.M) { os.Exit(testguard.Main(m)) }"
 	environmentFix = "set a variable with t.Setenv in a test, or inject the environment (a getenv, or exec.Cmd's Env)"
@@ -80,7 +52,6 @@ const (
 	transportFix   = "clone http.DefaultTransport, whose dials testguard guards, and change the clone"
 )
 
-// target is some of a package's functions: its import path and their names.
 type target struct {
 	importPath string
 	names      []string
@@ -102,12 +73,10 @@ var (
 		{importPath: "syscall", names: []string{"Getenv", "Environ"}},
 	}
 
-	// commands is the type a process starts from: one made other than by
-	// exec.Command starts one all the same.
+	// A Cmd made without exec.Command starts a process too.
 	commands = []target{{importPath: "os/exec", names: []string{"Cmd"}}}
 
-	// transports is the type of a transport: one made from scratch dials past
-	// testguard's guard.
+	// A Transport made from scratch dials past the guard.
 	transports = []target{{importPath: "net/http", names: []string{"Transport"}}}
 )
 
@@ -217,8 +186,6 @@ func TestTheSourceGuardsFindWhatTheyGuardAgainst(t *testing.T) {
 	}
 }
 
-// fixture is a module with a package for each problem the guards look for,
-// and some they must let be, by path from its root.
 var fixture = map[string]string{
 	"go.mod":             "module example.com/fixture\n",
 	"plain/plain.go":     "package plain\n",
@@ -520,8 +487,6 @@ var realUser, _ = osuser.Current()
 `,
 }
 
-// unguardedPackages finds each package with tests whose TestMain is anything
-// but os.Exit(testguard.Main(m)), or that has none.
 func unguardedPackages(files []sourceFile) []string {
 	tests := make(map[string][]sourceFile)
 	for _, f := range files {
@@ -538,8 +503,6 @@ func unguardedPackages(files []sourceFile) []string {
 	return problems
 }
 
-// testMainProblem says what's wrong with the TestMain among a package's test
-// files, or "" when nothing is.
 func testMainProblem(files []sourceFile) string {
 	for _, f := range files {
 		for _, decl := range f.ast.Decls {
@@ -557,8 +520,6 @@ func testMainProblem(files []sourceFile) string {
 	return fmt.Sprintf("%s: the package has tests but no TestMain to guard them; add main_test.go holding %s", first.at(first.ast.Package), testMainFix)
 }
 
-// isGuardedMain reports whether fn's body is os.Exit(testguard.Main(m)), m
-// being its parameter, and nothing else.
 func isGuardedMain(f sourceFile, fn *ast.FuncDecl) bool {
 	params := fn.Type.Params.List
 	if fn.Body == nil || len(fn.Body.List) != 1 || len(params) != 1 || len(params[0].Names) != 1 {
@@ -568,8 +529,6 @@ func isGuardedMain(f sourceFile, fn *ast.FuncDecl) bool {
 	return f.render(fn.Body.List[0]) == want
 }
 
-// environmentChanges finds each reference, anywhere but testguard's own code,
-// to a function that changes the process's environment.
 func environmentChanges(files []sourceFile) []string {
 	var problems []string
 	for _, f := range files {
@@ -583,8 +542,6 @@ func environmentChanges(files []sourceFile) []string {
 	return problems
 }
 
-// processStarts finds each place production code starts a process outside the
-// functions allowed to, and each function allowed that no longer does.
 func processStarts(files []sourceFile, allowed []string) []string {
 	var problems []string
 	starting := make(map[string]bool)
@@ -611,18 +568,13 @@ func processStarts(files []sourceFile, allowed []string) []string {
 	return problems
 }
 
-// starts finds, in node of f, each use of a function that starts a process,
-// and each exec.Cmd made other than by exec.Command, which starts one all the
-// same, in the order they come.
 func starts(f sourceFile, node ast.Node) []use {
 	found := slices.Concat(uses(f, node, processStarting), valuesMade(f, node, commands))
 	slices.SortFunc(found, func(a, b use) int { return cmp.Compare(a.pos, b.pos) })
 	return found
 }
 
-// userImports finds each file, tests included, but testguard's own, that
-// imports os/user, which finds the home directory from the system rather than
-// HOME, and so past testguard.
+// os/user finds the home directory from the system rather than HOME.
 func userImports(files []sourceFile) []string {
 	var problems []string
 	for _, f := range files {
@@ -638,10 +590,7 @@ func userImports(files []sourceFile) []string {
 	return problems
 }
 
-// earlyEnvironmentReads finds each read of the environment, tests included,
-// but testguard's own, made as its package initialises, in a package-level
-// variable's value or an init function: before TestMain runs, so before
-// testguard has isolated it.
+// Reads as a package initialises run before TestMain has isolated anything.
 func earlyEnvironmentReads(files []sourceFile) []string {
 	var problems []string
 	for _, f := range files {
@@ -661,9 +610,6 @@ func earlyEnvironmentReads(files []sourceFile) []string {
 	return problems
 }
 
-// transportsMade finds each http.Transport made from scratch, anywhere but
-// testguard's own tests: one whose dials testguard's guard doesn't see, as it
-// sees those of http.DefaultTransport and every transport cloned from it.
 func transportsMade(files []sourceFile) []string {
 	var problems []string
 	for _, f := range files {
@@ -677,9 +623,6 @@ func transportsMade(files []sourceFile) []string {
 	return problems
 }
 
-// initialising is the part of decl that runs as its package initialises: a
-// variable declaration's values, or an init function's body. It's nil for
-// anything else.
 func initialising(decl ast.Decl) ast.Node {
 	switch d := decl.(type) {
 	case *ast.GenDecl:
@@ -694,8 +637,6 @@ func initialising(decl ast.Decl) ast.Node {
 	return nil
 }
 
-// funcName is the name of the function decl declares, or "" when it declares
-// something else, which is never allowed to start a process.
 func funcName(decl ast.Decl) string {
 	if fn, ok := decl.(*ast.FuncDecl); ok {
 		return fn.Name.Name
@@ -703,15 +644,11 @@ func funcName(decl ast.Decl) string {
 	return ""
 }
 
-// use is a reference to a target function: where it is, and which, such as
-// "os.Setenv".
 type use struct {
 	pos  token.Pos
 	what string
 }
 
-// uses finds, in node of f, each reference to one of targets' functions, in
-// the order they come.
 func uses(f sourceFile, node ast.Node, targets []target) []use {
 	m := newMatcher(f, targets)
 	var found []use
@@ -726,9 +663,6 @@ func uses(f sourceFile, node ast.Node, targets []target) []use {
 	return found
 }
 
-// valuesMade finds, in node of f, each place a value of one of targets' types
-// is made: a composite literal, new, or a variable, field or element of the
-// type itself. Each is a mention of the type but as what a pointer points to.
 func valuesMade(f sourceFile, node ast.Node, targets []target) []use {
 	m := newMatcher(f, targets)
 	pointedTo := make(map[ast.Expr]bool)
@@ -747,9 +681,8 @@ func valuesMade(f sourceFile, node ast.Node, targets []target) []use {
 	return found
 }
 
-// callsMadeBy finds, in node of f, each call of one of targets' functions that
-// running node makes. A call in a function literal waits for the literal to
-// be called, so counts only when it's called there and then.
+// A call in a function literal counts only if the literal is called there and
+// then.
 func callsMadeBy(f sourceFile, node ast.Node, targets []target) []use {
 	m := newMatcher(f, targets)
 	var found []use
@@ -772,11 +705,9 @@ func callsMadeBy(f sourceFile, node ast.Node, targets []target) []use {
 	return found
 }
 
-// matcher tells which of targets' functions an expression of one file names.
 type matcher struct {
 	targets []target
-	// pkgs are the names the file imports each target's package by.
-	pkgs []string
+	pkgs    []string
 }
 
 func newMatcher(f sourceFile, targets []target) matcher {
@@ -787,8 +718,6 @@ func newMatcher(f sourceFile, targets []target) matcher {
 	return matcher{targets: targets, pkgs: pkgs}
 }
 
-// match returns the target function expr names, such as "os.Setenv", or ""
-// when it names none.
 func (m matcher) match(expr ast.Expr) string {
 	for i, tg := range m.targets {
 		if selects(expr, m.pkgs[i], tg.names...) {
@@ -798,8 +727,7 @@ func (m matcher) match(expr ast.Expr) string {
 	return ""
 }
 
-// selects reports whether expr is one of names selected from pkg, the name a
-// file imports a package by. No package is imported by "".
+// No package is imported by "".
 func selects(expr ast.Expr, pkg string, names ...string) bool {
 	sel, ok := expr.(*ast.SelectorExpr)
 	if !ok || pkg == "" {
@@ -809,9 +737,7 @@ func selects(expr ast.Expr, pkg string, names ...string) bool {
 	return ok && x.Name == pkg && slices.Contains(names, sel.Sel.Name)
 }
 
-// sourceFile is one of the module's Go files, parsed.
 type sourceFile struct {
-	// path is the file's path from the module's root, with slashes.
 	path string
 	fset *token.FileSet
 	ast  *ast.File
@@ -821,8 +747,6 @@ func (f sourceFile) isTest() bool {
 	return strings.HasSuffix(f.path, "_test.go")
 }
 
-// testsTheGuard reports whether f is one of testguard's own tests, which
-// prove the guard holds by doing what it guards against.
 func (f sourceFile) testsTheGuard() bool {
 	return f.dir() == guardDir && f.isTest()
 }
@@ -831,12 +755,10 @@ func (f sourceFile) dir() string {
 	return path.Dir(f.path)
 }
 
-// at is where pos is in the file: its path and line.
 func (f sourceFile) at(pos token.Pos) string {
 	return fmt.Sprintf("%s:%d", f.path, f.fset.Position(pos).Line)
 }
 
-// render is node of the file as gofmt prints it, or "" when it can't be.
 func (f sourceFile) render(node ast.Node) string {
 	var b strings.Builder
 	if err := printer.Fprint(&b, f.fset, node); err != nil {
@@ -845,8 +767,6 @@ func (f sourceFile) render(node ast.Node) string {
 	return b.String()
 }
 
-// importName is the name the file refers to the package at importPath by, or
-// "" when it doesn't import it by a name.
 func (f sourceFile) importName(importPath string) string {
 	for _, spec := range f.ast.Imports {
 		if p, err := strconv.Unquote(spec.Path.Value); err != nil || p != importPath {
@@ -862,9 +782,7 @@ func (f sourceFile) importName(importPath string) string {
 	return ""
 }
 
-// parseModule parses every Go file of the module at root, but those in
-// directories ./... skips too: testdata and vendor, and those whose names
-// start with a dot or an underscore.
+// Skips what ./... skips.
 func parseModule(t *testing.T, root string) []sourceFile {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -903,8 +821,6 @@ func skipped(dir string) bool {
 	return dir == "testdata" || dir == "vendor" || strings.HasPrefix(dir, ".") || strings.HasPrefix(dir, "_")
 }
 
-// moduleRoot is the module's root: the directory above this package's, where
-// go test runs its tests, that holds go.mod.
 func moduleRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -923,8 +839,6 @@ func moduleRoot(t *testing.T) string {
 	}
 }
 
-// writeModule writes files, by path from the root, into a new directory, and
-// returns it.
 func writeModule(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()

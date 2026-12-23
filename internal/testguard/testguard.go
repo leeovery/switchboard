@@ -1,12 +1,6 @@
-// Package testguard keeps tests off the real system: the network beyond this
-// machine, the environment and home directory they start with, and the
-// programs they must never run. Every package with tests runs them through
-// it:
-//
-//	func TestMain(m *testing.M) { os.Exit(testguard.Main(m)) }
-//
-// It imports nothing of switchboard's, so any package's tests can use it, and
-// it's the one place allowed to change the process's environment.
+// Package testguard keeps tests off the real system. It imports nothing of
+// switchboard's, so any tests can use it, and only it may change the
+// environment.
 package testguard
 
 import (
@@ -20,27 +14,8 @@ import (
 	"testing"
 )
 
-// Main runs m's tests in isolation, and returns the status to exit with.
-//
-// Before the tests, it points HOME and XDG's base directories into a
-// throwaway root; clears the variables that configure switchboard, Claude
-// Code and the Anthropic API, and tmux's and proxies'; sets PATH to a
-// directory of stubs alone; and lets http.DefaultTransport, and every
-// transport cloned from it after, dial loopback, and unix sockets in the
-// temporary directory, alone.
-//
-// After them, it fails the run, even when every test passed, if a stub ran,
-// a dial was blocked, switchboard's real config or themes directory changed,
-// its state directory appeared, or a token file in it appeared or changed,
-// in the real home or wherever SWITCHBOARD_CONFIG, SWITCHBOARD_THEMES_DIR,
-// XDG_CONFIG_HOME and XDG_STATE_HOME put them as the tests began, a file of
-// its among the real LaunchAgents appeared or changed, its skill in Claude
-// Code's real config directory did, in the real home or wherever
-// CLAUDE_CONFIG_DIR put it, its bin or shell directory did, in the real home
-// or wherever XDG_DATA_HOME put them, a shell's startup file did, in the real
-// home or wherever ZDOTDIR and XDG_CONFIG_HOME put zsh's and fish's, or a
-// claude link did in a directory on the real PATH, saying which on stderr.
-// Then it removes the root.
+// Main runs m's tests isolated, and fails a run that reached past the isolation
+// even if every test passed.
 func Main(m *testing.M) int {
 	g, err := install()
 	if err != nil {
@@ -50,20 +25,15 @@ func Main(m *testing.M) int {
 	return g.finish(m.Run())
 }
 
-// guard is the isolation Main installs, and what it checks once the tests
-// have run.
 type guard struct {
-	// root is the throwaway directory the home and the stubs are in.
 	root  string
 	stubs stubs
 	dials *dialGuard
-	// real is what the real system held of switchboard's as the tests began.
-	real watchers
+	real  watchers
 }
 
-// install isolates the process as Main says, having first noted what the real
-// system holds of switchboard's, where the environment says as much as in
-// the real home.
+// The real system is noted before isolating, while the environment still says
+// where it is.
 func install() (*guard, error) {
 	home, _ := os.UserHomeDir()
 	root, err := os.MkdirTemp("", "testguard-")
@@ -98,8 +68,6 @@ func (g *guard) isolate() error {
 	return g.dials.install(http.DefaultTransport)
 }
 
-// finish removes the root and returns the status to exit with: status, or 1
-// in place of 0 when the tests reached past their isolation, which it reports.
 func (g *guard) finish(status int) int {
 	escapes := slices.Concat(g.stubs.runs(), g.dials.escapes(), g.real.changes())
 	if err := os.RemoveAll(g.root); err != nil {
@@ -112,7 +80,6 @@ func (g *guard) finish(status int) int {
 	return cmp.Or(status, 1)
 }
 
-// report says how the tests reached past their isolation, a line each.
 func report(escapes []string) string {
 	var b strings.Builder
 	b.WriteString("testguard: the tests reached past their isolation, so the run fails even if every test passed:\n")
