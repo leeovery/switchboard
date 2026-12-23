@@ -53,7 +53,7 @@ func teamOf(now time.Time) goneAccount {
 	for d := eightWeeks + 7; d <= teamRemoved; d++ {
 		if d%7 < 5 {
 			days[d] = ledger.AccountDay{Account: teamID, Rise: map[string]float64{claude.WeekWindow: 0.04 + 0.02*float64(d%3)},
-				Models: []ledger.ModelDay{{Model: "claude-opus-5-5", Upstream: 60, Hours: hoursOf(60, d), Usage: usageWorth(18)}}}
+				Models: []ledger.ModelDay{askedOn(d, ledger.ModelDay{Model: "claude-opus-5-5", Upstream: 60, Hours: hoursOf(60, d), Usage: usageWorth(18)})}}
 		}
 	}
 	day := days[limited]

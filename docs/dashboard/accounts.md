@@ -159,7 +159,35 @@ kind, and their worth at API prices against what the plans cost.
 - **An account you've removed** keeps its rows while the period holds its days, under the label it
   had, in faint text. That tells it apart from an account you've given the same label since.
 
-Press `v` to split each row by account, by model, by both, or not at all.
+Under the first row, a line says what the worth of the period went on:
+
+```text
+worth  re-reading 49% · cache writes 35%
+       output 13% · new input 3%
+```
+
+- **Re-reading** is the context Claude reads again from its cache on each request.
+- **Cache writes** are what Claude puts in that cache.
+- **Output** is what Claude writes back.
+- **New input** is what Claude reads without the cache.
+- **Web searches** join the line if they come to 1% or more.
+
+On a wider screen, the line takes one row. If nothing in the period has a price, there's no line.
+
+Press `v` to change how each row is split: by account, by model, by both, by who asked, or not at
+all. Switchboard remembers the split.
+
+By who asked, each row under a period is one asker:
+
+- **`subagents`** are the agents Claude starts, those of a workflow among them.
+- **`conversations`** are your own turns with Claude.
+- **`side requests`** are ones Claude Code sends by itself, such as for a title or a summary.
+- **`compactions`** shorten a conversation that has grown too long.
+- **`unknown`** covers requests that didn't say who asked, as before October 2026.
+
+An asker with no use has no row. Each row ends with the asker's share of the worth, under the worth
+against the price. The share counts only what has a price, and shows `—` if none of the asker's use
+has one.
 
 ## Room by width
 
@@ -184,7 +212,7 @@ a time, in this order:
 2. cache write;
 3. input;
 4. output;
-5. the worth against the price;
+5. the worth against the price, and with it each asker's share;
 6. cache read.
 
 Total and worth always show. The names stay whole until every other column has gone.
@@ -204,7 +232,7 @@ Total and worth always show. The names stay whole until every other column has g
 | `→` `←` | In Detail, `→` moves into the sessions of the chosen account, and `←` goes back to the list. |
 | `↑` `↓`, then `enter` | In the sessions on Detail, chooses a session, and opens its page. |
 | `enter` | In the list on Detail, opens the page of the session last chosen, or else of the first one running. |
-| `v` | On Tokens, splits each row by account, by model, by both, or not at all. |
+| `v` | On Tokens, splits each row by account, by model, by both, by who asked, or not at all. |
 | `j` `k` | Scroll Compare, Detail or Tokens, a row at a time. |
 
 The keys every page shares are on [Every page](every-page.md).

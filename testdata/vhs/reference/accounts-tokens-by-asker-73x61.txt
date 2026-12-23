@@ -1,0 +1,61 @@
+ SWITCHBOARD                                          Thu 1 Oct  14:42:07
+
+ Overview  Accounts  Projects  Sessions  Runway  Trends  Log
+
+● healthy · auto · 6 sessions · new → ▲ side
+
+ACCOUNTS   Compare  Detail  Tokens                - week +  < this week >
+
+day             cache read         total  worth     against its price
+
+this week             618M          658M  $635      4.6× its $138 week
+└ subagents           395M          421M  $403       64%
+└ conversations       175M          186M  $182       29%
+└ side requests      35.4M         38.0M  $37         6%
+└ compactions        12.4M         13.3M  $13         2%
+
+worth  re-reading 49% · cache writes 35% · output 13% · new input 3%
+─────────────────────────────────────────────────────────────────────
+
+Thu 1 Oct             125M          129M  $126      6.4× its $20 day
+└ subagents          85.7M         88.6M  $84        67%
+└ conversations      38.9M         40.6M  $42        33%
+└ side requests       0.0M          0.0M  $0         <1%
+
+Wed 30 Sep            205M          220M  $212      10.7× its $20 day
+└ subagents           135M          145M  $140       66%
+└ conversations      49.0M         52.6M  $51        24%
+└ side requests      16.0M         17.2M  $17         8%
+└ compactions         5.2M          5.6M  $5          3%
+
+Tue 29 Sep            167M          179M  $172      8.7× its $20 day
+└ subagents           104M          112M  $108       63%
+└ conversations      47.5M         51.0M  $49        29%
+└ side requests      11.1M         11.9M  $11         7%
+└ compactions         3.9M          4.2M  $4          2%
+
+Mon 28 Sep            121M          130M  $125      6.3× its $20 day
+└ subagents          70.1M         75.2M  $72        58%
+└ conversations      39.4M         42.3M  $41        33%
+└ side requests       8.4M          9.0M  $9          7%
+└ compactions         3.2M          3.5M  $3          3%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+worth: what the same tokens would cost through the API, at its prices as
+of 1 Oct 2026
+
+tab views   [ ] view   ? keys   q quit

@@ -29,8 +29,13 @@ func tokensHelp() helpPart {
 			said("Its columns are ccusage's: input; output; cache write, both lifetimes' writes together; cache read; and " +
 				"total, the four kinds. Worth and against its price are as VALUE has them, and against its price is over the " +
 				"plans known where some aren't, as it says. A model of quota checks alone wasn't used, so has no row."),
-			said("`v` splits each row by account, by model, each version at its own price, by both, or not at all. The rows " +
-				"fill the screen to the footnote, scrolling a row at a time."),
+			said("`v` splits each row by account, by model, each version at its own price, by both, by who asked, or not at " +
+				"all. The rows fill the screen to the footnote, scrolling a row at a time."),
+			said("Who asked is: subagents, workflows' among them; conversations, your own turns; side requests, which Claude " +
+				"Code sends by itself, such as for a title or a summary; compactions; and unknown, requests that didn't say, " +
+				"as before October 2026. Each has its share of the period's worth, of what's priced."),
+			said("Over the rule, a line says what the whole period's worth went on: re-reading, the context Claude reads again from its " +
+				"cache on each request; cache writes; output; new input; and web searches, where they come to 1% or more."),
 		},
 	}
 }

@@ -66,7 +66,7 @@ func TestAccountsSubTabsTurnRound(t *testing.T) {
 
 func TestTokensSplitCyclesOnTokensAlone(t *testing.T) {
 	s := AccountsShown{Shown: AccountsTokens, Accounts: threeConfigured}
-	for _, want := range []string{"by model", "by account and model", "none", "by account"} {
+	for _, want := range []string{"by model", "by account and model", "by who asked", "none", "by account"} {
 		var ok bool
 		if s, ok = s.Cycled(); !ok || s.Split() != want {
 			t.Errorf("cycled to %q, %v; want %q", s.Split(), ok, want)

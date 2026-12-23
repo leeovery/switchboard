@@ -13,6 +13,8 @@ day             cache read         total  worth     against its price
 └ work               1.35B         1.44B  $1,389
 └ personal           1.05B         1.12B  $1,080
 └ side                538M          578M  $556
+
+worth  re-reading 48% · cache writes 37% · output 11% · new input 3%
 ─────────────────────────────────────────────────────────────────────
 
 Tue 1 Sep             179M          192M  $185      9.4× its $20 day
@@ -51,9 +53,7 @@ Wed 26 Aug            131M          141M  $136      6.9× its $20 day
 Tue 25 Aug            174M          187M  $179      9.1× its $20 day
 └ work                107M          115M  $111
 └ personal           35.4M         38.0M  $37
-└ side               31.3M         33.6M  $32
-
-▼ 99 more below   ·   j/k to scroll
+▼ 101 more below   ·   j/k to scroll
 
 worth: what the same tokens would cost through the API, at its prices as
 of 1 Oct 2026
