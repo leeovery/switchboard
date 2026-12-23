@@ -11,19 +11,8 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// before is when the accounts the record has were added, and the removed ones
-// removed.
 var before = now.Add(-30 * 24 * time.Hour)
 
-// Adding an account comes to what the organization its token's answer named
-// says, as the accounts record and the configured accounts' organizations
-// known have it: a new account, under the id it derives, or a random one
-// where none was named; a removed account coming back under its id, with the
-// label given now, its history carrying on; one configured already, refused,
-// named by its label and id; or, where the organization doesn't settle it,
-// the question of which account it is, answered by a new account or one of
-// its choices, every account the record has, configured no longer, where
-// none was named, or those whose organization isn't known where one was.
 func TestAddCheckedDecidesTheIDByTheOrganization(t *testing.T) {
 	spare := identity.Entry{ID: "h7c2", Label: "Spare", Added: before, Removed: before}
 	side := identity.Entry{ID: "m2x7", Organization: "test-org-other", Label: "Old side", Added: before, Removed: before}
@@ -32,7 +21,7 @@ func TestAddCheckedDecidesTheIDByTheOrganization(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// config is the config before, twoAccounts where it's "".
+		// "" is twoAccounts.
 		config       string
 		record       []identity.Entry
 		known        accounts.Organizations
@@ -40,8 +29,7 @@ func TestAddCheckedDecidesTheIDByTheOrganization(t *testing.T) {
 		answer       accounts.Answer
 		want         accounts.Added
 		wantErr      error
-		// wantRecord is the record after: as it was, where the account isn't
-		// added.
+		// Left as it was where the account isn't added.
 		wantRecord []identity.Entry
 	}{
 		{
@@ -164,8 +152,6 @@ func TestAddCheckedDecidesTheIDByTheOrganization(t *testing.T) {
 	}
 }
 
-// sameError reports whether got is the error wanted, an adding's: of its
-// type, with its fields, and saying the same.
 func sameError(got, want error) bool {
 	if got == nil || want == nil {
 		return got == want
@@ -187,12 +173,10 @@ func sameError(got, want error) bool {
 	return false
 }
 
-// sameQuestion reports whether a and b ask the same.
 func sameQuestion(a, b accounts.Question) bool {
 	return a.Named == b.Named && slices.EqualFunc(a.Choices, b.Choices, sameEntry)
 }
 
-// What adding refuses with says why, naming what it names.
 func TestAddingsRefusalsSayWhy(t *testing.T) {
 	tests := []struct {
 		err  error
@@ -210,10 +194,6 @@ func TestAddingsRefusalsSayWhy(t *testing.T) {
 	}
 }
 
-// Where the organization doesn't settle which account the token is, Add
-// asks, once nothing is held, and adds the account as the answer says; it
-// fails as asking fails, saving nothing, and with the question where there's
-// no one to ask. It asks nothing where the organization settles it.
 func TestAddAsksWhereTheOrganizationDoesntSettleIt(t *testing.T) {
 	spare := identity.Entry{ID: "h7c2", Label: "Spare", Added: before, Removed: before}
 	cantAsk := errors.New("stdin isn't a terminal")
@@ -221,13 +201,12 @@ func TestAddAsksWhereTheOrganizationDoesntSettleIt(t *testing.T) {
 		name   string
 		record []identity.Entry
 		answer accounts.Answer
-		// failing is what asking fails with, and noAsk set where there's no
-		// one to ask.
+		// noAsk means there's no one to ask.
 		failing error
 		noAsk   bool
 		want    accounts.Added
 		wantErr error
-		// wantAsked is the question asked: nil for none.
+		// nil for none.
 		wantAsked *accounts.Question
 	}{
 		{

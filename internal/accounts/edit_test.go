@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// laidOut is a config laid out by hand, with comments: work, the primary,
-// with a reserve, and personal, on a plan.
 var laidOut = fmt.Sprintf(`# The accounts.
 upstream = %q
 
@@ -31,7 +29,6 @@ id   = "personal"  # do not edit: links the account to its history
 plan = "pro"         # for now
 `, upstream)
 
-// work and personal are laidOut's accounts, as it configures them.
 var (
 	work     = config.Account{ID: "work", Label: "Work", Primary: true, Reserve: 0.1}
 	personal = config.Account{ID: "personal", Label: "personal", Plan: "pro"}
@@ -145,8 +142,6 @@ func TestEdit(t *testing.T) {
 	}
 }
 
-// Setting the plan the config gives by its old name writes it by its new, a
-// change, though the account loads the same.
 func TestEditWritesAPlanTheConfigGivesByItsOldNameByItsNew(t *testing.T) {
 	old := strings.Replace(laidOut, `plan = "pro"`, `plan = "max20x"`, 1)
 	for _, given := range []string{"ultra", "max20x"} {
@@ -356,13 +351,11 @@ func TestEditIsLogged(t *testing.T) {
 	}
 }
 
-// with returns a, changed as change changes it.
 func with(a config.Account, change func(*config.Account)) config.Account {
 	change(&a)
 	return a
 }
 
-// account returns the account with the given id that cfg configures.
 func account(t *testing.T, cfg *config.Config, id string) config.Account {
 	t.Helper()
 	for _, a := range cfg.Accounts {
