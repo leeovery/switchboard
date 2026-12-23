@@ -23,11 +23,9 @@ func TestRemovingTheLine(t *testing.T) {
 		another := shell.Line(sh, shell.InitFile("/data/switchboard/shell", sh), home)
 		tests := []struct {
 			name string
-			// text is the startup file's, or none where there's no file.
-			text *string
-			want string
-			// wantFound is what RemoveLine says it found and did, the file
-			// left as it was where it took nothing out.
+			// nil is no file.
+			text      *string
+			want      string
 			wantFound shell.LineRemoval
 		}{
 			{name: "no file"},
@@ -175,12 +173,10 @@ func TestRemovingTheLineFailsSayingWhy(t *testing.T) {
 func TestRemovingTheLinePutsTheFileBackWhereAWriteFails(t *testing.T) {
 	tests := []struct {
 		name string
-		// fails is how many writes fail, each having written x over half of
-		// what it was given, as a disk filling up leaves one cut short.
-		fails   int
-		wantErr string
-		// wantKept is whether the file is to be left as it was: where it
-		// can't be put back, what's in it is whatever the writes left.
+		// Each failing write puts x over half of what it was given, as a disk filling up
+		// cuts one short.
+		fails    int
+		wantErr  string
 		wantKept bool
 	}{
 		{name: "the line's removal", fails: 1, wantErr: "no space left on device: <file> is put back as it was", wantKept: true},
@@ -329,8 +325,7 @@ func TestRemovingTheLinesLooksWhereTheLoginShellSaysForItAlone(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, ".local", "share", "switchboard", "shell")
 	said := filepath.Join(home, "elsewhere")
-	// fish's config.fish where zsh says it reads its startup file: not
-	// fish's, so not looked at.
+	// zsh's directory isn't searched for fish's file.
 	fish := filepath.Join(said, "config.fish")
 	line := shell.Line(shell.Fish, shell.InitFile(dir, shell.Fish), home) + "\n"
 	write(t, fish, line)
@@ -345,7 +340,6 @@ func TestRemovingTheLinesLooksWhereTheLoginShellSaysForItAlone(t *testing.T) {
 func TestRemovingTheLinesGoesOnPastAFileItCant(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, ".local", "share", "switchboard", "shell")
-	// A .zshrc that's a directory can't be read.
 	if err := os.MkdirAll(filepath.Join(home, ".zshrc"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -363,12 +357,10 @@ func TestRemovingTheLinesGoesOnPastAFileItCant(t *testing.T) {
 func TestRemovingTheFiles(t *testing.T) {
 	tests := []struct {
 		name string
-		// there is what's in the directory before, by its name, as lay
-		// reads it, and other a file of someone else's in it, where set.
-		there map[string]string
-		other bool
-		want  map[string]shell.State
-		// wantDir is whether the directory is left.
+		// there is as lay reads it. other is someone else's file.
+		there   map[string]string
+		other   bool
+		want    map[string]shell.State
 		wantDir bool
 	}{
 		{
@@ -425,8 +417,7 @@ func TestRemovingTheFilesRemovesEveryOneWritten(t *testing.T) {
 func TestRemovingTheFilesGoesOnPastOneItCantRemove(t *testing.T) {
 	f := files(t)
 	lay(t, f, map[string]string{"init.zsh": "current", "init.fish": "current"})
-	// A directory with something in it where bash's file goes can't be
-	// removed as a file is.
+	// A directory with something in it can't be removed as a file is.
 	write(t, filepath.Join(shell.InitFile(f.Dir, shell.Bash), "kept"), "")
 
 	got, err := shell.RemoveFiles(f.Dir)
