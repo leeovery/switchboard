@@ -236,6 +236,7 @@ func pagesByRows(rows int, fits func(rows int) bool, whole func(rows int) int, p
 	return true
 }
 
+// pageDown and pageUp make paging either way pass over nothing.
 func thingsPaged(most, offset int, shown func(at int) int) Scrolling {
 	from := min(max(offset, 0), most)
 	shows := func(at, i int) bool {

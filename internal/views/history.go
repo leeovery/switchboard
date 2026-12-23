@@ -183,6 +183,7 @@ func lookingBack(days []Day, first time.Time) (before, from []Day) {
 	return before, from
 }
 
+// A week begun before days isn't whole, nor is this one, still running.
 func wholeWeek(days []Day, this time.Time) func(week string) bool {
 	current := this.Format(time.DateOnly)
 	first := current
