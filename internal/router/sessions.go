@@ -55,6 +55,12 @@ type assignment struct {
 	by string
 }
 
+// A pin set since the session was last routed is the user's say, so it isn't one
+// the session has left.
+func (a assignment) leftPin(pin string, pinnedAt time.Time) bool {
+	return pin != "" && a.Pin == pin && a.Account != pin && a.LastSeen.After(pinnedAt)
+}
+
 func (a assignment) warm(now time.Time) bool {
 	return now.Sub(a.LastSeen) <= cacheLife
 }
@@ -586,10 +592,10 @@ func (s *sessions) report(in sessionIn, entries []entry, now time.Time) listed {
 	return listed{pool: in.pool, ID: in.session, Pin: pin, Assignments: assignments}
 }
 
-// The same rule as situation.yielded, for the status document: change the two
-// together.
+// As situation.yielded, but told between requests, so with none to say whether
+// the session has compacted, and whether or not its account has room.
 func (e entry) yielded(pin string, pinnedAt, now time.Time, bound bool) bool {
-	return pin != "" && e.Pin == pin && e.Account != pin && e.LastSeen.After(pinnedAt) && (e.warm(now) || bound)
+	return e.leftPin(pin, pinnedAt) && (e.warm(now) || bound)
 }
 
 // The time is zero for the pin the session was launched with. s.mu must be

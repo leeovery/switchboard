@@ -145,11 +145,9 @@ func (s situation) unpinned() decision {
 }
 
 // A session that left its pin's account at a limit stays where it went: going
-// back would cost a cache rebuild or its reasoning. A pin set since it was last
-// routed is the user's say, so it's followed.
+// back would cost a cache rebuild or its reasoning.
 func (s situation) yielded() bool {
-	return s.current.Pin == s.req.Pin && s.current.LastSeen.After(s.pinnedAt) &&
-		s.current.Account != s.req.Pin && s.keepable()
+	return s.current.leftPin(s.req.Pin, s.pinnedAt) && s.keepable()
 }
 
 // A session assigned since the pin was set isn't moved, so the pin moves each
