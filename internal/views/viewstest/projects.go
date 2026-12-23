@@ -14,27 +14,17 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// ProjectsWorld is the design's world of Projects, at Thursday 1 October
-// 2026, 14:42:07: six projects whose sessions this week, from Monday, sum to
-// Accounts' every account this week, 27 sessions, 5,410 requests and
-// $635.00, each running one session now; switchboard's eight, three of them
-// in its worktrees fix-login, pools and release, one of release's from a
-// line before projects; and, back in the last 12 months, two old projects,
-// kit, last active on 14 June, and old-site, on 2 March. Every request is
-// priced at ledger.Pricing's prices on that Thursday, each session's use of
-// a model its worth to the cent.
+// ProjectsWorld is Projects at 14:42:07 on Thursday 1 October 2026. This week's
+// sessions sum to Accounts' every account this week: 27 sessions, 5,410
+// requests, $635.00. kit and old-site were last active on 14 June and 2 March.
 type ProjectsWorld struct {
 	Now        time.Time
 	WeekStarts time.Weekday
 	Prices     ledger.Table
-	// Lines are every request of the world, oldest first.
-	Lines []ledger.Line
-	// List is today's List as the router lists the six running sessions,
-	// each as the List has it while it runs.
-	List views.SessionList
+	Lines      []ledger.Line
+	List       views.SessionList
 }
 
-// The projects of the world, by their paths, the home shown as ~.
 const (
 	Switchboard = "~/Code/switchboard"
 	Website     = "~/Code/website"
@@ -46,7 +36,6 @@ const (
 	OldSite     = "~/Code/old-site"
 )
 
-// The models the world's sessions use beside Opus and Haiku.
 const (
 	sonnet55 = "claude-sonnet-5-5"
 	opus5    = "claude-opus-5"
@@ -54,12 +43,9 @@ const (
 	fable51  = "claude-fable-5-1"
 )
 
-// plannedSession is a session of the world: its id, the directory it ran in
-// and the project its lines name, "" as a line from before projects names
-// none; the account it ran on; its day, as days from Monday 28 September,
-// negative before, and when it ran that day, from and to, in hours and
-// minutes; what it used; and, where it runs now, what it's doing, since
-// when.
+// plannedSession's project is "" for lines from before lines named one. day
+// counts from Monday 28 September, from and to are hour and minute, and a nil
+// running isn't running now.
 type plannedSession struct {
 	id, dir, project, account string
 	day                       int
@@ -68,37 +54,30 @@ type plannedSession struct {
 	running                   *views.Activity
 }
 
-// plannedUse is a session's use of a model: how many requests, and their
-// worth, in cents.
+// A use's cents is the worth of all its requests.
 type plannedUse struct {
 	model    string
 	requests int
 	cents    int64
 }
 
-// projectsNow is the world's moment.
 var projectsNow = time.Date(2026, time.October, 1, 14, 42, 7, 0, time.Local)
 
-// shortID is a whole session's id of the short one given.
 func shortID(short string) string {
 	return short + "0000-0000-4000-8000-000000000000"
 }
 
-// worktree is the directory of switchboard's worktree with the given name.
 func worktree(name string) string {
 	return Switchboard + "/.claude/worktrees/" + name
 }
 
-// runningSince is a running session's activity: doing what it's doing,
-// since the time given today.
 func runningSince(doing views.Doing, hour, minute, second int) *views.Activity {
 	since := time.Date(2026, time.October, 1, hour, minute, second, 0, time.Local)
 	return &views.Activity{Doing: doing, Since: since, LastSeen: since}
 }
 
-// plannedSessions are the world's sessions: this week's as the design's
-// world has them, Saturday's 71bd of switchboard's on Monday evening, as
-// the frames' weeks start on Monday; and those of kit and old-site.
+// 71bd is on Monday evening, not Saturday as the design has it, since the
+// frames' weeks start on Monday.
 func plannedSessions() []plannedSession {
 	return []plannedSession{
 		{id: D28C, dir: Switchboard, project: Switchboard, account: "side", day: 3, from: [2]int{12, 2}, to: [2]int{14, 41},
@@ -170,8 +149,6 @@ func plannedSessions() []plannedSession {
 	}
 }
 
-// NewProjectsWorld is the design's world of Projects, as ProjectsWorld has
-// it.
 func NewProjectsWorld() ProjectsWorld {
 	w := ProjectsWorld{Now: projectsNow, WeekStarts: time.Monday, Prices: ledger.Pricing}
 	w.List = views.SessionList{GeneratedAt: projectsNow.UTC(), PricesAsOf: w.Prices.AsOf, Sessions: []views.ListedSession{}}
@@ -185,9 +162,8 @@ func NewProjectsWorld() ProjectsWorld {
 	return w
 }
 
-// lines are the session's requests, as the ledger's lines keep them, its
-// uses' requests one after another evenly from when it began to when it
-// ended, each use's worth all on its first, the rest spending nothing.
+// lines spreads the requests evenly from from to to. All of a use's worth is on
+// its first request.
 func (s plannedSession) lines(prices ledger.Table) []ledger.Line {
 	day := time.Date(2026, time.September, 28+s.day, 0, 0, 0, 0, time.Local)
 	from := time.Date(day.Year(), day.Month(), day.Day(), s.from[0], s.from[1], 0, 0, time.Local)
@@ -218,8 +194,6 @@ func (s plannedSession) lines(prices ledger.Table) []ledger.Line {
 	return lines
 }
 
-// listed is the running session as today's List has it: running on its
-// account, of its main model, doing what it's doing, and its requests today.
 func (s plannedSession) listed() views.ListedSession {
 	listed := views.ListedSession{
 		Session: s.id, Dir: s.dir, Project: s.project, Account: s.account, Label: s.account,
@@ -239,9 +213,8 @@ func (s plannedSession) listed() views.ListedSession {
 	return listed
 }
 
-// usageOfCents is the usage of a request of the model given worth the cents
-// given, exactly, at prices on the world's Thursday: reads from the cache,
-// and as many web searches, a cent each, as the reads' price leaves over.
+// Cache reads make up the cents, with web searches, a cent each, taking what
+// the reads' price can't make exactly.
 func usageOfCents(prices ledger.Table, model string, cents int64) json.RawMessage {
 	million := ledger.Line{Kind: ledger.KindMessage, Model: model, Usage: json.RawMessage(`{"cache_read_input_tokens":1000000}`)}
 	w, _ := prices.SummedSpend(model, "", ledger.SpendOf(&million), dayfile.DateOf(projectsNow))
@@ -255,8 +228,7 @@ func usageOfCents(prices ledger.Table, model string, cents int64) json.RawMessag
 	return fmt.Appendf(nil, `{"cache_read_input_tokens":%d,"server_tool_use":{"web_search_requests":%d}}`, reads, searches)
 }
 
-// worldLedger is a ledger holding the world's lines, each day's filed under
-// it, and no day's head: each day's sessions are read of its lines.
+// worldLedger holds no day's head, so each day's sessions are read from lines.
 type worldLedger struct {
 	ledger.Empty
 	days map[string][]ledger.Held
@@ -266,8 +238,6 @@ func (l worldLedger) Day(date string) []ledger.Held {
 	return l.days[date]
 }
 
-// FirstLinesDay is the start of the first day the ledger holds lines of,
-// failing with fs.ErrNotExist where it holds none, as a Follower tells it.
 func (l worldLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	if len(l.days) == 0 {
 		return time.Time{}, fmt.Errorf("no day's lines: %w", fs.ErrNotExist)
@@ -276,7 +246,6 @@ func (l worldLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// Ledger is a ledger holding the world's lines, as the views read it.
 func (w ProjectsWorld) Ledger() views.Ledger {
 	l := worldLedger{days: make(map[string][]ledger.Held)}
 	for _, line := range w.Lines {
@@ -286,15 +255,11 @@ func (w ProjectsWorld) Ledger() views.Ledger {
 	return l
 }
 
-// Days are the world's sessions of each day of the last 12 months, as
-// ReadSessionDays reads them, and today's as the tail gives them, every one
-// of today's.
 func (w ProjectsWorld) Days() views.SessionDays {
 	l := w.Ledger()
 	return views.ReadSessionDays(l, w.Now.AddDate(-1, 0, 0), w.Now, views.PoolRead{}).Tailed(l.Day(dayfile.DateOf(w.Now)), true, nil, nil, w.Now, views.PoolRead{})
 }
 
-// Input is what the world's page is built of over the period given.
 func (w ProjectsWorld) Input(period views.Period) views.PeriodInput {
 	return views.PeriodInput{
 		Period: period, List: w.List, Names: status.Names{}, Prices: w.Prices, WeekStarts: w.WeekStarts, Family: ledger.FamilyOf, Now: w.Now,

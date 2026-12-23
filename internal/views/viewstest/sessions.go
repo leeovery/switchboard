@@ -1,6 +1,3 @@
-// Package viewstest builds what the views read of the router's sessions, the
-// request stream and the ledger's lines, for tests, at the moments the views
-// have to get right, as statustest builds documents.
 package viewstest
 
 import (
@@ -11,7 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions of the moments, and the models their requests ask for.
 const (
 	D28C  = "d28c5e17-3a9b-4f60-8c21-7e4d9b0a6f13"
 	C61B  = "c61b0f2e-7d45-4a19-9e3c-5b8a2d71f604"
@@ -19,49 +15,34 @@ const (
 	Haiku = "claude-haiku-4-5"
 )
 
-// The prompts the moments' requests serve, as Claude Code names them.
 const (
 	p1 = "prompt-1"
 	p2 = "prompt-2"
 )
 
-// SessionMoment is the router's sessions, what the request stream told of
-// their requests, and their lines, at a moment the views have to get right,
-// and what each session is doing then, its turns, and what names it.
+// SessionMoment is what the views read of sessions at a moment, and what's
+// wanted of each: what it's doing, its turns and what names it, by session id.
 type SessionMoment struct {
 	Name string
-	// Doc is the router's document of work and side, new sessions going to
-	// side, and Now when the views read it all.
-	Doc status.Document
-	Now time.Time
-	// Sessions are those the router lists, as GET /sessions gives them: none
-	// where none does, as Unlisted says.
+	// Doc has work and side, new sessions going to side.
+	Doc      status.Document
+	Now      time.Time
 	Sessions []status.Session
-	// Unlisted is set where no router lists its sessions: it's gone, or the
-	// dashboard probes.
+	// Unlisted: no router lists sessions, as it's gone or the dashboard probes.
 	Unlisted bool
-	// Stream is what the request stream told, as the watch heard it.
-	Stream views.Stream
-	// Lines are the sessions' lines, oldest first: today's, and yesterday's
-	// of one that ran across midnight.
+	Stream   views.Stream
+	// Lines are oldest first: today's, and yesterday's of a session that ran
+	// across midnight.
 	Lines []ledger.Line
-	// Want is what each session is doing, by its id.
-	Want map[string]Doing
-	// Turns are each session's turns, newest first, as its page tells them,
-	// by its id: none where its requests name no prompt.
+	Want  map[string]Doing
+	// Turns are newest first; none where requests name no prompt.
 	Turns map[string][]Turn
-	// Named is what names each session, by its id.
 	Named map[string]Named
-	// Page is what each session's page tells of it, by its id.
-	Page map[string]PageFacts
+	Page  map[string]PageFacts
 }
 
-// PageFacts are what a session's page tells of it at a moment: whether it
-// runs, as its page draws it; where its models go, as row 7 has them; whether
-// its newest turn goes on; whether a request of it waits for its answer; the
-// accounts its lines went to, its rows', in the order they first did; and,
-// of its story, the accounts its ribbon names, in turn, and how many moves
-// it marks.
+// PageFacts' Goes is where its models go, Accounts those its lines went to in
+// the order they first did, and Ribbon the accounts its story names in turn.
 type PageFacts struct {
 	Runs     bool
 	Goes     []Named
@@ -72,23 +53,19 @@ type PageFacts struct {
 	Marks    int
 }
 
-// Named is the account and model naming a session, following its main
-// thread.
 type Named struct {
 	Account, Model string
 }
 
-// Doing is what a session is doing at a moment: as a whole, as the List
-// says it; and on each account a model of its runs on, by the account's id,
-// as SESSIONS says it, none where it runs on none.
+// Doing is the session as a whole, as the List says it, and by account, as
+// SESSIONS does.
 type Doing struct {
 	Whole views.Activity
 	On    map[string]views.Activity
 }
 
-// Turn is what the moments hold of a session's turn, as its page tells it:
-// its number; when it started, and ended, zero while it's going; its
-// requests; and the accounts its own conversation's requests went to.
+// Turn's Ended is zero while it's going, and Accounts are its own
+// conversation's.
 type Turn struct {
 	Turn           int
 	Started, Ended time.Time
@@ -96,29 +73,6 @@ type Turn struct {
 	Accounts       []string
 }
 
-// SessionMoments are the moments the views have to tell what each session
-// is doing at, and its turns: asking, as the stream tells, or as the router
-// listed it, the stream joined yet to tell; answering; refused at a limit,
-// or by a 403; throttled; idle, its answer's end as the stream told it, or,
-// without the stream, as its line gives it; the stream ending with a request
-// in flight, joined again with none; the router restarted; the router gone,
-// or probing; a session ended, then resumed; a move while it runs; two
-// models on two accounts; idle 59 minutes after an answer that called a
-// tool; a turn of side requests alone, its main in flight, as the stream
-// tells and as the router lists it with no stream; its main failed; a
-// request of the newest turn in flight, its answer ended with its line to
-// come, then its line come; a turn that moved twice; a turn across midnight;
-// lines that name no prompt, nor class; a move by hand with no request
-// since; a new session, its first line read before the router's listing at
-// the next look; a session idle with its page open, then ended an hour after
-// its last line; probing within the hour; a subagent's model moved, its main
-// thread staying; a request in flight naming no prompt after named turns;
-// refused on one account, then throttled on another; a request the router
-// answered itself, no account having room; an Opus session's Haiku title
-// on its account after its main, the stream just opened telling of neither,
-// then its next main request heard; and its main thread waiting over the
-// IdleHour on a subagent of another model, which works on its account, then
-// on another.
 func SessionMoments() []SessionMoment {
 	return []SessionMoment{
 		asking(), askingAsListed(), answering(), refused(), throttled(), idleAsTheStreamTold(), idleAsItsLineGives(),
@@ -131,17 +85,14 @@ func SessionMoments() []SessionMoment {
 	}
 }
 
-// At is the local time on Thursday 1 October 2026, at the clock given, when
-// the moments are: the ledger files its lines under local days.
+// At is local time on Thursday 1 October 2026: the ledger files lines under
+// local days.
 func At(hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 1, hour, minute, second, 0, time.Local)
 }
 
-// now is when the moments are read: 14:42:07.
 var now = At(14, 42, 7)
 
-// docAt is the router's document of work and side at the time given, new
-// sessions going to side.
 func docAt(at time.Time) status.Document {
 	return status.Document{
 		Source: status.SourceRouter, GeneratedAt: at, Best: "side",
@@ -149,27 +100,19 @@ func docAt(at time.Time) status.Document {
 	}
 }
 
-// moment is a moment, named, at now, of the router's document then and the
-// sessions given, the router listing them.
 func moment(name string, sessions ...status.Session) SessionMoment {
 	return momentAt(now, name, sessions...)
 }
 
-// momentAt is a moment, named, at the time given, of the router's document
-// then and the sessions given, the router listing them.
 func momentAt(at time.Time, name string, sessions ...status.Session) SessionMoment {
 	return SessionMoment{Name: name, Doc: docAt(at), Now: at, Sessions: sessions}
 }
 
-// session is the session with the given id as the router lists it, its
-// models as given.
 func session(id string, models ...status.Assignment) status.Session {
 	return status.Session{ID: id, Assignments: models}
 }
 
-// seat is a session's model on an account, as the router lists it, put
-// there at 14:00 as the session started, last seen at seen, and doing what
-// its request in flight does.
+// seat was put on its account at 14:00, as its session started.
 func seat(model, account string, seen time.Time, inFlight string) status.Assignment {
 	family := "opus"
 	if model == Haiku {
@@ -181,26 +124,20 @@ func seat(model, account string, seen time.Time, inFlight string) status.Assignm
 	}
 }
 
-// told is a request of the session's model on an account, as the stream
-// told of it, sent at sent, and last told of at heard.
 func told(request, session, model, account string, sent, heard time.Time) views.Told {
 	return views.Told{Request: request, Session: session, Model: model, Account: account, Sent: sent, Heard: heard}
 }
 
-// toldServing returns t, a request of the class given, serving the prompt
-// given, as the stream told.
 func toldServing(prompt, class string, t views.Told) views.Told {
 	t.Prompt, t.Class = prompt, class
 	return t
 }
 
-// done returns t, ended at at, answered as given, as the stream told.
 func done(at time.Time, status int, t views.Told) views.Told {
 	t.Ended, t.Heard, t.Status = at, at, status
 	return t
 }
 
-// live is the stream, live, telling of the requests given.
 func live(requests ...views.Told) views.Stream {
 	s := views.Stream{Live: true, Requests: make(map[string]views.Told, len(requests))}
 	for _, r := range requests {
@@ -209,8 +146,6 @@ func live(requests ...views.Told) views.Stream {
 	return s
 }
 
-// line is a request of the session's model on an account, as its line
-// gives it: arrived at at, and answered, its answer ending took later.
 func line(session, model, account string, at time.Time, took time.Duration) ledger.Line {
 	return ledger.Line{
 		At: at, Kind: ledger.KindMessage, Session: session, Model: model, Account: account,
@@ -218,65 +153,48 @@ func line(session, model, account string, at time.Time, took time.Duration) ledg
 	}
 }
 
-// withID returns l, the line of the request the router knows by the id
-// given.
 func withID(request string, l ledger.Line) ledger.Line {
 	l.Request = request
 	return l
 }
 
-// asMain returns l, a request of its session's own conversation serving the
-// prompt given, its answer stopping as stop says.
 func asMain(prompt, stop string, l ledger.Line) ledger.Line {
 	l.Prompt, l.Class, l.Answer.Stop = prompt, ledger.ClassMain, stop
 	return l
 }
 
-// asTitle returns l, a side request, a title's, serving the prompt given.
 func asTitle(prompt string, l ledger.Line) ledger.Line {
 	l.Prompt, l.Class, l.Answer.Stop = prompt, "auxiliary", "end_turn"
 	return l
 }
 
-// movedOff returns l, a request that moved its session from the account
-// given.
 func movedOff(from string, l ledger.Line) ledger.Line {
 	l.From = from
 	return l
 }
 
-// on is what a session does on one account.
 func on(account string, a views.Activity) map[string]views.Activity {
 	return map[string]views.Activity{account: a}
 }
 
-// alike is a session doing a on its one account, and so as a whole.
 func alike(account string, a views.Activity) Doing {
 	return Doing{Whole: a, On: on(account, a)}
 }
 
-// going is a turn, numbered n, started at started, still going, of the
-// requests given, its own conversation's on the accounts given.
 func going(n int, started time.Time, requests int, accounts ...string) Turn {
 	return Turn{Turn: n, Started: started, Requests: requests, Accounts: accounts}
 }
 
-// over is a turn, numbered n, started at started and ended at ended, of the
-// requests given, its own conversation's on the accounts given.
 func over(n int, started, ended time.Time, requests int, accounts ...string) Turn {
 	return Turn{Turn: n, Started: started, Ended: ended, Requests: requests, Accounts: accounts}
 }
 
-// opusOn is a session's one model, Claude Opus 5.5, going to the account
-// given.
 func opusOn(account string) []Named {
 	return []Named{{account, Opus}}
 }
 
-// runsOn are the page facts of a session running its one model, Claude Opus
-// 5.5, on the account given, its story's ribbon on that account alone; its
-// newest turn going or not, and a request of it waiting for its answer or
-// not; its rows those of the accounts its lines went to, given.
+// runsOn is a running session whose one model and ribbon are on account alone;
+// rows are the accounts its lines went to.
 func runsOn(account string, going, waiting bool, rows ...string) PageFacts {
 	return PageFacts{Runs: true, Goes: opusOn(account), Going: going, Waiting: waiting, Accounts: rows, Ribbon: []string{account}}
 }
@@ -556,9 +474,6 @@ func sideRequestsAloneItsMainInFlight() SessionMoment {
 	return m
 }
 
-// titledOnSide are the page facts of a session running Claude Opus 5.5 on
-// work and its titles, by Claude Haiku 4.5, on side, its newest turn going
-// as a request of its own conversation waits for its answer.
 var titledOnSide = PageFacts{
 	Runs: true, Goes: []Named{{"work", Opus}, {"side", Haiku}}, Going: true, Waiting: true, Accounts: []string{"work", "side"}, Ribbon: []string{"work"},
 }
@@ -585,9 +500,7 @@ func itsMainFailed() SessionMoment {
 	return m
 }
 
-// newestTurn is the router listing D28C on work, the request with the given
-// id of its newest turn, and its lines: its answer before it, which called a
-// tool, sent at 14:40, and, where it has come, the line given.
+// newestTurn has the answer before r, which called a tool, sent at 14:40.
 func newestTurn(name, inFlight string, r views.Told, newest ...ledger.Line) SessionMoment {
 	m := moment(name, session(D28C, seat(Opus, "work", r.Sent, inFlight)))
 	called := withID("r1", asMain(p1, "tool_use", line(D28C, Opus, "work", At(14, 40, 0), 50*time.Second)))
@@ -739,8 +652,6 @@ func sideRequestsAloneAsListed() SessionMoment {
 	return m
 }
 
-// quietLines are D28C's two requests of its own conversation on work, at
-// 14:20 and 14:33, each answer calling a tool.
 func quietLines() []ledger.Line {
 	return []ledger.Line{
 		asMain(p1, "tool_use", line(D28C, Opus, "work", At(14, 20, 0), 10*time.Second)),
@@ -788,8 +699,6 @@ func probingWithinTheHour() SessionMoment {
 	return m
 }
 
-// asSubagent returns l, a request of the subagent with the given id, serving
-// the prompt given.
 func asSubagent(agent, prompt string, l ledger.Line) ledger.Line {
 	l.Prompt, l.Class, l.AgentID, l.Answer.Stop = prompt, "subagent", agent, "end_turn"
 	return l
@@ -864,11 +773,8 @@ func answeredByTheRouter() SessionMoment {
 	return m
 }
 
-// titledAfterItsMain is a moment, named, of a session whose main thread is
-// Claude Opus 5.5 on work, and its title by Claude Haiku 4.5 on work too,
-// after its main request, each put there as it first came, its Opus last
-// seen at opusSeen, doing what inFlight says; the stream telling what's
-// given. Its lines name it Opus, whatever the stream tells.
+// titledAfterItsMain has Opus as the main thread and Haiku as its title, both on
+// work. Its lines name it Opus whatever the stream tells.
 func titledAfterItsMain(name string, stream views.Stream, opusSeen time.Time, inFlight string) SessionMoment {
 	mainAt, titledAt := At(14, 30, 0), At(14, 31, 30)
 	opus := seat(Opus, "work", opusSeen, inFlight)
@@ -908,10 +814,8 @@ func titledAfterItsMainThenItsMainHeard() SessionMoment {
 	return m
 }
 
-// coldMain is a moment, named, of a session whose main thread, Claude Opus
-// 5.5, came to work from side at 13:30 and has waited since on its subagent,
-// of Claude Haiku 4.5, which works on the account given: its Opus listed
-// cold, idle over the IdleHour, its Haiku seen at 14:40.
+// coldMain's Opus came from side at 13:30 and has been idle over the IdleHour,
+// waiting on its Haiku subagent on sub.
 func coldMain(name, sub string) SessionMoment {
 	opus := seat(Opus, "work", At(13, 30, 10), "")
 	opus.Reason, opus.AssignedAt = status.ReasonMovedOff+"side "+status.WhyLimit, At(13, 30, 0)
@@ -929,8 +833,7 @@ func coldMain(name, sub string) SessionMoment {
 	return m
 }
 
-// coldMainBesideItsSubagent has the subagent on its main thread's account:
-// its one row there is named by its main thread, as the List names it.
+// Its one row on work is named by its main thread, as the List names it.
 func coldMainBesideItsSubagent() SessionMoment {
 	m := coldMain("its main thread waiting over the IdleHour on a subagent of another model on its account", "work")
 	m.Want = map[string]Doing{D28C: {
@@ -944,9 +847,8 @@ func coldMainBesideItsSubagent() SessionMoment {
 	return m
 }
 
-// coldMainItsSubagentElsewhere has the subagent on side: SESSIONS draws the
-// session where its models run, its one row on side, while the List names
-// it by its main thread, on work.
+// SESSIONS draws the session where its models run, one row on side, while the
+// List names it by its main thread, on work.
 func coldMainItsSubagentElsewhere() SessionMoment {
 	m := coldMain("its main thread waiting over the IdleHour on a subagent of another model on another account", "side")
 	m.Want = map[string]Doing{D28C: {

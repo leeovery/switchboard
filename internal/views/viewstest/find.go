@@ -7,36 +7,26 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// FindMoment is the request ledger and the router's sessions at a moment the
-// Log's find has to get right, what's typed on its line then, and the
-// sessions it finds once it has gone back through every day.
+// FindMoment's Want is what's found once every day has been gone back through.
 type FindMoment struct {
 	Name string
-	// Lines are the ledger's lines, every day's, oldest first, each filed
-	// under the local day its request arrived on: each day's summary names
+	// Lines are oldest first; each day's summary names its lines' sessions.
 	// the sessions of its lines.
-	Lines []ledger.Line
-	// Sessions are those the router lists, as GET /sessions gives them.
+	Lines    []ledger.Line
 	Sessions []status.Session
-	// Typed is what's typed on the find's line, read at Now.
-	Typed string
-	Now   time.Time
-	// Want are the sessions it finds, in order.
-	Want []Found
+	Typed    string
+	Now      time.Time
+	Want     []Found
 }
 
-// Found is a session the find finds, as a moment wants it: its id and its
-// directory; the date of the day it's found on; whether it has ended; and
-// when its last request that day came, zero where it hasn't ended.
+// Found's Last is zero for a session that hasn't ended.
 type Found struct {
 	Session, Dir, Date string
 	Ended              bool
 	Last               time.Time
 }
 
-// The find's sessions: those of today's and earlier days whose directories'
-// names hold alike, and those whose ids start alike, one of them written in
-// capitals.
+// Ids and directories are alike on purpose, and infraB's id is in capitals.
 const (
 	apiServer  = "a1f0c3d2-4b5a-4e6f-8a7b-9c0d1e2f3a4b"
 	apiGateway = "a2b3c4d5-6e7f-4a8b-9c0d-1e2f3a4b5c6d"
@@ -55,15 +45,6 @@ const (
 	oldLedger  = "e9a1b2c3-d4e5-4f6a-8b7c-9d0e1f2a3b4c"
 )
 
-// FindMoments are the moments the Log's find has to get right, on Thursday 1
-// October 2026, going back through the days before: a directory's name
-// matching sessions today, those running seen last first, then one ended,
-// yesterday, and a week back, whatever its case; an id's start matching two,
-// whatever its case, but neither one starting otherwise nor one holding it
-// further on; one session on three days, found once, today, and another on
-// two days before, found once, on its newest; and an ended session of
-// another day, found with when its last request came, for the Log to pause
-// at, beside one of today's that ended.
 func FindMoments() []FindMoment {
 	return []FindMoment{dirOnThreeDays(), idStartOfTwo(), oneOnThreeDays(), endedOfAnotherDay()}
 }
@@ -158,7 +139,6 @@ func endedOfAnotherDay() FindMoment {
 	}
 }
 
-// ranIn returns l, a request of a session run in the directory given.
 func ranIn(dir string, l ledger.Line) ledger.Line {
 	l.Dir = dir
 	return l

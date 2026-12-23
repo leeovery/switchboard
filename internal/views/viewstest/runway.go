@@ -12,48 +12,32 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// RunwayMoment is the router's document, the readings history and the
-// ledger's days at a moment Runway has to get right, the view it's shown in,
-// and what's wanted of its lanes then.
+// RunwayMoment is what Runway is built from at a moment, the view it's shown
+// in, and the figures wanted of its lanes.
 type RunwayMoment struct {
 	Name string
-	// Doc is the router's document, or probing's, worked out as the dashboard
-	// is given it, and Now when it's read.
+	// Doc is as the dashboard is given it, worked out.
 	Doc status.Document
 	Now time.Time
-	// Readings are the readings history's, oldest first, each window's run
-	// before the timeline among them, and those the dashboard read itself;
-	// Days the ledger's summaries of the days the view shows, oldest first,
-	// with any before them it carries in; Kept when the first day the
-	// readings history holds starts, zero where it holds every day the view
-	// shows; and Seen when the readings the dashboard read itself begin, zero
-	// where there are none.
+	// Readings are oldest first, with each window's run before the timeline and
+	// those the dashboard read itself. Days are oldest first, with any before
+	// the view that it carries in. A zero Kept means the history holds every
+	// day shown; a zero Seen, that the dashboard read none itself.
 	Readings []readings.Reading
 	Days     []ledger.Summary
 	Kept     time.Time
 	Seen     time.Time
-	// Key is the key of the window the lanes judge, "" for the week's, as
-	// Runway judges it; Day a day of the week stepped back to, as
-	// dayfile.Civil gives one, zero where it's live; WeekStarts the day weeks
-	// start on; and Columns how many columns its lanes are.
+	// Key "" judges the week's window. A zero Day is live, not stepped back.
 	Key        string
 	Day        time.Time
 	WeekStarts time.Weekday
 	Columns    int
-	// Want are the figures wanted of each lane, by its account's id, and of
-	// the pool's lane and the view as a whole under "": each by its name, as
-	// the Runway figures name them, written as a test reads it off.
+	// Want is by account id; "" is the pool's lane and the view as a whole.
 	Want map[string]Figures
 }
 
-// fiveHourSpan is how long the timeline of the moments judging the 5-hour
-// runs, from the hour before now, on its ten minutes.
 const fiveHourSpan = 22*time.Hour + 40*time.Minute
 
-// Timeline is the timeline the moment's lanes are drawn over: judging the
-// 5-hour, live, as FiveHourTimeline has it, so its columns are ten minutes
-// each across lanes; else the week's, live, or stepped back to the week of
-// its Day, as views.Stepped has it.
 func (rm RunwayMoment) Timeline() views.Timeline {
 	if rm.Key != fiveHour {
 		return views.Stepped(rm.Day, rm.Now, rm.WeekStarts, rm.Columns)
@@ -61,17 +45,12 @@ func (rm RunwayMoment) Timeline() views.Timeline {
 	return FiveHourTimeline(rm.Now, rm.Columns)
 }
 
-// FiveHourTimeline is the timeline lanes judging the 5-hour are drawn over
-// in the tests, at now, across columns cells: from the hour before now,
-// taken back to its ten minutes in UTC, for fiveHourSpan.
+// FiveHourTimeline starts an hour before now, on its ten minutes in UTC.
 func FiveHourTimeline(now time.Time, columns int) views.Timeline {
 	start := now.Add(-time.Hour).Truncate(10 * time.Minute)
 	return views.Timeline{Start: start, End: start.Add(fiveHourSpan), Columns: columns, Now: now}
 }
 
-// From is what the moment's lanes are built from: its document's moment at
-// Now, by Claude's policy, its readings and days, and its timeline, judging
-// its window.
 func (rm RunwayMoment) From() views.LanesFrom {
 	return views.LanesFrom{
 		Moment: rm.Doc.At(rm.Now, claude.Policy()), Readings: rm.Readings, Days: rm.Days, Kept: rm.Kept, Seen: rm.Seen,
@@ -79,34 +58,10 @@ func (rm RunwayMoment) From() views.LanesFrom {
 	}
 }
 
-// The names of the figures wanted of Runway, each written as the views'
-// tests read it off, its times as "15:04", with ":05" where the seconds
-// aren't none, a day other than Now's led by its weekday, as "Sun 21:00",
-// and "—" where a time is zero. Of the view: now's column, "none" where the
-// timeline has no now; the pool's count of accounts and its columns' counts
-// with room; what the lanes draw, as the legend keys it; and COMING UP. Of a
-// lane: its cells, its stretches without room, its resets, its room and its
-// use; each "" of an account with no lane, as one lacking the view's window.
-//
-//   - cells and the pool's columns are runs of like columns, ", " between,
-//     each as "room 0-29", or "room 7" for one: a lane's by its cell, "blank",
-//     "room", "runs out", "capped", "limited", "refused" or "no token"; the
-//     pool's by its count with room, "blank" where none is known.
-//   - stretches are "; " between, each its cell, start, "~" before it where
-//     it's projected, and back, as "capped 14:31:03 – 17:10", then ", as it
-//     resets" where it's back as the view's window resets, then "@" its
-//     column, its columns, as "@5 5-20", and ", over" where it's over.
-//   - resets are ", " between, each its column and time, then " back" where
-//     a stretch ends at it, as "21 17:10 back".
-//   - room is "yes" or "no".
-//   - use is its window's key and its share, as "5h 34%", "stale (failed),
-//     read 14:20" after where it's stale, its cause "lapsed", "refused" or
-//     "failed"; "5h highest 62%" stepped back, "5h highest —"
-//     where none was read; else "not read yet", "no token" or "—".
-//   - drawn are the cells, ", " between, then "│" where any lane marks a
-//     reset.
-//   - coming is "; " between, each its time, account and kind, then its
-//     window, as "16:30 personal reset 5h", then " cap" where it's a cap's.
+// Times read "15:04", with seconds only if not zero, a weekday if not Now's
+// day ("Sun 21:00"), and "—" if zero; "" means the account has no lane. Cells
+// and pool columns are runs, as "room 0-29" or "room 7". In a stretch, "~" is
+// projected and "@5 5-20" is its column, then its columns.
 const (
 	FigureNow       = "now"
 	FigureOf        = "of"
@@ -120,26 +75,6 @@ const (
 	FigureUse       = "use"
 )
 
-// RunwayMoments are the moments Runway has to get right: the v0.1.6 case,
-// judging the week and the 5-hour; just after a 5-hour reset, before the
-// reread; a first read failed, and a failed read after an earlier one; a
-// refused token, a refusal lifted early, on this week stepped back to too,
-// and a family's refusal; a hold with
-// no event, probed, told by the readings alone, and told by neither, on a
-// week gone too; a hold its event tells the start of, on this week once it's
-// lifted too; a cap the 5-hour began and the week took over, as its event
-// tells and as the readings alone do; a cap outlasting a limit and a
-// refusal; a hold begun before the span of the readings history the tail
-// reads, and before its keep; the router not answering for 10 minutes; a
-// pool of one, a pin naming an account at its limit, and one account;
-// stepped back to a week with nothing read, a week its account's week reset
-// in, a week older than the readings' keep, a limit carried in over its
-// midnight, and its limit lifted early by hand, and a week across a clock
-// change; a hold lifted early by a reset made by hand; a 5-hour window
-// restarted by hand; a cap turning to a limit too soon for a column to
-// draw it; two limits too close; a run-out reaching the cap first;
-// a model's own window at its limit; caps judged by the reserves their
-// readings recorded; and the frames' moments.
 func RunwayMoments() []RunwayMoment {
 	return slices.Concat(
 		weekResetBeforeRunwayRereads(), justAfterAFiveHourReset(), failedReads(), refusals(), holdsNoEventTells(), holdsEventsTell(), holdsTakenOver(), holdsChanging(), holdsAhead(),
@@ -150,74 +85,53 @@ func RunwayMoments() []RunwayMoment {
 	)
 }
 
-// The timeline most moments are drawn over: judging the 5-hour, 136 columns
-// of 10 minutes, at 14:42:07 on Thursday 1 October 2026, from 13:40, so
-// column c runs from 13:40 and 10c minutes, its moment 5 minutes in, and
-// now's is 6. The week's 136 columns are 74 minutes and a fraction each.
+// Most moments judge the 5-hour at 14:42:07 on Thursday 1 October 2026, over
+// 136 columns of 10 minutes from 13:40: column c's moment is 13:45 and 10c
+// minutes, and now's is 6. A week's column is about 74 minutes.
 const lanes = 136
 
-// onThu is the time on Thursday 1 October 2026, in UTC, at the clock given;
-// onWed the Wednesday before.
 func onThu(hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 1, hour, minute, second, 0, time.UTC)
 }
 
-// onWed is the time on Wednesday 30 September 2026, in UTC, at the clock
-// given.
 func onWed(hour, minute, second int) time.Time {
 	return time.Date(2026, 9, 30, hour, minute, second, 0, time.UTC)
 }
 
-// thursday is when most moments are shown: 14:42:07 on Thursday 1 October.
 var thursday = onThu(14, 42, 7)
 
-// readEach are a reading of each of the windows given of the account with
-// the given id, read at at, as the readings history holds them.
 func readEach(id string, at time.Time, windows ...quota.Window) []readings.Reading {
 	return readings.Of(id, windows, at, readings.FromAnswer)
 }
 
-// routed is the router's document read at at, of the accounts given, its
-// events those given, worked out as the dashboard is given it.
 func routed(at time.Time, events []status.Event, accounts ...status.Account) status.Document {
 	doc := readDoc(at, accounts...)
 	doc.Events = numbered(events...)
 	return doc.WorkedOut(claude.Policy())
 }
 
-// pinned is doc with the global pin naming the accounts given, set at at,
-// worked out again.
 func pinned(doc status.Document, at time.Time, ids ...string) status.Document {
 	doc.Pin = status.Pin{Accounts: ids, Since: at}
 	return doc.WorkedOut(claude.Policy())
 }
 
-// reserving is a with a reserve of the share given.
 func reserving(a status.Account, reserve float64) status.Account {
 	a.Reserve = reserve
 	return a
 }
 
-// rated is a, the router having seen its window with the given key used at
-// the rate given, a share of it an hour, over the half hour before at, as
-// its recent rate and its fast rate.
+// rated sets the recent and fast rate alike, a share of the window an hour.
 func rated(a status.Account, key string, rate float64, at time.Time) status.Account {
 	a.Rates = append(slices.Clip(a.Rates), status.Rate{Window: key, Rate: rate, Since: at.Add(-30 * time.Minute), Fast: rate})
 	return a
 }
 
-// sideOn is side, read at at, with room: its 5-hour a fifth used, resetting
-// at 16:50, and its week 30%, resetting Monday 5 October at 10:00; and
-// sideRead is the same read at 13:00.
 func sideOn(at time.Time) status.Account {
 	return readAccount(side, at, window(fiveHour, 0.2, onThu(16, 50, 0)), window(week, 0.3, mondayTen))
 }
 
-// mondayTen is side's week's reset: Monday 5 October at 10:00.
 var mondayTen = time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC)
 
-// sideRead are side's readings: at 13:00, its 5-hour a tenth used, and as
-// sideOn reads it at 14:41.
 func sideRead() []readings.Reading {
 	return slices.Concat(
 		readEach(side, onThu(13, 0, 0), window(fiveHour, 0.1, onThu(16, 50, 0)), window(week, 0.3, mondayTen)),
@@ -225,24 +139,16 @@ func sideRead() []readings.Reading {
 	)
 }
 
-// fiveHourAt is the lanes judging the 5-hour at thursday, of the document and
-// readings given, wanting what's given.
 func fiveHourAt(name string, doc status.Document, read []readings.Reading, want map[string]Figures) RunwayMoment {
 	return RunwayMoment{Key: fiveHour, Name: name, Doc: doc, Now: thursday, Readings: read, Columns: lanes, Want: want}
 }
 
-// sorted are the readings given, oldest first.
 func sorted(read ...[]readings.Reading) []readings.Reading {
 	all := slices.Concat(read...)
 	slices.SortStableFunc(all, func(a, b readings.Reading) int { return a.At.Compare(b.At) })
 	return all
 }
 
-// weekResetBeforeRunwayRereads is the v0.1.6 case: work's week, at its limit
-// since Wednesday 10:00, resets at 21:00 on Thursday, and is read again at
-// 21:00:30. Drawn at 22:50 in the week view, from Wednesday 22:50, every
-// column before 21:00 is at its limit, and every one after it has room; so
-// judging the 5-hour at 21:30, from 20:30.
 func weekResetBeforeRunwayRereads() []RunwayMoment {
 	thuNine := onThu(21, 0, 0)
 	nextWeek := thuNine.AddDate(0, 0, 7)
@@ -282,11 +188,6 @@ func weekResetBeforeRunwayRereads() []RunwayMoment {
 	}
 }
 
-// justAfterAFiveHourReset has work's 5-hour, read at its limit at 16:50,
-// reset at 17:10, the router not yet reading it again: at 17:09:59, held till
-// 17:10, its │ there; at 17:10:01, room from now's column, its use none, the
-// │ gone, its stretch over, the pool all with room again, and COMING UP
-// without its back, all on the one second.
 func justAfterAFiveHourReset() []RunwayMoment {
 	reset := onThu(17, 10, 0)
 	workAt := readAccount(work, onThu(16, 50, 0), spent(fiveHour, 1, reset), window(week, 0.5, mondayTen.Add(11*time.Hour)))
@@ -328,14 +229,9 @@ func justAfterAFiveHourReset() []RunwayMoment {
 	}
 }
 
-// failedReads has work's first read fail, nothing read of it before, so its
-// lane is blank, counted without room; its read fail after one at 14:20,
-// its lane drawn as read, its use stale; its subscription end after a read
-// at 14:20, drawn alike, its use stale as lapsed, the pool counting it
-// without room from now's column, as the router sends it nothing; its
-// 5-hour not reported, its week alone read, so it lacks a 5-hour window, as
-// a verified Ultra account does, and has no lane, side's alone, with no
-// pool's lane; and its windows listed, nothing read of them yet.
+// A week-only read, as of a verified Ultra account, lacks a 5-hour window and
+// so has no lane. An ended subscription counts as without room from now, as the
+// router sends it nothing.
 func failedReads() []RunwayMoment {
 	unread := status.Account{ID: work, Label: work, TokenSet: true, Error: "HTTP 529 · Overloaded"}
 	stale := readAccount(work, onThu(14, 20, 0), window(fiveHour, 0.4, onThu(16, 30, 0)), window(week, 0.3, mondayTen))
@@ -380,11 +276,7 @@ func failedReads() []RunwayMoment {
 	}
 }
 
-// refusals have work's token refused at 14:12 till 15:00; that refusal
-// lifted early, at 14:30, over; one refused on Tuesday from 10:00, its event
-// kept as it lifted early, at 13:00, said on this week stepped back to; and
-// its Opus requests refused alone, which its lane doesn't draw, as it
-// doesn't a model's own window.
+// A family's refusal isn't drawn, as a model's own window isn't.
 func refusals() []RunwayMoment {
 	refusedAt, refusal := onThu(14, 12, 0), status.Refusal{Until: onThu(15, 0, 0), Status: 401}
 	read := sorted(readEach(work, onThu(13, 0, 0), window(fiveHour, 0.3, onThu(16, 30, 0)), window(week, 0.5, mondayTen)), sideRead())
@@ -430,17 +322,9 @@ func refusals() []RunwayMoment {
 	}
 }
 
-// holdsNoEventTells have work's 5-hour read spent from 14:05 till 15:30, as
-// probing reads it, no event telling, the reading drawn from the column
-// whose moment it's read at; team's spent from 13:58, the router telling no
-// event of it, as the ten world has it, its words from 13:58's column, a
-// column before its first drawn; work held by a limit naming no window that
-// neither an event nor a reading tells the start of, from before the
-// timeline, but not on the week before, stepped back to, read with room all
-// week, as such a hold is known only to hold now; work read spent by probing at
-// 14:41, in now's column; and work read spent as the dashboard, probing,
-// first read it itself at 14:41, its 5-hour last read the day before, so
-// nothing tells when its limit began.
+// The reading is drawn from the column whose moment it's read at, team's words
+// from the column before its first drawn. A hold nothing dates is known only to
+// hold now, so it's not on the week before.
 func holdsNoEventTells() []RunwayMoment {
 	back := onThu(15, 30, 0)
 	probe := status.Document{GeneratedAt: onThu(14, 41, 0), Source: status.SourceProbe, Fallback: status.Fallback{Router: status.RouterNotRunning}}
@@ -504,14 +388,7 @@ func holdsNoEventTells() []RunwayMoment {
 	}
 }
 
-// holdsEventsTell have the router's event of a hold tell when it began,
-// before the first reading that shows it: work's cap at 14:31:03, read at
-// 14:31:30, or with the readings history holding none of it, its words
-// starting in the column the event tells though the lane's blank there; its
-// limit at 14:03:30, read spent at 14:04, as the event of the router's limit
-// tells; as an event naming its window, of no limit the router still holds,
-// tells; and each, the cap and the limit, as its event tells on this week
-// stepped back to once it's lifted, the router keeping the event.
+// An event dates a hold before the first reading that shows it.
 func holdsEventsTell() []RunwayMoment {
 	back, capBack := onThu(15, 30, 0), onThu(17, 10, 0)
 	capped := reserving(readAccount(work, onThu(14, 41, 0), window(fiveHour, 0.96, capBack), window(week, 0.4, mondayTen)), 0.05)
@@ -561,12 +438,8 @@ func holdsEventsTell() []RunwayMoment {
 	}
 }
 
-// holdsTakenOver have work, its reserve 5%, reach its cap on its 5-hour at
-// 10:00, its week joining the cap at 11:00, and the 5-hour reset at 12:00,
-// below its reserve since: one cap, unbroken since 10:00, as the router's
-// one event of it tells, though the window that began it holds it no
-// longer, its words saying 10:00 in either view; and, no event telling of
-// it, as the readings alone tell it, the 5-hour's run among them.
+// It's one cap, unbroken since 10:00, though the 5-hour that began it reset at
+// 12:00 and has been below the reserve since.
 func holdsTakenOver() []RunwayMoment {
 	at := onThu(14, 41, 0)
 	capped := reserving(readAccount(work, at, window(fiveHour, 0.5, onThu(17, 0, 0)), window(week, 0.96, mondayTen)), 0.05)
@@ -597,11 +470,8 @@ func holdsTakenOver() []RunwayMoment {
 	}
 }
 
-// holdsChanging have work, its reserve 5%, reach its cap at 14:20 and its
-// limit at 14:33, till 17:10, a column at each, two stretches; and the router's
-// document, read at 14:30 with work at its cap, which no event tells the
-// start of, as the readings history has it spent since 14:41: now's column
-// is the document's cap, from no start the readings tell.
+// At 14:30 no event dates the cap and the readings show it spent only from
+// 14:41, so now's column has the document's cap, with no start.
 func holdsChanging() []RunwayMoment {
 	back := onThu(17, 10, 0)
 	limited := reserving(readAccount(work, onThu(14, 41, 0), spent(fiveHour, 1, back), window(week, 0.4, mondayTen)), 0.05)
@@ -627,8 +497,6 @@ func holdsChanging() []RunwayMoment {
 	}
 }
 
-// probedAt is the document probing builds at at, of the accounts given and
-// side, as sideOn reads it then, the router not running.
 func probedAt(at time.Time, accounts ...status.Account) status.Document {
 	doc := status.Document{GeneratedAt: at, Source: status.SourceProbe, Fallback: status.Fallback{Router: status.RouterNotRunning}, Best: side}
 	for _, a := range append(accounts, sideOn(at)) {
@@ -637,8 +505,6 @@ func probedAt(at time.Time, accounts ...status.Account) status.Document {
 	return doc.WorkedOut(claude.Policy())
 }
 
-// tokenless has work and spare without a usable token, work read before it
-// lost it, spare never: each has no room all along.
 func tokenless() RunwayMoment {
 	noToken := status.Account{ID: work, Label: work, FetchedAt: onThu(14, 41, 0), Windows: []quota.Window{window(fiveHour, 0.3, onThu(16, 30, 0))}}
 	never := status.Account{ID: spare, Label: spare}
@@ -652,17 +518,10 @@ func tokenless() RunwayMoment {
 	})
 }
 
-// spare is an account most moments don't have.
 const spare = "spare"
 
-// holdsAhead are what holds side back from now on: its 5-hour's limit, from
-// 14:00 till 16:30, as its week runs out, at 16:00, to its limit, one
-// stretch till its week resets; and to its cap, its reserve 5%, the
-// limit drawn till it lifts, then the cap, the limit lifting at 16:30 and
-// back as the cap is; its 5-hour's limit with no known back, held all
-// along; a limit naming no window from 14:12 till 15:00, its
-// 5-hour running out once it lifts, at 15:50; and its Fable week running out,
-// which holds back Fable's requests alone, not drawn.
+// side's Fable week running out holds back Fable's requests alone, so isn't
+// drawn.
 func holdsAhead() []RunwayMoment {
 	at, back, weekBack := onThu(14, 41, 0), onThu(16, 30, 0), mondayTen.Add(11*time.Hour)
 	workAt := readAccount(work, at, window(fiveHour, 0.2, onThu(17, 10, 0)), window(week, 0.4, mondayTen))
@@ -707,15 +566,8 @@ func holdsAhead() []RunwayMoment {
 	}
 }
 
-// holdsOutlasted have work's cap, its reserve 5%, outlast what holds it back
-// first, till its week resets on Monday at 21:00: its 5-hour read spent at
-// 14:00 till 15:30 as its week reaches its cap, the limit drawn till it
-// lifts, then the cap, at 14:42:07 and at 16:00:07, the limit over; and its
-// token refused till 14:52, which no event tells the start of, as its week
-// reaches its cap, the refusal drawn till it lifts, then the cap. Each
-// stretch starts as it began, its cap at 14:00 as the readings show it, and
-// is back as work next has room, on Monday, the limit and the refusal each
-// lifting as its own hold does.
+// Each stretch starts as it began, the cap at 14:00 as the readings show it,
+// and is back when work next has room, on Monday at 21:00.
 func holdsOutlasted() []RunwayMoment {
 	weekBack := mondayTen.Add(11 * time.Hour)
 	limited := reserving(readAccount(work, onThu(14, 0, 0), spent(fiveHour, 1, onThu(15, 30, 0)), window(week, 0.96, weekBack)), 0.05)
@@ -757,15 +609,8 @@ func holdsOutlasted() []RunwayMoment {
 	}
 }
 
-// holdsCarriedIn are holds begun before the span of the readings history
-// Runway's live tail reads, from Monday 28 September, which carries each in,
-// probed, so no event tells when it began: work's week at its limit from
-// 15:00 on Saturday 26 September, resetting Monday 5 October at 10:00, read
-// every half hour, live, judging either window, and on this week stepped back to; the
-// same limit read once, then again on Sunday at noon, as a restarted
-// router's first read is; and read at it from Tuesday, the first day the
-// readings history holds, its week begun before, with no summary telling
-// when the limit began, and with Saturday's telling it.
+// Probed, so no event dates a limit begun before Monday 28 September, where the
+// readings history the live tail reads starts.
 func holdsCarriedIn() []RunwayMoment {
 	saturday := time.Date(2026, 9, 26, 15, 0, 0, 0, time.UTC)
 	sunday := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
@@ -826,10 +671,6 @@ func holdsCarriedIn() []RunwayMoment {
 	}
 }
 
-// routerSilent has the router's last document read at 14:32:07, side's
-// 5-hour at 85% heading to run out about 15:04 before it resets at 16:30: at
-// 14:32:07, and at 14:42:07, the router not answering for 10 minutes, its
-// run-out where the document put it, now's column moved on.
 func routerSilent() []RunwayMoment {
 	built := onThu(14, 32, 7)
 	sideAt := readAccount(side, built, window(fiveHour, 0.85, onThu(16, 30, 0)), window(week, 0.3, mondayTen))
@@ -858,10 +699,7 @@ func routerSilent() []RunwayMoment {
 	}
 }
 
-// pools have the global pin naming side, a pool of one; naming work, at its
-// 5-hour limit from 14:20 till 15:05, a pool of one with no room till then,
-// room in the column whose moment 15:05 is; and work alone, which has no
-// pool's lane.
+// The column whose moment is 15:05 has room again.
 func pools() []RunwayMoment {
 	open := sorted(readEach(work, onThu(13, 0, 0), window(fiveHour, 0.4, onThu(17, 10, 0)), window(week, 0.4, mondayTen)), sideRead())
 	workOpen := readAccount(work, onThu(14, 41, 0), window(fiveHour, 0.4, onThu(17, 10, 0)), window(week, 0.4, mondayTen))
@@ -887,19 +725,10 @@ func pools() []RunwayMoment {
 	}
 }
 
-// london is London's time, whose clocks go forward an hour at 01:00 on
-// Sunday 29 March 2026, and back an hour at 02:00 on Sunday 25 October.
+// London's clocks go forward at 01:00 on 29 March 2026 and back at 02:00 on 25
+// October.
 var london = zone("Europe/London")
 
-// steppedBack are the weeks stepped back to: the week from Monday 21
-// September with nothing read, its summaries telling of no account; one its
-// account's week reset in, under each name its highest use; the week from
-// Monday 21 September, older than the readings history's keep, drawn from
-// its summaries: Sunday's 5-hour limit at 23:00 carried over midnight till
-// 01:00, Monday's from 10:15 till 12:00, and its week reset at 09:00; and
-// Wednesday's week limit, from 10:15 till its week resets on Monday at 10:00,
-// lifted early by a reset made by hand at 11:30, as the summary has it; and
-// the week the clocks go back in.
 func steppedBack() []RunwayMoment {
 	weekRead := routed(onThu(14, 41, 0), nil, readAccount(work, onThu(14, 41, 0), window(fiveHour, 0.3, onThu(17, 10, 0)), window(week, 0.2, mondayTen)), sideOn(onThu(14, 41, 0)))
 	fromWednesday := sorted(
@@ -961,9 +790,7 @@ func steppedBack() []RunwayMoment {
 	}, clocksChanging())
 }
 
-// clocksChanging is the week stepped back to from Monday 19 October, in
-// London, of 169 hours, as the clocks go back an hour at 02:00 on its Sunday,
-// work's week at its limit from 12:00 on that Sunday.
+// The week from 19 October has 169 hours: the clocks go back on its Sunday.
 func clocksChanging() []RunwayMoment {
 	in := func(month time.Month, day, hour int) time.Time {
 		return time.Date(2026, month, day, hour, 0, 0, 0, london)
@@ -981,9 +808,6 @@ func clocksChanging() []RunwayMoment {
 	}}
 }
 
-// weekHighs are the summaries of the week from Monday 21 September, a day
-// each, the account with the given id's window with the given key at its
-// highest each day as given, in order.
 func weekHighs(id, key string, highs ...float64) []ledger.Summary {
 	days := make([]ledger.Summary, len(highs))
 	for i, high := range highs {
@@ -994,13 +818,10 @@ func weekHighs(id, key string, highs ...float64) []ledger.Summary {
 	return days
 }
 
-// civilDay is the day given, as dayfile.Civil gives one.
 func civilDay(year int, month time.Month, day int) time.Time {
 	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
 
-// restartedByHand has work's 5-hour, read at 60% at 13:00 to reset at 16:30,
-// restarted by hand at 14:40, to reset at 19:40: its │ there.
 func restartedByHand() RunwayMoment {
 	restarted := quota.Window{Key: fiveHour, Label: claude.WindowLabel(fiveHour), Utilization: 0.05, ResetsAt: onThu(19, 40, 0), RestartedAt: onThu(14, 40, 0)}
 	workAt := readAccount(work, onThu(14, 41, 0), restarted, window(week, 0.4, mondayTen))
@@ -1011,10 +832,7 @@ func restartedByHand() RunwayMoment {
 	), map[string]Figures{work: {FigureCells: "room 0-135", FigureResets: "36 19:40", FigureRoom: "yes", FigureUse: "5h 5%"}})
 }
 
-// capTurningToALimit is the week from Monday 21 September stepped back to:
-// work, its reserve 5%, reaching its cap at 14:58 on Wednesday and its
-// 5-hour limit at 15:02, till 17:10. No column's moment falls in its cap,
-// which is neither drawn nor said, nor counted in the pool's columns.
+// No column's moment falls in the cap, so it's neither drawn, said nor counted.
 func capTurningToALimit() RunwayMoment {
 	wednesday := func(hour, minute int) time.Time {
 		return time.Date(2026, time.September, 23, hour, minute, 0, 0, time.UTC)
@@ -1049,12 +867,8 @@ func capTurningToALimit() RunwayMoment {
 	}
 }
 
-// liftedAsTheWeekResets is the week from Monday 21 September stepped back
-// to: work, its reserve 5%, at its cap from Friday at 12:00 till its week
-// resets on Saturday at 21:00, its 5-hour at its limit from Saturday at 20:00
-// till Sunday at 01:00 holding it on past the cap's lift. The cap's stretch
-// lifts as the week resets, which its │ marks as a stretch's end, so the
-// reset isn't said again; the limit's is back as its own hold lifts.
+// The cap's stretch lifts as the week resets, which its │ already marks, so the
+// reset isn't said again. The limit's stretch is back as its own hold lifts.
 func liftedAsTheWeekResets() RunwayMoment {
 	in := func(day, hour, minute int) time.Time {
 		return time.Date(2026, time.September, day, hour, minute, 0, 0, time.UTC)
@@ -1083,12 +897,8 @@ func liftedAsTheWeekResets() RunwayMoment {
 	}
 }
 
-// liftedByHand have this week stepped back to, from Monday 28 September,
-// work, its reserve 5%, at its cap, or at its limit, from Tuesday at 14:00,
-// its week reset by hand at 15:30, as claude.ai's banked reset does, its use
-// dropped. Its hold lifts at the reading that shows the reset, as the window
-// started again then, which Tuesday's summary has as one of its resets: back
-// Tue 15:30, as the week resets, not at Monday's reset.
+// A reset made by hand, as claude.ai's banked reset is, lifts the hold at the
+// reading that shows it, not at Monday's reset.
 func liftedByHand() []RunwayMoment {
 	tuesday := func(hour, minute int) time.Time {
 		return time.Date(2026, time.September, 29, hour, minute, 0, 0, time.UTC)
@@ -1121,8 +931,6 @@ func liftedByHand() []RunwayMoment {
 	}
 }
 
-// twoLimitsClose has work at its 5-hour limit from 13:52 till it resets at
-// 14:10, then at its week's from 14:12, two stretches a column apart.
 func twoLimitsClose() RunwayMoment {
 	weekBack := mondayTen.Add(11 * time.Hour)
 	workAt := withLimit(readAccount(work, onThu(14, 41, 0), window(fiveHour, 0.06, onThu(19, 12, 0)), spent(week, 1, weekBack)), []string{week}, weekBack)
@@ -1139,9 +947,7 @@ func twoLimitsClose() RunwayMoment {
 	}})
 }
 
-// runOutReachingTheCap has work, its reserve 5%, its 5-hour at 80% at 14:41,
-// heading to reach its cap about 15:17, before it resets at 16:30: room
-// running out till then, then its cap.
+// At 80% at 14:41, it reaches the cap about 15:17, before the 16:30 reset.
 func runOutReachingTheCap() RunwayMoment {
 	workAt := reserving(readAccount(work, onThu(14, 41, 0), window(fiveHour, 0.8, onThu(16, 30, 0)), window(week, 0.4, mondayTen)), 0.05)
 	return fiveHourAt("a run-out reaching the cap first", routed(onThu(14, 41, 0), nil, workAt, sideOn(onThu(14, 41, 0))), sorted(
@@ -1157,9 +963,6 @@ func runOutReachingTheCap() RunwayMoment {
 	})
 }
 
-// modelsOwnLimit has work's Fable week at its limit, which holds back Fable's
-// requests alone: its lane isn't held, the pool counts it with room, and
-// COMING UP lists no back of it.
 func modelsOwnLimit() RunwayMoment {
 	fableBack := time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)
 	workAt := withLimit(readAccount(work, onThu(14, 41, 0), window(fiveHour, 0.3, onThu(16, 30, 0)), window(week, 0.4, mondayTen), spent(fable, 1, fableBack)), []string{fable}, fableBack)
@@ -1174,16 +977,10 @@ func modelsOwnLimit() RunwayMoment {
 	})
 }
 
-// fable is the Fable week's key: a model's own window.
 const fable = "7d_oi"
 
-// reservesRecorded have the week from Monday 21 September stepped back to:
-// work, its reserve 5% now, its week read on Wednesday at 14:00 and again at
-// 18:00, each line recording the reserve it was read under, or none. Each
-// stretch is judged by the reserve its reading recorded, holding till the
-// window's next line, and by today's only where a line recorded none: a
-// reserve lowered since, or a pin lifted since, leaves Wednesday's cap as it
-// was then.
+// Each stretch is judged by the reserve its reading recorded, holding till the
+// window's next line, and by today's 5% only where a line recorded none.
 func reservesRecorded() []RunwayMoment {
 	in := func(day, hour int) time.Time {
 		return time.Date(2026, time.September, day, hour, 0, 0, 0, time.UTC)
@@ -1219,10 +1016,8 @@ func reservesRecorded() []RunwayMoment {
 	}
 }
 
-// framesMoments are the frames' moments, as the auto and ten worlds have
-// them, built by hand from what they read: at 14:42:07 on Thursday 1 October,
-// judging the 5-hour and the week; and the ten accounts judging the 5-hour.
-// The reference tests hold the frames themselves.
+// framesMoments are the auto and ten worlds, built by hand from what the frames
+// read.
 func framesMoments() []RunwayMoment {
 	auto, ten := autoWorld(), tenWorld()
 	return []RunwayMoment{
@@ -1270,29 +1065,23 @@ func framesMoments() []RunwayMoment {
 	}
 }
 
-// world is a world's accounts, as the router read them at 14:41 on Thursday,
-// what it told of, and the readings history.
 type world struct {
 	accounts []status.Account
 	events   []status.Event
 	read     []readings.Reading
 }
 
-// doc is the router's document of the world, read at 14:41 on Thursday.
 func (w world) doc() status.Document {
 	return routed(onThu(14, 41, 0), w.events, w.accounts...)
 }
 
-// The resets of the auto world's weeks: personal's on Sunday at 02:00, and
-// work's on Sunday at 21:00.
 var (
 	sunTwo  = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 	sunNine = time.Date(2026, 10, 4, 21, 0, 0, 0, time.UTC)
 )
 
-// pressed is a, the router having seen its 5-hour, its pressure window, used
-// at the rate given, a share of it an hour, over the half hour before at, as
-// it projects that window by.
+// pressed makes the 5-hour the pressure window, projected at rate, a share of
+// it an hour.
 func pressed(a status.Account, rate float64, at time.Time) status.Account {
 	since := at.Add(-30 * time.Minute)
 	a.Rates = append(slices.Clip(a.Rates), status.Rate{Window: fiveHour, Rate: rate, Since: since})
@@ -1300,16 +1089,8 @@ func pressed(a status.Account, rate float64, at time.Time) status.Account {
 	return a
 }
 
-// autoWorld is the auto world at 14:41, each account's 5-hour used slowly of
-// late, and its readings since Wednesday: work, its reserve 5%, its 5-hour
-// primed at 12:10 reaching its cap at 14:31:03 till 17:10, its week at 34%
-// till Sunday 21:00, and on Wednesday its 5-hour at its cap at 14:58 and its
-// limit at 15:02 till 17:10; personal, the primary, its 5-hour primed at
-// 11:30 at 39% till 16:30, its week at 66% till Sunday 02:00, at a rate that
-// runs it out on Saturday at 06:00, and on Wednesday its 5-hour at its limit
-// from 19:12:40 till 23:58; and side, its 5-hour primed at 13:50 at 13% till
-// 18:50, its week at 78% till Monday 10:00, and on Wednesday its 5-hour at
-// 62%.
+// personal's week, 34% left at 14:41, runs out 39h19m later, on Saturday at
+// 06:00. work has a 5% reserve, and reaches its cap at 14:31:03.
 func autoWorld() world {
 	at := onThu(14, 41, 0)
 	workAt := pressed(reserving(readAccount(work, at, window(fiveHour, 0.95, onThu(17, 10, 0)), window(week, 0.34, sunNine)), 0.05), 0.02, at)
@@ -1343,11 +1124,8 @@ func autoWorld() world {
 	}
 }
 
-// tenWorld is the ten world at 14:41: the auto world's three, and client,
-// spare, lab, under pressure, running out about 16:04 before its 5-hour
-// resets at 16:55, team, at its 5-hour limit since 13:58 till 15:30, as the
-// readings tell and no event does, extra, ops and studio, each read at 13:00
-// as at 14:41, their weeks resetting on Friday at 10:00.
+// lab's 5-hour, 29% left and 83 minutes to go, runs out about 16:04. No event
+// tells of team's limit, only the readings.
 func tenWorld() world {
 	at, fridayTen, teamBack := onThu(14, 41, 0), time.Date(2026, 10, 2, 10, 0, 0, 0, time.UTC), onThu(15, 30, 0)
 	steady := func(id string, used float64, resets time.Time, weekUsed float64) status.Account {

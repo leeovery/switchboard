@@ -12,11 +12,7 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// DayMoment is the request ledger at a moment: the lines its files hold,
-// each filed under the local day its request arrived on, and the summaries
-// the router wrote of its days, read at Now from the local day From falls
-// on; and the figures wanted of each day from it to Now's, oldest first.
-// Its days are time.Local's, as the ledger's are.
+// DayMoment's Want has each local day from From's to Now's, oldest first.
 type DayMoment struct {
 	Name      string
 	Lines     []ledger.Line
@@ -25,31 +21,25 @@ type DayMoment struct {
 	Want      []DayFigures
 }
 
-// DayFigures are a day's figures, as the Log's day rule says them: the
-// local day's date; its requests, as the ledger counts them; its sessions,
-// each once; the limits its accounts reached; and what its requests were
-// worth at the price table's prices, none where none was priced.
+// DayFigures' Worth is nil where no request was priced.
 type DayFigures struct {
 	Date                       string
 	Requests, Sessions, Limits int
 	Worth                      *ledger.Picodollars
 }
 
-// Caps are the caps the moments' days are summarised with: no reserves, and
-// the 5-hour window and the week every model's.
+// Caps have no reserves, and both windows count for every model.
 var Caps = ledger.Caps{Shared: []string{fiveHour, week}}
 
-// The models the moments' requests ask for, each request a million tokens of
-// input, worth $4 of Claude Opus 5.5, $2 of Claude Sonnet 5.5 and $1 of
-// Claude Haiku 4.5 at ledger.Pricing's prices.
+// Each request is a million input tokens: $4 on Opus 5.5, $2 on Sonnet 5.5, $1
+// on Haiku 4.5.
 const (
 	opus, sonnet, haiku = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"
 	aMillionIn          = `{"input_tokens":1000000}`
 )
 
-// DayMoments are the moments views have got a day's figures wrong at, or
-// could, in time.Local, on and around Wednesday 7 October 2026, and as the
-// clocks go back in London on Sunday 25 October.
+// DayMoments are dated around 7 October 2026, and London's clocks going back on
+// 25 October.
 func DayMoments() []DayMoment {
 	on := func(day, hour, minute int) time.Time { return time.Date(2026, 10, day, hour, minute, 0, 0, time.Local) }
 	return []DayMoment{
@@ -63,12 +53,9 @@ func DayMoments() []DayMoment {
 	}
 }
 
-// summarisedDay is 6 October as the router summarised it, its lines pruned
-// since, so its summary alone tells of it: three requests on work and side,
-// a session on both, a quota check, which isn't a request and is worth
-// nothing, whatever it spent, and one no account had room for, which the
-// router answered itself; and the limits the readings history told of, two
-// of them in the 5-hour window.
+// The lines are pruned, so the summary alone tells of the day. A quota check
+// isn't a request and is worth nothing; a request the router answered itself is
+// one.
 func summarisedDay(on func(day, hour, minute int) time.Time) DayMoment {
 	pruned := []ledger.Line{
 		request("r1", "s1", work, opus, on(6, 10, 0)),
@@ -89,7 +76,6 @@ func summarisedDay(on func(day, hour, minute int) time.Time) DayMoment {
 	}
 }
 
-// unsummarisedToday is today, summarised from its lines as it's read.
 func unsummarisedToday(on func(day, hour, minute int) time.Time) DayMoment {
 	return DayMoment{
 		Name: "today, unsummarised",
@@ -103,8 +89,6 @@ func unsummarisedToday(on func(day, hour, minute int) time.Time) DayMoment {
 	}
 }
 
-// linelessDay is 6 October, with no lines and no summary, between two days
-// with lines.
 func linelessDay(on func(day, hour, minute int) time.Time) DayMoment {
 	return DayMoment{
 		Name:  "a day with no lines",
@@ -118,9 +102,6 @@ func linelessDay(on func(day, hour, minute int) time.Time) DayMoment {
 	}
 }
 
-// checksAloneDay is today with Claude Code's quota checks alone, as it
-// resumed two sessions that went no further: no request, no session, and
-// worth nothing, whatever the checks spent.
 func checksAloneDay(on func(day, hour, minute int) time.Time) DayMoment {
 	return DayMoment{
 		Name:  "a day of quota checks alone",
@@ -130,11 +111,8 @@ func checksAloneDay(on func(day, hour, minute int) time.Time) DayMoment {
 	}
 }
 
-// outdatedSummary is 6 October summarised from two of its lines, a limit
-// among what it read, then a third filed under it, its request arriving
-// before midnight and ending once the summary was written: the day is
-// summarised again from its lines as it's read, knowing no less than the
-// summary held.
+// b3 arrives before midnight and ends after the summary was written, so the day
+// is summarised again, knowing no less than before.
 func outdatedSummary(on func(day, hour, minute int) time.Time) DayMoment {
 	lines := []ledger.Line{
 		request("b1", "s1", work, opus, on(6, 10, 0)),
@@ -154,9 +132,6 @@ func outdatedSummary(on func(day, hour, minute int) time.Time) DayMoment {
 	}
 }
 
-// acrossMidnightDay is a request arriving at 23:59:50 on 6 October and
-// ending at 00:00:12, counted on the day it arrived, and one the next
-// morning.
 func acrossMidnightDay(on func(day, hour, minute int) time.Time) DayMoment {
 	late := request("c1", "s1", work, opus, on(6, 23, 59).Add(50*time.Second))
 	late.TotalMS = (22 * time.Second).Milliseconds()
@@ -171,10 +146,8 @@ func acrossMidnightDay(on func(day, hour, minute int) time.Time) DayMoment {
 	}
 }
 
-// fallingBackDay is two requests at 01:30 on 25 October as London's clocks
-// go back an hour at 02:00, read an hour after the second: in time.Local, so
-// both fall on one day in London, a day 25 hours long, and in any zone whose
-// midnight doesn't come between them.
+// time.Local puts both on one day in London, and in any zone with no midnight
+// between them.
 func fallingBackDay() DayMoment {
 	first := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC).Local()
 	second := first.Add(time.Hour)
@@ -186,43 +159,32 @@ func fallingBackDay() DayMoment {
 	}
 }
 
-// request is a request of the session given, asking the model given for a
-// million tokens of input, that arrived at at and went to the account given.
 func request(id, session, account, model string, at time.Time) ledger.Line {
 	return ledger.Line{At: at, Request: id, Kind: ledger.KindMessage, Session: session, Model: model, Account: account,
 		Reason: "new", Status: 200, Attempts: 1, TotalMS: 4000, Usage: json.RawMessage(aMillionIn)}
 }
 
-// checked is Claude Code's quota check, of the session given, on the account
-// given, at at: never a request. It spends a million tokens of input, as no
-// check does, so what it spent would show in a worth that priced it.
+// checked spends a million tokens, as no real check does, so that pricing one
+// would show in a day's worth.
 func checked(id, session, account string, at time.Time) ledger.Line {
 	return ledger.Line{At: at, Request: id, Kind: ledger.KindCheck, Session: session, Model: haiku, Account: account,
 		Reason: "new", Status: 200, Attempts: 1, TotalMS: 300, Usage: json.RawMessage(aMillionIn)}
 }
 
-// unsent is a request of the session given that no account had room for,
-// which the router answered itself at at, never sending it on.
+// unsent is a request the router answered itself: no account had room.
 func unsent(id, session string, at time.Time) ledger.Line {
 	return ledger.Line{At: at, Request: id, Kind: ledger.KindMessage, Session: session, Model: opus, Reason: "no account has room", Status: 429, TotalMS: 2}
 }
 
-// limit is a limit the account given reached in the window with the given
-// key at at, as the readings history told a summary of it.
 type limit struct {
 	account string
 	limit   ledger.Limit
 }
 
-// limited is the account given reaching its limit in the window with the
-// given key at at.
 func limited(account, key string, at time.Time) limit {
 	return limit{account: account, limit: ledger.Limit{Window: key, At: at.UTC()}}
 }
 
-// summarised is the summary the router wrote at asOf of the local day the
-// lines arrived on, from them, and the limits its accounts reached, as the
-// readings history told it.
 func summarised(lines []ledger.Line, asOf time.Time, limits ...limit) ledger.Summary {
 	date := dayfile.DateOf(lines[0].At)
 	summary, err := ledger.Summarise(date, slices.Values(lines), noReadings, nil, Caps, asOf)
@@ -236,12 +198,10 @@ func summarised(lines []ledger.Line, asOf time.Time, limits ...limit) ledger.Sum
 	return summary
 }
 
-// noReadings reads no readings of any time.
 func noReadings(time.Time, time.Time) iter.Seq[readings.Reading] {
 	return func(func(readings.Reading) bool) {}
 }
 
-// worth is n dollars, as the ledger counts money.
 func worth(n int) *ledger.Picodollars {
 	w := ledger.Picodollars(n) * ledger.Dollar
 	return &w

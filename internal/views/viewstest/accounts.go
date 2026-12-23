@@ -15,62 +15,35 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// AccountsMoment is the request ledger's days, the router's document, its
-// sessions and what the request stream told, at a moment Accounts has to get
-// right, the period it's shown over, and what's wanted of it then.
+// AccountsMoment is what Accounts is built from at a moment, and the figures
+// wanted of it.
 type AccountsMoment struct {
-	Name string
-	// Accounts are the configured accounts, in the config's order, and
-	// WeekStarts the day the calendar's weeks start on.
+	Name       string
 	Accounts   config.Accounts
 	WeekStarts time.Weekday
-	// Days are the summaries the ledger holds of each local day from the
-	// first it holds to Now's, oldest first.
-	Days []ledger.Summary
-	// Doc is the router's document, or probing's, and Now when it's all
-	// read: the document, the sessions and the stream, and the days but
-	// where DaysRead says they were read before, the page built of them
-	// then, as the watch builds it as they land.
+	Days       []ledger.Summary
+	// Now is when it's all read. A DaysRead other than zero is when Days were
+	// read, the page built of them then.
 	Doc      status.Document
 	Now      time.Time
 	DaysRead time.Time
-	// Held are the days the ledger holds at Now, as history reads them,
-	// today's as far as it has gone, where Days, read before, don't hold
-	// what it has filed since: nil where they do.
-	Held []ledger.Summary
-	// Period is the period Accounts is shown over.
-	Period views.Period
-	// Sessions are those the router lists, and Stream what the request
-	// stream told.
+	// Held is the ledger's days at Now, where it has filed since DaysRead; else
+	// nil.
+	Held     []ledger.Summary
+	Period   views.Period
 	Sessions []status.Session
 	Stream   views.Stream
-	// Page are the figures wanted of the page as a whole, and Want those of
-	// its rows, by each account's id, "" for every account's: each by its
-	// name, as Figure names them, written as a test reads it off.
+	// Want is by account id, "" for all accounts together.
 	Page Figures
 	Want map[string]Figures
 }
 
-// Figures are figures wanted of Accounts at a moment, by their names: those
-// a moment doesn't name aren't what it's for.
+// Figures maps a Figure name to its value; one not named isn't checked.
 type Figures map[string]string
 
-// The names of the figures wanted of Accounts' page, its rows and the
-// moment, each written as the views' tests read it off: of the page, whether
-// its period records anything, "yes" or "no", the last six weeks' first
-// days, and how many of this week's days are to come; of a row, its
-// requests, its sessions served, the sessions moved on and off, as "on 1 off
-// 3", its limits by window, as "5h×2 7d×1", its minutes at a cap or a limit,
-// "—" where none was read, and whether some days never read them,
-// "partial"; its share left at its last reset, "—" where none ended, and the
-// date its week ran out in, "" where it didn't; its plan's name and its
-// price, as "Ultra $200/mo", its worth, as Worth.Dollars says it, and
-// against its price, as "4.0× of $46"; its last six weeks' peaks, as "55 100
-// — 34…"; Weeks' facts on the last eight, Weeks' own, as "2/6 23%", its
-// limits over its whole weeks, and its share left on average, "0 weeks"
-// where none is whole; of the moment, its week window's use, WEEK USED's,
-// the sessions running on the account, by their shown ids, and its LATELY,
-// each sentence in full, " | " between.
+// A value reads as "on 1 off 3" (moved), "5h×2 7d×1" (limits) or "2/6 23%"
+// (facts). "—" is unknown or none; "" from FigureRanOut means the week didn't
+// run out. FigureWeeks is the first days of the last six weeks.
 const (
 	FigureRecorded = "recorded"
 	FigureWeeks    = "weeks"
@@ -94,18 +67,6 @@ const (
 	FigurePlansOf  = "plans known"
 )
 
-// AccountsMoments are the moments Accounts has to get right: a week at its
-// limit reset before the router reads it again, at 20:59:59, at 21:00:01
-// before the reread, once it's reread, the reset filed, and reread before the
-// days file it; fewer than seven weeks recorded; a fresh install; an account
-// added part-way through the period, and through its week; a week that
-// lapsed, and one of no use, each before the week the router reads; ten
-// accounts, extra usage on for one; six sessions on the account shown, then
-// the one selected ended; today at midnight, and this week's first day at
-// midnight; sessions moved both ways, limits in two windows, a week run out
-// and one used up with no limit told; no plan, two of three plans, worth part
-// unpriced and wholly unpriced; a summary of version 1 among the days; and
-// probing, with no sessions and no events.
 func AccountsMoments() []AccountsMoment {
 	return slices.Concat(weekResetBeforeTheReread(), []AccountsMoment{
 		fewerThanSevenWeeks(), freshInstall(), addedPartWay(), lapsedWeek(), weekOfNoUse(), tenAccounts(),
@@ -114,8 +75,6 @@ func AccountsMoments() []AccountsMoment {
 	})
 }
 
-// The accounts the moments configure: work and side on Ultra, personal,
-// the primary, on Ultra too, and spare on Max.
 var (
 	workUltra     = config.Account{ID: work, Label: work, Plan: "ultra"}
 	personalUltra = config.Account{ID: personal, Label: personal, Primary: true, Plan: "ultra"}
@@ -123,24 +82,13 @@ var (
 	spareMax      = config.Account{ID: "spare", Label: "spare", Plan: "max"}
 )
 
-// in2026 is the local time in 2026, on the day of the month given, at the
-// clock given.
 func in2026(month time.Month, day, hour, minute, second int) time.Time {
 	return time.Date(2026, month, day, hour, minute, second, 0, time.Local)
 }
 
-// weekResetBeforeTheReread is the v0.1.6 case on Monday 5 October: work's
-// week, which resets each Monday at 21:00, at its limit since Friday 2
-// October, resets at 21:00, and the router reads it again at 21:00:30; side's
-// resets each Monday at 10:00. At 20:59:59, work's week still runs, placed
-// under this week, and the one before shows none of its. At 21:00:01, before
-// the reread, WEEK USED reads none, and its left at its last reset, its
-// peaks and its facts change with it: the week that reset closed at its
-// use, 100%, under 28 September, a whole week, so its facts now count it.
-// Once reread, the days hold the reset, and every figure is as it was at
-// 21:00:01; and so it is reread over days read at 20:58, before the router
-// last read the week before its reset, as a page built of them then has
-// them.
+// weekResetBeforeTheReread is the v0.1.6 case. work's week, at its limit,
+// resets at 21:00 on Monday 5 October. From then, before any reread, that week
+// counts in the facts as closed at 100%, under the week of 28 September.
 func weekResetBeforeTheReread() []AccountsMoment {
 	accounts := config.Accounts{workUltra, sideUltra}
 	asRead, reread := in2026(time.October, 5, 20, 59, 30), in2026(time.October, 5, 21, 0, 30)
@@ -186,14 +134,7 @@ func weekResetBeforeTheReread() []AccountsMoment {
 	}
 }
 
-// mondayWeeks are the days from Monday 10 August to Monday 5 October of
-// work, whose week resets each Monday at 21:00, and side, whose week resets
-// each Monday at 10:00, today's as summarised before 21:00, or, where filed
-// says, once work's week has reset at 21:00. Work's weeks from 17 August
-// peaked at 100%, 70%, 55%, 100%, 66% and 74%, reaching its week's limit in
-// the first and the fourth, and its week from 28 September at 100% on Friday
-// 2 October at 16:00; side's from 17 August at 30%, 25%, 40%, 35%, 20%, 45%
-// and 50%, its week since 10:00 today at 4%.
+// filed adds the reset of work's week at 21:00 on 5 October to today's summary.
 func mondayWeeks(filed bool) []ledger.Summary {
 	f := filing{}
 	f.weekly(work, in2026(time.August, 17, 21, 0, 0), 0.6, 1, 0.7, 0.55, 1, 0.66, 0.74)
@@ -216,12 +157,9 @@ func mondayWeeks(filed bool) []ledger.Summary {
 	return f.summaries(in2026(time.August, 10, 0, 0, 0), in2026(time.October, 5, 21, 0, 0))
 }
 
-// fewerThanSevenWeeks is Thursday 1 October, the ledger begun on Monday 14
-// September: work's weeks, from Sunday at 21:00, and side's, from Wednesday
-// at 10:00, have ended in two whole weeks alone, which their facts are
-// over. Work's first, from the 13th, began nearest the ledger's first week,
-// so counts; side's first, from the 9th, nearest the week before it, so
-// doesn't.
+// work's weeks reset on Sundays at 21:00, side's on Wednesdays at 10:00, so
+// only two are whole. work's first counts, beginning nearest the ledger's first
+// week; side's first doesn't.
 func fewerThanSevenWeeks() AccountsMoment {
 	f := filing{}
 	f.weekly(work, in2026(time.September, 20, 21, 0, 0), 0.4, 0.6)
@@ -242,11 +180,7 @@ func fewerThanSevenWeeks() AccountsMoment {
 	}
 }
 
-// freshInstall is Thursday 1 October, the day switchboard was installed: the
-// router has read work's and side's windows since 9:00, part-way through
-// their weeks, work's from Monday at 21:00 and side's from Wednesday at
-// 10:00, but nothing is recorded, nor has either week ended since, so every
-// figure is unknown.
+// Nothing is filed: readings alone, part-way through a week, give no figure.
 func freshInstall() AccountsMoment {
 	f := filing{}
 	f.on(work, At(9, 0, 0)).Highest[week] = 0.3
@@ -264,12 +198,6 @@ func freshInstall() AccountsMoment {
 	}
 }
 
-// addedPartWay is the last 30 days to Thursday 1 October, the ledger begun
-// on Wednesday 2 September: work's week, which resets each Sunday at 21:00,
-// has ended four times since, last with 30% left; spare, added on Monday 28
-// September, part-way through its week from Saturday 26 September at 10:00,
-// shows what was recorded of it, priced against the whole 30 days, and no
-// week of it has ended since.
 func addedPartWay() AccountsMoment {
 	f := filing{}
 	for day := 2; day <= 30; day++ {
@@ -297,12 +225,8 @@ func addedPartWay() AccountsMoment {
 	}
 }
 
-// lapsedWeek is Thursday 1 October: work's week, which reset each Monday at
-// 21:00 to 21 September, last with 40% left, lapsed then, nothing using it
-// till a request started it again on Sunday 27 September at 15:00, long
-// after the ledger filed its reset. The week the router reads has ended
-// nothing since, as the ledger files no reset of a week that lapsed but its
-// own.
+// The ledger files no reset for a lapsed week, so the week the router reads has
+// ended nothing since work's last reset.
 func lapsedWeek() AccountsMoment {
 	f := filing{}
 	f.weekly(work, in2026(time.September, 7, 21, 0, 0), 0.5, 0.4, 0.6)
@@ -319,11 +243,7 @@ func lapsedWeek() AccountsMoment {
 	}
 }
 
-// weekOfNoUse is Thursday 1 October: work's week, which reset each Monday at
-// 21:00 to 21 September, last with 40% left, went unused the week after, the
-// router reading none of it, so the ledger filed no reset of that week; a
-// request started it again on Tuesday 29 September at 10:00. The week the
-// router reads has ended nothing since.
+// work went unread the week after 21 September, so no reset of it was filed.
 func weekOfNoUse() AccountsMoment {
 	f := filing{}
 	f.weekly(work, in2026(time.September, 7, 21, 0, 0), 0.5, 0.4, 0.6)
@@ -343,9 +263,6 @@ func weekOfNoUse() AccountsMoment {
 	}
 }
 
-// tenAccounts is Thursday 1 October, this week, of ten accounts, nine on
-// Ultra and spare on Max, each with a request a day, extra usage on for spare
-// alone.
 func tenAccounts() AccountsMoment {
 	ids := []string{work, personal, side, "client", "spare", "lab", "team", "extra", "ops", "studio"}
 	var accounts config.Accounts
@@ -377,9 +294,7 @@ func tenAccounts() AccountsMoment {
 	}
 }
 
-// sixSessions are six sessions running on side, the account Detail shows, at
-// 14:42:07, one more on work, and side's d28c, the one selected, ended a
-// minute on, the router no longer listing it.
+// d28c is the one selected, and has ended by the second moment.
 func sixSessions() []AccountsMoment {
 	ids := []string{D28C, C61B, "7f3a1c9e", "db8a71e3", "9c2e4b10", "41e0aa57"}
 	listed := func(now time.Time, ended string) []status.Session {
@@ -410,11 +325,7 @@ func sixSessions() []AccountsMoment {
 	}
 }
 
-// atMidnight are today at a second to midnight on Wednesday 30 September and
-// a second after; and this week, from Monday, at a second to midnight on
-// Sunday 4 October and a second after, on its first day: a period just begun
-// is priced whole, and records nothing yet. Work serves a request at 10:00
-// each day from Monday 28 September.
+// A period just begun is priced whole, though it records nothing yet.
 func atMidnight() []AccountsMoment {
 	accounts := config.Accounts{workUltra}
 	moment := func(name string, now time.Time, period views.Period, recorded string, want Figures) AccountsMoment {
@@ -439,15 +350,6 @@ func atMidnight() []AccountsMoment {
 	}
 }
 
-// movesLimitsAndRunsOut is Thursday 1 October, this week: three sessions
-// moved off work to side on Tuesday, one off personal onto work on
-// Wednesday, and one off personal onto side today; work reached its 5-hour
-// limit on Monday and Tuesday and its week's on Wednesday. Work's last week
-// ended at its limit, reached on Friday 25 September; personal's ended used
-// up with no limit told; side's ended with 40% left. The router's events
-// tell of work's cap and the sessions it moved, a session starting on side,
-// the router's best, personal under pressure, a pin of personal and side,
-// work primed, and a restart falling due.
 func movesLimitsAndRunsOut() AccountsMoment {
 	f := filing{}
 	f.weekly(work, in2026(time.September, 27, 21, 0, 0), 1)
@@ -494,10 +396,6 @@ func movesLimitsAndRunsOut() AccountsMoment {
 	}
 }
 
-// plansAndUnpriced is Thursday 1 October, this week: work on Ultra, its
-// requests priced; side on Pro, one of its requests of a model the price
-// table doesn't know; and spare, with no plan, its requests all of that
-// model.
 func plansAndUnpriced() AccountsMoment {
 	f := filing{}
 	f.serve(work, in2026(time.September, 29, 10, 0, 0), opus, 2, "w1")
@@ -518,9 +416,7 @@ func plansAndUnpriced() AccountsMoment {
 	}
 }
 
-// versionOneAmongTheDays is Thursday 1 October, this week, Monday summarised
-// by a router of version 1, which read no minutes: work's minutes at its cap
-// and at a limit are those the days since read, partly known.
+// A version 1 summary read no minutes, so work's are partly known.
 func versionOneAmongTheDays() AccountsMoment {
 	f := filing{}
 	f.serve(work, in2026(time.September, 29, 10, 0, 0), opus, 1, "w1")
@@ -541,9 +437,7 @@ func versionOneAmongTheDays() AccountsMoment {
 	}
 }
 
-// probing is Thursday 1 October with no router, the dashboard probing the
-// accounts itself: no sessions listed, no events told, and no demand, which
-// only the router measures.
+// Only the router measures demand, so probing has none.
 func probing() AccountsMoment {
 	now := At(14, 42, 7)
 	doc := readDoc(now, readAccount(work, now, window(fiveHour, 0.5, At(17, 10, 0))), readAccount(side, now, window(fiveHour, 0.13, At(18, 50, 0))))
@@ -555,17 +449,13 @@ func probing() AccountsMoment {
 	}
 }
 
-// unknownModel is a model the price table doesn't know, so its requests'
-// worth is unpriced.
 const unknownModel = "claude-opus-9"
 
-// filing files accounts' days as the ledger summarises them: by the local
-// day's date, then by the account's id.
+// filing is keyed by local date, then account id.
 type filing map[string]map[string]*ledger.AccountDay
 
-// on is the day of the account with the given id on the local day t falls
-// on, filed afresh, with no request yet, its sessions named and its windows'
-// and minutes read, where it isn't yet.
+// on files the account's day if it isn't yet. MinutesAtCap and MinutesAtLimit
+// start at 0, read: nil would mean unread.
 func (f filing) on(id string, t time.Time) *ledger.AccountDay {
 	date := dayfile.DateOf(t)
 	if f[date] == nil {
@@ -578,8 +468,6 @@ func (f filing) on(id string, t time.Time) *ledger.AccountDay {
 	return f[date][id]
 }
 
-// serve files n requests of the model given, on the account with the given
-// id, at t, of the sessions given.
 func (f filing) serve(id string, t time.Time, model string, n int, sessions ...string) {
 	d := f.on(id, t)
 	d.Models = append(d.Models, modelDay(model, n))
@@ -591,16 +479,14 @@ func (f filing) serve(id string, t time.Time, model string, n int, sessions ...s
 	d.Sessions = len(d.SessionIDs)
 }
 
-// modelDay is n requests of the model given, each a million tokens of
-// input, as a day's model's requests went upstream.
+// Each request is a million input tokens.
 func modelDay(model string, n int) ledger.ModelDay {
 	usage, _ := json.Marshal(map[string]int{"input_tokens": n * 1_000_000})
 	return ledger.ModelDay{Model: model, Upstream: n, Usage: usage}
 }
 
-// weekly files the resets of the week of the account with the given id,
-// one a week from the first given, each its use just before it as befores
-// gives, oldest first: each on its day, its highest that day.
+// weekly files one week reset a week from first; befores are each week's use
+// just before it, oldest first.
 func (f filing) weekly(id string, first time.Time, befores ...float64) {
 	for i, before := range befores {
 		at := first.AddDate(0, 0, 7*i)
@@ -610,13 +496,10 @@ func (f filing) weekly(id string, first time.Time, befores ...float64) {
 	}
 }
 
-// ranOut files the account's week's limits, each reached at a time given.
 func (f filing) ranOut(id string, at ...time.Time) {
 	f.limited(id, week, at...)
 }
 
-// limited files the limits of the account's window with the given key,
-// each reached at a time given.
 func (f filing) limited(id, key string, at ...time.Time) {
 	for _, t := range at {
 		d := f.on(id, t)
@@ -624,17 +507,12 @@ func (f filing) limited(id, key string, at ...time.Time) {
 	}
 }
 
-// moved files n sessions moved off one account onto another at t, as the
-// requests that moved them count them.
 func (f filing) moved(from, to string, t time.Time, n int) {
 	f.on(from, t).MovedOff += n
 	f.on(to, t).MovedOn += n
 }
 
-// summaries are the summaries of each local day from first's to last's,
-// oldest first, of the days filed: each of version 2 or later, which names
-// its sessions and reads its minutes, its accounts in the order of their
-// ids.
+// Version 2 is the first to name sessions and read minutes.
 func (f filing) summaries(first, last time.Time) []ledger.Summary {
 	var days []ledger.Summary
 	for _, date := range dayfile.Span(first, last) {
@@ -647,9 +525,6 @@ func (f filing) summaries(first, last time.Time) []ledger.Summary {
 	return days
 }
 
-// readDoc is the router's document, built at at, of the accounts given, as
-// the router judges them then, new sessions going to the first, the pool's
-// use as DemandOf has it.
 func readDoc(at time.Time, accounts ...status.Account) status.Document {
 	doc := status.Document{Source: status.SourceRouter, GeneratedAt: at, Router: status.Health{Healthy: true}}
 	for _, a := range accounts {
@@ -662,11 +537,8 @@ func readDoc(at time.Time, accounts ...status.Account) status.Document {
 	return doc
 }
 
-// DemandOf is the pool's use as the router gives it, of the accounts given,
-// each used all day as fast as it is now, and its sessions staying on it: a
-// day rate of the pool's fast rate, each account's shared week's in Pro
-// weeks, as their plans size them, summed; and a hold curve holding all of
-// an account's use on it for the two days it spans.
+// DemandOf takes each account to go on as fast as now for a day, with all its
+// sessions staying on it. The rates are in Pro weeks, sized by plan.
 func DemandOf(accounts []status.Account) *status.Demand {
 	plans := make([]string, len(accounts))
 	for i, a := range accounts {
@@ -684,39 +556,28 @@ func DemandOf(accounts []status.Account) *status.Demand {
 	return &status.Demand{Day: day, Hours: 24, Hold: heldOn}
 }
 
-// heldOn is a hold curve holding all of an account's use on it, at each hour
-// the router gives one of.
 var heldOn = []status.HoldPoint{{Hours: 1, Share: 1}, {Hours: 3, Share: 1}, {Hours: 6, Share: 1}, {Hours: 12, Share: 1}, {Hours: 24, Share: 1}, {Hours: 48, Share: 1}}
 
-// readAccount is the account with the given id, its token set, its windows
-// read at at as given.
 func readAccount(id string, at time.Time, windows ...quota.Window) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true, FetchedAt: at, Windows: windows}
 }
 
-// withLimit returns a, the router having seen it reach its limit in the
-// windows given, holding until until.
 func withLimit(a status.Account, windows []string, until time.Time) status.Account {
 	a.Limit = status.Limit{ID: 1, Windows: windows, Until: until}
 	return a
 }
 
-// window is the window with the given key, used as given, resetting at
-// resets.
 func window(key string, used float64, resets time.Time) quota.Window {
 	return quota.Window{Key: key, Label: claude.WindowLabel(key), Utilization: used, ResetsAt: resets}
 }
 
-// spent is the window with the given key at its limit, used as given,
-// resetting at resets.
 func spent(key string, used float64, resets time.Time) quota.Window {
 	w := window(key, used, resets)
 	w.Status = quota.StatusRejected
 	return w
 }
 
-// numbered are the events given, newest first, numbered from the oldest, as
-// the router's document gives them.
+// numbered takes the events newest first, as the router's document lists them.
 func numbered(events ...status.Event) []status.Event {
 	for i := range events {
 		events[i].ID = len(events) - i
