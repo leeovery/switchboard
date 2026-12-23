@@ -16,15 +16,13 @@ func TestDrift(t *testing.T) {
 	carried := map[string]string{"XDG_CONFIG_HOME": "/Users/tester/.config", "XDG_STATE_HOME": "/Users/tester/.local/state"}
 	tests := []struct {
 		name string
-		// installedEnv is the environment the plist in place was installed
-		// from, and installed what it was installed with, its binary the
-		// setup's.
+		// installedEnv is the environment the plist was installed from. Its binary, and
+		// opts', is the setup's.
 		installedEnv map[string]string
 		installed    service.InstallOptions
-		// edit changes the plist install wrote, nil leaving it as it is.
+		// nil leaves the plist as it is.
 		edit func(plist string) string
-		// env is the environment Drift is asked in, and opts what it's
-		// given, its binary the setup's.
+		// env is the environment Drift is asked in.
 		env  map[string]string
 		opts service.InstallOptions
 		want []string
@@ -81,7 +79,6 @@ func TestDrift(t *testing.T) {
 			want:      []string{"no --config in its ProgramArguments", "an extra --log-level in its ProgramArguments"},
 		},
 		{
-			// The variables carried differ as the shells installing from do.
 			name:         "a variable no longer carried, another one's value, and one switchboard doesn't carry: never counted",
 			installedEnv: carried,
 			edit: func(plist string) string {
@@ -114,7 +111,6 @@ func TestDrift(t *testing.T) {
 			want: []string{"a repeated --log-level in its ProgramArguments"},
 		},
 		{
-			// switchboard owns the log's path, in the state directory.
 			name: "launchd's log elsewhere",
 			edit: func(plist string) string {
 				return strings.Replace(plist, "/logs/launchd.log</string>", "/logs/other.log</string>", 1)
@@ -246,7 +242,6 @@ func TestFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.putPlist(t, string(written))
-	// Asked from a shell setting another config, and no state home.
 	cfg := s.cfg
 	cfg.StateDir = filepath.Join(s.root, "home", ".local", "state", "switchboard")
 	cfg.Getenv = func(key string) string {
@@ -342,10 +337,9 @@ func TestInstallKeepsTheEnvironmentAndTheLogOptionsReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A variable added by hand, which switchboard doesn't carry.
+	// Added by hand: switchboard doesn't carry it.
 	installed := strings.Replace(string(written), "\t</dict>\n\t<key>RunAtLoad</key>", "\t\t<key>HTTPS_PROXY</key>\n\t\t<string>http://proxy.example:8080</string>\n\t</dict>\n\t<key>RunAtLoad</key>", 1)
 	s.putPlist(t, installed)
-	// Installing from another shell, its state elsewhere.
 	cfg := s.cfg
 	cfg.StateDir = filepath.Join(s.root, "elsewhere", "switchboard")
 	cfg.Getenv = func(key string) string {
@@ -372,7 +366,7 @@ func TestInstallKeepsTheEnvironmentAndTheLogOptionsReadBack(t *testing.T) {
 func TestDriftAndOptionsFailForAPlistTheyCantRead(t *testing.T) {
 	tests := []struct {
 		name string
-		// plist is what's in the plist's place, "" for nothing.
+		// "" for nothing there.
 		plist string
 	}{
 		{name: "none"},

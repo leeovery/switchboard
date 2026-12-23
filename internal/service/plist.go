@@ -7,21 +7,17 @@ import (
 	"strings"
 )
 
-// node is an element of a property list.
 type node struct {
 	XMLName xml.Name
 	Text    string `xml:",chardata"`
 	Nodes   []node `xml:",any"`
 }
 
-// entry is one of a dictionary's keys, with its value.
 type entry struct {
 	key   string
 	value node
 }
 
-// parsePlist returns the entries of a plist's top dictionary: none for one
-// with no dictionary.
 func parsePlist(data []byte) ([]entry, error) {
 	var doc struct {
 		Dict node `xml:"dict"`
@@ -32,7 +28,6 @@ func parsePlist(data []byte) ([]entry, error) {
 	return doc.Dict.entries(), nil
 }
 
-// entries are a dictionary's, each key paired with the element after it.
 func (n node) entries() []entry {
 	var entries []entry
 	for i := 0; i+1 < len(n.Nodes); i++ {
@@ -44,7 +39,6 @@ func (n node) entries() []entry {
 	return entries
 }
 
-// strings are the text of an array's elements.
 func (n node) strings() []string {
 	texts := make([]string, len(n.Nodes))
 	for i, element := range n.Nodes {
@@ -53,9 +47,7 @@ func (n node) strings() []string {
 	return texts
 }
 
-// canonical is the value as launchd reads it, written so that two values
-// launchd reads alike are written alike: a dictionary's keys in order, and
-// the whitespace between elements, and around a number or a date, dropped.
+// canonical writes two values that launchd reads alike as the same string.
 func (n node) canonical() string {
 	kind := n.XMLName.Local
 	switch kind {
@@ -79,7 +71,6 @@ func (n node) canonical() string {
 	return kind + " " + strconv.Quote(strings.TrimSpace(n.Text))
 }
 
-// lookup returns the value of key among entries, and whether it's there.
 func lookup(entries []entry, key string) (node, bool) {
 	i := slices.IndexFunc(entries, func(e entry) bool { return e.key == key })
 	if i < 0 {
@@ -88,11 +79,7 @@ func lookup(entries []entry, key string) (node, bool) {
 	return entries[i].value, true
 }
 
-// differences are how have's entries differ from want's, in want's order,
-// then those want hasn't, each phrase followed by in, where they are: " in
-// its SoftResourceLimits", or "" at the top. A dictionary in both is set
-// apart key by key, and an array in both, as ProgramArguments is, argument
-// by argument.
+// in ends each phrase with where the difference is, "" for the top.
 func differences(want, have []entry, in string) []string {
 	var found []string
 	for _, w := range want {
@@ -117,9 +104,6 @@ func differences(want, have []entry, in string) []string {
 	return found
 }
 
-// argumentDifferences are how a program's arguments have differ from want's:
-// a flag by its name, given otherwise or more than once, and what's not a
-// flag, the program and its command, as "another program".
 func argumentDifferences(want, have []string, in string) []string {
 	wantPlain, wantFlags, _ := arguments(want)
 	havePlain, haveFlags, repeated := arguments(have)
@@ -134,11 +118,8 @@ func argumentDifferences(want, have []string, in string) []string {
 	return found
 }
 
-// arguments splits a program's arguments as serve parses its flags: what's
-// not a flag, the program first; its flags by name, each with its value,
-// given after = or as the argument after it, the last given of a flag given
-// more than once, --config's as launchd runs the router finds it; and the
-// names of those given more than once.
+// arguments splits them as serve parses its flags: a value follows = or comes as
+// the next argument, and the last of a repeated flag wins.
 func arguments(program []string) (plain []string, flags []entry, repeated []string) {
 	for i := 0; i < len(program); i++ {
 		arg := program[i]

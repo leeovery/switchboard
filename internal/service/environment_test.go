@@ -16,10 +16,8 @@ import (
 	"github.com/leeovery/switchboard/internal/service"
 )
 
-// installedFrom puts the plist install would write for opts, from an
-// environment env sets, in the service's place, every value's <root> the
-// setup's root, and returns the service as a shell setting here sees it,
-// asking routers at another state directory as at gives them.
+// Every value's <root> is the setup's root. at gives the routers at other state
+// directories.
 func (s *setup) installedFrom(t *testing.T, env map[string]string, opts service.InstallOptions, here map[string]string, at func(dir string) service.Router) *service.Service {
 	t.Helper()
 	rooted := func(m map[string]string) func(string) string {
@@ -42,12 +40,10 @@ func (s *setup) installedFrom(t *testing.T, env map[string]string, opts service.
 	return newService(t, cfg)
 }
 
-// down is a router that doesn't answer.
 func down(t *testing.T) service.Router {
 	return &fakeRouter{t: t, answer: notRunning}
 }
 
-// notRunning answers as no router does.
 func notRunning(int) (router.Health, error) {
 	return router.Health{}, errNotRunning
 }
@@ -55,8 +51,7 @@ func notRunning(int) (router.Health, error) {
 func TestForTakesTheHomeThePlistSets(t *testing.T) {
 	s := newSetup(t, nil, notRunning)
 	shell := s.installedFrom(t, map[string]string{"HOME": "<root>/elsewhere"}, service.InstallOptions{}, nil, func(string) service.Router { return down(t) })
-	// A HOME launchd sets isn't one switchboard carries: it's there only
-	// where it was added by hand.
+	// switchboard doesn't carry HOME: it's there only if added by hand.
 	editPlist(t, s.plist, func(plist string) string {
 		return strings.Replace(plist, "\t<key>RunAtLoad</key>", "\t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>HOME</key>\n\t\t<string>"+s.root+"/elsewhere</string>\n\t</dict>\n\t<key>RunAtLoad</key>", 1)
 	})
@@ -150,9 +145,7 @@ func TestRestartNeverKickstartsWhileARouterAnswers(t *testing.T) {
 func TestPlacesApart(t *testing.T) {
 	tests := []struct {
 		name string
-		// installedEnv and installed are what the service was installed
-		// with, here the environment setup runs in, and setup what it's
-		// given; every <root> the setup's root.
+		// here is the environment setup runs in. Every <root> is the setup's root.
 		installedEnv, here map[string]string
 		installed, setup   service.InstallOptions
 		want               []string
@@ -252,7 +245,6 @@ func TestInstallKeepsTheVariablesAddedByHand(t *testing.T) {
 	}
 }
 
-// editPlist rewrites the plist at path as edit says.
 func editPlist(t *testing.T, path string, edit func(string) string) {
 	t.Helper()
 	plist, err := os.ReadFile(path)
@@ -264,7 +256,6 @@ func editPlist(t *testing.T, path string, edit func(string) string) {
 	}
 }
 
-// writeFile writes an empty file at path.
 func writeFile(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
@@ -387,9 +378,8 @@ func TestInstallTakesHomeFromWhereItsInstalled(t *testing.T) {
 }
 
 func TestInstallWaitsForTheRouterAtTheStateDirectoryItWrites(t *testing.T) {
-	// The router at the shell's state directory answers, a new one each
-	// time it's asked; the one at the state directory the plist keeps never
-	// does.
+	// The router at the shell's state directory is a new one each time it's asked. The
+	// one at the plist's never answers.
 	s := newSetup(t, nil, func(asked int) (router.Health, error) { return up(4000 + asked) })
 	shell := s.installedFrom(t, map[string]string{"XDG_STATE_HOME": "<root>/custom"}, service.InstallOptions{}, nil, func(string) service.Router { return down(t) })
 	opts, err := shell.Options(t.Context())
@@ -437,8 +427,8 @@ func TestTheRouterLaunchdStartsIsTakenWhereverItAnswersWhenNoneDidBefore(t *test
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// launchd starts the router where the shell keeps its state, not
-			// where the plist does.
+			// launchd starts the router where the shell keeps its state, not where the plist
+			// does.
 			s := newSetup(t, nil, upOnceStarted(4242))
 			s.launchctl.loaded = true
 			shell := s.installedFrom(t, map[string]string{"XDG_STATE_HOME": "<root>/custom"}, service.InstallOptions{}, nil, func(string) service.Router { return down(t) })
@@ -478,11 +468,8 @@ func TestDriftReadsARelativeConfigAsLaunchdDoes(t *testing.T) {
 func TestAnEmptyHomeRefusesOnlyThePlacesThatNeedIt(t *testing.T) {
 	tests := []struct {
 		name string
-		// set are the variables the plist sets beside HOME, set empty, each
-		// value's <root> the setup's root.
-		set map[string]string
-		// wantFor and wantStart are whether For and StartsFrom fail, as a
-		// place the router needs is under its home.
+		// These are set beside an empty HOME. Every <root> is the setup's root.
+		set                map[string]string
 		wantFor, wantStart bool
 	}{
 		{
@@ -530,8 +517,7 @@ func TestAnEmptyHomeRefusesOnlyThePlacesThatNeedIt(t *testing.T) {
 }
 
 func TestRestartLeavesLaunchdsJobWhereTheRouterAnsweringIsntThePlists(t *testing.T) {
-	// The router at the shell's state directory answers, from before
-	// routers restarted when asked.
+	// This router is too old to be asked to restart.
 	s := newSetup(t, nil, func(int) (router.Health, error) { return up(4242) })
 	s.launchctl.loaded = true
 	shell := s.installedFrom(t, map[string]string{"XDG_STATE_HOME": "<root>/custom"}, service.InstallOptions{}, nil, func(string) service.Router { return down(t) })
@@ -554,8 +540,7 @@ func TestRestartLeavesLaunchdsJobWhereTheRouterAnsweringIsntThePlists(t *testing
 }
 
 func TestRestartLeavesLaunchdsJobForAnUnplacedService(t *testing.T) {
-	// A router from before routers restarted when asked answers where the
-	// shell keeps its state; the plist couldn't say it's launchd's.
+	// This router is too old to be asked to restart.
 	s := newSetup(t, nil, func(int) (router.Health, error) { return up(4242) })
 	s.launchctl.loaded = true
 

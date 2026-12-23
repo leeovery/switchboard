@@ -14,7 +14,6 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files with what the tests write")
 
 func TestPlist(t *testing.T) {
-	// The link Homebrew puts on PATH, which the plist names as it is.
 	const binary = "/opt/homebrew/bin/switchboard"
 	tests := []struct {
 		name string
@@ -69,7 +68,6 @@ func TestPlist(t *testing.T) {
 }
 
 func TestLaunchdRunsTheRoutersCopy(t *testing.T) {
-	// The link Homebrew puts on PATH, which --from names as it is.
 	const binary = "/opt/homebrew/bin/switchboard"
 	const routerCopy = "/Users/tester/.local/share/switchboard/router/switchboard"
 	tests := []struct {
@@ -115,8 +113,6 @@ func TestLaunchdRunsTheRouterUnthrottled(t *testing.T) {
 	}
 }
 
-// stringOf returns the string a plist's top dictionary holds under key, ""
-// when it holds none.
 func stringOf(t *testing.T, plist []byte, key string) string {
 	t.Helper()
 	var doc struct {
@@ -139,8 +135,7 @@ func stringOf(t *testing.T, plist []byte, key string) string {
 	return ""
 }
 
-// newService returns the service as cfg configures it, on macOS, with
-// launchctl and the router refusing to be asked unless cfg says otherwise.
+// launchctl and the router refuse to be asked unless cfg says otherwise.
 func newService(t *testing.T, cfg service.Config) *service.Service {
 	t.Helper()
 	cfg.GOOS = "darwin"
