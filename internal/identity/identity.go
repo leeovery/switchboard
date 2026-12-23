@@ -115,8 +115,10 @@ func (r Record) MovedFrom(was string) (Entry, bool) {
 type Holding int
 
 const (
+	// Nothing to compare: no organization named, or no record of the account.
 	Unheld Holding = iota
 	HeldOwn
+	// Not known to be anyone's: the account's, once recorded.
 	HeldNew
 	HeldForeign
 )

@@ -77,6 +77,8 @@ type Followed struct {
 	PoolLabel    func(id string) string
 }
 
+// KeepUp adds, returns and marks removed so the record matches the config.
+//
 // A config from before pools leaves the record's pools alone: the move's heal
 // writes them back.
 //
