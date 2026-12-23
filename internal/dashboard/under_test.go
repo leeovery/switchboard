@@ -64,9 +64,6 @@ func TestUnderTheOverviewIsTheViewOverUSAGEsBodyAloneAsItScrollsAndElsewhereNoth
 	heldUnder(t, hidden, runwayThree(), textOf(hidden.Draw(runwayThree(), now)), 1, 0)
 }
 
-// edgesOf are the columns of a row width cells wide where what's under them
-// can change, about a box from column left to right: the row's ends, each
-// of the box's edges and the columns either side, and its middle.
 func edgesOf(width, left, right int) []int {
 	var columns []int
 	for _, x := range []int{0, left - 1, left, (left + right) / 2, right, right + 1, width - 1} {
@@ -78,9 +75,6 @@ func edgesOf(width, left, right int) []int {
 	return slices.Compact(columns)
 }
 
-// heldUnder holds the frame's cells under the pointer, its rows drawn of
-// doc: the view's from row first to last, those that scroll, along each,
-// and nothing on any other row, nor off the frame.
 func heldUnder(t *testing.T, f Frame, doc status.Document, rows []string, first, last int) {
 	t.Helper()
 	for y := range rows {
@@ -158,11 +152,6 @@ func TestUnderACardIsTheCardInItsBoxAndElsewhereNothing(t *testing.T) {
 	}
 }
 
-// Under Projects' list, its projects shown and the line saying how many
-// more, where any are out of view, is the list; under SESSIONS' rows, its
-// first and the one under it, the view; and under its heads, its rule,
-// every project's row and the chosen project's head, nothing: of a list
-// that runs past its rows, one that fits whole, and one of a project alone.
 func TestUnderProjectsListIsTheListAndUnderSessionsTheView(t *testing.T) {
 	page := chosenPage(chosenSessions())
 	tests := []struct {
@@ -212,8 +201,6 @@ func TestUnderProjectsListIsTheListAndUnderSessionsTheView(t *testing.T) {
 	}
 }
 
-// Of no projects, nothing is under Projects' list, which says there's no
-// session of the period.
 func TestUnderProjectsListOfNoProjectsIsNothingOfIt(t *testing.T) {
 	for _, size := range [][2]int{{73, 61}, {160, 37}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {

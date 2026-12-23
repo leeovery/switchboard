@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// The edit card at 160×37: its box, centred across the screen and down it,
-// by the dashboard Card's one rule, 80 cells wide and 14 rows tall; the
-// column its content runs from; and its rows, from its top.
 const (
 	editCardX       = 40
 	editCardTop     = 11
@@ -24,23 +21,16 @@ const (
 	editBottomRow   = editCardTop + 13
 )
 
-// editingScreen is frame 3's Accounts page, personal chosen, its edit card
-// open as card is.
 func editingScreen(card SetupEditCard) Setup {
 	s := accountsScreen(frame3Review(), 1)
 	s.Accounts.Edit = &card
 	return s
 }
 
-// frame6Card is personal's edit card as frame 6 has it: Plan chosen, and
-// moved to Max.
 func frame6Card() SetupEditCard {
 	return SetupEditCard{Name: "personal", Label: Field{Value: "Personal", Cursor: 8}, Reserve: Field{Value: "none", Cursor: 4}, Plans: (setup.Reviewed{}).PlanChoices(), Plan: "max", Chosen: setup.PlanField}
 }
 
-// The edit card's hints under Primary and Reserve are setup's, of the pool
-// chosen, where it has a Pool, never its own, which name the Claude apps,
-// true of the first pool alone; its own where it has none.
 func TestTheEditCardsHintsAreSetupsWhereItHasAPool(t *testing.T) {
 	card := frame6Card()
 	if primary, reserve := card.hints(); primary != primaryHint || reserve != reserveHint {
@@ -53,7 +43,6 @@ func TestTheEditCardsHintsAreSetupsWhereItHasAPool(t *testing.T) {
 	}
 }
 
-// setupCardRow is the card's row y, from its line to its line, as text.
 func setupCardRow(c *canvas, y int) string {
 	return string([]rune(rowOf(c, y))[editCardX : editCardX+setupCardWidth])
 }
@@ -191,8 +180,6 @@ func TestTheRemoveCardSaysWhySetupRefused(t *testing.T) {
 	}
 }
 
-// The failed fact is labelled as the page says the step failed, the
-// accounts read or not.
 func TestAFailedChangeToTheAccountsSaysWhatFailed(t *testing.T) {
 	for _, tt := range []struct {
 		failed AccountsFailed
@@ -228,8 +215,6 @@ func TestACardIsWholeAtSetupsLeast(t *testing.T) {
 	}
 }
 
-// firstRunScreen is the Accounts page of a first run, no account read, the
-// add card open as card is.
 func firstRunScreen(card SetupAddCard) Setup {
 	s := accountsScreen(setup.Review{At: now}, 0)
 	s.Status = []setup.Part{{Standing: setup.PartDown, Words: "nothing set up yet"}}
@@ -237,18 +222,12 @@ func firstRunScreen(card SetupAddCard) Setup {
 	return s
 }
 
-// frame1Card is the add card as frame 1 has it: work's Label typed, Ultra
-// chosen, Label typed in; its plans a subscription's, with no not set.
 func frame1Card() SetupAddCard {
 	return SetupAddCard{Label: Field{Value: "Work", Cursor: 4}, Plans: setup.AddPlans(), Plan: "ultra", Chosen: setup.LabelField}
 }
 
-// addCardTop is the add card's top row at 160×37, the card 13 rows tall,
-// centred down the screen by the dashboard Card's one rule.
 const addCardTop = (37 - 13) / 2
 
-// The add card has no ID, as the token's organization decides the id: its
-// fields are Label, hinted as what every screen calls the account, and Plan.
 func TestTheAddCardIsFrame1s(t *testing.T) {
 	c := setupDrawn(firstRunScreen(frame1Card()), 160, 37)
 	label := "│  Label     Work                      what every screen calls it"
@@ -297,7 +276,6 @@ func TestTheAddCardsInks(t *testing.T) {
 	}
 }
 
-// A label refused is said under Label, why alone, the card grown by the row.
 func TestALabelsRefusalIsSaidUnderIt(t *testing.T) {
 	const why = "another account has that label already, ignoring case: give each its own"
 	card := frame1Card()
@@ -312,9 +290,6 @@ func TestALabelsRefusalIsSaidUnderIt(t *testing.T) {
 	}
 }
 
-// What the Accounts page says over its table: with no account, that there
-// are none yet, and what to add; on a first run with an account, what to
-// add; and on a run again, that each token was checked.
 func TestTheAccountsPagesLine(t *testing.T) {
 	const none = "No accounts yet. Add each Claude subscription you want switchboard to route across."
 	one := setup.Review{At: now, Accounts: frame3Review().Accounts[:1]}
@@ -339,8 +314,6 @@ func TestTheAccountsPagesLine(t *testing.T) {
 	}
 }
 
-// pooledCard is the add card as the pools' frame 5 has it: Acme 3's Label
-// typed, Ultra chosen, and Pool chosen on Acme, its hint setup's.
 func pooledCard() SetupAddCard {
 	card := frame1Card()
 	card.Label, card.Chosen = Field{Value: "Acme 3", Cursor: 6}, setup.PoolField
@@ -348,9 +321,6 @@ func pooledCard() SetupAddCard {
 	return card
 }
 
-// The add card's Pool is its third field, after Plan, a blank row apart: its
-// options as a choice's, the one chosen bold while Pool is the field chosen,
-// its hint under it, faint; a refusal of the pool chosen under that.
 func TestTheAddCardsPoolIsDrawnUnderPlan(t *testing.T) {
 	top := (37 - 16) / 2
 	c := setupDrawn(firstRunScreen(pooledCard()), 160, 37)
@@ -382,9 +352,6 @@ func TestTheAddCardsPoolIsDrawnUnderPlan(t *testing.T) {
 	}
 }
 
-// A pool's warning is drawn under Pool's hint, from its value's column, in
-// accent.attention, over as many rows as it wraps to, and any refusal under
-// that.
 func TestTheAddCardsPoolWarningIsDrawnUnderItsHint(t *testing.T) {
 	card := pooledCard()
 	card.Pool.Warning = "~/Code/amce isn't a directory on this Mac, so no session starts in it yet"
@@ -407,8 +374,6 @@ func TestTheAddCardsPoolWarningIsDrawnUnderItsHint(t *testing.T) {
 	}
 }
 
-// Where Pool is chosen on new pool, the add card's enter opens the new pool
-// card, and its keys say so.
 func TestTheAddCardsKeysOnNewPool(t *testing.T) {
 	card := pooledCard()
 	card.Pool.Chosen, card.Pool.New = 2, true
@@ -419,18 +384,12 @@ func TestTheAddCardsKeysOnNewPool(t *testing.T) {
 	}
 }
 
-// newPoolScreen is the pools' frame 6: the new pool card open, as card is.
 func newPoolScreen(card SetupNewPoolCard) Setup {
 	s := accountsScreen(frame3Review(), 3)
 	s.Accounts.Add, s.Accounts.NewPool = new(pooledCard()), &card
 	return s
 }
 
-// The new pool card, over the add card: what a pool is, muted; its Label,
-// hinted; its directories, the first named Directory, hinted under it; then
-// + another directory, faint, or chosen, + in bold accent.key and its words
-// text.primary; and its keys, enter adding a directory where + another
-// directory is chosen.
 func TestTheNewPoolCardIsFrame6s(t *testing.T) {
 	card := SetupNewPoolCard{Label: Field{Value: "Client", Cursor: 6}, Dirs: []Field{{Value: "~/Code/client", Cursor: 13}}, Chosen: 1}
 	top := (37 - 13) / 2
@@ -478,7 +437,6 @@ func TestTheNewPoolCardIsFrame6s(t *testing.T) {
 	}
 }
 
-// A directory refused is said under it, why alone, among the directories.
 func TestADirectorysRefusalIsSaidUnderIt(t *testing.T) {
 	const why = "is inside Acme's ~/Code/acme: no directory may be the same as, inside or around another pool's"
 	card := SetupNewPoolCard{Label: Field{Value: "Client"}, Dirs: []Field{{Value: "~/Code/client"}, {Value: "~/Code/acme/x"}}, Refused: setup.DirsField, Dir: 1, Why: why}

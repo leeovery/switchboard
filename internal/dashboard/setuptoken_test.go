@@ -10,17 +10,12 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// tokenScreen is the Accounts page of a first run, work added, + add an
-// account chosen, the token card open as card is.
 func tokenScreen(card SetupTokenCard) Setup {
 	s := accountsScreen(setup.Review{At: now, Accounts: frame3Review().Accounts[:1]}, 1)
 	s.Accounts.FirstRun, s.Accounts.Token = true, &card
 	return s
 }
 
-// frame2Card is personal's token card as frame 2 has it: setup-token waiting
-// on the approval for 21 seconds, the address opened in a private Firefox
-// window.
 func frame2Card() SetupTokenCard {
 	return SetupTokenCard{
 		Name: "personal", Stage: TokenWaiting, Waited: 21 * time.Second, Private: true,
@@ -28,8 +23,6 @@ func frame2Card() SetupTokenCard {
 	}
 }
 
-// frame10Card is personal's token card as frame 10 has it: setup-token
-// stopped with an error, what it showed last after it.
 func frame10Card() SetupTokenCard {
 	return SetupTokenCard{Name: "personal", Stage: TokenUnsaved, Unsaved: setup.Tokened{
 		Result: setup.TokenNotMade,
@@ -37,14 +30,10 @@ func frame10Card() SetupTokenCard {
 	}.Unsaved()}
 }
 
-// cardTop is the top row of a card of the rows given at 160×37, centred down
-// the screen by the dashboard Card's one rule.
 func cardTop(rows int) int {
 	return (37 - rows) / 2
 }
 
-// tokenCardRows are the card's rows from its top, rows tall, at 160×37, as
-// setupCardRow reads each.
 func tokenCardRows(c *canvas, rows int) []string {
 	top := cardTop(rows)
 	out := make([]string, rows)
@@ -54,8 +43,6 @@ func tokenCardRows(c *canvas, rows int) []string {
 	return out
 }
 
-// inside is a row of a card 80 wide: its line, content as given, padded out,
-// and its line.
 func inside(content string) string {
 	return "│" + content + blanks(78-len([]rune(content))) + "│"
 }
@@ -149,12 +136,6 @@ func TestTheFailedTokenCardIsFrame10s(t *testing.T) {
 	}
 }
 
-// Every stage the card has no frame of is laid as frame 2's or frame 10's,
-// in words of its own: starting, stopping and checking spinning, as the
-// wait does, each with the keys it takes, none where nothing waits on one;
-// the address shown to paste where it didn't open, c copying it in o's
-// place; the token unread, all setup-token showed, marked to see to, with no
-// try again; and each other end in its own words.
 func TestTheTokenCardsOtherStages(t *testing.T) {
 	notMade := func(result setup.TokenResult, changes ...func(*setup.Tokened)) SetupTokenCard {
 		tokened := setup.Tokened{Result: result}
@@ -352,8 +333,6 @@ func TestTheTokenCardsAddressAndItsMarks(t *testing.T) {
 	}
 }
 
-// The token card's spinner moves while its making's under way, as the
-// service step's does, and stands still once it's ended.
 func TestTheTokenCardSpinsWhileItsMakingsUnderWay(t *testing.T) {
 	for _, tt := range []struct {
 		stage TokenStage
@@ -367,9 +346,6 @@ func TestTheTokenCardSpinsWhileItsMakingsUnderWay(t *testing.T) {
 	}
 }
 
-// The token card offers its address to copy, as it's given, only while it
-// waits on a sign-in the screen says didn't open, and Done's line isn't
-// offered under it.
 func TestTheTokenCardOffersItsAddressToCopyOnlyWhereItDidntOpen(t *testing.T) {
 	const address = "https://claude.example/sign-in\x1b[31m"
 	for _, tt := range []struct {

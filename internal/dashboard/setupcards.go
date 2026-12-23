@@ -8,13 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// SetupEditCard is an account's edit card, open over the Accounts page, as
-// it stands: the account's name; its fields, Label and Reserve as typed, Plan
-// the plan chosen of Plans, those it offers, its Pool, where it has one, and
-// Primary whether yes is chosen; PrimaryHint and ReserveHint, the hints of
-// the pool chosen, setup's, where it has a Pool, the card's own otherwise;
-// the field chosen; and where setup refused a value, why, as Why says, under
-// the field Refused names.
 type SetupEditCard struct {
 	Name           string
 	Label, Reserve Field
@@ -22,57 +15,45 @@ type SetupEditCard struct {
 	Plan           string
 	Pool           *SetupPool
 	Primary        bool
-	PrimaryHint    string
-	ReserveHint    string
-	Chosen         setup.Field
-	Refused        setup.Field
-	Why            string
+	// PrimaryHint and ReserveHint are of the pool chosen, read only if Pool is set.
+	PrimaryHint string
+	ReserveHint string
+	Chosen      setup.Field
+	Refused     setup.Field
+	Why         string
 }
 
-// SetupPool is a card's Pool, as it stands: its options, each pool by its
-// label, then new pool; the one chosen, by its place among them; the hint
-// under it, and the warning under that, "" for none, as setup words them;
-// and whether new pool is chosen, where enter opens the new pool card,
-// whichever field is chosen.
 type SetupPool struct {
 	Options []string
 	Chosen  int
 	Hint    string
 	Warning string
-	New     bool
+	// While New is set, enter opens the new pool card, whichever field is chosen.
+	New bool
 }
 
-// SetupNewPoolCard is the new pool card, open over the add card or the edit
-// card that opened it, as it stands: its Label and its Dirs, as typed; the
-// row chosen, its label's, a directory's, or past the last, + another
-// directory; and where setup refused a value, why, as Why says, under the
-// field Refused names, of the directories, the one at Dir.
 type SetupNewPoolCard struct {
-	Label   Field
-	Dirs    []Field
+	Label Field
+	Dirs  []Field
+	// Chosen is 0 for the label, 1 to len(Dirs) for a directory, and past that for
+	// another.
 	Chosen  int
 	Refused setup.Field
-	Dir     int
-	Why     string
+	// Dir is which of Dirs is refused, if Refused is the directories.
+	Dir int
+	Why string
 }
 
-// SetupReserveCard is the primary's reserve card, open over the Accounts
-// page on a first run, as it stands: the primary's name; its Reserve, typed
-// in as the screen has it; and where setup refused it, why.
 type SetupReserveCard struct {
 	Name    string
 	Reserve Field
 	Why     string
 }
 
-// SetupAddCard is the card adding an account, open over the Accounts page,
-// as it stands: its fields, Label as typed, Plan the plan chosen of Plans,
-// those it offers, "" for none, and its Pool, where it has one; the field chosen; and
-// where setup refused a value, why, as Why says, under the field Refused
-// names.
 type SetupAddCard struct {
-	Label   Field
-	Plans   []string
+	Label Field
+	Plans []string
+	// Plan is "" for none.
 	Plan    string
 	Pool    *SetupPool
 	Chosen  setup.Field
@@ -80,30 +61,19 @@ type SetupAddCard struct {
 	Why     string
 }
 
-// SetupWhichCard is the card asking which account a token made, or pasted,
-// to add an account is for, open over the Accounts page, where its
-// organization doesn't settle it, as it stands: the label the account's
-// added with; what setup asks, as it words it; and the choice chosen, by
-// its place among Ask's choices.
 type SetupWhichCard struct {
 	Label  string
 	Ask    setup.WhichAsk
 	Chosen int
 }
 
-// SetupRemoveCard is the card asking before an account is removed, open over
-// the Accounts page: the account's name, and why setup refused to remove it,
-// where it did.
 type SetupRemoveCard struct {
 	Name, Refused string
 }
 
-// setupCardWidth is the natural width of setup's cards, frame 6's, their
-// edges included.
+// Its edges included.
 const setupCardWidth = 80
 
-// What the edit card and the add card say: their fields' names and their
-// hints.
 const (
 	labelName   = "Label"
 	labelHint   = "what every screen calls it"
@@ -119,25 +89,18 @@ const (
 	anotherDir  = "another directory"
 )
 
-// newPoolSays is what the new pool card says of a pool, over its fields,
-// muted, in the lines the card breaks it into.
 var newPoolSays = []line{
 	{{"A pool's accounts serve only the sessions started in its directories,", mutedInk}},
 	{{"and those sessions go out on its accounts alone.", mutedInk}},
 }
 
-// What the add card says: what an account is, over its fields.
 const addCardIntro = "Each account is one Claude subscription: a Pro, Max or Ultra plan."
 
-// addTokenSays is what the add card says of the token setup makes next, in
-// text.secondary, in the lines the card breaks it into.
 var addTokenSays = []line{
 	{{"Setup then creates a token with claude setup-token. You approve it in", secondaryInk}},
 	{{"the browser while signed in to this subscription. Tokens last a year.", secondaryInk}},
 }
 
-// Primary's choices, and the edit card's keys, the add card's, the remove
-// card's and the reserve card's.
 var (
 	primaryChoices = []string{"no", "yes"}
 	editKeys       = []Key{{Key: "tab", Does: "next"}, {Key: "←→", Does: "select"}, {Key: "enter", Does: "save"}, {Key: "esc", Does: "cancel"}}
@@ -150,30 +113,21 @@ var (
 	reserveKeys    = []Key{{Key: "enter", Does: "save"}, {Key: "esc", Does: "no reserve"}}
 )
 
-// What the remove card says of the account it would remove, after its name.
 const (
 	removeSays  = " is taken out of the config, and its token file deleted, so no requests are routed to it."
 	removeKeeps = "Its Claude subscription is left as it is."
 )
 
-// setupCard is a card of setup's, as the dashboard's Card draws it, but over
-// the page as it is, unfaded; and its fields, each drawn over the row of its
-// body it's on.
 type setupCard struct {
 	card   Card
 	fields []cardField
 }
 
-// cardField is a field of a card's, on the row of its body given, from the
-// cell of its content given.
 type cardField struct {
 	row, at int
 	field   textField
 }
 
-// card is the card open over the page of the step showing, at the screen's
-// time: the Accounts page's, as accountsCard has it, or the claude link
-// page's offer card; nil where none is.
 func (s Setup) card(width int) *setupCard {
 	switch s.At {
 	case SetupAccounts:
@@ -184,11 +138,6 @@ func (s Setup) card(width int) *setupCard {
 	return nil
 }
 
-// accountsCard is the card open over the Accounts page: the new pool card,
-// over the add card or the edit card that opened it; its add card, its
-// edit card, its remove card, its token card, its paste card, the card
-// asking which account a token is for, or the primary's reserve card, at the
-// screen's time; nil where none is.
 func (s Setup) accountsCard(width int) *setupCard {
 	if s.Accounts == nil {
 		return nil
@@ -215,10 +164,6 @@ func (s Setup) accountsCard(width int) *setupCard {
 	return nil
 }
 
-// cardSpins reports whether the card open over the page of the step
-// showing has its spinner moving: the token card, but at its making's end,
-// the paste card while it checks the token, and the offer card while it adds
-// the line.
 func (s Setup) cardSpins() bool {
 	switch {
 	case s.At == SetupLink:
@@ -235,8 +180,6 @@ func (s Setup) cardSpins() bool {
 	return false
 }
 
-// tokenCard is the token card open over the page of the step showing: nil
-// where none is.
 func (s Setup) tokenCard() *SetupTokenCard {
 	if s.At != SetupAccounts || s.Accounts == nil {
 		return nil
@@ -244,24 +187,18 @@ func (s Setup) tokenCard() *SetupTokenCard {
 	return s.Accounts.Token
 }
 
-// draw draws the card over what's drawn on c, as Card.draw draws it, then
-// each of its fields its body shows, over its row.
 func (k setupCard) draw(c *canvas) {
 	k.card.draw(c)
 	x, y, _, _ := k.card.box(c.width, c.height())
 	shown := len(k.card.shown(c.height()))
 	for _, f := range k.fields {
 		if f.row < shown {
+			// Card.draw puts its body's first row two under the card's top.
 			f.field.draw(c, x+cardInset+f.at, y+2+f.row, k.card.width-2*cardInset-f.at)
 		}
 	}
 }
 
-// card is the edit card, width cells wide: EDIT and the account's name in its
-// top edge; then a blank row apart, its fields, Label, Plan and its hint,
-// Pool and its hint, where it has one, Primary and its hint, and Reserve,
-// its hint after it, each refusal under the field it's of; and its keys,
-// enter opening the new pool card where Pool is on new pool.
 func (e SetupEditCard) card(width int) *setupCard {
 	content := width - 2*cardInset
 	focus := cardFocus{chosen: e.Chosen, refused: e.Refused, why: e.Why}
@@ -283,9 +220,6 @@ func (e SetupEditCard) card(width int) *setupCard {
 	return k
 }
 
-// hints are Primary's and Reserve's hints: setup's, of the pool chosen,
-// where the card has a Pool; else the card's own, true of the one pool
-// there is, or of a config without pools.
 func (e SetupEditCard) hints() (primary, reserve string) {
 	if e.Pool != nil {
 		return e.PrimaryHint, e.ReserveHint
@@ -293,11 +227,6 @@ func (e SetupEditCard) hints() (primary, reserve string) {
 	return primaryHint, reserveHint
 }
 
-// poolRows are a card's Pool, width cells wide, and the blank row after it,
-// where it has one: its options, the one chosen bold where Pool is the field
-// chosen; its hint under it; its warning under that, where it has one; and
-// why setup refused the pool chosen, where it did, under that. None where it
-// has no Pool.
 func (f cardFocus) poolRows(width int, pool *SetupPool) []line {
 	if pool == nil {
 		return nil
@@ -307,9 +236,6 @@ func (f cardFocus) poolRows(width int, pool *SetupPool) []line {
 	return append(append(rows, f.whyUnder(setup.PoolField, width)...), nil)
 }
 
-// whyUnder is why setup refused the value of the choice of the field given,
-// where it did, on the rows under it, width cells wide, from its value's
-// column: none where it didn't.
 func (f cardFocus) whyUnder(of setup.Field, width int) []line {
 	if f.refused != of {
 		return nil
@@ -317,9 +243,6 @@ func (f cardFocus) whyUnder(of setup.Field, width int) []line {
 	return saidUnder(width, f.why, errorInk)
 }
 
-// saidUnder is what's said of a field's value, in the ink given, on the rows
-// under it, width cells wide, from its value's column: none where nothing
-// is.
 func saidUnder(width int, said string, in ink) []line {
 	if said == "" {
 		return nil
@@ -331,8 +254,6 @@ func saidUnder(width int, said string, in ink) []line {
 	return rows
 }
 
-// poolKeys are a card's keys, given, but where Pool is on new pool, for
-// enter, which opens the new pool card.
 func poolKeys(keys []Key, pool *SetupPool) []Key {
 	if pool == nil || !pool.New {
 		return keys
@@ -342,12 +263,6 @@ func poolKeys(keys []Key, pool *SetupPool) []Key {
 	return keys
 }
 
-// card is the primary's reserve card, width cells wide, its words setup's:
-// RESERVE and the primary's name in its top edge; what the primary is and
-// what its reserve is, in text.secondary; then a blank row apart, its
-// Reserve, as it's given, its hint after it, as the edit card's, why setup
-// refused it under it, and what it takes under that, faint; a blank row on,
-// where the other accounts' reserves are set, muted; and its keys.
 func (r SetupReserveCard) card(width int) *setupCard {
 	content := width - 2*cardInset
 	asked := setup.AskingReserve(r.Name)
@@ -362,12 +277,6 @@ func (r SetupReserveCard) card(width int) *setupCard {
 	return k
 }
 
-// card is the add card, width cells wide: ADD AN ACCOUNT in its top edge;
-// what an account is, muted; then a blank row apart, its fields, Label, its
-// hint after it, Plan, and Pool and its hint, where it has one, each refusal
-// under the field it's of; what setup does next, making the account's
-// token; and its keys, enter opening the new pool card where Pool is on new
-// pool.
 func (a SetupAddCard) card(width int) *setupCard {
 	content := width - 2*cardInset
 	focus := cardFocus{chosen: a.Chosen, refused: a.Refused, why: a.Why}
@@ -383,10 +292,6 @@ func (a SetupAddCard) card(width int) *setupCard {
 	return k
 }
 
-// card is the card asking which account a token is for, width cells wide,
-// its words setup's: WHICH ACCOUNT and the label the account's added with in
-// its top edge; why it asks, in text.secondary; then a blank row apart, its
-// choices, a row each, laid out as choiceRows has them; and its keys.
 func (w SetupWhichCard) card(width int) *setupCard {
 	content := width - 2*cardInset
 	k := &setupCard{card: Card{title: "WHICH ACCOUNT · " + strings.ToUpper(w.Label), width: width, keys: whichKeys}}
@@ -397,12 +302,6 @@ func (w SetupWhichCard) card(width int) *setupCard {
 	return k
 }
 
-// choiceRows are a list of choices, width cells wide, a row each: ■ before
-// the one chosen, its label in text.primary, bold, and □ before the rest,
-// their labels muted, each mark in accent.key, as optionsRow marks a
-// choice's options; and when each was last seen, where it says, faint, in a
-// column choicesApart cells past the widest label, a label cut short to
-// leave it room.
 func choiceRows(width int, choices []setup.WhichChoice, chosen int) []line {
 	const markWidth = 2
 	labels, seen := 0, 0
@@ -427,17 +326,11 @@ func choiceRows(width int, choices []setup.WhichChoice, chosen int) []line {
 	return rows
 }
 
-// cardFocus is where a card of setup's stands among its fields: the field
-// chosen; and where setup refused a value, why, under the field refused
-// names.
 type cardFocus struct {
 	chosen, refused setup.Field
 	why             string
 }
 
-// textField is the card's text field of the field given, named and hinted as
-// given, typed in where it's the one chosen, saying why setup refused its
-// value, where it did.
 func (f cardFocus) textField(of setup.Field, name, hint string, value Field) textField {
 	field := textField{name: name, hint: hint, field: value}
 	field.field.Typing = f.chosen == of
@@ -447,18 +340,10 @@ func (f cardFocus) textField(of setup.Field, name, hint string, value Field) tex
 	return field
 }
 
-// planRow is the card's Plan, width cells wide, its options plans, plan the
-// one chosen, bold where Plan is the field chosen.
 func (f cardFocus) planRow(width int, plans []string, plan string) line {
 	return optionsRow(width, planName, planNames(plans), slices.Index(plans, plan), f.chosen == setup.PlanField)
 }
 
-// card is the new pool card, width cells wide: NEW POOL in its top edge;
-// what a pool is, muted; then a blank row apart, its Label, its hint after
-// it; a blank row on, its directories, the first named Directory, its hint
-// under it; then + another directory, chosen as the Accounts page's + add an
-// account is; each refusal under the field it's of; and its keys, enter
-// adding a directory where + another directory is chosen.
 func (n SetupNewPoolCard) card(width int) *setupCard {
 	content := width - 2*cardInset
 	focus := cardFocus{chosen: setup.NoField, refused: n.Refused, why: n.Why}
@@ -495,10 +380,6 @@ func (n SetupNewPoolCard) card(width int) *setupCard {
 	return k
 }
 
-// anotherDirRow is the new pool card's + another directory, width cells
-// wide, from its value's column: faint, as a hint; or chosen, + bold
-// accent.key and its words text.primary, as the Accounts page's + add an
-// account is chosen.
 func anotherDirRow(width int, chosen bool) line {
 	if !chosen {
 		return line{spaces(valueAt(width)), {"+ " + anotherDir, faintInk}}
@@ -506,17 +387,11 @@ func anotherDirRow(width int, chosen bool) line {
 	return line{spaces(valueAt(width)), {"+", ink{token: theme.AccentKey, bold: true}}, {" " + anotherDir, ink{token: theme.TextPrimary}}}
 }
 
-// text puts f on the card's next row of its body, content cells wide, from
-// the cell at, and the rows under it saying what's wrong with its value,
-// where anything is.
 func (k *setupCard) text(f textField, at, content int) {
 	k.fields = append(k.fields, cardField{row: len(k.card.body), at: at, field: f})
 	k.card.body = append(k.card.body, make([]line, 1+len(f.wrongLines(content-at)))...)
 }
 
-// card is the remove card, width cells wide: REMOVE and the account's name in
-// its top edge; what removing it does, and what it leaves; why setup
-// refused to remove it, where it did; and its keys.
 func (r SetupRemoveCard) card(width int) *setupCard {
 	k := &setupCard{card: Card{title: "REMOVE " + strings.ToUpper(r.Name), width: width, keys: removeKeys}}
 	content := width - 2*cardInset
@@ -528,14 +403,8 @@ func (r SetupRemoveCard) card(width int) *setupCard {
 	return k
 }
 
-// choiceMarkInk is the ink of the mark before each of a choice's options.
 var choiceMarkInk = ink{token: theme.AccentKey}
 
-// optionsRow is a form's row of a choice, width cells wide: its name, in
-// text.subtle, then from its value's column, laid out as a text field's,
-// its options, four cells apart, ■ before the one chosen, in text.primary,
-// bold where the choice is the field chosen, and □ before the rest, muted,
-// each mark in accent.key.
 func optionsRow(width int, name string, options []string, chosen int, active bool) line {
 	l := line{{name, dimInk}}.fit(fieldParts(width)[fieldName].Size)
 	l = append(l, spaces(valueAt(width)-l.width()))
@@ -552,17 +421,12 @@ func optionsRow(width int, name string, options []string, chosen int, active boo
 	return l
 }
 
-// choicesApart is the cells between a choice's options.
 const choicesApart = 4
 
-// hintUnder is a field's hint, on the row under it, width cells wide, from
-// its value's column, faint.
 func hintUnder(width int, hint string) line {
 	return line{spaces(valueAt(width)), {hint, faintInk}}
 }
 
-// planNames are the plans as an edit offers them: each by its name, as
-// setup.PlanName has it, or for none, not set.
 func planNames(plans []string) []string {
 	names := make([]string, len(plans))
 	for i, p := range plans {

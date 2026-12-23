@@ -8,31 +8,20 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A week's cells across the frame: its first day's widest and its peak's,
-// weeksApart after the one before, a table's peak right-aligned in
-// peakCells.
 const (
 	weekColumnCells = 6
 	weeksApart      = 2
 	peakCells       = 5
 )
 
-// A week's column: columnCells wide, each row mixed columnMix from the
-// canvas toward its colour, this week's thisWeekMix.
 const (
 	columnCells = 5
 	columnMix   = 0.75
 	thisWeekMix = 0.45
 )
 
-// atItsCap keys a peak drawn as one that hit its limit, as the verdicts
-// count one, in the help cards.
 const atItsCap = "at its cap"
 
-// peakPart is a week's peak as a percentage, a figure: in its level's colour
-// as usage colours one, but bold only at its cap, in state.destructive; this
-// week's so far, "34%…", in the ink given, as the number n; and — in
-// text.faint where it isn't known.
 func peakPart(p views.WeekPeak, open ink, n Number) part {
 	if p.Share == nil {
 		return figurePart(line{noFigure}, Number{})
@@ -47,12 +36,7 @@ func peakPart(p views.WeekPeak, open ink, n Number) part {
 	return figureIn(text, usedInk(*p.Share, ink{token: theme.VizRamp1}))
 }
 
-// peakColumn draws a week's column, filled from row bottom up to its peak as
-// a week's peak is written, a whole percent, rows tall at a full week, cells wide,
-// its top cell in eighths, as look draws its cells: each row in the ramp's
-// colour at its middle, mixed from the canvas toward it; a week of no use
-// ▁ in text.faint along the bottom; and one whose peak isn't known,
-// nothing. Compare's WEEKS and Detail's are drawn so.
+// Filled to the whole percent the peak is written as, so the two agree.
 func peakColumn(c *canvas, look Look, x, bottom, rows, cells int, p views.WeekPeak) {
 	if p.Share == nil {
 		return
@@ -72,12 +56,6 @@ func peakColumn(c *canvas, look Look, x, bottom, rows, cells int, p views.WeekPe
 	}
 }
 
-// weekCell is a cell of a week's column's row filled eighths of it, 1 to
-// 8, at t up the ramp, as look draws it, mixed columnMix from the canvas
-// toward the ramp's colour there, or this week's thisWeekMix: where it
-// blends, a filled cell is a space on that colour and a part-filled one its
-// eighth block in it; where it doesn't, the fill is in blocks, █ and the
-// eighths, this week's dim.
 func weekCell(look Look, eighths int, t float64, thisWeek bool) (string, ink) {
 	fade := 1 - columnMix
 	if thisWeek {

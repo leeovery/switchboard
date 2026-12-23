@@ -16,9 +16,8 @@ func TestTheTitleRow(t *testing.T) {
 		name  string
 		width int
 		shown View
-		// clock is the frame's Clock: zero for none.
-		clock time.Time
-		// want are the rows it draws, and wantRows how many it takes.
+		// Zero for none.
+		clock    time.Time
 		want     []string
 		wantRows int
 	}{
@@ -86,12 +85,8 @@ func TestTheTitleRow(t *testing.T) {
 	}
 }
 
-// oneDigitDay is a clock on a day of one digit.
 var oneDigitDay = time.Date(2026, 10, 3, 13, 12, 0, 0, now.Location())
 
-// Off a phone, at every width, the title row reads as its parts in order, none
-// over another: the tabs, then, where its time fits, at least two blank
-// cells and the clock ending at the last column, its date where it shows.
 func TestTheTitleRowsPartsNeverOverlap(t *testing.T) {
 	tabs := " SWITCHBOARD    Overview   Accounts   Projects   Sessions   Runway   Trends   Log "
 	timeFits := len(tabs) + 2 + len("13:12:00")
@@ -148,8 +143,6 @@ func TestTheTitleRowsInks(t *testing.T) {
 	}
 }
 
-// The tabs' widths: six, seven and eight as there were, and seven as there
-// are.
 var (
 	sixTabs   = []int{10, 10, 9, 10, 8, 5}
 	sevenTabs = []int{10, 10, 9, 10, 8, 8, 5}
@@ -197,9 +190,6 @@ func TestAPhonesTabsSplitOverRows(t *testing.T) {
 	}
 }
 
-// At every width, the tabs take the fewest rows they fit on whole, the widest
-// as narrow as any split over that many rows makes it, the earlier rows the
-// fuller where splits tie; and a split hangs on the count of rows alone.
 func TestAPhonesTabsSplitOnTheFewestRowsAsEvenlyAsTheyMay(t *testing.T) {
 	for _, widths := range [][]int{sixTabs, sevenTabs, eightTabs, theTabs} {
 		byRows := map[int][]int{}
@@ -216,10 +206,6 @@ func TestAPhonesTabsSplitOnTheFewestRowsAsEvenlyAsTheyMay(t *testing.T) {
 	}
 }
 
-// evenest is the split of tabs of the widths given that tabRows should give
-// in room cells, found by trying every split in order: of those on the
-// fewest rows that fit, the one whose widest row is narrowest, the earlier
-// rows the fuller.
 func evenest(widths []int, room int) []int {
 	var best []int
 	bestWidest := 0
@@ -236,8 +222,6 @@ func evenest(widths []int, room int) []int {
 	return best
 }
 
-// splitAt is the tabs of the widths given split after each tab whose bit is
-// set in cuts: how many go to each row, and the widest row's width.
 func splitAt(widths []int, cuts int) (split []int, widest int) {
 	count, taken := 0, 0
 	for i, w := range widths {
@@ -250,7 +234,6 @@ func splitAt(widths []int, cuts int) (split []int, widest int) {
 	return split, widest
 }
 
-// blanks is n blank cells.
 func blanks(n int) string {
 	return strings.Repeat(" ", n)
 }

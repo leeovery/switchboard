@@ -8,9 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// primingScreen is the screen at the Priming step, Accounts passed, the
-// router not running yet and the accounts working, its day 08:00-23:00
-// typed in, as frame 7 has it, with the changes given.
 func primingScreen(changes ...func(*Setup)) Setup {
 	s := Setup{
 		Now:     now,
@@ -115,9 +112,6 @@ func TestAPrimingStepThatFailedSaysWhyInPlaceOfTheField(t *testing.T) {
 	}
 }
 
-// A page whose field is typed in, and 30 notes under it: 34 rows under its
-// heading, scrolled at setup's least, 95×25, as TestAPageTallerThanItsRowsScrolls
-// has it.
 func TestThePageSaysWhatsOutOfViewWithoutKeysWhileItsFieldIsTypedIn(t *testing.T) {
 	tests := []struct {
 		name   string

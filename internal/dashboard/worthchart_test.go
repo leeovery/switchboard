@@ -12,10 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A chart's columns span its width, from its first cell to its last: where
-// they stand apart, each as wide as the rest, the spare widening the gaps;
-// where they touch, the spare widening the columns; either way spread
-// evenly, never bunched, and none overlapping the next.
 func TestChartSlotsSpanTheirWidth(t *testing.T) {
 	for _, buckets := range []int{1, 7, 12, 41, 52, 92} {
 		for width := chartPart(buckets, 1, 0).Least; width <= 300; width++ {
@@ -32,9 +28,6 @@ func TestChartSlotsSpanTheirWidth(t *testing.T) {
 	}
 }
 
-// checkSlotsSpacing fails where the columns aren't as far apart as their
-// width holds: two cells, the spare aside, where each holds four cells so;
-// else one where each holds one; else touching.
 func checkSlotsSpacing(t *testing.T, slots []chartSlot, width int) {
 	t.Helper()
 	n := len(slots)
@@ -57,8 +50,6 @@ func checkSlotsSpacing(t *testing.T, slots []chartSlot, width int) {
 	}
 }
 
-// checkSlotsSpan fails where the slots don't run from the chart's first
-// cell to its last, a cell wide at least, each ending before the next.
 func checkSlotsSpan(t *testing.T, slots []chartSlot, width int) {
 	t.Helper()
 	if first, last := slots[0], slots[len(slots)-1]; first.x != 0 || last.x+last.width != width {
@@ -74,10 +65,6 @@ func checkSlotsSpan(t *testing.T, slots []chartSlot, width int) {
 	}
 }
 
-// checkSlotsEven fails where columns standing apart differ in width, or the
-// gaps, or touching columns, differ by more than a cell, or where the spare
-// bunches: across any first gaps, or any first columns where they touch,
-// the spare they take is within a cell of their share of it.
 func checkSlotsEven(t *testing.T, slots []chartSlot) {
 	t.Helper()
 	gaps := make([]int, len(slots)-1)
@@ -102,9 +89,6 @@ func checkSlotsEven(t *testing.T, slots []chartSlot) {
 	checkSpreadEvenly(t, "columns", widths)
 }
 
-// checkSpreadEvenly fails where sizes differ by more than one, or where
-// those above the least bunch: across any first k, the extra cells they
-// take are within one of k's share of every extra.
 func checkSpreadEvenly(t *testing.T, named string, sizes []int) {
 	t.Helper()
 	lo, hi := spanOf(sizes)
@@ -125,7 +109,6 @@ func checkSpreadEvenly(t *testing.T, named string, sizes []int) {
 	}
 }
 
-// spanOf is the least and the most of sizes, naught where there are none.
 func spanOf(sizes []int) (lo, hi int) {
 	if len(sizes) == 0 {
 		return 0, 0
@@ -133,8 +116,6 @@ func spanOf(sizes []int) (lo, hi int) {
 	return slices.Min(sizes), slices.Max(sizes)
 }
 
-// evenShare rounds to the nearest: a single spare cell falls mid-way, not
-// at either end, and all of them fall before the one past the last.
 func TestEvenShareRoundsToTheNearest(t *testing.T) {
 	for _, tt := range []struct{ i, cells, parts, want int }{
 		{0, 5, 3, 0}, {1, 1, 3, 0}, {2, 1, 3, 1}, {3, 1, 3, 1}, {1, 2, 3, 1},
@@ -147,9 +128,6 @@ func TestEvenShareRoundsToTheNearest(t *testing.T) {
 	}
 }
 
-// Compare's charts lie as they always have: whole steps across the head,
-// each column step less apart wide, a cell at least, the spare at the
-// right, the gutter between charts side by side.
 func TestCompareSlotsLieInWholeSteps(t *testing.T) {
 	for buckets := 1; buckets <= 100; buckets++ {
 		for width := 0; width <= 400; width++ {
@@ -164,17 +142,12 @@ func TestCompareSlotsLieInWholeSteps(t *testing.T) {
 	}
 }
 
-// namedChart is a chart to draw, and what it's called.
 type namedChart struct {
 	name string
 	by   views.WorthBy
 }
 
-// namedCharts are WORTH BY's charts at 12 weeks by day, a date named each
-// week, and at 12 months by week, a month named in three cells where it
-// starts, as bucketedPage buckets them; each with its last bucket named, as
-// its axis names it, and not. The first bucket is the peak, so the last
-// column reaches the chart's top row.
+// The first bucket is the peak, so the last column reaches the chart's top row.
 func namedCharts() []namedChart {
 	var charts []namedChart
 	for _, period := range []struct {
@@ -213,11 +186,6 @@ func namedCharts() []namedChart {
 	return charts
 }
 
-// namedSlots lays the widest chart, from the whole width down to a cell a
-// column, whose last name, from its own column, ends within the width; else
-// the whole width: as roomFor finds it, for every count of buckets to 100,
-// width from a cell a column to 400, and last name's width to 6. Read off
-// the last slot's end, as chartSlots ends a chart at its width.
 func TestNamedSlotsAreTheWidestThatHoldTheLastName(t *testing.T) {
 	const most = 400
 	for buckets := 1; buckets <= 100; buckets++ {
@@ -237,12 +205,6 @@ func TestNamedSlotsAreTheWidestThatHoldTheLastName(t *testing.T) {
 	}
 }
 
-// Projects' WORTH BY and Detail's WORTH fill their width, drawn at a
-// handful of widths: the chart takes the cells roomFor has, and every name
-// the axis holds starts at its own column's first cell, the names from the
-// last back giving way where they'd meet. Widths where the chart's buckets
-// don't fit a cell each are passed over: there the real page falls back to
-// a coarser chart, as chartFits chooses.
 func TestWorthChartsFillTheirWidthRoomForTheLastName(t *testing.T) {
 	doc, used := framedDoc(nil, nil), usageWorld(extraOff)
 	widths := []int{100, 127, 160, 166, 167, 168, 169, 170, 173, 206, 260}
@@ -288,9 +250,6 @@ func TestWorthChartsFillTheirWidthRoomForTheLastName(t *testing.T) {
 	}
 }
 
-// lastColumns are where a chart's last column starts, as chartSlots lays a
-// chart of buckets columns across each count of cells, from a cell a column
-// to most, by that count: -1 where there are fewer cells than columns.
 func lastColumns(buckets, most int) []int {
 	at := make([]int, most+1)
 	for cells := range at {
@@ -302,10 +261,6 @@ func lastColumns(buckets, most int) []int {
 	return at
 }
 
-// roomFor is the cells of the widest chart, from width down to a cell a
-// column, its last column starting as lastAt has it, whose last column's
-// name, last cells wide, from its first cell, ends within width: width
-// itself where there's no name, or no such chart.
 func roomFor(width, last int, lastAt []int) int {
 	if last == 0 {
 		return width
@@ -318,11 +273,6 @@ func roomFor(width, last int, lastAt []int) int {
 	return width
 }
 
-// checkNamedChart fails where the chart drawn from x, width cells wide, its
-// top and axis rows given, the frame's width the one named, doesn't take
-// the cells roomFor has, or its axis doesn't hold the names a pick from the
-// last back would, each at its own column's first cell. It passes over a
-// chart whose buckets don't fit, which the real page never draws.
 func checkNamedChart(t *testing.T, frame int, top, axis string, x, width int, by views.WorthBy) {
 	t.Helper()
 	buckets := len(by.Buckets)

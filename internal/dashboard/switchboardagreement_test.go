@@ -10,11 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// At each hard moment, the Switchboard's lines say of each account what the
-// Overview's views say of it: each window as USAGE draws it, bar and words;
-// how it stands, in ROUTING's glyph and first words, as its name row draws
-// them; and as many stubs hanging from its line as the sessions its limit
-// moved, as the moment counts them.
 func TestTheSwitchboardsLinesAgreeWithTheViewsAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(claudeLike) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -42,17 +37,12 @@ func TestTheSwitchboardsLinesAgreeWithTheViewsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// standsSays is how account a's name row, row, says it stands, as ROUTING
-// would: its glyph and first words, from the name column, before the pin's
-// mark.
 func standsSays(row string, lines linesDrawn, a status.AccountNow) string {
 	words := strings.TrimSuffix(strings.TrimSpace(string([]rune(row)[lines.x()+lines.column:])), pinMark(a).plain())
 	said, _, _ := strings.Cut(strings.TrimSpace(words), clauseApart)
 	return said
 }
 
-// The moment's stubs are what a limit's event counts, while its limit holds:
-// none once it lifts, though the event stays.
 func TestTheSwitchboardHangsNoStubOnceTheLimitLifts(t *testing.T) {
 	doc := usageWorld(personalAtItsLimit(atClock(14, 12, 0), atClock(14, 40, 0), 2))
 	m := doc.At(routedAt, claudeLike)

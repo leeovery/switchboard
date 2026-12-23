@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// A day is drawn in its level's shade, viz.day.0 for one with nothing on it
-// to viz.day.4 for the busiest quarter; and where it takes a hue in four
-// steps, viz.day.0 still at level 0, and the hue itself the third step.
 func TestADayIsDrawnInItsLevelsShade(t *testing.T) {
 	for level, want := range []theme.Token{theme.VizDay0, theme.VizDay1, theme.VizDay2, theme.VizDay3, theme.VizDay4} {
 		if got := dayInk(level); got != (ink{token: want}) {
@@ -28,10 +25,6 @@ func TestADayIsDrawnInItsLevelsShade(t *testing.T) {
 	}
 }
 
-// A hue's four steps go from viz.day.0 40% and then 70% of the way to it, then
-// the hue itself, then the hue mixed 55% toward white, as nord's frame of the
-// Year filtered to Opus 5.5 draws them; or toward black on a light canvas. They
-// take the same colours drawn on, as Days' swatches are.
 func TestAHuesStepsGoFromTheEmptyDaysShadeToTheHueAndPast(t *testing.T) {
 	tests := []struct {
 		slug string
@@ -56,8 +49,6 @@ func TestAHuesStepsGoFromTheEmptyDaysShadeToTheHueAndPast(t *testing.T) {
 	}
 }
 
-// The terminal theme mixes nothing: a hue's steps are the hue itself, a
-// glyph's density telling them apart.
 func TestTheTerminalThemeDrawsEveryStepInTheHueItself(t *testing.T) {
 	look := Screen(builtin(t, theme.Terminal))
 	want := look.colour(ink{token: theme.VizFamily1})
@@ -68,9 +59,6 @@ func TestTheTerminalThemeDrawsEveryStepInTheHueItself(t *testing.T) {
 	}
 }
 
-// A family takes its hue, Opus, Sonnet, Fable and Haiku in viz.family.1 to
-// viz.family.4; one with none of its own, as one the version table doesn't
-// know, text.muted.
 func TestAFamilyIsDrawnInItsHue(t *testing.T) {
 	for family, want := range map[string]theme.Token{
 		"opus": theme.VizFamily1, "sonnet": theme.VizFamily2, "fable": theme.VizFamily3, "haiku": theme.VizFamily4,
@@ -82,11 +70,6 @@ func TestAFamilyIsDrawnInItsHue(t *testing.T) {
 	}
 }
 
-// A version the version table gives a shade is drawn in it, viz.version.1 to
-// viz.version.6; an older one it gives none, as Haiku 4.5, in its family's
-// hue mixed 30% toward the canvas; one the table doesn't know, in its
-// family's hue, unmixed; and one of a family with no hue of its own, as one
-// the table doesn't know, in text.muted with it, unmixed, older or not.
 func TestAVersionIsDrawnInItsShade(t *testing.T) {
 	version := func(id string) ledger.Version {
 		v, ok := ledger.Pricing.Version(id)
@@ -116,10 +99,6 @@ func TestAVersionIsDrawnInItsShade(t *testing.T) {
 	}
 }
 
-// An older version the version table gives no shade is drawn as the theme
-// draws an older one's: its family's hue mixed 30% toward the canvas, and its
-// steps from there; or, in the terminal theme, which mixes nothing, faint in
-// its family's colour, as the terminal theme draws Opus 5.5 and Sonnet 5.5.
 func TestAnOlderVersionIsMixedTowardTheCanvasOrFaint(t *testing.T) {
 	haiku45, _ := ledger.Pricing.Version("claude-haiku-4-5")
 	older := versionHue(haiku45)
@@ -157,8 +136,6 @@ func TestAnOlderVersionIsMixedTowardTheCanvasOrFaint(t *testing.T) {
 	}
 }
 
-// Where the look draws no shades of its own, a day's level is told by a
-// glyph's density: · for none, then ░, ▒, ▓ and █.
 func TestADaysLevelIsToldByAGlyphsDensity(t *testing.T) {
 	for level, want := range []string{"·", "░", "▒", "▓", "█"} {
 		if got := shadeGlyph(level); got != want {
@@ -167,7 +144,6 @@ func TestADaysLevelIsToldByAGlyphsDensity(t *testing.T) {
 	}
 }
 
-// hexOf is c written #RRGGBB, or "none" for no colour.
 func hexOf(c color.Color) string {
 	if c == nil {
 		return "none"

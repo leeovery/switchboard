@@ -7,7 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// What the claude link step says, as frames 11 and 12 have it.
 var (
 	linkMade     = setup.Said{Mark: setup.Done, Label: "Link", Detail: "~/.local/share/switchboard/bin/claude → switchboard"}
 	shellOwn     = setup.Said{Mark: setup.Warning, Label: "Your shell", Detail: "runs Claude Code's own claude, ~/.local/bin/claude, so its sessions aren't routed"}
@@ -15,17 +14,12 @@ var (
 	hookOn       = setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "Claude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json"}
 )
 
-// binDir is switchboard's bin directory, as setup writes it to put first on
-// PATH by hand; and addTheLine and orTheDir are what setup says of the line
-// and the directory, as frame 11 has them.
 const (
 	binDir     = "$HOME/.local/share/switchboard/bin"
 	addTheLine = "Add this line to your shell's startup file yourself, after anything else there that changes PATH:"
 	orTheDir   = "Or, where you keep your PATH another way, put this directory first on it:"
 )
 
-// linkFound is what the claude link step finds where the shell leaves the
-// situation given, its row as said says.
 func linkFound(situation setup.Situation, said setup.Said) *setup.LinkFound {
 	return &setup.LinkFound{
 		Made:  setup.LinkCreated,
@@ -34,9 +28,6 @@ func linkFound(situation setup.Situation, said setup.Said) *setup.LinkFound {
 	}
 }
 
-// linkScreen is the screen at the claude link step, the three before it
-// passed through, zsh running Claude Code's own claude, its line left to
-// add by hand, as frame 11 has it, with the changes given.
 func linkScreen(changes ...func(*Setup)) Setup {
 	return setupScreen(append([]func(*Setup){func(s *Setup) {
 		s.At, s.Passed, s.Skill = SetupLink, []SetupStep{SetupAccounts, SetupPriming, SetupService}, nil
@@ -44,20 +35,15 @@ func linkScreen(changes ...func(*Setup)) Setup {
 	}}, changes...)...)
 }
 
-// through is the shell running switchboard's claude, the step ended, the
-// session hook installed, as frame 12 has it.
 func through(s *Setup) {
 	s.Link = linkFound(setup.Through, shellThrough)
 	s.Linking.Ended, s.Linking.Hook = true, &hookOn
 }
 
-// askingFirst is the step asking the shell, nothing found yet.
 func askingFirst(s *Setup) {
 	s.Link, s.Linking.Asking, s.UnderWay = nil, true, true
 }
 
-// checkLinkRows checks the screen's rows from its heading down, each in
-// want reading as it says, and every other blank.
 func checkLinkRows(t *testing.T, rows []string, want map[int]string) {
 	t.Helper()
 	want[4] = "CLAUDE LINK  " + strings.Repeat("─", 147)

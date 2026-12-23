@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// id9C2E's neighbours on the board: the sessions the frames of ten accounts
-// add.
 const (
 	id1F9A = "1f9a3b7c-5d2e-4f80-9a6b-c4d1e2f3a5b6"
 	id6C2E = "6c2e8d4f-1a3b-4c5d-8e9f-0a1b2c3d4e5f"
@@ -29,41 +27,29 @@ const (
 	idF3B1 = "f3b1a2c3-d4e5-4f6a-8b7c-9d0e1f2a3b4c"
 )
 
-// boardCall is a call as the watch builds it: the session with the given id
-// on the account given, in the directory given, doing what a says, and come
-// from the account from, "" where no move brought it.
+// from is the account a move brought the call from, "" if none did.
 func boardCall(session, account, dir string, a views.Activity, from string) views.Call {
 	return views.Call{Account: account, Session: session, Family: "opus", Activity: a, Dir: dir, From: from}
 }
 
-// idleSince is a session idle since the time given, its last answer ended
-// then.
 func idleSince(at time.Time) views.Activity {
 	return views.Activity{Since: at, LastSeen: at}
 }
 
-// inFlight is a session doing d, its request gone out at the time given,
-// answered with the status given where it's refused or throttled.
 func inFlight(d views.Doing, sent time.Time, status int) views.Activity {
 	return views.Activity{Doing: d, Since: sent, LastSeen: sent, Status: status}
 }
 
-// lastKnown is a, as last known, the router no longer answering.
 func lastKnown(a views.Activity) views.Activity {
 	a.Stale = true
 	return a
 }
 
-// boardLook is a look at the Switchboard: the calls the watch built at it,
-// and the stubs each account's limit hangs, by its id.
 type boardLook struct {
 	calls []views.Call
 	stubs map[string]int
 }
 
-// boardOf is Sessions' Switchboard as the watch holds it after the looks
-// given, each after the last, as views.Patch keeps who sits where, the last
-// look's calls drawn.
 func boardOf(looks ...boardLook) SessionsShown {
 	var s SessionsShown
 	for _, look := range looks {
@@ -73,15 +59,10 @@ func boardOf(looks ...boardLook) SessionsShown {
 	return s
 }
 
-// atClock is the time given on Thursday 1 October 2026, routedAt's day.
 func atClock(hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 1, hour, minute, second, 0, time.UTC)
 }
 
-// sceneCalls are the calls of the 14:42:07 scene, as RunningOf lists them:
-// on personal, 41e0, idle 34s, and 9c2e, idle 9m; on side, c61b answering,
-// and moved from work as it reached its cap, d28c asking, 7f3a answering,
-// and db8a, idle 50s.
 func sceneCalls() []views.Call {
 	return []views.Call{
 		boardCall(id41E0, "personal", "~/Code/docs", idleSince(routedAt.Add(-34*time.Second)), ""),
@@ -93,9 +74,6 @@ func sceneCalls() []views.Call {
 	}
 }
 
-// readAt has the world read a minute before at, its document built then, and
-// personal's week running out ~Sat 06:00 as fast as it's used lately, as
-// usageWorld has it at routedAt.
 func readAt(at time.Time) func(*status.Document) {
 	return func(d *status.Document) {
 		d.GeneratedAt = at
@@ -108,17 +86,10 @@ func readAt(at time.Time) func(*status.Document) {
 	}
 }
 
-// personalAtItsLimit has personal at its 5-hour limit, reached at reached, till
-// until, as its window resets, its event counting the sessions it has moved,
-// to side.
 func personalAtItsLimit(reached, until time.Time, moved int) func(*status.Document) {
 	return atItsLimit("personal", "side", reached, until, moved)
 }
 
-// atItsLimit has the account with the id given at its 5-hour limit, reached
-// at reached, till until, as its window resets, its event counting the
-// sessions it has moved, to the account to; the event and the limit numbered
-// after any already told.
 func atItsLimit(id, to string, reached, until time.Time, moved int) func(*status.Document) {
 	return func(d *status.Document) {
 		limit := 12 + len(d.Events)
@@ -132,22 +103,14 @@ func atItsLimit(id, to string, reached, until time.Time, moved int) func(*status
 	}
 }
 
-// sidesSession has side's 5-hour window used as given.
 func sidesSession(used float64) func(*status.Document) {
 	return account("side", func(a *status.Account) { a.Windows[0].Utilization = used })
 }
 
-// limitWorld is the auto world at the time given, personal at its 5-hour
-// limit since 16:05:41 till 16:30, its event counting the sessions it has
-// moved, and side's 5-hour at 31%.
 func limitWorld(at time.Time, moved int) status.Document {
 	return usageWorld(readAt(at), personalAtItsLimit(atClock(16, 5, 41), atClock(16, 30, 0), moved), sidesSession(0.31))
 }
 
-// at1605 are the calls at 16:05:41, as RunningOf lists them, 41e0 doing
-// what doing41E0 says: on personal, 41e0 and 9c2e, idle since 15:52:30; on
-// side, c61b answering, and moved from work, d28c, idle since 16:05:36,
-// db8a since 16:04:55, and 7f3a since 16:03:12.
 func at1605(doing41E0 views.Activity) []views.Call {
 	return []views.Call{
 		boardCall(id41E0, "personal", "~/Code/docs", doing41E0, ""),
@@ -159,18 +122,11 @@ func at1605(doing41E0 views.Activity) []views.Call {
 	}
 }
 
-// pinnedWorld is the world of the pinned frame: new sessions pinned to
-// personal and side, side where they go; work at its cap, out of the pool;
-// and personal at its 5-hour limit since 14:12 till 15:54, its event
-// counting the two sessions it moved.
 func pinnedWorld() status.Document {
 	return usageWorld(usagePinned("personal", "side"), func(d *status.Document) { d.Best = "side" },
 		personalAtItsLimit(atClock(14, 12, 0), atClock(15, 54, 0), 2))
 }
 
-// pinnedCalls are the calls of the pinned frame, each on side: c61b
-// answering, d28c asking, moved from work, 7f3a answering, db8a idle, moved
-// from work, and 41e0 and 9c2e, idle, moved from personal at its limit.
 func pinnedCalls() []views.Call {
 	calls := sceneCalls()
 	for i := range calls {
@@ -180,9 +136,6 @@ func pinnedCalls() []views.Call {
 	return calls
 }
 
-// pacedAccount is an account of the frame of ten, read a minute before
-// routedAt: its 5-hour window used as given, its even pace at the cell given
-// of a bar of tenBar cells, and its week alike.
 func pacedAccount(id string, used float64, cell int, weekUsed float64, weekCell int) status.Account {
 	const tenBar = 22
 	resets := func(cell int, length time.Duration) time.Time {
@@ -191,9 +144,6 @@ func pacedAccount(id string, used float64, cell int, weekUsed float64, weekCell 
 	return usageAccount(id, used, resets(cell, 5*time.Hour), weekUsed, 0, resets(weekCell, 7*24*time.Hour))
 }
 
-// boardOfTen is the world of the frame of ten accounts: usageWorld's three,
-// then client, spare, lab, under pressure, running out ~16:05, team, at its
-// 5-hour limit till 15:30, extra, ops and studio.
 func boardOfTen() status.Document {
 	runsOut, since := atClock(16, 5, 0), routedAt.Add(-30*time.Minute)
 	lab := pacedAccount("lab", 0.71, 14, 0.58, 11)
@@ -210,10 +160,6 @@ func boardOfTen() status.Document {
 	return usageWorld(func(d *status.Document) { d.Accounts = append(d.Accounts, more...) })
 }
 
-// tenCalls are the calls of the frame of ten accounts, as the frame lists
-// them: the scene's six; on client, 1f9a, 6c2e and 0d4b; on lab, b7e5 and
-// 93fa; on extra, 4ae8; and on studio, c0d1 and f3b1, each idle as long as
-// the frame says.
 func tenCalls() []views.Call {
 	idle := func(id, account, dir string, ago time.Duration) views.Call {
 		return boardCall(id, account, dir, idleSince(routedAt.Add(-ago)), "")
@@ -226,19 +172,12 @@ func tenCalls() []views.Call {
 	)
 }
 
-// streamingOn is what the stream tells of a call whose answer streams back,
-// its shimmer as the frames freeze it.
 var streamingOn = Call{Doing: Streaming, Shimmer: 2}
 
-// askingOn is what the stream tells of a call whose request goes out, its
-// pulse's head at cell head of a cord last cells long, as the frames
-// freeze it.
 func askingOn(head, last int) Call {
 	return Call{Doing: Asking, Pulsing: true, Pulse: Pulse{Along: float64(head) / float64(last)}}
 }
 
-// sceneTraffic is what the stream tells at 14:42:07, as the frames freeze
-// it: c61b's and 7f3a's answers streaming back, and d28c's request going out.
 func sceneTraffic() Traffic {
 	return Traffic{Calls: map[Plug]Call{
 		{Session: idC61B, Account: "side"}: streamingOn,
@@ -247,20 +186,14 @@ func sceneTraffic() Traffic {
 	}}
 }
 
-// boardFrame is a frame of Sessions' Switchboard, width by height, in the
-// look given, each model's own window shown where some account has used it,
-// the board as given, what travels it as traffic tells.
 func boardFrame(width, height int, look Look, board SessionsShown, traffic Traffic) Frame {
 	return Frame{Width: width, Height: height, Look: look, View: Sessions, Policy: claudeLike, SessionsTab: board, Traffic: traffic}
 }
 
-// sceneFrame is the 14:42:07 scene's Switchboard, width by height, in the
-// look given.
 func sceneFrame(width, height int, look Look) Frame {
 	return boardFrame(width, height, look, boardOf(boardLook{calls: sceneCalls()}), sceneTraffic())
 }
 
-// textFrom is the text of row y of c from column x to before column end.
 func textFrom(c *canvas, x, end, y int) string {
 	var b strings.Builder
 	for i := x; i < end; i++ {
@@ -269,8 +202,6 @@ func textFrom(c *canvas, x, end, y int) string {
 	return b.String()
 }
 
-// With no accounts, the Switchboard has no lines, and draws no key for
-// them: no even pace, cap or marks under nothing.
 func TestTheSwitchboardOfNoAccountsDrawsNoKey(t *testing.T) {
 	doc := routerDoc("", 0)
 	for _, width := range []int{160, 120} {
@@ -282,10 +213,6 @@ func TestTheSwitchboardOfNoAccountsDrawsNoKey(t *testing.T) {
 	}
 }
 
-// A call's row says its session's id and directory, then what it's doing,
-// then where a move brought it from, each at the column the layout gives it,
-// and its plug: at 160 columns, its directory whole to views.SessionDirMost,
-// the account after ▸ to the widest name configured, each cut with … past it.
 func TestACallSaysItsSessionWhatItsDoingAndWhereItCameFrom(t *testing.T) {
 	sent := routedAt.Add(-2 * time.Second)
 	tests := []struct {
@@ -397,8 +324,6 @@ func TestACallSaysItsSessionWhatItsDoingAndWhereItCameFrom(t *testing.T) {
 	}
 }
 
-// With no session running, as while no router lists any, the Switchboard's
-// first row says so in text.faint, and its lines stand with every jack free.
 func TestWithNoSessionRunningTheLinesStandAlone(t *testing.T) {
 	c := boardFrame(160, 37, Look{}, SessionsShown{}, Traffic{}).page(usageWorld(), routedAt)
 	if got := rowOf(c, 6); !strings.HasPrefix(got, noSessionsRunning+strings.Repeat(" ", 65)+freeJack+" work") {
@@ -414,8 +339,6 @@ func TestWithNoSessionRunningTheLinesStandAlone(t *testing.T) {
 	}
 }
 
-// The scene's calls' rows at 160 by 37: 41e0's, at rest, and c61b's, at
-// work; and the row 41e0's cord ends on, at personal's first jack.
 const (
 	restingRow = 6
 	workingRow = 9
@@ -472,17 +395,12 @@ func TestACordsColourSaysWhatsHappeningNeverWhichAccount(t *testing.T) {
 	}
 }
 
-// stubsOn is the Switchboard of a world with personal at its limit, the
-// sessions its event says it moved gone, and no call on it, the stubs hung.
 func stubsOn(moved int) (Frame, status.Document) {
 	doc := usageWorld(personalAtItsLimit(atClock(14, 12, 0), atClock(15, 54, 0), moved))
 	board := boardOf(boardLook{stubs: map[string]int{"personal": moved}})
 	return boardFrame(160, 37, Look{}, board, Traffic{}), doc
 }
 
-// A stub hangs to its jack's left for each session the limit's event moved,
-// red, 2 cells, each alike; its jack shows ○, and the line grows a row for
-// each stub past its rows.
 func TestStubsHangForEachSessionTheLimitMoved(t *testing.T) {
 	for _, moved := range []int{1, 3, 8} {
 		t.Run(strconv.Itoa(moved), func(t *testing.T) {
@@ -506,14 +424,6 @@ func TestStubsHangForEachSessionTheLimitMoved(t *testing.T) {
 	}
 }
 
-// No cord crosses a limit's stub: each is 2 cells, red, from the jack its
-// session left, clear of the first bend, 3 cells before the jacks. Of work,
-// personal and side, one account limited, first, second or last, its limit
-// having moved 1 to 6 sessions to the other two; or two limited at once,
-// each having moved 1 to 3 to the third; each account left with a call of
-// its own: at every width from 100 to 220 the board draws, at 60 rows, its
-// lines whole, and at 24, compacted, the stubs' rows still in view. So the
-// calls moved run along the stubs' rows where a limited account is first.
 func TestNoCordCrossesALimitsStub(t *testing.T) {
 	t.Parallel()
 	accounts := []string{"work", "personal", "side"}
@@ -531,10 +441,6 @@ func TestNoCordCrossesALimitsStub(t *testing.T) {
 	}
 }
 
-// stubsClear checks no cord crosses a stub where each account limited has
-// moved the sessions stubs counts, in turn, to the accounts open, each of
-// those with a call of its own, as TestNoCordCrossesALimitsStub has it: in a
-// subtest of its own, named by the sessions moved, run in parallel.
 func stubsClear(t *testing.T, open []string, stubs map[string]int) {
 	t.Helper()
 	t.Run(fmt.Sprintf("%v moved", stubs), func(t *testing.T) {
@@ -587,10 +493,8 @@ func stubsClear(t *testing.T, open []string, stubs map[string]int) {
 	})
 }
 
-// letGo is the Switchboard after d28c moved from work to side with no
-// limit forcing it, what travels its cords as traffic tells: 7f3a, on work
-// before it, keeps work's first jack, so d28c's cord, from the row under
-// work's group, crosses no row of work's but its own.
+// 7f3a keeps work's first jack, so d28c's cord crosses no row of work's but its
+// own.
 func letGo(look Look, traffic Traffic) Frame {
 	stays := boardCall(id7F3A, "work", "~/Code/web", idleSince(routedAt.Add(-time.Minute)), "")
 	before := []views.Call{stays, boardCall(idD28C, "work", "~/Code/api", idleSince(routedAt.Add(-time.Minute)), "")}
@@ -598,10 +502,6 @@ func letGo(look Look, traffic Traffic) Frame {
 	return boardFrame(160, 37, look, boardOf(boardLook{calls: before}, boardLook{calls: after}), traffic)
 }
 
-// A cord a move no limit forced let go hangs 9 cells from the jack its
-// session left, work's second, in text.subtle, as far faded as the stream
-// tells, and marked as hanging loose, for its fading to move frames on; gone
-// once it has faded, or halfway where the look can't fade it.
 func TestALooseCordHangsFromTheJackItsSessionLeftFading(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -638,12 +538,6 @@ func TestALooseCordHangsFromTheJackItsSessionLeftFading(t *testing.T) {
 	}
 }
 
-// The bends run to 3 cells before the jacks, over the cells a loose cord
-// hangs in: a bent cord crossing a loose cord's row is drawn over it while
-// it fades. 7f3a and d28c left work's first and second jacks for personal
-// and side; 7f3a's cord runs along its own loose cord's row and turns down
-// 3 cells before the jacks, through d28c's, the rest of each still hanging,
-// marked loose.
 func TestABentCordIsDrawnOverALooseCordItCrosses(t *testing.T) {
 	idle := idleSince(routedAt.Add(-time.Minute))
 	before := []views.Call{boardCall(id7F3A, "work", "~/Code/web", idle, ""), boardCall(idD28C, "work", "~/Code/api", idle, "")}
@@ -662,12 +556,6 @@ func TestABentCordIsDrawnOverALooseCordItCrosses(t *testing.T) {
 	}
 }
 
-// The call chosen is picked out on bg.selection over its own columns alone,
-// from the row's first to the one before its plug, their glyphs and colours
-// as they are; its plug, its cord, and the line and bars its row runs on to
-// are drawn as they are unchosen, as is every other row: work's week and
-// Fable week bars, on d28c's and 7f3a's rows, keep their colours. At every
-// width the cords draw at, the plug moves, and the choice with it.
 func TestTheCallChosenIsPickedOutOverItsOwnColumnsAlone(t *testing.T) {
 	selection := hue{token: theme.BgSelection}
 	for _, width := range []int{100, 129, 160, 200} {
@@ -694,8 +582,6 @@ func TestTheCallChosenIsPickedOutOverItsOwnColumnsAlone(t *testing.T) {
 	}
 }
 
-// Each call the view shows is a target, from its id to its plug, which a
-// click on chooses, then opens: its session's, on its account.
 func TestTheSwitchboardsCallsAreItsTargets(t *testing.T) {
 	f := sceneFrame(160, 37, Look{})
 	plug := f.switchboardLaid(usageWorld(), routedAt).columns.plug
@@ -717,9 +603,6 @@ func TestTheSwitchboardsCallsAreItsTargets(t *testing.T) {
 	}
 }
 
-// What moves on the Switchboard is what travels the cords it draws: a pulse
-// along one smoothly, a shimmer down one a step at a time, a loose cord
-// fading; nothing travelling, nothing moves.
 func TestWhatTravelsTheCordsDrawnMovesFrames(t *testing.T) {
 	d28c, c61b := Plug{Session: idD28C, Account: "side"}, Plug{Session: idC61B, Account: "side"}
 	tests := []struct {
@@ -748,10 +631,6 @@ func TestWhatTravelsTheCordsDrawnMovesFrames(t *testing.T) {
 	})
 }
 
-// The key is the Overview's, on its two rows directly over the key line,
-// from column 0, as Runway's legend sits, the rows left over between the
-// lines and it, two blank rows at the least: even pace's, then the marks the
-// accounts carry, never the cap's, though work's cap is on its bars' range.
 func TestTheKeySitsOverTheKeyLineFromColumnZero(t *testing.T) {
 	const pace = "┃ even pace: where you would be now, used evenly"
 	const marks = "◆ primary    ▲ new sessions go here"
@@ -774,8 +653,6 @@ func TestTheKeySitsOverTheKeyLineFromColumnZero(t *testing.T) {
 	}
 }
 
-// No bar of the Switchboard draws the cap's mark, at any width, on the board
-// or its lanes, nor does its key name the cap: work's state words say it.
 func TestTheSwitchboardsBarsNeverDrawTheCap(t *testing.T) {
 	for width := 52; width <= 220; width++ {
 		for _, height := range []int{37, 18} {
@@ -789,8 +666,6 @@ func TestTheSwitchboardsBarsNeverDrawTheCap(t *testing.T) {
 	}
 }
 
-// longNamed has the world's accounts named at length: work-team-plan,
-// personal-research and side-hustle-consulting, the widest 22 cells.
 func longNamed(d *status.Document) {
 	long := map[string]string{"work": "work-team-plan", "personal": "personal-research", "side": "side-hustle-consulting"}
 	for i := range d.Accounts {
@@ -798,10 +673,8 @@ func longNamed(d *status.Document) {
 	}
 }
 
-// longCalls are calls of long directories: 41e0 in one of 23 cells, on
-// personal; d28c in one of 25, one over views.SessionDirMost, come to work
-// from side, the account of the widest name; and 7f3a in one of 21, come to
-// work from personal. No call is on side.
+// 41e0's directory is 23 cells, d28c's 25, one over views.SessionDirMost, and
+// 7f3a's 21. No call is on side.
 func longCalls() []views.Call {
 	idle := idleSince(routedAt.Add(-34 * time.Second))
 	return []views.Call{
@@ -811,13 +684,6 @@ func longCalls() []views.Call {
 	}
 }
 
-// A call's names are whole wherever the parts' leasts leave them room, as
-// the sweep can't see a cut beside the cords: from 160 columns to 220, each
-// directory to views.SessionDirMost, docs-site-getting-started cut by design
-// at its most, and ▸ from and the account it left; at 138, ▸ drops its from
-// first; at 108 the directory takes the 8 cells past the leasts, the account
-// at its least; and in lanes, at 73, the directory whole again, ▸ and the
-// account whole after what the call is doing, and at 52 each cut.
 func TestACallsNamesAreWholeWhereTheyFit(t *testing.T) {
 	tests := []struct {
 		width int
@@ -866,8 +732,6 @@ func TestACallsNamesAreWholeWhereTheyFit(t *testing.T) {
 	}
 }
 
-// namedOf has the world's accounts named cells long: work-team-plan…,
-// personal-research…, side-hustle-consulting…, each cut to cells.
 func namedOf(cells int) func(*status.Document) {
 	long := map[string]string{
 		"work": "work-team-plan-ledger-ops", "personal": "personal-research-notes", "side": "side-hustle-consulting-co",
@@ -879,15 +743,6 @@ func namedOf(cells int) func(*status.Document) {
 	}
 }
 
-// The lines' names are a column of names, at least 8 cells of label, at their
-// natural the widest, beside the state words, at least leastStanding, as the
-// sweep can't see a cut beside the cords: each name is whole wherever the
-// lines' row holds it, what follows it, and the words' least, else narrowed
-// toward its least, the name column's 14 with personal's marks; and each
-// account's lead, ● at its cap, ■ limit reached and ● open, is whole wherever
-// the names' least leaves it room. A line of one row has its week's bar, 21
-// cells to its words, between. Of names of 8, 14 and 22 cells, at every width
-// from 100 to 220, at each step.
 func TestTheLinesNamesAndStateLeadsAreWholeWhereTheyFit(t *testing.T) {
 	t.Parallel()
 	const namesLeast = 14
@@ -931,8 +786,6 @@ func TestTheLinesNamesAndStateLeadsAreWholeWhereTheyFit(t *testing.T) {
 	}
 }
 
-// namedWhole reports whether a row of rows names the label given whole from
-// column x, as a line's name row does.
 func namedWhole(rows []string, x int, label string) bool {
 	return slices.ContainsFunc(rows, func(r string) bool {
 		cells := []rune(r)
@@ -940,8 +793,6 @@ func namedWhole(rows []string, x int, label string) bool {
 	})
 }
 
-// columnsDrawn are where the Switchboard of doc puts a call's parts and its
-// own, as f lays it, in cords or in lanes.
 func columnsDrawn(f Frame, doc status.Document) boardColumns {
 	laid := f.switchboardLaid(doc, routedAt)
 	if laid.lanes {
@@ -950,11 +801,6 @@ func columnsDrawn(f Frame, doc status.Document) boardColumns {
 	return laid.columns
 }
 
-// No natural comes from the calls shown, so the Switchboard's columns hold
-// still as calls come and go and move: with side, of the widest name,
-// running none, as a call with a longer directory than any arrives, as one
-// arrives on side, as a call moves from side, once one has moved, and as one
-// goes. In lanes too.
 func TestTheSwitchboardsColumnsHoldStillAsCallsComeGoAndMove(t *testing.T) {
 	doc := usageWorld(longNamed)
 	arrives := boardCall(id9C2E, "personal", "~/Code/a-directory-named-at-great-length", idleSince(routedAt), "")
@@ -979,9 +825,6 @@ func TestTheSwitchboardsColumnsHoldStillAsCallsComeGoAndMove(t *testing.T) {
 	}
 }
 
-// With no call moved, there's no from column, and the plugs are two cells
-// after what a call is doing takes; with one, the column's natural is the
-// widest name configured, whichever account the move left.
 func TestTheFromColumnIsTheWidestNameWhereACallHasMovedElseNone(t *testing.T) {
 	doc := usageWorld(longNamed)
 	m := frameOf(160, 44).Moment(doc, routedAt)
@@ -1005,7 +848,6 @@ func TestTheFromColumnIsTheWidestNameWhereACallHasMovedElseNone(t *testing.T) {
 	}
 }
 
-// stripped are the calls given with no move bringing any of them.
 func stripped(calls []views.Call) []views.Call {
 	calls = slices.Clone(calls)
 	for i := range calls {
@@ -1014,8 +856,6 @@ func stripped(calls []views.Call) []views.Call {
 	return calls
 }
 
-// onSide are n idle calls on side, each its cord bent, the first come from
-// work.
 func onSide(n int) []views.Call {
 	calls := make([]views.Call, n)
 	for i := range calls {
@@ -1025,13 +865,6 @@ func onSide(n int) []views.Call {
 	return calls
 }
 
-// The board's form never hangs on a move: whether its bent cords fit is
-// reckoned on a bends' room that's the lesser of the rooms with and without
-// the from column, so cords or lanes is the width's, the names configured's
-// and the bent cords' alone. Ten accounts' calls, and 20 calls bent on side
-// of accounts named up to 22 cells, draw the same form with no call moved as
-// with one, where the from column's arrival would narrow or widen the room
-// laid past them.
 func TestTheBoardsBentCordsNeverTurnItToLanesOnAMove(t *testing.T) {
 	worlds := []struct {
 		name  string
@@ -1052,9 +885,6 @@ func TestTheBoardsBentCordsNeverTurnItToLanesOnAMove(t *testing.T) {
 	}
 }
 
-// The board's form never hangs on its data: under 100 columns it's lanes and
-// from 100 cords, with no call moved as with one, so the first move never
-// turns the whole view.
 func TestTheBoardsFormNeverHangsOnAMove(t *testing.T) {
 	doc := usageWorld(longNamed)
 	moved, still := longCalls(), stripped(longCalls())
