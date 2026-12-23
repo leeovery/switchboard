@@ -17,7 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// recordsOfLines are the records of lines, each decoded once, in order.
 func recordsOfLines(lines []ledger.Line) []lineRecord {
 	records := make([]lineRecord, len(lines))
 	for i := range lines {
@@ -26,12 +25,6 @@ func recordsOfLines(lines []ledger.Line) []lineRecord {
 	return records
 }
 
-// dressed has l say what a router's line says beyond what the generated
-// runs give, each now and then, as the seed's r draws it: the client that
-// sent it, its betas, its shape, its answer's id, model and blocks, its
-// client going away, and, where neither its client went nor its router cut
-// it off, its upstream breaking its answer off; and the pool it was routed
-// in, one of two, or none, as before pools.
 func dressed(r *rand.Rand, l *ledger.Line) {
 	l.Agent = []string{"", "claude-cli/2.1.300 (external, cli)", "claude-cli/2.2.0"}[r.IntN(3)]
 	for _, beta := range []string{"claude-code-20250219", "context-1m-2025-08-07", "interleaved-thinking-2025-05-14"} {
@@ -58,11 +51,7 @@ func dressed(r *rand.Rand, l *ledger.Line) {
 	l.Pool = []string{"", "b2n8", "q7mt"}[r.IntN(3)]
 }
 
-// twinOf is l but for what no record of it holds, as the seed's r draws it:
-// what its headers hint, the shape's settings no row reads, the rest of its
-// user agent after its name and version, its betas' dates, its kind among
-// those a row counts among the requests, its usage's bytes, and a usage
-// header that's no window's nor its status. Its record is l's.
+// twinOf differs from l only in what no record holds.
 func twinOf(r *rand.Rand, l ledger.Line) ledger.Line {
 	twin := l
 	twin.ParentAgentID, twin.AgentType, twin.Compaction, twin.Compacted = "parent", "Explore", "auto", "manual"
@@ -93,9 +82,6 @@ func twinOf(r *rand.Rand, l ledger.Line) ledger.Line {
 	return twin
 }
 
-// rewritten is usage written again, its counts as they were, its keys in
-// another order and spaced otherwise: usage itself where it's none, or
-// isn't an object.
 func rewritten(usage json.RawMessage) json.RawMessage {
 	var counts map[string]json.RawMessage
 	if json.Unmarshal(usage, &counts) != nil || counts == nil {
@@ -108,7 +94,6 @@ func rewritten(usage json.RawMessage) json.RawMessage {
 	return b.Bytes()
 }
 
-// mustJSON is v as JSON: v is one that always encodes.
 func mustJSON(v any) []byte {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -117,12 +102,6 @@ func mustJSON(v any) []byte {
 	return data
 }
 
-// shownOfLines are all the Log and a turn show of the lines filed by now,
-// read alike: the Log's table over the days they span, what each day's
-// lines count, and each row's details; each turn of the session "s", opened,
-// its requests' rows and their details; the rows requests prints; each day's
-// sessions, as the find holds them; and the sessions the Log wants the
-// store to hold.
 func shownOfLines(lines []ledger.Line, prices ledger.Table, now time.Time) []any {
 	var shown []any
 	read := (&logGrowing{lines: lines, prices: prices}).readAtOnce(now)
@@ -159,12 +138,6 @@ func shownOfLines(lines []ledger.Line, prices ledger.Table, now time.Time) []any
 	return append(shown, ReadLog(prices).Wanted(Stream{}, RecordsOf(held)))
 }
 
-// Two lines alike in all their records hold, as a line is to its twin,
-// written otherwise only where no record reads it, give the Log, a turn,
-// requests and the find the same: so whatever a row, its details or its
-// count shows is its record's, read raw or restored alike. The runs' lines
-// are dressed in all a router's line says, among them lines without ids,
-// and the twins drawn afresh for each line.
 func TestTwoLinesWhoseRecordsAreEqualGiveEqualRows(t *testing.T) {
 	t.Parallel()
 	for seed := range uint64(40) {
@@ -188,9 +161,6 @@ func TestTwoLinesWhoseRecordsAreEqualGiveEqualRows(t *testing.T) {
 	}
 }
 
-// The store's request of a line is the one its record decodes, as a turn's
-// rows count a request of it the store hasn't been fed in its turn: one
-// decoding of a line for both.
 func TestALinesRecordDecodesTheStoresRequestOfIt(t *testing.T) {
 	for seed := range uint64(20) {
 		lines, _ := pagedRun(seed)
@@ -202,11 +172,6 @@ func TestALinesRecordDecodesTheStoresRequestOfIt(t *testing.T) {
 	}
 }
 
-// A line's record counts its request as its line does, of every kind a line
-// may say, of a session or of none: a request where ledger.Line.Counted
-// counts it, a session's where it's of one too, as a line's isRequest has
-// it, toward the session its line's CountedSession gives, and gone upstream
-// as its Upstream says. So no rule of the record's own decides what counts.
 func TestALinesRecordCountsItsRequestAsItsLineDoes(t *testing.T) {
 	for _, kind := range []string{ledger.KindMessage, ledger.KindCheck, ledger.KindCount, "", "batch"} {
 		for _, session := range []string{"", "s"} {
@@ -223,10 +188,6 @@ func TestALinesRecordCountsItsRequestAsItsLineDoes(t *testing.T) {
 	}
 }
 
-// A line's record holds a list its line gives empty as none, as of a line
-// that gives none: the accounts its request went out on that couldn't serve
-// it, and the tools its answer called. So what's restored of it is the
-// record decoded, whichever its line gave.
 func TestALinesRecordHoldsAnEmptyListAsNone(t *testing.T) {
 	none, empty := recordedLine(), recordedLine()
 	none.Tried, none.Answer.Tools = nil, nil
@@ -236,7 +197,6 @@ func TestALinesRecordHoldsAnEmptyListAsNone(t *testing.T) {
 	}
 }
 
-// recordedLine is a line that says something of every fact a record holds.
 func recordedLine() ledger.Line {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 123_000_000, time.UTC)
 	return ledger.Line{
@@ -254,8 +214,7 @@ func recordedLine() ledger.Line {
 	}
 }
 
-// recordEdits change each fact a record holds, by its field's name, from
-// what recordedLine's record holds.
+// Every field of a record needs an edit here.
 var recordEdits = map[string]func(r *lineRecord){
 	"request":  func(r *lineRecord) { r.request = "r2" },
 	"at":       func(r *lineRecord) { r.at.nsec++ },
@@ -310,8 +269,6 @@ var recordEdits = map[string]func(r *lineRecord){
 	"pool":  func(r *lineRecord) { r.pool = "b2n8" },
 }
 
-// fieldNames are the names of the fields of the struct type t, those of the
-// structs it embeds in place of them.
 func fieldNames(t reflect.Type) []string {
 	var names []string
 	for f := range t.Fields() {
@@ -324,10 +281,6 @@ func fieldNames(t reflect.Type) []string {
 	return names
 }
 
-// A record's sum is of every fact it holds, and of nothing else: two
-// records alike, each of its own line, sum alike, and one that differs in
-// any fact from another sums otherwise. Every field a record holds has its
-// edit here, so a fact added to it is summed.
 func TestALineRecordsSumIsOfEveryFactItHolds(t *testing.T) {
 	a, b := recordedLine(), recordedLine()
 	base := lineRecordOf(&a)

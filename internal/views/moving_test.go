@@ -33,8 +33,7 @@ func TestAPinThatMovesMovesTheSessionsOnTheAccountsItDoesntName(t *testing.T) {
 		}
 		return s
 	}
-	// split's conversation, of Claude Opus 5.5, runs on side; its titles,
-	// of Claude Haiku 4.5, go to work.
+	// split's conversation runs on side, its Haiku titles on work.
 	running := []status.Session{on(onWork, "", "work"), on(onSide, "", "side"), on(ownPin, "work", "work"), on(split, "", "side", "work")}
 	listed := []views.ListedSession{
 		{Session: onWork, Account: "work", MoveCost: cost(onWorkC)},

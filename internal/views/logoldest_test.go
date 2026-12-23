@@ -33,8 +33,7 @@ func TestTheOldestDayIsTheLaterOfTheLedgersFirstAndTheOldestItKeeps(t *testing.T
 			if got.Day.Date != tt.want || got.Keep != keep || !got.Day.Start.Equal(views.Today(got.Day.Start).Start) {
 				t.Errorf("the oldest day is %+v, want %s, kept %v", got, tt.want, keep)
 			}
-			// Where the keep, not the ledger's first day, makes it the oldest,
-			// it's the oldest day the ledger's files are kept on till today.
+			// Only where the keep, not the first day, sets the oldest.
 			if keep == dayfile.Forever || tt.first.IsZero() || got.Day.Date == views.Today(tt.first).Date {
 				return
 			}

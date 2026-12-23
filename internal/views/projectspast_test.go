@@ -15,32 +15,23 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// september is the local time on the given day of September 2026, at
-// hour:minute.
 func september(day, hour, minute int) time.Time {
 	return time.Date(2026, 9, day, hour, minute, 0, 0, time.Local)
 }
 
-// The sessions of the past periods' tests, at framesNow, Thursday 1
-// October, last week Monday 21 to Sunday 27 September.
 const (
-	// begunBefore began on Saturday 19 September in api, and ended on
-	// Monday 21st.
+	// From Saturday 19 to Monday 21 September, in api.
 	begunBefore = "b0000000-0000-4000-8000-000000000001"
-	// endedInside ran on Tuesday 22nd alone, in switchboard.
+	// Tuesday 22 alone, in switchboard.
 	endedInside = "b0000000-0000-4000-8000-000000000002"
-	// stillRunning ran in api on Wednesday 23rd and Sunday 27th, and runs
-	// now in web, sending nothing since.
+	// In api on the 23rd and 27th, and running now in web with nothing sent since.
 	stillRunning = "b0000000-0000-4000-8000-000000000003"
-	// wentOnLater ran in switchboard on Saturday 26th, and again on Tuesday
-	// 29th.
+	// In switchboard on the 26th and again on the 29th.
 	wentOnLater = "b0000000-0000-4000-8000-000000000004"
-	// todayOnly runs in web, sending today alone.
+	// In web, today alone.
 	todayOnly = "b0000000-0000-4000-8000-000000000005"
 )
 
-// pastWeekWorld is the past periods' tests' lines, as the constants above
-// tell them, oldest first.
 func pastWeekWorld() []ledger.Held {
 	return byArrival(slices.Concat(
 		projectAsks(begunBefore, "/code/api", "/code/api", "work", september(19, 9, 0), september(21, 9, 0), september(21, 9, 1), september(21, 9, 2)),
@@ -51,14 +42,11 @@ func pastWeekWorld() []ledger.Held {
 	))
 }
 
-// byArrival are the lines given, oldest first, as the ledger files them.
 func byArrival(lines []ledger.Held) []ledger.Held {
 	slices.SortStableFunc(lines, func(a, b ledger.Held) int { return a.At.Compare(b.At) })
 	return lines
 }
 
-// requestsOn are how many of the lines given arrived on the days from the
-// one with the date first to the one with the date last.
 func requestsOn(lines []ledger.Held, first, last string) int {
 	n := 0
 	for _, h := range lines {
@@ -69,20 +57,10 @@ func requestsOn(lines []ledger.Held, first, last string) int {
 	return n
 }
 
-// instantOf is the instant t, written in UTC, to compare.
 func instantOf(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-// Last week's projects and List are of its days alone, as now's are of its
-// own: each project's sessions, requests and worth those of its days, so
-// every project's together come to the same days' sums; none running, none
-// live, none doing anything, though one runs now, and is counted where it
-// last ran in the period, not where it runs now; each session's requests
-// and worth the period's, one that went on after it first, by its start,
-// then those that ended in it, by the day they ended; one begun before it
-// started at its first request. The List rows each as its project's
-// SESSIONS does, and neither tells anything afresh of what runs now.
 func TestAPastWeeksProjectsAndListAreOfItsDaysAlone(t *testing.T) {
 	world := pastWeekWorld()
 	days := heldDays(framesNow, world...)
@@ -161,11 +139,6 @@ func TestAPastWeeksProjectsAndListAreOfItsDaysAlone(t *testing.T) {
 	}
 }
 
-// A session with requests in a period gone sits first in its List where it
-// went on after its last day, as one running does at now: where it made a
-// request on a day after it, today among them, or runs now; never where it
-// sent only a token count after it, or nothing. Either way its requests and
-// worth are the period's alone.
 func TestASessionOfAPeriodGoneSitsFirstWhereItWentOnAfterIt(t *testing.T) {
 	const dir = "/code/switchboard"
 	tests := []struct {
@@ -213,9 +186,6 @@ func TestASessionOfAPeriodGoneSitsFirstWhereItWentOnAfterIt(t *testing.T) {
 	}
 }
 
-// Sessions that went on after a period gone sit first by their start, the
-// oldest first, however they ended in the period and whatever their ids,
-// on the List and a project's SESSIONS alike.
 func TestSessionsThatWentOnAfterAPeriodGoneSitByTheirStart(t *testing.T) {
 	const dir = "/code/switchboard"
 	const later, earlier = "b0000000-0000-4000-8000-000000000009", "b0000000-0000-4000-8000-000000000008"
@@ -257,10 +227,6 @@ func TestSessionsThatWentOnAfterAPeriodGoneSitByTheirStart(t *testing.T) {
 	}
 }
 
-// keepingLedger is a ledger of the lines given, as ledgerOfLines files them,
-// keeping those of the day with the date from and after alone, as a ledger
-// whose lines before it were pruned, as its FirstLinesDay tells, or failing
-// to tell where err is given.
 type keepingLedger struct {
 	linesLedger
 	from string
@@ -282,16 +248,10 @@ func (l keepingLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// keptFrom is a ledger of the lines given keeping those from the 1st of
-// September, as keepingLedger has it.
 func keptFrom(lines ...ledger.Held) keepingLedger {
 	return keepingLedger{linesLedger: ledgerOfLines(lines...), from: "2026-09-01"}
 }
 
-// A day gone is charted by the hour of its own fold, its hours not now's
-// and none to come, on Projects and on Accounts alike, the fold chosen as
-// HoursFold chooses it; given no fold, or another day's, today's among them,
-// it's charted by the day.
 func TestADayGoneIsChartedByItsOwnFoldsHoursAlone(t *testing.T) {
 	const dir = "/code/switchboard"
 	world := byArrival(slices.Concat(
@@ -349,12 +309,6 @@ func TestADayGoneIsChartedByItsOwnFoldsHoursAlone(t *testing.T) {
 	}
 }
 
-// One choice of fold charts a day by the hour: the tail's wherever it's of
-// that day, today's at now, a read of today never standing for it, and the
-// day it turned from, as till its first read after midnight, though the
-// day's read is given; else of a day gone, its read, its hours known; none
-// where neither is that day's with its hours known, nor of a period of
-// more than a day.
 func TestOneChoiceOfFoldChartsADayByTheHour(t *testing.T) {
 	const dir = "/code/switchboard"
 	lines := byArrival(slices.Concat(
@@ -396,11 +350,6 @@ func TestOneChoiceOfFoldChartsADayByTheHour(t *testing.T) {
 	}
 }
 
-// A day gone's hours are known where the ledger keeps its lines, as where
-// its lines begin says, a quiet day's too, which is charted by its empty
-// hours; where it no longer keeps them, as where it keeps none at all, the
-// day is charted by the day; where it can't tell where they begin, every
-// day reads as kept.
 func TestADayGonesHoursAreKnownWhereTheLedgerKeepsItsLines(t *testing.T) {
 	const dir = "/code/switchboard"
 	busy := projectAsks(endedInside, dir, dir, "work", september(29, 10, 0), september(30, 22, 0))
@@ -434,15 +383,6 @@ func TestADayGonesHoursAreKnownWhereTheLedgerKeepsItsLines(t *testing.T) {
 	}
 }
 
-// Where some of a period gone's days are no longer kept, its lines pruned,
-// the first day whose sessions are kept is told, alike on Projects, a
-// project's page and the List, and whether every day of the period from the
-// day the work began is before it, the ledger's keep applied at now. The
-// days told are the days none of whose sessions is counted, and no others.
-// Nothing is told at now, nor where the period's first day counted is kept,
-// nor where the period lies before the work began, nor where when it began,
-// or where the ledger's lines begin, isn't known: each counts every session
-// held of its days. Where the ledger keeps no lines at all, none is kept.
 func TestTheDaysOfAPeriodGoneWhoseSessionsAreNoLongerKeptAreTold(t *testing.T) {
 	const dir = "/code/switchboard"
 	world := byArrival(slices.Concat(
@@ -512,19 +452,13 @@ func TestTheDaysOfAPeriodGoneWhoseSessionsAreNoLongerKeptAreTold(t *testing.T) {
 	}
 }
 
-// linelessSides is a ledger of the sides given and no day's lines, as no
-// ledger is: one keeps a day's side only as long as its lines.
+// No real ledger keeps a day's side without its lines.
 type linelessSides struct{ sidedLedger }
 
 func (linelessSides) FirstLinesDay(time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("no day's lines: %w", fs.ErrNotExist)
 }
 
-// Where the ledger no longer keeps a day's lines, as where its lines begin
-// says, the day is no longer kept whole, though its side were read: none of
-// its sessions is counted, the period says every day of it is gone, and
-// it's charted by the day, on Accounts too. The ledger never keeps a day's
-// side without its lines, but the one rule holds whatever it keeps.
 func TestADayWhoseLinesAreGoneIsGoneThoughItsSideIsRead(t *testing.T) {
 	const dir = "/code/switchboard"
 	build := views.Digests{}.Day()

@@ -12,42 +12,22 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// beyondNow is when the lanes past their view's end are built: Thursday 1
-// October 2026, 13:42 UTC, so the live week view ends on Wednesday 7th at
-// 13:40.
+// A Thursday, so the live week view ends on Wednesday the 7th at 13:40.
 var beyondNow = time.Date(2026, 10, 1, 13, 42, 0, 0, time.UTC)
 
-// beyondPolicy shares a second week, "7d_x", among every model, after the
-// week the week view is named for.
+// A second week every model shares, after the one the week view is named for.
 var beyondPolicy = score.Policy{Shared: []string{"5h", "7d", "7d_x"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
 
-// beyondDoc is a document of side alone, read as beyondNow, keeping the
-// reserve given, its 5-hour window 10% used, resetting in two hours, and its
-// weeks as given.
 func beyondDoc(reserve float64, weeks ...quota.Window) status.Document {
 	windows := append([]quota.Window{{Key: "5h", Label: "Session", Utilization: 0.1, ResetsAt: beyondNow.Add(2 * time.Hour)}}, weeks...)
 	side := status.Account{ID: "side", Label: "side", TokenSet: true, FetchedAt: beyondNow, Reserve: reserve, Windows: windows}
 	return status.Document{GeneratedAt: beyondNow, Source: status.SourceRouter, Router: status.Health{Healthy: true}, Accounts: []status.Account{side}}.WorkedOut(beyondPolicy)
 }
 
-// week is the week with the given key, used as given, resetting in the
-// hours given.
 func week(key string, used float64, hours int) quota.Window {
 	return quota.Window{Key: key, Label: key, Utilization: used, ResetsAt: beyondNow.Add(time.Duration(hours) * time.Hour)}
 }
 
-// A lane has, past its live view's end, the stretches it would have were it
-// drawn on till the view's window resets, as the moment has its account
-// stand: a run-out to its limit, or to its cap where its reserve holds,
-// beginning after the view's last column and before its window resets, from
-// when the moment has it run out, projected, back as its window resets, and
-// said from the column after the last; none where the run-out falls inside
-// the view, which its own stretches have, nor judging the 5-hour, its window
-// resetting inside it, nor of another week running out after the view's
-// resets, nor in a week gone, stepped back to. This week stepped back to,
-// holding now, has them past its last day as the live view has them past
-// its end. Its lane over the view is as it was: with room all along, or
-// running out inside it.
 func TestALaneHasWhatItWouldPastItsViewsEndBeforeItsWindowResets(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -100,11 +80,6 @@ func TestALaneHasWhatItWouldPastItsViewsEndBeforeItsWindowResets(t *testing.T) {
 	}
 }
 
-// A lane has room all week only where it has room through every column from
-// now's and nothing past its view's end before the view's window resets: a
-// run-out in the gap between the two, to its limit or its cap, says it
-// hasn't, where every column has room; one after the reset, of another
-// week, leaves it so.
 func TestALaneHasRoomAllWeekOnlyWithNothingPastItsViewBeforeItsWindowResets(t *testing.T) {
 	tests := []struct {
 		name string

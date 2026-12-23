@@ -13,13 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// heldPast is what was judged of a timeline's past, each account as it stood
-// at the moment of each column before now's, or of every column of a week
-// gone, and what that was judged from: the timeline, by its span, its
-// columns and now's; the key of the window judged; the readings, as
-// heldReadings knows them, and how far back they reach; the days before the
-// readings history's keep, by their dates; the policy; and each account, as
-// pastOf knows it, in the moment's order.
+// heldPast is the judged past, reused from look to look. holds compares every
+// input judgePast reads, so anything new it reads must be compared too.
 type heldPast struct {
 	start, end         time.Time
 	columns, nowColumn int
@@ -31,16 +26,13 @@ type heldPast struct {
 	accounts           []pastOf
 }
 
-// heldReadings knows the readings a past was judged from by how many there
-// were, and their first and last: as the readings history only gains, oldest
-// first, what's given again is what was judged from where all three are as
-// they were.
+// The readings history only gains, oldest first, so the count, first and last
+// reading identify it.
 type heldReadings struct {
 	n           int
 	first, last readings.Reading
 }
 
-// heldReadingsOf knows the readings given, as heldReadings does.
 func heldReadingsOf(read []readings.Reading) heldReadings {
 	if len(read) == 0 {
 		return heldReadings{}
@@ -48,13 +40,6 @@ func heldReadingsOf(read []readings.Reading) heldReadings {
 	return heldReadings{n: len(read), first: read[0], last: read[len(read)-1]}
 }
 
-// pastOf is an account's past: what Then reads of the account besides its
-// readings, its id, whether its token is usable, its reserve and whether it
-// holds, and the holds the router told of; the readings of every account,
-// as status.Index indexes them once for them all, those the days before the
-// keep stand for among them; the resets of the view's window its own give;
-// how it stood at each column's moment; and when it was first read, where
-// it's new in the timeline, as newSince has it.
 type pastOf struct {
 	id           string
 	tokenSet     bool
@@ -67,8 +52,7 @@ type pastOf struct {
 	since        time.Time
 }
 
-// holds reports whether the past held was judged from what's given, so
-// judging it again would give it again.
+// Days before Kept are compared by date alone, their summaries taken as final.
 func (p heldPast) holds(from LanesFrom) bool {
 	tl, m := from.Timeline, from.Moment
 	if !p.start.Equal(tl.Start) || !p.end.Equal(tl.End) || p.columns != tl.Columns || p.nowColumn != tl.NowColumn() ||
@@ -84,10 +68,8 @@ func (p heldPast) holds(from LanesFrom) bool {
 	return true
 }
 
-// told are the holds of the account with the given id the router told of,
-// as the moment's Told has them, where the timeline holds now; on a week
-// gone, those its events tell alone, as one no event tells, from before
-// anything, is known only to hold now.
+// On a week gone, a hold no event dates is known only to hold now, so it's left
+// out.
 func (from LanesFrom) told(id string) []status.Span {
 	told := from.Moment.Told(id)
 	if from.Timeline.NowColumn() >= 0 {
@@ -96,33 +78,29 @@ func (from LanesFrom) told(id string) []status.Span {
 	return slices.DeleteFunc(told, func(s status.Span) bool { return s.From.IsZero() })
 }
 
-// of reports whether the past is the account a's, the router having told of
-// the holds given.
 func (p pastOf) of(a status.AccountNow, told []status.Span) bool {
 	return p.id == a.ID && p.tokenSet == a.TokenSet && p.reserve == a.Reserve && p.reserveHolds == a.ReserveHolds &&
 		slices.EqualFunc(p.told, told, sameSpan)
 }
 
-// sameReach reports whether two reaches are the one, instant for instant.
 func sameReach(a, b status.Reach) bool {
 	return a.Kept.Equal(b.Kept) && a.Seen.Equal(b.Seen)
 }
 
-// sameSpan reports whether two spans are the one hold.
 func sameSpan(a, b status.Span) bool {
 	return a.Kind == b.Kind && a.From.Equal(b.From) && a.Until.Equal(b.Until) && slices.Equal(a.Windows, b.Windows)
 }
 
-// judgePast is the past of the timeline given, as heldPast has it, each
-// account at each column's moment as l judges it stood, by its readings, the
-// days before the readings history's keep standing for theirs: every one of
-// them, as those after a moment tell when a hold then lifted, indexed once.
+// Every reading is indexed, those after a moment too: they tell when a hold
+// then lifted.
 func (l Lanes) judgePast(from LanesFrom) heldPast {
 	m, tl, then := from.Moment, from.Timeline, l.judging()
 	past := heldPast{
 		start: tl.Start, end: tl.End, columns: tl.Columns, nowColumn: tl.NowColumn(), key: from.viewKey(),
 		read: heldReadingsOf(from.Readings), reach: from.reach(), summarised: from.summarisedDays(), policy: m.Policy(),
 	}
+	// Only the columns before now's are judged, every one of a week gone: the rest
+	// come from the moment.
 	judged := max(tl.Columns, 0)
 	if now := tl.NowColumn(); now >= 0 {
 		judged = now
@@ -143,15 +121,12 @@ func (l Lanes) judgePast(from LanesFrom) heldPast {
 	return past
 }
 
-// firstReads are when the readings first read each account, by its id, and
-// when the first of them all was read, zero where there are none.
 type firstReads struct {
 	of    map[string]time.Time
 	first time.Time
 }
 
-// firstReadsOf are the first reads of the readings given, in whatever order,
-// as a tail carries each window's run in before the rest.
+// The readings are in no order: a tail carries each window's run in first.
 func firstReadsOf(read []readings.Reading) firstReads {
 	f := firstReads{of: make(map[string]time.Time)}
 	for _, r := range read {
@@ -165,9 +140,6 @@ func firstReadsOf(read []readings.Reading) firstReads {
 	return f
 }
 
-// newSince is when the account with the given id was first read, where it's
-// new in the timeline tl: first read inside it, while the readings reach back
-// before it, another account read by then; zero else.
 func (f firstReads) newSince(id string, tl Timeline) time.Time {
 	at, ok := f.of[id]
 	if !ok || !f.first.Before(tl.Start) || !tl.holds(at) {
@@ -176,9 +148,8 @@ func (f firstReads) newSince(id string, tl Timeline) time.Time {
 	return at
 }
 
-// readingsAll are the readings the past is judged by, each account's oldest
-// first: those the days before the readings history's keep stand for, then
-// those it holds, given, themselves where the days stand for none.
+// The made-up readings are all before Kept, so putting them first keeps each
+// account's oldest first.
 func (from LanesFrom) readingsAll() []readings.Reading {
 	summarised := from.summarised()
 	if len(summarised) == 0 {
@@ -187,8 +158,6 @@ func (from LanesFrom) readingsAll() []readings.Reading {
 	return slices.Concat(summarised, from.Readings)
 }
 
-// summarisedDays are the dates of the days given before the readings
-// history's keep, which their summaries stand for.
 func (from LanesFrom) summarisedDays() []string {
 	var dates []string
 	for _, s := range from.Days {
@@ -199,20 +168,15 @@ func (from LanesFrom) summarisedDays() []string {
 	return dates
 }
 
-// beforeKept reports whether the day with the given date starts before the
-// readings history's keep, in the timeline's time zone: none does where the
-// keep is zero, as nothing starts before that.
+// A zero Kept puts no day before it.
 func (from LanesFrom) beforeKept(date string) bool {
 	day, ok := dayfile.Civil(date)
 	return ok && dayStartOf(day, from.Timeline.Start.Location()).Before(from.Kept)
 }
 
-// summarised are the readings the days given before the readings history's
-// keep stand for, as their summaries have them, oldest first: of each
-// account each day, a reading of each window it read at the day's start,
-// with room, but where the day before left it at a limit, as Then judges
-// whether that holds on; one at each reset it saw, with room; and one at each
-// limit it reached, spent, till the window was to reset.
+// summarised makes up readings for the days whose real ones are gone: each
+// window with room at the day's start, unless the day before left it at a
+// limit, one at each reset, and a spent one at each limit.
 func (from LanesFrom) summarised() []readings.Reading {
 	var read []readings.Reading
 	for _, s := range from.Days {
@@ -228,9 +192,7 @@ func (from LanesFrom) summarised() []readings.Reading {
 	return read
 }
 
-// dayRead are the readings an account's day stands for, as summarised has
-// them, oldest first, the day starting at start, those of the days before it
-// given, oldest first.
+// before must hold the earlier days' readings, so days are taken oldest first.
 func dayRead(a ledger.AccountDay, start time.Time, before []readings.Reading) []readings.Reading {
 	var read []readings.Reading
 	for _, key := range slices.Sorted(maps.Keys(a.Highest)) {
@@ -248,9 +210,6 @@ func dayRead(a ledger.AccountDay, start time.Time, before []readings.Reading) []
 	return read
 }
 
-// leftAtLimit reports whether the last of the readings given, oldest first,
-// as summarised has them, of the window with the given key of the account
-// with the given id is one at a limit it reached.
 func leftAtLimit(read []readings.Reading, id, key string) bool {
 	for _, r := range slices.Backward(read) {
 		if r.Account == id && r.Key == key {
@@ -260,7 +219,6 @@ func leftAtLimit(read []readings.Reading, id, key string) bool {
 	return false
 }
 
-// byReadingTime orders readings oldest first.
 func byReadingTime(a, b readings.Reading) int {
 	return a.At.Compare(b.At)
 }

@@ -13,11 +13,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// framesNow is the clock the signed-off frames of stepping back are drawn
-// at: Thursday 1 October 2026, 14:42.
+// The signed-off frames' clock.
 var framesNow = time.Date(2026, 10, 1, 14, 42, 0, 0, time.Local)
 
-// civilDate is the day with the given date, as dayfile.Civil gives one.
 func civilDate(date string) time.Time {
 	day, ok := dayfile.Civil(date)
 	if !ok {
@@ -26,8 +24,6 @@ func civilDate(date string) time.Time {
 	return day
 }
 
-// press steps the period by the key given at now, weeks starting on starts,
-// the work begun at began: < back, > on, - shorter and + longer.
 func press(p views.Period, key rune, now time.Time, starts time.Weekday, began time.Time) (views.Period, bool) {
 	switch key {
 	case '<':
@@ -42,8 +38,6 @@ func press(p views.Period, key rune, now time.Time, starts time.Weekday, began t
 	panic("not a key: " + string(key))
 }
 
-// pressed is the period of the length given, now, stepped by each key in
-// turn at now, as press has it, failing the test where one doesn't step it.
 func pressed(t *testing.T, length views.Length, keys string, now time.Time, starts time.Weekday, began time.Time) views.Period {
 	t.Helper()
 	p := length.Now()
@@ -57,25 +51,16 @@ func pressed(t *testing.T, length views.Length, keys string, now time.Time, star
 	return p
 }
 
-// dialSaid is what the dial says of a period: its name, title and words
-// within it, and its span's dates.
 type dialSaid struct {
 	name, title, within string
 	span                views.SpanOf
 }
 
-// dialSaidOf is what the dial says of the period at now, weeks starting on
-// starts, the work begun at began.
 func dialSaidOf(p views.Period, now time.Time, starts time.Weekday, began time.Time) dialSaid {
 	d := views.DialOf(p, now, starts, began)
 	return dialSaid{name: d.Name(), title: d.Title(), within: d.Within(), span: p.SpanOn(now, starts)}
 }
 
-// Stepping back moves each length's last day back a length at a time, and
-// names the period as the signed-off dial does: at Thursday 1 October 2026,
-// weeks starting on Monday, today, yesterday, then Tue 29 Sep; this week,
-// last week, then the week of its first day; and the longer lengths to
-// their last day, 12 months with its year, as it isn't now's.
 func TestEachLengthStepsBackAndIsNamedAsTheFramesNameIt(t *testing.T) {
 	tests := []struct {
 		length              views.Length
@@ -115,12 +100,6 @@ func TestEachLengthStepsBackAndIsNamedAsTheFramesNameIt(t *testing.T) {
 	}
 }
 
-// The heading's readout says the period's range, which - and + change
-// alone, and when it is, which < and > change alone: at now today, this
-// week, or now; one back yesterday, last week, or to its last day; further
-// back a day's date, a week's days, or to its last day; a date with its
-// year where it isn't now's, and a week's days across months and years. -
-// stops at the shortest range and + at the longest.
 func TestTheReadoutSaysTheRangeAndWhen(t *testing.T) {
 	midOctober := time.Date(2026, 10, 15, 9, 0, 0, 0, time.Local)
 	midJanuary := time.Date(2026, 1, 14, 9, 0, 0, 0, time.Local)
@@ -162,9 +141,6 @@ func TestTheReadoutSaysTheRangeAndWhen(t *testing.T) {
 	}
 }
 
-// - and + change the length and keep the period's last day: a week length
-// takes the week holding it, 12 weeks the 12 to that week; one reaching
-// today is now, named as now.
 func TestMinusAndPlusKeepThePeriodsLastDay(t *testing.T) {
 	tests := []struct {
 		length      views.Length
@@ -201,8 +177,6 @@ func TestMinusAndPlusKeepThePeriodsLastDay(t *testing.T) {
 	}
 }
 
-// - refuses at today, the shortest, and + at the 12 months, the longest,
-// at now or gone, the period staying as it was.
 func TestMinusAndPlusStopAtTheEnds(t *testing.T) {
 	tests := []struct {
 		length views.Length
@@ -224,8 +198,6 @@ func TestMinusAndPlusStopAtTheEnds(t *testing.T) {
 	}
 }
 
-// > steps on a length at a time and stops at now: from one back, now; from
-// two back, one back; at now it refuses, the period staying now.
 func TestOnStepsBackToNowAndStopsThere(t *testing.T) {
 	for _, length := range views.Lengths() {
 		t.Run(length.Name(), func(t *testing.T) {
@@ -242,8 +214,6 @@ func TestOnStepsBackToNowAndStopsThere(t *testing.T) {
 	}
 }
 
-// Weeks starting on Sunday end on Saturday: a week length steps back by
-// them, and - and + keep their Saturday.
 func TestWeeksStartingOnSundayStepByTheirWeeks(t *testing.T) {
 	tests := []struct {
 		length      views.Length
@@ -271,8 +241,6 @@ func TestWeeksStartingOnSundayStepByTheirWeeks(t *testing.T) {
 	}
 }
 
-// Across a year's end, a date carries its year where it isn't now's: a
-// week by its first day's, the rest by their last day's.
 func TestADateCarriesItsYearOnlyWhereItIsntNows(t *testing.T) {
 	now := time.Date(2027, 1, 11, 9, 30, 0, 0, time.Local)
 	tests := []struct {
@@ -301,9 +269,6 @@ func TestADateCarriesItsYearOnlyWhereItIsntNows(t *testing.T) {
 	}
 }
 
-// 12 months step back a year, to the same date, a 29 February's to the
-// 28th, as AddDate's 1 March would leave a day out; > steps to the 12 months
-// beginning the day after, so from now it always comes back to now.
 func TestTwelveMonthsStepByAYearTheTwentyNinthToTheTwentyEighth(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -333,12 +298,6 @@ func TestTwelveMonthsStepByAYearTheTwentyNinthToTheTwentyEighth(t *testing.T) {
 	}
 }
 
-// Periods tile both ways: every step back ends the day before the period it
-// steps from begins, and every step on begins the day after it ends, but
-// that no 12 months begin on the 1 March after a 29 February, so those after
-// one begin on it; and stepping back then on as many times comes back to
-// now, on every day of three years, a 29 February among them, weeks starting
-// on any day.
 func TestStepsTileAndStepBackToNow(t *testing.T) {
 	for day := civilDate("2027-01-01"); day.Year() < 2030; day = day.AddDate(0, 0, 1) {
 		now := time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, time.Local)
@@ -371,9 +330,6 @@ func TestStepsTileAndStepBackToNow(t *testing.T) {
 	}
 }
 
-// beginsAfter is the date the period of the length a step on from one
-// ending on the date last begins on: the day after; but of 12 months after
-// a 29 February, that 29th, as none begin on the 1 March after one.
 func beginsAfter(length views.Length, last string) string {
 	if length == views.LengthTwelveMonths && strings.HasSuffix(last, "-02-29") {
 		return last
@@ -381,9 +337,6 @@ func beginsAfter(length views.Length, last string) string {
 	return civilDate(last).AddDate(0, 0, 1).Format(time.DateOnly)
 }
 
-// < stops at the period holding the day the work began: it refuses where
-// the period begins on or before that day, the period staying, and the
-// dial says it's the earliest; where that day isn't known, it steps freely.
 func TestBackStopsAtThePeriodHoldingTheFirstDayOfWork(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -422,9 +375,6 @@ func TestBackStopsAtThePeriodHoldingTheFirstDayOfWork(t *testing.T) {
 	}
 }
 
-// A period lying wholly before the day the work began, as a change of pool
-// can leave one held, is at the floor too: < refuses, giving it back, and the
-// dial says it's the earliest.
 func TestAPeriodBeforeTheFirstDayOfWorkIsAtTheFloor(t *testing.T) {
 	began := on("2026-09-25")
 	p := pressed(t, views.LengthThisWeek, "<<", framesNow, time.Monday, time.Time{})
@@ -436,8 +386,6 @@ func TestAPeriodBeforeTheFirstDayOfWorkIsAtTheFloor(t *testing.T) {
 	}
 }
 
-// Where the day the work began isn't known, < steps back freely, more than
-// a year, and the dial never says it's the earliest.
 func TestBackStepsFreelyWhereTheFirstDayOfWorkIsntKnown(t *testing.T) {
 	p := views.LengthThisWeek.Now()
 	for back := range 60 {
@@ -455,9 +403,6 @@ func TestBackStepsFreelyWhereTheFirstDayOfWorkIsntKnown(t *testing.T) {
 	}
 }
 
-// A period gone keeps its dates as the clock moves on: yesterday's day is
-// named by its date the day after. Where the clock goes back to the period
-// or before it, it's now, named as now, and steps from now.
 func TestAPeriodGoneKeepsItsDatesAndIsNowOnceItReachesToday(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -504,8 +449,6 @@ func TestAPeriodGoneKeepsItsDatesAndIsNowOnceItReachesToday(t *testing.T) {
 	}
 }
 
-// A period gone begins where a read of its days begins: at the start of its
-// first local day.
 func TestAPeriodGoneBeginsAtItsFirstDaysStart(t *testing.T) {
 	tests := []struct {
 		length views.Length
@@ -526,11 +469,6 @@ func TestAPeriodGoneBeginsAtItsFirstDaysStart(t *testing.T) {
 	}
 }
 
-// The dial's short name is its length's name at now, as its name is, and
-// gone, never one that says now (today, this week): a day's own name, or in
-// another year its date with its year, the week of a week, and the longer
-// lengths' own names. Yesterday keeps its name on 1 January, its year
-// another: the year is said only of a date.
 func TestShortIsTheLengthsNameNeverOneThatSaysNowGone(t *testing.T) {
 	newYear := time.Date(2027, 1, 1, 9, 0, 0, 0, time.Local)
 	tests := []struct {
@@ -565,11 +503,6 @@ func TestShortIsTheLengthsNameNeverOneThatSaysNowGone(t *testing.T) {
 	}
 }
 
-// The heading keeps room for the widest readout: at now, the widest of
-// every length's at now, which every period at now fits and one fills;
-// gone, the widest of every period gone, which every period gone of a
-// length, stepped back a hundred times at a later year's start, fits, one
-// filling it.
 func TestWidestIsTheWidestReadoutAtNowOrGone(t *testing.T) {
 	cells := func(ranged, when string) int { return utf8.RuneCountInString(ranged) + utf8.RuneCountInString(when) }
 	now := views.DialOf(views.LengthThisWeek.Now(), framesNow, time.Monday, time.Time{})
@@ -605,10 +538,6 @@ func TestWidestIsTheWidestReadoutAtNowOrGone(t *testing.T) {
 	}
 }
 
-// A time in the period is said as Projects' last says it: at now as
-// prose.Lately says it; gone, never now, over a day by its time alone, over
-// more with its weekday in the period's last seven days, else its date, its
-// year where it isn't now's.
 func TestATimeInThePeriodIsSaidByHowFarIntoItItFalls(t *testing.T) {
 	at := func(date string, hour, minute int) time.Time {
 		day := civilDate(date)
@@ -644,8 +573,6 @@ func TestATimeInThePeriodIsSaidByHowFarIntoItItFalls(t *testing.T) {
 	}
 }
 
-// At now, a time in the period is said as Projects' last said it before the
-// dial stepped in time, prose.Lately's, whatever the length.
 func TestATimeAtNowIsSaidAsLatelySaysIt(t *testing.T) {
 	for _, length := range views.Lengths() {
 		d := views.DialOf(length.Now(), framesNow, time.Monday, time.Time{})
@@ -658,8 +585,6 @@ func TestATimeAtNowIsSaidAsLatelySaysIt(t *testing.T) {
 	}
 }
 
-// inZone has the local time zone be loc until the test ends, as a process
-// started there has it.
 func inZone(t *testing.T, loc *time.Location) {
 	t.Helper()
 	was := time.Local
@@ -667,10 +592,6 @@ func inZone(t *testing.T, loc *time.Location) {
 	t.Cleanup(func() { time.Local = was })
 }
 
-// A period's days are the local zone's, however now's told: its steps, where
-// it begins, its words and the times it tells follow the local day, 10 hours
-// west of UTC and 13 east, half an hour after midnight and before it, now
-// told in UTC, whose day and year differ there.
 func TestAPeriodsDaysAreTheLocalZones(t *testing.T) {
 	tests := []struct {
 		date   string
@@ -720,8 +641,6 @@ func TestAPeriodsDaysAreTheLocalZones(t *testing.T) {
 	}
 }
 
-// The ranges are named as the heading's readout names them between - and +,
-// in the order - and + step through them.
 func TestRangeNamesAreTheReadoutsInStepOrder(t *testing.T) {
 	want := []string{"day", "week", "30 days", "12 weeks", "12 months"}
 	if got := views.RangeNames(); !slices.Equal(got, want) {

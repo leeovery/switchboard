@@ -16,11 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// logGrowing is the Log's read grown look by look over a generated run, as
-// the watch grows it: the run's lines, as filed; the read and the store its
-// rows are told by; its lines tabled through the filter, as each look
-// catches them up; which of the run's lines the last look found filed; and
-// the days it spans from.
 type logGrowing struct {
 	t      *testing.T
 	seed   uint64
@@ -34,14 +29,6 @@ type logGrowing struct {
 	from   time.Time
 }
 
-// look grows the read by a read of the ledger's tail at now: today's lines
-// filed since the last look as its gain, or where again says, every one of
-// today's, as a read afresh gives them; and each day before today that
-// gained a line read again whole. The store is fed them first, wanting the
-// sessions of the Log's lines, then the read takes them in, but those it
-// holds, as RecordsToTake has them, the feed's gains told once, as the
-// watch's tail read takes them. The lines tabled are caught up with the read grown, and
-// held to them tabled afresh.
 func (g *logGrowing) look(now time.Time, again bool) {
 	g.t.Helper()
 	today := Today(now)
@@ -84,9 +71,6 @@ func (g *logGrowing) look(now time.Time, again bool) {
 	}
 }
 
-// readAtOnce is the Log's read of every line of the run filed by now, as the
-// Log reads them opening at now: each day's whole, today's first, the store
-// fed them.
 func (g *logGrowing) readAtOnce(now time.Time) LogRead {
 	byDay := make(map[string][]ledger.Held)
 	for i := range g.lines {
@@ -114,10 +98,7 @@ func (g *logGrowing) readAtOnce(now time.Time) LogRead {
 	return read
 }
 
-// idless is lines with two of them, and a line given again beside one,
-// without a request's id, as a ledger from before the router wrote ids
-// holds them: two at the same moment, alike, as the ledger's files hold them
-// twice.
+// As from a ledger before the router wrote ids, one line held twice.
 func idless(r *rand.Rand, lines []ledger.Line) []ledger.Line {
 	i := r.IntN(len(lines))
 	lines[i].Request = ""
@@ -126,16 +107,12 @@ func idless(r *rand.Rand, lines []ledger.Line) []ledger.Line {
 	return slices.Insert(lines, j+1, lines[j])
 }
 
-// shownLines are what a table's lines show, in order: each row, rule and
-// oldest day's line; and what each day's lines count.
 func shownLines(table LogTable) []any {
 	return shownOf(table, tableLinesOf(table))
 }
 
-// tiesSorted are what a table's lines show, as shownLines has them, those of
-// rows that arrived at the same moment in the order of their requests' ids:
-// a read grown places lines alike in the order it took them in, one read at
-// once in the order a day's files give them.
+// A grown read places rows of one moment in the order taken in, one read at once
+// in the files' order.
 func tiesSorted(table LogTable) []any {
 	lines := tableLinesOf(table)
 	for from := 0; from < len(lines); {
@@ -149,7 +126,6 @@ func tiesSorted(table LogTable) []any {
 	return shownOf(table, lines)
 }
 
-// tableLinesOf are a table's lines, each as its row, rule and oldest day's line.
 func tableLinesOf(table LogTable) []LogLine {
 	var lines []LogLine
 	for _, l := range table.All() {
@@ -158,8 +134,6 @@ func tableLinesOf(table LogTable) []LogLine {
 	return lines
 }
 
-// shownOf are what lines of a table show, each followed, where it's a row,
-// by what its day's lines count.
 func shownOf(table LogTable, lines []LogLine) []any {
 	shown := make([]any, 0, 2*len(lines))
 	for _, l := range lines {
@@ -171,8 +145,6 @@ func shownOf(table LogTable, lines []LogLine) []any {
 	return shown
 }
 
-// unlike says the first of what two tables show that differs, for a failure
-// to show.
 func unlike(got, want []any) string {
 	for i := range min(len(got), len(want)) {
 		if !reflect.DeepEqual(got[i], want[i]) {
@@ -182,7 +154,6 @@ func unlike(got, want []any) string {
 	return fmt.Sprintf("%d shown, want %d", len(got), len(want))
 }
 
-// linesSaid say a table's lines, for a failure to show.
 func linesSaid(table LogTable) string {
 	var said []string
 	for _, l := range table.All() {
@@ -198,17 +169,7 @@ func linesSaid(table LogTable) string {
 	return strings.Join(said, "\n")
 }
 
-// TestTheLogGrownLookByLookIsTheLogReadAtOnceOnGeneratedRuns grows the Log's
-// read look by look over generated runs, as the watch grows it, through a
-// filter or none: of sessions whose requests end out of the order they came
-// in, come to the millisecond together, move, run past midnight, and land
-// behind their session's horizon; with lines without an id, two alike at
-// the same moment; today's given again, and a day before read again whole.
-// At each look the lines tabled as they're caught up are those tabled
-// afresh; and at the end the table is the one read at once, what each day
-// counts alike, rows that arrived together in either order. Prices hold
-// across the run, as each line is priced at those of the day it's taken in
-// on.
+// Prices hold across the run, as each line is priced on the day it's taken in.
 func TestTheLogGrownLookByLookIsTheLogReadAtOnceOnGeneratedRuns(t *testing.T) {
 	t.Parallel()
 	prices := ledger.Pricing
@@ -240,12 +201,6 @@ func TestTheLogGrownLookByLookIsTheLogReadAtOnceOnGeneratedRuns(t *testing.T) {
 	}
 }
 
-// A read's RecordsToTake are the lines given, each its record, but those
-// with ids it holds already, on the day each arrived: of an id it holds, one
-// that arrived at another moment is another request's, kept, and so is
-// every line without an id, which Taken knows by its record's sum. So a day
-// read again whole decodes only what it gained, and the read takes in of it
-// what it takes in of every line.
 func TestTheRecordsToTakeLeaveOutOnlyTheLinesWithIDsTheReadHolds(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	line := func(id string, seconds int) ledger.Held {
@@ -272,11 +227,6 @@ func TestTheRecordsToTakeLeaveOutOnlyTheLinesWithIDsTheReadHolds(t *testing.T) {
 	}
 }
 
-// A read takes in a line given again as countedOnce counts it, against the
-// lines of its day it holds: one with an id held, never; one without, of a
-// day read whole, only as often as it's given beyond those alike the read
-// holds; but of a tail of the day's lines, every time, as a tail gives only
-// lines filed since the last, so one alike to one held is filed again.
 func TestTheLogTakesALineGivenAgainAsTheReadCountsIt(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	idless := ledger.Held{At: at, Kind: ledger.KindMessage, Session: "s", Status: 200}
@@ -309,7 +259,6 @@ func TestTheLogTakesALineGivenAgainAsTheReadCountsIt(t *testing.T) {
 	}
 }
 
-// readSaid is what r holds, a line to each of its lines.
 func readSaid(r LogRead) string {
 	var said strings.Builder
 	for l := range r.lines() {
@@ -318,10 +267,6 @@ func readSaid(r LogRead) string {
 	return said.String()
 }
 
-// A day taken into the Log's read whole copies a chunk of its lines for each
-// chunkRows of them, as a day built whole has them, never one for each line;
-// and a read of the tail gaining a few lines after copies one. Each line is
-// held in the order taken in.
 func TestADayTakenInWholeCopiesAChunkForEachChunkOfItsLines(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	lines := make([]ledger.Held, 3000)
@@ -350,9 +295,6 @@ func TestADayTakenInWholeCopiesAChunkForEachChunkOfItsLines(t *testing.T) {
 	}
 }
 
-// Lines taken into the Log's read either side of a collection share one
-// copy of each word they name alike, as interned holds it: a session's id
-// and directory, its model, account and reason, and its answer's model.
 func TestLinesTakenInEitherSideOfACollectionShareTheirWords(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	lineOf := func(id string, at time.Time) ledger.Held {

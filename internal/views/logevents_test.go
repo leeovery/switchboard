@@ -14,13 +14,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// span is a span of time a reader of the router's events was asked for.
 type span struct {
 	from, to time.Time
 }
 
-// countedEvents reads the router's events through events, noting each span
-// it's asked for, as the Log's Events' cost is held to.
 type countedEvents struct {
 	events views.Events
 	asked  *[]span
@@ -35,15 +32,10 @@ func (c countedEvents) FirstDay() (time.Time, error) {
 	return c.events.FirstDay()
 }
 
-// eventsRead is the router's events of the moment, as the Log's Events
-// read them from the first day it shows: its files read through files, and
-// the document taken in at a look.
 func eventsRead(hm viewstest.EventMoment, files views.Events) views.EventsRead {
 	return views.ReadEvents(files, hm.From, hm.Now).Look(liveAt(hm.Live, hm.Now), hm.Run)
 }
 
-// eventsOf is the Log's Events of the moment, the events read as eventsRead
-// reads them, the moment's lines read as the Log's Requests read them.
 func eventsOf(hm viewstest.EventMoment, read views.EventsRead) views.EventsTable {
 	return views.LogEvents(views.LogEventSources{
 		From: hm.From, Events: read, Held: logReading(hm.Now, views.Stream{}, hm.Lines...).Held,
@@ -51,8 +43,6 @@ func eventsOf(hm viewstest.EventMoment, read views.EventsRead) views.EventsTable
 	})
 }
 
-// dirOf is the directory the moment's lines of the session with the given
-// id last name: "" where none does.
 func dirOf(hm viewstest.EventMoment, session string) string {
 	var dir string
 	for _, l := range hm.Lines {
@@ -63,14 +53,12 @@ func dirOf(hm viewstest.EventMoment, session string) string {
 	return dir
 }
 
-// wanted reports whether the event with the given key is among the
-// moment's events wanted, whose facts it names: in a time zone other than
-// the moment's, the first day the Log shows may begin before them.
+// In a time zone other than the moment's, the first day the Log shows may begin
+// before some of the moment's events.
 func wanted(hm viewstest.EventMoment, key viewstest.Key) bool {
 	return slices.ContainsFunc(hm.Events, func(l events.Line) bool { return viewstest.KeyOf(l) == key })
 }
 
-// moveSaid is what a row's move came to, as a moment wants it.
 func moveSaid(m *views.EventMove) viewstest.Move {
 	if m == nil {
 		return viewstest.Move{}
@@ -82,14 +70,6 @@ func moveSaid(m *views.EventMove) viewstest.Move {
 	return said
 }
 
-// At each hard moment, the Log's Events are a row of each event read that
-// happened from the first day they show, oldest first, each read once, as
-// EventsSince merges the document's and the files' from the same start;
-// each row says what events says of its event, told over the same events
-// before it, those before the first day among them; its session's directory
-// is as its lines last name it; a limit's, a cap's or a refusal's moved count
-// is as its last version counts; and a move's row says what its move came
-// to, as its request's line and its session's story settle it.
 func TestTheLogsEventsAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.EventMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -131,10 +111,6 @@ func TestTheLogsEventsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// A Log row's directory is the one its event carries, over the one its
-// session's lines last name where both do; else theirs. One session's events
-// at each hard moment are given a directory of their own, in the files and
-// the document alike.
 func TestALogRowsDirectoryIsItsEventsElseItsLines(t *testing.T) {
 	const carried = "~/Code/elsewhere"
 	var over, lines int
@@ -175,8 +151,6 @@ func TestALogRowsDirectoryIsItsEventsElseItsLines(t *testing.T) {
 	}
 }
 
-// firstSession is the session the moment's first event naming one names,
-// filed or live: "" where none does.
 func firstSession(hm viewstest.EventMoment) string {
 	for _, f := range hm.Filed {
 		if f.Line.Session != "" {
@@ -191,9 +165,6 @@ func firstSession(hm viewstest.EventMoment) string {
 	return ""
 }
 
-// The Log's Events mark each event as LATELY does, from its kind, and of
-// the router's health whether it's well again, at each hard moment, every
-// event LATELY tells of among the document's.
 func TestTheLogsEventsMarkEachEventAsLATELYDoes(t *testing.T) {
 	compared := 0
 	for _, hm := range viewstest.EventMoments() {
@@ -220,10 +191,6 @@ func TestTheLogsEventsMarkEachEventAsLATELYDoes(t *testing.T) {
 	}
 }
 
-// The Log's Events read the router's files once a span, at their first
-// look, from FactsReach before the first day they show to the end of today;
-// each look after takes in the document alone; and reading back reads the
-// days back alone, once.
 func TestTheLogsEventsReadTheFilesOnceASpan(t *testing.T) {
 	hm := momentNamed(t, pressureTold)
 	var asked []span
@@ -252,11 +219,8 @@ func TestTheLogsEventsReadTheFilesOnceASpan(t *testing.T) {
 	}
 }
 
-// pressureTold is the name of the hard moment of a move after midnight
-// whose pressure was told the day before.
 const pressureTold = "a move after midnight passing an account over, its pressure told the day before"
 
-// momentNamed is the hard moment with the given name.
 func momentNamed(t *testing.T, name string) viewstest.EventMoment {
 	t.Helper()
 	for _, hm := range viewstest.EventMoments() {
@@ -268,9 +232,6 @@ func momentNamed(t *testing.T, name string) viewstest.EventMoment {
 	return viewstest.EventMoment{}
 }
 
-// A move after midnight passing an account over says when that account
-// runs out, as its pressure event the day before said, though the Log shows
-// the day of the move alone: its events are read from FactsReach before.
 func TestAMoveAfterMidnightSaysWhenThePressureToldTheDayBeforeRunsOut(t *testing.T) {
 	hm := momentNamed(t, pressureTold)
 	rows := eventsOf(hm, eventsRead(hm, filedIn(t, hm))).Rows
@@ -282,8 +243,6 @@ func TestAMoveAfterMidnightSaysWhenThePressureToldTheDayBeforeRunsOut(t *testing
 	}
 }
 
-// filedLines are the router's files of events holding those given, each as
-// it was last filed.
 type filedLines []events.Line
 
 func (f filedLines) Between(from, to time.Time) iter.Seq[events.Line] {
@@ -300,10 +259,6 @@ func (f filedLines) FirstDay() (time.Time, error) {
 	return views.Today(f[0].At).Start, nil
 }
 
-// Refiled reads off the router's files the events that happened from the
-// moment given to the end of the day, each as the files last hold it in
-// place of the version the document gave; those before it as they were,
-// and none before the read begins.
 func TestRefiledReadsTheFilesFromTheMomentGiven(t *testing.T) {
 	run := october(7, 8, 0)
 	room := func(id int, at time.Time, account string) events.Line {
@@ -335,10 +290,6 @@ func TestRefiledReadsTheFilesFromTheMomentGiven(t *testing.T) {
 	}
 }
 
-// What a read of the files finds is taken in beside the events looks took
-// in while it was under way, dropping none of them: each event found in
-// place of the version held, and the events reaching back as far as the
-// read did, never less far.
 func TestWhatTheFilesAreFoundToHoldIsTakenInBesideWhatLooksTookIn(t *testing.T) {
 	run := october(7, 8, 0)
 	room := func(id int, at time.Time, account string) events.Line {
@@ -377,10 +328,6 @@ func TestWhatTheFilesAreFoundToHoldIsTakenInBesideWhatLooksTookIn(t *testing.T) 
 	}
 }
 
-// A read of the files that lands after the events let go of the days it
-// read, as midnight passed while it was under way, claims none of them:
-// the events still begin where they were let go from, and hold none it
-// found before then.
 func TestAReadLandingAfterTheEventsLetGoClaimsNoneOfItsDays(t *testing.T) {
 	run := october(7, 8, 0)
 	room := func(id int, at time.Time, account string) events.Line {
@@ -414,11 +361,6 @@ func TestAReadLandingAfterTheEventsLetGoClaimsNoneOfItsDays(t *testing.T) {
 	}
 }
 
-// A document skips events where its oldest comes more than one after the
-// newest the last document taken in told of, of the same run, as the router
-// gives its newest alone in its document and numbers them one after another
-// as it runs: none where it follows on, is another run's, tells of none, or
-// follows none taken in.
 func TestADocumentSkipsTheEventsBetweenItAndTheLastTakenIn(t *testing.T) {
 	run, restarted := october(7, 8, 0), october(7, 12, 0)
 	told := func(ids ...int) status.Moment {
@@ -455,13 +397,6 @@ func TestADocumentSkipsTheEventsBetweenItAndTheLastTakenIn(t *testing.T) {
 	}
 }
 
-// A document telling the ids of the events the router kept, every pool's,
-// skips events where the oldest it kept comes more than one after the newest
-// kept for the last taken in, whatever events it gives: a pool's document
-// leaving other pools' out skips none for that, and one whose router let go
-// of what came after the last skips them, though it gives none of the pool's.
-// One telling none, of every event kept, goes by its own, as the test above
-// holds.
 func TestAPoolsDocumentSkipsTheEventsItsRouterLetGoOfAlone(t *testing.T) {
 	run := october(7, 8, 0)
 	told := func(kept status.EventsKept, ids ...int) status.Moment {
@@ -497,9 +432,6 @@ func TestAPoolsDocumentSkipsTheEventsItsRouterLetGoOfAlone(t *testing.T) {
 	}
 }
 
-// The document's events are kept as it gives newer ones, and as a router
-// restarted gives its own, each once, by run and id, as it last stands; and
-// one that happened before the read begins is passed over.
 func TestTheDocumentsEventsAreKeptAsItGivesNewer(t *testing.T) {
 	first, second := october(7, 8, 0), october(7, 12, 0)
 	room := func(id int, at time.Time, account string) status.Event {
@@ -519,12 +451,6 @@ func TestTheDocumentsEventsAreKeptAsItGivesNewer(t *testing.T) {
 	}
 }
 
-// A move event is of the move of its session and model, from and to the
-// accounts it names, whose request was in flight as it was told, the one
-// that arrived last where several were: never a like move after it, nor
-// one of another model, nor, while its own request's line is yet to come, a
-// like move before it; one naming no model, from a router from before
-// events named it, is of its session's of any model.
 func TestAMoveEventIsOfTheMoveWhoseRequestWasInFlightAsItWasTold(t *testing.T) {
 	const off = "moved: work is at its reserve"
 	main := func(id, model, account, reason string, at time.Time) ledger.Line {
@@ -541,8 +467,7 @@ func TestAMoveEventIsOfTheMoveWhoseRequestWasInFlightAsItWasTold(t *testing.T) {
 	tests := []struct {
 		name  string
 		event status.Event
-		// unwritten is the request whose line is yet to come, as it's in
-		// flight: "" where every line has.
+		// The request in flight, its line yet to come: "" where every line has.
 		unwritten string
 		want      string
 	}{
@@ -574,16 +499,10 @@ func TestAMoveEventIsOfTheMoveWhoseRequestWasInFlightAsItWasTold(t *testing.T) {
 	}
 }
 
-// moving is mover's model moving from one account to another at at, as the
-// router tells of it.
 func moving(model, from, to string, at time.Time) status.Event {
 	return status.Event{ID: 1, At: at, Kind: status.EventMoved, Session: mover, Model: model, From: from, To: to, Reason: "moved: work is at its reserve"}
 }
 
-// A move event's row says what its move came to once the move wrote its
-// session's context again: the tokens it wrote and what that cost, exactly,
-// or unpriced where the price table can't price it, as a session's page
-// says it, as a cost; nothing before, or of any other event.
 func TestAMoveEventSaysWhatItsMoveCameToOnceItsSettled(t *testing.T) {
 	cost := ledger.Picodollars(1_820_000_000_000)
 	tests := []struct {
@@ -611,13 +530,6 @@ func TestAMoveEventSaysWhatItsMoveCameToOnceItsSettled(t *testing.T) {
 	}
 }
 
-// A move's cost is the same wherever it's said, as its session's story
-// settles it, at each hard moment, unpriced alike where the price table
-// can't price it: the Log's Events row of its event, the row of the request
-// that made it in the Log's Requests, the List's move that brought its
-// session to the account it's on, where that's the one, and the card of the
-// limit, the cap or the refusal that counted it, whose `in all` is the sum
-// of its moves' rows'.
 func TestAMovesCostIsTheSameInItsEventsRowItsRequestsRowAndTheList(t *testing.T) {
 	compared := make(map[string]int)
 	for _, hm := range viewstest.EventMoments() {
@@ -662,9 +574,6 @@ func TestAMovesCostIsTheSameInItsEventsRowItsRequestsRowAndTheList(t *testing.T)
 	}
 }
 
-// cardsAgree holds the card of each limit, cap and refusal among rows to
-// the rows of the moves it counted, each move's cost and their sum, and
-// returns how many moves it held.
 func cardsAgree(t *testing.T, table views.EventsTable, rows []views.LogEvent, read views.LogRead) int {
 	t.Helper()
 	moved := make(map[views.EventKey]*views.EventMove)
@@ -699,7 +608,6 @@ func cardsAgree(t *testing.T, table views.EventsTable, rows []views.LogEvent, re
 	return held
 }
 
-// costOr is a cost, 0 for none.
 func costOr(c *ledger.Picodollars) ledger.Picodollars {
 	if c == nil {
 		return 0
@@ -707,13 +615,10 @@ func costOr(c *ledger.Picodollars) ledger.Picodollars {
 	return *c
 }
 
-// sameCost reports whether two costs are the same: both none, or the same
-// amount.
 func sameCost(a, b *ledger.Picodollars) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-// costSaid says a cost, "none" for none.
 func costSaid(c *ledger.Picodollars) string {
 	if c == nil {
 		return "none"

@@ -10,15 +10,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// worked is the summary of the day with the given date as version 6 writes
-// it: work's requests of Claude Opus 5.5 upstream, by the local hour, as
-// given.
 func worked(date string, hours map[int]int) ledger.Summary {
 	return ledger.Summary{Version: 6, Day: date, Accounts: []ledger.AccountDay{account("work", byHour(hours))}}
 }
 
-// byHour is a model's day of Claude Opus 5.5 whose requests upstream came in
-// the local hours given, as many in each as given.
 func byHour(hours map[int]int) ledger.ModelDay {
 	var counted [24]int
 	upstream := 0
@@ -29,21 +24,17 @@ func byHour(hours map[int]int) ledger.ModelDay {
 	return ledger.ModelDay{Model: "claude-opus-5-5", Upstream: upstream, Hours: &counted}
 }
 
-// unknown is the summary of the day with the given date as version 5 left
-// it, its lines gone: requests upstream, never counted by the hour.
+// A version 5 summary whose lines are gone never counted its hours.
 func unknown(date string) ledger.Summary {
 	return ledger.Summary{Version: 5, Day: date, Accounts: []ledger.AccountDay{account("work", sent("claude-opus-5-5", 5, ""))}}
 }
 
-// hoursOf is WHEN YOU WORK's page of the days given, at now, weeks starting
-// on the day given.
 func hoursOf(days []ledger.Summary, weekStarts time.Weekday) views.HoursPage {
 	in := input(days)
 	in.WeekStarts = weekStarts
 	return views.NewPast(in, days).Hours()
 }
 
-// rowOn is the page's row of the weekday given.
 func rowOn(t *testing.T, page views.HoursPage, weekday time.Weekday) views.HoursDay {
 	t.Helper()
 	i := slices.IndexFunc(page.Days, func(d views.HoursDay) bool { return d.Weekday == weekday })
@@ -53,9 +44,6 @@ func rowOn(t *testing.T, page views.HoursPage, weekday time.Weekday) views.Hours
 	return page.Days[i]
 }
 
-// The grid counts the 28 days ending yesterday, never today nor a day
-// before them, each weekday's hours divided by its days known; and says the
-// whole weeks those it counts span, to the last of them.
 func TestTheHoursCountTheWeeksBeforeToday(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -126,8 +114,6 @@ func TestTheHoursCountTheWeeksBeforeToday(t *testing.T) {
 	}
 }
 
-// The grid counts from the day the ledger began, where that's within the
-// four weeks: a day held before it is never a known day of no requests.
 func TestTheHoursCountFromTheDayTheLedgerBegan(t *testing.T) {
 	tests := []struct {
 		began       string
@@ -160,8 +146,6 @@ func TestTheHoursCountFromTheDayTheLedgerBegan(t *testing.T) {
 	}
 }
 
-// Where no day of the four weeks is known, the section has no grid: the
-// page is empty.
 func TestNoDayKnownIsNoGrid(t *testing.T) {
 	everyDayUnknown := daysFrom("2026-09-09")
 	for i, d := range everyDayUnknown[:len(everyDayUnknown)-1] {
@@ -184,8 +168,6 @@ func TestNoDayKnownIsNoGrid(t *testing.T) {
 	}
 }
 
-// Where days are known but no hour is active, the grid has no cuts and its
-// key none to give: both empty, alike.
 func TestQuietWeeksHaveNoCuts(t *testing.T) {
 	page := hoursOf(daysFrom("2026-09-01"), time.Monday)
 	if page.Weeks != 4 || len(page.Days) != 7 {
@@ -196,8 +178,6 @@ func TestQuietWeeksHaveNoCuts(t *testing.T) {
 	}
 }
 
-// The rows run a weekday each, from the first day of the week, as
-// week_starts begins weeks.
 func TestTheHoursRowsStartTheWeekAsWeekStartsSays(t *testing.T) {
 	tests := []struct {
 		weekStarts time.Weekday
@@ -223,8 +203,6 @@ func TestTheHoursRowsStartTheWeekAsWeekStartsSays(t *testing.T) {
 	}
 }
 
-// The hours are the summaries', as the clocks gave them: an hour they
-// skipped holds none, and one they repeated counts both.
 func TestTheHoursAreTheSummariesAcrossAClockChange(t *testing.T) {
 	page := hoursOf(daysFrom("2026-09-01",
 		worked("2026-09-20", map[int]int{0: 4, 3: 4}),
@@ -239,8 +217,6 @@ func TestTheHoursAreTheSummariesAcrossAClockChange(t *testing.T) {
 	}
 }
 
-// The cuts are of each hour's requests a day, so a weekday known on fewer
-// days is shaded by its own average, never by its sum, as if it had four.
 func TestAWeekdayKnownOnFewerDaysIsShadedByItsAverage(t *testing.T) {
 	page := hoursOf(daysFrom("2026-09-01",
 		worked("2026-09-14", map[int]int{9: 4, 10: 1}), worked("2026-09-21", map[int]int{9: 4, 10: 1}),
@@ -259,9 +235,6 @@ func TestAWeekdayKnownOnFewerDaysIsShadedByItsAverage(t *testing.T) {
 	}
 }
 
-// A day counts where every model's hours are known and sum to the requests
-// it sent upstream, or where it sent none; else it's left out of its
-// weekday's divisor, as a summary edited by hand reads.
 func TestADaysHoursCountWhereTheyAreTrue(t *testing.T) {
 	short := byHour(map[int]int{9: 3})
 	short.Upstream = 5
@@ -290,7 +263,6 @@ func TestADaysHoursCountWhereTheyAreTrue(t *testing.T) {
 	}
 }
 
-// The hours are read, never written: a summary's may be the one held's own.
 func TestTheHoursLeaveTheSummariesAsTheyAre(t *testing.T) {
 	held := worked("2026-09-14", map[int]int{9: 8, 10: 2})
 	was := *held.Accounts[0].Models[0].Hours
@@ -300,7 +272,6 @@ func TestTheHoursLeaveTheSummariesAsTheyAre(t *testing.T) {
 	}
 }
 
-// The key gives the cuts rounded to 10, as words.
 func TestTheHoursKeyRoundsTheCuts(t *testing.T) {
 	page := hoursOf(daysFrom("2026-09-01",
 		worked("2026-09-14", map[int]int{9: 372, 10: 192, 11: 48}),

@@ -17,9 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// acmeRead reads Acme, q7mt, where work is now, Default, b2n8, the first
-// pool, holding side and spare; the accounts record keeps lapsed, removed
-// from Acme.
+// work moved to Acme, Default is the first pool, and lapsed was removed from
+// Acme.
 var acmeRead = views.PoolRead{
 	ID: "q7mt", First: "b2n8",
 	PoolOf: status.AccountPools(config.Accounts{{ID: "work", Pool: "q7mt"}, {ID: "side", Pool: "b2n8"}, {ID: "spare", Pool: "b2n8"}}, func() identity.Record {
@@ -27,9 +26,6 @@ var acmeRead = views.PoolRead{
 	}),
 }
 
-// A pool read shows an event as status.Event's InPool has it, whose own
-// tests hold the rule whole: these hold that the read asks it, of its pool,
-// its first and its accounts' pools.
 func TestAPoolReadShowsTheEventsOfThePoolAsTheEventsRuleHasIt(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -60,7 +56,6 @@ func TestAPoolReadShowsTheEventsOfThePoolAsTheEventsRuleHasIt(t *testing.T) {
 			}
 		})
 	}
-	// The rule's answers, as the read gives them, for its own pool.
 	shown := map[string]bool{
 		"a start in the pool": true, "a limit of an account in the pool now": true,
 		"a refusal of an account removed from the pool": true, "a limit of an account none places": true, "the router's own": true,
@@ -72,10 +67,6 @@ func TestAPoolReadShowsTheEventsOfThePoolAsTheEventsRuleHasIt(t *testing.T) {
 	}
 }
 
-// A pool's days hold the accounts that worked in it that day, each with its
-// work there alone, and of those idle in it, the ones status.AccountIn has
-// as the pool's, PoolOf placing them there or nowhere; the days the reader
-// read stay as they were.
 func TestAPoolsDaysHoldItsWorkAndItsOwnIdleAccounts(t *testing.T) {
 	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	whole := ledger.Summary{Day: "2026-11-03", Accounts: []ledger.AccountDay{
@@ -111,14 +102,6 @@ func TestAPoolsDaysHoldItsWorkAndItsOwnIdleAccounts(t *testing.T) {
 	}
 }
 
-// An account's day of no work that names the pool it was in as the day was
-// summarised shows in that pool's read, as a worked day's work does, and in
-// the read of the pool the account is in now, as its windows are its own:
-// so the pool an account left keeps its days spent capped there, and the
-// pool it joined keeps them in the account's weeks. One that names a pool,
-// of an account none places now, shows in that pool alone; one naming none,
-// as a day summarised before idle days named their pools, goes by the pool
-// the account is in now.
 func TestAnAccountsDayOfNoWorkShowsInThePoolItNamesAndThePoolItsInNow(t *testing.T) {
 	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	capped := 30
@@ -156,9 +139,6 @@ func TestAnAccountsDayOfNoWorkShowsInThePoolItNamesAndThePoolItsInNow(t *testing
 	}
 }
 
-// A pool's windows are those of the accounts status.AccountIn has as the
-// pool's, the one removed from it and the one none places among them; every
-// pool's are every one.
 func TestAPoolsWindowsAreThoseOfItsAccounts(t *testing.T) {
 	all := views.Windows{Windows: []views.WindowReadings{
 		{Account: "work", Window: "5h"}, {Account: "side", Window: "5h"}, {Account: "lapsed", Window: "7d"}, {Account: "gone", Window: "5h"},
@@ -175,15 +155,10 @@ func TestAPoolsWindowsAreThoseOfItsAccounts(t *testing.T) {
 	}
 }
 
-// givenDays is a reader of the days given, whatever is asked.
 type givenDays []ledger.Summary
 
 func (d givenDays) Days(time.Time) []ledger.Summary { return d }
 
-// A pool's read of the router's files reads its events alone, as Shows has
-// them, whichever read reads them: the first, one back to an earlier day, or
-// one again as the router restarts; every pool's read reads every one, and
-// one of no files none.
 func TestAPoolsReadOfTheRoutersFilesReadsItsEventsAlone(t *testing.T) {
 	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.Local)
 	at := func(hour int) time.Time { return day.Add(time.Duration(hour) * time.Hour) }
@@ -224,8 +199,6 @@ func TestAPoolsReadOfTheRoutersFilesReadsItsEventsAlone(t *testing.T) {
 
 func (d givenDays) DaysOn([]string) []ledger.Summary { return d }
 
-// pooledLines are lines of Acme, q7mt, of the first pool, b2n8, of none, as
-// from before pools, the first pool's, and of Acme named in capitals.
 var pooledLines = []ledger.Held{
 	{Request: "acme", Pool: "q7mt"},
 	{Request: "first", Pool: "b2n8"},
@@ -233,7 +206,6 @@ var pooledLines = []ledger.Held{
 	{Request: "acme in capitals", Pool: "Q7MT"},
 }
 
-// requestsOf are the ids of the requests of lines, in order.
 func requestsOf(lines []ledger.Held) []string {
 	var ids []string
 	for _, h := range lines {
@@ -242,10 +214,6 @@ func requestsOf(lines []ledger.Held) []string {
 	return ids
 }
 
-// A pool read's lines, as Held gives them of a slice and Lines of a
-// sequence, are those that recorded its pool, ids compared ignoring case,
-// those naming none the first pool's, as ledger.RecordedIn has it: of every
-// pool's read every one, and of none's none.
 func TestAPoolReadsLinesAreThoseThatRecordedItsPool(t *testing.T) {
 	tests := []struct {
 		name string
@@ -269,9 +237,6 @@ func TestAPoolReadsLinesAreThoseThatRecordedItsPool(t *testing.T) {
 	}
 }
 
-// A pool's days by their dates, as Dates reads them, are its days as Days
-// reads them: one rule of a pool's day, whichever way the days are asked
-// for.
 func TestAPoolsDaysByTheirDatesAreItsDays(t *testing.T) {
 	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	read := givenDays{{Day: "2026-11-03", Accounts: []ledger.AccountDay{
@@ -284,7 +249,6 @@ func TestAPoolsDaysByTheirDatesAreItsDays(t *testing.T) {
 	}
 }
 
-// sessionsHeld is a ledger holding the sessions given, whatever is asked.
 type sessionsHeld struct {
 	views.Ledger
 	sessions map[string]ledger.SessionFrom
@@ -298,8 +262,6 @@ func (l sessionsHeld) SessionsOf(ledger.RoutedIn, []string, func(string) ledger.
 	return l.sessions
 }
 
-// poolsAsked is a ledger holding no session, which notes the pool each read
-// of its sessions asked for, as each was handed it.
 type poolsAsked struct {
 	views.Ledger
 	asked *[]ledger.RoutedIn
@@ -315,12 +277,6 @@ func (l poolsAsked) SessionsOf(in ledger.RoutedIn, _ []string, _ func(string) le
 	return nil
 }
 
-// A pool's read asks the ledger it reads through for the pool's sessions
-// alone, by each read: Acme's, of the requests routed in Acme's, none in
-// Default's, the first's, nor naming none. Read through another pool's read
-// again, it asks for those routed in both, so a read through a second pool
-// reads no wider than the first: Default's within Acme's, none at all. Every
-// pool's read asks for every pool's.
 func TestAPoolsReadAsksTheLedgerForThePoolsSessionsAlone(t *testing.T) {
 	var asked []ledger.RoutedIn
 	held := poolsAsked{asked: &asked}
@@ -349,9 +305,6 @@ func TestAPoolsReadAsksTheLedgerForThePoolsSessionsAlone(t *testing.T) {
 	}
 }
 
-// No pool's read, as a dashboard showing no pool reads, reads no pool's
-// work: no line, no day's account, no window, no event, the router's own
-// among them, and no session, one resting on a digest's state among them.
 func TestNoPoolsReadReadsNoPoolsWork(t *testing.T) {
 	none := views.NoPool()
 	if got := none.Held(pooledLines); len(got) != 0 {
@@ -381,15 +334,12 @@ func TestNoPoolsReadReadsNoPoolsWork(t *testing.T) {
 	}
 }
 
-// startedDays is a ledger that began at first, holding the days given by
-// their dates, as DaysOn asks for them, or failing to say where it began.
 type startedDays struct {
 	views.Ledger
 	first  time.Time
 	failed error
 	days   map[string]ledger.Summary
-	// asked are the dates asked for, every DaysOn's in turn.
-	asked []string
+	asked  []string
 }
 
 func (l startedDays) FirstDay(time.Time) (time.Time, error) {
@@ -407,12 +357,6 @@ func (l *startedDays) DaysOn(dates []string) []ledger.Summary {
 	return held
 }
 
-// A pool's work begins on the first day the ledger holds whose summary in
-// the pool holds work, however far into it: Acme's, on the 40th of 60 days,
-// past a month's read of them, on that day; Default's, working on the first,
-// where the ledger began; a pool that worked on no day before today, and no
-// pool's read, today. Every pool's read begins where the ledger does, as the
-// ledger tells it, and a ledger that fails to say fails the pool's read.
 func TestAPoolsWorkBeginsOnTheFirstDayItsSummaryHoldsWork(t *testing.T) {
 	now := time.Date(2026, 11, 3, 15, 0, 0, 0, time.Local)
 	dayOf := func(back int) time.Time { return dayfile.DayStart(now, -back) }

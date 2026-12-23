@@ -14,13 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// A past day is read back through the filter the Requests show with every
-// kind, as kinds choose little; whole, the zero LogFilter, where the filter
-// keeps every line whatever its kind, or the stream tells of a request whose
-// line may be filed on the day: sent on it, or sent within a minute after
-// the midnight it ends at, as FiledOn files one, or after the one it begins
-// at, as one sent so most likely arrived on it. A request sent on another
-// day, or never sent, leaves the filter's choices.
 func TestAPastDayIsReadThroughItsFilterWithEveryKindOrWhole(t *testing.T) {
 	const date = "2026-10-07"
 	start, end, _ := dayfile.Day(date)
@@ -56,10 +49,6 @@ func TestAPastDayIsReadThroughItsFilterWithEveryKindOrWhole(t *testing.T) {
 	}
 }
 
-// A day held through a filter serves another, so the day tables through it
-// as held whole, where each of the other's choices is within the filter's,
-// every one where the filter ticks none, and the other keeps only those that
-// failed where the filter does; whatever kinds either ticks.
 func TestADayHeldThroughAFilterServesThoseWithinIt(t *testing.T) {
 	s, both, work, opus := []string{"s"}, []string{"s", "t"}, []string{"work"}, []string{foldOpus}
 	tests := []struct {
@@ -89,10 +78,6 @@ func TestADayHeldThroughAFilterServesThoseWithinIt(t *testing.T) {
 	}
 }
 
-// Two filters joined tick together each choice either ticks, ticking none
-// where either ticks none, keep only those that failed where both do, and
-// keep every kind: so the join serves both, and keeps no line neither keeps
-// but where a choice of one is joined with a choice of the other.
 func TestTwoFiltersJoinedServeBoth(t *testing.T) {
 	s, work := []string{"s"}, []string{"work"}
 	tests := []struct {
@@ -122,8 +107,6 @@ func TestTwoFiltersJoinedServeBoth(t *testing.T) {
 	}
 }
 
-// summariesOn are the summaries of days by their dates, read as
-// LedgerDates reads them, noting the dates each read asked for.
 type summariesOn struct {
 	on    map[string]ledger.Summary
 	asked [][]string
@@ -140,12 +123,6 @@ func (s *summariesOn) DaysOn(dates []string) []ledger.Summary {
 	return summaries
 }
 
-// A day may hold a line a filter keeps where its own summary, or that of a
-// day either side of it, may, as a change of time zone files a line under a
-// date beside its own, of the filter with every kind; and never where none
-// of the three may, a day two before aside. No summary counts a day's
-// failures, so of those that failed they say what they say of every line.
-// A filter keeping every line may keep one on any day, read of no summary.
 func TestADaysSummariesAndThoseBesideItSayWhetherItMayKeepALine(t *testing.T) {
 	const date = "2026-10-08"
 	day := func(date, account, model string, requests, checks int, sessions ...string) ledger.Summary {
@@ -183,8 +160,6 @@ func TestADaysSummariesAndThoseBesideItSayWhetherItMayKeepALine(t *testing.T) {
 	}
 }
 
-// A filter keeping every line, whatever its kinds, may keep a line on any
-// day, as the Log reads such a day whole, reading no summary.
 func TestAFilterKeepingEveryLineMayKeepOneOnAnyDayReadingNoSummary(t *testing.T) {
 	for _, f := range []LogFilter{{}, LogOpening(), {Kinds: []RowKind{RowCheck}}} {
 		days := &summariesOn{}
@@ -194,16 +169,6 @@ func TestAFilterKeepingEveryLineMayKeepOneOnAnyDayReadingNoSummary(t *testing.T)
 	}
 }
 
-// The rule a filter may keep a line by holds from the line's row to its
-// chunk to the summaries of the day it's filed under, of the lines of
-// rowsWorlds, made odd now and then, as oddly has them, and filed as
-// filedAround files them, for drawnFilters filters a seed, as drawnFilter
-// draws them: a row the filter keeps, as chose keeps it, its chunk's meta
-// may keep, as mayKeep has it, the records of the day it arrived on cut
-// into chunks of rowsAChunk in the order they arrived; the summary of the
-// day its line is filed under may keep, as mayKeep has it of the filter
-// with every kind; and so the day it arrived on may, as mayKeepOn has it of
-// its summary and those of the days beside it.
 func TestAFiltersMayKeepHoldsFromARowToItsChunkToItsDaysSummaries(t *testing.T) {
 	var kept, beside, cut int
 	for _, w := range rowsWorlds {
@@ -246,14 +211,8 @@ func TestAFiltersMayKeepHoldsFromARowToItsChunkToItsDaysSummaries(t *testing.T) 
 	}
 }
 
-// drawnFilters is how many filters a seed's lines are judged through.
 const drawnFilters = 40
 
-// keptOtherwise says how the rule a filter may keep a line by breaks of a
-// line f keeps, whose chunk's meta is meta, filed under the day with the
-// date filed, of days, arrived on the day with the date arrived: "" where
-// its meta may keep it, the summary of the day it's filed under may, and
-// those of the day it arrived on and the days beside it.
 func keptOtherwise(f LogFilter, meta *chunkMeta, days *summariesOn, filed, arrived string) string {
 	switch {
 	case !meta.mayKeep(f):
@@ -266,9 +225,7 @@ func keptOtherwise(f LogFilter, meta *chunkMeta, days *summariesOn, filed, arriv
 	return ""
 }
 
-// filedAround are the dates of the days lines are filed under, as r draws
-// them: each the day it arrived on, but one in ten a day beside it, as a
-// change of time zone files a line.
+// One line in ten is filed a day aside, as a change of time zone files one.
 func filedAround(r *rand.Rand, lines []ledger.Line) []string {
 	filed := make([]string, len(lines))
 	for i := range lines {
@@ -281,11 +238,6 @@ func filedAround(r *rand.Rand, lines []ledger.Line) []string {
 	return filed
 }
 
-// chunkMetasOf are the metas of the chunks the records of lines are cut
-// into, each line's its chunk's, as the rows of the day it arrived on are
-// built of its records in the order they arrived, rowsAChunk a chunk, each
-// read as its stored form holds it; and how many times a day's records were
-// cut into another chunk.
 func chunkMetasOf(t *testing.T, lines []ledger.Line) ([]chunkMeta, int) {
 	t.Helper()
 	byDay := make(map[string][]int)
@@ -318,9 +270,6 @@ func chunkMetasOf(t *testing.T, lines []ledger.Line) ([]chunkMeta, int) {
 	return metas, cut
 }
 
-// summariesFiled are the summaries of the days lines are filed under, each
-// the dated day of filed's given, made as the ledger makes one of its lines,
-// with no readings, as of the day's end.
 func summariesFiled(t *testing.T, lines []ledger.Line, filed []string) *summariesOn {
 	t.Helper()
 	byDay := make(map[string][]ledger.Line)
@@ -339,14 +288,10 @@ func summariesFiled(t *testing.T, lines []ledger.Line, filed []string) *summarie
 	return days
 }
 
-// filterIDs are the ids a world's lines give a filter's choices to tick:
-// their accounts, their models, and the sessions they count toward, each
-// once, in order.
 type filterIDs struct {
 	accounts, models, sessions []string
 }
 
-// idsOf are the ids lines give, as filterIDs has them.
 func idsOf(lines []ledger.Line) filterIDs {
 	var ids filterIDs
 	for i := range lines {
@@ -359,10 +304,6 @@ func idsOf(lines []ledger.Line) filterIDs {
 	return filterIDs{accounts: once(ids.accounts), models: once(ids.models), sessions: once(ids.sessions)}
 }
 
-// drawnFilter is a filter of the Log's Requests as r draws it, of the ids
-// given: each choice ticking none, or one or two of them, now and then with
-// one no line gives; keeping those that failed alone now and then; and of
-// any kinds.
 func drawnFilter(r *rand.Rand, ids filterIDs) LogFilter {
 	return LogFilter{
 		Accounts: drawnChoice(r, ids.accounts), Models: drawnChoice(r, ids.models), Sessions: drawnChoice(r, ids.sessions),
@@ -370,8 +311,6 @@ func drawnFilter(r *rand.Rand, ids filterIDs) LogFilter {
 	}
 }
 
-// drawnChoice is a filter's choice as r draws it, of the ids given, as
-// drawnFilter has it: none ticked half the time.
 func drawnChoice(r *rand.Rand, ids []string) []string {
 	if len(ids) == 0 || r.IntN(2) == 0 {
 		return nil

@@ -8,16 +8,9 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// lineRecord is a line as the Log and a turn's rows read it, decoded once:
-// all its row reads of it, as rowRecord has it; and the facts its details
-// give beyond: its shape's system blocks, max_tokens, effort and whether it
-// asked to stream, nil where it didn't say; its betas, each undated; its
-// answer's id, the model that served it and its blocks, counted by kind, in
-// answerOrder; the windows its answer read, as claude.KeptWindows keeps
-// them, and its status across them; and the pool it was routed in, as its
-// line recorded it, "" where it named none, which PoolRead's keeps reads.
-// Every row, details card and sum of a line is of its record alone, so a
-// record restored tells its line as the one decoded of it did.
+// lineRecord is a ledger line decoded once. Every row, details card and sum is
+// of the record alone, so a restored record tells its line as the decoded one
+// did: a fact read off the line must be kept here.
 type lineRecord struct {
 	rowRecord
 	system, maxTokens int
@@ -31,15 +24,6 @@ type lineRecord struct {
 	pool              string
 }
 
-// rowRecord is a line as its row reads it, decoded once: all a held request
-// decodes of it, as decodedRequest has it; and the row's facts beyond: what
-// it asked; the session it's of, and the one it counts toward, as
-// ledger.Line.CountedSession has it; what it was answered, and whether its
-// client went away, the router cut it off or the upstream broke its answer
-// off; how many times it went upstream; how long after it arrived its
-// answer's first byte came, nil where none did, and its end; its shape's
-// size, messages, definitions of tools and thinking budget; and the client
-// that sent it, cut to its name and version.
 type rowRecord struct {
 	decodedRequest
 	kind                     RowKind
@@ -54,7 +38,6 @@ type rowRecord struct {
 	agent                    string
 }
 
-// lineRecordOf returns the record of the line l, decoded once.
 func lineRecordOf(l *ledger.Line) lineRecord {
 	r := lineRecord{
 		rowRecord: rowRecordOf(l), system: l.Shape.System, effort: l.Shape.OutputConfig.Effort, stream: l.Shape.Stream,
@@ -70,7 +53,6 @@ func lineRecordOf(l *ledger.Line) lineRecord {
 	return r
 }
 
-// rowRecordOf returns all the row of the line l reads of it, decoded once.
 func rowRecordOf(l *ledger.Line) rowRecord {
 	r := rowRecord{
 		decodedRequest: decodedOf(l), kind: kindOf(l), session: l.Session, countedSession: l.CountedSession(), status: l.Status,
@@ -83,11 +65,8 @@ func rowRecordOf(l *ledger.Line) rowRecord {
 	return r
 }
 
-// decodedOf returns all a held request decodes of the line l: the one
-// decoding of it, both the store's request and the line's record put
-// together of it. An empty list of the tools its answer called, or of the
-// accounts it went out on, as a line edited by hand may give, is none, so a
-// form restored, which keeps no empty list, holds what it decoded exactly.
+// The one decoding behind both the store's request and the line's record. Empty
+// lists become nil, as a stored form keeps no empty list.
 func decodedOf(l *ledger.Line) decodedRequest {
 	return decodedRequest{
 		flight: flightOf(l), dir: l.Dir, project: l.Project, name: l.Name, model: l.Model, account: l.Account, reason: l.Reason, from: l.From, class: l.Class, agentID: l.AgentID,
@@ -96,7 +75,6 @@ func decodedOf(l *ledger.Line) decodedRequest {
 	}
 }
 
-// noneIfEmpty is items, nil where they're none.
 func noneIfEmpty[T any](items []T) []T {
 	if len(items) == 0 {
 		return nil
@@ -104,23 +82,14 @@ func noneIfEmpty[T any](items []T) []T {
 	return items
 }
 
-// LogDay is lines as the Log takes them in, each decoded once into its
-// record, in their order: a day's every one, as Ledger's Day gives them, or
-// today's gained since a mark, as its Today gives them, or of either every
-// one but those a read holds already, as LogRead's RecordsToTake has them;
-// or of a past day those a filter may keep, as ReadDay reads them. Its
-// through is the filter it's read through, as LogFilter's through has it:
-// whole, the zero LogFilter, of every read but one through a filter. Its
-// date is that of the day ReadDay reads, "" of lines of no one day's read:
-// so the Log's read holds a day read through a filter though it gives none
-// of its lines, and knows the day a read again gives.
+// LogDay carries the filter it was read through, the zero LogFilter for every
+// line, and ReadDay's date, so a day that yielded no line is still held.
 type LogDay struct {
 	records []lineRecord
 	through LogFilter
 	date    string
 }
 
-// RecordsOf is the LogDay of lines, each its record, in their order.
 func RecordsOf(lines []ledger.Held) LogDay {
 	day := LogDay{records: make([]lineRecord, len(lines))}
 	for i := range lines {
@@ -129,27 +98,19 @@ func RecordsOf(lines []ledger.Held) LogDay {
 	return day
 }
 
-// isRequest reports whether r is of a session's request, as sessionsRequest
-// has it, as isRequest has it of its line.
 func (r *lineRecord) isRequest() bool {
 	return sessionsRequest(r.kind, r.session)
 }
 
-// worth is what r's request was worth, at the prices in effect on the local
-// day with the given date, as ledger.Table.SummedSpend gives it of what it
-// spent: no Amount where the table priced none of it.
 func (r *lineRecord) worth(prices ledger.Table, date string) Worth {
 	var w Worth
 	w.addSummed(prices.SummedSpend(r.model, r.geo, r.spend, date))
 	return w
 }
 
-// summed is a sum of all r holds, its spend as ledger.Spend's Sum has it:
-// two records whose sums differ hold otherwise, and two whose sums are the
-// same hold the same, but by a chance of one in 2^64. So a record restored
-// sums as the one decoded of its line did, and two lines that say otherwise
-// only of what no record holds, as their usages' bytes, sum alike. It's
-// never compared with a held request's sum, as heldRequest's summed has it.
+// summed hashes all a record holds, so a line without an id is known again: a
+// field added to lineRecord goes in here. It's never compared with
+// heldRequest's sum.
 func (r *lineRecord) summed() uint64 {
 	var h maphash.Hash
 	h.SetSeed(sumsSeed)
@@ -181,15 +142,12 @@ func (r *lineRecord) summed() uint64 {
 	return h.Sum64()
 }
 
-// writeEach writes each of items into h, in order.
 func writeEach[T comparable](h *maphash.Hash, items []T) {
 	for _, item := range items {
 		maphash.WriteComparable(h, item)
 	}
 }
 
-// valueOf is what p points at, reporting false where it's nil: the zero
-// value then.
 func valueOf[T any](p *T) (T, bool) {
 	if p == nil {
 		var zero T

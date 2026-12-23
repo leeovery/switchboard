@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sidedLedger is a ledger holding a day's head of each day, its side the
-// one given, by its date.
 type sidedLedger struct {
 	ledger.Empty
 	sides map[string]json.RawMessage
@@ -26,9 +24,6 @@ func (l sidedLedger) DaySide(date string, _ int) (json.RawMessage, bool) {
 	return side, ok
 }
 
-// FirstLinesDay is the start of the first day the ledger holds a side of,
-// as of its lines, failing with fs.ErrNotExist where it holds none, as a
-// Follower tells it: a ledger keeps a day's side as long as its lines.
 func (l sidedLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	if len(l.sides) == 0 {
 		return time.Time{}, fmt.Errorf("no day's lines: %w", fs.ErrNotExist)
@@ -37,10 +32,7 @@ func (l sidedLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// yearOfSides are the sides of each day of the year to now, as the views'
-// Digests build them, of ten sessions a day across eight projects, each
-// asking for three models on two accounts, twice the sessions the busiest
-// year the frames draw holds.
+// Twice the sessions of the busiest year the frames draw.
 func yearOfSides(b *testing.B, now time.Time) sidedLedger {
 	b.Helper()
 	l := sidedLedger{sides: make(map[string]json.RawMessage)}
@@ -66,7 +58,6 @@ func yearOfSides(b *testing.B, now time.Time) sidedLedger {
 	return l
 }
 
-// Reading a year of days' sides, as the watch reads them once.
 func BenchmarkReadingAYearOfSessionDays(b *testing.B) {
 	now := october(7, 13, 12)
 	l := yearOfSides(b, now)
@@ -75,8 +66,6 @@ func BenchmarkReadingAYearOfSessionDays(b *testing.B) {
 	}
 }
 
-// Projects' page over the last 12 months, its list and its first
-// project's page, of a year of days held.
 func BenchmarkProjectsOverTwelveMonths(b *testing.B) {
 	now := october(7, 13, 12)
 	days := views.ReadSessionDays(yearOfSides(b, now), now.AddDate(-1, 0, 0), now, views.PoolRead{})
@@ -87,8 +76,6 @@ func BenchmarkProjectsOverTwelveMonths(b *testing.B) {
 	}
 }
 
-// Sessions' log over the last 12 months, of a year of days held, as the
-// watch builds it as the List shows.
 func BenchmarkSessionLogOverTwelveMonths(b *testing.B) {
 	now := october(7, 13, 12)
 	days := views.ReadSessionDays(yearOfSides(b, now), now.AddDate(-1, 0, 0), now, views.PoolRead{})
@@ -98,9 +85,6 @@ func BenchmarkSessionLogOverTwelveMonths(b *testing.B) {
 	}
 }
 
-// busyLists are two Lists of the year's sessions of today, as yearOfSides
-// names them, running, the first asking in one and idle in the other, so
-// each tells otherwise than the other of what it's doing.
 func busyLists(now time.Time) [2]views.SessionList {
 	var listed []views.ListedSession
 	for s := range 10 {
@@ -110,9 +94,6 @@ func busyLists(now time.Time) [2]views.SessionList {
 	return [2]views.SessionList{{Sessions: listed}, {Sessions: asking}}
 }
 
-// Projects' page over the last 12 months, and its first project's page,
-// told what a session running is doing, as the watch tells them in place of
-// building them again.
 func BenchmarkProjectsLiveOverTwelveMonths(b *testing.B) {
 	now := october(7, 13, 12)
 	days := views.ReadSessionDays(yearOfSides(b, now), now.AddDate(-1, 0, 0), now, views.PoolRead{})
@@ -127,8 +108,6 @@ func BenchmarkProjectsLiveOverTwelveMonths(b *testing.B) {
 	}
 }
 
-// Sessions' log over the last 12 months told what a session running is
-// doing, as the watch tells it in place of building it again.
 func BenchmarkSessionLogLiveOverTwelveMonths(b *testing.B) {
 	now := october(7, 13, 12)
 	days := views.ReadSessionDays(yearOfSides(b, now), now.AddDate(-1, 0, 0), now, views.PoolRead{})

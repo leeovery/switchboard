@@ -13,9 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// tableSaid says each of a table's lines: a row as its mark, its request's
-// id and its stage, ↑ standing for in flight; and a rule as the dates of the
-// days it falls between and the requests of the day that ended.
 func tableSaid(table views.LogTable) []string {
 	said := make([]string, len(table.Lines()))
 	for i, l := range table.Lines() {
@@ -28,12 +25,10 @@ func tableSaid(table views.LogTable) []string {
 	return said
 }
 
-// stageNames name how far a row has come, for the tests to say it.
 var stageNames = map[views.RowStage]string{
 	views.RowLined: "lined", views.RowAsking: "asking", views.RowAnswering: "answering", views.RowEnded: "ended", views.RowLost: "lost",
 }
 
-// streamOf is a live stream that told of the requests given.
 func streamOf(told ...views.Told) views.Stream {
 	s := views.Stream{Live: true, Requests: make(map[string]views.Told, len(told))}
 	for _, t := range told {
@@ -42,14 +37,10 @@ func streamOf(told ...views.Told) views.Stream {
 	return s
 }
 
-// sentAt is a request of mover's on side the stream told of, sent at sent.
 func sentAt(id string, sent time.Time) views.Told {
 	return views.Told{Request: id, Session: mover, Model: opus, Account: "side", Sent: sent, Heard: sent}
 }
 
-// ledgerHolding is the ledger holding lines, at now, as a Follower reads
-// it: each session's oldest first, and each day's summary naming the
-// sessions of its lines.
 func ledgerHolding(now time.Time, lines ...ledger.Line) fakeLedger {
 	held := slices.SortedStableFunc(slices.Values(lines), func(a, b ledger.Line) int { return a.At.Compare(b.At) })
 	named := make(map[string][]string)
@@ -68,25 +59,18 @@ func ledgerHolding(now time.Time, lines ...ledger.Line) fakeLedger {
 	return f
 }
 
-// logRead is the Log's read of lines, in the order given, the ledger at now
-// holding them alone, of a stream that told nothing.
 func logRead(now time.Time, lines ...ledger.Line) views.LogRead {
 	return toldRead(now, views.Stream{}, lines...)
 }
 
-// toldRead is the Log's read of lines, as logRead has it, each placed as
-// the stream s tells.
 func toldRead(now time.Time, s views.Stream, lines ...ledger.Line) views.LogRead {
 	return logReading(now, s, lines...).Read
 }
 
-// logReading is the Log's read of lines, as toldRead has it, and the store
-// its rows are told by.
 func logReading(now time.Time, s views.Stream, lines ...ledger.Line) viewstest.LogReading {
 	return viewstest.ReadingLog(ledger.Pricing).Took(ledgerHolding(now, lines...), heldOf(lines...), true, s, now)
 }
 
-// heldOf are lines as the ledger holds them.
 func heldOf(lines ...ledger.Line) []ledger.Held {
 	held := make([]ledger.Held, len(lines))
 	for i, l := range lines {
@@ -95,7 +79,6 @@ func heldOf(lines ...ledger.Line) []ledger.Held {
 	return held
 }
 
-// arrived returns l, its request arriving at at.
 func arrived(at time.Time, l ledger.Line) ledger.Line {
 	l.At = at
 	return l
@@ -120,8 +103,8 @@ func TestEachRequestIsOneRowByItsIdFromItsLineWhereItHasCome(t *testing.T) {
 }
 
 func TestALineAndARequestTheStreamToldOfAreOneRowOnlyWhereTheyreTheSameRequest(t *testing.T) {
-	// The router's ids are unique only while it runs: r1's line is of a run
-	// before the one now, and r2's of a run after the one that lost it.
+	// r1's line is of a run before this one, r2's of a run after the one that lost
+	// it.
 	earlier := withID("r1", took(time.Minute, line(mover, opus, "work", "new", local(11, 0, 0), hourUsage)))
 	later := withID("r2", took(time.Minute, line(mover, opus, "work", "sticky", local(12, 0, 0), hourUsage)))
 	lost := sentAt("r2", local(11, 30, 0))
@@ -135,8 +118,7 @@ func TestALineAndARequestTheStreamToldOfAreOneRowOnlyWhereTheyreTheSameRequest(t
 
 func TestARowSitsWhereItWasSentSoItNeverMovesAsItsLineFillsItIn(t *testing.T) {
 	sent := local(13, 0, 0)
-	// r1 arrived a moment before r2, but went out after it: r2, which the
-	// router answered itself, never went out.
+	// r1 arrived just before r2 but went out after it. r2 never went out.
 	r1 := withID("r1", took(5*time.Second, arrived(sent.Add(-100*time.Millisecond), line(mover, opus, "work", "new", time.Time{}, hourUsage))))
 	r2 := withID("r2", arrived(sent.Add(-50*time.Millisecond), line(mover, opus, "", "no account has room", time.Time{}, "")))
 	r2.Status, r2.Attempts = 429, 0
@@ -200,11 +182,6 @@ func TestChecksAndCountsAreHiddenUntilShownAndCountedFromTheRows(t *testing.T) {
 	}
 }
 
-// A line stays where it was placed as the read grows, as LogLinesOf keeps
-// it: r1, placed where it was sent, as the stream told, after r2, which
-// arrived after it, stays there once the stream lets its request go, where
-// the table built afresh would place it where it arrived, and as the read
-// grows by r3.
 func TestALineStaysWhereItWasPlacedAsTheStreamLetsItsRequestGo(t *testing.T) {
 	sent := local(13, 0, 0)
 	r1 := withID("r1", took(5*time.Second, arrived(sent.Add(-100*time.Millisecond), line(mover, opus, "work", "new", time.Time{}, hourUsage))))
@@ -330,12 +307,6 @@ func TestARequestInFlightAsTheDayEndedSitsAboveTheNextDaysRule(t *testing.T) {
 	}
 }
 
-// The table awaits a line on each day before the one given that it holds a
-// row on, shown or hidden, of a request whose end the stream told, its line
-// yet to come, each day once: none of one in flight, lost or lined, nor of
-// the day given, nor of one the stream never told sent, which has no day. A
-// request first sent just after midnight awaits it on the day before, which
-// it may have arrived on, its line filed under it.
 func TestTheTableAwaitsTheLineOfARequestTheStreamToldEndedOnAnEarlierDay(t *testing.T) {
 	sent := october(6, 23, 59).Add(50 * time.Second)
 	ended := func(id string, at time.Time) views.Told {
@@ -378,7 +349,7 @@ func TestTheTableAwaitsTheLineOfARequestTheStreamToldEndedOnAnEarlierDay(t *test
 }
 
 func TestARowIsOnTheDayItsRequestArrivedOnAsTheLedgerFilesIt(t *testing.T) {
-	// r2 arrived as 6 October ended, and went out as 7 October began.
+	// r2 arrived as 6 October ended and went out as the 7th began.
 	midnight := october(7, 0, 0)
 	straddling := withID("r2", took(1050*time.Millisecond, arrived(midnight.Add(-50*time.Millisecond), line(mover, opus, "work", "sticky", time.Time{}, hourUsage))))
 	ended := sentAt("r2", midnight.Add(50*time.Millisecond))
