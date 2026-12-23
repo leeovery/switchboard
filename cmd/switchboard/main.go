@@ -29,7 +29,6 @@ func main() {
 	os.Exit(cli.Execute(root))
 }
 
-// deps are the real machine's, which switchboard's commands run on.
 func deps() cli.Deps {
 	programs := setuptoken.Programs(os.Getenv)
 	return cli.Deps{
