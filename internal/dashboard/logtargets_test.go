@@ -9,15 +9,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// overMidnight is a page of Requests of a line the day before and two of
-// today's, a day's rule between, at noon.
 func overMidnight() LogPage {
 	src := views.LogSources{From: theDayBefore, Now: logDayNoon}
 	return requestsOf(src, []ledger.Line{asked("0", theDayBefore), asked("1", logDay), asked("2", logDay.Add(time.Minute))})
 }
 
-// logTargetsOf are the targets of the Log's page p, at 160×24, of the kind
-// given.
 func logTargetsOf(p LogPage, on Clicked) []Target {
 	var targets []Target
 	for _, t := range logFrameOf(p, 160, 24).Targets(routerDoc("side", 0), logDayNoon) {
@@ -28,9 +24,6 @@ func logTargetsOf(p LogPage, on Clicked) []Target {
 	return targets
 }
 
-// Each row of the table in view is a click's target across the width, on
-// the row it's drawn on, by its place among the table's lines: a day's rule
-// is none.
 func TestEachRowOfTheLogsTableInViewIsATarget(t *testing.T) {
 	p := overMidnight()
 	f := logFrameOf(p, 160, 24)
@@ -50,17 +43,12 @@ func TestEachRowOfTheLogsTableInViewIsATarget(t *testing.T) {
 	}
 }
 
-// pausedOneNew is a page of Requests paused on its first two lines, a third
-// come since, so its state line says ▼ 1 new.
 func pausedOneNew() LogPage {
 	src := views.LogSources{From: logDay, Now: logDayNoon}
 	lines := []ledger.Line{asked("1", logDay), asked("2", logDay.Add(time.Minute))}
 	return requestsOf(src, append(lines, asked("3", logDay.Add(2*time.Minute)))).withStands(requestsOf(src, lines).Chose(-1, 10))
 }
 
-// While the state line counts lines come since a pause, "▼ 1 new" is a
-// target over the cells it's drawn on, as end, which follows again; not
-// while the find's line takes the state line's place, nor following.
 func TestTheLinesComeSinceAreATargetThatFollows(t *testing.T) {
 	paused := pausedOneNew()
 	finding := paused
@@ -84,9 +72,6 @@ func TestTheLinesComeSinceAreATargetThatFollows(t *testing.T) {
 	}
 }
 
-// A click on a row chooses it, pausing the table where it follows; the row
-// chosen is lit, a click on it opening its details. A click on a line that's
-// no row chooses nothing.
 func TestAClickChoosesARowOfTheLogsTable(t *testing.T) {
 	p := overMidnight()
 	chosen := p.ChoseLine(2, 10)
@@ -106,7 +91,6 @@ func TestAClickChoosesARowOfTheLogsTable(t *testing.T) {
 	}
 }
 
-// A click on a sub-tab shows it, each table standing as it stood.
 func TestAClickOnTheLogsSubTabShowsIt(t *testing.T) {
 	p := overMidnight().Chose(-1, 10)
 	events := p.Showing(LogEvents)

@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// An event's card names its session as the Log's tables do, its directory
-// cut to as many cells, of the one rule of how many.
 func TestAnEventsCardNamesItsSessionAsTheTablesDo(t *testing.T) {
 	lines, _, at := rowsOfEachKind()
 	dir := "~/Code/a-directory-named-at-length"
@@ -35,14 +33,10 @@ func TestAnEventsCardNamesItsSessionAsTheTablesDo(t *testing.T) {
 	}
 }
 
-// logAccounts is the router's document of work, personal and side, the
-// accounts the Log's tests name, so a column of names takes their widest.
 func logAccounts() status.Document {
 	return routerDoc("side", 0, status.Account{ID: "work", TokenSet: true}, status.Account{ID: "personal", TokenSet: true}, status.Account{ID: "side", TokenSet: true})
 }
 
-// eventsSaid says the Events' columns as a test holds them: each's head and
-// the cells it takes, from its first to its last.
 func eventsSaid(columns []eventColumn) string {
 	said := make([]string, len(columns))
 	for i, c := range columns {
@@ -51,11 +45,6 @@ func eventsSaid(columns []eventColumn) string {
 	return strings.Join(said, " · ")
 }
 
-// The Events' columns at every width, two cells apart: the session, whole,
-// leaving first, where what happened would fall short of its 40 cells; then
-// what happened cut toward 20; then the account toward its least, 8. The
-// account at the cells given till its turn, 8 where they're fewer, and what
-// happened taking the rest.
 func TestTheEventsColumnsAreLaidOutAtEveryWidth(t *testing.T) {
 	tests := []struct {
 		width, account int
@@ -80,8 +69,6 @@ func TestTheEventsColumnsAreLaidOutAtEveryWidth(t *testing.T) {
 	}
 }
 
-// At 71 columns, where a limit's row is cut after its first time, that's when
-// its account is back: as the last of the windows every model shares resets.
 func TestALimitsRowSaysWhenItsAccountIsBackAt71Columns(t *testing.T) {
 	sat := time.Date(2026, time.October, 3, 14, 0, 0, 0, logDay.Location())
 	tests := []struct {
@@ -105,9 +92,6 @@ func TestALimitsRowSaysWhenItsAccountIsBackAt71Columns(t *testing.T) {
 	}
 }
 
-// The Events' account column takes the longest line a move can make: the
-// two widest names of the accounts configured, each counted labelMost at
-// the most, and the arrow between; the one name where there's one.
 func TestTheEventsAccountIsTheLongestMove(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -133,14 +117,6 @@ func TestTheEventsAccountIsTheLongestMove(t *testing.T) {
 	}
 }
 
-// The Events draw each kind of row in their columns at each width the
-// design checks, a phone's at 52 and 80, the session leaving: a pin, ● in
-// accent.key; the day's rule; a cap, ╎ in accent.attention, its use bold in
-// its level's colour; and a move, ▸ in accent.key, its two accounts cut as
-// moveNames cuts them, and what writing its session's context again cost,
-// three cells on, in accent.attention, kept whole as what happened is cut,
-// where there's room for it. What's cut ends in an ellipsis, so a row
-// reaching the last column ends there, whole.
 func TestTheEventsDrawEachKindOfRowAtEachWidth(t *testing.T) {
 	lines, _, at := rowsOfEachKind()
 	pinned := status.Event{ID: 1, At: theDayBefore, Kind: status.EventPin, Accounts: []string{"personal"}}
@@ -239,9 +215,6 @@ func TestTheEventsDrawEachKindOfRowAtEachWidth(t *testing.T) {
 	}
 }
 
-// The Events mark the router's health ⊕, bold, by LATELY's one rule: in
-// state.destructive while it's unhealthy, and state.positive once it's well
-// again.
 func TestTheEventsMarkTheRoutersHealthAsLatelyDoes(t *testing.T) {
 	unwell := status.Event{ID: 1, At: logDay, Kind: status.EventHealth, Reason: "the config won't load"}
 	well := status.Event{ID: 2, At: logDay.Add(time.Minute), Kind: status.EventHealth}

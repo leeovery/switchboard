@@ -6,9 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/flex"
 )
 
-// latestFitting are where the latest of count runs, each cells wide and gap
-// apart, lie in room cells, as flex lays them: as many as fit, the earliest
-// giving way first, the latest last.
 func latestFitting(room, count, cells, gap int) []flex.Span {
 	runs := make([]flex.Part, count)
 	for i := range runs {

@@ -12,11 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// At each moment the views have to tell what a session is doing at, SESSIONS
-// draws each session running on each account as the views have it doing
-// there: when it was last seen, what it's doing, and its id bright while
-// it's busy; and none the views don't have running. ROUTING counts those it
-// lists on each account.
 func TestSESSIONSSaysWhatEachSessionIsDoingAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -66,8 +61,6 @@ func TestSESSIONSSaysWhatEachSessionIsDoingAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// checkROUTINGCountsSESSIONS checks that ROUTING counts as many sessions on
-// each account as SESSIONS lists running there, where the router lists them.
 func checkROUTINGCountsSESSIONS(t *testing.T, f Frame, doc status.Document, now time.Time, running []views.Running) {
 	t.Helper()
 	if f.Sessions == nil {
@@ -86,11 +79,6 @@ func checkROUTINGCountsSESSIONS(t *testing.T, f Frame, doc status.Document, now 
 	}
 }
 
-// At each moment the views have to tell what a session is doing at, a move
-// while it runs among them, the routing card counts as many sessions running
-// on each account as ROUTING draws there: one count, of the router's listing
-// as the request stream has moved and seen it since, or with none listed, the
-// document's.
 func TestTheRoutingCardCountsTheSessionsROUTINGDrawsAtEachHardMoment(t *testing.T) {
 	moved := false
 	for _, hm := range viewstest.SessionMoments() {
@@ -112,9 +100,6 @@ func TestTheRoutingCardCountsTheSessionsROUTINGDrawsAtEachHardMoment(t *testing.
 	}
 }
 
-// Where the dashboard holds no listing, the routing card counts each
-// account's sessions as the document does, as ROUTING draws them; where it
-// holds a listing of none, none.
 func TestTheRoutingCardCountsTheDocumentsSessionsWhereNoneAreListed(t *testing.T) {
 	hm := viewstest.SessionMoments()[0]
 	doc := hm.Doc

@@ -13,8 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// cardPage is a page of Requests of n lines of today's, from 09:00 a minute
-// apart, at noon, following.
 func cardPage(n int) LogPage {
 	lines := make([]ledger.Line, n)
 	for i := range lines {
@@ -23,8 +21,6 @@ func cardPage(n int) LogPage {
 	return requestsOf(views.LogSources{From: logDay, Now: logDayNoon}, lines)
 }
 
-// chosenOn is the frame of p, width × height, the line chosen that ups
-// presses of ↑ choose.
 func chosenOn(p LogPage, ups, width, height int) Frame {
 	f := logFrameOf(p, width, height)
 	for range ups {
@@ -33,8 +29,6 @@ func chosenOn(p LogPage, ups, width, height int) Frame {
 	return f
 }
 
-// opened is f with its line chosen's details card open over it, the table
-// fitted to the card as the watch fits it.
 func opened(f Frame) Frame {
 	chosen, _ := f.Log.ChosenRequest()
 	d, _ := chosen.Details()
@@ -42,9 +36,6 @@ func opened(f Frame) Frame {
 	return f
 }
 
-// cardPlaced is where the frame f, drawn as rows, has its card: the rows of
-// its top edge and its foot, and of the line it's of, -1 where that's out of
-// sight.
 func cardPlaced(f Frame, rows []string) (top, foot, of int) {
 	chosen, _ := f.Log.ChosenRequest()
 	at := prose.ToTheSecond(logDayNoon, chosen.Row.At)
@@ -62,14 +53,6 @@ func cardPlaced(f Frame, rows []string) (top, foot, of int) {
 	return top, foot, of
 }
 
-// A request's card sits under its line, a row between, where its foot is on
-// the table's last row or above; else over it, a row between, where its top
-// edge is on the table's first row or below; else the table scrolls the line
-// up till the card fits under it, its foot on the table's last row; and
-// where the table hasn't the rows for it even so, it's centred over the
-// page, as help is. At 160 × 37, the table's rows are 8 to 34 and a card of
-// these lines is 20 rows tall, so it fits under a line on rows 8 to 13, and
-// over one on rows 29 to 34.
 func TestALogCardSitsUnderItsLineElseOverIt(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -111,8 +94,6 @@ func TestALogCardSitsUnderItsLineElseOverIt(t *testing.T) {
 	}
 }
 
-// grown is c, a request's card of a line just come, as its line tells of
-// the move it made and the windows its answer left: a row taller.
 func grown(c LogCard) LogCard {
 	d := *c.Request
 	cost := ledger.Picodollars(1_820_000_000_000)
@@ -123,11 +104,6 @@ func grown(c LogCard) LogCard {
 	return c
 }
 
-// A card placed by its line keeps its place as it grows, the edge by its
-// line where it was: under its line, it grows down, and over it, up, as far
-// as the table's rows on that side, and past that its body scrolls within
-// it. At 160 × 37, the table's rows are 8 to 34, and the card grows from 20
-// rows to 21.
 func TestALogCardKeepsItsPlaceAsItGrows(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -157,10 +133,6 @@ func TestALogCardKeepsItsPlaceAsItGrows(t *testing.T) {
 	}
 }
 
-// As the card that lifted the table closes, the table's view comes back down
-// to end at its paused foot, the line chosen still in it; a view scrolled up
-// short of its foot, and one following, stand as they are. 40 lines in a
-// view of 27, the paused foot the 40th.
 func TestALiftedTableComesBackDownAsItsCardCloses(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -185,9 +157,6 @@ func TestALiftedTableComesBackDownAsItsCardCloses(t *testing.T) {
 	}
 }
 
-// The line a card is of stays lit as the page fades behind the card: its row
-// is drawn as the page draws it without the card, where the rows around it
-// fade.
 func TestALogCardLeavesItsLineLit(t *testing.T) {
 	f := chosenOn(cardPage(40), 22, 160, 37)
 	f.Look = Screen(builtin(t, "nord"))
@@ -203,8 +172,6 @@ func TestALogCardLeavesItsLineLit(t *testing.T) {
 	}
 }
 
-// movedRequest is the details of d28c's request on side at 14:31:13, that
-// moved it there from work at its cap, as its answer left side's windows.
 func movedRequest() views.RequestDetails {
 	first, took, stream := 2900*time.Millisecond, 14600*time.Millisecond, true
 	cost := ledger.Picodollars(1_820_000_000_000)
@@ -222,9 +189,6 @@ func movedRequest() views.RequestDetails {
 	}
 }
 
-// headingsOf are the rows of body each heading given starts, as the plain
-// text of each row has it, and the column it starts at: -1 for one not
-// found.
 func headingsOf(body []line, headings ...string) (rows, columns []int) {
 	for _, h := range headings {
 		row, column := -1, -1
@@ -239,11 +203,6 @@ func headingsOf(body []line, headings ...string) (rows, columns []int) {
 	return rows, columns
 }
 
-// Where the frame has room for the card's 128 columns, its sections stand in
-// three columns, from 0, 50 and 75 of its content; where it hasn't, as on a
-// phone, they're stacked one under another, in the columns' order, the
-// card as wide as the frame less a cell either side. Nothing runs past its
-// content.
 func TestALogCardStacksItsSectionsWhereItHasntRoomForItsColumns(t *testing.T) {
 	d := movedRequest()
 	headings := []string{"REQUEST", "ROUTED", "SIDE'S WINDOWS AFTER IT", "ASKED", "ANSWERED", "TOKENS"}
@@ -273,8 +232,6 @@ func TestALogCardStacksItsSectionsWhereItHasntRoomForItsColumns(t *testing.T) {
 	}
 }
 
-// itemsOf are the items of the tree's sections, each as its section's
-// heading and its name, "ASKED model", to the text of its value.
 func itemsOf(tree [3][]cardSection) map[string]string {
 	items := make(map[string]string)
 	for _, column := range tree {
@@ -287,8 +244,6 @@ func itemsOf(tree [3][]cardSection) map[string]string {
 	return items
 }
 
-// Of a request in flight, what its line alone gives is blank till it comes;
-// once it's come, what it gives none of is —.
 func TestARequestsCardLeavesBlankWhatItsLineIsYetToGive(t *testing.T) {
 	asking := views.RequestDetails{Row: views.RequestRow{Stage: views.RowAsking, Request: "3f2a91c4", Model: "claude-opus-5-5", Account: "side"}}
 	lined := asking
@@ -321,9 +276,6 @@ func TestARequestsCardLeavesBlankWhatItsLineIsYetToGive(t *testing.T) {
 	}
 }
 
-// The card of a request answering counts its characters as it's drawn, as
-// the stream the card holds then counts them, its details made once: not as
-// the page behind it holds its own, which stands still as the card opened.
 func TestARequestsCardInFlightCountsItsCharactersAsItsDrawn(t *testing.T) {
 	told := views.Told{
 		Request: "3f2a91c4", Session: "d28c5e17-0000-4000-8000-000000000001", Model: "claude-opus-5-5", Account: "side",
@@ -344,9 +296,6 @@ func TestARequestsCardInFlightCountsItsCharactersAsItsDrawn(t *testing.T) {
 	}
 }
 
-// A request's status says how its answer ended, as its row's Outcome says
-// it, bold state.destructive where views says it failed, as the table has
-// it, whatever it was answered.
 func TestARequestsCardSaysItFailedAsItsRowDoes(t *testing.T) {
 	tests := []struct {
 		name string
@@ -369,9 +318,6 @@ func TestARequestsCardSaysItFailedAsItsRowDoes(t *testing.T) {
 	}
 }
 
-// A request that moved its session says where from and why, and what the
-// move cost, of its worth, or unpriced where the price table can't price it;
-// one that moved none says neither.
 func TestARequestsCardSaysTheMoveItMade(t *testing.T) {
 	moved := movedRequest()
 	unpriced := moved
@@ -399,18 +345,13 @@ func TestARequestsCardSaysTheMoveItMade(t *testing.T) {
 	}
 }
 
-// eventAt is when the events of the cards' tests happened: Thursday 1
-// October, 14:31:03.
 var eventAt = time.Date(2026, 10, 1, 14, 31, 3, 0, now.Location())
 
-// cents is an amount of cents, as picodollars.
 func cents(n int64) *ledger.Picodollars {
 	p := ledger.Picodollars(n * 10_000_000_000)
 	return &p
 }
 
-// treeRows are the rows of the tree's column given as a column of the
-// wide card's third's width draws them, their blanks at the end trimmed.
 func treeRows(tree [3][]cardSection, column int) []string {
 	var rows []string
 	for _, l := range treeColumn(tree[column], logCardWidth-2*cardInset-logCardColumns[2]) {
@@ -419,12 +360,6 @@ func treeRows(tree [3][]cardSection, column int) []string {
 	return rows
 }
 
-// What followed an event is said a row each: of a move, its request, the
-// tokens it cached again and what that cost; of a limit, a cap or a
-// refusal, each session it moved, by its id, where it went and the move's
-// cost three cells on; till when new sessions, or a family's requests, go
-// elsewhere, a day named where it's not the event's; and what the moves
-// cost in all. An event nothing followed has no such section.
 func TestAnEventsCardSaysWhatFollowed(t *testing.T) {
 	d28c, f7a3 := "d28c5e17-0000-4000-8000-000000000001", "7f3a0b2c-0000-4000-8000-000000000002"
 	tests := []struct {
@@ -481,9 +416,6 @@ func TestAnEventsCardSaysWhatFollowed(t *testing.T) {
 	}
 }
 
-// The account an event befell is said as it stood then, headed by its name:
-// its windows' use, when what the event tells of resets where that's known,
-// and how many sessions were on it, none among them.
 func TestAnEventsCardSaysHowItsAccountStoodThen(t *testing.T) {
 	tests := []struct {
 		name string
@@ -507,11 +439,6 @@ func TestAnEventsCardSaysHowItsAccountStoodThen(t *testing.T) {
 	}
 }
 
-// A card's keys: ↑↓ stepping, an event's g, s where its line is of a
-// session, as the request counts toward it, but over that session's own
-// page, j k where its body scrolls, and esc. Where they don't fit,
-// ↑↓ says what it steps to as the key line does; then they leave from the
-// first, esc staying.
 func TestALogCardsKeysFitItsContent(t *testing.T) {
 	session := "d28c5e17-0000-4000-8000-000000000001"
 	request := LogCard{Request: &views.RequestDetails{Row: views.RequestRow{Session: session, CountedSession: session}}}
@@ -548,8 +475,6 @@ func TestALogCardsKeysFitItsContent(t *testing.T) {
 	}
 }
 
-// A centred card shows its body scrolled as far as it's asked, no further
-// than its end, saying so with j k.
 func TestACentredLogCardScrollsItsBody(t *testing.T) {
 	f := chosenOn(cardPage(40), 1, 160, 20)
 	chosen, _ := f.Log.ChosenRequest()
@@ -569,8 +494,6 @@ func TestACentredLogCardScrollsItsBody(t *testing.T) {
 	}
 }
 
-// An event's card names the accounts it tells of as the document names them:
-// in its title, its items, the account then and what followed.
 func TestAnEventsCardNamesItsAccountsAsTheDocumentDoes(t *testing.T) {
 	m := routerDoc("side", 0, status.Account{ID: "work", Label: "Studio"}, status.Account{ID: "side", Label: "Lab"}).At(eventAt, claudeLike)
 	d := views.EventDetails{

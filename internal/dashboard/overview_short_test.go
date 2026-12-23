@@ -7,13 +7,6 @@ import (
 	"testing"
 )
 
-// COMING UP and LATELY, folded, open in their short form, their heading and
-// their first two lines in three rows, as the plan's last step: only in the
-// rows it leaves blank, where those hold the short form and the blank row
-// before it; where they don't, they stay folded. Side by side, LATELY takes
-// its short form beside COMING UP's, in the same rows. Stacked, COMING UP
-// takes it first, and LATELY only in what's left. USAGE takes 13 rows here,
-// then a blank row; neither short form ever grows.
 func TestCOMINGUPAndLATELYOpenShortInTheRowsThePlanLeavesBlank(t *testing.T) {
 	sections := []section{sized(SectionUsage, 13, 13), sized(SectionComing, 5, 9), sized(SectionLately, 5, 14)}
 	type shown struct {
@@ -60,13 +53,6 @@ func TestCOMINGUPAndLATELYOpenShortInTheRowsThePlanLeavesBlank(t *testing.T) {
 	}
 }
 
-// The short form takes only rows the plan leaves blank, never one it gives
-// anything else: at 73x37, COMING UP stays folded and LATELY at its least,
-// where both short would take its rows; at 73x41, COMING UP grows to six
-// lines, LATELY folded; at 160x31 with every section, SESSIONS shows a
-// session and how many more, COMING UP and LATELY folded; and where USAGE
-// gives way further, a model's own week used, at 108x35, every other
-// section folded, they open short in the rows its step leaves at the foot.
 func TestTheShortFormTakesOnlyTheRowsThePlanLeavesBlank(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	tests := []struct {
@@ -119,13 +105,6 @@ func TestTheShortFormTakesOnlyTheRowsThePlanLeavesBlank(t *testing.T) {
 	}
 }
 
-// The short form draws its heading, its key at its end and, where it holds
-// more lines than two, the ellipsis its folded heading has, else nothing;
-// then, straight under it, its first two lines as the list draws two. With a
-// model's own week used, COMING UP has more than two things and LATELY none,
-// and its third thing's time is no wider than the first two's, so its lines
-// read as its least's first two: side by side at 116x44 against 116x41, and
-// COMING UP stacked at 73x44 against 73x46.
 func TestTheShortFormDrawsItsHeadingThenItsFirstTwoLines(t *testing.T) {
 	doc := threeFabled()
 	drawn := func(width, height int) []string { return textOf(frameOf(width, height).Draw(doc, now)) }
@@ -166,9 +145,6 @@ func TestTheShortFormDrawsItsHeadingThenItsFirstTwoLines(t *testing.T) {
 	}
 }
 
-// The short form's heading says it holds more than its two lines where it
-// does, with the folded heading's ellipsis, and nothing where it holds two
-// or fewer.
 func TestTheShortFormsHeadingSaysItHoldsMoreOnlyWhereItDoes(t *testing.T) {
 	f := frameOf(160, 39)
 	for _, s := range []Section{SectionComing, SectionLately} {

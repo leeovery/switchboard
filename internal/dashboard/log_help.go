@@ -6,15 +6,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// ledgerNeverKeeps are what of a request the ledger never keeps, as a
-// request's details say at their foot and help explains.
 const ledgerNeverKeeps = "the messages, the system prompt, the tools' definitions, their inputs and results"
 
-// logHelp are the Log's parts as help explains them, after its keys, in the
-// design's order: the marks, Requests' and then the event kinds', each drawn
-// as the table draws it; the columns, each by its head; the find; why
-// checks and counts are hidden; worth at API prices; and what the ledger
-// never keeps.
 func (f Frame) logHelp() []helpPart {
 	return []helpPart{
 		{
@@ -78,14 +71,10 @@ func (f Frame) logHelp() []helpPart {
 	}
 }
 
-// logSubTabHeading is the heading help explains a sub-tab of the Log's
-// under: its name, as the heading row names it, in capitals.
 func logSubTabHeading(v LogView) string {
 	return strings.ToUpper(logViews[v])
 }
 
-// rowMarkMeans are what each mark a request's row leads with means, in the
-// order the table picks the first that applies.
 var rowMarkMeans = []struct {
 	mark  views.RowMark
 	means string
@@ -98,8 +87,6 @@ var rowMarkMeans = []struct {
 	{views.MarkHidden, "a quota check or a count of tokens, shown"},
 }
 
-// rowMarkGlyphs are the marks a request's row leads with, each drawn as the
-// table draws it, and what it means.
 func rowMarkGlyphs() []glyph {
 	glyphs := make([]glyph, len(rowMarkMeans))
 	for i, m := range rowMarkMeans {
@@ -108,7 +95,6 @@ func rowMarkGlyphs() []glyph {
 	return glyphs
 }
 
-// logColumnMeans are what each of the Requests' columns holds.
 var logColumnMeans = map[LogColumn]string{
 	LogAt:        "when it arrived",
 	LogSession:   "its session's id, and the last part of its directory",
@@ -133,9 +119,6 @@ var logColumnMeans = map[LogColumn]string{
 	LogRouting:   "how the router chose its account, and what a move cost; blank where it stayed",
 }
 
-// columnGlyphs are the Requests' columns, each by its head, drawn as the
-// table draws it, and what it holds: those shown at first, in the table's
-// order, then the extras f shows.
 func columnGlyphs() []glyph {
 	var shown, extras []glyph
 	for _, c := range EveryLogColumn() {

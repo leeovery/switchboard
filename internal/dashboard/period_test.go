@@ -7,11 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The dial's length reads back as it was kept, by its name, this week by
-// none, 12 months by a name of its own; a length a build from before the
-// dial was shared kept under Accounts reads back as the same length, where
-// none is kept in its own place; and one that isn't a length, as a later
-// build's, reads as this week.
 func TestTheLengthKeptReadsBack(t *testing.T) {
 	tests := []struct {
 		name string
@@ -39,9 +34,6 @@ func TestTheLengthKeptReadsBack(t *testing.T) {
 	}
 }
 
-// Every length kept reads back as itself, 12 months among them, and this
-// week too where a build from before kept another under Accounts, which the
-// keeping drops; Accounts' sub-tab, kept beside it, stays.
 func TestEveryLengthKeptRoundTrips(t *testing.T) {
 	for _, length := range views.Lengths() {
 		t.Run(length.Name(), func(t *testing.T) {

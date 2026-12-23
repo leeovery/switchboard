@@ -7,9 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// The columns shown are kept by name, in the table's order, at aside, and
-// read back as they were: those shown at first as nothing, so a later
-// build's stand; none, at alone, as none.
 func TestTheLogsColumnsAreKeptByNameAndReadBack(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -44,8 +41,6 @@ func TestTheLogsColumnsAreKeptByNameAndReadBack(t *testing.T) {
 	}
 }
 
-// A name the dashboard doesn't know, as a later build's column, shows
-// nothing, and every column it doesn't name is hidden but at, named or not.
 func TestALogColumnKeptByANameItDoesntKnowReadsAsHidden(t *testing.T) {
 	got := LogKept(theme.LogPrefs{Columns: []string{"worth", "colour", "session", "at"}})
 	var shown []LogColumn
@@ -62,8 +57,6 @@ func TestALogColumnKeptByANameItDoesntKnowReadsAsHidden(t *testing.T) {
 	}
 }
 
-// at always shows, and isn't counted among the columns shown, as the
-// panel's "in 11 columns" counts them.
 func TestAtAlwaysShowsAndIsntCounted(t *testing.T) {
 	tests := []struct {
 		name   string

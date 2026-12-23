@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// In every built-in that gives its text colours of its own, a heading
-// stands further from the canvas than the labels under it, and the values
-// it heads further still, light canvas or dark.
 func TestEveryBuiltInDrawsItsHeadingsBrighterThanItsLabelsAndDimmerThanItsValues(t *testing.T) {
 	for _, th := range theme.Builtins() {
 		if !th.Paints() || th.Faint(headingInk.token) {
@@ -28,14 +25,12 @@ func TestEveryBuiltInDrawsItsHeadingsBrighterThanItsLabelsAndDimmerThanItsValues
 	}
 }
 
-// contrast is how far apart two colours stand, as WCAG's contrast ratio
-// has it.
+// WCAG's contrast ratio.
 func contrast(a, b color.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
 
-// luminance is c's relative luminance, as WCAG works it out.
 func luminance(c color.Color) float64 {
 	r, g, b, _ := c.RGBA()
 	linear := func(v uint32) float64 {
@@ -48,9 +43,6 @@ func luminance(c color.Color) float64 {
 	return 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
 }
 
-// The Overview's, Detail's, Compare's, a session's page's and a Log
-// details card's headings are in text.muted, and the labels, a card's item
-// names and a table's column heads under them in text.subtle.
 func TestHeadingsAreAStepOverTheirLabelsOnTheOverviewDetailCompareASessionsPageAndALogCard(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	muted, subtle := shadeOf(nord.theme.Colour(theme.TextMuted)), shadeOf(nord.theme.Colour(theme.TextSubtle))
@@ -118,8 +110,6 @@ func TestHeadingsAreAStepOverTheirLabelsOnTheOverviewDetailCompareASessionsPageA
 	}
 }
 
-// The headings a card's sections and a group's are drawn in are
-// headingInk's, an account they name apart.
 func TestCardsAndGroupsHeadingsAreInHeadingInk(t *testing.T) {
 	for name, l := range map[string]line{
 		"a card's section": sectionHeading("ROUTED"),
@@ -137,8 +127,6 @@ func TestCardsAndGroupsHeadingsAreInHeadingInk(t *testing.T) {
 	}
 }
 
-// wordsAt is the column and row the words first show at, as words alone,
-// not inside others: -1, -1 where they don't.
 func wordsAt(rows []string, words string) (x, y int) {
 	for y, row := range rows {
 		for at := 0; ; {

@@ -10,16 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// logWidths are the widths the Requests' layout is held at: a phone's, each
-// side of each width a column comes or goes at, the design's 160, and past it.
+// Each side of each width a column comes or goes at.
 var logWidths = []int{
 	52, 59, 60, 67, 68, 78, 79, 94, 95, 99, 100, 101, 102, 110, 111, 118, 119, 125, 126, 151, 152, 159, 160, 161, 200, 240,
 }
 
-// layoutSaid says a layout as the tests hold it: each column's name and the
-// cells it takes, from its first to its last; then whether routing folds
-// into stopped, and whether the session is its id alone; each after "brief:"
-// where stopped says its words briefly.
 func layoutSaid(l logLayout) string {
 	said := make([]string, len(l.places))
 	for i, p := range l.places {
@@ -38,14 +33,6 @@ func layoutSaid(l logLayout) string {
 	return s
 }
 
-// The layouts at each of logWidths with the columns shown at first: under
-// 60, at, the session's id alone, on, took and stopped, as a phone's; from
-// 60, the session's directory back; from 68, status; from 79, model; from
-// 95, stopped saying its words whole; from 100 to 159 as before, first,
-// read, written and out each back where stopped keeps its 27 cells; from
-// 152, routing beside it, cut to the room left; at 160 as the design draws
-// it; and past it, the two sharing the room past their widths. Each gap is
-// two cells, at every width.
 const (
 	logLead = "at 2–9 · session 12–28 · model 31–39 · on 42–49 · status 52–57 · "
 	logFull = logLead + "first 60–64 · took 67–72 · read 75–80 · written 83–89 · out 92–96 · "
@@ -78,16 +65,13 @@ const (
 	log240 = logFull + "stopped 99–165 · routing 168–237"
 )
 
-// logAtFirst are the layouts at logWidths with the columns shown at first.
 var logAtFirst = []string{
 	log52, log59, log60, log67, log68, log78, log79, log94, log95, log99, log100, log101, log102, log110, log111,
 	log118, log119, log125, log126, log151, log152, log159, log160, log161, log200, log240,
 }
 
-// withExtra are the layouts at logWidths with the extra given shown beside
-// those shown at first, as given from the width it first fits at: the
-// layouts at first below it, as an extra leaves before routing is cut short
-// of its 24 cells or folds.
+// Below the width it first fits at, an extra gives the layout at first: it leaves before routing is
+// cut or folds.
 func withExtra(from int, wants ...string) []string {
 	shown := make([]string, len(logWidths))
 	for i, width := range logWidths {
@@ -99,11 +83,6 @@ func withExtra(from int, wants ...string) []string {
 	return shown
 }
 
-// The Requests' layout at every width, with no extras, and with each extra
-// ticked: the extras leave first as it narrows, worth last of them, before
-// routing is cut short of 24 cells or folds; then first, read, written and
-// out leave; and past 160, the extras keep their widths and stopped and
-// routing share what's left.
 func TestTheLogsRequestsAreLaidOutAtEveryWidth(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -168,7 +147,6 @@ func TestTheLogsRequestsAreLaidOutAtEveryWidth(t *testing.T) {
 	}
 }
 
-// ticks are the columns shown at first with those given toggled.
 func ticks(toggled ...LogColumn) LogTicks {
 	var t LogTicks
 	for _, c := range toggled {
@@ -177,10 +155,6 @@ func ticks(toggled ...LogColumn) LogTicks {
 	return t
 }
 
-// The hard moments of narrowing: extras leaving the last first, however
-// many are ticked; and the table with stopped, routing or both hidden, a
-// lone one running to the last column at its least, or neither, the columns
-// before them fitting alone, on a phone too.
 func TestTheLogsRequestsNarrowWhateverIsTicked(t *testing.T) {
 	every := ticks(LogWorth, LogInput, LogAttempts, LogSize, LogMessages, LogTools, LogThinking, LogAgent, LogRequestID)
 	tests := []struct {
@@ -251,11 +225,6 @@ func TestTheLogsRequestsNarrowWhateverIsTicked(t *testing.T) {
 	}
 }
 
-// on at its natural width, the widest configured account's: at least
-// labelLeast; in the first pass, whole until first, read and written have
-// left, then cut before out leaves; in the second, taking what's past the
-// leasts of the columns the first kept before any other, as a table of long
-// names shows it at a phone's 73 columns and an iPad's 108.
 func TestTheLogsOnIsLaidOutAtItsNaturalWidth(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -290,9 +259,6 @@ func TestTheLogsOnIsLaidOutAtItsNaturalWidth(t *testing.T) {
 	}
 }
 
-// on is whole from 94 columns past its natural, whatever's ticked: first,
-// read and written leave before it's cut. So with the frames' 22-cell
-// names, from 116, and at labelMost, from 118.
 func TestTheLogsOnIsWholeFrom94ColumnsPastItsNatural(t *testing.T) {
 	for _, on := range []int{22, labelMost} {
 		for _, ticked := range []LogTicks{{}, ticks(LogRouting), ticks(LogStopped), ticks(LogStopped, LogRouting), everyExtra()} {
@@ -307,11 +273,6 @@ func TestTheLogsOnIsWholeFrom94ColumnsPastItsNatural(t *testing.T) {
 	}
 }
 
-// The second pass lays out the columns the first kept and no others, and
-// the row runs to the last column and no further, where stopped or routing
-// shows to take the room left, routing beside stopped as much as
-// routingShort short of it, at every width from a phone's, of names
-// short and long, whatever's ticked.
 func TestTheLogsSecondPassKeepsTheFirstsColumnsWithinTheRow(t *testing.T) {
 	for _, ticked := range []LogTicks{{}, ticks(LogRouting), ticks(LogStopped), ticks(LogStopped, LogRouting), everyExtra()} {
 		shown := ticked.shown()
@@ -344,8 +305,6 @@ func TestTheLogsSecondPassKeepsTheFirstsColumnsWithinTheRow(t *testing.T) {
 	}
 }
 
-// A column of names' natural is the widest name of the accounts configured,
-// as the dashboard names them, labelMost at the most.
 func TestTheWidestLabelIsTheWidestConfiguredAccounts(t *testing.T) {
 	tests := []struct {
 		name     string

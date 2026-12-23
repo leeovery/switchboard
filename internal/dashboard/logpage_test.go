@@ -17,25 +17,17 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// The day the Log's page tests are of, Thursday 1 October, from 09:00 and at
-// noon, and the day before, near its end.
 var (
 	logDay       = time.Date(2026, 10, 1, 9, 0, 0, 0, now.Location())
 	logDayNoon   = time.Date(2026, 10, 1, 12, 0, 0, 0, now.Location())
 	theDayBefore = time.Date(2026, 9, 30, 23, 50, 0, 0, now.Location())
 )
 
-// threeAsked is a page of Requests of three lines of today's, from 09:00 a
-// minute apart, at noon.
 func threeAsked() LogPage {
 	src := views.LogSources{From: logDay, Now: logDayNoon}
 	return requestsOf(src, []ledger.Line{asked("1", logDay), asked("2", logDay.Add(time.Minute)), asked("3", logDay.Add(2*time.Minute))})
 }
 
-// The state line says how the table stands: following; paused, at the line
-// chosen, with the lines come since; not live, to when the ledger last
-// wrote, paused saying so first; and at its right today's lines, or
-// events, the table shows.
 func TestTheLogsStateLineSaysHowTheTableStands(t *testing.T) {
 	notLive := threeAsked()
 	notLive.Live = false
@@ -64,7 +56,6 @@ func TestTheLogsStateLineSaysHowTheTableStands(t *testing.T) {
 	}
 }
 
-// Paused, the state line counts the lines come since below the paused foot.
 func TestThePausedStateLineCountsTheLinesComeSince(t *testing.T) {
 	src := views.LogSources{From: logDay, Now: logDayNoon}
 	lines := []ledger.Line{asked("1", logDay), asked("2", logDay.Add(time.Minute))}
@@ -75,14 +66,8 @@ func TestThePausedStateLineCountsTheLinesComeSince(t *testing.T) {
 	}
 }
 
-// labelledWork is the router's document of work, labelled Work, and side,
-// where new sessions go.
 var labelledWork = routerDoc("side", 0, status.Account{ID: "work", Label: "Work", TokenSet: true}, status.Account{ID: "side", TokenSet: true})
 
-// The heading row names the Log, its sub-tabs and what its filter keeps,
-// and at its right, the table's count: of Requests, today's lines hidden,
-// and by what where one thing alone hides them; of Events, today's; on a
-// phone, the count alone, padded sub-tabs two cells after the name.
 func TestTheLogsHeadingSaysWhatTheTableHides(t *testing.T) {
 	src := views.LogSources{From: logDay, Now: logDayNoon, Filter: views.LogOpening()}
 	checked := asked("2", logDay.Add(time.Minute))
@@ -134,9 +119,6 @@ func TestTheLogsHeadingSaysWhatTheTableHides(t *testing.T) {
 	}
 }
 
-// eventsOfItsSession is the Log's page showing Events, at noon, of d28c
-// starting at 09:00 in switchboard, its one line on side, the Requests
-// filtered as filter says.
 func eventsOfItsSession(filter views.LogFilter) LogPage {
 	first := asked("1", logDay)
 	first.Dir = "/home/dev/switchboard"
@@ -151,8 +133,6 @@ func eventsOfItsSession(filter views.LogFilter) LogPage {
 	return p.Turned(1)
 }
 
-// filedEvents are the router's files of events holding those given, of the
-// router's run that started at noon the day before.
 type filedEvents []status.Event
 
 func (f filedEvents) Between(from, to time.Time) iter.Seq[events.Line] {
@@ -165,14 +145,10 @@ func (f filedEvents) Between(from, to time.Time) iter.Seq[events.Line] {
 	}
 }
 
-// FirstDay is the start of the day the router's run that filed them
-// started on, the day before.
 func (f filedEvents) FirstDay() (time.Time, error) {
 	return views.Today(theDayBefore).Start, nil
 }
 
-// eventsShown is the Log's page showing Events of the events filed given, from
-// the day before, at noon.
 func eventsShown(filed ...status.Event) LogPage {
 	src := views.LogSources{From: theDayBefore, Now: logDayNoon}
 	p := requestsOf(src, nil)
@@ -181,15 +157,10 @@ func eventsShown(filed ...status.Event) LogPage {
 	return p.Turned(1)
 }
 
-// work's cap, at 09:30, 95% of its 5-hour window, three sessions moved.
 var workAtItsCap = status.Event{
 	ID: 2, At: logDay.Add(30 * time.Minute), Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Reserve: 0.05, Count: 3, To: "side",
 }
 
-// The Events draw their days as the Requests do, a day's rule between them,
-// in the design's columns, or a phone's, the session leaving: a cap's use
-// bold in its level's colour, and the sessions its moves counted a number
-// that brightens as it rises.
 func TestTheEventsDrawTheirDaysInTheirColumns(t *testing.T) {
 	pinned := status.Event{ID: 1, At: theDayBefore, Kind: status.EventPin, Accounts: []string{"personal"}}
 	p := eventsShown(pinned, workAtItsCap)
@@ -218,8 +189,6 @@ func TestTheEventsDrawTheirDaysInTheirColumns(t *testing.T) {
 	}
 }
 
-// With none of today's, each table says so at its foot, under the last day
-// read, with no rule above it.
 func TestATableWithNothingTodaySaysSo(t *testing.T) {
 	pinned := status.Event{ID: 1, At: theDayBefore, Kind: status.EventPin, Accounts: []string{"personal"}}
 	tests := []struct {
@@ -250,8 +219,6 @@ func TestATableWithNothingTodaySaysSo(t *testing.T) {
 	}
 }
 
-// g lands on Requests, paused at its newest line, the first request at or
-// after an event's moment chosen, in view.
 func TestLandingChoosesTheFirstRequestAtOrAfterAMoment(t *testing.T) {
 	p := threeAsked().Turned(1).Landed(logDay.Add(30*time.Second), 2)
 	row, _, ok := p.Chosen()
@@ -267,23 +234,12 @@ func TestLandingChoosesTheFirstRequestAtOrAfterAMoment(t *testing.T) {
 	}
 }
 
-// A table whose filter changes what it shows stands as it first opened,
-// unfilled, so, short of the view it filled, it reads back to fill it: as
-// the find's enter, the panel's, and esc letting the filter go each change
-// it, where the days' summaries bound it, as its page's Reach has it, the
-// Events through a session so bound though an account is chosen too, and
-// through kinds alone reading back as on opening. One they don't bound
-// stays as it stood, reading back only as its top is reached: the Requests
-// through a filter of the failed of no session, and the Events through one
-// of an account alone.
 func TestATableNewlyFilteredReadsBackToFillItsView(t *testing.T) {
 	const session = "d28c5e17-0000-4000-8000-000000000001"
 	src := views.LogSources{From: logDay, Now: logDayNoon}
 	ofSession := []ledger.Line{asked("1", logDay), asked("2", logDay.Add(time.Minute)), asked("3", logDay.Add(2*time.Minute))}
 	every := slices.Concat(ofSession, []ledger.Line{askedIn("4", "c4ec0000-0000-4000-8000-000000000009", logDay.Add(3*time.Minute))})
 	pinned := status.Event{ID: 1, At: logDay, Kind: status.EventPin, Accounts: []string{"personal"}}
-	// keeping is p, the table its filter's change refilters built afresh
-	// of the lines or events it keeps, as the watch builds it.
 	keeping := func(p LogPage, lines []ledger.Line, events ...status.Event) LogPage {
 		if p.Shown == LogEvents {
 			read := views.ReadEvents(filedEvents(events), logDay, logDayNoon)
@@ -325,10 +281,6 @@ func TestATableNewlyFilteredReadsBackToFillItsView(t *testing.T) {
 	}
 }
 
-// The session of the line chosen, whose page s opens, is the one a request
-// counts toward, as views count it: none for a quota check, sent under an
-// id never used again; a session's event's; and none of an account's event,
-// nor with nothing chosen.
 func TestTheLineChosensSessionIsTheOneItCountsToward(t *testing.T) {
 	const session = "d28c5e17-0000-4000-8000-000000000001"
 	check := asked("2", logDay.Add(time.Minute))
@@ -355,9 +307,6 @@ func TestTheLineChosensSessionIsTheOneItCountsToward(t *testing.T) {
 	}
 }
 
-// A table holding no row has nothing to pause at: ↑ and scrolling up leave
-// it following. One holding rows, but none in view, chooses the newest above
-// it, scrolled into view.
 func TestATableHoldingNoRowDoesntPause(t *testing.T) {
 	yesterdays := requestsOf(views.LogSources{From: theDayBefore, Now: logDayNoon}, []ledger.Line{asked("1", theDayBefore)})
 	empty := requestsOf(views.LogSources{From: logDay, Now: logDayNoon}, nil)
@@ -385,14 +334,6 @@ func TestATableHoldingNoRowDoesntPause(t *testing.T) {
 	}
 }
 
-// On opening, a table reads back a day at a time till it fills its view,
-// then only as its view's top, paused, reaches the first line held, or,
-// following, as its view grows past the rows it filled, where it refills,
-// as the failed alone don't; never past the oldest day the ledger keeps.
-// At its reach, it fills its view no further back, and of the Requests
-// reads back no further at all, while the Events, paused at their top, read
-// back past it. A view of no rows fills nothing: the table reads back to
-// fill it once the terminal gives it rows.
 func TestATableWantsTheDayBeforeTillItFillsItsView(t *testing.T) {
 	src := views.LogSources{From: logDay, Now: logDayNoon}
 	oldest := src
@@ -440,14 +381,6 @@ func TestATableWantsTheDayBeforeTillItFillsItsView(t *testing.T) {
 	}
 }
 
-// A table that, as it will show, doesn't fill the view it filled from the
-// day the Log lets go of the days before on is unfilled, so, following,
-// short of its view without them, it reads back through its filter to fill
-// it again: one that filled it from a day before; one that can't fill it
-// from what it holds, as one reaching as far back as it reads marks it
-// filled; and the Requests built through a filter not the page's, whatever
-// they fill. One that filled it from that day or after stands as it stood,
-// reading back nothing. Unfilled, the page draws as it did.
 func TestATableThatFilledItsViewFromADayLetGoIsUnfilled(t *testing.T) {
 	before := []ledger.Line{asked("0", theDayBefore)}
 	today := []ledger.Line{asked("1", logDay), asked("2", logDay.Add(time.Minute)), asked("3", logDay.Add(2*time.Minute))}

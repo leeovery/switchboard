@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard"
 )
 
-// themes are the rows of a picker listing the built-ins, the default pair's
-// badges on them, and a broken file.
 var themes = []dashboard.PickerRow{
 	{Name: "amber"},
 	{Name: "broken", Problem: "bad colour"},
@@ -170,8 +168,6 @@ func TestWithoutColourThePickersSelectedRowIsReversed(t *testing.T) {
 	}
 }
 
-// blankScreen is a screen of height lines, each width cells wide, saying
-// what at its left.
 func blankScreen(width, height int, what string) []string {
 	lines := make([]string, height)
 	for i := range lines {
@@ -180,8 +176,6 @@ func blankScreen(width, height int, what string) []string {
 	return lines
 }
 
-// text is lines as text alone, their escapes stripped and their trailing
-// spaces trimmed.
 func text(lines []string) []string {
 	plain := make([]string, len(lines))
 	for i, l := range lines {

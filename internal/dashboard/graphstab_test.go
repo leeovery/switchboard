@@ -10,17 +10,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// graphsFrame is a frame of a terminal the size given, as text alone,
-// showing Graphs with the sections given, of the three accounts threeRouted
-// has configured, none with a reserve.
 func graphsFrame(width, height int, shown GraphsSections) Frame {
 	f := frameOf(width, height)
 	f.View, f.Graphs.Sections, f.Graphs.Accounts = Graphs, shown, configured("work", "personal", "side")
 	return f
 }
 
-// configured are accounts with the ids given configured, in their order, each
-// labelled by its id, none with a reserve.
 func configured(ids ...string) config.Accounts {
 	accounts := make(config.Accounts, len(ids))
 	for i, id := range ids {
@@ -29,8 +24,6 @@ func configured(ids ...string) config.Accounts {
 	return accounts
 }
 
-// headingRows are the rows of the frame's Graphs' headings, in the page's
-// order, scrolled to its top, as it lays them out.
 func headingRows(f Frame) []int {
 	var rows []int
 	for _, s := range f.graphsLaid().sections {
@@ -39,8 +32,6 @@ func headingRows(f Frame) []int {
 	return rows
 }
 
-// everyGraphsSection are Graphs' own sections, every one shown: WEEK, POOL,
-// GLANCE and WHEN YOU WORK, without YEAR, BY MONTH and MODELS BY DAY.
 func everyGraphsSection() GraphsSections {
 	return GraphsSectionsNamed([]string{"week", "pool", "glance", "when"})
 }
@@ -78,9 +69,6 @@ func TestGraphsSectionsAreKeyedAndWordedAsTheDesignHasThem(t *testing.T) {
 	}
 }
 
-// Trends' sections kept are read as kept, to keep no more; but where the tab
-// kept is History's, which Trends opens in place of, with YEAR shown too,
-// where History's Year went, the rest as kept, to keep so.
 func TestGraphsKeptShowYEARWhereTheTabKeptIsHistorys(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -103,12 +91,6 @@ func TestGraphsKeptShowYEARWhereTheTabKeptIsHistorys(t *testing.T) {
 	}
 }
 
-// Graphs shows WEEK at first; each key shows its section where it's hidden
-// and hides it where it shows; and the preferences keep them by name, nil for
-// those shown at first, none kept as none, a name of no section passed over,
-// as the 5-hour a file kept before Graphs dropped it; and names of no section
-// alone, as a file that kept the 5-hour with WEEK hidden, as nil, those shown
-// at first, never a page with everything hidden.
 func TestGraphsSectionsShowAtFirstToggleAndAreKeptByName(t *testing.T) {
 	var shown GraphsSections
 	if got := shown.Names(); !slices.Equal(got, []string{"week"}) {
@@ -154,10 +136,6 @@ func TestGraphsTogglesAreTheKeyLinesWithAHiddenSectionsWordFaint(t *testing.T) {
 	}
 }
 
-// Each section shown has its heading where the page lays it out, the first
-// on the view's top row, in the page's order, a hidden one taking no room:
-// its name, a rule and its key in the last column; at 120 columns, where
-// GLANCE and WHEN YOU WORK don't sit side by side.
 func TestGraphsDrawsEachSectionShownsHeadingWhereThePageLaysItOut(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -194,8 +172,6 @@ func TestGraphsDrawsEachSectionShownsHeadingWhereThePageLaysItOut(t *testing.T) 
 	}
 }
 
-// A heading's name is in text.muted, its rule in border and its key in
-// bold accent.key, in its last column, as the Overview's.
 func TestGraphsHeadingIsInkedAsTheOverviewsAre(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	f := graphsFrame(160, 37, GraphsSections{})
@@ -208,9 +184,6 @@ func TestGraphsHeadingIsInkedAsTheOverviewsAre(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK's heading says the weeks it counts, in text.faint, three
-// cells after its name; and while the page says it's loading, the first
-// heading says loading…, in text.subtle, in place of what it would say.
 func TestGraphsHeadingsSayWhenYouWorksWeeksAndLoadingOnTheFirst(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	hours := views.HoursPage{Description: "the 4 weeks to Wed 30 Sep"}
@@ -246,9 +219,6 @@ func TestGraphsHeadingsSayWhenYouWorksWeeksAndLoadingOnTheFirst(t *testing.T) {
 	}
 }
 
-// Every section hidden, the view's first row says how to bring them back:
-// every section is hidden: in text.faint, then the toggles, as the key line
-// words them, flowed onto the rows the width needs.
 func TestGraphsEverySectionHiddenTheFirstRowSaysHowToBringThemBack(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	tests := []struct {
@@ -275,10 +245,6 @@ func TestGraphsEverySectionHiddenTheFirstRowSaysHowToBringThemBack(t *testing.T)
 	}
 }
 
-// Graphs charts the week alone: with every section shown, and every account
-// with a 5-hour window, the page has no 5-HOUR section, the pool's line no
-// 5-hour part and GLANCE no 5-hour column, and no heading's target presses
-// f, as no key of Graphs' is f.
 func TestGraphsHasNoFiveHour(t *testing.T) {
 	f := graphsFrame(173, 120, everyGraphsSection())
 	text := textOf(f.Draw(threeRouted(), now))
@@ -293,8 +259,6 @@ func TestGraphsHasNoFiveHour(t *testing.T) {
 	}
 }
 
-// pressed are the keys the targets a click on which presses one press, in
-// their order, and the rows they're on.
 func pressed(f Frame) (keys []string, rows []int) {
 	for _, tt := range f.Targets(threeRouted(), now) {
 		if tt.On == OnPress {
@@ -304,8 +268,6 @@ func pressed(f Frame) (keys []string, rows []int) {
 	return keys, rows
 }
 
-// Each heading the page shows, its key among it, is a target a click on
-// which presses its key; one past the rows over the legend is none.
 func TestGraphsHeadingIsATargetThatPressesItsKeyWhileItShows(t *testing.T) {
 	f := graphsFrame(160, 120, everyGraphsSection())
 	rows := textOf(f.Draw(threeRouted(), now))
@@ -328,17 +290,13 @@ func TestGraphsHeadingIsATargetThatPressesItsKeyWhileItShows(t *testing.T) {
 	}
 }
 
-// scrollingFrame is a phone's frame of Graphs too short for its sections:
-// WEEK, POOL and GLANCE shown, of two accounts, at 73 by 41, its 44 rows in
-// the 32 over the legend.
+// Its sections take 44 rows of the 32 over the legend.
 func scrollingFrame() Frame {
 	f := graphsFrame(73, 41, GraphsSectionsNamed([]string{"week", "pool", "glance"}))
 	f.Graphs.Accounts = configured("work", "personal")
 	return f
 }
 
-// Scrolled, the headings' targets follow their headings up the view, and one
-// scrolled out of view is none.
 func TestGraphsHeadingsTargetsFollowTheScroll(t *testing.T) {
 	f := scrollingFrame()
 	week, pool, glance := headingRows(f)[0], headingRows(f)[1], headingRows(f)[2]
@@ -367,10 +325,6 @@ func TestGraphsHeadingsTargetsFollowTheScroll(t *testing.T) {
 	}
 }
 
-// Short of every least, the page scrolls whole, a row at a time, its
-// sections never folding: the state row over the key line says what's out
-// of view, in text.subtle, and the legend stays at the foot. Where the page
-// fits, it says nothing.
 func TestGraphsScrollsWholeShortOfEveryLeastTheLegendHeldAtTheFoot(t *testing.T) {
 	legend := "▆▆ room left   ⠂⠄⡀ where it's heading   ✕ runs out"
 	tests := []struct {
@@ -403,8 +357,6 @@ func TestGraphsScrollsWholeShortOfEveryLeastTheLegendHeldAtTheFoot(t *testing.T)
 	}
 }
 
-// Scrolled, the page shows the rows whole, a row on for each row scrolled,
-// over the legend, and no further than shows the last.
 func TestGraphsScrollsARowAtATime(t *testing.T) {
 	f := scrollingFrame()
 	pool := headingRows(f)[1]

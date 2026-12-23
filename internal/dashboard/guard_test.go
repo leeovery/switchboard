@@ -10,24 +10,14 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so a view can't choose how it's laid
-// out by the frame's width against the phone's, or any width or height
-// against a constant, or cut a name to a constant width, rather than lay its
-// parts out by flex, without failing here.
+// These tests read the module's source. A view must lay its parts out by flex: it can't choose by
+// the phone's breakpoint, compare a width or height with a constant, or cut a name to a constant
+// width. Each list of exceptions only shrinks: an entry must still be there, and still break the
+// rule.
 
-// drawingPackages are the packages that draw the dashboard, by directory from
-// the module's root: each lays its views out by flex. Every package keeps to
-// the chrome's breakpoint.
 var drawingPackages = []string{"internal/dashboard", "internal/dashboard/watch"}
 
-// chrome are the functions of the page's chrome that choose by its one
-// breakpoint, Phone, by path from the module's root, a colon and the
-// function's name, a method's its receiver's type's then its own: the frame,
-// and the title row, the pool's name in it among it, the status line, the
-// view's heading row and the key line, which change at it. chromeSized is
-// the breakpoint itself, which compares the width with the phone's. Each
-// list only shrinks as the breakpoint does: an entry must still be there,
-// and still choose by it.
+// By path from the module's root, a colon and the name, a method's as Type.method.
 var (
 	chrome = []string{
 		"internal/dashboard/frame.go:Frame.phone",
@@ -43,60 +33,33 @@ var (
 	}
 )
 
-// phoneAllowed are the functions outside the chrome allowed to choose by
-// Phone all the same, or to hand it on to a view to choose by, named as
-// chrome names them, each under the design's figure it keeps. The list only
-// shrinks: an entry must still be there, and still use it.
+// The design's figure each keeps goes over it.
 var phoneAllowed = []string{}
 
-// sizedAllowed are the functions of drawingPackages, outside the chrome,
-// allowed to compare a width or a height with a constant all the same, named
-// as chrome names them, each under the figure the design itself decides that
-// it keeps. The list only shrinks: an entry must still be there, and still
-// compare one.
 var sizedAllowed = []string{
-	// The design's figure of the Switchboard's lines, 74 columns,
-	// widestLines: step 4's state words short where the lines are narrower,
-	// as usage --by account's narrow block.
+	// The Switchboard's lines say state words short under 74 columns, widestLines.
 	"internal/dashboard/switchboardlines.go:linesDrawn.oneRow",
-	// The design's figure of ROUTING beside USAGE by account from 150
-	// columns, besideWidth; and of usage's words in full from 70 columns,
-	// fullWords, in the views that give its bars rows of their own: Detail,
-	// the phone's stack and the Switchboard's lines.
+	// ROUTING sits beside USAGE by account from besideWidth columns, and usage's words are in full
+	// from fullWords.
 	"internal/dashboard/overview_usage.go:Frame.overviewBlock",
 	"internal/dashboard/routing.go:Frame.routingBesideUsage",
 	"internal/dashboard/usage.go:usageBlock.wordCells",
 	"internal/dashboard/usagewords.go:usageWords.pick",
-	// The design's figure of the frame's least, the fixed rows and
-	// leastView, three of the view's: shorter, the frame is cramped, which
-	// many views choose by.
+	// Shorter than the frame's least it's cramped, which many views choose by.
 	"internal/dashboard/frame.go:Frame.cramped",
 }
 
-// cutAllowed are the functions of drawingPackages allowed to cut a name to a
-// constant width all the same, or to use a cutter as a value, named as chrome
-// names them, or a package-level variable by its file's path, a colon and
-// its name, each under the figure the design itself decides that it keeps.
-// The list only shrinks: an entry must still be there, and still give one.
 var cutAllowed = []string{
-	// The design's figure of usage --by account's window labels, 10 cells at
-	// the name column, which the Switchboard's lines take.
+	// usage --by account's window labels, 10 cells, which the Switchboard's lines take.
 	"internal/dashboard/switchboardlines.go:linesDrawn.window",
-	// The design's figures of Detail's SESSIONS: a model's family padded to
-	// 8 cells, and its selection, 43 cells from a cell before the row, which
-	// how many more is said in.
+	// Detail's SESSIONS pads a model's family to 8 cells, and says how many more in the selection's
+	// 43.
 	"internal/dashboard/accountsdetail.go:detailDrawn.session",
 	"internal/dashboard/accountsdetail.go:detailDrawn.sessions",
-	// The design's figure of the Log card's tree's names, padded to 13: its
-	// items' names, the tree's own words, a window's name and a session's
-	// id, none a label.
+	// The Log card pads its tree's names to 13: none is a label.
 	"internal/dashboard/logcard.go:cardItem.row",
 }
 
-// What breaks the rules: the phone's breakpoint, each by its package's name
-// under the module's internal directory, then its type's, where it's a
-// method, then its own; and what cuts a name or a line to the cells it's
-// given, line.go's entry points among them, as it owns every cut.
 var (
 	breakpoints = []string{"dashboard.Phone", "dashboard.Frame.phone"}
 	cutters     = []cutter{
@@ -116,17 +79,11 @@ var (
 	}
 )
 
-// cutter is a function or method that cuts what it's given to a width: by
-// its package's path, under the module's where it starts with a slash, or in
-// full; its receiver's type, where it's a method; its name; and the index of
-// the argument that's its width.
 type cutter struct {
 	pkg, recv, name string
 	width           int
 }
 
-// fullName is the cutter's name as the type checker gives it, in the module
-// named.
 func (c cutter) fullName(module string) string {
 	pkg := c.pkg
 	if strings.HasPrefix(pkg, "/") {
@@ -138,11 +95,8 @@ func (c cutter) fullName(module string) string {
 	return pkg + "." + c.name
 }
 
-// whole is the one constant width a name may be given: the most there is, so
-// it's cut to none, as a name is measured whole.
 var whole = constant.MakeInt64(math.MaxInt)
 
-// The fix each kind of breach gives.
 const (
 	phoneFix        = "declare the view's parts and let flex.Lay say where its arrangement shifts; Phone is the chrome's breakpoint alone"
 	sizedFix        = "declare the view's parts and let flex.Lay say where its arrangement shifts"
@@ -154,8 +108,6 @@ const (
 	measuresFix     = "remove it from contentMeasures in internal/dashboard/guardsizes_test.go"
 )
 
-// phoneSays, sizedSays, cutSays and cutValueSays say how a use of what's
-// named breaks the rule.
 func phoneSays(name string) string {
 	return name + " chooses by the phone's width outside the chrome; " + phoneFix
 }
@@ -183,17 +135,10 @@ func TestViewsLayTheirPartsOutByFlex(t *testing.T) {
 	}))
 }
 
-// allowed are the functions each of the guard's rules allows to break it,
-// and the measures of content the sized rule passes over.
 type allowed struct {
 	phone, sized, cut, measures []string
 }
 
-// flexBreaches are where the module's packages break the guard's rules but
-// where a allows: every package by the phone's breakpoint, and drawing's by
-// sizes, as sizes judges them, and cuts, as cutBreaches does. Then each
-// allowed that's gone, or keeps its rule, and each measure that's gone, or
-// passes over no comparison. One loader reads them all, once.
 func flexBreaches(t *testing.T, root, module string, every, drawing []string, a allowed) []string {
 	t.Helper()
 	l := sourcecheck.NewLoader(t, root, module, every)
@@ -217,25 +162,12 @@ func flexBreaches(t *testing.T, root, module string, every, drawing []string, a 
 	)
 }
 
-// cutBreaches are where the packages in dirs give a cutter, or a wrapper of
-// one as w's wrapped finds them in files, a constant width other than whole,
-// or use one as a value, but where allowed. Then each allowed that's gone,
-// or gives none.
-//
-// It can't follow a width held on a receiver; a literal's address; a
-// promoted field; a wrapper's local copy of its width; a package-level
-// variable written from another package, as the watch; or a file built for
-// another platform, read by another loader. None of those occurs today. Nor
-// can it see a cutter inside a closure, or one that works out its own width
-// and is passed as a value, and the widths they're given go unjudged: as
-// labelCutAt returns a closure over prose.Cut, Days' strips hand daysStrip
-// closures that fit a name to its room, and asLabelled, cutting a name to
-// labelColumnCells, is handed on to name an account.
+// It can't follow a width held on a receiver, a literal's address, a promoted field, a wrapper's
+// local copy of its width, a package variable written from another package, or a file built for
+// another platform. Nor can it see a cutter in a closure, or judge the widths of one that works out
+// its own and is passed as a value.
 func cutBreaches(l *sourcecheck.Loader, module string, dirs []string, files []sourcecheck.File, w widths, allowed []string) []string {
 	given := make(map[string][]widthAt)
-	// A cutter that's a method, as a line's, or a wrapper is judged only where
-	// the type checker sees the call: a fit of what the loader stubs isn't a
-	// line's.
 	function := make(map[string]bool)
 	for _, c := range cutters {
 		name := c.fullName(module)
@@ -356,8 +288,7 @@ func TestTheFlexGuardFindsWhatItGuardsAgainst(t *testing.T) {
 // and keeps them, each file as its comment says.
 var flexFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
-	// prose's and status's cutters, each cutting a name to a width; and
-	// prose's measure of a name.
+	// prose's and status's cutters, and prose's measure of a name.
 	"internal/prose/prose.go": `package prose
 
 func Cut(text string, cells int) string      { return text }
@@ -371,8 +302,7 @@ import "example.com/fixture/internal/prose"
 
 func DirName(dir string, cells int) string { return prose.Cut(dir, cells) }
 `,
-	// The breakpoint in the chrome, chosen by in a function of the chrome's
-	// allowed and one that isn't.
+	// The breakpoint chosen by in two of the chrome's functions, one allowed.
 	"internal/dashboard/chrome.go": `package dashboard
 
 type Frame struct{ Width, Height int }
@@ -395,8 +325,7 @@ func (f Frame) heading() int {
 	return 1
 }
 `,
-	// Views choosing by the breakpoint, called and as a value, in functions
-	// allowed and not, and one allowed that keeps the rule.
+	// Views choosing by the breakpoint, some allowed, one allowed that keeps the rule.
 	"internal/dashboard/views.go": `package dashboard
 
 func (f Frame) allowed() bool { return f.phone() }
@@ -414,9 +343,7 @@ var choose = Phone
 
 func (f Frame) later() func() bool { return f.phone }
 `,
-	// Sizes compared with constants, a sum's, either side, and with 1 as
-	// with another; beside sizes compared with 0, and with 1 as with 0, a
-	// count, a function's and a cell's.
+	// Sizes compared with constants, beside comparisons with none.
 	"internal/dashboard/sizes.go": `package dashboard
 
 const wideCells = 120
@@ -444,14 +371,7 @@ func sized(f Frame, width, room, cells, count int, rows []string) []bool {
 	}
 }
 `,
-	// Names cut to constant widths: named, sums, bare and an array's length;
-	// followed back a step to a local, a package-level variable and a
-	// literal's field, keyed or not, through a literal within it; and to one
-	// of a package the loader stubs. Beside them, widths known only at run
-	// time, one through what the loader stubs; the most there is; locals and
-	// literals written after, by assignment, address and a method taking a
-	// pointer; one first given a variable; a constant two steps back; a
-	// function allowed; and a cutter as a value.
+	// Names cut to constant widths, beside widths known only at run time or allowed.
 	"internal/dashboard/names.go": `package dashboard
 
 import (
@@ -513,8 +433,7 @@ var outer = labelCells
 
 var twice = outer
 `,
-	// Cutters that hand their width on, a parameter or its field, called
-	// with constants, beside one that changes it first.
+	// Cutters that hand their width on, beside one that changes it first.
 	"internal/dashboard/columns.go": `package dashboard
 
 import (
@@ -570,10 +489,7 @@ func changed(name string, cells int) string {
 	return prose.Cut(name, cells)
 }
 `,
-	// line.go's cutters, a method and functions with their widths first and
-	// last, given constants and run-time widths, one as a value, one
-	// wrapped; beside a method of the same name on what the loader stubs;
-	// and a line's width, a measure of content.
+	// line.go's cutters, beside a method of the same name the loader stubs and a measure.
 	"internal/dashboard/line.go": `package dashboard
 
 import "example.org/cells"
@@ -608,12 +524,7 @@ func (l line) width() int { return len(l) }
 
 func (l line) height() int { return 1 }
 `,
-	// Sizes compared with constants followed a step back, a local's and a
-	// package-level variable's; by equality, but with 0; named by a size
-	// word last, as innerWidth, beside arrows, which ends in no word; with
-	// 1 by equality, which asks more than whether there's any; one whose
-	// type the loader lost, judged by its name; and one through a
-	// conversion; beside a count of what a call given a width gives.
+	// Sizes compared a step back, by equality, by name and by conversion, beside a count.
 	"internal/dashboard/compared.go": `package dashboard
 
 import "example.org/cells"
@@ -640,8 +551,7 @@ func compared(f Frame, name string, width, innerWidth, bodyRows, arrows, cols in
 	}
 }
 `,
-	// A list, whose walk hands a width on along it, next.w then
-	// next.next.w and on: refused, so the guard ends.
+	// A list whose walk hands a width on along it: refused, so the guard ends.
 	"internal/dashboard/nodes.go": `package dashboard
 
 import "example.com/fixture/internal/prose"
@@ -655,8 +565,7 @@ func first(name string, n *node) string { return prose.Cut(name, n.w) }
 
 func walked(name string, n *node) string { return first(name, n.next) + walked(name, n.next) }
 `,
-	// A generic type's method handing its width on, called with a constant
-	// and a run-time width on two of its instances.
+	// A generic type's method handing its width on, on two instances.
 	"internal/dashboard/boxes.go": `package dashboard
 
 import "example.com/fixture/internal/prose"
@@ -669,8 +578,7 @@ func boxed(name string, room int) []string {
 	return []string{box[int]{}.fit(name, labelCells), box[string]{}.fit(name, room)}
 }
 `,
-	// Cutters as the values of package-level variables, each allowed by its
-	// name, or not, and one allowed that keeps the rule.
+	// Cutters as package variables' values, allowed or not, and one that keeps the rule.
 	"internal/dashboard/values.go": `package dashboard
 
 import "example.com/fixture/internal/prose"
@@ -681,14 +589,7 @@ var (
 	keptValue    = 0
 )
 `,
-	// Sizes read through calls of the dashboard's own, beside a measure
-	// from outside, a count and a line's width, a measure of content; sizes
-	// of fields the loader lost, by their names, beside one named otherwise;
-	// a generic function's, called instantiated and not; a constant the
-	// loader lost, written and through a variable, beside a field of a
-	// parameter whose type it lost, a variable's; switches on sizes, each
-	// case by equality, but 0, beside a switch with no tag, its cases
-	// comparisons; and a measure compared with a variable alone.
+	// Sizes read through calls, lost types and switches, beside measures that aren't sizes.
 	"internal/dashboard/measured.go": `package dashboard
 
 import (
