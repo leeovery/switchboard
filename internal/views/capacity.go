@@ -11,8 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Weeks' headlines, by whether there are as many accounts as the use needs:
-// what a Capacity's Verdict says, which the dashboard colours it by.
 const (
 	OneMoreThanYouNeed = "one more than you need"
 	OneTooFew          = "one too few"
@@ -20,8 +18,6 @@ const (
 	AboutRight         = "about right"
 )
 
-// Weeks' verdicts on an account, and Accounts' on every account together:
-// what an AccountVerdict's Verdict says, which the dashboard colours it by.
 const (
 	CouldGo       = "could go"
 	BarelyUsed    = "barely used"
@@ -32,14 +28,8 @@ const (
 	LittleToSpare = "little to spare together"
 )
 
-// The cuts the verdicts on an account are judged by, as Weeks gives them of
-// VerdictWeeks weeks, held in proportion to the weeks there are: it hits its
-// limit most weeks where it hit it in LimitWeeks of them or more; it has
-// plenty to spare, or is barely used, where its weeks had PlentyLeft, or
-// BarelyLeft, percent or more left at a reset, on average; and it could go
-// where it used CouldGoUsed percent or less of them, on average. Every
-// account together has room to spare where their weeks had RoomLeft percent
-// or more left.
+// The verdicts' thresholds. LimitWeeks is out of VerdictWeeks and is held in
+// proportion to the weeks there are. The rest are percentages.
 const (
 	VerdictWeeks = 7
 	LimitWeeks   = 3
@@ -49,21 +39,10 @@ const (
 	RoomLeft     = 25
 )
 
-// Capacity is Weeks' verdicts over one set of weeks, those judged, each
-// replayed alone: of the whole weeks history or the dashboard gives it, those
-// every account's week's peak is known in, its week ended: Weeks, how many
-// there are; Judged, their first days' dates, oldest first; Short, how many
-// were short, a week some account hit its limit, as the accounts stand;
-// WithOneFewer, how many a replay with an account fewer finds, dropping the
-// one whose loss makes the fewest short, left out with one account; and
-// WithOneMore, how many a replay with one more does. An account hits its
-// limit where its week's peak reaches its cap, as capOf has it. Verdict is
-// the headline, as Weeks words it. Where it's one more than you need, Drop is
-// that account, DropName names it and DropLabel is its label; and
-// WithTwoFewer, with three accounts or more, is how many a replay without it
-// and the one of the rest dropped as it was finds.
-// Accounts are each configured account's verdict, in the config's order,
-// then every account's together.
+// Capacity is Weeks' verdicts, from replaying each judged week alone: one
+// every account's peak is known in, its week ended. WithOneFewer is nil with
+// one account. Drop, DropName, DropLabel and WithTwoFewer are set only for one
+// more than you need, the last with three accounts or more.
 type Capacity struct {
 	Weeks        int                `json:"weeks"`
 	Judged       []string           `json:"judged"`
@@ -78,16 +57,10 @@ type Capacity struct {
 	DropName     status.AccountName `json:"-"`
 }
 
-// AccountVerdict is Weeks' verdict on an account, over Weeks weeks: in
-// history's Capacity, those it judges, the same for every account; on the
-// dashboard, the account's own whole weeks, its week's peak known in each and
-// its week ended. Limits is how many of them it hit its limit in;
-// LeftAtReset, the share its weeks had left at their resets, on average; and
-// WithoutIt, how many of the weeks Capacity judges the rest would have been
-// short in without it, left out with one account. Of every account together,
-// All, its verdict is Accounts', over the weeks Capacity judges: its limits
-// the weeks some account hit its limit in, and its share left every account's
-// weeks', on average.
+// AccountVerdict is over the weeks Capacity judges in history, but over the
+// account's own whole weeks on the dashboard. WithoutIt is how many judged
+// weeks would be short without it, nil with one account. All is every account
+// together.
 type AccountVerdict struct {
 	Account string `json:"account,omitempty"`
 	status.AccountName
@@ -99,11 +72,6 @@ type AccountVerdict struct {
 	WithoutIt   *int     `json:"without_it,omitempty"`
 }
 
-// capacityOf is Capacity of the accounts given, r their replay over the weeks
-// judged. The accounts' own verdicts are all over the weeks of placed that
-// counts reports counted, one set given for every account: history's are the
-// weeks judged, the dashboard's every whole one, of which each account's are
-// those its week of the window with the given key is known and ended in.
 func capacityOf(placed []placedWeek, counts func(week string) bool, accounts config.Accounts, r replay, key string) Capacity {
 	c := Capacity{Weeks: len(r.weeks), Judged: r.dates(), Short: r.count(r.shortAsNow), WithOneMore: r.count(r.shortWithOneMore)}
 	without := make([]int, len(accounts))
@@ -125,10 +93,6 @@ func capacityOf(placed []placedWeek, counts func(week string) bool, accounts con
 	return c
 }
 
-// judge counts the weeks short with one account fewer, of several, dropping
-// the one whose loss makes the fewest short, by without, then gives the
-// headline; and where that's one more than you need, names that account to
-// drop and, of three or more, counts the weeks short with two fewer.
 func (c *Capacity) judge(r replay, accounts config.Accounts, without []int) {
 	dropped := -1
 	if len(accounts) > 1 {
@@ -148,12 +112,8 @@ func (c *Capacity) judge(r replay, accounts config.Accounts, without []int) {
 	}
 }
 
-// headline is Weeks' headline: where now is short on 4 or more of every 7,
-// one too few, where one more would halve that, else too few; otherwise one
-// more than you need, where one fewer would be short on no more weeks than
-// now; else about right. A set short on 4 or more never has one more than it
-// needs: where every week is short already, one fewer can't be short on
-// more, which says nothing of what it needs.
+// A set short on 4 or more weeks of 7 is never one more than you need: with
+// every week short, one fewer can't be short on more, which says nothing.
 func (c Capacity) headline() string {
 	short := 7*c.Short >= 4*c.Weeks
 	switch {
@@ -167,26 +127,17 @@ func (c Capacity) headline() string {
 	return AboutRight
 }
 
-// replay is the weeks Weeks replays, as replayed has each, and the accounts'
-// sizes in Pro weeks, in the config's order, with that of the plan most of
-// them have, usual.
 type replay struct {
 	weeks []replayed
 	sizes []int64
 	usual int64
 }
 
-// replayed is a week Weeks replays: its first day's date; each account's
-// week's peak in it, in the config's order; and each one's cap at that peak,
-// as capOf has it.
 type replayed struct {
 	week        string
 	peaks, caps []millionths
 }
 
-// replayOf is the replay of the weeks of placed that isWhole reports are
-// whole and that can be judged, as judged says, the window with the given
-// key, of the accounts given, sized by their plans p.
 func replayOf(placed []placedWeek, isWhole func(week string) bool, accounts config.Accounts, p plans, key string) replay {
 	var r replay
 	r.sizes, r.usual = sizesOf(accounts, p.table)
@@ -198,10 +149,7 @@ func replayOf(placed []placedWeek, isWhole func(week string) bool, accounts conf
 	return r
 }
 
-// judged is the week as the replay judges it, of the accounts given: each
-// one's peak of the window with the given key in the week, and its cap at
-// that peak, as capOf has it, reporting false where any's peak isn't known,
-// or its week hasn't ended: a week the replay can't judge, rather than one in
+// A week with any peak unknown isn't judged, rather than counted as one in
 // which that account had no room.
 func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool) {
 	if len(accounts) == 0 {
@@ -218,14 +166,11 @@ func (p placedWeek) judged(accounts config.Accounts, key string) (replayed, bool
 	return week, true
 }
 
-// latest is the replay of the last n of its weeks, or of every one where
-// there are fewer.
 func (r replay) latest(n int) replay {
 	r.weeks = r.weeks[max(0, len(r.weeks)-n):]
 	return r
 }
 
-// dates are the first days' dates of the weeks replayed, as they're ordered.
 func (r replay) dates() []string {
 	dates := make([]string, len(r.weeks))
 	for i, week := range r.weeks {
@@ -234,8 +179,6 @@ func (r replay) dates() []string {
 	return dates
 }
 
-// sizesOf are the accounts' sizes in Pro weeks, as the replay weighs them,
-// and that of the plan most of them have, as the price table sizes them.
 func sizesOf(accounts config.Accounts, table ledger.Table) (sizes []int64, usual int64) {
 	ids := make([]string, len(accounts))
 	for i, a := range accounts {
@@ -244,22 +187,14 @@ func sizesOf(accounts config.Accounts, table ledger.Table) (sizes []int64, usual
 	return table.Sizes(ids)
 }
 
-// capOf is the share of its week where the account a stopped taking new
-// sessions at a peak, as the router held it then: its cap, where the highest
-// reserve the readings history recorded the peak under starts, as
-// readings.ReserveThen has it, the reserve configured now where it recorded
-// none; else its limit.
 func capOf(a config.Account, recorded *float64) millionths {
 	return millionthsOf(score.ReserveFrom(readings.ReserveThen(recorded, a.Reserve)))
 }
 
-// atCap reports whether the peak reached the account a's cap then, as capOf
-// has it.
 func (p peak) atCap(a config.Account) bool {
 	return p.use >= capOf(a, p.reserve)
 }
 
-// count counts the weeks short reports short.
 func (r replay) count(short func(week replayed) bool) int {
 	n := 0
 	for _, week := range r.weeks {
@@ -270,8 +205,6 @@ func (r replay) count(short func(week replayed) bool) int {
 	return n
 }
 
-// shortAsNow reports whether some account hit its limit in the week, its peak
-// at its cap.
 func (r replay) shortAsNow(week replayed) bool {
 	for x, use := range week.peaks {
 		if use >= week.caps[x] {
@@ -281,10 +214,7 @@ func (r replay) shortAsNow(week replayed) bool {
 	return false
 }
 
-// shortWithout reports whether the week would have been short without the
-// accounts with the indexes dropped: each one's peak times its size is shared
-// among the rest by their sizes, so each of theirs rises by all of that over
-// all their sizes, and it's short where any would reach its cap.
+// The dropped accounts' use is shared among the rest by their sizes.
 func (r replay) shortWithout(week replayed, dropped ...int) bool {
 	var load, room int64
 	for j, use := range week.peaks {
@@ -302,10 +232,6 @@ func (r replay) shortWithout(week replayed, dropped ...int) bool {
 	return false
 }
 
-// shortWithOneMore reports whether the week would have been short with one
-// account more, of the plan most of the accounts have: every peak falls in
-// proportion, the same use over more room, and it's short where any would
-// still reach its cap.
 func (r replay) shortWithOneMore(week replayed) bool {
 	var room int64
 	for _, size := range r.sizes {
@@ -319,9 +245,6 @@ func (r replay) shortWithOneMore(week replayed) bool {
 	return false
 }
 
-// withTwoFewer is how many weeks a replay with two accounts fewer finds:
-// without the account with index dropped, and the one of the rest whose loss
-// then makes the fewest weeks short, as fewest finds it.
 func (r replay) withTwoFewer(dropped int) *int {
 	without := make([]int, len(r.sizes))
 	for x := range without {
@@ -332,9 +255,7 @@ func (r replay) withTwoFewer(dropped int) *int {
 	return &without[r.fewest(without, dropped)]
 }
 
-// fewest is the index of the account, but the one with index except, whose
-// loss makes the fewest weeks short, by without, of those that tie the one
-// that used least of the weeks replayed, and of those the first configured.
+// Ties go to the account that used least, then the first configured.
 func (r replay) fewest(without []int, except int) int {
 	best := -1
 	for x := range without {
@@ -347,8 +268,6 @@ func (r replay) fewest(without []int, except int) int {
 	return best
 }
 
-// used is what the account with index x used of the weeks replayed, their
-// peaks summed.
 func (r replay) used(x int) millionths {
 	var used millionths
 	for _, week := range r.weeks {
@@ -357,10 +276,6 @@ func (r replay) used(x int) millionths {
 	return used
 }
 
-// together is Accounts' verdict on every account, over the weeks replayed,
-// as toldOf tells each: room to spare together where every account's weeks
-// had a quarter or more left at a reset, on average, else little to spare
-// together; none where no week is replayed.
 func (r replay) together() AccountVerdict {
 	var t told
 	for _, week := range r.weeks {
@@ -378,9 +293,6 @@ func (r replay) together() AccountVerdict {
 	return v
 }
 
-// toldOf is what a week the replay judges tells of every account together:
-// the record of each account's week in it, the week, and whether it was
-// short, as the accounts stand.
 func (r replay) toldOf(week replayed) told {
 	t := told{weeks: 1}
 	for _, use := range week.peaks {
@@ -392,23 +304,15 @@ func (r replay) toldOf(week replayed) told {
 	return t
 }
 
-// told is what weeks tell of an account, or of every account together, as
-// Weeks' facts say it: the record of the account's weeks, or of each
-// account's in the weeks judged; how many weeks there are; and how many it
-// hit its limit in, or of every account, how many were short.
 type told struct {
 	rec          record
 	weeks, short int
 }
 
-// plus is what the weeks t and o tell together.
 func (t told) plus(o told) told {
 	return told{rec: t.rec.plus(o.rec), weeks: t.weeks + o.weeks, short: t.short + o.short}
 }
 
-// facts are Weeks' facts of what's told, its words unsaid: how many weeks,
-// how many it hit its limit in, or were short, and the share they had left
-// at their resets, on average, where any is known.
 func (t told) facts() AccountVerdict {
 	v := AccountVerdict{Weeks: t.weeks, Limits: t.short}
 	if t.rec.weeks > 0 {
@@ -418,17 +322,11 @@ func (t told) facts() AccountVerdict {
 	return v
 }
 
-// record is how an account's weeks went: what it used of them, their peaks
-// summed, and what they had left at their resets, summed; how many there
-// are, and how many it hit its limit in, its peak at its cap.
 type record struct {
 	used, left    millionths
 	weeks, limits int
 }
 
-// recordOf is the record of the account a, with index x, over the weeks of
-// placed that counts reports count, and in which its week of the window with
-// the given key is known and ended.
 func recordOf(placed []placedWeek, counts func(week string) bool, x int, a config.Account, key string) record {
 	var rec record
 	for _, w := range placed {
@@ -439,10 +337,6 @@ func recordOf(placed []placedWeek, counts func(week string) bool, x int, a confi
 	return rec
 }
 
-// recordOf is the record of the account a, with index x, in the week, where
-// its week of the window with the given key is known and ended: none where it
-// isn't. It hit its limit where its peak reached its cap then, as capOf has
-// it.
 func (p placedWeek) recordOf(x int, a config.Account, key string) record {
 	var rec record
 	if peak, ok := p.peaks[x][key]; ok && peak.known && !peak.open {
@@ -454,33 +348,24 @@ func (p placedWeek) recordOf(x int, a config.Account, key string) record {
 	return rec
 }
 
-// told is what the record tells of its account's weeks, as Weeks' facts say
-// it: its weeks, and the limits it hit in them.
 func (rec record) told() told {
 	return told{rec: rec, weeks: rec.weeks, short: rec.limits}
 }
 
-// plus is the record with the record o's weeks added.
 func (rec record) plus(o record) record {
 	return record{used: rec.used + o.used, left: rec.left + o.left, weeks: rec.weeks + o.weeks, limits: rec.limits + o.limits}
 }
 
-// add adds a week whose peak was use to what the record's weeks used and
-// had left, and how many there are.
 func (rec *record) add(use millionths) {
 	rec.used, rec.left, rec.weeks = rec.used+use, rec.left+use.left(), rec.weeks+1
 }
 
-// leftAtLeast reports whether the record's weeks had percent or more left
-// at a reset, on average, as leftSaid has it.
 func (rec record) leftAtLeast(percent int) bool {
 	return rec.leftSaid() >= percent
 }
 
-// leftSaid is what the record's weeks had left at a reset, on average, and
-// usedSaid what they used, each as the whole percentage the figure beside
-// the verdict says it, which the verdicts are judged on, so none sits beside
-// a figure that says otherwise.
+// Verdicts are judged on the whole percentage shown beside them, so none
+// contradicts its figure.
 func (rec record) leftSaid() int {
 	return prose.WholePercent(meanOf(rec.left, rec.weeks))
 }
@@ -489,10 +374,6 @@ func (rec record) usedSaid() int {
 	return prose.WholePercent(meanOf(rec.used, rec.weeks))
 }
 
-// verdict is Weeks' verdict on the record's account, spared, where the rest
-// would cover it with no more weeks short and the headline is one more than
-// you need, so it could go; none where no week knows its use. The thresholds
-// Weeks gives of 7 weeks hold in proportion to the weeks there are.
 func (rec record) verdict(spared bool) AccountVerdict {
 	v := rec.told().facts()
 	if rec.weeks == 0 {

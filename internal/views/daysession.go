@@ -15,19 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// DaySession is a session of a day, as its lines that day tell it, but
-// Claude Code's quota checks: what a day's head keeps of it, for the Log's
-// find, Projects and the List to read a day gone without its lines. Its
-// whole id; the directory it ran in, as they last named it, "" where none
-// did, its project, as the last to name either named it, which
-// status.ProjectOf reads with the directory, and the name of the terminal
-// session it was started in, as sessionPlace's after has it; how many they are, and when the
-// last arrived; when its first request and its last arrived, zero where it
-// made none that day; and what its requests spent, by the account each went
-// to and the model it asked for, as usedOn has them. What names it, as its
-// requests that day tell, and the latest move of each of its models that
-// day are the views' own, for a session ended on a day gone to be listed as
-// the List lists one, as listedEnded has it.
+// DaySession is a session of a day, from its lines that day but Claude Code's
+// quota checks. The request times are zero if it made none that day.
 type DaySession struct {
 	ID, Dir, Project, Name    string
 	Lines                     int
@@ -38,10 +27,6 @@ type DaySession struct {
 	moves                     []dayMove
 }
 
-// SessionUse is what a session's requests on a day that went to an account
-// and asked for a model spent: how many they were; what they spent, kept as
-// counts, to be priced at the prices of the day it's shown on, as Past and
-// the List price theirs; and their tokens, as their usage counts them.
 type SessionUse struct {
 	Account, Model string
 	Requests       int
@@ -49,13 +34,6 @@ type SessionUse struct {
 	Tokens         quota.Tokens
 }
 
-// dayMove is the latest move of a session's model on a day, as the story of
-// its requests that day tells it: when it came; the model, the account it
-// left and the one it went to, and why; the accounts it went out on that
-// couldn't serve it; and rewrite, the writes to the cache of the request
-// that wrote the session's context again on the account it went to, kept as
-// counts, as Spent's AddCacheWrites keeps them, nil where none did, or its
-// cache would have run out anyway, as the story's rewrites settles it.
 type dayMove struct {
 	at                      time.Time
 	model, from, to, reason string
@@ -63,20 +41,12 @@ type dayMove struct {
 	rewrite                 *ledger.Spent
 }
 
-// DaySessions are the sessions of a day's lines, as Ledger's Day gives them,
-// oldest first, each its record: those its summary names, each line counting
-// toward the one Line.CountedSession says, the last to arrive first.
 func DaySessions(day LogDay) []DaySession {
 	return newDaySessions(true).with(day.records).sessions()
 }
 
-// DaySessionsOn are the sessions of the past day with the given date in the
-// pool read p, as DaySessions gives them of its lines in the pool, as p's
-// Held has them: read from its side, as l's DaySide gives it, where its head
-// stands, as daySessionsIn reads it of the pool; else of its lines, as l's
-// Day gives them, as of a day with no head standing, today's among them, and
-// yesterday's until its head is built, one whose side won't read, or one a
-// session of whose side recorded lines in the pool and in another.
+// DaySessionsOn is DaySessions of a past day in the pool read, from the day's
+// stored side where it can be, else from its lines.
 func DaySessionsOn(l Ledger, date string, p PoolRead) []DaySession {
 	if side, ok := l.DaySide(date, RowsVersion); ok {
 		if sessions, err := daySessionsIn(side, p); err == nil {
@@ -86,20 +56,9 @@ func DaySessionsOn(l Ledger, date string, p PoolRead) []DaySession {
 	return DaySessions(RecordsOf(p.Held(l.Day(date))))
 }
 
-// daySessions are the sessions of a day's lines taken in so far, by their
-// ids, each line its record: the one fold of a day's sessions, whether of
-// the lines Day gives, as DaySessions folds them, as the day's side is
-// built of them, or of today's as the tail gives them, as SessionDays folds
-// them. Where told says, each session's requests are held, for its story to
-// tell its moves once the day's lines are all taken in; and where hourly
-// says, what each spent by the local hour its requests arrived in, by the
-// account each went to, as today's hours are drawn of them, Projects' and
-// Accounts' alike; and loose, what the requests of no session spent so,
-// apart from the sessions, for Accounts' hours to count every request, as
-// the day's summary does, nil where hourly doesn't say. Where the fold
-// takes in more reads than one, as today's does, keys are the keys of the
-// lines it took, as turnKeyOf has them, each counted, so a read given again
-// counts none of them twice; nil of a fold of one read.
+// loose is what requests of no session spent, so the hours count every
+// request. It's nil unless hourly. keys is nil in a fold of one read, and
+// otherwise stops a line given again counting twice.
 type daySessions struct {
 	held   map[string]*foldedSession
 	loose  accountHours
@@ -108,11 +67,6 @@ type daySessions struct {
 	hourly bool
 }
 
-// foldedSession is a session of a day as daySessions folds it: its record
-// so far; its requests, where its story is to be told of them; what they
-// spent by the local hour each arrived in, by account, where that's kept;
-// and the pools its lines recorded, as ledger.RecordingPool keeps them, ""
-// of those that named none, as a day's side holds them for a pool's read.
 type foldedSession struct {
 	DaySession
 	requests []heldRequest
@@ -120,12 +74,8 @@ type foldedSession struct {
 	pools    []string
 }
 
-// accountHours are what requests spent by the local hour each arrived in,
-// by the account each went to, "" of those none answered: 24 sums an
-// account, as few as a session's day ran on.
 type accountHours map[string]*[24]ledger.Spent
 
-// add adds what r, a request, spent to its account's hour it arrived in.
 func (h accountHours) add(r *lineRecord) {
 	hours := h[r.account]
 	if hours == nil {
@@ -135,7 +85,6 @@ func (h accountHours) add(r *lineRecord) {
 	hours[r.arrived().Local().Hour()].Add(r.model, r.geo, r.spend)
 }
 
-// copied is a copy of the hours sharing nothing a fold changes with them.
 func (h accountHours) copied() accountHours {
 	c := make(accountHours, len(h))
 	for account, hours := range h {
@@ -145,23 +94,12 @@ func (h accountHours) copied() accountHours {
 	return c
 }
 
-// newDaySessions is a fold of a day's sessions of no line yet, holding each
-// one's requests for its story where told says.
 func newDaySessions(told bool) daySessions {
 	return daySessions{held: make(map[string]*foldedSession), told: told}
 }
 
-// take takes in r, the record of the day's next line in Day's order, of the
-// read read tells, toward the session it counts toward, as its
-// countedSession has it, where it counts toward one, and it isn't given
-// again, as read tells it by its key, as turnKeyOf has it, against those d
-// keeps, so a line the ledger's files hold twice counts as the List and the
-// Log count it: when it arrived in UTC, as the ledger writes it, and a day's
-// side restores it, whatever zone a line edited by hand names; the pool it
-// recorded; and, of a session's request, as isRequest has it, what it
-// spent, and what names the session. A request of no session, where d keeps
-// loose hours, it takes in there alone, given again or not as a session's
-// is.
+// A line the ledger's files hold twice counts once, as in the List and the
+// Log.
 func (d daySessions) take(r *lineRecord, read *countedOnce) {
 	id := r.countedSession
 	if id == "" && (d.loose == nil || r.kind != RowRequest) {
@@ -202,21 +140,16 @@ func (d daySessions) take(r *lineRecord, read *countedOnce) {
 	}
 }
 
-// place is where the session ran, as its lines that day named it.
 func (s *DaySession) place() sessionPlace {
 	return sessionPlace{dir: s.Dir, project: s.Project, name: s.Name}
 }
 
-// placed takes in where a line of the session names it ran, q, as
-// sessionPlace's after has it.
 func (s *DaySession) placed(q sessionPlace) {
 	p := s.place().after(q)
 	s.Dir, s.Project, s.Name = p.dir, p.project, p.name
 }
 
-// requested takes in r, a request of the session: when it arrived, what
-// names the session, and what it spent, never writing where a copy of s's
-// record may read.
+// requested never writes where a copy of s may read.
 func (s *DaySession) requested(r *lineRecord) {
 	at := r.arrived()
 	if s.FirstRequest.IsZero() || at.Before(s.FirstRequest) {
@@ -227,9 +160,6 @@ func (s *DaySession) requested(r *lineRecord) {
 	s.Uses = usedOn(s.Uses, r)
 }
 
-// usedOn is uses, as a session's record holds them, in the order of their
-// accounts, then models, with r's request among them, its tokens those its
-// usage counts: afresh, so a copy of the record holding uses never sees it.
 func usedOn(uses []SessionUse, r *lineRecord) []SessionUse {
 	i, found := slices.BinarySearchFunc(uses, r, func(u SessionUse, r *lineRecord) int {
 		return cmp.Or(strings.Compare(u.Account, r.account), strings.Compare(u.Model, r.model))
@@ -250,9 +180,7 @@ func usedOn(uses []SessionUse, r *lineRecord) []SessionUse {
 	return uses
 }
 
-// with is d, the records of a read's lines given taken in too, in their
-// order, as take takes each: afresh, each session they change copied, and
-// its loose hours and keys, so d, and any copy of it, never sees them.
+// with leaves d, and any copy of it, unchanged.
 func (d daySessions) with(records []lineRecord) daySessions {
 	if len(records) == 0 {
 		return d
@@ -279,9 +207,8 @@ func (d daySessions) with(records []lineRecord) daySessions {
 	return d
 }
 
-// copied is a copy of s for a fold to take more in, sharing nothing it
-// changes with s: its hours its own. Its uses are taken in afresh, as
-// usedOn has them, and its requests and pools only grown past their ends.
+// usedOn replaces uses whole, and requests and pools only grow, so clipping
+// them is enough.
 func (s *foldedSession) copied() *foldedSession {
 	c := *s
 	c.requests, c.pools = slices.Clip(s.requests), slices.Clip(s.pools)
@@ -291,8 +218,6 @@ func (s *foldedSession) copied() *foldedSession {
 	return &c
 }
 
-// folded are the sessions taken in, the last to arrive first, as
-// DaySessions orders them, each with its moves, where its story's told.
 func (d daySessions) folded() []foldedSession {
 	folded := make([]foldedSession, 0, len(d.held))
 	for _, s := range d.held {
@@ -306,7 +231,6 @@ func (d daySessions) folded() []foldedSession {
 	return folded
 }
 
-// sessions are the sessions taken in, as folded orders them.
 func (d daySessions) sessions() []DaySession {
 	folded := d.folded()
 	sessions := make([]DaySession, len(folded))
@@ -316,9 +240,6 @@ func (d daySessions) sessions() []DaySession {
 	return sessions
 }
 
-// latestMoves are the latest move of each model the requests given moved, a
-// session's of a day, in the order those moves came, as its story of them
-// tells them, unpriced: none where none moved it.
 func latestMoves(requests []heldRequest) []dayMove {
 	if !slices.ContainsFunc(requests, func(r heldRequest) bool { return r.from.Value() != "" }) {
 		return nil
@@ -335,7 +256,6 @@ func latestMoves(requests []heldRequest) []dayMove {
 	return moves
 }
 
-// dayMoveOf is the move m as a day's record of its session holds it.
 func dayMoveOf(m *move) dayMove {
 	d := dayMove{at: m.at, model: m.model, from: m.from, to: m.to, reason: m.reason, tried: m.tried}
 	if r := m.rewrote; r != nil {
@@ -346,14 +266,9 @@ func dayMoveOf(m *move) dayMove {
 	return d
 }
 
-// storedDaySession is a DaySession as a day's side stores it, the side a
-// list of them in DaySessions' order: each time as nanoseconds since the
-// Unix epoch, restored in UTC, as the ledger writes a line's time; what
-// names it, as a stored story holds its sightings; its moves, as
-// storedDayMove has them; and the pools its lines recorded, as
-// ledger.StoredPools stores them; zeros left out. A day's head holds its bounds so
-// too, and stands only where they're the day's, so no time a side holds is
-// beyond the years nanoseconds since the epoch hold.
+// storedDaySession is a DaySession as a day's side stores it: times as Unix
+// nanoseconds, 0 for none, zeros left out. A head stands only if its bounds are
+// the day's, so no time held overflows.
 type storedDaySession struct {
 	ID           string          `json:"id"`
 	Dir          string          `json:"dir,omitzero"`
@@ -370,8 +285,6 @@ type storedDaySession struct {
 	Pools        []string        `json:"pools,omitempty"`
 }
 
-// storedUse is a SessionUse as a day's side stores it, its spent in its own
-// stored form; zeros left out.
 type storedUse struct {
 	Account  string       `json:"account,omitzero"`
 	Model    string       `json:"model,omitzero"`
@@ -380,8 +293,6 @@ type storedUse struct {
 	Tokens   storedTokens `json:"tokens,omitzero"`
 }
 
-// storedTokens are tokens as a day's side stores them, by short keys, zeros
-// left out.
 type storedTokens struct {
 	Input      int `json:"i,omitzero"`
 	Output     int `json:"o,omitzero"`
@@ -389,10 +300,6 @@ type storedTokens struct {
 	CacheWrite int `json:"w,omitzero"`
 }
 
-// storedDayMove is a dayMove as a day's side stores it: when it came as
-// nanoseconds since the Unix epoch, as storedDaySession's times are; the
-// accounts it went out on, as a stored request holds them; and the rewrite's
-// writes in a spent's stored form; zeros left out.
 type storedDayMove struct {
 	At      int64         `json:"at"`
 	Model   string        `json:"model,omitzero"`
@@ -403,7 +310,6 @@ type storedDayMove struct {
 	Rewrite *ledger.Spent `json:"rewrite,omitempty"`
 }
 
-// stored is s as a day's side stores it.
 func (s DaySession) stored() storedDaySession {
 	stored := storedDaySession{
 		ID: s.ID, Dir: s.Dir, Project: s.Project, Name: s.Name, Lines: s.Lines, Last: sideNanos(s.Last),
@@ -425,7 +331,6 @@ func (s DaySession) stored() storedDaySession {
 	return stored
 }
 
-// daySession is the DaySession s stores.
 func (s storedDaySession) daySession() DaySession {
 	d := DaySession{
 		ID: s.ID, Dir: s.Dir, Project: s.Project, Name: s.Name, Lines: s.Lines, Last: sideTime(s.Last),
@@ -445,8 +350,6 @@ func (s storedDaySession) daySession() DaySession {
 	return d
 }
 
-// sideNanos is t as nanoseconds since the Unix epoch, as a day's side stores a
-// time: 0 of the zero time.
 func sideNanos(t time.Time) int64 {
 	if t.IsZero() {
 		return 0
@@ -454,8 +357,6 @@ func sideNanos(t time.Time) int64 {
 	return t.UnixNano()
 }
 
-// sideTime is the time a day's side stores as nanos, as sideNanos has it,
-// in UTC: the zero time of 0.
 func sideTime(nanos int64) time.Time {
 	if nanos == 0 {
 		return time.Time{}
@@ -463,9 +364,7 @@ func sideTime(nanos int64) time.Time {
 	return time.Unix(0, nanos).UTC()
 }
 
-// daySideOf is the side of a day of the given sessions, as folded gives
-// them, as the day's head holds it. Its error is the ledger's to wrap, with
-// the day's date.
+// The error is the ledger's to wrap, with the day's date.
 func daySideOf(sessions []foldedSession) (json.RawMessage, error) {
 	stored := make([]storedDaySession, len(sessions))
 	for i, s := range sessions {
@@ -475,16 +374,10 @@ func daySideOf(sessions []foldedSession) (json.RawMessage, error) {
 	return json.Marshal(stored)
 }
 
-// errSplitSession is why a day's side doesn't give its sessions in a pool:
-// one of them recorded lines in the pool and in another, and the side
-// doesn't count its lines in the pool alone.
 var errSplitSession = errors.New("a session of the day recorded lines in the pool read and in another")
 
-// daySessionsIn are the sessions side holds, as daySideOf gave it, in the
-// pool read p: those whose lines it keeps, as p's keeps has it of the pools
-// they recorded, every one where p reads every pool's. It fails where side
-// doesn't read as a day's side, or where p keeps some of a session's lines
-// but not all, as errSplitSession says, so its lines are read instead.
+// daySessionsIn fails with errSplitSession if the read keeps only some of a
+// session's lines, so the caller reads the lines instead.
 func daySessionsIn(side json.RawMessage, p PoolRead) ([]DaySession, error) {
 	var stored []storedDaySession
 	if err := json.Unmarshal(side, &stored); err != nil {

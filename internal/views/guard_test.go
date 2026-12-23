@@ -9,34 +9,19 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so a drawing package can't work out
-// a fact of the ledger's lines, the router's events or sessions, or the
-// request stream for itself, rather than read what views makes of them, where
-// each rule two views share has one owner, without failing here. They stand
-// beside the status guard, which holds every view to the moment, and live
-// with views as that guard lives with status: the rule is the surface's.
+// A drawing package must not work out a fact of the ledger's lines, the
+// router's events or sessions, or the request stream: views owns each rule two
+// views share.
 
-// drawingPackages are the packages that draw what views make, by directory
-// from the module's root: each reads the raw data through views alone.
 var drawingPackages = []string{
 	"internal/cli",
 	"internal/dashboard",
 	"internal/dashboard/watch",
 }
 
-// readersAllowed are the files of drawingPackages allowed to break the rule,
-// by path from the module's root, and their functions, by path, a colon and
-// the function's name, a method's its receiver's type's then its own. The
-// list only shrinks: an entry must still be there, and still break the rule.
-// Each reader's comment names the rules of what it reads, as the survey of
-// milestone 7's shared rules names them.
+// readersAllowed may read raw data. The list only shrinks.
 var readersAllowed = []string{
-	// Producers, which turn the raw data into what views read: the watch's
-	// traffic, the request stream's events into views.Told and the Traffic;
-	// its read loop, which counts the stream's lead of requests in flight,
-	// and asks whether an event moves a number; and the verbs' JSON, which
-	// passes lines and events through as the ledger and the router filed
-	// them.
+	// These turn raw data into what views read, or pass it through as JSON.
 	"internal/dashboard/watch/traffic.go",
 	"internal/dashboard/watch/stream.go:joined",
 	"internal/dashboard/watch/stream.go:Model.numbering",
@@ -44,24 +29,13 @@ var readersAllowed = []string{
 	"internal/cli/events.go:eventsJSON.follow",
 }
 
-// callsAllowed are the functions and methods of rawPackages that take raw
-// data, as their receiver or a parameter, that a drawing package may call all
-// the same, each by its name, under the module's internal directory. Any
-// other fails, as one added later would. The list only shrinks: one no
-// drawing package calls fails.
+// callsAllowed take raw data but are safe to call. The list only shrinks.
 var callsAllowed = []string{
-	// status's text, the status verb's, which lists the router's sessions a
-	// line each; and its --session's answer, the account a session's
-	// last-used model goes to.
+	// The status verb's text, and the account a session's last model goes to.
 	"status.Moment.Text", "status.Session.AccountID",
 }
 
-// What breaks the rule, each by its package's name under the module's
-// internal directory, then its type's, where it's a method, then its own.
 var (
-	// rawTypes are the raw data views read, whose fields hold the facts as
-	// they were written, for views to make something of: a drawing package
-	// reads none of their fields.
 	rawTypes = []string{
 		"events.Held", "events.Line",
 		"ledger.AccountDay", "ledger.Answer", "ledger.Held", "ledger.Hints", "ledger.Line", "ledger.ModelDay",
@@ -72,8 +46,6 @@ var (
 		"router.StreamEvent",
 		"status.Assignment", "status.Event", "status.Session",
 	}
-	// readsRaw are the functions that work a fact out of raw data: a drawing
-	// package calls none, whether or not it takes raw data.
 	readsRaw = []string{
 		"claude.LimitStatus", "claude.LimitWindows", "claude.WindowsRead",
 		"claude.KeptWindows", "claude.WindowsReadOf",
@@ -83,112 +55,60 @@ var (
 		"ledger.Table.CacheWrite", "ledger.Table.CacheWriteSpend", "ledger.Table.Priced", "ledger.Table.Request", "ledger.Table.Rewrite",
 		"ledger.Table.RewriteSpend", "ledger.Table.SamePrices", "ledger.Table.Summed", "ledger.Table.SummedSpend", "ledger.Table.SummedSpent",
 		"ledger.Table.Worth",
-		// A session's or a line's project: the one run told, else its
-		// directory's, read through a scratchpad or a temporary folder.
 		"status.ProjectOf", "status.Projects.Of", "claude.ScratchpadSlug", "claude.SlugDir", "claude.Slug",
 	}
-	// absorbed are what a rule's one owner took the place of, each with its
-	// owner: a drawing package calls none, but its owner.
 	absorbed = map[string]string{
-		// A time, 16:30 today and Sun 21:00 another day.
-		"prose.When": "prose.Dated",
-		// A session's id, as the dashboard names a session by it.
-		"status.ShortID": "status.ShownID",
-		// A window's name where no document labels it, as "5-hour" or
-		// "Week", never Claude's own label.
-		"claude.WindowLabel": "status.NameOfKey",
-		// How long a session's turn took, the minutes it spans, both ends
-		// counted, as "9m".
-		"prose.Minutes": "views.Turn.Took",
-		// A session's time on an account, as "yesterday 16:40 – 18:05".
-		"prose.Stint": "views.SessionPage.Stays",
-		// Where a session runs and how it came there, as row 6 says it.
-		"status.SessionWords": "views.SessionPage.Where",
-		// Why a session runs where it does, short, as a phone's row 6 says
-		// it: a move's label, short, is views.SessionMove.Said's.
-		"status.ShortWords": "views.SessionPage.Where",
-		// The account a forced move left, and whether a reason moved a
-		// session at all, as row 6 tells how it came where it runs.
-		"status.MovedFrom":    "views.SessionPage.Where",
-		"status.MovedNothing": "views.SessionPage.Where",
-		// When an ended session's move came, its day named only off the day
-		// it started, as "from 16:02".
-		"prose.Later": "views.SessionPage.Where",
-		// What moved a session and where to, as its story's label says it:
-		// an event's own words are views.Telling's.
-		"status.EventWords": "views.SessionMove.Said",
-		// A fold's length on a story's axis, in whole hours, as "15h".
-		"prose.Hours": "views.Story.Columns",
-		// What an account's week had left as it last reset, and the day it ran
-		// out, as Accounts says them, whatever its period.
-		"views.AccountTotals.LeftAtReset": "views.AccountsRow.WeekLeft",
-		"views.AccountTotals.RanOut":      "views.AccountsRow.RanOutOn",
-		"views.AccountsRow.RanOut":        "views.AccountsRow.RanOutOn",
-		// How an account stood at a moment gone, and the holds the router
-		// told of, as Runway's lanes draw the past, live or stepped back to.
-		"status.Moment.Then": "views.Lanes.Look",
-		"status.Moment.Told": "views.Lanes.Look",
-		// How many limits were reached, every window's together, and each
-		// window's, as Accounts, history and the Year count and say them.
-		"views.AccountTotals.Limits": "views.AccountTotals' LimitCount and LimitsHit",
-		"views.Month.Limits":         "views.Month.LimitCount",
-		// The order windows are listed in, the week first, as every tab and
-		// verb lists them to the owner: quota's, shortest first, is for
-		// agents' JSON and what's recorded.
-		"quota.Sort":        "status.CompareWindows",
-		"quota.Compare":     "status.CompareWindows",
-		"quota.CompareKeys": "status.CompareWindows",
-		// Which windows a live view lists: those every model shares, and
-		// each model's own where some account has used it.
-		"score.Policy.IsShared": "status.Moment.Listed",
-		"score.Policy.Shared":   "status.Moment's Listed and SharedWindows",
-		// The time spent at a cap or a limit, together, and whether it's
-		// known.
+		"prose.When":                         "prose.Dated",
+		"status.ShortID":                     "status.ShownID",
+		"claude.WindowLabel":                 "status.NameOfKey",
+		"prose.Minutes":                      "views.Turn.Took",
+		"prose.Stint":                        "views.SessionPage.Stays",
+		"status.SessionWords":                "views.SessionPage.Where",
+		"status.ShortWords":                  "views.SessionPage.Where",
+		"status.MovedFrom":                   "views.SessionPage.Where",
+		"status.MovedNothing":                "views.SessionPage.Where",
+		"prose.Later":                        "views.SessionPage.Where",
+		"status.EventWords":                  "views.SessionMove.Said",
+		"prose.Hours":                        "views.Story.Columns",
+		"views.AccountTotals.LeftAtReset":    "views.AccountsRow.WeekLeft",
+		"views.AccountTotals.RanOut":         "views.AccountsRow.RanOutOn",
+		"views.AccountsRow.RanOut":           "views.AccountsRow.RanOutOn",
+		"status.Moment.Then":                 "views.Lanes.Look",
+		"status.Moment.Told":                 "views.Lanes.Look",
+		"views.AccountTotals.Limits":         "views.AccountTotals' LimitCount and LimitsHit",
+		"views.Month.Limits":                 "views.Month.LimitCount",
+		"quota.Sort":                         "status.CompareWindows",
+		"quota.Compare":                      "status.CompareWindows",
+		"quota.CompareKeys":                  "status.CompareWindows",
+		"score.Policy.IsShared":              "status.Moment.Listed",
+		"score.Policy.Shared":                "status.Moment's Listed and SharedWindows",
 		"views.AccountTotals.MinutesAtCap":   "views.AccountTotals.AtCapOrLimit",
 		"views.AccountTotals.MinutesAtLimit": "views.AccountTotals.AtCapOrLimit",
-		// A project's name, its parents too where two share it, and what
-		// its sessions spent, worked out once over the period, as Projects
-		// lists them and a project's page totals them.
-		"status.ProjectNames":           "views.ProjectsPage",
-		"views.DaySession.Uses":         "views.ProjectsPage",
-		"views.DaySession.FirstRequest": "views.PeriodSession",
-		"views.DaySession.LastRequest":  "views.PeriodSession",
-		// The dial's period said in words, at now by its length's, gone by
-		// its dates, as every title and sentence names it; and the
-		// heading's readout's when, a past week by its days, as 14–20 Sep.
-		"views.Length.Name":   "views.Dial.Name",
-		"views.Length.Title":  "views.Dial.Title",
-		"views.Length.Within": "views.Dial.Within",
-		"prose.DaysAt":        "views.Dial.When",
-		// Detail's SESSIONS over the dial's period, none in a past one, as
-		// none runs in the past.
-		"views.RunningOn": "views.RunningIn",
-		// How many of the weeks shown an account hit its limit in, as
-		// Detail's facts say it, at now and gone.
-		"views.LimitHit":          "views.AccountsPage.LimitHitOver",
-		"views.LimitHitOfTheLast": "views.AccountsPage.LimitHitOver",
-		// A listed session's state, "went on" where it went on after a
-		// period gone.
-		"views.Activity.DayState": "views.PeriodSession.DayState",
+		"status.ProjectNames":                "views.ProjectsPage",
+		"views.DaySession.Uses":              "views.ProjectsPage",
+		"views.DaySession.FirstRequest":      "views.PeriodSession",
+		"views.DaySession.LastRequest":       "views.PeriodSession",
+		"views.Length.Name":                  "views.Dial.Name",
+		"views.Length.Title":                 "views.Dial.Title",
+		"views.Length.Within":                "views.Dial.Within",
+		"prose.DaysAt":                       "views.Dial.When",
+		"views.RunningOn":                    "views.RunningIn",
+		"views.LimitHit":                     "views.AccountsPage.LimitHitOver",
+		"views.LimitHitOfTheLast":            "views.AccountsPage.LimitHitOver",
+		"views.Activity.DayState":            "views.PeriodSession.DayState",
 	}
-	// absorbedIn are the packages, by directory from the module's root, what
-	// absorbed names is absorbed in, where it isn't in every drawing package.
 	absorbedIn = map[string][]string{
-		// The verbs keep 8 characters of an id, as logs and status's text do.
+		// The verbs keep 8 characters of an id, as logs do.
 		"status.ShortID": {"internal/dashboard", "internal/dashboard/watch"},
-		// history's text and JSON give every window's, over the days asked
-		// for.
+		// history's text and JSON give every window's.
 		"views.AccountTotals.LeftAtReset": {"internal/dashboard", "internal/dashboard/watch"},
 		"views.AccountTotals.RanOut":      {"internal/dashboard", "internal/dashboard/watch"},
-		// history's text says a range's weeks by their count alone.
+		// history's text gives a range's weeks by their count alone.
 		"views.LimitHit": {"internal/dashboard", "internal/dashboard/watch"},
 	}
-	// builtInTheWatch are what the watch builds once each change, as each
-	// reads the ledger or the router's events, places every line, or keeps
-	// who sits where on Sessions' Switchboard from look to look, for the
-	// dashboard to draw as it's held: the dashboard calls none. Each is one
-	// views declares, or the guard fails, as a ban on a name that's gone
-	// passes whatever the dashboard builds.
+	// builtInTheWatch is built once a change, as it's too costly for a draw, so the
+	// dashboard calls none. Each must be declared by views, or the ban passes
+	// anything.
 	builtInTheWatch = []string{
 		"views.CallsOf", "views.DaySessions", "views.DaySessionsOn", "views.EventsRead.Back", "views.EventsRead.Look", "views.EventsRead.Refiled",
 		"views.EventsRead.Skips", "views.EventsRead.Took", "views.EventsSince", "views.EventsTable.Details",
@@ -211,12 +131,8 @@ var (
 	}
 )
 
-// rawPackages are the packages, by name under the module's internal
-// directory, whose functions and methods that take raw data a drawing package
-// calls only where callsAllowed names them.
 var rawPackages = []string{"events", "ledger", "quota", "readings", "router", "status"}
 
-// The fix each kind of breach gives.
 const (
 	rawFix         = "read what views makes of it, where each rule two views share has one owner"
 	readsRawFix    = "read the fact views works out of it"
@@ -226,12 +142,10 @@ const (
 	builtFix       = "remove it from builtInTheWatch in internal/views/guard_test.go"
 )
 
-// absorbedSays says how using what's absorbed breaks the rule, and its owner.
 func absorbedSays(name, owner string) string {
 	return name + " is absorbed by " + owner + "; use " + owner + ", the rule's one owner"
 }
 
-// builtSays says how using what the watch builds breaks the rule.
 func builtSays(name string) string {
 	return name + " is built in the watch once each change; draw what it holds"
 }
@@ -300,16 +214,6 @@ func TestTheDrawingGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// drawingFixture is a module of the raw data's types, the functions that
-// work facts out of them, what's absorbed and its owner, and functions and
-// methods that take raw data, as one added later would; views, whose
-// functions take raw data, as the surface does, and build what the watch
-// builds, beside a type and its field, which are no functions; and two
-// drawing packages: the CLI, with a file of each kind of
-// breach, one that keeps the rule, calling what's allowed and building the
-// Log's table, a file and functions the allow-list allows, and ones it
-// allows that keep the rule; and the dashboard, with a breach of its own,
-// and the Log's table built and grown in it.
 var drawingFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/quota/quota.go": `package quota
@@ -541,15 +445,6 @@ var grow = views.LogRead.Grown
 `,
 }
 
-// drawingBreaches are where the non-test files of the packages in dirs, of
-// the module at root with the given path, break the rule, but in the files
-// and functions allowed: each read of raw data's field, through any field
-// it's embedded in; each use of a function that works a fact out of raw
-// data, of what an owner absorbed, or, in the dashboard, of what built names
-// the watch building, called or not; and each call of any other function or
-// method of rawPackages that takes raw data, but the calls allowed. Then each
-// file or function allowed that's gone, or keeps the rule; each call allowed
-// that none of the rest makes; and each of built views doesn't declare.
 func drawingBreaches(t *testing.T, root, module string, dirs, allowed, calls, built []string) []string {
 	t.Helper()
 	problems := sourcecheck.Check(t, root, module, drawingRule(module, calls, built), dirs, sourcecheck.Allowance{
@@ -559,9 +454,6 @@ func drawingBreaches(t *testing.T, root, module string, dirs, allowed, calls, bu
 	return append(problems, builtGone(t, root, module, built, "builtInTheWatch", builtFix)...)
 }
 
-// builtGone are how each of built, as Names names a function, that views, of
-// the module at root with the given path, doesn't declare breaks the rule,
-// as the list named bans it, fixed as fix says.
 func builtGone(t *testing.T, root, module string, built []string, list, fix string) []string {
 	t.Helper()
 	views := imported(t, root, module, "views")
@@ -574,8 +466,6 @@ func builtGone(t *testing.T, root, module string, built []string, list, fix stri
 	return gone
 }
 
-// imported is the package by its path under the internal directory of the
-// module at root with the given path, type-checked from its source.
 func imported(t *testing.T, root, module, pkg string) *types.Package {
 	t.Helper()
 	imported, err := sourcecheck.NewLoader(t, root, module, nil).Import(module + "/internal/" + pkg)
@@ -585,9 +475,6 @@ func imported(t *testing.T, root, module, pkg string) *types.Package {
 	return imported
 }
 
-// lookup is what pkg declares by the name given, as Names names it:
-// "views.LogRows", or, of a method or a field, "views.LogRead.Grown"; nil
-// where it declares none.
 func lookup(pkg *types.Package, name string) types.Object {
 	declared, ok := strings.CutPrefix(name, pkg.Name()+".")
 	if !ok {
@@ -605,11 +492,6 @@ func lookup(pkg *types.Package, name string) types.Object {
 	return found
 }
 
-// drawingRule is the views' rule, of the module with the given path, the
-// calls given allowed: no raw data's field read; no fact worked out of raw
-// data, nor what an owner absorbed; nothing built names the watch building
-// built in the dashboard; and no other function or method of rawPackages
-// called that takes raw data.
 func drawingRule(module string, calls, built []string) sourcecheck.Rule {
 	used := make(map[string]sourcecheck.Ban)
 	for _, name := range readsRaw {

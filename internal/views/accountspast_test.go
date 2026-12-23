@@ -15,14 +15,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// pastWeeks are work's and side's days to framesNow's, each account's week
-// resetting at 00:30 each Monday: the 110 weeks before this one, work's at
-// its limit in the week of each month's first Monday, reached on its
-// Friday, and at 60% in the rest, side's a tenth and a hundredth for each
-// day of the month its Monday is; this week's so far, work's 34% and side's
-// 78%; a request of side's each Wednesday; and work's week risen 20% on
-// Tuesday 22 September, a 5-hour limit hit that day, and 10% on Tuesday 29
-// September.
+// Work hits its limit in the week of each month's first Monday, and is at 60%
+// in the rest. Side's is a tenth, and a hundredth for each day of the month its
+// Monday is.
 func pastWeeks() []ledger.Summary {
 	const weeks = 110
 	peaks := map[string][]float64{"work": make([]float64, weeks), "side": make([]float64, weeks)}
@@ -57,33 +52,21 @@ func pastWeeks() []ledger.Summary {
 	return days
 }
 
-// pastOfWeeks is the Past of the days given, of work and side, at
-// framesNow, weeks starting on the day given.
 func pastOfWeeks(days []ledger.Summary, starts time.Weekday) views.Past {
 	in := input(days)
 	in.Now, in.Accounts, in.WeekStarts = framesNow, workAndSide, starts
 	return views.NewPast(in, days)
 }
 
-// pastAt is the period of the length given at framesNow, stepped back by
-// the keys given, as pressed has it, weeks starting on the day given.
 func pastAt(t *testing.T, length views.Length, keys string, starts time.Weekday) views.Period {
 	t.Helper()
 	return pressed(t, length, keys, framesNow, starts, time.Time{})
 }
 
-// isOpen reports whether a peak is a week's so far.
 func isOpen(p views.WeekPeak) bool {
 	return p.Open
 }
 
-// A period gone tells its weeks as the weeks to this one tell them, the
-// trailing window of the weeks at now: Detail's weeks, BY DAY and Compare's
-// WEEKS end at its last week, each as now's over as many weeks more as it's
-// back, those more dropped, so every week is whole, at its peak as the reset
-// after it filed it, none so far, none of its days to come, and its weeks
-// not ending at this week: a day a week back or more among them, as Sunday
-// 27 September, and weeks starting on Sunday as on Monday.
 func TestAPeriodGonesWeeksAreTheTrailingWindowOfTheWeeksAtNow(t *testing.T) {
 	days := pastWeeks()
 	for _, starts := range []time.Weekday{time.Monday, time.Sunday} {
@@ -130,11 +113,6 @@ func TestAPeriodGonesWeeksAreTheTrailingWindowOfTheWeeksAtNow(t *testing.T) {
 	}
 }
 
-// At Thursday 1 October, the weeks' peaks and facts are each period's:
-// this week, to its own, so far; last week and the week of 14 September,
-// to theirs, each whole, and Sunday 27 September, a day of last week, to
-// last week; work's facts on Weeks' eight, side's on six, as the weeks they
-// end at have them.
 func TestAPeriodGonesWeeksAndFactsEndAtItsLastWeek(t *testing.T) {
 	past := pastOfWeeks(pastWeeks(), time.Monday)
 	tests := []struct {
@@ -170,11 +148,6 @@ func TestAPeriodGonesWeeksAndFactsEndAtItsLastWeek(t *testing.T) {
 	}
 }
 
-// BY DAY of a period gone holds its weeks' days as they were and none after
-// them: last week's, and Sunday 27 September's, hold work's week risen 20%
-// on Tuesday 22 September, a 5-hour limit hit that day, but not the 10% it
-// rose on the 29th, which now's holds, its days after today still to come;
-// every account's are theirs together.
 func TestByDayOfAPeriodGoneHoldsItsWeeksDays(t *testing.T) {
 	past := pastOfWeeks(pastWeeks(), time.Monday)
 	quiet, on22, on29 := views.DayUsed{}, views.DayUsed{Used: 0.2, Limits: 1}, views.DayUsed{Used: 0.1}
@@ -202,10 +175,6 @@ func TestByDayOfAPeriodGoneHoldsItsWeeksDays(t *testing.T) {
 	}
 }
 
-// A period gone whose last week is this week, a day of it before today's,
-// draws this week as now does: Detail's weeks, BY DAY and Compare's WEEKS
-// are now's, this week so far and its days to come among them; but its
-// worth marks no bucket as now's.
 func TestAPeriodGoneWithinThisWeekDrawsThisWeekAsNow(t *testing.T) {
 	past := pastOfWeeks(pastWeeks(), time.Monday)
 	today := past.Accounts(views.LengthToday.Now())
@@ -232,13 +201,7 @@ func TestAPeriodGoneWithinThisWeekDrawsThisWeekAsNow(t *testing.T) {
 	}
 }
 
-// A period gone's reach ends at its last week: as many weeks as now's at
-// its length, the weeks that begin in it but never fewer than eight; or at
-// 12 months, a column a month, the 13 months the period touches, its last
-// a month no week has begun in yet. 12 months back, side's months are each
-// as full as its fullest week, the week of its last Monday, none so far;
-// work's facts are on the 52 whole weeks beginning in it, its limit hit in
-// 12, the weeks of each month's first Monday.
+// 12 months back touches 13 months, and no week has begun in the last yet.
 func TestAPeriodGonesReachEndsAtItsLastWeek(t *testing.T) {
 	past := pastOfWeeks(pastWeeks(), time.Monday)
 	tests := []struct {
@@ -277,9 +240,6 @@ func TestAPeriodGonesReachEndsAtItsLastWeek(t *testing.T) {
 	}
 }
 
-// A period gone's worth is charted over its own days, its buckets summing
-// to its worth, marking none as now's and counting none as to come,
-// whatever its length; at now, each chart marks its own, as ever.
 func TestAPeriodGonesWorthMarksNoBucketAsNows(t *testing.T) {
 	past := pastOfWeeks(pastWeeks(), time.Monday)
 	for _, length := range views.Lengths() {
@@ -310,11 +270,6 @@ func TestAPeriodGonesWorthMarksNoBucketAsNows(t *testing.T) {
 	}
 }
 
-// A day's page fed the fold of that day's lines charts its worth by that
-// day's hours, a day gone's too, none of them now's or to come; fed another
-// day's, it's charted by the day. Projects' page of a day gone, of its
-// session that day, handed today's hours, charts it by the day, as they're
-// not its own.
 func TestADaysHoursChartThatDayAlone(t *testing.T) {
 	in := input(nil)
 	in.Accounts = workAndSide
@@ -337,13 +292,8 @@ func TestADaysHoursChartThatDayAlone(t *testing.T) {
 	}
 }
 
-// resettingWeeks are four accounts' days to framesNow's: work's week
-// resetting at 00:30 each Monday from 7 September, its limit reached on
-// the 11th and the 24th; side's at 10:00 each Thursday from 10 September,
-// its limit reached on the 30th; spare's, idle but for one that reset on
-// Monday 3 August; and personal's at 09:00 each Saturday from 5 September,
-// each own week placed under the calendar week after the one it began in,
-// with weeks from Monday.
+// Each account's week resets on another day, so own weeks run across calendar
+// weeks. Spare is idle but for one reset on 3 August.
 func resettingWeeks() []ledger.Summary {
 	ended := func(id, date, clock string, before float64) ledger.AccountDay {
 		return windowsDay{resets: []ledger.Reset{reset("7d", date, clock, before)}}.of(id)
@@ -370,18 +320,6 @@ func resettingWeeks() []ledger.Summary {
 	)
 }
 
-// Left at its last reset, of a period gone, is what the week had left as
-// it reset at the end of the period's last week, the reset that ended the
-// account's own week placed under it, though that came after the period's
-// last day, as work's on the Monday after and side's on the Thursday, or
-// came in it, as personal's, its own week placed under the week after the
-// one it began in: so of a period gone it's what the last WEEKS column
-// left, where that column's peak is known. At now, it's as the week last
-// reset. Each is looked for in the six weeks to the period's last week and
-// the week before them: spare's of 3 August is in those of the week of 14
-// September, and of the week before, but not in last week's or now's. With
-// weeks from Sunday, side's own week from Thursday 24 September is placed
-// under this week, so last week's is the one before.
 func TestLeftAtItsLastResetOfAPeriodGoneIsAsItsLastWeekReset(t *testing.T) {
 	days := resettingWeeks()
 	tests := []struct {
@@ -420,11 +358,6 @@ func TestLeftAtItsLastResetOfAPeriodGoneIsAsItsLastWeekReset(t *testing.T) {
 	}
 }
 
-// The day a week ran out is named by its weekday at now, and in a period
-// gone by its date, since an own week placed under its last week can run
-// out after its last day: side's, placed under last week, ran out on
-// Wednesday 30 September, which "Wed" would name as last week's. Yesterday
-// is gone too, though its last week is this week.
 func TestTheDayAWeekRanOutIsNamedByItsDateInAPeriodGone(t *testing.T) {
 	days := resettingWeeks()
 	tests := []struct {
@@ -452,11 +385,6 @@ func TestTheDayAWeekRanOutIsNamedByItsDateInAPeriodGone(t *testing.T) {
 	}
 }
 
-// An Accounts page reads the days from lookBack before the earlier of its
-// period's first day and the first of the weeks it holds, as many as 12
-// months to its last week reach over: at now, those of the 12 months to
-// today; gone, those to its last day, its last week's last of a week
-// length.
 func TestAccountsFromIsTheFirstDayAPeriodsPageReads(t *testing.T) {
 	tests := []struct {
 		length views.Length
@@ -486,8 +414,6 @@ func TestAccountsFromIsTheFirstDayAPeriodsPageReads(t *testing.T) {
 	}
 }
 
-// An Accounts page built of the days from AccountsFrom is the page built of
-// every day, at now and gone, of every length.
 func TestAnAccountsPageNeedsNoDayBeforeAccountsFrom(t *testing.T) {
 	days := pastWeeks()
 	every := pastOfWeeks(days, time.Monday)
@@ -505,8 +431,6 @@ func TestAnAccountsPageNeedsNoDayBeforeAccountsFrom(t *testing.T) {
 	}
 }
 
-// At now, the days read for the last 12 months, as DaysFrom has them, hold
-// every length's Accounts page, on any day, weeks starting on any day.
 func TestTheDaysReadAtNowHoldEveryLengthsAccountsPage(t *testing.T) {
 	for d := range 14 {
 		at := framesNow.AddDate(0, 0, d)
@@ -522,10 +446,6 @@ func TestTheDaysReadAtNowHoldEveryLengthsAccountsPage(t *testing.T) {
 	}
 }
 
-// Stood at a moment, a period gone files the reset its document reads and
-// the days don't hold yet, as now does: last week, at 21:00:01 on Monday 5
-// October, before the router reads work's week again, has it ended at its
-// limit, as once the reset is filed, and as it isn't at 20:59:59.
 func TestAPeriodGoneStoodAtAMomentFilesTheResetThatEndedItsLastWeek(t *testing.T) {
 	lastWeek := func(name string) views.AccountsPage {
 		am := accountsMoment(t, name)
@@ -545,12 +465,6 @@ func TestAPeriodGoneStoodAtAMomentFilesTheResetThatEndedItsLastWeek(t *testing.T
 	}
 }
 
-// At each of Accounts' hard moments, a period gone's totals, of every
-// length a step back and two, are history's over the same days: asked for
-// from its first day, the ledger holding the days to its last, at the
-// moment, so priced alike, each window's last run told from the days before
-// it too. What its plans cost is history's asked for on its last day, a
-// period gone priced to its last day, as now's is.
 func TestAPeriodGonesTotalsAndPlansAreHistorysOverItsDays(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		for _, length := range views.Lengths() {

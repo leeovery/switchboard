@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A day's accounts are each named as the names given name it: work and
-// side configured, and spare removed, kept labelled team.
 func TestADaysAccountsAreThoseThatServedARequestOrWhoseDayWasEventful(t *testing.T) {
 	at := func(hour int) time.Time { return time.Date(2026, 10, 6, hour, 0, 0, 0, time.UTC) }
 	worth := ledger.Picodollars(80_000_000_000)

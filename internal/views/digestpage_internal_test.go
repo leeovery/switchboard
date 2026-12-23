@@ -15,19 +15,10 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// pageSeeds is how many seeds of each of pageWorlds a page's chain folds.
 const pageSeeds = 60
 
-// nanosEnd is the last moment nanoseconds since the epoch hold.
 var nanosEnd = time.Unix(0, math.MaxInt64)
 
-// pageWorlds are the generated worlds whose session s has its page folded
-// day by day: a run of feeds, as generatedRun makes it; a page's, as
-// pagedRun makes it, other sessions' answers among it, reading their
-// accounts' windows; one whose request goes upstream again after midnight,
-// still in flight, as againRun makes it; and a page's run moved to end past
-// the last moment nanoseconds since the epoch hold, and to begin before the
-// first.
 var pageWorlds = []struct {
 	name  string
 	lines func(seed uint64) []ledger.Line
@@ -41,10 +32,6 @@ var pageWorlds = []struct {
 	{name: "before the nanoseconds' years", lines: func(seed uint64) []ledger.Line { return yearsBack(promptedRun(seed), 500) }},
 }
 
-// againRun is a run as pagedRun makes it, with a request of s's in flight
-// across the midnight after its first, going upstream again under its id
-// after midnight while in flight, a line coming of each time it went: the
-// traces count it once, as wentUp has it.
 func againRun(seed uint64) []ledger.Line {
 	lines, _ := pagedRun(seed)
 	first := lines[slices.IndexFunc(lines, func(l ledger.Line) bool { return l.Session == "s" })]
@@ -61,8 +48,6 @@ func againRun(seed uint64) []ledger.Line {
 	return lines
 }
 
-// movedTo is lines moved in time, each by as much, the first to arrive
-// arriving at at.
 func movedTo(lines []ledger.Line, at time.Time) []ledger.Line {
 	by := at.Sub(lines[arrivalOrder(lines)[0]].At)
 	for i := range lines {
@@ -71,8 +56,6 @@ func movedTo(lines []ledger.Line, at time.Time) []ledger.Line {
 	return lines
 }
 
-// yearsBack is lines moved the given number of years back, each on its own
-// date of that year.
 func yearsBack(lines []ledger.Line, years int) []ledger.Line {
 	for i := range lines {
 		lines[i].At = lines[i].At.AddDate(-years, 0, 0)
@@ -80,8 +63,6 @@ func yearsBack(lines []ledger.Line, years int) []ledger.Line {
 	return lines
 }
 
-// The hard moments of a page folded day by day, of a fold of a day D
-// resting on the state of an earlier day B.
 const (
 	pageTurnAcross   = "a turn begun before D taking a request in on D, in two days' parts"
 	pageAgentAcross  = "a subagent first seen before D, its requests going on on D"
@@ -94,23 +75,6 @@ const (
 	pageIdle         = "an idle gap folded"
 )
 
-// A session's page folded at the end of each day it's named on, as a day's
-// digests keep it, each fold resting on the state the last such day before
-// it kept, restored from what it carries and the chain of parts behind it, as
-// restoredPaged has it, read to fold as pageToFold has it, its parts given
-// without their times, as the ledger hands a builder them, its points taking
-// every account's answers of each day since, oldest first, each whole, then
-// its requests since told on, as the store tells them, sealed at the day's
-// end: is, restored from the state each day keeps and its chain of parts,
-// their times with them, the page folded whole of every line by the day's
-// end. Its turns, agents, sums and all else alike, its times as lists, its
-// points' points and shares; and each day's part exactly what its fold
-// added: the turns it took a request into, or began, the agents first seen,
-// and its times. Each day's state, part and times are exactly those of the
-// fold restoring every time of its chain. A fold is refused only as its
-// points can't take a day's answers in, as takesSince has it, and folds
-// whole again then, its part whole. Of generated worlds, meeting the hard
-// moments the constants above name.
 func TestAPageFoldedDayByDayThroughItsStatesAndPartsIsThePageFoldedWhole(t *testing.T) {
 	t.Parallel()
 	met := make(map[string]bool)
@@ -131,12 +95,6 @@ func TestAPageFoldedDayByDayThroughItsStatesAndPartsIsThePageFoldedWhole(t *test
 	}
 }
 
-// pageChain is a generated session's page as a day's digests keep it,
-// folded day by day: named by its world and seed; the session's lines; every
-// account's answers, by the date of the day whose files hold them, as a
-// read of them takes them, and as answeredOf has each of the page of s; the
-// state the last day folded kept, none before the first; and the hard
-// moments the chains met.
 type pageChain struct {
 	t       *testing.T
 	name    string
@@ -147,10 +105,6 @@ type pageChain struct {
 	met     map[string]bool
 }
 
-// keptPage is a session's state as a day's digest keeps it: its day; its
-// state, as given, and as its bytes read back; and the parts of its page's
-// chain, oldest first, from one folded on none through the day's own, each
-// with its times.
 type keptPage struct {
 	day    LedgerDay
 	state  json.RawMessage
@@ -158,16 +112,12 @@ type keptPage struct {
 	parts  []ledger.SessionPart
 }
 
-// newPageChain is the page of s of lines, named as given, folded on no day
-// yet, noting the moments it meets in met.
 func newPageChain(t *testing.T, name string, lines []ledger.Line, met map[string]bool) *pageChain {
 	byDate := linesByDate(lines)
 	own := slices.DeleteFunc(slices.Clone(lines), func(l ledger.Line) bool { return l.Session != "s" })
 	return &pageChain{t: t, name: name, lines: own, taken: answersTaken(byDate), answers: answersOf(byDate, "s"), met: met}
 }
 
-// days are the days a line of the session's names it on, as a day's summary
-// names it, in order.
 func (c *pageChain) days() []LedgerDay {
 	var dates []string
 	for _, l := range c.lines {
@@ -182,11 +132,6 @@ func (c *pageChain) days() []LedgerDay {
 	return days
 }
 
-// fold folds the session at the end of the day given, as foldedOn has it,
-// its page read to fold, as a day's digest reads it; keeps its state and its
-// page's chain of parts as a day's digest would; and holds them to the fold
-// whose page is read whole, every time of its chain with it, the part to
-// what the fold added, and the state restored to the page folded whole.
 func (c *pageChain) fold(day LedgerDay) {
 	c.t.Helper()
 	held, base := c.foldedOn(day, pageToFold)
@@ -210,8 +155,6 @@ func (c *pageChain) fold(day LedgerDay) {
 	c.check(day)
 }
 
-// folded is held, the session folded at the end of the day given on base,
-// as a day's digest keeps it, as folded has it.
 func (c *pageChain) folded(day LedgerDay, held *heldSession, base *pageTally) ledger.Folded {
 	c.t.Helper()
 	f, err := held.folded(base)
@@ -221,14 +164,6 @@ func (c *pageChain) folded(day LedgerDay, held *heldSession, base *pageTally) le
 	return f
 }
 
-// foldedOn is the session folded at the end of the day given, as heldResting
-// holds it, its page read as given, and the tally its page was folded on:
-// resting on the state kept last, with its chain of parts, as from gives it
-// for page, its points of every account's answers taken of each day through
-// the day given, its lines since; or, where none is kept yet, on none, its
-// lines every one that arrived by the day's end. Where it's refused resting
-// on the state kept last, it's so only as its points can't take the answers
-// since in, as takesSince has it: then it's folded whole, on no tally.
 func (c *pageChain) foldedOn(day LedgerDay, page pageRead) (*heldSession, *pageTally) {
 	c.t.Helper()
 	from, answers := c.from(day, page), datesThrough(c.taken, day.Date)
@@ -247,12 +182,6 @@ func (c *pageChain) foldedOn(day LedgerDay, page pageRead) (*heldSession, *pageT
 	return c.whole(day), nil
 }
 
-// from is the session as of the start of the day after the one given, as
-// the ledger hands it one who reads its page as page says: resting on the
-// state kept last, with its chain of parts, their times among it only where
-// page reads its page whole, as the ledger hands a day's builder none of
-// them, its lines those since; else on none, its lines every one that
-// arrived by the day's end.
 func (c *pageChain) from(day LedgerDay, page pageRead) ledger.SessionFrom {
 	if c.kept == nil {
 		return ledger.SessionFrom{Lines: arrivedBefore(c.lines, endOfDay(day).time())}
@@ -266,24 +195,16 @@ func (c *pageChain) from(day LedgerDay, page pageRead) ledger.SessionFrom {
 	return ledger.SessionFrom{Base: baseOf(c.kept.day.Date, c.kept.state), Parts: parts, Lines: c.since(day)}
 }
 
-// since are the session's lines that arrived after the day kept last ended,
-// before the day given ended.
 func (c *pageChain) since(day LedgerDay) []ledger.Line {
 	from, until := endOfDay(c.kept.day).time(), endOfDay(day).time()
 	return slices.DeleteFunc(slices.Clone(c.lines), func(l ledger.Line) bool { return l.At.Before(from) || !l.At.Before(until) })
 }
 
-// whole is the session folded whole at the end of the day given, its page
-// tallied, of every line of it that arrived by then, and every account's
-// answers of the days through it.
 func (c *pageChain) whole(day LedgerDay) *heldSession {
 	end := endOfDay(day)
 	return readOf(arrivedBefore(c.lines, end.time()), datesThrough(c.answers, day.Date), ledger.Pricing, day, end, true)
 }
 
-// check holds the page the state kept last carries, restored on the day
-// after its own with its parts, to the page folded whole at the end of the
-// day given, its own.
 func (c *pageChain) check(day LedgerDay) {
 	c.t.Helper()
 	s, err := c.kept.stored.restoredPaged(ledger.Pricing, Today(endOfDay(day).time()), c.kept.parts, true)
@@ -296,10 +217,6 @@ func (c *pageChain) check(day LedgerDay) {
 	}
 }
 
-// partExactly holds f's part and its times, those of the day's fold of after
-// on base, to what the fold added: every turn after holds that base doesn't,
-// or holds otherwise, by its index, and no other; each agent after knows
-// that base doesn't; and the times after holds beyond base's, as many.
 func (c *pageChain) partExactly(day LedgerDay, after, base *pageTally, f ledger.Folded) {
 	c.t.Helper()
 	part, sent := partRead(c.t, f.Part), timesRead(c.t, f.Times)
@@ -324,8 +241,6 @@ func (c *pageChain) partExactly(day LedgerDay, after, base *pageTally, f ledger.
 	}
 }
 
-// note notes the hard moments the fold of the day given meets, of after on
-// base, its chain of parts as given.
 func (c *pageChain) note(day LedgerDay, after, base *pageTally, parts []ledger.SessionPart) {
 	end := endOfDay(day).time()
 	c.met[pageFlightAcross] = c.met[pageFlightAcross] || slices.ContainsFunc(c.lines, func(l ledger.Line) bool { return l.At.Before(end) && !ended(&l).Before(end) })
@@ -350,7 +265,6 @@ func (c *pageChain) note(day LedgerDay, after, base *pageTally, parts []ledger.S
 	}
 }
 
-// partRead is the part data puts, read back.
 func partRead(t *testing.T, data json.RawMessage) storedPart {
 	t.Helper()
 	var part storedPart
@@ -360,7 +274,6 @@ func partRead(t *testing.T, data json.RawMessage) storedPart {
 	return part
 }
 
-// timesRead are the times of a part data puts, read back.
 func timesRead(t *testing.T, data json.RawMessage) storedTimes {
 	t.Helper()
 	var times storedTimes
@@ -370,9 +283,6 @@ func timesRead(t *testing.T, data json.RawMessage) storedTimes {
 	return times
 }
 
-// samePage reports whether two pages' tallies hold the same, as a page is
-// built of them: their times as lists, their points' points and shares, and
-// all else alike, but what a copy of either owns.
 func samePage(a, b *pageTally) bool {
 	if !slices.Equal(timesOf(a.upstream), timesOf(b.upstream)) ||
 		!reflect.DeepEqual(a.points.worked(), b.points.worked()) || !reflect.DeepEqual(a.points.taken(), b.points.taken()) {
@@ -385,7 +295,6 @@ func samePage(a, b *pageTally) bool {
 	return reflect.DeepEqual(x, y)
 }
 
-// timesOf are the times u holds, oldest first.
 func timesOf(u upstreamTimes) []time.Time {
 	times := make([]time.Time, u.len())
 	for i := range times {
@@ -394,9 +303,6 @@ func timesOf(u upstreamTimes) []time.Time {
 	return times
 }
 
-// pageSaid is what a page's tally holds, as its stored forms put it: what
-// it carries, all of it as a part, and its points' points and shares; none
-// of none.
 func pageSaid(p *pageTally) string {
 	if p == nil {
 		return "none"
@@ -415,15 +321,8 @@ func pageSaid(p *pageTally) string {
 	return string(said)
 }
 
-// pinnedPage is a page's tally holding a value of every key its stored
-// forms have: two turns, the first of its own conversation, ended, calling
-// a tool, the second its own conversation's request pending, not yet ended,
-// a subagent's ended after it, as only a tally told on holds a request
-// pending; an agent first seen; a request in none in flight; an idle gap
-// folded and a stretch open; where its model went, why it's kept there,
-// what its account and its totals spent; a request still in flight; and
-// its points, a day's answers let go of. Its times are three, the second a
-// second and a half after the first.
+// pinnedPage holds a value of every stored key. Only a tally told on holds a
+// request pending.
 func pinnedPage() *pageTally {
 	at := func(minutes int) time.Time { return time.Date(2026, 10, 7, 12, minutes, 0, 0, time.UTC) }
 	var spent ledger.Spent
@@ -458,15 +357,6 @@ func pinnedPage() *pageTally {
 	}
 }
 
-// What a page's tally carries is all but its turns, agents and times, each
-// by a short key, every zero left out: how many turns, agents and times it
-// has, and its times in UTC; what its account and its totals spent in
-// ledger.Spent's own stored form, never a worth; and its points in their
-// own stored form. Its part, folded on none, is all its turns, by their
-// indices, a request's end not yet come left out, and its agents; and the
-// part's times, apart from it, are its times as nanoseconds, each after the
-// first as how many after the one before. Restored, they're the tally,
-// owning nothing a copy of it shares, as told leaves one.
 func TestAPagesCarriedStateAndPartAreAllItHoldsByShortKeys(t *testing.T) {
 	p := pinnedPage()
 	carried, err := json.Marshal(p.carried())
@@ -499,8 +389,6 @@ func TestAPagesCarriedStateAndPartAreAllItHoldsByShortKeys(t *testing.T) {
 	}
 }
 
-// put is the part of p's fold on base, and its times, as partOver gives
-// them, each put as JSON.
 func put(t *testing.T, p, base *pageTally) (json.RawMessage, json.RawMessage) {
 	t.Helper()
 	part, times := p.partOver(base)
@@ -515,11 +403,6 @@ func put(t *testing.T, p, base *pageTally) (json.RawMessage, json.RawMessage) {
 	return putPart, putTimes
 }
 
-// A page's part over the tally its fold rested on is what the fold added:
-// the turns it took a request into, as a copy told on makes each its own,
-// and those it began; the agents first seen; and the times after the
-// base's. Laid over the base's own part, it restores the tally the fold
-// made.
 func TestAPagesPartIsWhatItsFoldAddedToTheTallyItRestedOn(t *testing.T) {
 	base := pinnedPage()
 	at := time.Date(2026, 10, 8, 9, 0, 0, 0, time.UTC)
@@ -551,12 +434,6 @@ func TestAPagesPartIsWhatItsFoldAddedToTheTallyItRestedOn(t *testing.T) {
 	}
 }
 
-// A page restored to fold, as pageToFold reads it, its parts read without
-// their times, holds as many times as it carries, counted unheld, and all
-// else as the page restored with every time holds it. A part over either is
-// put alike: its times as nanoseconds where every one of them falls in the
-// years those hold, however its tally holds those before them, each else an
-// instant; none where it adds none.
 func TestAPagesPartIsPutAlikeOverAPageRestoredToFold(t *testing.T) {
 	near := time.Date(2026, 10, 8, 9, 0, 0, 0, time.UTC)
 	far := time.Date(2400, 3, 1, 12, 0, 0, 0, time.UTC)
@@ -603,10 +480,6 @@ func TestAPagesPartIsPutAlikeOverAPageRestoredToFold(t *testing.T) {
 	}
 }
 
-// A page's times that are the zero time, as a page not begun holds, or one
-// never come back after a gap, are left out of what it carries, and read
-// back as the zero time; one at the epoch, which an instant of no seconds
-// stores, is carried, and read back as the epoch, exactly.
 func TestAPagesZeroTimesAreLeftOutAndTheEpochKept(t *testing.T) {
 	epoch := time.Unix(0, 0).UTC()
 	begun := newPageTally()
@@ -634,22 +507,7 @@ func TestAPagesZeroTimesAreLeftOutAndTheEpochKept(t *testing.T) {
 	}
 }
 
-// A page's chain of parts is laid over what its state carries oldest first:
-// a turn as the newest part holding it has it, every agent any part first
-// saw, and every part's times one after another, none of a part of none.
-// It's refused, for the page to be read whole, where the state carries no
-// page, or its page or a part isn't one; it counts more turns than its parts
-// hold, or fewer than none, however many, before room is made for them, or
-// fewer times than none; a part holds a turn beyond those the state counts,
-// or leaves one below in none; two turns serve one prompt; its parts give
-// other than as many agents or times as it counts, as a chain without its
-// whole part at its root does; a part's times aren't JSON, or aren't any,
-// or are both nanoseconds and instants; or its points won't restore.
-// Restored to fold, as pageToFold reads it, it's all the same but its
-// times, as many as the state counts and none held, its parts' never read:
-// it's refused alike, but for its times alone.
 func TestAPagesChainOfPartsIsLaidOverWhatItsStateCarries(t *testing.T) {
-	// none is a part holding nothing, of no times.
 	none := []chainPart{{part: `{}`}}
 	tests := []struct {
 		name       string
@@ -742,14 +600,10 @@ func TestAPagesChainOfPartsIsLaidOverWhatItsStateCarries(t *testing.T) {
 	}
 }
 
-// chainPart is a part of a page's chain as a test gives it: its JSON, and
-// its times', "" for none.
 type chainPart struct {
 	part, times string
 }
 
-// checkTimes checks u holds the times given, as nanoseconds since the epoch,
-// oldest first.
 func checkTimes(t *testing.T, u upstreamTimes, want []int64) {
 	t.Helper()
 	var times []int64
@@ -761,10 +615,6 @@ func checkTimes(t *testing.T, u upstreamTimes, want []int64) {
 	}
 }
 
-// A session whose page JSON can't carry, its points holding a share that
-// isn't a finite number, has its state stored without it, its story and
-// counts all the same, for its page to be read whole: folded, it gives no
-// part, and its state, restored, holds no page, and won't restore paged.
 func TestASessionsPageJSONCantCarryIsLeftOutOfItsState(t *testing.T) {
 	day, end := digestDay()
 	held := readOf(arrivedBefore(generatedSession(2), end), nil, ledger.Pricing, day, instantOf(end), true)
@@ -786,9 +636,6 @@ func TestASessionsPageJSONCantCarryIsLeftOutOfItsState(t *testing.T) {
 	}
 }
 
-// A session's state restored for its story alone, as every reader but the
-// page's restores it, never reads what its page carries: a page that won't
-// restore leaves it restored all the same.
 func TestASessionsStateRestoredForItsStoryNeverReadsItsPage(t *testing.T) {
 	day, end := digestDay()
 	st, err := readOf(arrivedBefore(generatedSession(2), end), nil, ledger.Pricing, day, instantOf(end), false).stored()

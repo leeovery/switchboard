@@ -16,16 +16,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The pooled nine days' sessions, routed as pooledNine routes them.
 var pooledNineIDs = []string{"a", "b", "c", "d", "e", "f"}
 
-// pooledNine routes the line l of the pooled nine days' sessions, on the
-// day given, in its session's pool: a in Acme's pool; b in Default's, the
-// first's; c in Default's for its first five days, then in Acme's, as one
-// resumed once its directory's fence changes; d in none, as before pools,
-// so the first's; e in Default's but for the day after the nine, in Acme's;
-// and f in none for its first five days, then in Acme's, so Default's by
-// naming none, as one from before pools resumed in Acme's.
+// a is all in Acme's pool and b all in Default's, the first. c moves from
+// Default's to Acme's, and d names no pool. e is in Default's but for the day
+// after the nine, and f names none, then Acme's.
 func pooledNine(l *ledger.Line, day int) {
 	switch id := l.Session; {
 	case id == "a", id == "c" && day >= 5, id == "e" && day == 9, id == "f" && day >= 5:
@@ -37,30 +32,21 @@ func pooledNine(l *ledger.Line, day int) {
 	}
 }
 
-// apartNine routes the line l of the pooled nine days as pooledNine does,
-// but with the work in Default's of c, e and f, the sessions that work in
-// both, made under another id: so each of them is in Acme's alone.
 func apartNine(l *ledger.Line, day int) {
 	if pooledNine(l, day); l.Pool != "q7mt" && slices.Contains([]string{"c", "e", "f"}, l.Session) {
 		l.Session += "-default"
 	}
 }
 
-// The reads of the pooled nine days' pools, Acme's and Default's, the first
-// pool's, no account placed in either, as nothing of a session goes by its
-// account's pool.
 var (
 	acmeNine    = PoolRead{ID: "q7mt", First: "b2n8", PoolOf: func(string) (string, bool) { return "", false }}
 	defaultNine = PoolRead{ID: "b2n8", First: "b2n8", PoolOf: func(string) (string, bool) { return "", false }}
 )
 
-// runningOf are those of the nine days' sessions running with the given
-// ids, as the router lists them in a pool.
 func (n nineDays) runningOf(ids []string) []status.Session {
 	return slices.DeleteFunc(slices.Clone(n.running), func(s status.Session) bool { return !slices.Contains(ids, s.ID) })
 }
 
-// listedOf are the ids of the sessions the List lists, in its order.
 func listedOf(list SessionList) []string {
 	ids := make([]string, len(list.Sessions))
 	for i, s := range list.Sessions {
@@ -69,13 +55,6 @@ func listedOf(list SessionList) []string {
 	return ids
 }
 
-// A pool's List over digests, and each session's page, opened as the watch
-// opens it and held by the store beside the List, are those read raw of
-// the pool's lines alone, the sessions of other pools none of it: a, Acme's
-// alone; b and d, Default's, d naming none; c, Default's then Acme's; e,
-// Default's till the day after the nine, Acme's then; and f, naming none,
-// then Acme's; each page of a session with work in the pool showing its
-// points. Every pool's are too.
 func TestAPoolsSessionsOverDigestsAreThoseOfItsLinesReadRaw(t *testing.T) {
 	n := newRoutedNineDays(t, pooledNineIDs, pooledNine)
 	tests := []struct {
@@ -113,9 +92,6 @@ func TestAPoolsSessionsOverDigestsAreThoseOfItsLinesReadRaw(t *testing.T) {
 	}
 }
 
-// basePools are the pools of the lines the state s rests on was folded
-// from, as its entry's state in the pool read names them, none where it
-// rests on none.
 func basePools(s ledger.SessionFrom) []string {
 	if s.Base == nil {
 		return nil
@@ -123,16 +99,6 @@ func basePools(s ledger.SessionFrom) []string {
 	return s.Base.Pools
 }
 
-// Over digests, a pool's read rests each session on its state in the pool,
-// one of the pool's work alone, at the day before's end, the session's lines
-// after it the pool's: Acme's, a on its own, all Acme's; c, Default's for
-// five days, then Acme's, and f, naming none for five, then Acme's, on their
-// states apart in Acme's; e, none of whose lines before today were Acme's,
-// on none, today's lines alone being Acme's; and b and d, of none of Acme's
-// work, not given. Default's rests b on its own, d and f on their states of
-// their lines naming none, and c and e on their states of their Default
-// work, none of their lines today being Default's; a, all Acme's, not
-// given.
 func TestAPoolsReadRestsEachSessionOnItsStateInThePool(t *testing.T) {
 	n := newRoutedNineDays(t, pooledNineIDs, pooledNine)
 	yesterday := yesterdayOf(n.today)
@@ -178,9 +144,6 @@ func TestAPoolsReadRestsEachSessionOnItsStateInThePool(t *testing.T) {
 	}
 }
 
-// No pool's read over digests gives none of the sessions, though each is
-// asked for by its id: the ledger rests each on no state, none of them
-// holding any of no pool's work, and none of their lines is any pool's.
 func TestNoPoolsReadOverDigestsGivesNoneOfTheSessionsAskedFor(t *testing.T) {
 	n := newRoutedNineDays(t, pooledNineIDs, pooledNine)
 	read := NoPool().Ledger(n.follower(DigestVersion))
@@ -194,12 +157,6 @@ func TestNoPoolsReadOverDigestsGivesNoneOfTheSessionsAskedFor(t *testing.T) {
 	}
 }
 
-// A digest's entry of a session whose lines were routed in more than one
-// pool holds its state in each apart, in the order of their pools, from the
-// day it first ran in a second: c's, Default's then Acme's, and f's, naming
-// none, then Acme's, as the day before's digest holds them; its own state
-// before then, as each other session's always, its alone, in the form it had
-// before pools, as their entries' files hold them.
 func TestASplitSessionsEntryHoldsItsStateInEachPool(t *testing.T) {
 	n := newRoutedNineDays(t, pooledNineIDs, pooledNine)
 	dates := dayfile.Span(n.first.Start, n.today.Start)
@@ -237,11 +194,6 @@ func TestASplitSessionsEntryHoldsItsStateInEachPool(t *testing.T) {
 	}
 }
 
-// A split session's read in a pool over digests reads no day before its
-// state there: c's List, its page opened as the watch opens it, and its page
-// held by the store beside the List, in Acme's and in Default's, read the
-// lines of today's file alone, as a session of one pool's do, where the same
-// reads raw read every day it ran. Each shows what it shows read raw.
 func TestASplitSessionsReadInAPoolReadsNoDayBeforeItsStateThere(t *testing.T) {
 	n := newRoutedNineDays(t, pooledNineIDs, pooledNine)
 	reads := []struct {
@@ -275,12 +227,6 @@ func TestASplitSessionsReadInAPoolReadsNoDayBeforeItsStateThere(t *testing.T) {
 	}
 }
 
-// Default's read of today's sessions over digests passes over c, unread,
-// where it isn't asked for: resumed in Acme's on its sixth day, it made no
-// request in Default's since, so the read gives none of it, its state there
-// unrestored, and the List never lists it. Asked for, c rests on its state
-// in Default's, of its Default work of its first five days, none of its
-// lines after it, and none of its first days read.
 func TestAPoolsReadPassesOverASessionThatLeftItUnlessAsked(t *testing.T) {
 	n := newRoutedNineDays(t, pooledNineIDs, pooledNine)
 	first := dayfile.Span(n.first.Start, n.today.Start)[0]
@@ -300,11 +246,6 @@ func TestAPoolsReadPassesOverASessionThatLeftItUnlessAsked(t *testing.T) {
 	}
 }
 
-// A split session over digests, after a late line of its filed under a day
-// past in either of its pools, the days from it digested again, is in each
-// pool as read raw: c's List and its page, opened and held by the store, in
-// Acme's and in Default's, of a line in Acme's and of one in Default's filed
-// under its seventh day, Acme's then.
 func TestASplitSessionAfterALateLineInEitherPoolIsItsLinesReadRaw(t *testing.T) {
 	for _, late := range []string{"q7mt", "b2n8"} {
 		t.Run(late, func(t *testing.T) {
@@ -337,12 +278,6 @@ func TestASplitSessionAfterALateLineInEitherPoolIsItsLinesReadRaw(t *testing.T) 
 	}
 }
 
-// A session's page in a pool counts as its own its requests there alone,
-// its others as another session's, as every request on an account climbs
-// its windows, of whichever pool: c's, e's and f's in Acme's, over digests
-// or read raw, and as the store holds it, are the pages of their Acme work
-// alone, points and all, of a ledger whose c, e and f made their requests in
-// Default's under other ids, as apartNine routes them.
 func TestAPoolsPageTakesTheSessionsRequestsInThePoolAloneAsItsOwn(t *testing.T) {
 	n, apart := newRoutedNineDays(t, pooledNineIDs, pooledNine), newRoutedNineDays(t, pooledNineIDs, apartNine)
 
@@ -366,12 +301,6 @@ func TestAPoolsPageTakesTheSessionsRequestsInThePoolAloneAsItsOwn(t *testing.T) 
 	}
 }
 
-// A split session's page in a pool, held across feeds of the ledger's tail
-// taken through the pool's Took, as the watch holds it, is at each that of
-// its work in the pool alone: c's in Acme's, a request of its in Acme's and
-// one in Default's filed before each feed, is the page of a ledger whose c
-// made its Default requests under another id, as apartNine routes them, its
-// points among it.
 func TestASplitSessionsPageHeldAcrossItsPoolsFeedsIsItsWorkThere(t *testing.T) {
 	type world struct {
 		n     nineDays
@@ -412,11 +341,6 @@ func TestASplitSessionsPageHeldAcrossItsPoolsFeedsIsItsWorkThere(t *testing.T) {
 	}
 }
 
-// A pool's Took takes the requests of the pool's lines alone, today's and
-// the days read again, keeping every line read, of every pool, for a page's
-// points, those of another pool as of no session, so none is a session's
-// own, leaving the lines given as they are: every pool's Took takes every
-// request, and keeps each line as it is.
 func TestAPoolsTookTakesItsRequestsAloneAndKeepsEveryLine(t *testing.T) {
 	held := func(request, pool string) ledger.Held {
 		return ledger.Held{Request: request, Session: "s-" + pool, Kind: ledger.KindMessage, Pool: pool, At: foldDays[0]}

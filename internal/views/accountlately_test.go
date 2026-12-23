@@ -11,15 +11,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// toldLine is a line of Detail's LATELY: the kind its mark is drawn for, and
-// its words, in full and short, short as full, as a phone tells them in full.
 type toldLine struct {
 	kind, full, short string
 }
 
-// accountLately are doc's events as Detail's LATELY tells them of the account
-// with the given id, every account's for "", at 16:00, new sessions going to
-// the account best names.
 func accountLately(doc status.Document, id, best string) []toldLine {
 	doc.Best = best
 	var told []toldLine
@@ -29,15 +24,6 @@ func accountLately(doc status.Document, id, best string) []toldLine {
 	return told
 }
 
-// Detail's LATELY tells each kind of event from the side of the account it's
-// of, which it leaves unnamed: what befell it, the sessions another's cap,
-// limit or refusal moved onto it, folded into one line as Lately folds them,
-// or one move onto it alone where they went to several, the sessions that
-// started on it, and the pins naming it, the others they name with it. Of
-// every account, it tells the Overview's words. Each says a session started
-// on the router's best, as its reason says, "the best". Restarts, the
-// router's health and routing given back to it name no account, so neither
-// tells them. Each is told in full alone, short too, as a phone tells it.
 func TestDetailsLATELYTellsEachKindFromTheAccountsSide(t *testing.T) {
 	week := 7 * 24 * time.Hour
 	capped := func(id, count int) status.Event {
@@ -160,10 +146,6 @@ func TestDetailsLATELYTellsEachKindFromTheAccountsSide(t *testing.T) {
 	}
 }
 
-// ", the best" is said of a session that started on the router's best, as
-// its reason says, as it started: whichever account ▲ marks since, or none,
-// each line LATELY tells of a start reads as it did, and no start whose
-// reason says another gains it.
 func TestTheBestIsSaidOfAStartAsItStartedWhereverTheBestIsSince(t *testing.T) {
 	doc := latelyOf(
 		status.Event{Kind: status.EventStarted, Account: "side", Session: "c61b2f8d", Reason: status.ReasonNew},
@@ -187,8 +169,6 @@ func TestTheBestIsSaidOfAStartAsItStartedWhereverTheBestIsSince(t *testing.T) {
 	}
 }
 
-// Detail's LATELY of an account tells its last n events, the newest first,
-// a line folding the moves it counts as Lately folds them.
 func TestDetailsLATELYTellsTheAccountsLastNNewestFirst(t *testing.T) {
 	doc := heldBackAt(status.EventCap, false)
 	doc.Events = append(doc.Events, status.Event{ID: 22, Kind: status.EventPrimed, Account: "side", Windows: []string{"5h"}})
@@ -201,16 +181,13 @@ func TestDetailsLATELYTellsTheAccountsLastNNewestFirst(t *testing.T) {
 	}
 }
 
-// Detail's LATELY names a session as the Overview's does: by the directory
-// its event carries, else as the router lists it, else by its short id: one
-// that started on the account, came to it, or was pinned to it.
 func TestDetailsLATELYNamesASessionByItsDirectory(t *testing.T) {
 	const session = "c61b2f8d-04a7"
 	a := seatOn(opus, "opus", "side", status.ReasonNew, time.Hour, time.Minute, "")
 	a.Dir = "/code/api"
 	listed := views.SessionDirsOf([]status.Session{{ID: session, Assignments: []status.Assignment{a}}}, views.HeldSessions{})
 	named := []struct {
-		// dir is the directory the event carries: none for "".
+		// dir "" is an event carrying none.
 		dir  string
 		dirs views.SessionDirs
 		want string

@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// dayCounted is a ledger that counts the reads of each day's lines, by the
-// day's date.
 type dayCounted struct {
 	views.Ledger
 	read map[string]int
@@ -24,11 +22,6 @@ func (d dayCounted) Day(date string) []ledger.Held {
 	return d.Ledger.Day(date)
 }
 
-// walkBack goes back through the days as the watch's find does while it's
-// open, from the days read before, held in src's Read: it reads, through l,
-// the day the find names next, one at a time, holding each day's sessions
-// for the run, until the find is done or it has read the days given, and
-// gives what the find finds then.
 func walkBack(t *testing.T, l views.Ledger, src views.FindSources, days int) views.Found {
 	t.Helper()
 	for range days {
@@ -44,7 +37,6 @@ func walkBack(t *testing.T, l views.Ledger, src views.FindSources, days int) vie
 	return views.FindSessions(src)
 }
 
-// foundOf is what the find found, as a moment wants it.
 func foundOf(found views.Found) []viewstest.Found {
 	var all []viewstest.Found
 	for _, s := range found.Sessions {
@@ -53,16 +45,12 @@ func foundOf(found views.Found) []viewstest.Found {
 	return all
 }
 
-// sameFound reports whether a and b are the same sessions found alike, in
-// the same order.
 func sameFound(a, b []viewstest.Found) bool {
 	return slices.EqualFunc(a, b, func(x, y viewstest.Found) bool {
 		return x.Session == y.Session && x.Dir == y.Dir && x.Date == y.Date && x.Ended == y.Ended && x.Last.Equal(y.Last)
 	})
 }
 
-// oldestOf is the oldest day the ledger l keeps the lines of at now, kept
-// as long as the router keeps them unless it's told, as the watch reads it.
 func oldestOf(t *testing.T, l views.Ledger, now time.Time) views.OldestDay {
 	t.Helper()
 	first, err := l.FirstLinesDay(now)
@@ -72,10 +60,6 @@ func oldestOf(t *testing.T, l views.Ledger, now time.Time) views.OldestDay {
 	return views.OldestKept(first, 0, now)
 }
 
-// At each moment the find has to get right, it finds each session matching
-// what's typed once, on its newest day, today's first, in the panel's order,
-// then each day's back, newest first, having read each past day with
-// sessions once.
 func TestTheFindFindsEachSessionOnceOnItsNewestDay(t *testing.T) {
 	for _, hm := range viewstest.FindMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -98,9 +82,6 @@ func TestTheFindFindsEachSessionOnceOnItsNewestDay(t *testing.T) {
 	}
 }
 
-// The cost tests' sessions: one of today's; one of yesterday's; one of a day
-// summarised before version 2, whose summary names no session; and one of
-// five days back, whose id starts 7f3a.
 const (
 	findToday   = "a1f0c3d2-0000-4000-8000-000000000001"
 	findYester  = "b2e1d4c3-0000-4000-8000-000000000002"
@@ -108,10 +89,6 @@ const (
 	findBack    = "7f3a0b1c-0000-4000-8000-000000000004"
 )
 
-// walkedLines are the lines of the find's cost tests: today's session in
-// ~/Code/api, and yesterday's in ~/Code/web; two days back, a quota check
-// alone; three days back a session in ~/Code/legacy; and five days back one
-// in ~/Code/infra.
 func walkedLines() []ledger.Line {
 	check := line(findYester, haiku, "work", "new", october(5, 9, 0), "")
 	check.Kind = ledger.KindCheck
@@ -124,9 +101,8 @@ func walkedLines() []ledger.Line {
 	}
 }
 
-// walkedLedger is the ledger of walkedLines at now, counting its days' reads,
-// each day's summary naming its sessions but three days back's, summarised
-// before version 2, which names none, and two days back's, which has none.
+// Three days back is summarised before version 2, which names no session, and
+// two days back has none.
 func walkedLedger() dayCounted {
 	summaries := []ledger.Summary{
 		naming("2026-10-02", findBack),
@@ -138,9 +114,6 @@ func walkedLedger() dayCounted {
 	return dayCounted{Ledger: fakeLedger{lines: walkedLines(), summaries: summaries, now: now}, read: make(map[string]int)}
 }
 
-// walkedSources are what the find's cost tests find from, of l, what's typed
-// given, no day read yet: today's session running, the oldest day kept the
-// ledger's first.
 func walkedSources(t *testing.T, l dayCounted, typed string) views.FindSources {
 	t.Helper()
 	running := []status.Session{{ID: findToday, Assignments: []status.Assignment{seatOn(opus, "opus", "work", status.ReasonNew, time.Hour, time.Minute, "")}}}
@@ -150,7 +123,6 @@ func walkedSources(t *testing.T, l dayCounted, typed string) views.FindSources {
 	}
 }
 
-// foundIDs are the ids of the sessions found, in order.
 func foundIDs(found views.Found) []string {
 	var ids []string
 	for _, s := range found.Sessions {
@@ -159,8 +131,6 @@ func foundIDs(found views.Found) []string {
 	return ids
 }
 
-// Today's sessions are found as the find opens, before any past day is read,
-// and today's lines are never read by the find: they're the Log's own.
 func TestTodaysMatchesReadNoPastDay(t *testing.T) {
 	l := walkedLedger()
 	src := walkedSources(t, l, "api")
@@ -175,10 +145,6 @@ func TestTodaysMatchesReadNoPastDay(t *testing.T) {
 	}
 }
 
-// Each past day with sessions is read once a run, newest first, a find
-// opened again going on from the day the last stopped at, and one opened
-// once every day is read reading none; a day whose summary names no session,
-// and might name none, is never read.
 func TestEachPastDayIsReadOnceARun(t *testing.T) {
 	l := walkedLedger()
 	src := walkedSources(t, l, "api")
@@ -200,8 +166,6 @@ func TestEachPastDayIsReadOnceARun(t *testing.T) {
 	}
 }
 
-// A session matching by its id on a day not read yet is found from the day's
-// summary, with no line read, named by its id alone till its day is read.
 func TestIDMatchesOnDaysNotReadYetComeFromTheSummaries(t *testing.T) {
 	l := walkedLedger()
 	src := walkedSources(t, l, "7F3A")
@@ -216,10 +180,6 @@ func TestIDMatchesOnDaysNotReadYetComeFromTheSummaries(t *testing.T) {
 	}
 }
 
-// A session is found by its name as the List shows it, whatever the case:
-// the terminal session it was started in, or else its worktree's; today's
-// as the find opens and a past day's once its lines are read; one named
-// otherwise isn't.
 func TestTheFindFindsASessionByItsName(t *testing.T) {
 	lines := []ledger.Line{
 		in("~/Code/api/.claude/worktrees/fix-login/web", line(findBack, opus, "work", "new", october(5, 9, 0), smallUsage)),
@@ -251,8 +211,6 @@ func TestTheFindFindsASessionByItsName(t *testing.T) {
 	}
 }
 
-// A day summarised before version 2 names none of its sessions, so a session
-// of it is found by its id only once its lines are read.
 func TestADaySummarisedBeforeVersion2IsFoundByItsLines(t *testing.T) {
 	l := walkedLedger()
 	src := walkedSources(t, l, "c3d2")
@@ -266,10 +224,6 @@ func TestADaySummarisedBeforeVersion2IsFoundByItsLines(t *testing.T) {
 	}
 }
 
-// The find goes back through the days the ledger keeps the lines of, to the
-// oldest, and no further, though their summaries are kept for good: a day
-// past keeping is neither read nor judged by the sessions its summary names;
-// and where the oldest day isn't known, it goes back to none.
 func TestTheFindGoesBackNoFurtherThanTheOldestDayKept(t *testing.T) {
 	keptFrom := func(day time.Time) views.OldestDay {
 		return views.OldestDay{Day: views.Today(day), Keep: 400 * 24 * time.Hour}
@@ -302,10 +256,6 @@ func TestTheFindGoesBackNoFurtherThanTheOldestDayKept(t *testing.T) {
 	}
 }
 
-// A session found by its id on a day's summary stays found once the day is
-// read, where its lines don't name it, as where they're pruned, or its own
-// is damaged: the day's summary still names it, and the day isn't read
-// again.
 func TestASessionFoundByItsIDOnItsDaysSummaryStaysFoundOnceItsDayIsRead(t *testing.T) {
 	const named = "abcd1234-0000-4000-8000-000000000001"
 	summaries := []ledger.Summary{naming("2026-10-03", named, older), naming("2026-10-07", mover)}
@@ -334,10 +284,6 @@ func TestASessionFoundByItsIDOnItsDaysSummaryStaysFoundOnceItsDayIsRead(t *testi
 	}
 }
 
-// A day's sessions are those of its lines but quota checks, as its summary
-// names them, each once, the last to arrive first: its directory as those
-// lines last named it, its project as the last to name either named it, how
-// many they are, and when the last came.
 func TestADaysSessionsAreThoseItsSummaryNames(t *testing.T) {
 	of := func(project string, l ledger.Line) ledger.Line {
 		l.Project = project

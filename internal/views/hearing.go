@@ -6,12 +6,8 @@ import (
 	"time"
 )
 
-// Hearing holds what a request stream told, heard, for every look at a
-// Stream given it, as HeardBy gives them, to share: heard once, and again
-// only as what the stream told changes, whether it's live, its requests or
-// when its seats were seen, rather than at every frame drawn of it. The zero
-// Hearing has heard nothing. Looks may share it from more than one
-// goroutine.
+// Hearing caches what a Stream told, so it's worked out once and not every
+// frame. The zero value works, and it's safe for concurrent use.
 type Hearing struct {
 	mu       sync.Mutex
 	live     bool
@@ -20,16 +16,11 @@ type Hearing struct {
 	heard    *hearing
 }
 
-// HeardBy is s, heard through h: once for every look at it, or at another
-// Stream given h, till one tells otherwise of whether it's live, of its
-// requests or of when its seats were seen.
 func (s Stream) HeardBy(h *Hearing) Stream {
 	s.heard = h
 	return s
 }
 
-// hearing is what s told, as hear has it: as its Hearing last heard it,
-// where it has one and what s told hasn't changed since, else heard afresh.
 func (s Stream) hearing() hearing {
 	if s.heard == nil {
 		return s.hear()
@@ -37,8 +28,6 @@ func (s Stream) hearing() hearing {
 	return s.heard.of(s)
 }
 
-// of is what s told, as hear has it: as h last heard it, where s tells what
-// that did, else heard afresh and held for the looks after.
 func (h *Hearing) of(s Stream) hearing {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -49,9 +38,7 @@ func (h *Hearing) of(s Stream) hearing {
 	return *h.heard
 }
 
-// sameMap reports whether a and b are the very same map, not alike ones: a
-// Stream's maps are its own, what changes one copying it first, so one that
-// tells otherwise is another map.
+// Maps are compared by identity: a Stream copies one before changing it.
 func sameMap[K comparable, V any](a, b map[K]V) bool {
 	return reflect.ValueOf(a).UnsafePointer() == reflect.ValueOf(b).UnsafePointer()
 }

@@ -17,35 +17,14 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// update has the goldens of the digests', the day heads' and the rows'
-// encodings kept of the versions the views and the ledger write, as -update
-// asks.
 var update = flag.Bool("update", false, "write the goldens of a day's digest, its head and a chunk of its rows, where none is kept of the versions written")
 
-// goldenDay is the day of the golden world whose digest the golden holds.
 const goldenDay = "2026-10-08"
 
-// goldenWorld is a fixed world of two days, and one two days before them,
-// written out in full so no change to a generator moves it, so the golden
-// holds a value of every key of a digest and its parts: a session s, a
-// request of its own on the day two days before, its points' run of it done
-// by the next, then its own requests, the first at its repository's root, a subagent's on both days, one moved
-// off an account that hit its limit, with the accounts it tried, minutes
-// after another of its own, settling its move as it writes the session's
-// context to the cache again, while it would still be held there, and one
-// running across midnight; and another session, o, beside it: one of its
-// requests without an id; one moved, settling its move while the session's
-// context is held, its answer giving no usage; and its last that gave usage
-// a subagent's, in a directory of its own, a subdirectory of its
-// repository, stopping to call a tool,
-// arriving and ending within a second, its headers coming before it ended,
-// its usage writing to the cache for five minutes and beyond what it breaks
-// down, searching the web, and counting its input under a name in capitals
-// no price knows. Every answer reads its account's windows as limited has
-// them. And zoned, the requests of a session z that a change of time zone
-// filed under the second day, beside the days they arrived on: one the
-// evening before, one past its midnight. Its times are those of the zone
-// the test sets.
+// goldenWorld is written out in full so no change to a generator moves it, and
+// holds a value of every key of a digest and its parts. zoned are lines a
+// change of time zone filed under another day. Times are in the zone the test
+// sets.
 func goldenWorld() (lines, zoned []ledger.Line) {
 	at := func(day, hour, minute int) time.Time {
 		return time.Date(2026, 10, day, hour, minute, 0, 0, time.Local).UTC()
@@ -97,12 +76,6 @@ func goldenWorld() (lines, zoned []ledger.Line) {
 	return lines, zoned
 }
 
-// limited has the answer of the line l read its account's windows as they
-// stand when its headers came: the five-hour window, allowed, as far
-// through as that is, resetting at the end of its five hours, so a reading
-// after one ends reads it reset; the week from 5 October, as far through as
-// that is; and, of Claude Sonnet's answers, Claude Sonnet's week, half as
-// far, a window only some models share.
 func limited(l *ledger.Line) {
 	read := l.At.Add(time.Duration(l.TotalMS) * time.Millisecond)
 	if l.FirstMS != nil {
@@ -122,17 +95,8 @@ func limited(l *ledger.Line) {
 	}
 }
 
-// The digest of a day of the golden world and its parts, as the ledger
-// writes them, as goldenDigest has them, are what the golden of the
-// versions they're written in holds: testdata/digest-v<DigestVersion>.json.
-// A change to how a session's state or its page's part is stored, or to the
-// working behind it, or to the ledger's envelope, that changes them without
-// a new version fails, as digests already written would be read as they no
-// longer are. A new version has its golden written with -update, and the
-// one before removed by hand, as only the version written is read; one
-// already kept of the envelope written isn't written again, and -update
-// fails where it differs. Its world's times are UTC's, so it encodes alike
-// in every zone the tests run in.
+// A change to how a state or part is stored needs a new DigestVersion, or
+// digests already written are read wrongly. Remove the old golden by hand.
 func TestADigestIsEncodedAsTheGoldenOfItsVersionsHoldsIt(t *testing.T) {
 	zone := time.Local
 	time.Local = time.UTC
@@ -143,22 +107,12 @@ func TestADigestIsEncodedAsTheGoldenOfItsVersionsHoldsIt(t *testing.T) {
 	}.check(t, goldenDigest(t))
 }
 
-// keptGolden is the golden of what the views and the ledger write of a day
-// of fixed lines, as a digest and its parts, a day's head, or a chunk of its
-// rows, testdata/<file>-v<version>.json: its file's name; what it's of, as a
-// digest; the version of the views' body written; the test that writes it;
-// the version of the ledger's envelope a golden's JSON names, as envelope
-// reads it, none of what the views write alone; and what to bump where it
-// changes.
 type keptGolden struct {
 	file, what, test, bump string
 	version                int
 	envelope               func(t *testing.T, kept []byte) int
 }
 
-// check fails the test where got, what's written now, isn't what the golden
-// of its versions holds; or, as -update asks, writes it where none is kept
-// of them, failing where one is kept of the envelope written that differs.
 func (g keptGolden) check(t *testing.T, got []byte) {
 	t.Helper()
 	path := filepath.Join("testdata", fmt.Sprintf("%s-v%d.json", g.file, g.version))
@@ -187,22 +141,14 @@ func (g keptGolden) check(t *testing.T, got []byte) {
 	}
 }
 
-// golden is the golden of a day's digest: its file's JSON, inflated; and
-// each gzip member of the day's parts file a session's entry there points
-// at, inflated, by the session's id, or of its states apart, as partKeyOf
-// keys them: its part's, and its times'.
 type golden struct {
 	Digest json.RawMessage            `json:"digest"`
 	Parts  map[string]json.RawMessage `json:"parts"`
 	Times  map[string]json.RawMessage `json:"times"`
 }
 
-// goldenDigest is the digest of goldenDay of the golden world, written as a
-// real ledger and digested day by day, as digestChain digests it, and its
-// parts, as golden has them, indented, ending its last line; o's last
-// request routed in a pool, where the world's others named none, so o's
-// entry names the pools of its lines, and holds its state in each apart,
-// where s's holds its own alone, in the form it had before pools.
+// Only o's last request names a pool, so o's entry holds its states apart and
+// s's keeps the form from before pools.
 func goldenDigest(t *testing.T) []byte {
 	t.Helper()
 	lines, zoned := goldenWorld()
@@ -221,10 +167,6 @@ func goldenDigest(t *testing.T) []byte {
 	return indented(t, plain)
 }
 
-// goldenChain is the golden world, lines as goldenWorld gives them, written
-// as a real ledger, the lines zoned holds of each date filed under it,
-// beside the days they arrived on, as a change of time zone files them, and
-// digested day by day, as digestChain digests it.
 func goldenChain(t *testing.T, lines []ledger.Line, zoned map[string][]ledger.Line) *digestChain {
 	t.Helper()
 	c := newDigestChain(t, "the golden world", 0, lines)
@@ -235,8 +177,6 @@ func goldenChain(t *testing.T, lines []ledger.Line, zoned map[string][]ledger.Li
 	return c
 }
 
-// indented is the JSON plain, indented, ending its last line, as a golden
-// keeps it.
 func indented(t *testing.T, plain []byte) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -246,10 +186,6 @@ func indented(t *testing.T, plain []byte) []byte {
 	return append(b.Bytes(), '\n')
 }
 
-// partsOf are the parts the digest given, the JSON of the digest of the local
-// day with the given date, points at in the day's parts file, and their
-// times, by the ids of their sessions, and of their states apart, as
-// partKeyOf keys them, each member read where its entry says, inflated.
 func (c *digestChain) partsOf(date string, digest json.RawMessage) (parts, times map[string]json.RawMessage) {
 	c.t.Helper()
 	type member struct {
@@ -295,14 +231,10 @@ func (c *digestChain) partsOf(date string, digest json.RawMessage) (parts, times
 	return parts, times
 }
 
-// partKeyOf is the key a golden keeps the part of the ith state apart of the
-// session with the given id under, from the first.
 func partKeyOf(id string, i int) string {
 	return fmt.Sprintf("%s apart %d", id, i+1)
 }
 
-// envelopeOf is the version of the ledger's envelope a golden's digest's
-// JSON names.
 func envelopeOf(t *testing.T, kept []byte) int {
 	t.Helper()
 	var g struct {

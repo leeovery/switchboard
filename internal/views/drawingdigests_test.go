@@ -9,42 +9,25 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so the code that draws a view, and
-// the commands that print one, can't tell a view read through a day's digest
-// from one read raw without failing here: they name none of the digests'
-// types, functions or constants, nor read a field of one, but where the CLI
-// wires its readers to the digests the views read, and the router to the
-// views' Digests. The views read sessions alike either way; a drawing
-// package that could tell might read them otherwise.
+// A drawing package or command must not tell a view read through a day's digest
+// from one read raw, or it might show them differently.
 
-// digestsWired are the functions of drawingPackages allowed to name a
-// digest's, by path from the module's root, a colon and the function's
-// name, a method's its receiver's type's then its own: the CLI's readers,
-// whose Follower rests sessions on the states of the version the views
-// build; and the router it serves, which digests each day with the views'
-// Digests. The list only shrinks: an entry must still be there, and still
-// name one.
+// digestsWired are the CLI's readers and the router's wiring, which have to
+// name the digests. The list only shrinks.
 var digestsWired = []string{
 	"internal/cli/readers.go:app.followerIn",
 	"internal/cli/serve.go:app.startingFrom",
 }
 
-// digestsOwners are the packages, by name under the module's internal
-// directory, whose digests' names a drawing package names none of: each
-// they declare whose name begins Digest, a method's among them.
 var digestsOwners = []string{"ledger", "views"}
 
-// sessionsAsOf are the ledger's names, beside those that begin Digest, of a
-// session as of a day, as a digest's state it rests on, the chain of parts
-// behind that, and the lines after it give it, and of what it's asked to
-// rest on. Each is one the ledger declares, or the guard fails, as a ban on
-// a name that's gone passes whatever names it.
+// Each must be a name the ledger declares, as a ban on a name that's gone
+// passes whatever uses it.
 var sessionsAsOf = []string{
 	"ledger.SessionBase", "ledger.SessionFrom", "ledger.SessionPart", "ledger.SessionsWhole",
 	"ledger.Rest", "ledger.RestOnPage", "ledger.RestOnState", "ledger.RestToFold", "ledger.RestWhole",
 }
 
-// The fix each kind of breach gives.
 const (
 	digestFix       = "read the view, which reads alike through a digest or raw"
 	wiredFix        = "remove it from digestsWired in internal/views/drawingdigests_test.go"
@@ -86,16 +69,6 @@ func TestTheDigestGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// digestsFixture is a module of the ledger, with a digest's types, its
-// method that digests the days ended, a session as of a day, and a Follower
-// giving sessions as of one without naming it; the views, with the
-// version of their states, a variable and their Digests; a kit, no drawing
-// package, with an alias of a digest's head and a type defined as a session
-// as of a day; and two drawing packages: the CLI, with a file naming each
-// and reading a session's fields as of a day it never names, a function
-// allowed to name one, one allowed that names none, and a test file, which
-// the guard passes over; and the dashboard, with the views' Digests and
-// variable, and the kit's types, reading a field of each.
 var digestsFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/ledger/ledger.go": `package ledger
@@ -182,12 +155,6 @@ func routes(h kit.Head, b kit.Base) string { return h.Day + b.Date }
 `,
 }
 
-// digestBreaches are where the non-test files of the packages in dirs, of
-// the module at root with the given path, name a digest's, but in the
-// functions allowed: each type, function or constant of digestsOwners whose
-// name begins Digest, or of asOf, named; and each field read of a struct
-// among them, named or not. Then each function allowed that's gone, or
-// names none, and each of asOf the ledger doesn't declare.
 func digestBreaches(t *testing.T, root, module string, dirs, allowed, asOf []string) []string {
 	t.Helper()
 	loader := sourcecheck.NewLoader(t, root, module, nil)
@@ -216,9 +183,6 @@ func digestBreaches(t *testing.T, root, module string, dirs, allowed, asOf []str
 	return append(problems, gone...)
 }
 
-// digestsOf are the names, as Names names them, of what pkg declares that
-// begins Digest: its types, functions, constants and variables, exported,
-// and the methods of its exported types.
 func digestsOf(pkg *types.Package) []string {
 	var names []string
 	scope := pkg.Scope()
@@ -237,8 +201,6 @@ func digestsOf(pkg *types.Package) []string {
 	return names
 }
 
-// methodsOf are the names, as Names names them, of the exported methods of
-// the type typ names, of pkg, that begin Digest.
 func methodsOf(pkg *types.Package, typ *types.TypeName) []string {
 	named, ok := typ.Type().(*types.Named)
 	if !ok {
@@ -253,8 +215,6 @@ func methodsOf(pkg *types.Package, typ *types.TypeName) []string {
 	return names
 }
 
-// structsOf are those of names, as Names names them, each declared by one
-// of owners, by its name, that name a struct type.
 func structsOf(owners map[string]*types.Package, names []string) []string {
 	var structs []string
 	for _, name := range names {
@@ -268,9 +228,6 @@ func structsOf(owners map[string]*types.Package, names []string) []string {
 	return structs
 }
 
-// digestRule is the rule that the drawing packages, of the module with the
-// given path, name none of names, a digest's, nor read a field of structs,
-// those of them that are structs.
 func digestRule(module string, names, structs []string) sourcecheck.Rule {
 	used := make(map[string]sourcecheck.Ban, len(names))
 	for _, name := range names {

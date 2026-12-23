@@ -14,16 +14,11 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// rowsWorlds are the worlds a day's rows are built of: the chained digests',
-// and a busy one, its days holding more rows than a chunk does.
 var rowsWorlds = append(slices.Clip(chainWorlds), struct {
 	name  string
 	lines func(seed uint64) []ledger.Line
 }{name: "busy days", lines: busyDays})
 
-// busyDays are a dozen generated sessions' lines, as generatedSession makes
-// them, each session and request of its own, side by side, in the order the
-// ledger files them: so their days hold more rows than a chunk of them does.
 func busyDays(seed uint64) []ledger.Line {
 	var lines []ledger.Line
 	for k := range uint64(12) {
@@ -39,12 +34,6 @@ func busyDays(seed uint64) []ledger.Line {
 	return lines
 }
 
-// rowsRead returns the records the rows f gives of the local day with the
-// given date restore, as restoredDay restores them; and each chunk's meta,
-// as chunkMetaOf has it, as DayRows points at it, beside the records of the
-// chunk's rows, as many as the head counts it, as restoredDay holds them.
-// It reports false where restoredDay reads none, failing the test where a
-// chunk's meta doesn't read.
 func rowsRead(t *testing.T, f *ledger.Follower, date string) ([]lineRecord, []metaRead, bool) {
 	t.Helper()
 	day, ok := restoredDay(f, date, LogFilter{}, PoolRead{})
@@ -65,15 +54,11 @@ func rowsRead(t *testing.T, f *ledger.Follower, date string) ([]lineRecord, []me
 	return day.records, metas, true
 }
 
-// metaRead is a chunk's meta as it's read, beside the records of its rows.
 type metaRead struct {
 	meta    chunkMeta
 	records []lineRecord
 }
 
-// namesItsRows reports what's wrong with m, a chunk's meta, of the records
-// of its rows: "" where it names the sessions they count toward, each with
-// as many of them, and when the first and the last of them arrived.
 func (m metaRead) namesItsRows() string {
 	sessions := make(map[string]int)
 	for i := range m.records {
@@ -92,14 +77,6 @@ func (m metaRead) namesItsRows() string {
 	return ""
 }
 
-// A day's rows, as the views' Digests build them of a real ledger's lines
-// day by day, read back through the ledger, each chunk restored, are the
-// records of the day's lines read raw, as Day gives them, record for record,
-// in order: and stand of every day the worlds file lines on, once its head
-// is built, in chunks of rowsAChunk, the last of those left, the busy days
-// in more than one. Each chunk's meta names the sessions its rows count
-// toward, each with as many, and when the first and the last of them
-// arrived.
 func TestADaysRowsAreTheRecordsOfItsLinesReadRaw(t *testing.T) {
 	t.Parallel()
 	var stood, cut int
@@ -135,10 +112,6 @@ func TestADaysRowsAreTheRecordsOfItsLinesReadRaw(t *testing.T) {
 	}
 }
 
-// A day's rows are cut into chunks of rowsAChunk, the last of those left,
-// none empty: none of no records, one of fewer than a chunk holds, or as
-// many, two of one more, and two of twice as many. Restored in order, they
-// are the records taken.
 func TestADaysRowsAreCutIntoChunksNoneEmpty(t *testing.T) {
 	tests := []struct {
 		records, chunks int
@@ -187,10 +160,6 @@ func TestADaysRowsAreCutIntoChunksNoneEmpty(t *testing.T) {
 	}
 }
 
-// A day whose summary counts a line, but whose read gives none, as its one
-// line arrived on the day after, has a head of no rows, as the views'
-// Digests build it of a real ledger's lines: no rows file, and its rows read
-// as none, standing.
 func TestADayGivingNoLinesHasNoRows(t *testing.T) {
 	const date = "2026-10-07"
 	line := func(request string, at time.Time) ledger.Line {
@@ -211,9 +180,6 @@ func TestADayGivingNoLinesHasNoRows(t *testing.T) {
 	}
 }
 
-// The heads and rows files the views' Digests build of a real ledger's
-// lines day by day, pass by pass, are those a ledger opened afresh builds
-// of the same days, from none, byte for byte.
 func TestADaysRowsBuiltDayByDayAreThoseBuiltAfresh(t *testing.T) {
 	t.Parallel()
 	for _, w := range rowsWorlds {
@@ -239,8 +205,6 @@ func TestADaysRowsBuiltDayByDayAreThoseBuiltAfresh(t *testing.T) {
 	}
 }
 
-// headsAndRows are the day heads and rows files the chain's ledger holds,
-// each file's bytes by its path.
 func (c *digestChain) headsAndRows() map[string]string {
 	c.t.Helper()
 	files := make(map[string]string)

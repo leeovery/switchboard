@@ -11,24 +11,15 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// assigned is a model of a session's on an account, as the router lists it,
-// last seen at seen.
 func assigned(model, account string, seen time.Time) status.Assignment {
 	return status.Assignment{Model: model, Account: account, AssignedAt: local(9, 0, 0), LastSeen: seen}
 }
 
-// titled returns l, a side request, a title's.
 func titled(l ledger.Line) ledger.Line {
 	l.Class = "auxiliary"
 	return l
 }
 
-// A call says where it came from while the move that brought its named model
-// to its account is that model's latest: none once it's back where it was
-// with no move since; the stream's move, its line yet to come, where it's
-// newer than its lines' last; and of a row's two models, the move of the one
-// naming its session, or, on a row that one isn't on, of its model seen
-// last there.
 func TestACallCameFromWhereItsNamedModelsLatestMoveLeft(t *testing.T) {
 	tests := []struct {
 		name    string

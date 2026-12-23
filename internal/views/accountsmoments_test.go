@@ -18,9 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// accountsIn is what Accounts' page is built of at the moment am: its days,
-// asked for from the first, where the ledger began, as the watch learns it,
-// by the built-in price table, its accounts' weeks Claude's.
 func accountsIn(am viewstest.AccountsMoment) views.HistoryInput {
 	return views.HistoryInput{
 		Ledger: ledgerOf(am.Days), From: on(am.Days[0].Day), Began: on(am.Days[0].Day), Now: am.Now, Prices: ledger.Pricing,
@@ -28,30 +25,21 @@ func accountsIn(am viewstest.AccountsMoment) views.HistoryInput {
 	}
 }
 
-// accountsAt is Accounts' page at the moment am, as the watch has it: built
-// of the moment's days, for its period, as they were read, then stood at its
-// moment; and the moment.
 func accountsAt(am viewstest.AccountsMoment) (views.AccountsPage, status.Moment) {
 	m := am.Doc.At(am.Now, claude.Policy())
 	return builtOf(am).At(m), m
 }
 
-// builtOf is Accounts' page of the moment am's days, for its period, built
-// as they were read, as pastOf has them.
 func builtOf(am viewstest.AccountsMoment) views.AccountsPage {
 	return pastOf(am).Accounts(am.Period)
 }
 
-// pastOf is the Past of the moment am's days, as they were read, at its
-// DaysRead, else its Now.
 func pastOf(am viewstest.AccountsMoment) views.Past {
 	in := accountsIn(am)
 	in.Now = cmp.Or(am.DaysRead, am.Now)
 	return views.NewPast(in, am.Days)
 }
 
-// rowOf is the page's row of the account with the given id, or every
-// account's, for "".
 func rowOf(t *testing.T, page views.AccountsPage, id string) views.AccountsRow {
 	t.Helper()
 	if id == "" {
@@ -64,7 +52,6 @@ func rowOf(t *testing.T, page views.AccountsPage, id string) views.AccountsRow {
 	return page.Rows[i]
 }
 
-// pageFigures are the page's figures, as viewstest.Figures names them.
 func pageFigures(page views.AccountsPage) viewstest.Figures {
 	recorded := "no"
 	if page.Recorded {
@@ -77,9 +64,6 @@ func pageFigures(page views.AccountsPage) viewstest.Figures {
 	}
 }
 
-// rowFigures are the figures of the row of the account with the given id,
-// or every account's, of the page and the moment m of the moment am, as
-// viewstest.Figures names them.
 func rowFigures(t *testing.T, am viewstest.AccountsMoment, page views.AccountsPage, m status.Moment, id string) viewstest.Figures {
 	t.Helper()
 	row := rowOf(t, page, id)
@@ -112,7 +96,6 @@ func rowFigures(t *testing.T, am viewstest.AccountsMoment, page views.AccountsPa
 	return f
 }
 
-// limitsRead reads limits by window, as "5h×2 7d×1": "" for none.
 func limitsRead(limits map[string]int) string {
 	var read []string
 	for _, key := range slices.SortedFunc(maps.Keys(limits), quota.CompareKeys) {
@@ -121,8 +104,6 @@ func limitsRead(limits map[string]int) string {
 	return strings.Join(read, " ")
 }
 
-// minutesRead reads the minutes at a cap and at a limit, together: "—" where
-// none was read.
 func minutesRead(t views.AccountTotals) string {
 	if t.MinutesAtCap == nil || t.MinutesAtLimit == nil {
 		return "—"
@@ -130,8 +111,6 @@ func minutesRead(t views.AccountTotals) string {
 	return strconv.Itoa(*t.MinutesAtCap + *t.MinutesAtLimit)
 }
 
-// planRead reads a row's plan, by its name, and its price, as "Ultra
-// $200/mo", or every account's, its price alone: "—" where no plan is known.
 func planRead(row views.AccountsRow) string {
 	switch {
 	case row.Plan.Price == nil:
@@ -142,8 +121,6 @@ func planRead(row views.AccountsRow) string {
 	return row.PlanName + " " + row.Plan.Monthly()
 }
 
-// againstRead reads a worth against what plans cost, as "4.0× of $46": "—"
-// where there's no ratio.
 func againstRead(a views.Against) string {
 	if a.Ratio == nil || a.Cost == nil {
 		return "—"
@@ -151,7 +128,6 @@ func againstRead(a views.Against) string {
 	return prose.Ratio(*a.Ratio) + " of " + a.Cost.GroupedDollars()
 }
 
-// cmpOrDash is said, or "—" where it's "".
 func cmpOrDash(said string) string {
 	if said == "" {
 		return "—"
@@ -159,9 +135,6 @@ func cmpOrDash(said string) string {
 	return said
 }
 
-// weekUsedRead reads the use of the week window of the account with the
-// given id at the moment m, as WEEK USED draws it: "" for every account's,
-// and where it hasn't one.
 func weekUsedRead(m status.Moment, id string) string {
 	for _, a := range m.Accounts {
 		if a.ID != id {
@@ -174,8 +147,6 @@ func weekUsedRead(m status.Moment, id string) string {
 	return ""
 }
 
-// runningRead reads the sessions running on the account with the given id,
-// as Detail's SESSIONS lists them, by their shown ids.
 func runningRead(m status.Moment, am viewstest.AccountsMoment, id string) string {
 	var ids []string
 	for _, r := range views.RunningOn(views.RunningOf(m, views.ListLive{Running: am.Sessions, Stream: am.Stream}, views.HeldSessions{}), id) {
@@ -184,7 +155,6 @@ func runningRead(m status.Moment, am viewstest.AccountsMoment, id string) string
 	return strings.Join(ids, " ")
 }
 
-// latelyRead reads LATELY's sentences in full, " | " between them.
 func latelyRead(sentences []views.Sentence) string {
 	read := make([]string, len(sentences))
 	for i, s := range sentences {
@@ -193,8 +163,6 @@ func latelyRead(sentences []views.Sentence) string {
 	return strings.Join(read, " | ")
 }
 
-// At each of Accounts' hard moments, the page stood at its moment gives the
-// figures wanted of it, of the page and of each row the moment names.
 func TestAccountsGivesEachFigureWantedAtEachHardMoment(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		t.Run(am.Name, func(t *testing.T) {

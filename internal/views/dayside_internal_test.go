@@ -17,15 +17,11 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// sidesRead is a ledger as the find reads it through DaySessionsOn, noting
-// the dates of the days whose sides DaySide gave, standing, and of those
-// whose lines Day read.
 type sidesRead struct {
 	Ledger
 	sides, raw map[string]bool
 }
 
-// readingSides is l read as sidesRead notes it, nothing read yet.
 func readingSides(l Ledger) *sidesRead {
 	return &sidesRead{Ledger: l, sides: make(map[string]bool), raw: make(map[string]bool)}
 }
@@ -43,8 +39,6 @@ func (r *sidesRead) Day(date string) []ledger.Held {
 	return r.Ledger.Day(date)
 }
 
-// noSides is a ledger read as one that holds no day's head: the find reads
-// every day's lines.
 type noSides struct {
 	Ledger
 }
@@ -53,15 +47,8 @@ func (noSides) DaySide(string, int) (json.RawMessage, bool) {
 	return nil, false
 }
 
-// findTyped is what's typed on the find's line as its reads are compared:
-// nothing, finding every session; the start of an id; and a directory's
-// name.
 var findTyped = []string{"", "s", "other"}
 
-// findWalked are the sources of the find at now, walked back through l as
-// the watch walks it while it's open, each past day it names read as
-// DaySessionsOn reads it, until it's done: of none of today's sessions, as
-// the past days' alone are read.
 func findWalked(l Ledger, now time.Time) FindSources {
 	src := FindSources{Read: make(map[string][]DaySession), Now: now}
 	first, err := l.FirstLinesDay(now)
@@ -76,7 +63,6 @@ func findWalked(l Ledger, now time.Time) FindSources {
 	return src
 }
 
-// foundTyped is what the find of src finds of each of findTyped, in turn.
 func foundTyped(src FindSources) []Found {
 	found := make([]Found, len(findTyped))
 	for i, typed := range findTyped {
@@ -86,9 +72,6 @@ func foundTyped(src FindSources) []Found {
 	return found
 }
 
-// sidesRaw notes, of a read of the find through r, a ledger whose days'
-// sides it read as sidesRead notes them, the dates of the days it read raw
-// though their sides stand; none where it read none so.
 func sidesRaw(r *sidesRead) []string {
 	var both []string
 	for date := range r.raw {
@@ -100,13 +83,6 @@ func sidesRaw(r *sidesRead) []string {
 	return both
 }
 
-// The side of a day, as the views' Digests build it of a real ledger's lines
-// day by day, holds the sessions DaySessions gives of the day's lines read
-// raw, as Day gives them, each restored exactly, a session's directory as
-// its lines last named it, quota checks counted toward none: and stands of
-// every day the generated worlds file lines on, once its head is built. The
-// find walked back over the sides, at the end, reads no day's lines, and
-// finds what it finds over the days read raw, by id and by directory.
 func TestADaysSideIsItsSessionsReadRaw(t *testing.T) {
 	t.Parallel()
 	var stood int
@@ -141,13 +117,6 @@ func TestADaysSideIsItsSessionsReadRaw(t *testing.T) {
 	}
 }
 
-// A day's side built of its lines' records, as the views' Digests build it
-// line by line, is byte for byte the side of the lines themselves, as
-// sessionsOfLines folds them: over the generated worlds' days, and a day of
-// lines edited by hand, one in another zone to the nanosecond, one at no
-// time at all, a quota check, a count of tokens, a line of no kind, one
-// naming a directory alone after one named a project, and lines routed in
-// pools beside one naming none.
 func TestADaysSideOfItsRecordsIsTheSideOfItsLines(t *testing.T) {
 	var days [][]ledger.Held
 	for _, w := range chainWorlds {
@@ -183,10 +152,8 @@ func TestADaysSideOfItsRecordsIsTheSideOfItsLines(t *testing.T) {
 	}
 }
 
-// sessionsOfLines are the sessions of a day's lines, as DaySessions gives
-// them, folded of each line as it is, its record undecoded, with the pools
-// each's lines recorded: the find's fold before it folded records, kept as
-// the reference a side of records is held to.
+// sessionsOfLines folds lines as they are, the reference a side built of
+// records is held to.
 func sessionsOfLines(day []ledger.Held) []foldedSession {
 	sessions := newDaySessions(false)
 	requests := make(map[string][]heldRequest)
@@ -230,8 +197,6 @@ func sessionsOfLines(day []ledger.Held) []foldedSession {
 	return folded
 }
 
-// usedOfLine is uses with the line l's request among them, as a session's
-// record holds them, of the line itself, its record undecoded.
 func usedOfLine(uses []SessionUse, l *ledger.Line) []SessionUse {
 	i := slices.IndexFunc(uses, func(u SessionUse) bool { return u.Account == l.Account && u.Model == l.Model })
 	if i < 0 {
@@ -253,7 +218,6 @@ func usedOfLine(uses []SessionUse, l *ledger.Line) []SessionUse {
 	return uses
 }
 
-// filedDates are the dates of the local days lines arrived on, oldest first.
 func filedDates(lines []ledger.Line) []string {
 	var dates []string
 	for _, l := range lines {
@@ -263,9 +227,6 @@ func filedDates(lines []ledger.Line) []string {
 	return slices.Compact(dates)
 }
 
-// A day's side read where it doesn't stand, or won't read, is never what the
-// find reads: the day's lines are read instead, as Day gives them. Where it
-// stands, the lines are never read.
 func TestTheFindReadsADaysSideOnlyWhereItStands(t *testing.T) {
 	const date = "2026-10-08"
 	lines := []ledger.Held{{At: time.Date(2026, 10, 8, 9, 0, 0, 0, time.UTC), Session: "s", Kind: ledger.KindMessage, Dir: "/code/app"}}
@@ -297,8 +258,6 @@ func TestTheFindReadsADaysSideOnlyWhereItStands(t *testing.T) {
 	}
 }
 
-// sided is a ledger whose every day's side is side, standing as stands
-// says.
 type sided struct {
 	Ledger
 	side   json.RawMessage
@@ -309,7 +268,6 @@ func (s sided) DaySide(string, int) (json.RawMessage, bool) {
 	return s.side, s.stands
 }
 
-// dayHeld is a ledger holding lines, the day with the given date's alone.
 type dayHeld struct {
 	Ledger
 	date  string
@@ -323,10 +281,6 @@ func (d dayHeld) Day(date string) []ledger.Held {
 	return d.lines
 }
 
-// A day's side holds each session's project as its last line to name a
-// directory or a project named it: a line naming a project, then one naming
-// a directory alone, as from a run before projects, leaves it none; and one
-// naming neither keeps it.
 func TestADaysSideHoldsTheProjectTheLastLineToNameAPlaceNamed(t *testing.T) {
 	at := time.Date(2026, 10, 8, 9, 0, 0, 0, time.UTC)
 	b := Digests{}.Day()
@@ -356,8 +310,6 @@ func TestADaysSideHoldsTheProjectTheLastLineToNameAPlaceNamed(t *testing.T) {
 	}
 }
 
-// A day's session restored from its stored form is the one stored, its last
-// line's arrival to the nanosecond, in UTC, whatever zone it was given in.
 func TestADaysSessionRestoresExactly(t *testing.T) {
 	east := time.FixedZone("east", 5*60*60+30*60)
 	tests := []struct {
@@ -390,10 +342,6 @@ func TestADaysSessionRestoresExactly(t *testing.T) {
 	}
 }
 
-// usedSession is a day's session of requests on two accounts, one of a
-// model the table doesn't know in a geo, named by its main thread and its
-// latest request, at at: its opus model moved from side to work, after
-// side's limit, writing its context again there.
 func usedSession(at time.Time) DaySession {
 	opus := ledger.Line{Model: foldOpus, Usage: json.RawMessage(`{"input_tokens":3,"cache_creation_input_tokens":2000,"cache_read_input_tokens":90000,"output_tokens":400}`)}
 	other := ledger.Line{Model: "claude-opus-9", Usage: json.RawMessage(`{"input_tokens":8,"output_tokens":1,"server_tool_use":{"web_search_requests":1}}`)}

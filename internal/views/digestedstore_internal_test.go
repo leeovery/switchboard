@@ -16,18 +16,12 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// datesTaken is a ledger as the one it holds reads it that notes the date of
-// each day whose lines a read of its sessions hands on, as a Follower hands
-// on each line it reads, of whichever session; and the dates of the parts of
-// the chain each session it gives rests on, oldest first, by its id, of those
-// given any.
 type datesTaken struct {
 	Ledger
 	dates map[string]bool
 	parts map[string][]string
 }
 
-// takingDates is l, noting what datesTaken notes, none yet.
 func takingDates(l Ledger) datesTaken {
 	return datesTaken{Ledger: l, dates: make(map[string]bool), parts: make(map[string][]string)}
 }
@@ -40,8 +34,6 @@ func (c datesTaken) SessionsOf(in ledger.RoutedIn, ids []string, rest func(strin
 	return c.gave(c.Ledger.SessionsOf(in, ids, rest, c.taking(take)))
 }
 
-// gave is sessions, as a read gave them, the dates of each one's chain of
-// parts noted.
 func (c datesTaken) gave(sessions map[string]ledger.SessionFrom) map[string]ledger.SessionFrom {
 	for id, from := range sessions {
 		if dates := partDates(from); len(dates) > 0 {
@@ -51,8 +43,6 @@ func (c datesTaken) gave(sessions map[string]ledger.SessionFrom) map[string]ledg
 	return sessions
 }
 
-// partDates are the dates of the parts of the chain from rests on, oldest
-// first: none where it's given none.
 func partDates(from ledger.SessionFrom) []string {
 	var dates []string
 	for _, p := range from.Parts {
@@ -61,8 +51,6 @@ func partDates(from ledger.SessionFrom) []string {
 	return dates
 }
 
-// taking is take, where it's given, each line handed it noted by its day's
-// date first.
 func (c datesTaken) taking(take func(string, ledger.Line)) func(string, ledger.Line) {
 	return func(date string, l ledger.Line) {
 		c.dates[date] = true
@@ -72,16 +60,10 @@ func (c datesTaken) taking(take func(string, ledger.Line)) func(string, ledger.L
 	}
 }
 
-// datesRead are the dates of the days whose lines c's reads of its sessions
-// handed on, oldest first.
 func (c datesTaken) datesRead() []string {
 	return slices.Sorted(maps.Keys(c.dates))
 }
 
-// nineDays is a ledger of nine days whose sessions each ran on every one,
-// and made a request on the day after them, digested at half past one that
-// day, once the day before's digest stands: its first day and that day,
-// that moment, and the sessions as the router runs them then.
 type nineDays struct {
 	chain        *digestChain
 	first, today LedgerDay
@@ -89,19 +71,11 @@ type nineDays struct {
 	running      []status.Session
 }
 
-// newNineDays returns the nine days, their sessions those with the given
-// ids, each a generated session of its own, each answer reading its
-// account's windows, as limitedOf has them. Those left out are given no
-// state in the day before's digest, as of one the Digests couldn't hold, so
-// each rests on its state of the day before that.
 func newNineDays(t *testing.T, ids []string, leftOut ...string) nineDays {
 	t.Helper()
 	return newRoutedNineDays(t, ids, func(*ledger.Line, int) {}, leftOut...)
 }
 
-// newRoutedNineDays returns the nine days as newNineDays has them, each
-// line as route has it of its day, recording the pool it routes it in, the
-// nine days the first nine, the day after them the tenth.
 func newRoutedNineDays(t *testing.T, ids []string, route func(l *ledger.Line, day int), leftOut ...string) nineDays {
 	t.Helper()
 	first, today := Today(foldDays[0]), Today(dayfile.DayStart(foldDays[0], 9))
@@ -139,24 +113,14 @@ func newRoutedNineDays(t *testing.T, ids []string, route func(l *ledger.Line, da
 	return nineDays{chain: c, first: first, today: today, now: now, running: running}
 }
 
-// follower is a follower of the nine days' ledger at their moment, of the
-// given version of the sessions' states.
 func (n nineDays) follower(version int) *ledger.Follower {
 	return ledger.NewFollower(n.chain.state, func() time.Time { return n.now }, ledger.CapsOf(nil, nil), version, quiet)
 }
 
-// list is the List of the nine days' sessions at their moment, read through
-// l.
 func (n nineDays) list(l Ledger) SessionList {
 	return ListSessions(SessionSources{Running: n.running, Ledger: l, Prices: ledger.Pricing, Now: n.now})
 }
 
-// The List at half past one, once the day before's digest stands, over nine
-// days whose sessions each ran on every one, and made a request today,
-// reads today's file alone, every session resting on its state at the day
-// before's end: where the same List read raw reads every day's. A day is
-// told read by the lines its read hands on, and the day after today's holds
-// none.
 func TestAListOverDigestsReadsTheNearDaysFilesAlone(t *testing.T) {
 	ids := []string{"a", "b", "c"}
 	n := newNineDays(t, ids)
@@ -190,10 +154,6 @@ func TestAListOverDigestsReadsTheNearDaysFilesAlone(t *testing.T) {
 	}
 }
 
-// The List read by a reader of a newer version of the sessions' states than
-// nine days' digests hold, as the first after a release raising
-// DigestVersion, is the List read with no digest at all: every digest
-// outdated, each session read raw.
 func TestAListOverDigestsOfAnotherVersionIsTheListReadRaw(t *testing.T) {
 	n := newNineDays(t, []string{"a", "b", "c"})
 	newer := DigestVersion + 1

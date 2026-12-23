@@ -15,7 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// itemsSaid says a section's items, "name: value" each.
 func itemsSaid(items []views.DetailItem) []string {
 	said := make([]string, len(items))
 	for i, item := range items {
@@ -24,8 +23,6 @@ func itemsSaid(items []views.DetailItem) []string {
 	return said
 }
 
-// detailsSaid says what an event's details card holds, as a moment wants
-// it, its times as the card shows them beside the event's.
 func detailsSaid(d views.EventDetails) viewstest.Details {
 	said := viewstest.Details{Headline: d.Headline.String(), Happened: itemsSaid(d.Happened)}
 	at := d.Row.At
@@ -59,8 +56,6 @@ func detailsSaid(d views.EventDetails) viewstest.Details {
 	return said
 }
 
-// moveCostSaid says what a move came to, as its CostSaid says it: "none"
-// where it says nothing, or no line tells of the move.
 func moveCostSaid(m *views.EventMove) string {
 	if m == nil || m.CostSaid() == "" {
 		return "none"
@@ -68,7 +63,6 @@ func moveCostSaid(m *views.EventMove) string {
 	return m.CostSaid()
 }
 
-// movedCost is what a move came to: none where no line tells of it.
 func movedCost(m *views.EventMove) *ledger.Picodollars {
 	if m == nil {
 		return nil
@@ -76,13 +70,6 @@ func movedCost(m *views.EventMove) *ledger.Picodollars {
 	return m.Cost
 }
 
-// At each hard moment that wants an event's details, its card holds them:
-// its headline; WHAT HAPPENED's items, `known from` the request its answer
-// first told of what the event tells; the account it befell as it stood
-// then, its windows as the last answer on it read them, when what it tells
-// of resets and its sessions in the hour before; and WHAT FOLLOWED, the
-// moves it counted, each as its row says, where new sessions go, and what
-// the moves cost in all.
 func TestAnEventsDetailsAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.EventMoments() {
 		if len(hm.Details) == 0 {
@@ -104,13 +91,11 @@ func TestAnEventsDetailsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// sameDetails reports whether two details say the same.
 func sameDetails(a, b viewstest.Details) bool {
 	return a.Headline == b.Headline && slices.Equal(a.Happened, b.Happened) && a.KnownFrom == b.KnownFrom &&
 		slices.Equal(a.Then, b.Then) && slices.Equal(a.Followed, b.Followed)
 }
 
-// detailsText says details a section a line, for a failure to show.
 func detailsText(d viewstest.Details) string {
 	return strings.Join([]string{
 		"headline " + d.Headline, "happened " + strings.Join(d.Happened, " | "), "known from " + d.KnownFrom,
@@ -118,9 +103,6 @@ func detailsText(d viewstest.Details) string {
 	}, "\n")
 }
 
-// A limit's card follows the moves its own run counted: a router restarted
-// gives its ids again, so the first run's move, counted in its limit with
-// the same id, is none of the second's.
 func TestALimitsCardFollowsTheMovesOfItsOwnRun(t *testing.T) {
 	first, second := october(7, 8, 0), october(7, 12, 0)
 	limit := func(at time.Time) status.Event {
@@ -139,8 +121,6 @@ func TestALimitsCardFollowsTheMovesOfItsOwnRun(t *testing.T) {
 	}
 }
 
-// A limit in several windows lifts off each as it resets, and new sessions
-// come back once those every model shares have, before a model's own.
 func TestALimitsCardSaysWhenItLiftsOffEachWindow(t *testing.T) {
 	at, sat := october(7, 14, 0), october(10, 14, 0)
 	tests := []struct {
@@ -148,8 +128,7 @@ func TestALimitsCardSaysWhenItLiftsOffEachWindow(t *testing.T) {
 		windows []string
 		resets  map[string]time.Time
 		joined  map[string]time.Time
-		// happened are the card's items after its headline, till when it says
-		// new sessions go elsewhere, and then when it says the account resets.
+		// happened are the items after the headline, then till when and when it resets.
 		happened []string
 		till     string
 		then     time.Time
@@ -199,8 +178,6 @@ func TestALimitsCardSaysWhenItLiftsOffEachWindow(t *testing.T) {
 	}
 }
 
-// Each kind's card says what happened as its headline, then the items the
-// kind carries, worded as the Events table words them.
 func TestEachKindsDetailsSayWhatHappened(t *testing.T) {
 	at := october(7, 13, 0)
 	tests := []struct {
@@ -288,14 +265,6 @@ func TestEachKindsDetailsSayWhatHappened(t *testing.T) {
 	}
 }
 
-// A hold's card says when it lifted: as the router ended it, else as the
-// first room again of its account after it that names a hold lifting told
-// it, from whatever run, a newer hold of its account between leaving the
-// older unlifted; and where no event tells its lift, that it holds till a
-// read comes back clean only while the account is held now and it's the
-// account's last hold, and nothing of when otherwise. One told late says
-// when it began. Its times a week or more from its own carry their date,
-// WHAT FOLLOWED's till among them.
 func TestAHoldsCardSaysWhenItLifted(t *testing.T) {
 	at, run, now := october(7, 13, 0), october(7, 8, 0), october(7, 15, 0)
 	before := october(6, 8, 0)
@@ -312,15 +281,14 @@ func TestAHoldsCardSaysWhenItLifted(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// filed are the events of the run before, and live those of the
-		// run now, the hold the card is of its first.
+		// filed are the run before's events, and live the run now's, the card's hold
+		// first.
 		filed   []events.Line
 		live    []status.Event
 		key     views.EventKey
 		heldNow bool
 		want    []string
-		// row is what the hold's row says after its cause and status, its
-		// till WHAT FOLLOWED's after its ", ".
+		// row is what follows the cause and status.
 		row string
 	}{
 		{name: "ended by the router", live: []status.Event{ended}, want: []string{"lifted: 14:00"}, row: ", till 14:00"},
@@ -370,8 +338,6 @@ func TestAHoldsCardSaysWhenItLifted(t *testing.T) {
 	}
 }
 
-// A card of a pin set with force, where there are several pools, says it
-// cleared the own pins of its pool's sessions alone, naming it.
 func TestAForcedPinsCardNamesThePoolWhereThereAreSeveral(t *testing.T) {
 	at, run := october(7, 13, 0), october(7, 8, 0)
 	pin := status.Event{ID: 1, At: at, Kind: status.EventPin, Account: "side", Accounts: []string{"side"}, Pool: "q7mt", Force: true, By: "cli"}
@@ -387,9 +353,6 @@ func TestAForcedPinsCardNamesThePoolWhereThereAreSeveral(t *testing.T) {
 	}
 }
 
-// A card counts the sessions on its account in the hour before as a day's
-// summary counts them: a count of tokens toward its session, a quota check,
-// sent under an id never used again, toward none.
 func TestAnEventsSessionsCountNoQuotaCheck(t *testing.T) {
 	at, run := october(7, 13, 0), october(7, 8, 0)
 	cap := status.Event{ID: 1, At: at, Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Reserve: 0.05}
@@ -409,8 +372,6 @@ func TestAnEventsSessionsCountNoQuotaCheck(t *testing.T) {
 	}
 }
 
-// A cap's card says its use as its row has it, of the one rule of a cap's
-// use: its figure, and the use its level is drawn by.
 func TestACapsCardSaysItsUseAsItsRowHasIt(t *testing.T) {
 	for _, reserve := range []float64{0.05, 0.2, 0.375} {
 		at, run := october(7, 13, 0), october(7, 8, 0)
@@ -427,9 +388,6 @@ func TestACapsCardSaysItsUseAsItsRowHasIt(t *testing.T) {
 	}
 }
 
-// The accounts an event's items name are marked as accounts, by their ids,
-// so a card names them as the document does: those its headline names, a
-// move's from and to, and a pin's.
 func TestAnEventsItemsMarkTheAccountsTheyName(t *testing.T) {
 	moved := status.Event{Kind: status.EventMoved, Session: older, From: "work", To: "side", Reason: "moved: work is at its reserve"}
 	tests := []struct {
