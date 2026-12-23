@@ -232,7 +232,7 @@ func (m *PoolMover) renamed(record identity.Record) (*config.Draft, bool, error)
 type KeptPools struct {
 	Pools []config.NewPool
 	// In maps each account id to its pool's. It's "" if the record has it in none and every pool
-	// is fenced: the first pool would send, say, a client's sessions out on the wrong accounts.
+	// is fenced: defaulting to the first could send a client's sessions out on it.
 	In map[string]string
 }
 

@@ -48,7 +48,7 @@ var ErrAwaitingRestart = errors.New("the config holds the accounts' new ids, so 
 var ErrUnanswered = errors.New("the API didn't answer for every token whose organization decides an id")
 
 // Organizations returns "" if the API names no organization. An error with an APIStatus
-// method reporting a status other than 408, 425, 429 or 5xx also counts as an answer naming
+// method reporting a status other than 0, 408, 425, 429 or 5xx also counts as an answer naming
 // none. Any other error means the API didn't answer.
 type Organizations interface {
 	Organization(ctx context.Context, token tokens.Token) (string, error)
@@ -126,7 +126,7 @@ func (m *Mover) Run(ctx context.Context) error {
 }
 
 // AskAgain returns the next wait, given the last one (zero at first). It's half of Lasts at
-// most: a longer wait would look like a gap in a run of answers naming no organization.
+// most, so the next answer is heard before a run naming no organization counts as broken.
 func (m *Mover) AskAgain(wait time.Duration) time.Duration {
 	most := m.lasts() / 2
 	next := min(wait*2, most)
