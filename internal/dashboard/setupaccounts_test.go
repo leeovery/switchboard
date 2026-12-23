@@ -14,7 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// The rows of the Accounts page at 160×37, as frame 3 has them.
 const (
 	accountsHeadsRow = 8
 	accountsFirstRow = 10
@@ -22,16 +21,11 @@ const (
 	accountsNotesRow = 19
 )
 
-// yearLeft is a token's year with days left of it at now, its days gone of
-// a year before.
 func yearLeft(days int) status.TokenYear {
 	until := now.AddDate(0, 0, days)
 	return status.TokenYear{Taken: until.AddDate(-1, 0, 0), GoodUntil: until}
 }
 
-// frame3Review is the review as frame 3 has it, each token checked: work,
-// the primary, its year unknown; personal, no plan set, 21 days left of its
-// token's year; and side, its token refused.
 func frame3Review() setup.Review {
 	return setup.Review{At: now, Accounts: []setup.Reviewed{
 		{ID: "work", Label: "Work", Plan: "ultra", Reserve: 0.05, Primary: true, Token: setup.TokenStanding{State: setup.TokenWorking}},
@@ -40,8 +34,6 @@ func frame3Review() setup.Review {
 	}}
 }
 
-// accountsScreen is the screen at Accounts, the review given, its row chosen
-// as given.
 func accountsScreen(review setup.Review, chosen int) Setup {
 	return Setup{
 		Now:      now,
@@ -187,8 +179,6 @@ func TestATokensWordsWhereItsNotToldByItsYear(t *testing.T) {
 	}
 }
 
-// A note leads with its account's label, cleaned, or its id where it has
-// none; and two accounts' notes, neither labelled, are a blank row apart.
 func TestANoteLeadsWithItsAccountsLabelElseItsID(t *testing.T) {
 	plan := func(id, label string) setup.Note {
 		return setup.Note{Need: setup.NeedPlan, Account: id, Label: label, Says: "has no plan set.", Press: "Press e to set one."}
@@ -354,7 +344,7 @@ func TestTheTableNarrowsItsPaddingThenItsBarThenItsLabels(t *testing.T) {
 		name   string
 		review setup.Review
 		width  int
-		// want is the personal's row.
+		// want is personal's row.
 		want string
 	}{
 		{"at setup's least, the padding gone, the bar narrowed", wide, 95,
@@ -431,8 +421,6 @@ func TestWhereAYearsWordsDontFitTheDaysLeftAreKept(t *testing.T) {
 	}
 }
 
-// manyReviewed is a review of n accounts, each working, each on Pro, the
-// first the primary.
 func manyReviewed(n int) setup.Review {
 	review := setup.Review{At: now}
 	for i := range n {
@@ -446,8 +434,7 @@ func TestTheChosenRowIsScrolledToAsLittleAsShowsIt(t *testing.T) {
 	tests := []struct {
 		name           string
 		chosen, scroll int
-		// want is the scroll that shows the row chosen.
-		want int
+		want           int
 	}{
 		{"in view: where it is", 2, 0, 0},
 		{"below: as little down as shows it", 10, 0, 9},
@@ -481,7 +468,6 @@ func TestTheChosenRowIsScrolledToAsLittleAsShowsIt(t *testing.T) {
 	}
 }
 
-// containsPrefix reports whether a row of rows starts with prefix.
 func containsPrefix(rows []string, prefix string) bool {
 	for _, row := range rows {
 		if strings.HasPrefix(row, prefix) {
@@ -503,10 +489,6 @@ func TestScrolledIntoTheTableItsHeadsAreKeptAndWhatsOutOfViewNamesNoKeys(t *test
 	}
 }
 
-// Once there's a second pool, the table groups the accounts by pool: each
-// pool's label, in text.subtle as the table's heads are, over its accounts,
-// and two cells on, its directories, or everywhere else of the unfenced,
-// muted; the rows chosen among them as among the accounts.
 func TestTheTableHeadsEachPool(t *testing.T) {
 	review := frame3Review()
 	review.Pools = config.Pools{{ID: "b2n8", Label: "Default"}, {ID: "q7mt", Label: "Acme", Dirs: []string{"/home/user/Code/acme"}, WrittenDirs: []string{"~/Code/acme"}}}
@@ -534,10 +516,6 @@ func TestTheTableHeadsEachPool(t *testing.T) {
 	}
 }
 
-// The table takes the accounts in the review's order, which groups them, a
-// pool's heading wherever the pool changes, and heads each pool with no
-// account alone, in its place among the pools, an account in none before
-// every heading.
 func TestTheTableHeadsEachPoolInTheReviewsOrderEmptyOnesToo(t *testing.T) {
 	review := frame3Review()
 	review.Pools = config.Pools{

@@ -6,29 +6,19 @@ import (
 	"testing"
 )
 
-// pastedSecret is a token pasted into the paste card, a placeholder of 43
-// glyphs, wider than its box.
+// 43 glyphs, wider than its box.
 const pastedSecret = "sk-ant-oat01-test-token-personal-0123456789"
 
-// pasteScreen is tokenScreen's page, the paste card open as card is, in the
-// token card's place.
 func pasteScreen(card SetupPasteCard) Setup {
 	s := tokenScreen(SetupTokenCard{})
 	s.Accounts.Token, s.Accounts.Paste = nil, &card
 	return s
 }
 
-// pastingCard is personal's paste card, pastedSecret typed in, its cursor
-// after it.
 func pastingCard() SetupPasteCard {
 	return SetupPasteCard{Name: "personal", Token: Field{Value: pastedSecret, Cursor: 43}}
 }
 
-// The paste card, which no frame draws, is laid as frame 2's, in words of
-// its own: what it asks for, bold, from where the token card's words start;
-// what setup does with the token, in text.secondary; its field there too,
-// typed in, the token drawn as dots, its start cut and marked; how a token
-// copied across lines is taken, muted; and its keys, enter saving.
 func TestThePasteCardIsLaidAsFrame2s(t *testing.T) {
 	c := setupDrawn(pasteScreen(pastingCard()), 160, 37)
 	want := []string{
@@ -69,9 +59,6 @@ func TestThePasteCardIsLaidAsFrame2s(t *testing.T) {
 	}
 }
 
-// Whatever's pasted, the card draws a dot a glyph and never what's pasted,
-// in colour or without, though the field it's given isn't marked hidden;
-// while it's checked, and where setup refused it, too.
 func TestThePasteCardNeverDrawsWhatsPasted(t *testing.T) {
 	cards := map[string]SetupPasteCard{
 		"typed in":  pastingCard(),
@@ -98,10 +85,6 @@ func TestThePasteCardNeverDrawsWhatsPasted(t *testing.T) {
 	}
 }
 
-// While the token's checked, the card spins, as the token card's checking
-// does, says so in what it asks for's place, its field drawn plain, still
-// dots, and has no keys, as nothing waits on one; where setup refused the
-// token, why is said under its field, in state.destructive.
 func TestThePasteCardChecksAndSaysWhyItsRefused(t *testing.T) {
 	checking := SetupPasteCard{Name: "personal", Token: Field{Value: pastedSecret}, Checking: true}
 	c := setupDrawn(pasteScreen(checking), 160, 37)

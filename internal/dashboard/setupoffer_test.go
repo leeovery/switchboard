@@ -7,10 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// The offer card at 160×37, over linkScreen: its box, centred across the
-// screen and down it, by the dashboard Card's one rule, 128 cells wide and
-// 12 rows tall, as the line wraps onto two rows; the columns what it says
-// and the line run from, as frame 8 has them; and its rows, from its top.
 const (
 	offerX       = 16
 	offerTop     = 12
@@ -22,26 +18,20 @@ const (
 	offerKeysRow = offerTop + 10
 )
 
-// What the offer card says of ~/.zshrc, as frame 8 has it.
 const (
 	offerCanZshrc    = "Setup can add one line to the end of ~/.zshrc, so your shell finds switchboard's claude first:"
 	offerHandsOffAll = "The line hands off to a file of switchboard's own, which puts its claude first and loads its completions."
 	offerLeavesZshrc = "It does nothing once switchboard is gone, and nothing else in ~/.zshrc changes."
 )
 
-// offering is the claude link step's offer card open, as card is.
 func offering(card SetupOfferCard) func(*Setup) {
 	return func(s *Setup) { s.Linking.Offer = &card }
 }
 
-// offerRow is the card's row y at 160×37, from its line to its line, as
-// text.
 func offerRow(c *canvas, y int) string {
 	return string([]rune(c.row(y, Look{}))[offerX : offerX+offerCardWidth])
 }
 
-// offerInside is a row of the offer card, 128 cells wide, text set in
-// from its line by in cells, then blanks to its line.
 func offerInside(in int, text string) string {
 	return "│" + blanks(in) + text + blanks(126-in-len([]rune(text))) + "│"
 }
@@ -123,9 +113,6 @@ func TestTheOfferCardNamesTheFileSetupFound(t *testing.T) {
 	}
 }
 
-// Where the shell runs switchboard's claude already, the card offers the
-// line for switchboard's completions, as setup words what it gains, on the
-// row frame 8 says it, its n going without them, as the step then ends.
 func TestTheOfferCardOfTheCompletionsNamesThem(t *testing.T) {
 	s := linkScreen(offering(SetupOfferCard{}), func(s *Setup) { s.Link.Shell.Situation = setup.OfferCompletions })
 	c := setupDrawn(s, 160, 37)
@@ -196,8 +183,6 @@ func TestAtSetupsLeastTheOfferCardIsWholeItsLineWrappedNeverCut(t *testing.T) {
 	}
 }
 
-// unspaced is text without its spaces, as a line wrapped where it has them
-// reads joined up again.
 func unspaced(text string) string {
 	return strings.ReplaceAll(text, " ", "")
 }

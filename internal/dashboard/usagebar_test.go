@@ -10,14 +10,12 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// barIn is b drawn cells long in look, on a canvas of its own.
 func barIn(b usageBar, look Look, cells int) *canvas {
 	c := newCanvas(cells, 1)
 	b.draw(c, look, 0, 0, cells)
 	return c
 }
 
-// glyphs are the glyphs of the canvas's first row.
 func glyphs(c *canvas) string {
 	var s strings.Builder
 	for _, here := range c.cells[0] {
@@ -26,7 +24,6 @@ func glyphs(c *canvas) string {
 	return s.String()
 }
 
-// themed is the look usage prints the built-in theme with the given slug in.
 func themed(t *testing.T, slug string) Look {
 	t.Helper()
 	th, ok := theme.Builtin(slug)
@@ -158,7 +155,7 @@ func TestABarOutOfThePoolFadesAsAStaleOneAndTheTwoCompound(t *testing.T) {
 	tests := []struct {
 		name       string
 		stale, out bool
-		// kept is how much of its colour the bar keeps.
+		// kept is the share of its colour the bar keeps.
 		kept float64
 	}{
 		{name: "neither", kept: 1},

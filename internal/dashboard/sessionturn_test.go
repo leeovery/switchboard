@@ -13,10 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// turnRequest is a request of a turn opened as a frame's row has it: when it
-// came, at the frames' clock, to the second; its model and account; its
-// first byte and its end, in tenths of a second; the tokens it read, wrote
-// and put out; and why its answer stopped, and its tool.
 type turnRequest struct {
 	hour, minute, second int
 	model, account       string
@@ -25,8 +21,6 @@ type turnRequest struct {
 	stop, tool           string
 }
 
-// line is the Log's line of the request, as a turn opened holds it, with no
-// mark.
 func (r turnRequest) line() views.LogLine {
 	tenths := func(n int) *time.Duration {
 		d := time.Duration(n) * time.Second / 10
@@ -41,9 +35,6 @@ func (r turnRequest) line() views.LogLine {
 	}}
 }
 
-// turnOpened is d28c's page as session-turn-opened-160 draws it: its turn
-// 12 chosen and open, its 37 requests the frame's five, the move at work's
-// cap among them, then 32 more on side.
 func turnOpened() *SessionShown {
 	shown := moved()
 	shown.Turn, shown.Open = 12, 12
@@ -69,12 +60,6 @@ func turnOpened() *SessionShown {
 	return shown
 }
 
-// A turn opened lays its rows out under its own, in place, the turns under
-// it moving down: its heads; its requests, as many as the turns' rows hold
-// under every turn, its heads and its foot, else five at the most, as far
-// as they're scrolled; and its foot, the rows of another turn none of them.
-// Without a turn open, a row a turn. Before each row, as many turns' own
-// rows as the rows before it hold.
 func TestATurnOpenedLaysItsRowsOutUnderItsOwn(t *testing.T) {
 	turn := func(i int) turnsRow { return turnsRow{kind: aTurn, index: i} }
 	request := func(i int) turnsRow { return turnsRow{kind: openRequest, index: i} }
@@ -127,7 +112,6 @@ func TestATurnOpenedLaysItsRowsOutUnderItsOwn(t *testing.T) {
 	}
 }
 
-// laidRows are every row of the turns laid, in order.
 func laidRows(laid turnsLaid) []turnsRow {
 	rows := make([]turnsRow, laid.len())
 	for i := range rows {
@@ -136,10 +120,6 @@ func laidRows(laid turnsLaid) []turnsRow {
 	return rows
 }
 
-// A turn opened shows as many of its requests at a time as the turns' rows
-// hold under every turn, its heads and its foot, so none lie blank; where
-// those are fewer, as many as they hold under its own row, its heads and its
-// foot, five at the most; and one at the least.
 func TestATurnOpensRequestsFitTheRowsThereAre(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -164,9 +144,6 @@ func TestATurnOpensRequestsFitTheRowsThereAre(t *testing.T) {
 	}
 }
 
-// keptInView is the frame's page with its turns scrolled to keep the turn
-// chosen, and the rows PageScrolling keeps with it, in view, and its requests
-// scrolled to keep the one chosen in view, as the watch keeps them.
 func keptInView(f Frame) {
 	s := f.Session
 	s.RequestsScroll = f.RequestsScrolling().Keeping(s.RequestsScroll, s.Request, 0)
@@ -174,9 +151,6 @@ func keptInView(f Frame) {
 	s.Scroll = f.TurnsScrolling().Keeping(s.Scroll, i, f.PageScrolling().Kept)
 }
 
-// openShownWhole reports why the frame's page doesn't show its turn open
-// whole, its row, its heads, its request chosen, lit, and its foot: "" where
-// it does.
 func openShownWhole(f Frame) string {
 	l := f.pageLayout()
 	laid, from, to := f.Session.turnsInView(l)
@@ -196,11 +170,6 @@ func openShownWhole(f Frame) string {
 	return ""
 }
 
-// A turn open holds as many requests at a time as it opened with while
-// turns come, and stays whole in view, its request chosen and its foot
-// among it, as the turns scroll to keep it: at 73×61, 160×37 and 173×53,
-// its tenth request chosen, or the last shown where fewer show, as a turn
-// comes.
 func TestATurnOpenHoldsItsRequestsAsTurnsCome(t *testing.T) {
 	for _, size := range [][2]int{{73, 61}, {160, 37}, {173, 53}} {
 		shown := turnOpened()
@@ -219,10 +188,6 @@ func TestATurnOpenHoldsItsRequestsAsTurnsCome(t *testing.T) {
 	}
 }
 
-// Swept from 8 rows to 70 at a phone's widths and the wide chrome's, a page
-// with a turn open shows it whole, its row, its heads, a request at the
-// least and its foot, or is the chrome alone: never the turn without its
-// requests.
 func TestATurnOpenShowsWholeOrThePageIsTheChromeAlone(t *testing.T) {
 	for _, width := range sweptWidths {
 		for height := sweptHeights[0]; height <= sweptHeights[1]; height++ {
@@ -243,11 +208,8 @@ func TestATurnOpenShowsWholeOrThePageIsTheChromeAlone(t *testing.T) {
 	}
 }
 
-// A turn opened draws session-turn-opened-160's rows of it, as the frame
-// test holds them, but its first request's, chosen as it opens, which the
-// frame doesn't light, held here by its text; lit across the width as the
-// Log's line chosen is, the turn open lit as it was chosen; and its foot
-// saying how many of its requests are out of view either way.
+// The first request's row is chosen as the turn opens, which the frame doesn't
+// light, so it's held by its text.
 func TestATurnOpenedLightsItsRequestChosenAndSaysWhatsOutOfView(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -284,12 +246,6 @@ func TestATurnOpenedLightsItsRequestChosenAndSaysWhatsOutOfView(t *testing.T) {
 	}
 }
 
-// A turn opened draws its requests as the Log's rows, without their session,
-// in the page's columns, from 5, at every width: routing whole from 112 at
-// 160 and cut to the room left to its least, 24, at 136, under that folded
-// into stopped, and taking its share of the room past 160 as the Log's does;
-// narrower, its columns leaving as the Log's do. Its heads are the Log's, in
-// text.faint.
 func TestATurnOpenedsRequestsAreTheLogsRowsInThePagesColumns(t *testing.T) {
 	tests := []struct {
 		width int
@@ -335,10 +291,6 @@ func TestATurnOpenedsRequestsAreTheLogsRowsInThePagesColumns(t *testing.T) {
 	}
 }
 
-// A turn open's request in flight is drawn as the Log's row of it is, as it
-// stands at the moment it's drawn, its rows built once: its took counting on
-// to that moment, and answering, its characters as the stream the frame
-// holds then counts them.
 func TestATurnOpensRequestInFlightIsDrawnAsItStands(t *testing.T) {
 	sent := sessionNow.Add(-20 * time.Second)
 	answering := views.Told{
@@ -368,8 +320,6 @@ func TestATurnOpensRequestInFlightIsDrawnAsItStands(t *testing.T) {
 	}
 }
 
-// A click on a request of the turn open shown chooses it; its heads and its
-// foot take none.
 func TestATurnOpenedsRequestsShownAreTargets(t *testing.T) {
 	shown := turnOpened()
 	shown.RequestsScroll = 3
@@ -391,9 +341,6 @@ func TestATurnOpenedsRequestsShownAreTargets(t *testing.T) {
 	}
 }
 
-// The turns scroll a row at a time over the turn open's rows too, saying how
-// many turns, not rows, are out of view; the turn open's requests scroll
-// within their own rows, five at a time.
 func TestATurnOpenedScrollsWithTheTurns(t *testing.T) {
 	shown := turnOpened()
 	shown.Scroll = 3
@@ -409,11 +356,6 @@ func TestATurnOpenedScrollsWithTheTurns(t *testing.T) {
 	}
 }
 
-// The Log's details card opens over a session's page by the turn open's
-// request chosen: placed over its line, a row between, the line kept bright
-// as the page fades, and without s, as its session's page is the one it's
-// over; centred where it fits by its line on neither side, the
-// page's turns lifting for no card, where the Log's table would.
 func TestTheLogsCardOverASessionsPageIsPlacedByItsRequestChosen(t *testing.T) {
 	tests := []struct {
 		name            string

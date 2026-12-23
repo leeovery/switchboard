@@ -6,11 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// USAGE's rows are worked out from its layout, never by drawing it: in
-// every form the Overview lays it out in, as it gives way and with its big
-// bars, grouped either way, at every width, they're the rows it draws, its
-// key line after a blank row among them; and the block ends where its
-// drawing does.
 func TestUSAGEsRowsWorkedOutAreTheRowsItDraws(t *testing.T) {
 	t.Parallel()
 	docs := map[string]status.Document{
@@ -47,12 +42,8 @@ func TestUSAGEsRowsWorkedOutAreTheRowsItDraws(t *testing.T) {
 	}
 }
 
-// usageDrawnRows are the rows b takes drawn whole on a canvas that grows,
-// its key line after a blank row. The rows drawn before the key line are
-// held to the row after the block's last, as it says: never past it, and
-// reaching it wherever the block draws a row with a cell to draw it in. With
-// no rows it ends on headings' blank rows, and a column wide its last row's
-// words start past its edge, so there the drawing stops short.
+// With no rows the block ends on headings' blank rows, and a column wide its last
+// words start past the edge: there the drawing stops short.
 func usageDrawnRows(t *testing.T, b usageBlock) int {
 	t.Helper()
 	c := growing(b.width)

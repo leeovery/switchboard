@@ -9,10 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A peak is coloured by its level, as usage colours a share, but bold
-// state.destructive where it hit its limit, at its cap, as views marks it,
-// and never by its figure alone; this week's so far is in the ink given,
-// and one not known is a faint dash.
 func TestAPeakIsColouredByItsLevelBoldAtItsCap(t *testing.T) {
 	peak := func(share float64, open bool) views.WeekPeak { return views.WeekPeak{Share: new(share), Open: open} }
 	atCap := func(share float64) views.WeekPeak { return views.WeekPeak{Share: new(share), AtCap: true} }
@@ -38,11 +34,6 @@ func TestAPeakIsColouredByItsLevelBoldAtItsCap(t *testing.T) {
 	}
 }
 
-// A week's column fills from the bottom to its peak, as a whole percent,
-// its top cell in eighths: where the look blends, a whole cell a space on
-// the ramp's colour and a part one its eighth block; where it doesn't, in
-// blocks; a peak over its limit fills the column; a week of no use is ▁
-// along the bottom; and one not known draws nothing.
 func TestAWeeksColumnFillsFromTheBottomItsTopCellInEighths(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	const rows, cells = 3, 5
@@ -50,8 +41,7 @@ func TestAWeeksColumnFillsFromTheBottomItsTopCellInEighths(t *testing.T) {
 		name string
 		look Look
 		peak views.WeekPeak
-		// want are the column's rows, top first, as text, and inked its
-		// rows inked, the rest left blank.
+		// rows are top first; inked is those with ink, the rest left blank.
 		want  [rows]string
 		inked int
 	}{

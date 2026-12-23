@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pastPeriodTokens is Accounts' Tokens' page over a past period, as the
-// views give it: periodTokens' rows and total, none so far.
 func pastPeriodTokens() *views.TokensPage {
 	page := periodTokens()
 	for i := range page.Periods {
@@ -22,8 +20,6 @@ func pastPeriodTokens() *views.TokensPage {
 	return page
 }
 
-// stepsBack is the period of the length given the steps given before now's,
-// as < steps back to it.
 func stepsBack(t *testing.T, length views.Length, steps int) views.Period {
 	t.Helper()
 	p := length.Now()
@@ -37,13 +33,8 @@ func stepsBack(t *testing.T, length views.Length, steps int) views.Period {
 	return p
 }
 
-// The widths Tokens over a past period is held at: a phone's, the phone
-// frames', an iPad's and a laptop's, its columns leaving as it narrows.
 var tokensPastWidths = []int{52, 73, 104, 160}
 
-// Over a past period, no figure of Tokens brightens as a look changes it,
-// neither a row's, the total's nor a row either is split into, at any
-// width or split: the period holds no today.
 func TestTokensOverAPastPeriodBrightenNothing(t *testing.T) {
 	period := stepsBack(t, views.LengthThirtyDays, 1)
 	for _, width := range tokensPastWidths {
@@ -64,21 +55,11 @@ func TestTokensOverAPastPeriodBrightenNothing(t *testing.T) {
 	}
 }
 
-// tokensNumber reports whether the number is one of Tokens' figures: a row's
-// still running, a row it's split into, or the total's.
 func tokensNumber(n Number) bool {
 	return n.Kind == NumberTokens || n.Kind == NumberTokensSplit ||
 		n.Kind == NumberPeriod && strings.HasPrefix(n.Of, "tokens ")
 }
 
-// Over a past period, Tokens' columns stand where they do at now, at every
-// width and split: none leaves and none moves for the dial. The total's row
-// is named by the dial, as "30 days to 29 Aug", where it fits: in the names'
-// column, or where the split's column has left, run on into the first
-// count's cells, a cell before its figure. Where it doesn't, as at 160
-// columns, or a past 12 months' at 73, it's named by the dial's short name,
-// never cut, and never one that says now: the week two weeks back at 160, and
-// a day in another year by its date with its year.
 func TestTokensOverAPastPeriodNameTheTotalByTheDial(t *testing.T) {
 	tests := []struct {
 		length views.Length
@@ -125,10 +106,8 @@ func TestTokensOverAPastPeriodNameTheTotalByTheDial(t *testing.T) {
 	}
 }
 
-// The total's name runs on to a cell before the first count's figure, and
-// no further: at 104 columns, by account, a past 30 days' name fills its room
-// to the cell, and is drawn; a past 12 weeks' is a cell longer, and gives way
-// to the dial's short name.
+// At 104 columns by account a past 30 days' name fills its room to the cell; a
+// past 12 weeks' is one longer.
 func TestTokensPastTotalKeepsACellBeforeTheFigure(t *testing.T) {
 	tests := []struct {
 		length views.Length
@@ -152,7 +131,6 @@ func TestTokensPastTotalKeepsACellBeforeTheFigure(t *testing.T) {
 	}
 }
 
-// figuresOf is the row past its name, its figures where they stand.
 func figuresOf(row, name string) string {
 	return strings.Repeat(" ", len(name)) + strings.TrimPrefix(row, name)
 }

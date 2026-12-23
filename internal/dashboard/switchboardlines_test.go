@@ -12,12 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// At every width from 100 to 200, the scene's Switchboard draws each part
-// where its columns put it: each call's directory cut to its cells,
-// what it's doing, where it came from, short where ▸ drops its from, and its
-// plug; the jacks; and each line, its name, its window's label, its bar's
-// cells, its percentage after them, and its words, in usage's short form
-// where the board's turns take it.
 func TestEveryWidthDrawsTheSwitchboardsPartsWhereItsColumnsPutThem(t *testing.T) {
 	doc := usageWorld()
 	for width := 100; width <= 200; width++ {
@@ -54,13 +48,6 @@ func TestEveryWidthDrawsTheSwitchboardsPartsWhereItsColumnsPutThem(t *testing.T)
 	}
 }
 
-// The scene's lines compact as rows run short, each a step on: at 160 by 37,
-// each line as usage draws it; by 29, no blank rows within a line; by 24,
-// two rows a line, its week and 5-hour side by side; by 18, one row a line,
-// its name, its week and how it stands. The lines are 3 blank rows apart
-// where the rows hold them so, else as few as the step's gap: 2 at step 1, 1
-// at step 2, none from step 3. The key is over the key line at each, from
-// column 0.
 func TestTheLinesCompactAsRowsRunShort(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -104,12 +91,7 @@ func TestTheLinesCompactAsRowsRunShort(t *testing.T) {
 	}
 }
 
-// At step 3, a line's week and 5-hour are side by side on the row under its
-// name: each its label, its bar, a cell and its percentage, the two bars
-// sharing the lines' width, ⌊(width − 32) ÷ 2⌋ cells each, ending at the last
-// column, no words; at step 4, its week's bar is 14 cells from the name
-// column, and how it stands 21 cells on, short where the lines are narrower
-// than 74 columns.
+// Each bar is ⌊(width − 32) ÷ 2⌋ cells.
 func TestTheCompactLinesSitSideBySideThenOnOneRow(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -137,8 +119,6 @@ func TestTheCompactLinesSitSideBySideThenOnOneRow(t *testing.T) {
 	}
 }
 
-// usageLacking has the accounts with the ids given read without a 5-hour
-// window, as a verified Ultra account is.
 func usageLacking(ids ...string) func(*status.Document) {
 	return func(doc *status.Document) {
 		for i := range doc.Accounts {
@@ -149,11 +129,6 @@ func usageLacking(ids ...string) func(*status.Document) {
 	}
 }
 
-// At each step, a line's 5-hour its account has no limit in draws no bar
-// and no percentage: its label, then usage's short words, no limit, as the
-// label names the window: stacked, from where its bar would start; side by
-// side at step 3, in its bar's cells. A line whose account has the window
-// keeps its bar and percentage.
 func TestALinesFiveHourItsAccountLacksSaysSoInPlaceOfItsMeter(t *testing.T) {
 	doc := usageWorld(usageLacking("work"))
 	tests := []struct {
@@ -176,11 +151,6 @@ func TestALinesFiveHourItsAccountLacksSaysSoInPlaceOfItsMeter(t *testing.T) {
 	}
 }
 
-// A meter of a window its account has no limit in draws usage's words in
-// text.subtle across its bar's and percentage's cells, and nothing past
-// them: beside a label naming the window, short at any width; else in full
-// where those cells hold "no 5-hour limit", else short, by the cells alone,
-// so every meter of a width reads alike.
 func TestAMeterOfAWindowItsAccountLacksSaysSoInFullWhereItFits(t *testing.T) {
 	m := usageWorld(usageLacking("work")).At(routedAt, claudeLike)
 	work, _ := m.Account("work")
@@ -213,10 +183,6 @@ func TestAMeterOfAWindowItsAccountLacksSaysSoInFullWhereItFits(t *testing.T) {
 	}
 }
 
-// The bars the lines draw are those a watch eases, each as full as it's
-// used: every window at steps 1 and 2, the week and the 5-hour at step 3,
-// and the week alone from step 4; never one its account goes without, as
-// personal's unused Fable week.
 func TestTheBarsEasedAreTheLinesBarsAtTheirStep(t *testing.T) {
 	tests := []struct {
 		height int
@@ -239,12 +205,8 @@ func TestTheBarsEasedAreTheLinesBarsAtTheirStep(t *testing.T) {
 	}
 }
 
-// On a line of one row, the pin's mark ends the row where it clears the
-// percentage before it and leaves the account's words their first clause
-// whole, and is left out where it doesn't: the meter is never drawn over,
-// and how the account stands is never given up for the mark. At 140
-// columns, side's ● open leaves its mark room, and personal's ■ limit
-// reached and work's ● at its cap leave theirs none.
+// At 140 columns side's ● open leaves the mark room, and personal's and work's
+// words don't.
 func TestThePinsMarkNeverDrawsOverALinesMeterOrItsFirstWords(t *testing.T) {
 	doc := pinnedWorld()
 	marks := map[string]string{"personal": "● pinned", "side": "● pinned", "work": "✕ out of the pool"}
@@ -283,9 +245,6 @@ func TestThePinsMarkNeverDrawsOverALinesMeterOrItsFirstWords(t *testing.T) {
 	}
 }
 
-// scrolledToLine is f at step 5 scrolled to show laid's i-th line, a row at
-// a time where byRows, else an account at a time, and the frame's row its
-// line is drawn on.
 func scrolledToLine(f Frame, doc status.Document, laid boardLayout, i int, byRows bool) (Frame, int) {
 	most, ln := f.Scrolling(doc, routedAt).Most, laid.lines[i]
 	if byRows {
@@ -296,12 +255,6 @@ func scrolledToLine(f Frame, doc status.Document, laid boardLayout, i int, byRow
 	return f, f.top() + ln.top + min(f.Scroll, 1) - laid.lines[f.Scroll].first
 }
 
-// An account whose cap the pin spends says the pin once, on the Switchboard
-// and on its lanes alike: where ● pinned ends its name row, its words say
-// nothing of the pin; where the mark hasn't the room, it isn't drawn, and its
-// words are whole, saying the pin themselves where they fit, as on the
-// Switchboard's one-row lines at 140 columns, work labelled in 12 cells, and
-// not where they don't, as on the lanes at 34.
 func TestThePinIsSaidOnceOnTheSwitchboardAndItsLanes(t *testing.T) {
 	doc := usageWorld(usagePinned("work"))
 	labelled := usageWorld(usagePinned("work"), account("work", func(a *status.Account) { a.Label = "work-clients" }))
@@ -341,10 +294,6 @@ func TestThePinIsSaidOnceOnTheSwitchboardAndItsLanes(t *testing.T) {
 	}
 }
 
-// A line's state words take at least leastStanding cells, the widest short
-// lead of a state of an account as a whole, as status words it, so a
-// rewording there that changes the widest fails here. A model's own lead is
-// wider by its window's label, and is cut.
 func TestTheLinesStateWordsLeastIsTheWidestShortLead(t *testing.T) {
 	tokenless := usageAccount("tokenless", 0.2, routedClock(1, 17, 10), 0.2, 0, routedClock(4, 21, 0))
 	tokenless.TokenSet = false
@@ -384,8 +333,6 @@ func TestTheLinesStateWordsLeastIsTheWidestShortLead(t *testing.T) {
 	}
 }
 
-// moreAccounts counts n more accounts, as a line saying what's out of view
-// counts them.
 func moreAccounts(n int) string {
 	if n == 1 {
 		return "1 more account"
@@ -393,18 +340,12 @@ func moreAccounts(n int) string {
 	return fmt.Sprintf("%d more accounts", n)
 }
 
-// tenOnBoard is the Switchboard of ten accounts, height rows tall, scrolled
-// as given.
 func tenOnBoard(height, scroll int) Frame {
 	f := boardFrame(160, height, Look{}, boardOf(boardLook{calls: tenCalls()}), Traffic{})
 	f.Scroll = scroll
 	return f
 }
 
-// At step 5, the lines scroll an account at a time, each with its calls, the
-// key giving way: how many accounts are out of view above is said on the
-// view's first row, and how many below on the row over the key line, each
-// right-aligned; scrolled as far as it goes, the last line shows whole.
 func TestAtStep5TheLinesScrollAnAccountAtATimeWithTheirCalls(t *testing.T) {
 	doc := boardOfTen()
 	f := tenOnBoard(24, 0)
@@ -453,9 +394,6 @@ func TestAtStep5TheLinesScrollAnAccountAtATimeWithTheirCalls(t *testing.T) {
 	}
 }
 
-// Scrolled at step 5, what of the Switchboard's cords is scrolled out of
-// view moves no frame: what travels a call's cord moves frames only while
-// it shows.
 func TestACordScrolledOutOfViewMovesNoFrames(t *testing.T) {
 	doc := boardOfTen()
 	traffic := Traffic{Calls: map[Plug]Call{{Session: idF3B1, Account: "studio"}: askingOn(3, 40)}}

@@ -102,15 +102,10 @@ func TestAWindowsWordsSayHowItStandsInFullAndShort(t *testing.T) {
 	}
 }
 
-// lacking is a window named as given that its account has no such limit of.
 func lacking(name string) status.WindowNow {
 	return status.WindowNow{Name: name, Kind: status.WindowNone}
 }
 
-// A window held back keeps what holds it short, at its cap or at a limit,
-// so the words say why where the ink alone would: short, "cap · back Mon";
-// narrower, where that doesn't fit, "cap · Mon"; narrower still, "back Mon";
-// and in fewer cells, the narrowest cut short.
 func TestAHeldWindowsShortWordsKeepWhatHoldsItAsTheyNarrow(t *testing.T) {
 	capped := wordsOf(status.WindowNow{Kind: status.WindowCapped, At: on(5, 20, 0)}, printNow)
 	limited := wordsOf(status.WindowNow{Kind: status.WindowLimited, At: on(4, 1, 0)}, printNow)
@@ -168,13 +163,6 @@ func TestWordsAreInFullFrom70ColumnsWhereTheyFitTheirRoom(t *testing.T) {
 	}
 }
 
-// The widest words in full are as wide as the widest any window's words say
-// within the week, a reading on another day by its weekday, so every full
-// form that names a weekday fits them, with its time: a cap's or a limit's
-// end on another day, and an allowance of the whole window a day, among
-// them. A reading over a week back, by its date, is wider, and takes its
-// short form there, which says the date still. Short, a block draws its
-// words in shortCells.
 func TestTheWidestWordsHoldEveryFullForm(t *testing.T) {
 	widest := wordsOf(status.WindowNow{Kind: status.WindowStale, Stale: status.StaleFailed, At: on(30, 22, 10).AddDate(0, -1, 0)}, printNow).full
 	if got := fullWidest(); got != 24 || got != widest.width() {

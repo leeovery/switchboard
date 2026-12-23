@@ -19,9 +19,6 @@ func TestTheSevenTabsInTheirOrder(t *testing.T) {
 	}
 }
 
-// A tab the preferences kept is the tab of that name, whether there is one
-// or not, as a later build may keep one this one doesn't have; but
-// History, retired, is kept as Trends, which took its place.
 func TestATabKeptIsTheOneThatTookItsPlace(t *testing.T) {
 	for kept, want := range map[string]View{
 		"history":     Graphs,
@@ -36,8 +33,6 @@ func TestATabKeptIsTheOneThatTookItsPlace(t *testing.T) {
 	}
 }
 
-// Each tab's own views are named as its heading row names them, the one it
-// opens on first; a tab without any has none.
 func TestEachTabsSubViewsInTheirOrder(t *testing.T) {
 	tests := []struct {
 		view View
@@ -61,9 +56,6 @@ func TestEachTabsSubViewsInTheirOrder(t *testing.T) {
 	}
 }
 
-// Graphs heads its own sections, as the Overview does: no heading row, its
-// view, its first section's heading, from the heading row's row, with
-// nothing over it.
 func TestGraphsHeadsItself(t *testing.T) {
 	for _, width := range []int{160, 52} {
 		f := frameOf(width, 37)
