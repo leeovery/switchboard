@@ -124,8 +124,6 @@ func TestTakePassesOverADescriptorThatIsntAListener(t *testing.T) {
 	}
 }
 
-// inheritable returns the descriptors open in this process that exec leaves
-// open, in order.
 func inheritable(t *testing.T) []int {
 	t.Helper()
 	entries, err := os.ReadDir("/dev/fd")
@@ -146,21 +144,16 @@ func inheritable(t *testing.T) []int {
 	return fds
 }
 
-// flagsOf reports whether the descriptor fd is marked to close on exec, and
-// whether it's open at all.
 func flagsOf(fd int) (closes, open bool) {
 	flags, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
 	return flags&syscall.FD_CLOEXEC != 0, !errors.Is(errno, syscall.EBADF)
 }
 
-// closesOnExec reports whether the descriptor fd is marked to close on exec.
 func closesOnExec(fd int) bool {
 	closes, _ := flagsOf(fd)
 	return closes
 }
 
-// inheritableCopy duplicates f's descriptor as one exec leaves open, as a
-// descriptor a process was started with is, closed as the test ends.
 func inheritableCopy(t *testing.T, f *os.File) int {
 	t.Helper()
 	fd, err := syscall.Dup(descriptorOf(t, f))
@@ -171,7 +164,6 @@ func inheritableCopy(t *testing.T, f *os.File) int {
 	return fd
 }
 
-// descriptorOf returns the descriptor c is on.
 func descriptorOf(t *testing.T, c syscall.Conn) int {
 	t.Helper()
 	raw, err := c.SyscallConn()
@@ -185,7 +177,6 @@ func descriptorOf(t *testing.T, c syscall.Conn) int {
 	return fd
 }
 
-// descriptors returns the descriptors value names, in Variable's form.
 func descriptors(t *testing.T, value string) []int {
 	t.Helper()
 	var fds []int

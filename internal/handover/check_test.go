@@ -96,8 +96,7 @@ func TestAskTellsARefusalApartFromAProgramThatCantAnswer(t *testing.T) {
 	}
 }
 
-// exited is a program's exit with the status it gives, as *exec.ExitError
-// tells it, -1 for one killed by a signal.
+// -1 is a program killed by a signal.
 type exited int
 
 func (e exited) Error() string {

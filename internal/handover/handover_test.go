@@ -20,7 +20,6 @@ func TestAListenerHandedOverServesAConnectionMadeBeforeItsTakenUp(t *testing.T) 
 	tests := []struct {
 		name    string
 		network string
-		// address is where to listen, given a directory of the test's own.
 		address func(dir string) string
 	}{
 		{name: "on TCP", network: "tcp", address: func(string) string { return "127.0.0.1:0" }},
@@ -37,7 +36,6 @@ func TestAListenerHandedOverServesAConnectionMadeBeforeItsTakenUp(t *testing.T) 
 			if err != nil {
 				t.Fatalf("Hold() error = %v", err)
 			}
-			// The server stops taking connections, as it does before exec.
 			_ = ln.Close()
 
 			conn, err := net.Dial(tt.network, address)
@@ -188,9 +186,6 @@ func TestTakeRefusesAValueNotInItsForm(t *testing.T) {
 	}
 }
 
-// recordedExec notes what it was run with, and succeeds, standing in for an
-// exec that replaced the process: what it was handed stays open for a test
-// to take up.
 type recordedExec struct {
 	path      string
 	argv, env []string
@@ -201,8 +196,6 @@ func (e *recordedExec) run(path string, argv, env []string) error {
 	return nil
 }
 
-// hold listens on each network named, by the name given, a unix socket in
-// dir, and holds the listeners, closing them, as a server stopping does.
 func hold(t *testing.T, networks map[string]string, dir string) *handover.Held {
 	t.Helper()
 	listeners := make(map[string]net.Listener)
@@ -227,7 +220,6 @@ func hold(t *testing.T, networks map[string]string, dir string) *handover.Held {
 	return held
 }
 
-// serveOne accepts one connection on ln, and echoes the line it sends.
 func serveOne(t *testing.T, ln net.Listener) {
 	t.Helper()
 	conn, err := ln.Accept()
@@ -244,7 +236,6 @@ func serveOne(t *testing.T, ln net.Listener) {
 	}
 }
 
-// fileOf returns a copy of the socket c is on, closed as the test ends.
 func fileOf(t *testing.T, c syscall.Conn) *os.File {
 	t.Helper()
 	socket, ok := c.(interface{ File() (*os.File, error) })
@@ -265,13 +256,11 @@ func closeAll(listeners map[string]net.Listener) {
 	}
 }
 
-// opaqueListener is a listener whose socket can't be duplicated.
 type opaqueListener struct {
 	net.Listener
 }
 
-// shortTempDir returns a directory of the test's own with a path short enough
-// to hold a unix socket: t.TempDir's can be too long on macOS.
+// t.TempDir's path can be too long for a unix socket on macOS.
 func shortTempDir(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "ho")
