@@ -63,6 +63,7 @@ type heldAnswer struct {
 }
 
 func (rp *replay) RoundTrip(out *http.Request) (*http.Response, error) {
+	defer rp.ex.body.letGo()
 	for {
 		resp, err := rp.send(out)
 		if err != nil {
@@ -77,18 +78,20 @@ func (rp *replay) RoundTrip(out *http.Request) (*http.Response, error) {
 	}
 }
 
-// The body and the token are read afresh for each attempt. Only an answer with
-// success to a request that spends quota is a whole reading of the account.
+// The body and the token are read afresh for each attempt, as out's own body,
+// the client's, is spent. The transport opens the body again itself if an HTTP/2
+// connection closes before the upstream began on the request. Only an answer
+// with success to a request that spends quota is a whole reading of the account.
 func (rp *replay) send(out *http.Request) (*http.Response, error) {
 	ex := rp.ex
 	ex.attempts++
 	attempt := out.Clone(out.Context())
 	if out.Body != nil {
-		body, err := out.GetBody()
+		body, err := ex.body.open()
 		if err != nil {
 			return nil, err
 		}
-		attempt.Body = body
+		attempt.Body, attempt.GetBody = body, ex.body.open
 	}
 	// Marked before the token is read, so a token taken up in between counts as
 	// newer, and a refusal of this one isn't held against the account.
