@@ -12,15 +12,12 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// policy primes as Claude's windows are primed: a request starts the
-// five-hour session.
 var policy = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h"}
 
 // zone is the local time zone of every test but those of days the clocks
 // change on: an hour east of UTC.
 var zone = time.FixedZone("UTC+1", 60*60)
 
-// days are the days the tests schedule over.
 var (
 	daytime = config.Day{Start: 8 * time.Hour, End: 23 * time.Hour}
 	// night runs past midnight.
@@ -34,8 +31,7 @@ func TestSlots(t *testing.T) {
 		name     string
 		day      config.Day
 		accounts []string
-		// want are the slots, as account@HH:MM.
-		want []string
+		want     []string
 	}{
 		{name: "three accounts, an hour and forty minutes apart", day: daytime, accounts: []string{"work", "personal", "side"}, want: []string{"work@03:50", "personal@05:30", "side@07:10"}},
 		{name: "two accounts, two and a half hours apart, each taken back to its mark", day: daytime, accounts: []string{"work", "side"}, want: []string{"work@04:10", "side@06:40"}},
@@ -76,8 +72,6 @@ func TestSlotsFallOnMarksAsEvenlyAsTheyAllowBeforeTheDayStarts(t *testing.T) {
 					t.Errorf("%s's slot is %v, want a ten-minute mark whose prime falls before the day starts", slot.Account, slot.At)
 				}
 			}
-			// The steps between the slots, the last's to the first's next
-			// window included, are as even as ten-minute marks allow.
 			var steps []time.Duration
 			for i := range slots {
 				next := slots[0].At + 5*time.Hour
@@ -116,8 +110,7 @@ func TestNoSchedule(t *testing.T) {
 
 func TestNext(t *testing.T) {
 	s, _ := prime.New(daytime, []string{"work", "side"}, policy)
-	// Work's slot is 04:10, side's 06:40, and the day ends at 23:00. Each is
-	// primed just after its slot, as after a reset.
+	// Work's slot is 04:10, side's 06:40, and the day ends at 23:00.
 	running := func(resetsAt time.Time) []quota.Window {
 		return []quota.Window{
 			{Key: "5h", Label: "Session", Utilization: 0.3, ResetsAt: resetsAt},
@@ -236,8 +229,6 @@ func TestClearCountsTheHoursElapsedOnADayTheClocksChange(t *testing.T) {
 	}
 }
 
-// justAfter is a few seconds after a reset or a slot at t, when a prime is
-// sent, so the upstream, its clock a little behind, takes it in after it.
 func justAfter(t time.Time) time.Time {
 	return t.Add(5 * time.Second)
 }
@@ -289,9 +280,7 @@ func TestNextWhenTheSlotFallsTheEveningBefore(t *testing.T) {
 
 func TestAnIdleDayResetsAsTheDesignSays(t *testing.T) {
 	tests := []struct {
-		accounts []string
-		// primes and resets are when each is due, and when each window it
-		// starts resets within the day, as HH:MM.
+		accounts       []string
 		primes, resets []string
 	}{
 		{
@@ -327,11 +316,7 @@ func TestAnIdleDayResetsAsTheDesignSays(t *testing.T) {
 	}
 }
 
-// idleDay primes the accounts from from until until, as each falls due, with
-// nothing else using them, and returns when they were primed, and when the
-// windows the primes started reset within the day, each as HH:MM, in order.
-// Each window starts, as the upstream starts it, at the ten-minute mark its
-// prime falls in.
+// A window starts at the ten-minute mark its prime falls in, as upstream.
 func idleDay(t *testing.T, s prime.Schedule, accounts []string, from, until time.Time) (primes, resets []string) {
 	t.Helper()
 	windows := make(map[string][]quota.Window)
@@ -353,7 +338,6 @@ func idleDay(t *testing.T, s prime.Schedule, accounts []string, from, until time
 	}
 }
 
-// soonest returns the account next due a prime at now or after, and when.
 func soonest(s prime.Schedule, accounts []string, windows map[string][]quota.Window, now time.Time) (string, time.Time, bool) {
 	var first string
 	var due time.Time
@@ -375,10 +359,8 @@ func TestPrimesKeepTheirTimesOfDayOnADayTheClocksChange(t *testing.T) {
 		return time.Date(y, m, d, hour, minute, 0, 0, london)
 	}
 	tests := []struct {
-		name string
-		now  time.Time
-		// want is when work is next due, just after 04:10 on the clock, and
-		// until is when it's due until, the day ending at 23:00 on the clock.
+		name        string
+		now         time.Time
 		want, until time.Time
 	}{
 		{
@@ -411,12 +393,10 @@ func TestPrimesKeepTheirTimesOfDayOnADayTheClocksChange(t *testing.T) {
 	}
 }
 
-// at is a time on the given day of September 2026, an hour east of UTC.
 func at(day, hour, minute int) time.Time {
 	return time.Date(2026, time.September, 27+day, hour, minute, 0, 0, zone)
 }
 
-// slotsOf shows the schedule's slots as account@HH:MM.
 func slotsOf(s prime.Schedule) []string {
 	var slots []string
 	for _, slot := range s.Slots() {
@@ -425,7 +405,6 @@ func slotsOf(s prime.Schedule) []string {
 	return slots
 }
 
-// clock shows a time of day, as the time since midnight, as HH:MM.
 func clock(d time.Duration) string {
 	return time.Time{}.Add(d).Format("15:04")
 }
