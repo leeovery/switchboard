@@ -10,14 +10,9 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// pastThePlay is when the weeks of a margin's pool reset: after the week it
-// plays, so its room is only what it has now.
+// After the week a margin plays, so a pool's room is only what it has now.
 const pastThePlay = playSpan + quota.Day
 
-// halfUsedPool is two Pro accounts, each half its week used, resetting after
-// the play, the pool's use running steadily, its fast rate its day's, none of
-// it held, its week's use share of the room they have together: an
-// account's worth.
 func halfUsedPool(share float64) Pool {
 	day := share / playSpan.Hours()
 	return Pool{
@@ -34,8 +29,7 @@ func halfUsedPool(share float64) Pool {
 
 func TestMarginOfAPoolThatLastsSaysHowMuchBusierItCouldGet(t *testing.T) {
 	tests := []struct {
-		name string
-		// share is the pool's week's use, of the room it has.
+		name      string
 		share     float64
 		wantSpare int
 	}{
@@ -71,8 +65,6 @@ func TestMarginOfAPoolThatRunsOutSaysWhenAndHowMuchLessWouldLast(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := MarginOf(halfUsedPool(tt.share))
 
-			// The room the two have, an account's worth, spent at the day's
-			// rate, within the step each run-out in it is spread across.
 			wantOut := now.Add(hours(playSpan.Hours() / tt.share))
 			if got.Kind != MarginRunsOut || got.Less != tt.wantLess || got.RunsOut.Sub(wantOut).Abs() > playStep {
 				t.Errorf("MarginOf() = %+v, want running out at %v, lasting at %d%% less", got, wantOut, tt.wantLess)
@@ -84,15 +76,13 @@ func TestMarginOfAPoolThatRunsOutSaysWhenAndHowMuchLessWouldLast(t *testing.T) {
 func TestThePoolRunsOutWhereTheLastOfItsRoomRunsOutWithinAStep(t *testing.T) {
 	tests := []struct {
 		name string
-		// in is how far into the play the room runs out.
-		in time.Duration
+		in   time.Duration
 	}{
 		{name: "part-way into a step", in: 30*time.Hour + 4*time.Minute},
 		{name: "as a step ends", in: 30 * time.Hour},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// personal has no room, so work's, half its week, is the pool's.
 			p := halfUsedPool(playSpan.Hours() / tt.in.Hours() / 2)
 			p.Accounts[1].Week.Utilization = 1
 
@@ -106,8 +96,6 @@ func TestThePoolRunsOutWhereTheLastOfItsRoomRunsOutWithinAStep(t *testing.T) {
 }
 
 func TestThePoolRunsOutWhereUseHeldPastAnAccountsRoomFindsNoOther(t *testing.T) {
-	// work's own use, all of the pool's, held on it, runs it out in 10 hours,
-	// as personal, its room spent, has none to take it.
 	p := Pool{
 		Now:    now,
 		Policy: policy,
@@ -126,23 +114,19 @@ func TestThePoolRunsOutWhereUseHeldPastAnAccountsRoomFindsNoOther(t *testing.T) 
 	}
 }
 
-// steadyPool is a pool of the Pro accounts given, its use day Pro weeks an
-// hour, steadily, its fast rate its day's, none of it held on an account.
 func steadyPool(day float64, accounts ...Account) Pool {
 	accounts = slices.Clone(accounts)
 	accounts[0].Fast = day
 	return Pool{Now: now, Policy: policy, Accounts: accounts, Day: day, Held: holding(0)}
 }
 
-// pinned is p, its pin naming the accounts with the given ids.
 func pinned(p Pool, ids ...string) Pool {
 	p.Pinned = ids
 	return p
 }
 
 func TestThePoolRunsOutWhereTheLastOfTheRoomItCanUseRunsOut(t *testing.T) {
-	// fillsAt is the day's rate that spends half a week by 30 hours and 3
-	// minutes in, part-way into the step from 30 hours.
+	// Spends half a week by 30 hours and 3 minutes, part-way into a step.
 	const fillsAt = 0.5 / (30 + 3.0/60)
 	tests := []struct {
 		name   string
@@ -153,13 +137,11 @@ func TestThePoolRunsOutWhereTheLastOfTheRoomItCanUseRunsOut(t *testing.T) {
 		{
 			name: "a reserve holding an account back, only the reserve left",
 			pool: steadyPool(0.015, account("work", week(0.5, pastThePlay), reserved(0.1)), account("personal", week(0.5, pastThePlay))),
-			// 0.4 and 0.5 of a week's room, at 1.5% an hour.
 			want: 60 * time.Hour, within: playStep,
 		},
 		{
 			name: "a pin, its account's reserve spent, falling back once it's out",
 			pool: pinned(steadyPool(0.01, account("work", week(0.5, pastThePlay)), account("personal", week(0.85, pastThePlay), spendable(0.1))), "personal"),
-			// 0.15 of personal's week past its reserve, then work's 0.5.
 			want: 65 * time.Hour, within: playStep,
 		},
 		{
@@ -170,13 +152,11 @@ func TestThePoolRunsOutWhereTheLastOfTheRoomItCanUseRunsOut(t *testing.T) {
 		{
 			name: "a week that resets mid-play, its room back",
 			pool: steadyPool(0.01, account("work", week(0.5, 40*time.Hour)), account("personal", week(1, pastThePlay))),
-			// 0.4 of work's week by its reset, then the whole of its next.
 			want: 140 * time.Hour, within: time.Second,
 		},
 		{
 			name: "a week resetting in the step before the last room runs out in it",
 			pool: steadyPool(fillsAt, account("work", week(0.5, pastThePlay)), account("personal", week(1, 30*time.Hour+2*time.Minute))),
-			// personal, back as the next step starts, takes the use from then.
 			want: 30*time.Hour + 10*time.Minute + hours(1/fillsAt), within: time.Second,
 		},
 		{
@@ -204,15 +184,11 @@ func TestThePoolRunsOutWhereTheLastOfTheRoomItCanUseRunsOut(t *testing.T) {
 	}
 }
 
-// barredUntil has the account take no requests until so long after now, as a
-// refusal of its token lifts then.
 func barredUntil(after time.Duration) func(*Account) {
 	return func(a *Account) { a.TakesFrom = now.Add(after) }
 }
 
 func TestARefusalThatLiftsMidPlayBringsTheAccountsRoomBack(t *testing.T) {
-	// personal's half a week runs out 50 hours on; work, back at 20 hours,
-	// takes the new sessions from then, holding none of the use it had.
 	p := steadyPool(0.01, account("work", week(0.5, pastThePlay), barredUntil(20*time.Hour)), account("personal", week(0.5, pastThePlay)))
 
 	got := MarginOf(p)
@@ -227,9 +203,6 @@ func TestARefusalThatLiftsMidPlayBringsTheAccountsRoomBack(t *testing.T) {
 }
 
 func TestAnAccountBarredAtNowHoldsNoneOfItsUseOnceBack(t *testing.T) {
-	// work's use, all of the pool's, would stay on it from an hour on were
-	// it held there; it isn't, so the pin sends it all to personal, whose
-	// half a week runs out 50 hours on.
 	p := pinned(steadyPool(0.01, account("work", week(0.5, pastThePlay), barredUntil(time.Hour)), account("personal", week(0.5, pastThePlay))), "personal")
 	p.Held = holding(1)
 
@@ -240,9 +213,6 @@ func TestAnAccountBarredAtNowHoldsNoneOfItsUseOnceBack(t *testing.T) {
 
 func TestARefusalLiftingInTheStepTheOthersRunOutInLeavesNoRunOutThere(t *testing.T) {
 	const fillsAt = 0.5 / (30 + 3.0/60)
-	// work's half week runs out 30 hours and 3 minutes on; personal, back at
-	// 30 hours and 5, takes the use from the next step, its half week
-	// running out as long after.
 	p := steadyPool(fillsAt, account("work", week(0.5, pastThePlay)), account("personal", week(0.5, pastThePlay), barredUntil(30*time.Hour+5*time.Minute)))
 
 	got := MarginOf(p)
@@ -253,9 +223,6 @@ func TestARefusalLiftingInTheStepTheOthersRunOutInLeavesNoRunOutThere(t *testing
 }
 
 func TestARefusalLiftingOffAStepBoundaryTakesFromTheNextStep(t *testing.T) {
-	// work has no room, so personal, back 5 hours and 5 minutes on, takes
-	// the pool's use from 5 hours and 10, its half week running out 50
-	// hours after.
 	p := steadyPool(0.01, account("work", week(1, pastThePlay)), account("personal", week(0.5, pastThePlay), barredUntil(5*time.Hour+5*time.Minute)))
 
 	out := outOf(t, Forecast(p), "personal")
@@ -264,9 +231,6 @@ func TestARefusalLiftingOffAStepBoundaryTakesFromTheNextStep(t *testing.T) {
 }
 
 func TestAPinNamingARefusedAccountFallsBackUntilTheRefusalLifts(t *testing.T) {
-	// work takes the pool's use till personal, the pin's, is back 20 hours
-	// on; personal then takes it all, its half week running out 50 hours
-	// later, and work the rest, its 30% left, 30 hours after that.
 	p := pinned(steadyPool(0.01, account("work", week(0.5, pastThePlay)), account("personal", week(0.5, pastThePlay), barredUntil(20*time.Hour))), "personal")
 
 	outs := Forecast(p)
@@ -376,8 +340,6 @@ func TestABusierPoolNeverHasMoreToSpare(t *testing.T) {
 	}
 }
 
-// slack ranks a margin by how much the pool has to spare: what it has to
-// spare, or how much less use would last, below none.
 func slack(m Margin) int {
 	switch m.Kind {
 	case MarginLasts:

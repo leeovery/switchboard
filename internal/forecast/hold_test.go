@@ -8,13 +8,10 @@ import (
 	"time"
 )
 
-// holdFrom is when the hold curve's tests start.
 var holdFrom = time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 
-// holdHours are the hours the hold curve has its points at.
 var holdHours = []time.Duration{time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour, 48 * time.Hour}
 
-// holdPoints are the hold curve's points with the shares given, at holdHours.
 func holdPoints(shares ...float64) []Point {
 	points := make([]Point, len(shares))
 	for i, share := range shares {
@@ -23,21 +20,15 @@ func holdPoints(shares ...float64) []Point {
 	return points
 }
 
-// firstDayPoints are the default curve's points: all of an account's use
-// still on it at each.
 func firstDayPoints() []Point {
 	return holdPoints(slices.Repeat([]float64{1}, len(holdHours))...)
 }
 
-// nearPoints reports whether two curves' points lie at the same hours, with
-// shares within a rounding of each other.
 func nearPoints(a, b []Point) bool {
 	return slices.EqualFunc(a, b, func(p, q Point) bool { return p.After == q.After && nearEstimate(p.Share, q.Share, 1e-12) })
 }
 
 func TestHoldPoints(t *testing.T) {
-	// Answers weighing 30 in all, from sessions on their account for times at
-	// a bin's edge or within it, and none from 6 to 12 hours.
 	binned := Hold{}
 	for _, a := range []struct {
 		weight    float64
@@ -48,8 +39,6 @@ func TestHoldPoints(t *testing.T) {
 	} {
 		binned = binned.Answered(a.weight, a.onAccount, holdFrom)
 	}
-	// One answer from a session new to its account, then a week on one from
-	// a session on its account for two days, weighing e^(−1) as much.
 	aged := Hold{}.Answered(1, 0, holdFrom).Answered(1, 48*time.Hour, holdFrom.Add(7*24*time.Hour))
 	tests := []struct {
 		name string
