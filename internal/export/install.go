@@ -12,19 +12,12 @@ import (
 )
 
 const (
-	// idFile is the install's id's file in the state directory.
-	idFile = "install-id"
-	// idBytes is how many random bytes an id is made of, each two lowercase
-	// hex characters of it.
+	idFile  = "install-id"
 	idBytes = 8
 )
 
-// InstallID returns the install's id, as <state dir>/install-id holds it,
-// making it first where it isn't there: 16 random lowercase hex characters
-// and a line ending, the user's alone. It's made once and never replaced, so
-// two exports at once, the command's and the router's, end up with one id:
-// the second to make it reads the first's. A file there that doesn't hold an
-// id fails, as replacing it would give the Mac another's folder.
+// InstallID makes the id once and never replaces it, so two exports at once end up
+// with one. A damaged file fails, as a new id would give this Mac a new folder.
 func InstallID(stateDir string) (string, error) {
 	path := filepath.Join(stateDir, idFile)
 	id, err := readID(path)
@@ -37,14 +30,11 @@ func InstallID(stateDir string) (string, error) {
 	return readID(path)
 }
 
-// ReadInstallID returns the install's id, as InstallID does, but never makes
-// one: failing, matching fs.ErrNotExist, where none is made yet, as on a Mac
-// that has never exported.
+// ReadInstallID fails with fs.ErrNotExist rather than make an id.
 func ReadInstallID(stateDir string) (string, error) {
 	return readID(filepath.Join(stateDir, idFile))
 }
 
-// readID reads the id the file at path holds.
 func readID(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -57,14 +47,11 @@ func readID(path string) (string, error) {
 	return id, nil
 }
 
-// isID reports whether s is an install's id: 16 lowercase hex characters.
 func isID(s string) bool {
 	return len(s) == 2*idBytes && strings.Trim(s, "0123456789abcdef") == ""
 }
 
-// makeID writes a new id to a file beside path, in dir, which it makes where
-// it isn't there, then links it to path, which fails where path is there,
-// as another maker put its id there first, leaving that one in place.
+// A link, not a rename, so an id another process put there first stays.
 func makeID(dir, path string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

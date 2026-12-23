@@ -9,12 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// The accounts record is exported with its pools: each one the exporting Mac
-// configures marked so and labelled as it's configured, one the record has as
-// this Mac's that the config the router started with lacks marked so and
-// labelled as the config last wrote it, and each removed as the record labels
-// it; and with nothing of what this Mac's config alone makes of them, the
-// pool each account is in, nor how it writes a pool.
 func TestTheAccountsRecordIsExportedWithItsPoolsLabelled(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	first := identity.PoolEntry{ID: "b2n8", Added: recordAdded, First: true, Here: true, Written: identity.PoolWritten{Label: "Default"}}

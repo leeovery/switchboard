@@ -15,14 +15,11 @@ import (
 	"github.com/leeovery/switchboard/internal/export"
 )
 
-// The installs the tests' Macs' folders are of.
 const (
 	installOne = "0123456789abcdef"
 	installTwo = "fedcba9876543210"
 )
 
-// macsFolder writes, at folder, a Mac's folder of the install with the given
-// id, whose export.json is of the given version, holding nothing else.
 func macsFolder(t *testing.T, folder, id string, version int) string {
 	t.Helper()
 	manifest := `{"version":` + strconv.Itoa(version) + `,"install":"` + id + `","exported_at":"2026-10-09T14:42:07Z"}` + "\n"
@@ -30,7 +27,6 @@ func macsFolder(t *testing.T, folder, id string, version int) string {
 	return folder
 }
 
-// stage stages the folders given in importDir, failing t where it can't.
 func stage(t *testing.T, importDir string, folders ...string) {
 	t.Helper()
 	if err := export.Stage(importDir, folders); err != nil {
@@ -38,8 +34,6 @@ func stage(t *testing.T, importDir string, folders ...string) {
 	}
 }
 
-// foldersIn returns the Macs' folders Folders finds in dir, and the folders
-// it passed over as their export.json doesn't read.
 func foldersIn(dir string) (folders, unread []string, err error) {
 	folders, err = export.Folders(dir, func(folder string, why error) {
 		if errors.Is(why, export.ErrUnread) {
@@ -49,14 +43,9 @@ func foldersIn(dir string) (folders, unread []string, err error) {
 	return folders, unread, err
 }
 
-// A folder holding what an export writes without its export.json, as an
-// export cut short leaves one, or a sync not done, is passed over, said so,
-// so another Mac's history never drops out of an import unsaid; one holding
-// nothing an export writes is passed over unsaid.
 func TestFoldersPassesOverAFolderOfAnExportWithoutItsExportJSONSayingSo(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		// put writes the folder's files, besides export.json, where it's set.
 		put  func(t *testing.T, folder string)
 		want bool
 	}{
@@ -98,8 +87,6 @@ func TestFoldersPassesOverAFolderOfAnExportWithoutItsExportJSONSayingSo(t *testi
 	}
 }
 
-// filesUnder returns the paths of the files under root, from root, oldest
-// name first.
 func filesUnder(t *testing.T, root string) []string {
 	t.Helper()
 	var paths []string
@@ -140,9 +127,6 @@ func TestFoldersTakesEachMacsFolderInDirByNamePassingOverTheRest(t *testing.T) {
 	}
 }
 
-// A folder of version 1, as a switchboard from before account ids exported
-// one, or one after them before export.json went to version 2, and one of
-// version 2, from before pools, are taken as a folder of this version is.
 func TestFoldersTakesAFolderOfEveryVersion(t *testing.T) {
 	for _, tc := range []struct {
 		name, manifest string
@@ -166,10 +150,8 @@ func TestFoldersTakesAFolderOfEveryVersion(t *testing.T) {
 
 func TestFoldersPassesOverAFolderWhoseExportJSONDoesntReadSayingSo(t *testing.T) {
 	tests := []struct {
-		name string
-		// broken are the folders in dir whose export.json doesn't read.
-		broken []string
-		// wantFolders are the folders in dir Folders takes.
+		name        string
+		broken      []string
 		wantFolders []string
 	}{
 		{name: "a folder among others", broken: []string{"broken", "mac-" + installTwo}, wantFolders: []string{"mac-" + installOne}},
@@ -209,8 +191,7 @@ func TestFoldersOfNothingButFoldersWhoseExportJSONDoesntReadSaysSoThenFails(t *t
 
 func TestFoldersRefusesAFolderANewerSwitchboardExported(t *testing.T) {
 	tests := []struct {
-		name string
-		// folder is where the newer folder is in dir.
+		name   string
 		folder string
 	}{
 		{name: "the folder given"},

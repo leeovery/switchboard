@@ -39,7 +39,6 @@ func timespec(t time.Time) syscall.Timespec {
 	return syscall.NsecToTimespec(t.UnixNano())
 }
 
-// stagedFile is a file staged beside export.json, as its stat st has it.
 type stagedFile struct {
 	st syscall.Stat_t
 }

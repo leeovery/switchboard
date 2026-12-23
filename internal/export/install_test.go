@@ -12,7 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/export"
 )
 
-// idShape is the shape of an install's id.
 var idShape = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func TestTheInstallsIDIsMadeOnceTheUsersAlone(t *testing.T) {
@@ -47,8 +46,6 @@ func TestTheInstallsIDIsTheOneFoundThere(t *testing.T) {
 	}
 }
 
-// Reading the install's id never makes one: where none is made yet, it
-// fails, saying there's none, and leaves the state directory as it was.
 func TestReadingTheInstallsIDMakesNone(t *testing.T) {
 	state := filepath.Join(t.TempDir(), "switchboard")
 	if id, err := export.ReadInstallID(state); !errors.Is(err, fs.ErrNotExist) {
