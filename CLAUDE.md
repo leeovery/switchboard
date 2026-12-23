@@ -47,12 +47,12 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
 While working, run these with the tests of what you changed alone, without the race detector, as
 `scripts/test-isolated --quick ./internal/views/...`. Before you hand the change over, run once
 without `--quick` those of its packages that start goroutines, use `sync` or are shared between
-goroutines: `dashboard`'s and `views`' tests alone cost some 25 core-minutes that way. Once a change
-is finished, before its PR is marked ready and before merging or pushing to main, run them all on
-the whole, each passing clean. `scripts/gate` does, the detector on, and records a clean tree that
-passes, so a release finds the record and doesn't run them again (`scripts/gated`, mint's
-`pre_tag`). In an orchestrated change that whole run is the orchestrator's, on the merged whole; its
-implementers run what they changed.
+goroutines. Once a change is finished, before its PR is marked ready and before merging or pushing
+to main, run them all on the whole, each passing clean. `scripts/gate` does, the detector on, in
+some 55 core-minutes, 25 of them `dashboard`'s and `views`', and records a clean tree that passes,
+so a release finds the record and doesn't run them again (`scripts/gated`, mint's `pre_tag`). In an
+orchestrated change that whole run is the orchestrator's, on the merged whole; its implementers run
+what they changed.
 
 ```bash
 gofmt -l .               # must print nothing
