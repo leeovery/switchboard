@@ -8,9 +8,6 @@ import (
 	"syscall"
 )
 
-// RemoveIfEmpty removes the directory at dir where nothing's in it, and
-// reports whether it did: one that isn't there, or holds anything, and
-// anything there that isn't a directory, is left as it is.
 func RemoveIfEmpty(dir string) (bool, error) {
 	info, err := os.Lstat(dir)
 	switch {

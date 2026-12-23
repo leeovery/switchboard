@@ -15,9 +15,7 @@ func TestSetAsideKeepsTheNewestThreeOfAName(t *testing.T) {
 	now := time.Unix(1790933400, 0)
 	aside := func(at int64) string { return fmt.Sprintf("state.json.corrupt-%d", at) }
 	tests := []struct {
-		name string
-		// before are the names in the directory before the file's set aside,
-		// beside it, and want those after.
+		name         string
 		before, want []string
 	}{
 		{
@@ -97,7 +95,6 @@ func TestSetAsideLeavesEveryOtherAsItWasWhenTheFileCantGo(t *testing.T) {
 	}
 }
 
-// namesIn returns the names of what dir holds, in order.
 func namesIn(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -111,7 +108,6 @@ func namesIn(t *testing.T, dir string) []string {
 	return names
 }
 
-// sorted returns names in order.
 func sorted(names []string) []string {
 	return slices.Sorted(slices.Values(names))
 }
