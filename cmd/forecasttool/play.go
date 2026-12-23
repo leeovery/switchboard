@@ -16,17 +16,12 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// history is what a state directory recorded, as the playback takes it in:
-// the readings history, whole, in the order read, never empty; and the
-// request ledger's lines, oldest first, read as they're taken in.
+// readings are the whole history, in the order read, and never empty.
 type history struct {
 	readings []readings.Reading
 	lines    iter.Seq[ledger.Held]
 }
 
-// historyIn is the history the state directory stateDir holds by now's
-// clock, of the accounts configured, as policy names their windows, failing
-// where it holds no readings.
 func historyIn(stateDir string, configured config.Accounts, policy score.Policy, now func() time.Time) (history, error) {
 	r := readings.NewReader(stateDir, logger)
 	first, err := r.FirstDay()
@@ -44,24 +39,13 @@ func historyIn(stateDir string, configured config.Accounts, policy score.Policy,
 	return history{readings: read, lines: lines}, nil
 }
 
-// warmUp is how far into a history its forecasts start to be scored: the two
-// days of the readings history a restarted router seeds its state from, so
-// none is scored off a colder start than the router's own.
+// The two days of readings a restarted router seeds its state from, so no
+// forecast is scored off a colder start than the router's own.
 const warmUp = 48 * time.Hour
 
-// played are the forecasts made at the hours of a history that are scored:
-// the router's, as status works them out of the document a playback builds
-// then, and the baseline's, of that document without the router's demand, as
-// a week goes at the pace its use since it started sets. It plays from the
-// first hour after the history's first reading to the hour of its last, and
-// scores from the later of twoDaysIn, the first hour warmUp after that
-// reading, and allRead, the first hour every account configured has had its
-// week read by, as the history keeps only readings that changed, so an
-// account idle since before it began goes unread in it till then, though the
-// router knew its week. That can be after the last hour, and is none, zero,
-// where the history never reads some account's week, as unread names them,
-// as the playback can't stand in for what the router knew of it: then none
-// is scored.
+// allRead is the first hour every account's week had been read. An account idle
+// since before the history began goes unread till it moves, though the router
+// knew its week. Zero if one is never read, and then nothing is scored.
 type played struct {
 	forecasts, baseline []forecast
 	from, to            time.Time
@@ -69,9 +53,6 @@ type played struct {
 	unread              []string
 }
 
-// playBack plays h back through a playback of the accounts configured, as
-// policy judges them, and returns the forecasts made at the hours scored, as
-// played has them: at each hour, all that h holds by then taken in first.
 func playBack(configured config.Accounts, policy score.Policy, h history) played {
 	p := router.NewPlayback(configured, policy)
 	next, stop := iter.Pull(h.lines)
@@ -93,19 +74,17 @@ func playBack(configured config.Accounts, policy score.Policy, h history) played
 	return pl
 }
 
-// take takes in the forecasts doc, built at hour, as policy judges it, makes,
-// the router's and the baseline's, where hour is scored.
 func (pl *played) take(doc status.Document, policy score.Policy, hour time.Time) {
 	if from, ok := pl.scoredFrom(); !ok || hour.Before(from) {
 		return
 	}
 	pl.forecasts = append(pl.forecasts, forecastsIn(doc, policy, hour)...)
+	// Without the router's demand a week goes at the pace of its use so far,
+	// which is the baseline.
 	doc.Demand = nil
 	pl.baseline = append(pl.baseline, forecastsIn(doc.WorkedOut(policy), policy, hour)...)
 }
 
-// scoredFrom is the first hour pl scores, as played says, reporting false
-// where it scores none, as the history never reads some account's week.
 func (pl played) scoredFrom() (time.Time, bool) {
 	if pl.allRead.IsZero() {
 		return time.Time{}, false
@@ -116,10 +95,6 @@ func (pl played) scoredFrom() (time.Time, bool) {
 	return pl.twoDaysIn, true
 }
 
-// readFrom returns the first hour every account configured has had its
-// window named key read by, as read, in the order read, reads it, none where
-// it never reads some account's, and the accounts it never reads it of, in
-// the order configured.
 func readFrom(configured config.Accounts, key string, read []readings.Reading) (time.Time, []string) {
 	first := make(map[string]time.Time, len(configured))
 	for _, r := range read {
@@ -144,7 +119,6 @@ func readFrom(configured config.Accounts, key string, read []readings.Reading) (
 	return hourFrom(last), nil
 }
 
-// hourFrom is the first hour at t or after it.
 func hourFrom(t time.Time) time.Time {
 	hour := t.Truncate(time.Hour)
 	if hour.Before(t) {
@@ -153,8 +127,6 @@ func hourFrom(t time.Time) time.Time {
 	return hour
 }
 
-// forecastsIn are where doc, at at, as policy judges it, has each account's
-// shared week heading, of those it has a forecast of, as forecastOf says.
 func forecastsIn(doc status.Document, policy score.Policy, at time.Time) []forecast {
 	var forecasts []forecast
 	for _, a := range doc.At(at, policy).Accounts {
@@ -166,12 +138,6 @@ func forecastsIn(doc status.Document, policy score.Policy, at time.Time) []forec
 	return forecasts
 }
 
-// forecastOf is where the account with the given id's week w, as it stands
-// at at, is forecast to head, reporting false where nothing's forecast: of a
-// week whose reset isn't known, or has passed since it was read; one that
-// has reached its floor already, or holds its account back for any other
-// reason; and one that heads nowhere the document says. A week that runs out
-// ends then; one that heads short of its floor, at its reset.
 func forecastOf(id string, w status.WindowNow, at time.Time) (forecast, bool) {
 	f := forecast{week: weekOf(id, w.Read.ResetsAt), at: at, used: w.Used}
 	switch {

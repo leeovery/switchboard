@@ -13,23 +13,16 @@ import (
 )
 
 func TestScoresFromTheLaterOfTwoDaysInAndEveryAccountsWeekRead(t *testing.T) {
-	// Work's week, resetting 150 hours in, is read every hour from the first
-	// reading to the last, and forecast short at each hour, unless work's
-	// 5-hour window is read instead, as workKey says; side, where it's
-	// configured, and any account not configured, are read as given.
+	// work's 5-hour window is read instead of its week if workKey says so.
 	sideFrom := hoursIn(60).Add(20 * time.Minute)
 	sideSession := []readings.Reading{{At: sideFrom, Account: "side", Key: "5h", Utilization: 0.3, ResetsAt: hoursIn(64)}}
 	tests := []struct {
 		name        string
 		first, last time.Time
 		workKey     string
-		// sided is set where side is configured, and side are its readings
-		// and those of accounts not configured.
-		sided bool
-		side  []readings.Reading
-		// from, scored and to are the first hour played, the first scored, none
-		// where none is, and the last played; scoredAny, whether any is
-		// scored; unread, the accounts whose week the history never reads.
+		// side are the readings of side, and of accounts not configured.
+		sided            bool
+		side             []readings.Reading
 		from, scored, to time.Time
 		scoredAny        bool
 		unread           []string
@@ -94,8 +87,6 @@ func TestScoresFromTheLaterOfTwoDaysInAndEveryAccountsWeekRead(t *testing.T) {
 	}
 }
 
-// hoursOf are the hours the forecasts of the account with the given id were
-// made at, among forecasts, in the order made.
 func hoursOf(forecasts []forecast, id string) []time.Time {
 	hours := []time.Time{}
 	for _, f := range forecasts {
@@ -106,7 +97,6 @@ func hoursOf(forecasts []forecast, id string) []time.Time {
 	return hours
 }
 
-// hoursFrom are the hours from from to to: none where from is after to.
 func hoursFrom(from, to time.Time) []time.Time {
 	hours := []time.Time{}
 	for hour := from; !hour.After(to); hour = hour.Add(time.Hour) {

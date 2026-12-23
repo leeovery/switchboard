@@ -13,30 +13,23 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// begins is when the scoring tests' history begins: a Monday, on the hour.
 var begins = time.Date(2026, 9, 7, 0, 0, 0, 0, time.UTC)
 
-// hoursIn is n hours after begins.
 func hoursIn(n float64) time.Time {
 	return begins.Add(time.Duration(n * float64(time.Hour)))
 }
 
-// weekRead is a reading of the account's week at utilization, resetting at
-// resets, read at at.
 func weekRead(id string, at time.Time, utilization float64, resets time.Time) readings.Reading {
 	return readings.Reading{At: at, Account: id, Key: "7d", Utilization: utilization, ResetsAt: resets, Source: readings.FromAnswer}
 }
 
 func TestAWeekReachesItsFloorAtItsReserveElseItsLimitOrARejection(t *testing.T) {
-	// Work keeps a tenth back; side keeps nothing back. Each week resets 50
-	// hours in, and the history ends 60 hours in.
 	configured := config.Accounts{{ID: "work", Reserve: 0.1}, {ID: "side"}}
 	resets := hoursIn(50)
 	tests := []struct {
 		name string
 		read []readings.Reading
-		// account is the week's, and reached when it reached its floor: zero
-		// where it didn't.
+		// reached is zero if it didn't reach its floor.
 		account string
 		reached time.Time
 	}{
@@ -70,8 +63,6 @@ func TestAWeekReachesItsFloorAtItsReserveElseItsLimitOrARejection(t *testing.T) 
 }
 
 func TestTheHistoryDoesntSayHowAWeekEndsWhereItEndsFirst(t *testing.T) {
-	// Work's week, read 30% used, resets 50 hours in; the history ends 40
-	// hours in.
 	read := []readings.Reading{weekRead("work", hoursIn(1), 0.3, hoursIn(50)), weekRead("work", hoursIn(40), 0.35, hoursIn(50))}
 
 	if got := outcomesOf(config.Accounts{{ID: "work"}}, "7d", read).of(forecast{week: weekOf("work", hoursIn(50)), at: hoursIn(1)}); got.known {
@@ -80,12 +71,7 @@ func TestTheHistoryDoesntSayHowAWeekEndsWhereItEndsFirst(t *testing.T) {
 }
 
 func TestAWeekResetByHandBeginsARunOfItsOwn(t *testing.T) {
-	// Work's week, resetting 100 hours in, is half used an hour in, used up
-	// 9h12m in, reset by hand 9h30m in, and used up again 60 hours in. Side's,
-	// resetting 100 hours in too, is half used an hour in, reset by hand 5
-	// hours in, before it reached its floor, and used up 50 hours in; then it
-	// dips 2 points 51 hours in, short of a reset by hand. The history ends 70
-	// hours in.
+	// side's dip 51 hours in is short of a reset by hand.
 	read := []readings.Reading{
 		weekRead("work", hoursIn(1), 0.5, hoursIn(100)),
 		weekRead("side", hoursIn(1), 0.5, hoursIn(100)),
@@ -160,8 +146,6 @@ func TestAForecastIsBucketedByHowMuchOfItsWeekWasUsed(t *testing.T) {
 }
 
 func TestAWeekIsForecastWhereItRunsOutElseAtItsResetWhereItHeadsShort(t *testing.T) {
-	// The week, a third used, resets 100 hours in; the forecast is made an
-	// hour in.
 	resets := hoursIn(100)
 	read := status.AsRead{Used: 1.0 / 3, ResetsAt: resets, At: begins}
 	onPace := status.Heading{Kind: score.OnPace, AtReset: 0.8}
@@ -169,7 +153,7 @@ func TestAWeekIsForecastWhereItRunsOutElseAtItsResetWhereItHeadsShort(t *testing
 	tests := []struct {
 		name string
 		w    status.WindowNow
-		// ends is when it's forecast to end: none where it isn't forecast.
+		// Zero where it isn't forecast.
 		ends time.Time
 	}{
 		{name: "running out", w: status.WindowNow{Kind: status.WindowRunsOut, Out: runsOut, Read: read}, ends: hoursIn(40)},
@@ -191,10 +175,7 @@ func TestAWeekIsForecastWhereItRunsOutElseAtItsResetWhereItHeadsShort(t *testing
 }
 
 func TestForecastsScoreAgainstWhatBecameOfTheirWeeks(t *testing.T) {
-	// Work's week, resetting 100 hours in, ran out 50 hours in, then dipped
-	// back below its floor an hour on, short of a reset by hand; side's,
-	// resetting 60 hours in, didn't run out; personal's resets after the
-	// history ends, 80 hours in, short of its floor.
+	// work's dip below its floor after running out is short of a reset by hand.
 	read := []readings.Reading{
 		weekRead("work", hoursIn(50), 1, hoursIn(100)),
 		weekRead("work", hoursIn(51), 0.95, hoursIn(100)),
@@ -237,11 +218,6 @@ func TestForecastsScoreAgainstWhatBecameOfTheirWeeks(t *testing.T) {
 }
 
 func TestAForecastPairsOnlyWithTheHourBeforesOfItsRun(t *testing.T) {
-	// Work's week, resetting 100 hours in, is half used an hour in, used up
-	// 9h12m in, reset by hand 9h30m in, and used up again 60 hours in; the
-	// history ends 70 hours in. It's forecast on time 9 hours in, and on time
-	// an hour on, after the reset by hand, then two hours late an hour after
-	// that, having moved two hours.
 	read := []readings.Reading{
 		weekRead("work", hoursIn(1), 0.5, hoursIn(100)),
 		weekRead("work", hoursIn(9.2), 1, hoursIn(100)),
