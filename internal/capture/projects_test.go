@@ -12,10 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// projectsOf is the world's Projects page over the period given, at the
-// frames' moment, at the frames' prices, weeks from Monday: of each day's
-// sessions as its records' ledger gives them, today's of today's lines, and
-// the List of the sessions its router lists.
 func projectsOf(w accountWorld, period views.Period) views.ProjectsPage {
 	now := worldsNow().now
 	l := w.ledger()
@@ -27,14 +23,12 @@ func projectsOf(w accountWorld, period views.Period) views.ProjectsPage {
 	})
 }
 
-// projectFigures are a project's row's figures, its worth in cents.
 type projectFigures struct {
 	name                     string
 	live, sessions, requests int
 	cents                    int64
 }
 
-// figuresOf are the figures of the row given, its worth to the cent.
 func figuresOf(t *testing.T, name string, totals views.ProjectTotals) projectFigures {
 	t.Helper()
 	if totals.Amount == nil || len(totals.Unpriced) > 0 {
@@ -43,11 +37,6 @@ func figuresOf(t *testing.T, name string, totals views.ProjectTotals) projectFig
 	return projectFigures{name, totals.Live, totals.Sessions, totals.Requests, int64(*totals.Amount / 10_000_000_000)}
 }
 
-// This week the auto world's projects are the design's world's: six, each
-// running a session now, of the design's sessions, summing to Accounts'
-// every account this week, 27 sessions, 5,410 requests and $635; docs and
-// mobile, all of whose sessions ran yesterday or today, as their lines tell
-// them, what the design gives them besides going to the other four.
 func TestTheProjectsOfThisWeekAreTheDesignsWorld(t *testing.T) {
 	page := projectsOf(autoWorld(), views.LengthThisWeek.Now())
 	var got []projectFigures
@@ -66,9 +55,7 @@ func TestTheProjectsOfThisWeekAreTheDesignsWorld(t *testing.T) {
 	}
 }
 
-// Switchboard's eight sessions this week are named by their own
-// directories: three in its worktrees, fix-login, and pools twice, and one
-// in release, whose lines are from before projects.
+// One of the eight has lines from before lines named a project.
 func TestSwitchboardsSessionsKeepTheirWorktreesNames(t *testing.T) {
 	page, ok := projectsOf(autoWorld(), views.LengthThisWeek.Now()).Project(switchboardProject)
 	if !ok {
@@ -84,10 +71,6 @@ func TestSwitchboardsSessionsKeepTheirWorktreesNames(t *testing.T) {
 	}
 }
 
-// Over 12 months the auto world's projects are the design's eight, each with
-// as many sessions as it draws, summing to the year's, 212,885 requests
-// and $24,736; kit last active on Saturday 13 June, the design's Sunday 14
-// June being a day of no requests, and old-site on 2 March.
 func TestTheProjectsOfTwelveMonthsAreTheDesignsWorld(t *testing.T) {
 	page := projectsOf(autoWorld(), views.LengthTwelveMonths.Now())
 	sessions, last := make(map[string]int), make(map[string]string)
@@ -107,8 +90,6 @@ func TestTheProjectsOfTwelveMonthsAreTheDesignsWorld(t *testing.T) {
 	}
 }
 
-// This week's runs, each session's of a day, share their worth among their
-// requests, each spending some, summing to the run's.
 func TestARunsWorthIsSharedAmongItsRequests(t *testing.T) {
 	runs := autoWorld().records().runs
 	for _, d := range []int{thisWeek, thisWeek + 1, today - 1} {
@@ -128,8 +109,6 @@ func TestARunsWorthIsSharedAmongItsRequests(t *testing.T) {
 	}
 }
 
-// Tuesday's runs carry on to 23:30, so Detail over Tue 29 Sep charts hours of
-// them; Monday's and yesterday's take a request each 40 seconds or so.
 func TestTuesdaysRunsCarryOnTo2330(t *testing.T) {
 	runs := autoWorld().records().runs
 	for _, d := range []int{thisWeek, thisWeek + 1, today - 1} {

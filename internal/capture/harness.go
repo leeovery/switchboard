@@ -21,29 +21,20 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// interval is how often a watch reads in full when dashboard isn't told
-// otherwise.
+// The dashboard command's default.
 const interval = 30 * time.Minute
 
-// framesTraceScale is the requests a minute that fill a trace's height in the
-// frames, which pin it, where the live page scales as its rule says; and
-// storyScale, a session's story's, which its frames pin at 8.
+// The frames pin the requests a minute that fill a trace's height, where the
+// live page scales by its own rule.
 const (
 	framesTraceScale = 16
 	storyScale       = 8
 )
 
-// framesKeep is how long the frames' ledger keeps a day's lines: [ledger]
-// keep at 90 days.
 const framesKeep = 90 * 24 * time.Hour
 
-// framesWeekStarts is the day the frames' calendar weeks start on, as their
-// worlds' config sets it.
 const framesWeekStarts = time.Monday
 
-// Frame draws the fixture as a terminal of the given size shows it: a line
-// for each of its rows, styled as the dashboard draws them, each ending in a
-// newline. A printout is drawn as usage prints it instead.
 func (f Fixture) Frame(size watch.Size) string {
 	if f.Printout {
 		return f.printout(size.Width)
@@ -56,17 +47,10 @@ func (f Fixture) Frame(size watch.Size) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// Model is the fixture as Bubble Tea runs it, full screen in a terminal of
-// whatever size: brought to the fixture's moment, its first read taken, so
-// starting it reads nothing more, and from there it takes keys as the
-// dashboard, or setup's screen, does.
 func (f Fixture) Model() tea.Model {
 	return settled{f.atMoment(f.Size)}
 }
 
-// atMoment is the fixture's model on a terminal of the given size, brought to
-// its moment: setup's screen, as settleSetup brings it there, or the
-// dashboard's watch, as settle does.
 func (f Fixture) atMoment(size watch.Size) tea.Model {
 	if f.setup != nil {
 		return f.settleSetup(size)
@@ -74,24 +58,12 @@ func (f Fixture) atMoment(size watch.Size) tea.Model {
 	return f.settle(size)
 }
 
-// watched reports whether the dashboard's watch draws the fixture: neither a
-// printout of usage nor setup's screen.
 func (f Fixture) watched() bool {
 	return !f.Printout && f.setup == nil
 }
 
-// settle builds the dashboard's watch model of the fixture, as watch.New
-// builds it for dashboard, on a terminal of the given size, and brings it to
-// the fixture's moment: its first read lands readAgo before, the terminal
-// says what its background is, then the clock reads the moment, which the
-// screen is drawn at, and the fixture's keys are pressed. A router that
-// stops answering before the moment is read last readAgo before it goes,
-// and found gone as it goes, by R. A fixture with keys pressed before its
-// moment is read first readAgo before those, which are pressed then; then
-// at its moment, read again, by R, so what its ledger has gained since is
-// read. Its timers never fire, so nothing moves from there but what a key
-// does; but a fixture of a page loading has its last key's reads still under
-// way, as underWay has them.
+// Timers never fire, so from the moment on only keys move anything. R reads
+// again, to find the router gone or what the ledger has gained.
 func (f Fixture) settle(size watch.Size) watch.Model {
 	gone := f.router.gone
 	read := !gone.IsZero() && gone.Before(f.now)
@@ -123,9 +95,7 @@ func (f Fixture) settle(size watch.Size) watch.Model {
 	return pressed(m, f.keys)
 }
 
-// underWay is the model with key pressed, every read it asks for still under
-// way, never landing, and what's shown having waited on them long enough to
-// say it's loading, as loadingHeld fires its timers.
+// underWay presses key, but its reads never land: only the loading timers fire.
 func underWay(m watch.Model, key tea.KeyPressMsg) watch.Model {
 	next, cmd := m.Update(key)
 	m = next.(watch.Model)
@@ -137,7 +107,6 @@ func underWay(m watch.Model, key tea.KeyPressMsg) watch.Model {
 	return m
 }
 
-// pressed is the model with the keys given pressed, in turn.
 func pressed(m watch.Model, keys []tea.KeyPressMsg) watch.Model {
 	for _, key := range keys {
 		m = deliver(m, key)
@@ -145,8 +114,6 @@ func pressed(m watch.Model, keys []tea.KeyPressMsg) watch.Model {
 	return m
 }
 
-// config configures the watch of the fixture on a terminal of the given size,
-// by now's clock, as dashboard configures it, its seams the fixture's.
 func (f Fixture) config(size watch.Size, now func() time.Time) watch.Config {
 	source := f.router.by(now)
 	cfg := watch.Config{
@@ -182,9 +149,6 @@ func (f Fixture) config(size watch.Size, now func() time.Time) watch.Config {
 	return cfg
 }
 
-// readers are what the watch of the fixture reads the request ledger, the
-// readings history and the router's events through, by now's clock: its
-// world's records, or, of a printout, which has none, none.
 func (f Fixture) readers(now func() time.Time) (views.Ledger, views.Readings, views.Events) {
 	if f.records == nil {
 		return ledger.NewEmpty(now, ledger.Caps{Shared: claude.SharedWindows()}), readings.Empty{}, events.Empty{}
@@ -192,8 +156,6 @@ func (f Fixture) readers(now func() time.Time) (views.Ledger, views.Readings, vi
 	return f.records.readers(now)
 }
 
-// dressed has the watch cfg configures drawn in t, as the one theme chosen,
-// its themes a capture's; or, colourless, without colour, as NO_COLOR asks.
 func dressed(cfg *watch.Config, t theme.Theme, colourless bool) {
 	if colourless {
 		return
@@ -203,33 +165,27 @@ func dressed(cfg *watch.Config, t theme.Theme, colourless bool) {
 	cfg.Themes, cfg.Prefs = themes, themes
 }
 
-// terminalBackground is what the terminal a tape runs says its background
-// is: the frames' canvas, Nord's.
+// Nord's canvas, as a tape's terminal reports it.
 var terminalBackground = color.RGBA{R: 0x2E, G: 0x34, B: 0x40, A: 0xff}
 
-// themes are a capture's themes, as the theme picker takes them: listed,
-// never looked for in the themes directory, and the preferences, a choice
-// made among them with them, kept for the capture alone, never written.
+// themes is never read from the themes directory, and its preferences are never
+// written.
 type themes struct {
 	listing theme.Listing
 	mu      sync.Mutex
 	prefs   theme.Prefs
 }
 
-// List lists the capture's themes.
 func (t *themes) List() theme.Listing {
 	return t.listing
 }
 
-// Chosen is the choice kept for the capture.
 func (t *themes) Chosen() theme.Choice {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.prefs.Choice
 }
 
-// Update changes the preferences kept for the capture, as a capture writes
-// nothing.
 func (t *themes) Update(change func(*theme.Prefs)) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -237,9 +193,6 @@ func (t *themes) Update(change func(*theme.Prefs)) error {
 	return nil
 }
 
-// listing lists the built-ins, and t where it isn't one, as when the
-// capture tool is given a theme's file, as the themes directory lists a
-// file: taking a built-in's slug, it's never to be picked.
 func listing(t theme.Theme) theme.Listing {
 	var l theme.Listing
 	for _, b := range theme.Builtins() {
@@ -251,8 +204,6 @@ func listing(t theme.Theme) theme.Listing {
 	return l
 }
 
-// deliver gives the model each message, and each that the commands it
-// returns send back, until none is left, as Bubble Tea would, but at once.
 func deliver[M tea.Model](m M, msgs ...tea.Msg) M {
 	for len(msgs) > 0 {
 		next, cmd := m.Update(msgs[0])
@@ -262,8 +213,7 @@ func deliver[M tea.Model](m M, msgs ...tea.Msg) M {
 	return m
 }
 
-// run runs cmd, and every command it batches, returning what they send back.
-// With the model's timers held, none of them waits.
+// With the model's timers held, no command waits.
 func run(cmd tea.Cmd) []tea.Msg {
 	if cmd == nil {
 		return nil
@@ -282,14 +232,10 @@ func run(cmd tea.Cmd) []tea.Msg {
 	}
 }
 
-// held is the watch's timers as a capture keeps them: none fires, so the
-// clock never moves on from the moment drawn, and nothing redraws itself.
 func held(time.Duration, tea.Msg) tea.Cmd {
 	return nil
 }
 
-// timers are the watch's timers as the fixture keeps them: held, but of a
-// page loading, as loadingHeld has them.
 func (f Fixture) timers() func(time.Duration, tea.Msg) tea.Cmd {
 	if f.loading {
 		return loadingHeld
@@ -297,10 +243,6 @@ func (f Fixture) timers() func(time.Duration, tea.Msg) tea.Cmd {
 	return held
 }
 
-// loadingHeld is the watch's timers as a fixture of a page loading keeps
-// them: what's shown having waited watch.LoadingAfter fires at once, as
-// fired, which underWay delivers, the watch taking in nothing of it
-// otherwise; the rest are held.
 func loadingHeld(d time.Duration, msg tea.Msg) tea.Cmd {
 	if d != watch.LoadingAfter {
 		return nil
@@ -308,46 +250,36 @@ func loadingHeld(d time.Duration, msg tea.Msg) tea.Cmd {
 	return func() tea.Msg { return fired{msg: msg} }
 }
 
-// fired is a timer's message, as loadingHeld fires it.
 type fired struct {
 	msg tea.Msg
 }
 
-// clock is a fixture's clock, which stands still where it's set.
 type clock struct {
 	now time.Time
 }
 
-// read reads the clock.
 func (c *clock) read() time.Time {
 	return c.now
 }
 
-// quiet posts nothing: a capture never notifies.
 type quiet struct{}
 
-// Notify posts nothing.
 func (quiet) Notify(context.Context, string) error {
 	return nil
 }
 
-// reached is the clock reaching a fixture's moment: the watch takes it in as
-// any message, doing nothing with it but drawing its screen there afresh,
-// as a tick would.
+// reached is a message the watch only redraws on, as it would on a tick.
 type reached struct{}
 
-// settled is a fixture's model brought to its moment, as Bubble Tea runs it:
-// starting it reads nothing, its first read taken already.
+// settled has taken its first read already, so Init starts nothing.
 type settled struct {
 	tea.Model
 }
 
-// Init starts nothing.
 func (settled) Init() tea.Cmd {
 	return nil
 }
 
-// Update takes in a message as the fixture's model does.
 func (s settled) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := s.Model.Update(msg)
 	return settled{next}, cmd

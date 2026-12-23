@@ -8,13 +8,9 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// moreProjects are the projects the world of many projects adds to the
-// scene's, each a session of its own this morning on work.
+// Enough more projects that Projects' list runs well past its rows.
 const moreProjects = 29
 
-// moreProjectsLines are the lines of the sessions moreProjects adds, the
-// nth in ~/Code/repo-NN from 08:n, its id starting with n's four hex
-// digits, its turns sampled from seed n over its first 10+n minutes.
 func moreProjectsLines(now time.Time) []ledger.Line {
 	var lines []ledger.Line
 	for n := 1; n <= moreProjects; n++ {
@@ -27,9 +23,6 @@ func moreProjectsLines(now time.Time) []ledger.Line {
 	return lines
 }
 
-// manyProjects is the scene's world with moreProjects more projects this
-// week, so Projects' list runs well past the rows it takes, as a busy
-// machine's does.
 func (a accountWorlds) manyProjects() accountWorld {
 	return a.kept("manyProjects", func() accountWorld {
 		w := a.scene()

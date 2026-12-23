@@ -8,11 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// d28cPlan is d28c as its page draws it (session2.D28C, session_final.D28C):
-// in ~/Code/switchboard, started at 12:02:10, its 13 turns, on work until work
-// reached its cap, then on side from 14:31, its newest turn's request out
-// since 14:42:00, asking, as the Log draws it; turn 12's first five requests
-// as its opened turn draws them.
 func d28cPlan(now time.Time) sessionPlan {
 	return sessionPlan{
 		id: idD28C, dir: "~/Code/switchboard", start: clockAt(now, 0, 12, 2, 0), first: clockAt(now, 0, 12, 2, 10),
@@ -32,10 +27,6 @@ func d28cPlan(now time.Time) sessionPlan {
 	}
 }
 
-// d28cTurn12 are the first five requests of d28c's turn 12 as its opened turn
-// draws them (session_final.REQUESTS): two on work, then, work at its cap,
-// one on side writing the whole context again there, as a request's details
-// in the Log draw it, a side request, and one reading the context back.
 func d28cTurn12(now time.Time) []ledger.Line {
 	at := func(minute, second int) time.Time { return clockAt(now, 0, 14, minute, second).UTC() }
 	asked := func(when time.Time, model, account, class string, first, took float64, tokens usageTokens, stop string, tools ...string) ledger.Line {
@@ -62,12 +53,8 @@ func d28cTurn12(now time.Time) []ledger.Line {
 	}
 }
 
-// quietDir is the directory 9c2e runs in.
 const quietDir = "~/Code/website"
 
-// quietPlan is 9c2e as its page draws it (session2.QUIET): in ~/Code/website,
-// started at 11:55:31, on personal since, its ten turns sampled from seed 7,
-// idle since its last.
 func quietPlan(now time.Time) sessionPlan {
 	return sessionPlan{
 		id: id9C2E, dir: quietDir, start: clockAt(now, 0, 11, 55, 0), first: clockAt(now, 0, 11, 55, 31),
@@ -76,10 +63,6 @@ func quietPlan(now time.Time) sessionPlan {
 	}
 }
 
-// endedPlan is b9c4 as its page draws it (session2.ENDED, session_final.ENDED):
-// in ~/Code/switchboard, yesterday from 13:20, on work, then on side from
-// 14:58, when work reached its cap, as the readings have it, its 16 turns
-// sampled from seed 11, its last from 18:36.
 func endedPlan(now time.Time) sessionPlan {
 	turns := turnsFrom([][2]int{{0, 322}}, 11)
 	last := &turns[len(turns)-1]
@@ -92,11 +75,6 @@ func endedPlan(now time.Time) sessionPlan {
 	}
 }
 
-// resumedPlan is f41a as its page draws it (session2.RESUMED,
-// session_final.RESUMED): in ~/Code/api, yesterday from 16:40 on side, idle
-// from 18:05, then today from 09:12 on personal, rescored after its idle, its
-// cache gone, its 21 turns sampled from seed 3, an answer streaming in its
-// newest, to a request out since 14:41:47.
 func resumedPlan(now time.Time) sessionPlan {
 	return sessionPlan{
 		id: idF41A, dir: "~/Code/api", start: clockAt(now, -1, 16, 40, 0),
@@ -107,14 +85,9 @@ func resumedPlan(now time.Time) sessionPlan {
 	}
 }
 
-// rescoredF41A is why f41a went to personal as it came back, as the router
-// writes it: rescored after its idle from its last request yesterday, at
-// 18:04:38, to its first today, at 09:12:15, where the frame, rounding it,
-// says 15h.
+// From 18:04:38 yesterday to 09:12:15 today, which the frame rounds to 15h.
 var rescoredF41A = status.Rescored(15*time.Hour + 7*time.Minute)
 
-// heldAsWritten is the lines as the ledger holds them, each with its JSON as it's
-// written.
 func heldAsWritten(lines []ledger.Line) []ledger.Held {
 	kept := make([]ledger.Held, len(lines))
 	for i, l := range lines {

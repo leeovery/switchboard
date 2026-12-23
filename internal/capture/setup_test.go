@@ -14,24 +14,14 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/watch"
 )
 
-// Setup's least, as dashboard.Setup draws it: its title row's name and tabs
-// whole, 95 columns, and its chrome round its page's least rows, 25.
+// The title row's name and tabs take 95 columns whole, and the chrome with the page's least rows
+// 25.
 const (
 	setupLeastWidth  = 95
 	setupLeastHeight = 25
 	makeItLarger     = "Make the terminal larger."
 )
 
-// Every fixture of setup's screen, at a grid of sizes either side of its
-// least: at its least and larger, it fills the terminal, no row wider than
-// it, its chrome, the title row, the status line, the rows round them and
-// the key line on its last row, read as those of the same screen drawn as
-// tall as anything fits, so no page draws on them, and its page's heading
-// on its row; and where the page has a row chosen, it shows it; but where a
-// card is open over the page, the card whole, placed by the dashboard
-// Card's rule, and the key line empty, as the card's keys are its own, the
-// rows down to the heading held but for the cells under the card; smaller
-// either way, it says only to make the terminal larger.
 func TestSetupsScreenIsWholeOrSaysToMakeTheTerminalLarger(t *testing.T) {
 	widths := []int{30, 52, 80, 94, 95, 96, 120, 160, 230}
 	heights := []int{8, 16, 24, 25, 26, 37, tallest}
@@ -95,20 +85,10 @@ func TestSetupsScreenIsWholeOrSaysToMakeTheTerminalLarger(t *testing.T) {
 	}
 }
 
-// setupCard is a card drawn over setup's screen, as cardOn finds it: the
-// rows of its top edge and its bottom edge, and the cells it takes across,
-// from x, w wide.
 type setupCard struct {
 	top, bottom, x, w int
 }
 
-// cardOn finds the card titled title, its keys keys, drawn over setup's
-// screen, height rows tall, as rows, and says what's wrong with it, ""
-// where nothing is: its top edge where the dashboard Card's one rule places
-// it, centred down the screen, and so under the status line; its last row
-// but one blanks, then its keys, then the two blanks to its line, as the
-// dashboard Card right-aligns them; its bottom edge over the key line; and
-// the key line empty, as its keys are its own.
 func cardOn(rows []string, height int, title, keys string) (setupCard, string) {
 	top := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, "╭─ "+title+" ─") })
 	if top < 0 {
@@ -134,14 +114,10 @@ func cardOn(rows []string, height int, title, keys string) (setupCard, string) {
 	return c, ""
 }
 
-// outside is row without the cells the card takes across: those before it,
-// and those after it, the blanks at the end trimmed.
 func (c setupCard) outside(row string) string {
 	return ansi.Cut(row, 0, c.x) + "│" + strings.TrimRight(ansi.Cut(row, c.x+c.w, ansi.StringWidth(row)), " ")
 }
 
-// The card check holds a card's place to the dashboard Card's rule: the add
-// card's fixture, its card moved a row up at 37 rows, is caught.
 func TestTheCardCheckHoldsTheCardsPlace(t *testing.T) {
 	f := fixture(t, "setup-add-first-160")
 	rows := setupRows(t, f, 160, 37)
@@ -155,8 +131,6 @@ func TestTheCardCheckHoldsTheCardsPlace(t *testing.T) {
 	}
 }
 
-// chosenRow is the row of rows that's chosen, as ▌ leads it: "" where none
-// is.
 func chosenRow(rows []string) string {
 	for _, row := range rows {
 		if strings.HasPrefix(row, "▌") {
@@ -166,9 +140,6 @@ func chosenRow(rows []string) string {
 	return ""
 }
 
-// The rows of setup's screen: its status line's; its page's heading's; the
-// first under it; and those after its page's last, the blank row and the key
-// line.
 const (
 	setupStatusRow  = 2
 	setupHeadingRow = 4
@@ -176,21 +147,13 @@ const (
 	setupUnderPage  = 2
 )
 
-// The sizes the paging sweep draws setup's screen at: its least, and either
-// side of where its pages reflow.
 var (
 	setupPagedWidths  = []int{95, 120, 160}
 	setupPagedHeights = []int{25, 26, 28, 30, 37}
 )
 
-// Every fixture of setup's screen, at a grid of sizes from its least, paged
-// down from where it opens, a page at a time, as far as it goes: each page
-// shows the page's heading on its row; a table's heads are never drawn
-// without the row under them, but kept on the page's first row; the line
-// saying what's out of view names no keys where the page chooses its rows;
-// and between them, the pages show every row the page draws as tall as it
-// all fits. A fixture with a card open is passed over: the card takes every
-// key, and covers what's under it, which the page's own fixture pages.
+// A fixture with a card open is passed over: the card takes every key and covers the page, which
+// the page's own fixture pages.
 func TestSetupsPagesShowEveryRowTheyDraw(t *testing.T) {
 	var swept int
 	for _, name := range Names() {
@@ -232,11 +195,6 @@ func TestSetupsPagesShowEveryRowTheyDraw(t *testing.T) {
 	}
 }
 
-// checkSetupPage checks a page of setup's screen, drawn width cells wide and
-// height tall, as rows, against the screen drawn as tall as it all fits, as
-// tall: its heading on its row; a table's heads not on its last row, nor
-// over a blank one, but where they're kept on its first; and where it has a
-// row chosen, what's out of view said naming no keys.
 func checkSetupPage(t *testing.T, width, height int, rows, tall []string) {
 	t.Helper()
 	if rows[setupHeadingRow] != tall[setupHeadingRow] {
@@ -254,9 +212,6 @@ func checkSetupPage(t *testing.T, width, height int, rows, tall []string) {
 	}
 }
 
-// setupRows are the rows of the fixture's frame on a terminal of the size
-// given, as plain text, failing the test unless there are as many as it's
-// tall.
 func setupRows(t *testing.T, f Fixture, width, height int) []string {
 	t.Helper()
 	rows := strings.Split(strings.TrimSuffix(Plain(f.Frame(watch.Size{Width: width, Height: height})), "\n"), "\n")
@@ -266,8 +221,6 @@ func setupRows(t *testing.T, f Fixture, width, height int) []string {
 	return rows
 }
 
-// The fake's Priming skips the step as setup does, by its accounts' plans,
-// never by a fixture's say.
 func TestTheFakesPrimingSkipsByItsAccountsPlans(t *testing.T) {
 	onMax := func(now time.Time) setupSteps {
 		steps := everyAccountUltra(now)

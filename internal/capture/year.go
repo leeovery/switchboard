@@ -14,37 +14,27 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// monthWorths are BY MONTH's months as the frames draw them, from October
-// 2025, the first of the last 12 months, to September 2026, each its worth
-// in dollars (acct11.MONTHS): each has 8.6 requests a dollar, and a 5-hour
-// limit reached for each $52, as the frames work them out.
+// BY MONTH's worth in dollars, October 2025 to September 2026.
 var monthWorths = []float64{1180, 1340, 1210, 1560, 1720, 1980, 2150, 2330, 2470, 2690, 2860, 3120}
 
-// The rates the frames' months work out their requests and limits at.
 const (
 	requestsADollar = 8.6
 	dollarsALimit   = 52
 )
 
-// weekUse is an account's use this week, Monday to now, as Accounts draws it
-// (acct3.STATS and acct7.WORTH, and acct4's and acct9's for the accounts of
-// the frames of six and ten): its requests and its worth, in dollars; and
-// what of it today's lines hold, which the sessions' world gives, the rest
-// being the days before today's.
+// weekUse is an account's use from Monday to now, its worth in dollars. today
+// is what today's lines hold of it.
 type weekUse struct {
 	requests int
 	worth    float64
 	today    weekToday
 }
 
-// weekToday is what today's lines hold of an account's week: its requests,
-// and their worth by model version, in dollars.
 type weekToday struct {
 	requests int
 	worths   map[string]float64
 }
 
-// worth is what today's lines are worth, in dollars.
 func (t weekToday) worth() float64 {
 	sum := 0.0
 	for _, v := range versionOrder {
@@ -53,18 +43,12 @@ func (t weekToday) worth() float64 {
 	return sum
 }
 
-// beforeToday is the account's use this week but what today's lines hold: its
-// requests, and their worth, in dollars.
 func (u weekUse) beforeToday() (int, float64) {
 	return u.requests - u.today.requests, worthLeft(u.worth, u.today.worth())
 }
 
-// weekUses are each account's use this week. Today's is what the sessions'
-// world's lines make it, to a tenth of a cent: work's 592 requests, $57.08,
-// personal's 463, $48.13, and side's 184, $20.74, a request short of what the
-// Log counts, as c61b's fifth is still answering at 14:42:07, all of Opus 5.5
-// but their side requests, of Haiku 4.5; and none of the seven accounts the
-// frames of six and ten add.
+// Today's are what the sessions' world's lines make them, a request short of
+// the Log's count, as c61b's fifth is still answering at 14:42:07.
 var weekUses = map[string]weekUse{
 	"work":     {requests: 1204, worth: 184, today: weekToday{592, map[string]float64{opus55: 57.036, haiku45: 0.040}}},
 	"personal": {requests: 2330, worth: 212, today: weekToday{463, map[string]float64{opus55: 48.097, haiku45: 0.030}}},
@@ -78,54 +62,36 @@ var weekUses = map[string]weekUse{
 	"studio":   {requests: 870, worth: 98},
 }
 
-// yesterday is Wednesday 30 September as the Log tells of it: its requests,
-// its worth, in dollars, and its sessions.
 var yesterday = struct {
 	requests int
 	worth    float64
 	sessions int
 }{1912, 212, 17}
 
-// The sessions of yesterday's that ran on into today, as the sessions' world
-// has them, beside db8a: 4b0e on work; 5e7d on side; and 8a2c, which started
-// on personal and moved to side as personal reached its limit.
 const (
 	id4B0E = "4b0e91c7-2f58-4d36-a0e4-6c1b8d3f7a92"
 	id5E7D = "5e7d2a06-b9c4-4f17-8d53-e2a7c0f9b148"
 	id8A2C = "8a2c4f19-d06e-4b7a-93c5-1e8f6b2d0a57"
 )
 
-// weekSessions are how many sessions each of the accounts the frames of six
-// and ten add served this week, as Accounts draws them (acct4.STATS and
-// acct9.STATS).
 var weekSessions = map[string]int{"client": 5, "spare": 1, "lab": 4, "team": 7, "extra": 2, "ops": 3, "studio": 4}
 
-// requestsASession is how many requests a session's day has, as the days
-// before the last 12 months, and the eight weeks of the seven accounts the
-// frames of six and ten add, are counted into sessions.
 const requestsASession = 126
 
-// The sessions Year draws over the last 12 months, and how many of today's
-// the sessions' world has that didn't run on from yesterday: 14, but db8a,
-// 4b0e, 5e7d and 8a2c.
+// Today's 14 sessions, less db8a, 4b0e, 5e7d and 8a2c, which ran on from
+// yesterday, leave 10.
 const (
 	yearSessions      = 1688
 	todaysNewSessions = 10
 )
 
-// lastTwelveMonths is the first day of the year of the last 12 months to
-// today: Thursday 2 October 2025.
+// Thursday 2 October 2025.
 const lastTwelveMonths = 3
 
-// three are the accounts of most frames, whose use the year's days hold, the
-// seven more of the frames of six and ten having theirs for the eight weeks
-// and the week before them alone.
+// Only these have use through the year. The rest have it for the eight weeks
+// and the week before them.
 var three = []string{"work", "personal", "side"}
 
-// accountDay is an account's use of a day: the share of its week its use
-// rose; its requests, their worth, in dollars, and that worth's share by
-// model version; its sessions, by id, and those moved onto it and off it;
-// and its 5-hour windows.
 type accountDay struct {
 	rise     float64
 	requests int
@@ -137,14 +103,11 @@ type accountDay struct {
 	windows  []session
 }
 
-// year is the accounts' use over the year, day by day, to yesterday, each
-// account's days by its id.
 type year struct {
 	now  time.Time
 	days map[string][]accountDay
 }
 
-// newYear is the accounts' use over the year to the day before now's.
 func newYear(now time.Time) year {
 	y := year{now: now, days: make(map[string][]accountDay)}
 	for _, a := range tenAccounts {
@@ -158,9 +121,6 @@ func newYear(now time.Time) year {
 	return y
 }
 
-// firstDay is the first day of the year the account with the given id has
-// days of: the year's first, of the three, or the week before the eight
-// weeks', of the rest.
 func firstDay(id string) int {
 	if slices.Contains(three, id) {
 		return 0
@@ -168,12 +128,8 @@ func firstDay(id string) int {
 	return eightWeeks - 7
 }
 
-// --------------------------------------------------------- rises
-
-// ownWeek is a week of an account's own, from one reset to the next: how full
-// it got, or has got so far, still running; the column of the eight weeks it's
-// placed under, as Weeks places it, -1 for one before them; and the days of
-// the year its use rose in, those whose middle it holds.
+// An ownWeek runs from one reset to the next. Its column of the eight weeks is
+// -1 before them, and days are those whose middle it holds.
 type ownWeek struct {
 	start, end time.Time
 	peak       float64
@@ -182,10 +138,8 @@ type ownWeek struct {
 	days       []int
 }
 
-// weeksOf are the account with the given id's own weeks, oldest first, from
-// the one holding its first day to the one still running: those placed under
-// the eight weeks with their peaks as the frames draw them, and those before
-// each a share of the eight weeks' mean as its days' use is of theirs.
+// Weeks under the eight take the frames' peaks, and each earlier one a share of
+// their mean, as busy as its days were.
 func (y year) weeksOf(id string) []ownWeek {
 	var weeks []ownWeek
 	for back := 0; ; back-- {
@@ -219,10 +173,8 @@ func (y year) weeksOf(id string) []ownWeek {
 	return weeks
 }
 
-// columnOf is the column of the eight weeks an own week is placed under, as
-// Weeks places it: the last for the one still running; else that of the
-// calendar week of the day it began, where it began up to half a week in,
-// or of the next; -1 for one placed before them.
+// columnOf places a week under the calendar week it began in, or the next where
+// it began over half a week in.
 func columnOf(w ownWeek) int {
 	if w.open {
 		return 7
@@ -239,8 +191,6 @@ func columnOf(w ownWeek) int {
 	return column
 }
 
-// meanPeak is the mean of the account with the given id's eight weeks' peaks
-// but the one still running.
 func meanPeak(id string) float64 {
 	placed, sum := peaks[id], 0.0
 	for _, p := range placed[:7] {
@@ -249,7 +199,6 @@ func meanPeak(id string) float64 {
 	return sum / 700
 }
 
-// busyOver is how busy every account was over the days given.
 func busyOver(days []int) float64 {
 	sum := 0.0
 	for _, d := range days {
@@ -258,8 +207,6 @@ func busyOver(days []int) float64 {
 	return sum
 }
 
-// meanBusy is how busy every account was over the weeks given, those ended,
-// on average.
 func meanBusy(weeks []ownWeek) float64 {
 	sum, n := 0.0, 0
 	for _, w := range weeks {
@@ -270,10 +217,8 @@ func meanBusy(weeks []ownWeek) float64 {
 	return sum / float64(n)
 }
 
-// rise sets how far each account's week rose on each of its days: its peak
-// over its days as busy as the account was on each, a week that reached its
-// limit doing so on its Friday, and none after; the week still running
-// rising to its use so far by now, today as busy as the part of it gone.
+// rise spreads each week's peak over its days by how busy they were. A week
+// that reached its limit does so on its Friday.
 func (y year) rise() {
 	for _, a := range tenAccounts {
 		days := y.days[a.ID]
@@ -303,17 +248,11 @@ func (y year) rise() {
 	}
 }
 
-// partGone is the part of today's use gone by the moment drawn.
 const partGone = 0.6
 
-// --------------------------------------------------------- worth and requests
-
-// spend sets each account's requests and worth on each day: every one of the
-// three's together as busy as the day was, over its month, each month's
-// worth and requests as the frames draw them; each's share as far as its
-// week rose that day; this week's days before today what today's lines leave
-// of the week, yesterday's as the Log has it. The rest of the accounts spend
-// as they did this week for each point of their week used.
+// spend gives the three each month's worth and requests by how busy each day
+// was, shared as their weeks rose. The rest spend for each point of a week as
+// they did this week.
 func (y year) spend() {
 	worths, requests := y.monthsSpent()
 	for d := range thisWeek {
@@ -325,10 +264,7 @@ func (y year) spend() {
 	}
 }
 
-// monthsSpent are every one of the three's worth and requests each day before
-// this week: each month's, as monthWorths gives them, over its days as busy as
-// each was, but for this week's days, which spendThisWeek gives, and the days
-// of September before the last 12 months, spent as October was.
+// September's days before the last 12 months are spent as October was.
 func (y year) monthsSpent() ([]float64, []int) {
 	worths, requests := make([]float64, thisWeek), make([]int, thisWeek)
 	thisWeeks, thisWeeksRequests := 0.0, 0
@@ -365,9 +301,7 @@ func (y year) monthsSpent() ([]float64, []int) {
 	return worths, requests
 }
 
-// monthDays are the first day of the year in the ith of monthWorths's months
-// and the day after its last: October 2025's from the 2nd, as the last 12
-// months to today begin then.
+// October 2025 starts on the 2nd, as the last 12 months do.
 func monthDays(i int) (int, int) {
 	first := dayOf(time.Date(2025, time.October+time.Month(i), 1, 0, 0, 0, 0, time.UTC))
 	if i == 0 {
@@ -376,8 +310,6 @@ func monthDays(i int) (int, int) {
 	return first, dayOf(time.Date(2025, time.October+time.Month(i)+1, 1, 0, 0, 0, 0, time.UTC))
 }
 
-// share shares a day's worth and requests among the accounts given, each as
-// far as its week rose that day, as spent shares them.
 func (y year) share(ids []string, d int, worth float64, requests int) {
 	rises := make([]float64, len(ids))
 	for i, id := range ids {
@@ -389,11 +321,6 @@ func (y year) share(ids []string, d int, worth float64, requests int) {
 	}
 }
 
-// spendThisWeek spends each of the three's week, but what today's lines hold
-// of it, over this week's days before today: yesterday's requests and worth
-// as the Log has them, shared as each account's week rose, and the rest of
-// each one's over Monday and Tuesday as its week rose on each, as spent
-// shares them.
 func (y year) spendThisWeek() {
 	wednesday := today - 1
 	y.share(three, wednesday, yesterday.worth, yesterday.requests)
@@ -409,13 +336,6 @@ func (y year) spendThisWeek() {
 	}
 }
 
-// spendAsThisWeek spends the account with the given id's days as it spent
-// this week before today, by its use this week given, worth and requests
-// alike, for each point of its week used: this week's days as spent shares
-// them, and every day before no worth where too little used for a request.
-// An account that spent nothing this week spends nothing on any day; one
-// whose week rose none this week, with something to spend, panics as spent
-// does.
 func (y year) spendAsThisWeek(id string, u weekUse) {
 	days := y.days[id]
 	requests, worth := u.beforeToday()
@@ -438,12 +358,7 @@ func (y year) spendAsThisWeek(id string, u weekUse) {
 	}
 }
 
-// spent shares worth and requests among parts as their weights are: the
-// requests in whole ones, as apportion shares them, and the worth among the
-// parts that had one, none on a part too little used for a request. It
-// panics, naming the parts as parts does, where there's less than none to
-// share, requests and no part that rose to put one on, or worth and no
-// request to put it on.
+// spent puts no worth on a part too little used for a request.
 func spent(worth float64, requests int, weights []float64, parts string) ([]float64, []int) {
 	if worth < 0 || requests < 0 {
 		panic(fmt.Sprintf("capture: %d requests and $%.2f to spend over %s, less than none", requests, worth, parts))
@@ -470,10 +385,8 @@ func spent(worth float64, requests int, weights []float64, parts string) ([]floa
 	return worths, counts
 }
 
-// worthLeft is what's left of worth, in dollars, once less is taken from it:
-// none where that's within a hundredth of a cent of none, as a difference of
-// worths can leave a residue either side of none, such as $0.30 less $0.10 and
-// $0.20.
+// worthLeft treats a float residue as none, as $0.30 less $0.10 and $0.20
+// leaves.
 func worthLeft(worth, less float64) float64 {
 	if left := worth - less; math.Abs(left) >= aHundredthOfACent {
 		return left
@@ -481,10 +394,8 @@ func worthLeft(worth, less float64) float64 {
 	return 0
 }
 
-// aHundredthOfACent is the least worth left tells from none, in dollars.
 const aHundredthOfACent = 1e-4
 
-// weightsOf are what weigh gives each of days.
 func weightsOf(days []int, weigh func(int) float64) []float64 {
 	weights := make([]float64, len(days))
 	for i, d := range days {
@@ -493,8 +404,7 @@ func weightsOf(days []int, weigh func(int) float64) []float64 {
 	return weights
 }
 
-// apportion shares n among parts as their weights are, in whole parts, each
-// rounded down and the rest given to those that lost the most to rounding.
+// apportion is largest-remainder rounding.
 func apportion(n int, weights []float64) []int {
 	sum := 0.0
 	for _, w := range weights {
@@ -523,13 +433,9 @@ func apportion(n int, weights []float64) []int {
 	return counts
 }
 
-// --------------------------------------------------------- limits
-
-// limit sets each account's 5-hour windows on each of its days, and those
-// that reached their limits: the three's this week as the frames tell of
-// them; the eight weeks' and the week before them as acct3.limit_day spreads
-// them; and before them, each month's as many as BY MONTH draws, every
-// weekday of it work's first, then personal's, then side's.
+// The three's limits this week are limitThisWeek's. In the eight weeks and the
+// week before they're limitDay's, and earlier each month has as many as BY
+// MONTH draws.
 func (y year) limit() {
 	limited := make(map[string]map[int]bool)
 	for _, a := range tenAccounts {
@@ -559,9 +465,6 @@ func (y year) limit() {
 	y.limitThisWeek()
 }
 
-// lastLimited is the day of the year after the last whose 5-hour windows
-// limit gives the account with the given id: this week's, of the three,
-// limitThisWeek gives.
 func lastLimited(id string) int {
 	if slices.Contains(three, id) {
 		return thisWeek
@@ -569,9 +472,8 @@ func lastLimited(id string) int {
 	return today
 }
 
-// fiveHourStarts are when each account's afternoon 5-hour window starts, as
-// today's do, its morning one a window before: a window starts at an
-// account's first request after its last ended.
+// When each afternoon window starts, as today's do. A window starts at the
+// first request after the last ended.
 var fiveHourStarts = map[string]weekClock{
 	"work": {hour: 12, minute: 10}, "personal": {hour: 11, minute: 30}, "side": {hour: 13, minute: 50},
 	"client": {hour: 12, minute: 40}, "spare": {hour: 14, minute: 35}, "lab": {hour: 11, minute: 55},
@@ -579,12 +481,7 @@ var fiveHourStarts = map[string]weekClock{
 	"studio": {hour: 11, minute: 20},
 }
 
-// sessionsOf are the account with the given id's 5-hour windows on day d of
-// the year: none on a day it used none of its week; else, on a weekday, a
-// morning's and an afternoon's, and at a weekend the afternoon's, each
-// rising as far as five times the share of its week the day used, in
-// proportion, the afternoon reaching its limit three hours in where
-// limited, and its cap shortly before, where the account has one.
+// sessionsOf's windows rise five times as far as the day's share of the week.
 func (y year) sessionsOf(id string, d int, limited bool) []session {
 	day := y.days[id][d]
 	if day.rise == 0 {
@@ -605,19 +502,12 @@ func (y year) sessionsOf(id string, d int, limited bool) []session {
 	return []session{morning, afternoon}
 }
 
-// capped reports whether the account with the given id has a cap: a reserve.
 func capped(id string) bool {
 	i := slices.IndexFunc(tenAccounts, func(a config.Account) bool { return a.ID == id })
 	return i >= 0 && tenAccounts[i].Reserve > 0
 }
 
-// limitThisWeek sets the three's 5-hour windows on this week's days before
-// today as the frames tell of them: on Tuesday, work's limit 43 minutes
-// before its window reset, its cap 4 minutes before that, and side's 52
-// minutes before its; on Wednesday, work's window from 12:10, at its cap at
-// 14:58 and its limit at 15:02 till 17:10, personal's from 18:58, at its
-// limit at 19:12:40 till 23:58, and side's from 19:30, at 62% at its highest
-// by 23:55, as Runway's day says, and running on past midnight.
+// limitThisWeek gives the three Monday to Wednesday as the frames tell of them.
 func (y year) limitThisWeek() {
 	at := func(d, hour, minute, second int) time.Time { return dayAt(y.now, d, hour, minute, second) }
 	tuesday, wednesday := thisWeek+1, thisWeek+2
@@ -638,9 +528,6 @@ func (y year) limitThisWeek() {
 	y.days["side"][wednesday].windows = []session{{start: at(wednesday, 19, 30, 0), use: 0.62, ran: 4*time.Hour + 25*time.Minute}}
 }
 
-// afternoon is the account with the given id's afternoon 5-hour window on day
-// d of the year, its last. It panics where the account has none that day, its
-// week having risen none.
 func (y year) afternoon(id string, d int) *session {
 	windows := y.days[id][d].windows
 	if len(windows) == 0 {
@@ -649,16 +536,8 @@ func (y year) afternoon(id string, d int) *session {
 	return &windows[len(windows)-1]
 }
 
-// --------------------------------------------------------- sessions
-
-// session gives each account's day its sessions: the three's over the last
-// 12 months before this week as many as Year draws, 1,688, less yesterday's
-// and the 10 of today's that didn't run on from yesterday, one at least on a
-// day of any request and the rest shared as their requests are; this week's
-// as sessionThisWeek gives them; and every other day's one for each
-// requestsASession of its requests, one at least. A move takes a session off
-// an account at each of its limits before this week, to side, or from side
-// to personal.
+// session counts Year's 1,688 sessions into the three's last 12 months. At each
+// limit before this week a session moves to side, or from side to personal.
 func (y year) session() {
 	type accountDate struct {
 		id string
@@ -698,22 +577,16 @@ func (y year) session() {
 	y.sessionThisWeek()
 }
 
-// limited reports whether the account with the given id reached a 5-hour
-// limit on day d of the year.
 func (y year) limited(id string, d int) bool {
 	return slices.ContainsFunc(y.days[id][d].windows, func(s session) bool { return !s.limited.IsZero() })
 }
 
-// move moves the session with the given id off one account onto another on
-// day d of the year.
 func (y year) move(from, to string, d int, id string) {
 	y.days[from][d].movedOff++
 	y.days[to][d].movedOn++
 	y.ranOn(to, d, id)
 }
 
-// ranOn has the session with the given id run on the account given on day d
-// of the year.
 func (y year) ranOn(account string, d int, id string) {
 	on := &y.days[account][d]
 	if !slices.Contains(on.sessions, id) {
@@ -722,15 +595,8 @@ func (y year) ranOn(account string, d int, id string) {
 	}
 }
 
-// sessionThisWeek gives yesterday its 17 sessions: db8a's on personal, 4b0e's
-// on work and 5e7d's on side, which ran on into today; 8a2c's, which moved
-// from personal to side at personal's limit; b9c4's, on work, then on side
-// from work's cap, as its lines tell, though not its move, which Accounts'
-// moves this week leave out; and the rest, among the three as their requests
-// are, Monday's and Tuesday's sessions of each account its own of them,
-// running on into yesterday. Each of the rest of the accounts has its
-// sessions this week as Accounts draws them, every one running each day of
-// it.
+// sessionThisWeek leaves b9c4's move at work's cap uncounted, as Accounts'
+// moves this week leave it out.
 func (y year) sessionThisWeek() {
 	wednesday := today - 1
 	given := map[string][]string{"work": {id4B0E, idB9C4}, "personal": {idDB8A, id8A2C}, "side": {id5E7D}}
@@ -758,7 +624,6 @@ func (y year) sessionThisWeek() {
 	}
 }
 
-// sessionIDs are n sessions' ids, of an account's day, each its own.
 func sessionIDs(date, account string, n int) []string {
 	ids := make([]string, n)
 	for i := range ids {
@@ -769,21 +634,16 @@ func sessionIDs(date, account string, n int) []string {
 	return ids
 }
 
-// drawn is a number drawn from key, the same every run, as unlike another
-// key's as a hash makes it.
+// The same every run.
 func drawn(key []byte) uint64 {
 	hash := sha256.Sum256(key)
 	return binary.BigEndian.Uint64(hash[:])
 }
 
-// dateOf is day d of the year's date, as the ledger files its days.
 func dateOf(d int) string {
 	return civil(d).Format(time.DateOnly)
 }
 
-// --------------------------------------------------------- versions
-
-// The model versions the worlds' requests ask for.
 const (
 	opus55   = "claude-opus-5-5"
 	opus5    = "claude-opus-5"
@@ -793,13 +653,10 @@ const (
 	haiku45  = "claude-haiku-4-5"
 )
 
-// versionOrder is the order the version shares below give their versions in.
+// The columns of the shares below.
 var versionOrder = []string{opus55, opus5, sonnet55, sonnet5, fable51, haiku45}
 
-// weekVersions are each account's worth this week by model version, in
-// percent, in versionOrder's order, as Accounts draws them
-// (accounts_history.VSHARE); and monthVersions the three's over the last 30
-// days (accounts_history.VSHARE30).
+// Percent of each account's worth this week, and of the three's over 30 days.
 var (
 	weekVersions = map[string][]float64{
 		"work": {55, 7, 28, 3, 5, 2}, "personal": {29, 0, 60, 7, 0, 4}, "side": {82, 0, 16, 0, 1, 1},
@@ -810,20 +667,13 @@ var (
 	monthVersions = map[string][]float64{"work": {52, 8, 30, 3, 5, 2}, "personal": {31, 0, 57, 7, 1, 4}, "side": {79, 0, 19, 0, 1, 1}}
 )
 
-// opus55From is the day of the year Opus 5.5 was first used: Monday 22 June
-// 2026.
+// Monday 22 June 2026.
 const opus55From = 266
 
-// thirtyDays is the first day of the year of the last 30 days to today.
 const thirtyDays = today - 29
 
-// version sets each account's day's worth by model version: this week's as
-// Accounts draws it, of every account, and every day of the seven of the
-// frames of six and ten so; of the three, this week's days before today as
-// leaves the week, today's lines and all, as Accounts draws it, the rest of
-// the last 30 days as leaves them their 30 days' as Accounts draws it, and
-// the days before as the families drift from Sonnet to Opus over the months,
-// Opus 5.5 from 22 June taking a share of each day's worth from 45% to 58%.
+// version splits each day's worth by model so that this week and the last 30
+// days come out as Accounts draws them. Earlier days drift from Sonnet to Opus.
 func (y year) version() {
 	for _, a := range tenAccounts {
 		if !slices.Contains(three, a.ID) {
@@ -839,10 +689,8 @@ func (y year) version() {
 	}
 }
 
-// weekLeaving are the versions, in versionOrder's order, in dollars, the
-// account with the given id's days of this week before today must be worth
-// by for its week to be worth by weekVersions's: what the week's worth less
-// today's lines' leaves of each, none of a version less than none.
+// weekLeaving is in dollars: this week's worth by version less today's lines',
+// none below zero.
 func weekLeaving(id string) []float64 {
 	u := weekUses[id]
 	shares := make([]float64, len(versionOrder))
@@ -852,19 +700,12 @@ func weekLeaving(id string) []float64 {
 	return shares
 }
 
-// spread gives the account with the given id's days from one day of the year
-// to another the versions given, in versionOrder's order, in percent.
 func (y year) spread(id string, from, to int, shares []float64) {
 	for d := from; d < to; d++ {
 		y.days[id][d].versions = versionsOf(shares)
 	}
 }
 
-// leaving are the versions, in versionOrder's order, the account with the
-// given id's days of the last 30 days before this week must be worth by for
-// its 30 days to be worth by monthVersions's, this week's, today's lines and
-// all, being worth by weekVersions's: what the 30 days' worth less this
-// week's leaves of each, none of a version less than none.
 func (y year) leaving(id string) []float64 {
 	todays := weekUses[id].today.worth()
 	month, week := todays, todays
@@ -881,8 +722,6 @@ func (y year) leaving(id string) []float64 {
 	return shares
 }
 
-// versionsOf are the shares given, in versionOrder's order, by version,
-// summing to 1, but those of none.
 func versionsOf(shares []float64) map[string]float64 {
 	sum := 0.0
 	for _, s := range shares {
@@ -897,12 +736,6 @@ func versionsOf(shares []float64) map[string]float64 {
 	return held
 }
 
-// drifted are the versions day d of the year's worth goes by, by its month's
-// families as BY MONTH's bars split them (acct11.year): Opus from 28% to 58%,
-// Sonnet from 66% to 38%, Fable 1% from March, Haiku from 5% to 2%; Opus 5
-// and Sonnet 5 before 22 June, and from then Opus 5.5, its share rising from
-// 45% to 58% of the day's worth, the rest of Opus's Opus 5's, and Sonnet 5.5
-// nine in ten of Sonnet's.
 func drifted(d int) map[string]float64 {
 	day := civil(d)
 	f := float64(max((day.Year()-2025)*12+int(day.Month()-time.October), 0)) / 11
@@ -920,7 +753,6 @@ func drifted(d int) map[string]float64 {
 	return versionsOf(shares)
 }
 
-// ids are the keys of a map of versions, in versionOrder's order.
 func ids(versions map[string]float64) []string {
 	return slices.SortedFunc(maps.Keys(versions), func(a, b string) int {
 		return cmp.Compare(slices.Index(versionOrder, a), slices.Index(versionOrder, b))

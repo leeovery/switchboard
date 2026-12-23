@@ -8,19 +8,16 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// longLabels are the labels the world of long names gives the scene's
-// accounts, by their ids: 14, 17 and 22 cells, longer than any view gives
-// a label at the owner's sizes.
+// The scene's labels and directories made long, so each view's cut shows.
+// longLabels are 14, 17 and 22 cells, more than any view gives a label.
 var longLabels = map[string]string{
 	"work":     "work-team-plan",
 	"personal": "personal-research",
 	"side":     "side-hustle-consulting",
 }
 
-// longDirs are the directories the world of long names runs the frames'
-// sessions in, by the frames' own: their names 23 to 31 cells, longer than
-// the Log gives a directory, so its cuts show; the List shows the 23-cell
-// ones whole and cuts the rest at its most.
+// Names of 23 to 31 cells: the Log cuts them all, and the List shows the
+// 23-cell ones whole.
 var longDirs = map[string]string{
 	"~/Code/switchboard": "~/Code/switchboard-dashboard-fluid",
 	"~/Code/mobile":      "~/Code/mobile-app-offline-sync",
@@ -30,16 +27,9 @@ var longDirs = map[string]string{
 	"~/Code/website":     "~/Code/website-marketing-redesign-2026",
 }
 
-// longTerminal is the terminal session the world of long names starts c61b
-// in, 32 cells, longer than the List gives a name, so its cut shows.
+// 32 cells, more than the List gives a name.
 const longTerminal = "offline-sync-conflict-resolution"
 
-// longNames is the scene's world with long names, so a view's cut name shows
-// in its frame: each account labelled as longLabels has it, and each
-// session, as the router lists it, as the ledger holds its lines and as the
-// router records its events, in the directory and project longDirs gives in
-// place of its own, so an event's directory agrees with its session's lines;
-// and c61b started in the terminal session longTerminal.
 func (a accountWorlds) longNames() accountWorld {
 	return a.kept("longNames", func() accountWorld {
 		w := a.scene()
@@ -63,8 +53,6 @@ func (a accountWorlds) longNames() accountWorld {
 	})
 }
 
-// eventsInLongDirs are the events given, each in the directory and project
-// longDir gives in place of its own.
 func eventsInLongDirs(told []status.Event) []status.Event {
 	long := slices.Clone(told)
 	for i := range long {
@@ -73,9 +61,6 @@ func eventsInLongDirs(told []status.Event) []status.Event {
 	return long
 }
 
-// inLongDirs are the sessions given, each assignment in the directory and
-// project longDir gives in place of its own, c61b's started in the terminal
-// session longTerminal.
 func inLongDirs(sessions []status.Session) []status.Session {
 	for _, s := range sessions {
 		for i := range s.Assignments {
@@ -88,8 +73,6 @@ func inLongDirs(sessions []status.Session) []status.Session {
 	return sessions
 }
 
-// longDir is the directory longDirs gives in place of dir, or dir itself,
-// where it gives none, as of a request of no session's.
 func longDir(dir string) string {
 	if long, ok := longDirs[dir]; ok {
 		return long

@@ -8,9 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/watch"
 )
 
-// The ten accounts' Switchboard drawn in lanes, where they don't fit the
-// view: scrolled an account at a time at 73 by 30 and 52 by 32, and a row
-// at a time at 73 by 20.
 func BenchmarkTheSwitchboardsLanes(b *testing.B) {
 	f, err := ByName("sessions-ten-accounts-160")
 	if err != nil {

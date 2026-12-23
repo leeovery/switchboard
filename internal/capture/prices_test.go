@@ -16,11 +16,9 @@ func TestTheFramesPricesAreASampleEveryModelAlike(t *testing.T) {
 	if drawnPrices.AsOf != "2026-10-01" {
 		t.Errorf("the frames' table is as of %s, want 2026-10-01, as the frames were drawn", drawnPrices.AsOf)
 	}
-	// Work's week as Accounts' Tokens draws it: 1.2M input, 0.8M output, 11.0M
-	// written to the cache for five minutes and 178M read from it, $184.
+	// Work's week in Accounts' Tokens, its writes to the cache lasting five minutes: $184.
 	week := json.RawMessage(`{"input_tokens":1200000,"output_tokens":800000,"cache_creation_input_tokens":11000000,` +
 		`"cache_creation":{"ephemeral_5m_input_tokens":11000000},"cache_read_input_tokens":178000000}`)
-	// And a request of a session's, written to the cache for an hour.
 	hour := json.RawMessage(`{"input_tokens":3,"output_tokens":900,"cache_creation_input_tokens":3000,` +
 		`"cache_creation":{"ephemeral_1h_input_tokens":3000},"cache_read_input_tokens":40000}`)
 	for _, m := range drawnPrices.Models {
@@ -36,10 +34,7 @@ func TestTheFramesPricesAreASampleEveryModelAlike(t *testing.T) {
 	}
 }
 
-// Every page, drawn at the built-in table with its newest versions in the
-// place of those the fixtures' worlds ask for, so a model just added is drawn
-// before any world asks for it: no row runs past the terminal, and no
-// version's name is cut.
+// A model just added to the table is drawn before any world asks for it.
 func TestNoPageBreaksOnTheModelsPricedToday(t *testing.T) {
 	today, err := standingIn(ledger.Pricing)
 	if err != nil {
@@ -87,8 +82,6 @@ func TestATodaysModelNoPageWouldDrawIsAnError(t *testing.T) {
 	}
 }
 
-// cutVersion is the first of the versions' names the row cuts short, as it's
-// cut, as "Sonnet 5…", or "" where it cuts none.
 func cutVersion(row string, versions []ledger.Version) string {
 	for _, v := range versions {
 		for end := len(v.Name) - 1; end > 1; end-- {
@@ -100,10 +93,6 @@ func cutVersion(row string, versions []ledger.Version) string {
 	return ""
 }
 
-// standingIn is the table given with each family's newest versions, and their
-// prices, given the ids of those the fixtures' worlds ask for, newest for
-// newest. It's an error for the table to hold a family no world asks for, as
-// no page would draw it, or a version it doesn't price.
 func standingIn(table ledger.Table) (ledger.Table, error) {
 	asked := make(map[string][][]string)
 	for _, v := range drawnVersions {

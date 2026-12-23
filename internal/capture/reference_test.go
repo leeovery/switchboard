@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// referenceDir is where the frames are kept, each by its stem, as the text
-// and ANSI its fixture draws.
 const referenceDir = "../../testdata/vhs/reference"
 
 func TestReferenceKeepsEachFrameAsTextAndANSI(t *testing.T) {
@@ -71,10 +69,6 @@ func TestEveryFixtureNamedAfterAFrameDrawsItCellForCell(t *testing.T) {
 	}
 }
 
-// A frame the capture tool writes is what the test holds its fixture to: a
-// page the watch draws and a printout of usage, each read back from where
-// it was written, its .txt its ANSI's text, and its ANSI ending on its last
-// row's cells, with no newline after.
 func TestAFrameWrittenFromItsFixtureIsHeldToIt(t *testing.T) {
 	dir := t.TempDir()
 	written := []string{"overview-default-160", "usage-52"}
@@ -108,8 +102,6 @@ func TestAFrameWrittenFromItsFixtureIsHeldToIt(t *testing.T) {
 	}
 }
 
-// heldToItsFrame holds what the fixture called stem draws to frame, cell for
-// cell.
 func heldToItsFrame(t *testing.T, stem string, frame grid) {
 	t.Helper()
 	drawn, err := parse(frameOf(t, stem))
@@ -126,7 +118,6 @@ func heldToItsFrame(t *testing.T, stem string, frame grid) {
 	}
 }
 
-// stems are the frames reference/ keeps, sorted.
 func stems(t *testing.T) []string {
 	t.Helper()
 	stems, err := FramesIn(referenceDir)
@@ -139,8 +130,6 @@ func stems(t *testing.T) []string {
 	return stems
 }
 
-// reference is the frame dir keeps by the stem given, as its ANSI's cells,
-// and its .txt's lines.
 func reference(t *testing.T, dir, stem string) (grid, []string) {
 	t.Helper()
 	ansi, err := os.ReadFile(filepath.Join(dir, stem+".ansi"))
@@ -158,8 +147,6 @@ func reference(t *testing.T, dir, stem string) (grid, []string) {
 	return g, strings.Split(strings.TrimSuffix(string(txt), "\n"), "\n")
 }
 
-// sizeOf is the size a frame's stem ends with: its width, as in -160, and its
-// height where it's given too, as in -160x39, else 0.
 func sizeOf(t *testing.T, stem string) (width, height int) {
 	t.Helper()
 	size := stem[strings.LastIndex(stem, "-")+1:]

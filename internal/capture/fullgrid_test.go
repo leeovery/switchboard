@@ -12,15 +12,8 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard/watch"
 )
 
-// drawnView is the view the fixture draws, as its name says it: setup's
-// screen's step, and the card open over it; else the tab, a session's page,
-// the routing card, the help or usage's printout its name leads with, past
-// page- for a page drawn to judge by eye, and the tab's own view, of those
-// dashboard.View's SubViews names, its name says, as a word of it, else the
-// one the tab opens on. A page whose name leads with a tab's own view alone,
-// as page-detail-list-focus's, is of that tab; one whose name says no view, as
-// page-not-answering's, is a view of its own of the Overview, which the
-// watch opens on.
+// A fixture's name leads with the view it draws, after page- for one judged by eye. A name that
+// says no view is a view of its own.
 func drawnView(f Fixture) string {
 	if f.setup != nil {
 		return strings.TrimSpace("setup " + strconv.Itoa(int(f.setup.step)) + " " + f.setup.card)
@@ -46,15 +39,10 @@ func drawnView(f Fixture) string {
 	return kind + " " + subs[0]
 }
 
-// watchPages are what the watch shows of itself, as a fixture's name leads
-// with them: each tab, and a session's page.
 func watchPages() []dashboard.View {
 	return append(dashboard.Views(), dashboard.SessionPage)
 }
 
-// drawnKinds are what a fixture's name leads with, where it draws one of
-// the pages, the routing card or the help open over one, or usage's
-// printout.
 func drawnKinds() []string {
 	kinds := []string{"routing", "help", "usage"}
 	for _, v := range watchPages() {
@@ -63,8 +51,6 @@ func drawnKinds() []string {
 	return kinds
 }
 
-// tabOfSubView is the tab one of whose own views the word given names, as
-// namesWord has it: "" where none's does.
 func tabOfSubView(word string) string {
 	for _, v := range dashboard.Views() {
 		if slices.ContainsFunc(v.SubViews(), func(sub string) bool { return namesWord(word, sub) }) {
@@ -74,35 +60,22 @@ func tabOfSubView(word string) string {
 	return ""
 }
 
-// namesWord reports whether the name, its words split by hyphens, has the
-// view's name given as a word of it, or one less its plural s, as
-// log-event-details names the Log's events.
 func namesWord(name, view string) bool {
 	words := "-" + name + "-"
 	return strings.Contains(words, "-"+view+"-") || strings.Contains(words, "-"+strings.TrimSuffix(view, "s")+"-")
 }
 
-// ofAPage reports whether the watch draws the fixture as one of its pages,
-// as drawnView reads it, not the routing card or the help: the fixtures the
-// fit and scroll sweeps choose among. They close what's open over a page,
-// so the page under the routing card or the help is drawn there as another
-// fixture draws it.
+// The sweeps close what's open over a page, so they leave the routing card and help to other
+// fixtures.
 func ofAPage(f Fixture) bool {
 	kind, _, _ := strings.Cut(drawnView(f), " ")
 	return f.watched() && slices.Contains(watchPages(), dashboard.View(kind))
 }
 
-// takesKeys reports whether the fixture takes keys: every one but a
-// printout, which the key sweep draws at every width whatever it chooses.
 func takesKeys(f Fixture) bool {
 	return !f.Printout
 }
 
-// sweptFully are the fixtures, by name, a sweep draws at every size of its
-// grid, or takes every key at every width, of those among says it chooses
-// from: of each view, as drawnView has it, the one that lays out the most,
-// as byAccounts orders them, and the one drawn narrowest, as byWidth does.
-// The rest are drawn at a few sizes, as sweptSizes has them.
 func sweptFully(t *testing.T, among func(Fixture) bool) map[string]bool {
 	t.Helper()
 	var fixtures []Fixture
@@ -123,38 +96,24 @@ func sweptFully(t *testing.T, among func(Fixture) bool) map[string]bool {
 	return full
 }
 
-// byAccounts orders fixtures by their accounts, the most first; then by
-// the keys pressed to reach them, the most first, as a list scrolled or a
-// row chosen takes; then by name.
 func byAccounts(a, b Fixture) int {
 	return cmp.Or(cmp.Compare(len(b.accounts), len(a.accounts)), cmp.Compare(len(b.keys), len(a.keys)), strings.Compare(a.Name, b.Name))
 }
 
-// byWidth orders fixtures by the width they're drawn at, the narrowest
-// first; then by their accounts, the most first; then by the keys pressed
-// to reach them, the fewest first, so the view as it opens is drawn fully
-// beside the one byAccounts finds; then by name.
+// Fewest keys first, so the view as it opens is drawn fully beside byAccounts's.
 func byWidth(a, b Fixture) int {
 	return cmp.Or(cmp.Compare(a.Size.Width, b.Size.Width), cmp.Compare(len(b.accounts), len(a.accounts)), cmp.Compare(len(a.keys), len(b.keys)), strings.Compare(a.Name, b.Name))
 }
 
-// sweepGrid is a size sweep's grid: the widths and heights it draws a
-// fixture at in full, and the short heights it holds one it doesn't to.
 type sweepGrid struct {
 	widths, heights, short []int
 }
 
-// swept is a width a size sweep draws a fixture at, and the heights it
-// draws it at there.
 type swept struct {
 	width   int
 	heights []int
 }
 
-// sweptSizes are the sizes a sweep of the grid given draws the fixture at,
-// a width at a time: every one of the grid, where the sweep draws it fully,
-// as sweptFully has it; else its own size, each of the grid's widths at its
-// middle height, and its short heights at the fixture's own width.
 func sweptSizes(f Fixture, fully bool, g sweepGrid) []swept {
 	if fully {
 		sizes := make([]swept, 0, len(g.widths))
@@ -174,9 +133,6 @@ func sweptSizes(f Fixture, fully bool, g sweepGrid) []swept {
 	return sizes
 }
 
-// atWidth runs check, a size sweep's work on a fixture at the width given,
-// in a subtest of its own, run in parallel, so no fixture's sizes run on
-// one core.
 func atWidth(t *testing.T, width int, check func(t *testing.T)) {
 	t.Helper()
 	t.Run(strconv.Itoa(width), func(t *testing.T) {
@@ -185,7 +141,6 @@ func atWidth(t *testing.T, width int, check func(t *testing.T)) {
 	})
 }
 
-// withSize is sizes with the size given among them.
 func withSize(sizes []swept, width, height int) []swept {
 	i := slices.IndexFunc(sizes, func(s swept) bool { return s.width == width })
 	if i < 0 {
@@ -197,11 +152,6 @@ func withSize(sizes []swept, width, height int) []swept {
 	return sizes
 }
 
-// sweptFully picks one fixture or two of each view, as drawnView has it,
-// among those a sweep chooses from, never more: of the pages for the fit
-// and scroll sweeps, and of every fixture that takes keys for the key
-// sweep. TestEveryPageTheWatchHasIsDrawnFully is what holds a view the
-// fixtures miss.
 func TestSweptFullyPicksOneFixtureOrTwoOfEachView(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -234,10 +184,6 @@ func TestSweptFullyPicksOneFixtureOrTwoOfEachView(t *testing.T) {
 	}
 }
 
-// Every page the watch has, each tab's own views among them, as
-// dashboard.View's SubViews names them, is drawn fully by a fixture the fit
-// and scroll sweeps choose, and so by the key sweep's too. So a new tab or
-// a tab's new view can't slip out of the full grid unnoticed.
 func TestEveryPageTheWatchHasIsDrawnFully(t *testing.T) {
 	full := sweptFully(t, ofAPage)
 	fully := make(map[string]bool)
@@ -260,7 +206,6 @@ func TestEveryPageTheWatchHasIsDrawnFully(t *testing.T) {
 	}
 }
 
-// Each kind of fixture's name is read as the view it draws.
 func TestAFixturesViewIsWhatItsNameSays(t *testing.T) {
 	tests := []struct {
 		name, want string
@@ -297,9 +242,6 @@ func TestAFixturesViewIsWhatItsNameSays(t *testing.T) {
 	}
 }
 
-// The fit and scroll sweeps choose among the pages alone, as they close
-// what's open over one: never the routing card's fixtures or the help's,
-// but the Overview with the router gone among them.
 func TestTheSizeSweepsChooseAmongThePagesAlone(t *testing.T) {
 	tests := []struct {
 		name string
@@ -325,9 +267,6 @@ func TestTheSizeSweepsChooseAmongThePagesAlone(t *testing.T) {
 	}
 }
 
-// A fixture a sweep doesn't draw fully is drawn at its own size, at each of
-// the grid's widths at its middle height, and at the grid's short heights
-// at its own width; one it does, at every size of the grid.
 func TestASweepDrawsAFixtureAtItsOwnSizeEachWidthAndTheShortHeights(t *testing.T) {
 	g := sweepGrid{widths: []int{52, 120}, heights: []int{12, 14, 16, 20}, short: []int{12, 14}}
 	tests := []struct {

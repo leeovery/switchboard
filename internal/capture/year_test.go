@@ -14,16 +14,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// usedModel reports whether any account's requests of the day asked for the
-// model given.
 func usedModel(s ledger.Summary, model string) bool {
 	return slices.ContainsFunc(s.Accounts, func(a ledger.AccountDay) bool {
 		return slices.ContainsFunc(a.Models, func(m ledger.ModelDay) bool { return m.Model == model })
 	})
 }
 
-// accountTotals are the Totals of the account with the given id, of every
-// account's where it's "".
 func accountTotals(t *testing.T, h views.History, id string) views.AccountTotals {
 	t.Helper()
 	i := slices.IndexFunc(h.Totals.Accounts, func(a views.AccountTotals) bool { return a.Account == id && a.All == (id == "") })
@@ -40,8 +36,7 @@ func TestTheYearsMonthsAreThoseBYMONTHDraws(t *testing.T) {
 		requests int
 		worth    int
 		against  float64
-		// limits are the 5-hour limits the month reached, of the months
-		// before the eight weeks, whose limits come from the weeks' own.
+		// Before the eight weeks only: theirs come from the weeks' own.
 		limits int
 	}{
 		{"2025-10", 10148, 1180, 2.0, 23}, {"2025-11", 11524, 1340, 2.2, 26}, {"2025-12", 10406, 1210, 2.0, 23},
@@ -88,13 +83,8 @@ func TestTheEightWeeksAreThoseWeeksDraws(t *testing.T) {
 	tests := []struct {
 		name  string
 		world accountWorld
-		// weeks are how many of the eight's first the frames' peaks hold of:
-		// the seven whole weeks, spare's among them, as its week resets on a
-		// Tuesday, so its week from 22 September has ended, placed under 21
-		// September's, where the frame of ten draws its peak.
+		// The seven whole weeks, and spare's from 22 September, which its Tuesday reset has ended.
 		weeks int
-		// pool is every account's peak, the accounts' mean, in tenths of a
-		// percent.
 		pool  [7]int
 		peaks []accountPeaks
 	}{
@@ -102,9 +92,8 @@ func TestTheEightWeeksAreThoseWeeksDraws(t *testing.T) {
 			name: "three accounts", world: autoWorld(), weeks: 7,
 			pool: [7]int{527, 643, 663, 670, 737, 727, 817},
 			peaks: []accountPeaks{
-				// acct3.limit_day, which the strips draw, marks a weekday's limit,
-				// so a week of work's that reached more than five, as LIMITS5
-				// counts them, has five: its 24 Aug's, 7 Sep's and 21 Sep's.
+				// limit_day marks weekdays only, so a week of work's that reached more than five
+				// limits has five.
 				{"work", [7]int{72, 88, 100, 94, 100, 81, 100}, [7]int{3, 4, 5, 5, 5, 4, 5}},
 				{"personal", [7]int{64, 70, 58, 77, 69, 90, 85}, [7]int{1, 2, 0, 2, 1, 3, 2}},
 				{"side", [7]int{22, 35, 41, 30, 52, 47, 60}, [7]int{0, 0, 1, 0, 1, 0, 1}},
@@ -178,9 +167,8 @@ func TestTheCapacityIsTheOneWeeksDraws(t *testing.T) {
 			t.Errorf("%s's verdict is %q, %d limits, %v left, want %q, %d, %d%%", a.Account, a.Verdict, a.Limits, a.LeftAtReset, w.verdict, w.limits, w.left)
 		}
 	}
-	// The ten's replay: 3 as now and with one fewer, and 4 with two fewer,
-	// where the Paper frame drew 4, 4 and 6. Without spare and extra, work's
-	// 94% week rises past its cap, 95%, though not to its limit.
+	// The Paper frame drew 4, 4 and 6: without spare and extra, work's 94% week passes its 95% cap,
+	// not its limit.
 	ten := historyFrom(tenWorld(), eightWeeks).Capacity
 	if ten.Weeks != 7 || ten.Short != 3 || ten.WithOneFewer == nil || *ten.WithOneFewer != 3 || ten.WithTwoFewer == nil || *ten.WithTwoFewer != 4 {
 		t.Errorf("the ten's capacity is %+v, want short on 3 of 7 weeks as now and with one fewer, and 4 with two fewer", ten)
@@ -190,9 +178,6 @@ func TestTheCapacityIsTheOneWeeksDraws(t *testing.T) {
 	}
 }
 
-// Yesterday is as the Log's line between the days tells it, read off its
-// summary as History's Days prices it: 1,912 requests, 17 sessions, 2 limits
-// reached, $212 at API prices.
 func TestYesterdayIsTheLogs(t *testing.T) {
 	day := historyFrom(autoWorld(), today-1).Days[0]
 	requests, limits, sessions := 0, 0, make(map[string]bool)
@@ -212,8 +197,6 @@ func TestYesterdayIsTheLogs(t *testing.T) {
 	}
 }
 
-// Each session a day's lines name is in that day's summary, on each account
-// its lines ran on: of yesterday's, b9c4's on work and on side.
 func TestEachSessionADaysLinesNameIsInItsSummary(t *testing.T) {
 	w, now := autoWorld(), worldsNow().now
 	days := w.ledger().Days(dayStart(now, today-1))
@@ -237,10 +220,6 @@ func TestEachSessionADaysLinesNameIsInItsSummary(t *testing.T) {
 	}
 }
 
-// Each model version's requests of an account's day are counted by the hour,
-// as a summary of version 6 counts them, summing to those upstream: on a
-// weekday, none from midnight to 08:00, and at a weekend, none before 10:00
-// or from 21:00, as WHEN YOU WORK's frame has them; today's by its lines.
 func TestEachVersionsRequestsAreCountedByTheHour(t *testing.T) {
 	days := autoWorld().ledger().Days(dayStart(worldsNow().now, 0))
 	for d, day := range days {
@@ -268,9 +247,6 @@ func TestEachVersionsRequestsAreCountedByTheHour(t *testing.T) {
 	}
 }
 
-// Each model version's requests of an account's day name their sessions, as
-// a summary of version 4 does, so a version's sessions are counted once over
-// the days they ran: some of the account's day's, one a request at most.
 func TestEachVersionsSessionsAreNamedAmongItsAccounts(t *testing.T) {
 	days := autoWorld().ledger().Days(dayStart(worldsNow().now, 0))
 	named := 0
@@ -295,7 +271,6 @@ func TestEachVersionsSessionsAreNamedAmongItsAccounts(t *testing.T) {
 	}
 }
 
-// hoursMinutes is a span of minutes as the frames draw it: 3h 10m, or 52m.
 func hoursMinutes(minutes int) string {
 	if minutes < 60 {
 		return fmt.Sprintf("%dm", minutes)
@@ -303,11 +278,6 @@ func hoursMinutes(minutes int) string {
 	return fmt.Sprintf("%dh %02dm", minutes/60, minutes%60)
 }
 
-// weekWords are how the world's week to now, today's lines and all, reads
-// through the views, as Accounts' Compare draws it: each account's, and every
-// account's, requests, sessions, moves off and on, 5-hour limits, time at its
-// cap or a limit, the share of its week left at its week's last reset, worth,
-// and that worth against its plan's week.
 func weekWords(t *testing.T, w accountWorld) []string {
 	t.Helper()
 	h := historyFrom(w, thisWeek)
@@ -330,25 +300,9 @@ func weekWords(t *testing.T, w accountWorld) []string {
 	return words
 }
 
-// This week, Monday to now, today's lines and all, is as Accounts' Compare
-// draws it, but what no world the views read can give, where the frames'
-// figures disagree with the Log's (LOG-SPEC.md) or with each other; the views
-// give:
-//   - sessions served: 10 on personal, 14 on side, 27 in all, where the frame
-//     draws 6, 11 and 19: the Log's 17 sessions yesterday and its 14 today, 4
-//     of them yesterday's, are 27;
-//   - moves: 2 off personal and 5 in all, where it draws 1 out and 4 moves:
-//     the Log tells of 8a2c's off personal at its limit yesterday and db8a's
-//     under pressure today, besides work's three;
-//   - personal's 5-hour limit, and 4h 45m at it, where it draws none and —;
-//     and in all 4 limits and 8h 47m at a cap or a limit, where it draws 3
-//     and 4h 02m: personal's limit at 19:12:40 yesterday, which the Log tells;
-//   - no share of work's or personal's week left at a reset this week, where
-//     it draws 0% and 15%: their weeks reset on Sunday, before Monday's start;
-//   - of the ten, in all, 11,698 requests, 53 sessions, 5 moves, 13h 31m at a
-//     cap or a limit, $1,310 and 3.3× its plans' week, where it draws 12,598,
-//     51, 10, 9h 57m, $1,342 and 3.4×: acct9.TEN's figures, typed, aren't the
-//     sum of its accounts'.
+// Where the frames disagree with the Log (LOG-SPEC.md) or themselves, the views give the Log's:
+// sessions served, moves, personal's 5-hour limit and time at it, and no week left at a reset. The
+// frame's totals of ten, typed as acct9.TEN, aren't the sum of its accounts'.
 func TestThisWeekIsAccountsTodaysLinesAndAll(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -392,9 +346,6 @@ func TestThisWeekIsAccountsTodaysLinesAndAll(t *testing.T) {
 	}
 }
 
-// The week and the 30 days share their worth by model version as Accounts
-// draws them, today's lines and all, to a tenth of a percent, as the days
-// before today are made to leave them whole.
 func TestTheModelVersionsShareTheWeekAndTheThirtyDaysAsAccountsDraws(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -426,9 +377,6 @@ func TestTheModelVersionsShareTheWeekAndTheThirtyDaysAsAccountsDraws(t *testing.
 	}
 }
 
-// This week's Monday and Tuesday have their 5-hour windows read by the
-// hundredth, each day's own, however many each has: none on a day an account
-// used none of its week.
 func TestThisWeeksDaysBeforeYesterdayReadEachOfTheirOwnWindowsByTheHundredth(t *testing.T) {
 	y := year{now: localMoment(), days: make(map[string][]accountDay)}
 	for _, id := range three {
@@ -452,9 +400,6 @@ func TestThisWeeksDaysBeforeYesterdayReadEachOfTheirOwnWindowsByTheHundredth(t *
 	}
 }
 
-// Each account's week to now, today's lines and all, is worth through the
-// views what Accounts draws, to the cent, as no day of the year is worth
-// anything without a request, a day the ledger keeps no summary of.
 func TestEachAccountsWeekIsWorthWhatAccountsDraws(t *testing.T) {
 	y, h := worldsNow().year, historyFrom(tenWorld(), thisWeek)
 	for _, a := range tenAccounts {
@@ -473,8 +418,6 @@ func TestEachAccountsWeekIsWorthWhatAccountsDraws(t *testing.T) {
 	}
 }
 
-// panicked is the message f panicked with, failing the test where it didn't
-// panic, or panicked with other than a message, as a runtime error.
 func panicked(t *testing.T, f func()) (message string) {
 	t.Helper()
 	defer func() {
@@ -492,16 +435,12 @@ func panicked(t *testing.T, f func()) (message string) {
 	return ""
 }
 
-// A year whose data can't give what building it needs panics, naming the
-// account, the day and what's missing: never an index out of range, nor a
-// NaN carried on.
 func TestAYearItsDataCantBuildPanicsSayingWhatsMissing(t *testing.T) {
-	// thisWeeks are how far each account's week rose on Monday, Tuesday and
-	// Wednesday, Wednesday's as yesterday's requests were shared.
+	// Monday, Tuesday and Wednesday.
 	thisWeeks := map[string][3]float64{"work": {.1, .1, .02}, "personal": {.1, .1, .07}, "side": {.1, .1, .09}, "spare": {.1, .1, .1}}
 	tests := []struct {
 		name string
-		// rose are the accounts whose weeks rose otherwise than thisWeeks.
+		// Set for the accounts whose weeks rose otherwise than thisWeeks.
 		rose  map[string][3]float64
 		build func(y year)
 		want  []string
@@ -558,9 +497,6 @@ func TestAYearItsDataCantBuildPanicsSayingWhatsMissing(t *testing.T) {
 	}
 }
 
-// Spending what can't be spent panics naming what's missing: requests with no
-// part risen to put one on, worth with no request to put it on, or less than
-// none, even by a residue, which worthLeft snaps where the difference is made.
 func TestSpendingWhatCantBeSpentPanicsNamingWhatsMissing(t *testing.T) {
 	week, monday, tuesday := 0.3, 0.1, 0.2
 	tests := []struct {
@@ -596,10 +532,6 @@ func TestSpendingWhatCantBeSpentPanicsNamingWhatsMissing(t *testing.T) {
 	}
 }
 
-// What's left of a worth once another is taken from it is none within a
-// hundredth of a cent of none, either side of it, as $0.30 less the $0.10 and
-// $0.20 of its days is below none in floating point; and the difference
-// otherwise, less than none included.
 func TestWhatsLeftOfAWorthWithinAHundredthOfACentOfNoneIsNone(t *testing.T) {
 	week, monday, tuesday := 0.3, 0.1, 0.2
 	tests := []struct {
@@ -623,9 +555,6 @@ func TestWhatsLeftOfAWorthWithinAHundredthOfACentOfNoneIsNone(t *testing.T) {
 	}
 }
 
-// An account whose week before today is worth a residue of none, as its week
-// less today's lines can leave, spends none on any day, before this week as
-// on this week's: never less than none.
 func TestAnAccountSpendingAResidueOfNoneSpendsNoneOnAnyDay(t *testing.T) {
 	week, monday, tuesday := 0.3, 0.1, 0.2
 	y := year{now: localMoment(), days: map[string][]accountDay{"spare": make([]accountDay, today)}}
@@ -644,8 +573,6 @@ func TestAnAccountSpendingAResidueOfNoneSpendsNoneOnAnyDay(t *testing.T) {
 	}
 }
 
-// An account that spent nothing this week spends nothing on any of its days,
-// though its week rose none this week and rose before it.
 func TestAnIdleAccountSpendsNothing(t *testing.T) {
 	y := year{now: localMoment(), days: map[string][]accountDay{"idle": make([]accountDay, today)}}
 	days := y.days["idle"]
@@ -659,9 +586,6 @@ func TestAnIdleAccountSpendsNothing(t *testing.T) {
 	}
 }
 
-// An account spent as it spent this week has no worth on a day of this week
-// too little used for a request, its week's worth all on the days that had
-// one, as on the days before this week.
 func TestADayOfThisWeekWithNoRequestHasNoWorth(t *testing.T) {
 	y := year{now: localMoment(), days: map[string][]accountDay{"spare": make([]accountDay, today)}}
 	days := y.days["spare"]
@@ -681,9 +605,6 @@ func TestADayOfThisWeekWithNoRequestHasNoWorth(t *testing.T) {
 	}
 }
 
-// Each account's day of the year is worth, through the views, what the year
-// spent on it, its versions' worths summed: none lost to a version too little
-// used for a request of its own, whose worth goes to the version used most.
 func TestEachDaysVersionsSumToItsWorth(t *testing.T) {
 	y, days := worldsNow().year, historyFrom(tenWorld(), 0).Days
 	for _, id := range tenAccounts.IDs() {
@@ -697,7 +618,7 @@ func TestEachDaysVersionsSumToItsWorth(t *testing.T) {
 					worth += *m.Worth
 				}
 			}
-			// Within what rounding each version's tokens to a whole one loses.
+			// Rounding each version's tokens to whole ones loses this much.
 			if got := float64(worth) / 1e12; math.Abs(got-made.worth) > 0.001 {
 				t.Errorf("%s's day of %s is worth $%.4f by its versions, want $%.4f, the year's", id, days[d].Day, got, made.worth)
 			}
@@ -705,14 +626,7 @@ func TestEachDaysVersionsSumToItsWorth(t *testing.T) {
 	}
 }
 
-// A year built in any zone, whatever the machine's, has each of its days on
-// its own date, one after another, each starting at its date's first instant
-// there, though the clocks go forward over its midnight, as Santiago's do on
-// 6 September 2026 and Havana's on 8 March: its 5-hour windows and its weeks'
-// readings of the day falling on it there, and its sessions' ids made from its
-// date. Its summaries aren't checked here: ledger.Summarise splits their days
-// in the machine's zone, so their contents are checked in it alone, by
-// TestEachDayOfTheYearReadsAsTheYearMadeIt.
+// Summaries aren't checked: ledger.Summarise splits their days in the machine's zone.
 func TestEachDayOfTheYearHasItsOwnDateFromItsFirstInstant(t *testing.T) {
 	for _, zone := range []string{"America/Santiago", "America/Havana", "Australia/Sydney", "Europe/London"} {
 		t.Run(zone, func(t *testing.T) {
@@ -742,9 +656,6 @@ func TestEachDayOfTheYearHasItsOwnDateFromItsFirstInstant(t *testing.T) {
 	}
 }
 
-// windowsFallOnTheirDays checks the account with the given id's 5-hour
-// windows each start, and reach their caps and limits, on the date of the
-// day of the year that holds them, in the year's zone.
 func windowsFallOnTheirDays(t *testing.T, y year, id string, dates []string) {
 	t.Helper()
 	for d := firstDay(id); d < today; d++ {
@@ -758,10 +669,6 @@ func windowsFallOnTheirDays(t *testing.T, y year, id string, dates []string) {
 	}
 }
 
-// risesAreReadOnTheirDays checks the readings history reads each day's rise
-// of the account with the given id's own weeks on that day, in the year's
-// zone: as each of a week's days starts and ends there, the week reads what it
-// had risen to by then.
 func risesAreReadOnTheirDays(t *testing.T, y year, h history, id string, dates []string) {
 	t.Helper()
 	weeks := make(map[int64][]readings.Reading)
@@ -795,11 +702,6 @@ func risesAreReadOnTheirDays(t *testing.T, y year, h history, id string, dates [
 	}
 }
 
-// sessionsAreMadeFromTheirDates checks each account's sessions of each day
-// before this week are made from that day's date: each one of those
-// sessionIDs makes of it for an account, as many as the account had that day,
-// as one moved onto an account is another's. This week's run on from
-// Monday's or yesterday's.
 func sessionsAreMadeFromTheirDates(t *testing.T, y year, dates []string) {
 	t.Helper()
 	for d := range thisWeek {
@@ -819,7 +721,6 @@ func sessionsAreMadeFromTheirDates(t *testing.T, y year, dates []string) {
 	}
 }
 
-// nextDate is the date after the one given.
 func nextDate(t *testing.T, date string) string {
 	t.Helper()
 	day, err := time.Parse(time.DateOnly, date)
@@ -829,15 +730,11 @@ func nextDate(t *testing.T, date string) string {
 	return day.AddDate(0, 0, 1).Format(time.DateOnly)
 }
 
-// dayOfYear is an account's day of the year: its requests, its sessions and
-// those moved onto it and off it; when it reached each 5-hour limit; and when
-// each of its 5-hour windows and its own weeks reset, each list in order.
 type dayOfYear struct {
 	requests, sessions, movedOn, movedOff int
 	limits, resets                        string
 }
 
-// instants are the times given, in order, as the machine's clock reads them.
 func instants(times []time.Time) string {
 	slices.SortFunc(times, time.Time.Compare)
 	var read []string
@@ -847,10 +744,6 @@ func instants(times []time.Time) string {
 	return strings.Join(read, ", ")
 }
 
-// madeDays are the account with the given id's days of the year to today's
-// as the year makes them, each holding the limits and resets that fall in it
-// as the year places it: of its 5-hour windows that rose, and the ends of its
-// own weeks.
 func (y year) madeDays(id string) []dayOfYear {
 	limits, resets := make([][]time.Time, today), make([][]time.Time, today)
 	onDay := func(held [][]time.Time, t time.Time) {
@@ -879,8 +772,6 @@ func (y year) madeDays(id string) []dayOfYear {
 	return made
 }
 
-// readDay is the account with the given id's day as the views read it, of
-// its 5-hour windows and its weeks.
 func readDay(day views.Day, id string) dayOfYear {
 	i := slices.IndexFunc(day.Accounts, func(a ledger.PricedAccount) bool { return a.Account == id })
 	if i < 0 {
@@ -906,12 +797,7 @@ func readDay(day views.Day, id string) dayOfYear {
 	return read
 }
 
-// Each day of the year reads through the views as the year made it, on its
-// own date, wherever the machine is: each account's requests, its sessions and
-// those moved onto it and off it, when it reached each 5-hour limit, and when
-// its 5-hour windows and its weeks reset. The ledger and the views split days
-// in the machine's zone, and the year is placed in it, so run under TZ, this
-// shows the worlds read the same in each zone.
+// Run under TZ, this holds the worlds to reading the same in each zone.
 func TestEachDayOfTheYearReadsAsTheYearMadeIt(t *testing.T) {
 	y := worldsNow().year
 	tests := []struct {

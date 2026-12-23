@@ -13,13 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// compareCutsWorlds are the fixtures of Compare whose figures run widest:
-// over a month, with a plan not known, and with ten accounts.
 var compareCutsWorlds = []string{"accounts-compare-month-160", "accounts-compare-plan-unknown-160", "accounts-compare-ten-160"}
 
-// Compare drawn wide cuts no figure under its groups, at any width from 40
-// columns to 220, over every period, in each of the worlds whose figures run
-// widest: each value takes a form its column holds whole.
 func TestCompareDrawnWideCutsNoFigure(t *testing.T) {
 	t.Parallel()
 	for _, name := range compareCutsWorlds {
@@ -47,13 +42,8 @@ func TestCompareDrawnWideCutsNoFigure(t *testing.T) {
 	}
 }
 
-// comparePeriods is how many periods Compare's cuts are held over: every
-// length at now, from the shortest to the longest.
 var comparePeriods = len(views.Lengths())
 
-// compareOver is Compare of the fixture named, with nothing open over it,
-// at today, - pressed once for each length past the shortest, whichever
-// the fixture shows, then period lengths longer with +.
 func compareOver(t *testing.T, name string, period int) watch.Model {
 	t.Helper()
 	f := fixture(t, name)
@@ -67,32 +57,20 @@ func compareOver(t *testing.T, name string, period int) watch.Model {
 	return m
 }
 
-// turnedCutsWorlds are the fixtures whose worlds Compare turns in: three
-// accounts, over a month, with a plan not known, with ten accounts, and in
-// a bad hour, and with tokens' years ending.
 var turnedCutsWorlds = []string{
 	"accounts-phone-compare-52", "accounts-compare-160", "accounts-compare-month-160",
 	"accounts-compare-plan-unknown-160", "accounts-compare-ten-160", "accounts-compare-bad-hour-160",
 	"accounts-compare-token-160",
 }
 
-// turnedShare is a largest version's share ending BY MODEL's row after its
-// name cut short, as a name may be and its share never.
 var turnedShare = regexp.MustCompile(`…( \d+%)$`)
 
-// turnedSoFar is this week's peak in WEEKS' bands, so far, its … saying the
-// week still runs, never a cut.
+// This week's peak reads as "34%…", so far, which is no cut.
 var turnedSoFar = regexp.MustCompile(`(\d+%)…`)
 
-// turnedTall is a height every row of turned Compare shows at, ten
-// accounts' among them, so none is scrolled out of view.
+// Every row of turned Compare shows at this height.
 const turnedTall = 260
 
-// Compare turned cuts no figure at any width from 40 columns to where it
-// turns wide, over every period, in each world it's drawn in: past its
-// names' column, from WEEK USED to VALUE's last row, nothing is cut but a
-// largest version's name, and never its share: this week's peak in WEEKS,
-// 34%…, is so far, not cut.
 func TestCompareTurnedCutsNoFigure(t *testing.T) {
 	t.Parallel()
 	for _, name := range turnedCutsWorlds {
@@ -118,8 +96,6 @@ func TestCompareTurnedCutsNoFigure(t *testing.T) {
 	}
 }
 
-// turnedCuts are the rows of turned Compare that cut a figure past its
-// names' column, where its bars and its groups' first columns start.
 func turnedCuts(t *testing.T, rows []string) []string {
 	t.Helper()
 	index := func(prefix string) int {
@@ -145,8 +121,6 @@ func turnedCuts(t *testing.T, rows []string) []string {
 	return cut
 }
 
-// headsAllAccounts reports whether the row is wide Compare's heads, its last
-// all accounts'.
 func headsAllAccounts(row string) bool {
 	return strings.HasSuffix(strings.TrimRight(row, " "), "all accounts")
 }

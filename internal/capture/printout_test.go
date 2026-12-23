@@ -29,7 +29,7 @@ import (
 func TestAPrintoutIsWhatUsagePrintsOfItsRouter(t *testing.T) {
 	tests := []struct {
 		name, fixture string
-		// by is what the config's [usage] by says, "" where it says nothing.
+		// "" sets no [usage] by.
 		by   string
 		args []string
 	}{
@@ -110,18 +110,10 @@ func TestAPrintoutWithoutColourIsBoldAlone(t *testing.T) {
 	}
 }
 
-// nordCanvas is Nord's canvas as a background's SGR parameters.
 const nordCanvas = "48;2;46;52;64"
 
-// sgrs are the SGR sequences in text, each one's parameters captured.
 var sgrs = regexp.MustCompile(`\x1b\[([0-9;]*)m`)
 
-// usageOf is what switchboard usage prints, given args, of the fixture's
-// router, by its clock, on a terminal as wide as its own: run in process, as
-// its own tests run it, its config listing the router's accounts and, where
-// by isn't "", setting [usage] by to it, the router served on the control
-// socket of a state directory of its own, and the terminal a truecolour one
-// whose background is the frames' canvas.
 func usageOf(t *testing.T, f Fixture, by string, args ...string) string {
 	t.Helper()
 	// t.TempDir's can be too long on macOS for a socket's path.
@@ -177,9 +169,6 @@ func usageOf(t *testing.T, f Fixture, by string, args ...string) string {
 	return stdout.String()
 }
 
-// serveAsRouter answers on the control socket at path, until the test ends,
-// as a router does that gives what r gives: its health check and its status
-// document. usage reads nothing else, so anything else asked fails the test.
 func serveAsRouter(t *testing.T, path string, r source) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

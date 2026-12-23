@@ -13,14 +13,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// cell is a terminal's cell as a frame draws it: its glyph, in the pen it's
-// drawn with.
 type cell struct {
 	glyph rune
 	pen
 }
 
-// String reads as a failure names the cell.
 func (c cell) String() string {
 	weight := ""
 	if c.bold {
@@ -29,25 +26,20 @@ func (c cell) String() string {
 	return fmt.Sprintf("%q %s on %s%s", c.glyph, c.fg, c.bg, weight)
 }
 
-// pen is what a glyph is drawn in: its colours, and whether it's bold.
 type pen struct {
 	fg, bg colour
 	bold   bool
 }
 
-// colour is a cell's 24-bit colour, or none where the frame leaves it to the
-// terminal.
 type colour struct {
 	r, g, b uint8
 	painted bool
 }
 
-// rgb is the colour painted r, g, b.
 func rgb(r, g, b uint8) colour {
 	return colour{r: r, g: g, b: b, painted: true}
 }
 
-// String reads as a hex colour, or "default" where none is painted.
 func (c colour) String() string {
 	if !c.painted {
 		return "default"
@@ -55,7 +47,6 @@ func (c colour) String() string {
 	return fmt.Sprintf("#%02X%02X%02X", c.r, c.g, c.b)
 }
 
-// or is c, or e where c isn't painted.
 func (c colour) or(e colour) colour {
 	if c.painted {
 		return c
@@ -63,11 +54,8 @@ func (c colour) or(e colour) colour {
 	return e
 }
 
-// grid is a frame's cells, a row of them a line.
 type grid [][]cell
 
-// text is the grid's glyphs, a line a row, right-trimmed as a frame's .txt
-// gives them.
 func (g grid) text() []string {
 	lines := make([]string, len(g))
 	for i, row := range g {
@@ -80,13 +68,6 @@ func (g grid) text() []string {
 	return lines
 }
 
-// parse reads a frame's ANSI into its cells as a terminal draws them, one
-// glyph a cell, each in the pen its SGR left set, carried from one cell to
-// the next and across lines until reset. A newline ends a row, and the
-// frame's last may end in one or not. Anything else, an escape that isn't
-// SGR, an SGR attribute but bold, a colour that isn't 24-bit, a control
-// character or a glyph not one cell wide, is an error, rather than read
-// otherwise than a terminal shows it.
 func parse(frame string) (grid, error) {
 	g := grid{nil}
 	var p pen
@@ -118,8 +99,6 @@ func parse(frame string) (grid, error) {
 	return g, nil
 }
 
-// apply sets the pen as the SGR sequence s starts with says, and returns the
-// sequence's length in bytes.
 func (p *pen) apply(s string) (int, error) {
 	if !strings.HasPrefix(s, "\x1b[") {
 		return 0, fmt.Errorf("escape %q isn't SGR", s[:min(len(s), 2)])
@@ -134,7 +113,6 @@ func (p *pen) apply(s string) (int, error) {
 	return 3 + end, p.set(s[2 : 2+end])
 }
 
-// set sets the pen as the SGR parameters given say, in turn.
 func (p *pen) set(params string) error {
 	codes := strings.Split(params, ";")
 	for i := 0; i < len(codes); i++ {
@@ -171,8 +149,6 @@ func (p *pen) set(params string) error {
 	return nil
 }
 
-// attribute is the SGR parameter given, an empty one 0, as a terminal reads
-// it.
 func attribute(code string) (int, error) {
 	if code == "" {
 		return 0, nil
@@ -184,11 +160,8 @@ func attribute(code string) (int, error) {
 	return n, nil
 }
 
-// errColour is a colour SGR gives otherwise than in 24 bits.
 var errColour = errors.New("its colour isn't 24-bit")
 
-// truecolour is the colour the SGR parameters after 38 or 48 give: 2, then
-// its red, green and blue.
 func truecolour(codes []string) (colour, error) {
 	if len(codes) < 4 || codes[0] != "2" {
 		return colour{}, errColour
@@ -204,20 +177,13 @@ func truecolour(codes []string) (colour, error) {
 	return rgb(channels[0], channels[1], channels[2]), nil
 }
 
-// difference is a cell, at its row and column counted from 1, that a fixture
-// draws otherwise than its frame.
 type difference struct {
 	row, col     int
 	frame, drawn cell
 }
 
-// compare lists the cells drawn differs from frame in. A cell whose
-// background isn't painted is the canvas's, as a terminal of that background
-// shows it; and a blank's foreground and weight aren't compared, as nothing
-// shows them. A drawn row shorter than the frame's is
-// filled to its width with blank, unpainted cells, as a terminal shows what
-// wasn't written, since usage's printout writes nothing past a line's end.
-// The grids must have as many rows, and no drawn row may be wider.
+// An unpainted background is the canvas's, and a blank shows no foreground or weight. A short row
+// is filled, as usage's printout writes nothing past a line's end.
 func compare(frame, drawn grid, canvas colour) ([]difference, error) {
 	if len(drawn) != len(frame) {
 		return nil, fmt.Errorf("drawn %d rows, where the frame has %d", len(drawn), len(frame))
@@ -238,14 +204,10 @@ func compare(frame, drawn grid, canvas colour) ([]difference, error) {
 	return diffs, nil
 }
 
-// filled is row, with blank, unpainted cells after it to width, which is no
-// less than its own.
 func filled(row []cell, width int) []cell {
 	return slices.Concat(row, slices.Repeat([]cell{{glyph: ' '}}, width-len(row)))
 }
 
-// alike reports whether cells a and b look the same on a terminal whose
-// background is canvas.
 func alike(a, b cell, canvas colour) bool {
 	if a.glyph != b.glyph || a.bg.or(canvas) != b.bg.or(canvas) {
 		return false
@@ -253,11 +215,8 @@ func alike(a, b cell, canvas colour) bool {
 	return a.glyph == ' ' || a.bold == b.bold && a.fg == b.fg
 }
 
-// shown is how many cells a failure lists before it counts the rest.
 const shown = 20
 
-// describe says where a fixture draws otherwise than its frame, stem: a line
-// a cell, for the first shown of them, then how many more.
 func describe(stem string, diffs []difference) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s draws %d cells otherwise than its frame:", stem, len(diffs))
@@ -377,8 +336,7 @@ func TestCompareHoldsEachCellToItsFrame(t *testing.T) {
 	tests := []struct {
 		name   string
 		change func(g grid)
-		// want are the cells found to differ, each as its row and column.
-		want [][2]int
+		want   [][2]int
 	}{
 		{name: "the frame itself", change: func(grid) {}},
 		{name: "a glyph changed", change: func(g grid) { g[0][1].glyph = 'B' }, want: [][2]int{{1, 2}}},
@@ -419,9 +377,7 @@ func TestCompareFillsAShortRowAsATerminalShowsIt(t *testing.T) {
 	tests := []struct {
 		name  string
 		frame []cell
-		// want are the columns found to differ, each with the cell drawn
-		// there.
-		want map[int]cell
+		want  map[int]cell
 	}{
 		{name: "the frame blank on the canvas past it", frame: slices.Concat(inked("ab", pen{ink, canvas, true}), inked("  ", pen{ink, canvas, false}))},
 		{
@@ -497,7 +453,6 @@ func TestDescribeNamesEachCellThenCountsTheRest(t *testing.T) {
 	}
 }
 
-// inked is a row of text's cells, each drawn in p.
 func inked(text string, p pen) []cell {
 	var row []cell
 	for _, r := range text {
@@ -506,12 +461,10 @@ func inked(text string, p pen) []cell {
 	return row
 }
 
-// equal reports whether a and b are the same cells, row for row.
 func equal(a, b grid) bool {
 	return slices.EqualFunc(a, b, func(x, y []cell) bool { return slices.Equal(x, y) })
 }
 
-// clone is a copy of g, each row its own.
 func clone(g grid) grid {
 	c := make(grid, len(g))
 	for i, row := range g {

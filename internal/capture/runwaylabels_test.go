@@ -6,17 +6,9 @@ import (
 	"testing"
 )
 
-// laneHead is the label heading a row of Runway's lanes: its name, then its
-// marks at the label column's end, up to the lane's first glyph.
 var laneHead = regexp.MustCompile(`^[^ █▒━│]+( [^ █▒━│]+)*( +[◆▲])*`)
 
-// Runway's labels read whole beside its lanes at every one of the owner's
-// sizes, as the sweep can't see a cut beside lanes that fill the row: the
-// label column as wide as the widest, ▲'s cells kept, each label whole up to
-// 24 cells, its marks at the column's end, no number before it, so the long
-// names' 17 and 22 read whole; and collapsed, nothing: each lane starts the
-// row, with no name or marks. Every lane row drawn is headed by one of the labels, and
-// each label heads one.
+// The fluid sweep can't see a cut beside lanes that fill the row.
 func TestRunwaysLabelsReadWholeAtTheOwnersSizes(t *testing.T) {
 	frames := []string{"work", "personal    ◆", "side        ▲"}
 	tests := []struct {
@@ -54,8 +46,6 @@ func TestRunwaysLabelsReadWholeAtTheOwnersSizes(t *testing.T) {
 	}
 }
 
-// lanesHeads are the labels heading the rows of Runway's lanes among the
-// rows given, as laneHead reads them.
 func lanesHeads(rows []string) []string {
 	var heads []string
 	for _, row := range rows {
@@ -66,8 +56,6 @@ func lanesHeads(rows []string) []string {
 	return heads
 }
 
-// fixtureOrLongNamed is the fixture named, or the long-names world's view so
-// named.
 func fixtureOrLongNamed(t *testing.T, name string) Fixture {
 	t.Helper()
 	if i := slices.IndexFunc(longNamesViews, func(p page) bool { return p.name == name }); i >= 0 {
