@@ -267,6 +267,7 @@ func TestAWeekBackFromItsResetTakesTheNewSessionsWhileItScoresHigher(t *testing.
 	carrying := run.weeks[1].Utilization
 	run.playTo(now.Add(28 * time.Hour))
 
+	// 3 resets at 17 hours and 1 at 28: between them 2 gains only what it holds.
 	held := 0.06 * 6 * (math.Exp(-17.0/6) - math.Exp(-28.0/6))
 	use := 0.013*ultra*11 + (0.06-0.013)*ultra*3*(math.Exp(-17.0/3)-math.Exp(-28.0/3))
 	if got := run.weeks[1].Utilization - carrying; math.Abs(got-held) > 1e-5 {
@@ -317,6 +318,7 @@ func TestAWeekThatResetsHoldsNothingMore(t *testing.T) {
 
 	out := outOf(t, Forecast(p), "personal")
 
+	// personal takes 3% an hour till work resets 2 hours on, then 6%.
 	checkRunsOut(t, "personal", out, now.Add(2*time.Hour+hours((0.5025-0.03*2)/0.06)), time.Second)
 }
 
@@ -347,6 +349,7 @@ func TestAnAccountThatCantTakeRequestsHoldsNoneOfItsUse(t *testing.T) {
 		work []func(*Account)
 		want time.Duration
 	}{
+		// work holds it all for 25 hours, then side takes 45 more.
 		{name: "work taking requests", want: 70 * time.Hour},
 		{name: "work refused", work: []func(*Account){refused}, want: 45 * time.Hour},
 	}
@@ -418,6 +421,7 @@ func TestHoldsBeyondThePoolsUseAreScaledDownToIt(t *testing.T) {
 
 	outs := Forecast(p)
 
+	// Each account takes half of the pool's use, in Pro weeks.
 	use := fading(0.12, 0.02, 24)
 	checkAtReset(t, "work", outOf(t, outs, "work"), 0.1+use/2, 1e-4)
 	checkAtReset(t, "personal", outOf(t, outs, "personal"), 0.1+use/2/5, 1e-4)
@@ -519,6 +523,7 @@ func TestASizeThatIsntAPositiveNumberCountsAsOne(t *testing.T) {
 
 			outs := Forecast(p)
 
+			// work's 50.25% goes at 3% an hour, 16h45; personal's last 9.75% then at 6%.
 			checkRunsOut(t, "work", outOf(t, outs, "work"), now.Add(16*time.Hour+45*time.Minute), time.Second)
 			checkRunsOut(t, "personal", outOf(t, outs, "personal"), now.Add(18*time.Hour+22*time.Minute+30*time.Second), time.Second)
 		})
@@ -556,6 +561,7 @@ func TestWithoutAHoldCurveHeldUseStaysForTwoDaysThenFallsStraightToNoneAtFour(t 
 
 	out := outOf(t, Forecast(p), "work")
 
+	// 48 hours of its fast rate whole, then 24 hours' worth as it falls.
 	checkAtReset(t, "work", out, 0.3+0.005*(48+24), 1e-4)
 }
 

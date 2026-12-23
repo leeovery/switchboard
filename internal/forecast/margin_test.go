@@ -13,6 +13,7 @@ import (
 // After the week a margin plays, so a pool's room is only what it has now.
 const pastThePlay = playSpan + quota.Day
 
+// share is the week's use of the room the two accounts have, one week's worth.
 func halfUsedPool(share float64) Pool {
 	day := share / playSpan.Hours()
 	return Pool{
@@ -137,11 +138,13 @@ func TestThePoolRunsOutWhereTheLastOfTheRoomItCanUseRunsOut(t *testing.T) {
 		{
 			name: "a reserve holding an account back, only the reserve left",
 			pool: steadyPool(0.015, account("work", week(0.5, pastThePlay), reserved(0.1)), account("personal", week(0.5, pastThePlay))),
+			// 0.4 and 0.5 of a week's room, at 1.5% an hour.
 			want: 60 * time.Hour, within: playStep,
 		},
 		{
 			name: "a pin, its account's reserve spent, falling back once it's out",
 			pool: pinned(steadyPool(0.01, account("work", week(0.5, pastThePlay)), account("personal", week(0.85, pastThePlay), spendable(0.1))), "personal"),
+			// 0.15 of personal's week past its reserve, then work's 0.5.
 			want: 65 * time.Hour, within: playStep,
 		},
 		{
@@ -152,11 +155,13 @@ func TestThePoolRunsOutWhereTheLastOfTheRoomItCanUseRunsOut(t *testing.T) {
 		{
 			name: "a week that resets mid-play, its room back",
 			pool: steadyPool(0.01, account("work", week(0.5, 40*time.Hour)), account("personal", week(1, pastThePlay))),
+			// 0.4 of work's week by its reset, then the whole of its next.
 			want: 140 * time.Hour, within: time.Second,
 		},
 		{
 			name: "a week resetting in the step before the last room runs out in it",
 			pool: steadyPool(fillsAt, account("work", week(0.5, pastThePlay)), account("personal", week(1, 30*time.Hour+2*time.Minute))),
+			// personal, back as the next step starts, takes the use from then.
 			want: 30*time.Hour + 10*time.Minute + hours(1/fillsAt), within: time.Second,
 		},
 		{
@@ -193,6 +198,7 @@ func TestARefusalThatLiftsMidPlayBringsTheAccountsRoomBack(t *testing.T) {
 
 	got := MarginOf(p)
 
+	// Two half weeks at 1% an hour, none of it lost while work is away.
 	if want := now.Add(100 * time.Hour); got.Kind != MarginRunsOut || got.RunsOut.Sub(want).Abs() > playStep {
 		t.Errorf("MarginOf() = %+v, want running out at %v, as the two's room is spent", got, want)
 	}
@@ -217,6 +223,7 @@ func TestARefusalLiftingInTheStepTheOthersRunOutInLeavesNoRunOutThere(t *testing
 
 	got := MarginOf(p)
 
+	// personal, back at 30h05, takes the use from the step at 30h10.
 	if want := now.Add(30*time.Hour + 10*time.Minute + hours(0.5/fillsAt)); got.Kind != MarginRunsOut || got.RunsOut.Sub(want).Abs() > time.Second {
 		t.Errorf("MarginOf() = %+v, want running out at %v", got, want)
 	}
@@ -227,6 +234,7 @@ func TestARefusalLiftingOffAStepBoundaryTakesFromTheNextStep(t *testing.T) {
 
 	out := outOf(t, Forecast(p), "personal")
 
+	// Back at 5h05, personal takes the use from the 5h10 step, for 50 hours.
 	checkRunsOut(t, "personal", out, now.Add(55*time.Hour+10*time.Minute), time.Second)
 }
 
@@ -235,6 +243,7 @@ func TestAPinNamingARefusedAccountFallsBackUntilTheRefusalLifts(t *testing.T) {
 
 	outs := Forecast(p)
 
+	// personal is back at 20 hours and lasts 50; work's last 30% takes 30 more.
 	checkRunsOut(t, "personal", outOf(t, outs, "personal"), now.Add(70*time.Hour), time.Second)
 	checkRunsOut(t, "work", outOf(t, outs, "work"), now.Add(100*time.Hour), time.Second)
 	if got, want := MarginOf(p), now.Add(100*time.Hour); got.Kind != MarginRunsOut || got.RunsOut.Sub(want).Abs() > time.Second {

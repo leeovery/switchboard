@@ -61,6 +61,12 @@ type Out struct {
 
 // Forecast returns where each account's current week is heading, by ID, leaving
 // out any whose reset isn't known.
+// The pool's use runs at the day's rate, plus how far its fast rate stands from
+// it at Now, fading with a time constant of 3 hours. An account keeps the share
+// Held gives of its own fast rate on it while it takes requests, as it did at
+// Now, has room, and its week hasn't reset. Those holds are scaled down if they
+// add up to more than the pool's use. The rest goes where the router would put
+// a new session.
 func Forecast(p Pool) map[string]Out {
 	run := newPlay(p)
 	run.playTo(p.Now.Add(playSpan))
