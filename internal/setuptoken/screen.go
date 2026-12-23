@@ -204,8 +204,8 @@ func (s *screen) softReset() {
 	s.margins, s.saved = [2]int{0, s.height - 1}, [2]int{}
 }
 
-// Up or down stops at the margin only if the cursor starts inside it, else at the
-// screen's edge.
+// Moving up stops at the top margin only if the cursor starts at or below it,
+// else at the screen's top. Moving down mirrors it.
 func (s *screen) up(n int) int {
 	top := s.top
 	if s.row >= s.top+s.margins[0] {

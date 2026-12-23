@@ -45,9 +45,9 @@ type run struct {
 	looking, handOver, graceOver, drained <-chan time.Time
 	waits                                 waits
 
-	// madeScreen is the fullest drawing that said the token's made.
 	made, shown bool
 	showBy      time.Time
+	// madeScreen is the fullest drawing that said the token's made.
 	madeScreen  string
 	madeDrawn   int
 	// exit is nil while setup-token runs, and where it exited 0. stopped is Make
@@ -265,9 +265,9 @@ func (r *run) draw(ctx context.Context, drawn []byte, ok bool) {
 	r.pace(ctx, wasShown)
 }
 
-// pace restarts the grace as setup-token draws, but not once the token's shown, so
-// one that never stops drawing is still stopped. After ctx ends, it's stopped as
-// soon as it has shown the token.
+// pace restarts the grace as setup-token draws, never past the show-by, and not
+// once the token's shown, so one that never stops drawing is still stopped. After
+// ctx ends, it's stopped as soon as it has shown the token.
 func (r *run) pace(ctx context.Context, wasShown bool) {
 	switch {
 	case !r.made || r.over || r.drained != nil || wasShown:
