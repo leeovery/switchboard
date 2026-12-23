@@ -11,7 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// inHelp reports whether help is open over the page.
 func (h *harness) inHelp() bool {
 	return h.model.open == helpOpen
 }
@@ -58,14 +57,12 @@ func TestHelpTakesEveryKeyButCtrlC(t *testing.T) {
 func TestHelpListsEveryKeyThatWorksAndTheKeyLineTheMostUsed(t *testing.T) {
 	pinned := routerDocument(three()[0])
 	pinned.Pin = status.Pin{Accounts: []string{"work"}}
-	// toggles are the Overview's, as help and the key line list them.
 	toggles := []string{"u", "r", "s", "c", "l", "b"}
 	scrolling := []string{"j k", "PgUp PgDn", "wheel"}
 	tests := []struct {
 		name string
 		h    func(t *testing.T) *harness
-		// wantHelp are the keys help lists, and wantLine those the key
-		// line does.
+		// What help lists, and what the key line does.
 		wantHelp, wantLine []string
 	}{
 		{
@@ -159,8 +156,8 @@ func TestADocumentLandingUnderHelpMovesNothingInIt(t *testing.T) {
 
 func TestHelpListsTheScrollingKeysOfThePageAtTheSizeItsDrawnAt(t *testing.T) {
 	scrolling := []string{"j k", "PgUp PgDn", "wheel"}
-	// Sessions' Switchboard, as the Overview and Trends list their scrolling
-	// keys at any size.
+	// The Overview and Trends list their scroll keys at any size. The Switchboard
+	// lists them only if it scrolls.
 	h := twentyOnSide(t, tea.WindowSizeMsg{Width: 160, Height: 50})
 	h.press("?")
 	if got := listedKeys(h.model.helpCard().Keys); slices.ContainsFunc(scrolling, func(k string) bool { return slices.Contains(got, k) }) {
@@ -181,18 +178,15 @@ func TestHelpListsTheScrollingKeysOfThePageAtTheSizeItsDrawnAt(t *testing.T) {
 	}
 }
 
-// containsInOrder reports whether want appear in got, one after another.
 func containsInOrder(got, want []string) bool {
 	i := slices.Index(got, want[0])
 	return i >= 0 && len(got) >= i+len(want) && slices.Equal(got[i:i+len(want)], want)
 }
 
-// helpOver is the keys help lists, opened over the page as m stands.
 func helpOver(m Model) []dashboard.Key {
 	return m.openHelp().helpCard().Keys
 }
 
-// listedKeys are the keys of keys, in order.
 func listedKeys(keys []dashboard.Key) []string {
 	listed := make([]string, len(keys))
 	for i, k := range keys {
@@ -201,8 +195,6 @@ func listedKeys(keys []dashboard.Key) []string {
 	return listed
 }
 
-// Help on the Log lists j and k, PgUp and PgDn and the wheel, as its tables
-// scroll back through the days, however few lines they hold.
 func TestTheLogsHelpListsTheKeysThatScrollIt(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	h.model.view = dashboard.Log

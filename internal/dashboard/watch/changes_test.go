@@ -15,15 +15,12 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// limitedWork is the router's document of three, work at the limit of its
-// session, which holds until it resets.
 func limitedWork() status.Document {
 	doc := routerDocument(three()...)
 	doc.Accounts[0].Limit = status.Limit{Windows: []string{"5h"}, Until: start.Add(3 * time.Hour).UTC()}
 	return doc
 }
 
-// changed are the ids of the accounts whose states are picked out at now.
 func (h *harness) changed() []string {
 	return slices.Sorted(maps.Keys(h.model.changes.faded(h.clock.now)))
 }
@@ -66,16 +63,10 @@ func TestAStateALookSeesChangeIsPickedOutFadingBack(t *testing.T) {
 	}
 }
 
-// worded are the ids of the accounts whose states in a word are picked out
-// at now.
 func (h *harness) worded() []string {
 	return slices.Sorted(maps.Keys(h.model.changes.wordFaded(h.clock.now)))
 }
 
-// An account's state in a word, as Accounts says it, is picked out only
-// where it turns: a session lapsing on the clock turns ROUTING's state to
-// idle, but the account is open in a word still; reaching its cap turns
-// both.
 func TestAnAccountsStateInAWordIsPickedOutOnlyWhereItTurns(t *testing.T) {
 	h := newHarness(t, document(account("work", "Work", session(0.4, 10*time.Second), week(0.5)), three()[1]))
 	h.start()
@@ -267,18 +258,15 @@ func TestStatesProbedAfterTheRouterStartAfresh(t *testing.T) {
 	}
 }
 
-// workWeek is work's week, as a window's cue is keyed.
 var workWeek = dashboard.Ref{Account: "work", Window: "7d"}
 
-// runningOut is three, work's week used lately fast enough to run out ~50
-// hours on, a day before it resets, as the forecast plays the pool's use.
+// It runs out some 50 hours on, a day before it resets.
 func runningOut() []status.Account {
 	accounts := three()
 	accounts[0].Rates = []status.Rate{{Window: "7d", Rate: 0.01, Since: start.Add(-30 * time.Minute).UTC(), Fast: 0.01}}
 	return accounts
 }
 
-// turnedOut are the windows whose words are picked out at now.
 func (h *harness) turnedOut() []dashboard.Ref {
 	return slices.SortedFunc(maps.Keys(h.model.changes.turnedOut(h.clock.now)), func(a, b dashboard.Ref) int {
 		return cmp.Or(cmp.Compare(a.Account, b.Account), cmp.Compare(a.Window, b.Window))
@@ -326,8 +314,6 @@ func TestAWindowsWordsALookSeesTurnToOutArePickedOutFadingBack(t *testing.T) {
 }
 
 func TestAWindowsWordsCueDrawsFramesOnlyOnScreen(t *testing.T) {
-	// runsOut has an account's week used lately fast enough to run out a day
-	// before it resets, its bar and its numbers as they were.
 	runsOut := func(a *status.Account) {
 		a.Rates = []status.Rate{{Window: "7d", Rate: 0.01, Since: start.Add(-30 * time.Minute).UTC(), Fast: 0.01}}
 	}
@@ -391,11 +377,6 @@ func TestAWindowsWordsTheClockTurnsToOutArePickedOutAsItTicks(t *testing.T) {
 	}
 }
 
-// At each hard moment, the cues on an account's state and a window's words
-// compare the moments of the two looks they come between, each look's facts
-// its own moment's: a look as the document was built, then the clock ticking
-// on to the hard moment, picks out each account whose state differs between
-// the two moments, and each window whose words turn to out ~ between them.
 func TestTheCuesCompareTheMomentsOfTheirTwoLooksAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -426,8 +407,6 @@ func TestTheCuesCompareTheMomentsOfTheirTwoLooksAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// routingAt is how doc's first account stands with the router at now, as the
-// document's moment then has it, as policy judges it.
 func routingAt(doc status.Document, now time.Time, policy score.Policy) status.Routing {
 	return doc.At(now, policy).Accounts[0].Routing
 }

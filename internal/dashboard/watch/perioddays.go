@@ -12,32 +12,25 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// periodDays is what the watch holds of the sessions' days Projects and
-// Sessions' List are built of, one read of the period serving both, each
-// day the pool shown's alone, as its PoolRead reads it: the days read, as
-// views.ReadSessionDays reads them, from the start of the day from, none
-// till the first read lands, and how many reads have landed; the sessions'
-// days the ledger's tail fed, today's at every read of it from the first,
-// whether or not either has shown, and each day gone since one first asked
-// for its own, as daysFeed has it, and how many reads told otherwise of
-// them; whether a read is under way, and how many were asked, a read
-// another overtook passed over; the date of the day they were last bounded
-// on, or read on, as bounded has it.
+// One read of the period serves both Projects and the List.
 type periodDays struct {
-	days    *views.SessionDays
-	from    time.Time
-	read    int
+	// days is of the days before today, from the start of from. It's nil till a
+	// read lands.
+	days *views.SessionDays
+	from time.Time
+	// read and fed count the changes to days and tailed, for what's built of them.
+	read int
+	// What the ledger's tail fed: today, and the days gone that no read stands for
+	// yet.
 	tailed  views.SessionDays
 	fed     int
 	reading bool
-	asked   int
+	// A read that a later one overtook is dropped.
+	asked int
+	// The date the days were last bounded or read on.
 	boundOn string
 }
 
-// daysReadMsg is a read of the sessions' days, the asked'th: the days from
-// the start of the day from to the day before now's, as readDays read them,
-// and the date of now's day; and where the pool shown's work begins, where
-// the read asked it.
 type daysReadMsg struct {
 	asked int
 	days  views.SessionDays
@@ -46,8 +39,6 @@ type daysReadMsg struct {
 	beginning
 }
 
-// readsDays reports whether what the watch shows is built of the sessions'
-// days: Projects, and Sessions' List.
 func (m Model) readsDays() bool {
 	switch m.view {
 	case dashboard.Projects:
@@ -58,15 +49,7 @@ func (m Model) readsDays() bool {
 	return false
 }
 
-// readDays has the watch read the sessions' days while what it shows is
-// built of them, as readsDays has it, one read at a time, in the pool shown,
-// as its PoolRead reads them: once, as one first shows, from the start of
-// the period's first day, or of the pool's first day of work, where that's
-// later, as daysFrom has it, each read asking where that is, as the pool's
-// read's Start tells it, till one tells it, as beganAsked has it; and again
-// where the dial steps to a period reaching further back than the days
-// held. Each reads the days before today's alone, today's the tail's, as
-// joinedDays joins them.
+// Only the days before today are read, as today is always the tail's.
 func (m Model) readDays() (Model, tea.Cmd) {
 	d := m.sessionDays
 	if !m.readsDays() || d.reading || m.cfg.Ledger == nil {
@@ -92,20 +75,10 @@ func (m Model) readDays() (Model, tea.Cmd) {
 	}
 }
 
-// daysFrom is when the sessions' days begin at now: the start of the dial's
-// period's first day, or of the day the pool shown's work began, where
-// that's known and later, so no page of the sessions' days reads a day
-// before the pool worked, as Accounts' periods begin there.
 func (m Model) daysFrom(now time.Time) time.Time {
 	return score.Later(m.period.From(now, m.cfg.WeekStarts), m.begun.began)
 }
 
-// daysRead takes in a read of the sessions' days, but one another overtook:
-// held in place of those held before, the days the tail fed letting go of
-// those it stands for, as withoutRead has it, for what's built of them to
-// be built afresh, bounded next on a day after the one it was read on, as
-// bounded has it; and where the pool shown's work begins, as learned has
-// it.
 func (m Model) daysRead(msg daysReadMsg) Model {
 	if msg.asked != m.sessionDays.asked {
 		return m
@@ -117,14 +90,9 @@ func (m Model) daysRead(msg daysReadMsg) Model {
 	return m.learned(msg.beginning)
 }
 
-// bounded is d holding no more days than the period from from's day draws,
-// once on each day, the one with the given date: where days read are held,
-// none under way, the days read before from's let go of, as views'
-// SessionDays' From has it, and the tail's with them, as withoutRead has
-// it, so a dashboard left open holds no more as the days turn. A dial
-// stepped further back than that reads them again, as readDays has it.
-// None is counted read: what's built of them is of the period's days alone,
-// and built afresh as the day turns anyway, as periodBuiltOf has it.
+// Once a day, the days before from go, so a dashboard left open holds no more as
+// days turn. It isn't counted as a read: a page reads its period's days alone, and
+// is built afresh as the day turns anyway.
 func (d periodDays) bounded(from time.Time, on string) periodDays {
 	if d.days == nil || d.reading || d.boundOn == on {
 		return d
@@ -139,9 +107,8 @@ func (d periodDays) bounded(from time.Time, on string) periodDays {
 	return d
 }
 
-// withoutRead is days, as the ledger's tail fed them, without those the
-// days read stand for, as views.SessionDays' Without has it: every one kept
-// till a read has landed.
+// A day the tail fed goes only if the days read hold a later copy of it, or start
+// after it.
 func (d periodDays) withoutRead(days views.SessionDays) views.SessionDays {
 	if d.days == nil {
 		return days
@@ -149,23 +116,16 @@ func (d periodDays) withoutRead(days views.SessionDays) views.SessionDays {
 	return days.Without(*d.days)
 }
 
-// daysFeed is what a read of the ledger's tail feeds the sessions' days:
-// the days as the read was asked; whether a read of them had been asked by
-// then, from which on the days keep each day gone, else today's alone, as
-// the first read reads every day gone; the dates of the days before today's
-// the read reads again whole for them, each once, the oldest first, none
-// till a read is asked; and the pool shown's read, whose lines alone they
-// take.
 type daysFeed struct {
-	days  views.SessionDays
+	days views.SessionDays
+	// A read of the days has been asked, so each day gone is kept. Till then only
+	// today is, as the first read takes every day gone.
 	keeps bool
-	owed  []string
-	pool  views.PoolRead
+	// The days before today to read again whole, oldest first.
+	owed []string
+	pool views.PoolRead
 }
 
-// daysFeed is what a read of the ledger's tail asked at now feeds the
-// sessions' days, as daysFeed has it: the days read again for them those
-// they owe, and those the tail followed no further, as owed has them.
 func (m Model) daysFeed(now time.Time) daysFeed {
 	f := daysFeed{days: m.sessionDays.tailed, keeps: m.sessionDays.asked > 0, pool: m.cfg.PoolRead}
 	if f.keeps {
@@ -174,11 +134,8 @@ func (m Model) daysFeed(now time.Time) daysFeed {
 	return f
 }
 
-// fed is the sessions' days fed, at now, what a read of the tail read, its
-// lines of the pool shown alone: the days owed among those it read again
-// whole, and every day it read whole taken in, so a line another reader
-// awaited reaches them too; or, till a read of them is asked, today's
-// alone, none read again for them.
+// Every day the tail read whole is taken in, owed or not, so a line another reader
+// awaited reaches these days too.
 func (f daysFeed) fed(read tailLines, now time.Time) views.SessionDays {
 	if !f.keeps {
 		return f.days.Tailed(read.gained, read.afresh, nil, nil, now, f.pool).TodayAlone()
@@ -186,10 +143,6 @@ func (f daysFeed) fed(read tailLines, now time.Time) views.SessionDays {
 	return f.days.Tailed(read.gained, read.afresh, f.owed, read.days, now, f.pool)
 }
 
-// tailFed is d with the sessions' days as a read of the ledger's tail fed
-// them, without those the days read stand for, as withoutRead has it,
-// counted as fed where they tell otherwise than those held, as Told has it,
-// for what's built of them to be built afresh as it shows.
 func (d periodDays) tailFed(days views.SessionDays) periodDays {
 	days = d.withoutRead(days)
 	if days.Told(d.tailed) {
@@ -199,32 +152,20 @@ func (d periodDays) tailFed(days views.SessionDays) periodDays {
 	return d
 }
 
-// daysReady reports whether what's built of the sessions' days can be built
-// at now: of the sessions running alone, where there's no ledger; else
-// where the days read reach back to the period's first day, and the tail
-// was last read today, so its fold of a day gone never stands for that day.
-// Not before the first read lands, nor before the tail's first read of the
-// day, as just past midnight or after a night asleep, nor as the dial
-// reaches further back, till the read of the days it reaches lands.
+// The tail must have been read today. Otherwise its fold of a day now gone, which
+// may lack lines, would stand for that day, as it would just past midnight or
+// after a night asleep.
 func (m Model) daysReady(now time.Time) bool {
 	return m.cfg.Ledger == nil || m.daysReached(now) && m.tail.readOn(views.Today(now))
 }
 
-// daysReached reports whether the days read reach back to the first day of
-// the period at now, as daysFrom has it.
 func (m Model) daysReached(now time.Time) bool {
 	d := m.sessionDays
 	return d.days != nil && !m.daysFrom(now).Before(d.from)
 }
 
-// daysWaited is m waiting at now on the sessions' days, as daysReady has
-// it, reporting whether what was built of them, built for the period given
-// where built says, is kept: never where the days read don't reach back to
-// the period's first day, for it to await their read; else where it was
-// built for the period shown, never built again of the fold of a day gone.
-// Where the tail alone is yet to be read on the day, as just past midnight
-// or after a night asleep, a read of it is due at once, not at the next
-// look, where none is under way.
+// Reports whether the page already built can stay up meanwhile. If only the tail
+// is behind, it's read at once, not at the next look.
 func (m Model) daysWaited(now time.Time, built bool, period views.Period) (Model, bool) {
 	if !m.daysReached(now) {
 		return m, false
@@ -233,10 +174,8 @@ func (m Model) daysWaited(now time.Time, built bool, period views.Period) (Model
 	return m, built && period == m.period
 }
 
-// joinedDays are the sessions' days, once they're ready, as daysReady has
-// it: those read, joined to those the ledger's tail fed, as Joined joins
-// them, so today's are the tail's, however late a read lands; none where
-// there's no ledger.
+// Call it only once daysReady. Today is the tail's, however late a read of the
+// days lands.
 func (m Model) joinedDays() views.SessionDays {
 	if m.cfg.Ledger == nil {
 		return views.SessionDays{}
@@ -244,13 +183,9 @@ func (m Model) joinedDays() views.SessionDays {
 	return m.sessionDays.tailed.Joined(*m.sessionDays.days)
 }
 
-// periodBuiltOf is what a page of the sessions' days was built of: the
-// reads of the days landed, the reads of the ledger's tail that told
-// otherwise of the days it fed, and the reads of a day gone's fold landed,
-// as pastDay counts them; the period; the local day it was built on, and of
-// today, the hour, as todayHour has it; and the sessions of the List it
-// draws, by what's drawn of each, as runningKey keys them.
 type periodBuiltOf struct {
+	// The reads of the days landed, the feeds of the tail that changed them, and
+	// the folds of a day gone landed.
 	read, fed, folds int
 	period           views.Period
 	day              string
@@ -258,9 +193,6 @@ type periodBuiltOf struct {
 	listed           []runningKey
 }
 
-// daysBuiltOf is what a page of the sessions' days built at now is built
-// of, as periodBuiltOf has it, the List's sessions it draws as given; of a
-// period gone, those running alone, as wentOn keys them.
 func (m Model) daysBuiltOf(now time.Time, listed []runningKey) periodBuiltOf {
 	if m.gone(now) {
 		listed = wentOn(listed)
@@ -271,16 +203,13 @@ func (m Model) daysBuiltOf(now time.Time, listed []runningKey) periodBuiltOf {
 	}
 }
 
-// same reports whether the page was built of what o says.
 func (b periodBuiltOf) same(o periodBuiltOf) bool {
 	return b.read == o.read && b.fed == o.fed && b.folds == o.folds && b.period == o.period && b.day == o.day && b.hour == o.hour &&
 		slices.Equal(b.listed, o.listed)
 }
 
-// wentOn are the sessions of those given that run, by their ids alone, as a
-// page of a period gone is built of the List: it lists none of them, nor
-// tells what any does, but a session of the period that runs now went on
-// after it, as views' wentOnAfter has it.
+// A page of a period gone lists no session running now, but it tells that a
+// session of the period went on after it.
 func wentOn(listed []runningKey) []runningKey {
 	var running []runningKey
 	for _, k := range listed {
@@ -291,13 +220,8 @@ func wentOn(listed []runningKey) []runningKey {
 	return running
 }
 
-// runningKey is a session the List lists, by what of it a page of the
-// sessions' days is built of: its id, whether it runs, where, its account
-// and model, and what its routing says, as a pin the router lists alone
-// changes it; and its mark and what it's doing where it doesn't run, its
-// row's words measured once as the page is built. What one running is
-// doing, and its mark, which shows it, are told afresh without a build, as
-// the page's Live tells them.
+// A page is built again if any of these changes. What a running session is doing,
+// and its mark, are left zero, as the page's Live tells those without a build.
 type runningKey struct {
 	id, dir, project, account, model string
 	routing, routingCost             string
@@ -309,8 +233,6 @@ type runningKey struct {
 	stale                            bool
 }
 
-// listingKeys are the sessions of the List given that of says, in its order, by
-// what a page is built of of each, as runningKey has it.
 func listingKeys(list views.SessionList, of func(views.ListedSession) bool) []runningKey {
 	var keys []runningKey
 	for _, s := range list.Sessions {
@@ -329,12 +251,6 @@ func listingKeys(list views.SessionList, of func(views.ListedSession) bool) []ru
 	return keys
 }
 
-// periodInput is what a page of the sessions' days is built of at now
-// beside its days: the dial's period, the List given, the fold of a day
-// gone held, as pastDayHeld has it, the accounts' names, the prices, the
-// day weeks start on, how a model's family is read, where the pool shown's
-// work begins, as the days' reads learned it, how long the ledger keeps its
-// lines, and how a session's project is read.
 func (m Model) periodInput(now time.Time, list views.SessionList) views.PeriodInput {
 	return views.PeriodInput{
 		Period: m.period, List: list, Hours: m.pastDayHeld(now), Names: m.moment(now), Prices: m.cfg.Prices, WeekStarts: m.cfg.WeekStarts,

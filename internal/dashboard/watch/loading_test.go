@@ -16,12 +16,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// loadingSaid is what a page says while it loads.
 const loadingSaid = "loading…"
 
-// askedPage asks for the page of the session with the given id, as a click
-// on its row does, and returns its read, held back undelivered as one still
-// under way, and the timer armed for its page to say it's loading.
+// The read comes back undelivered, as one still under way, with the timer for the
+// page to say it's loading.
 func (h *harness) askedPage(id string) ([]tea.Msg, *timer) {
 	h.t.Helper()
 	next, cmd := h.model.openSession(id)
@@ -34,16 +32,10 @@ func (h *harness) askedPage(id string) ([]tea.Msg, *timer) {
 	return read, tm
 }
 
-// row is the screen's row y as drawn, without its escapes, its blanks at
-// either end trimmed.
 func (h *harness) row(y int) string {
 	return strings.TrimSpace(strings.Split(h.view(), "\n")[y])
 }
 
-// A session's page whose read lands within LoadingAfter of being asked for
-// opens as it lands, saying nothing of loading: the tab it's opened over
-// shows, and acts, as it is till then, and the page stays as it opened once
-// LoadingAfter has passed.
 func TestASessionsPageLandingSoonSaysNothingOfLoading(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	read, loading := h.askedPage(idD28C)
@@ -60,11 +52,6 @@ func TestASessionsPageLandingSoonSaysNothingOfLoading(t *testing.T) {
 	}
 }
 
-// A session's page whose read takes LoadingAfter or longer opens as it's
-// asked for, loading: its heading alone, naming the session as the router
-// lists it, then loading…, in place of the tab, and esc back its only key,
-// those of its turns and p doing nothing; its read landing builds it in
-// place.
 func TestASessionsPageSaysItsLoadingWhileItsReadTakesAWhile(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.source.sessions[0].Assignments[0].Dir = "~/Code/switchboard"
@@ -96,9 +83,6 @@ func TestASessionsPageSaysItsLoadingWhileItsReadTakesAWhile(t *testing.T) {
 	}
 }
 
-// A session's page closed, asked for, its read under way, opens nothing
-// once the read lands: esc back while it loads, tab while it loads, and esc
-// before it says it's loading, on the tab it was asked from.
 func TestASessionsPageClosedWhileItsReadIsUnderWayOpensNothing(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -129,11 +113,6 @@ func TestASessionsPageClosedWhileItsReadIsUnderWayOpensNothing(t *testing.T) {
 	}
 }
 
-// While a session's page loads, the stream telling of its requests, or the
-// router going silent, changes nothing of it; once its read lands, it's
-// built of what they told: its newest turn grown by the request the stream
-// told of; or, the router gone, running as its last listing had it, p
-// faint, as no router answers to pin through.
 func TestASessionsPageLoadingTakesInTheStreamAndTheRouterGoingSilent(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -171,9 +150,6 @@ func TestASessionsPageLoadingTakesInTheStreamAndTheRouterGoingSilent(t *testing.
 	}
 }
 
-// A tab whose read takes LoadingAfter or longer says so in its heading row,
-// loading… after its sub-tabs, till the read lands; one landing sooner says
-// nothing of it.
 func TestATabSaysItsLoadingWhileItsReadTakesAWhile(t *testing.T) {
 	tests := []struct {
 		name string
@@ -209,16 +185,11 @@ func TestATabSaysItsLoadingWhileItsReadTakesAWhile(t *testing.T) {
 	}
 }
 
-// What names the sessions running waits on the List held: Accounts' Detail
-// of an account sessions run on, and the Overview's SESSIONS, say loading…
-// while its first read takes LoadingAfter or longer, Detail in its heading
-// row and the Overview, which has none, in SESSIONS' heading, till it lands.
 func TestWhatNamesTheSessionsRunningSaysItsLoadingTillTheListLands(t *testing.T) {
 	tests := []struct {
 		name  string
 		shown func(h *harness)
-		// said is what the row saying it's loading reads.
-		said string
+		said  string
 	}{
 		{name: "the Overview's SESSIONS", shown: func(h *harness) {
 			h.model.sections = dashboard.Sections{}.Toggled(dashboard.SectionSessions)
@@ -251,9 +222,6 @@ func TestWhatNamesTheSessionsRunningSaysItsLoadingTillTheListLands(t *testing.T)
 	}
 }
 
-// The Log shown the first time while another read of the ledger is under
-// way, which its own waits for, says loading… once LoadingAfter has passed,
-// as its own read under way would, till its own lands.
 func TestTheLogShownBehindAnotherReadSaysItsLoading(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	h.source.sessions = []status.Session{sessionOn(idD28C, opus, "work", 0)}

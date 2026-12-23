@@ -28,35 +28,26 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The busy install's size, as the owner's: four accounts, a dozen sessions
-// running at a time, one of them resumed every day for the four weeks of
-// the ledger and the rest each for three days, and 5,000 requests a day.
+// As busy as the owner's install: four accounts and a dozen sessions running at a
+// time, one resumed every day for four weeks and the rest for three days each.
 const (
 	busyDays     = 28
 	busyRequests = 5000
 	busyRunning  = 12
 	busyLasts    = 3
-	// busyStarting is how many sessions start a day, and busyLong the one
-	// resumed every day.
 	busyStarting = (busyRunning - 1) / busyLasts
 	busyLong     = -1
 )
 
-// busyAccounts are the busy install's accounts.
 var busyAccounts = []string{"work", "personal", "side", "client"}
 
-// busyWorld is a state directory of the benchmark's own, as busy as the
-// owner's install, its last day the one now falls on, to now: the ledger's
-// day files, the days before the last two compressed, each day that has
-// ended summarised, as the router leaves them; the readings history; and
-// the router's events.
+// The files as the router leaves them: the days before the last two compressed,
+// and each day that has ended summarised.
 type busyWorld struct {
 	state string
 	now   time.Time
 }
 
-// newBusyWorld writes a busy world whose today ends at now, its sessions
-// routed as unpooled routes them.
 func newBusyWorld(tb testing.TB, now time.Time) busyWorld {
 	tb.Helper()
 	w := writeBusyWorld(tb, now, unpooled)
@@ -64,18 +55,12 @@ func newBusyWorld(tb testing.TB, now time.Time) busyWorld {
 	return w
 }
 
-// busyRouting routes the busy world's gth session on its dth day: the
-// account it runs on, and the pool its lines record, "" for none.
 type busyRouting func(g, d int) (account, pool string)
 
-// unpooled routes the busy world's sessions as before pools: each on the
-// account busyOn gives, in no pool.
 func unpooled(g, d int) (account, pool string) {
 	return busyOn(g, d), ""
 }
 
-// writeBusyWorld writes the files of a busy world whose today ends at now,
-// its sessions routed as route routes them: no day summarised yet.
 func writeBusyWorld(tb testing.TB, now time.Time, route busyRouting) busyWorld {
 	tb.Helper()
 	w := busyWorld{state: tb.TempDir(), now: now}
@@ -96,15 +81,12 @@ func writeBusyWorld(tb testing.TB, now time.Time, route busyRouting) busyWorld {
 	return w
 }
 
-// ledger is the world's request ledger, as the router opens it, with the
-// options given.
 func (w busyWorld) ledger(opts ...ledger.Option) *ledger.Ledger {
 	quiet := slog.New(slog.DiscardHandler)
 	h := ledger.HistoryIn(readings.Files(readings.Dir(w.state), quiet))
 	return ledger.Open(ledger.Dir(w.state), 400*24*time.Hour, w.clock, h, w.caps(), quiet, opts...)
 }
 
-// day is the start of the world's dth day, the last being today.
 func (w busyWorld) day(d int) time.Time {
 	return dayfile.DayStart(w.now, d-busyDays+1)
 }
@@ -117,15 +99,11 @@ func (w busyWorld) caps() ledger.Caps {
 	return ledger.Caps{Shared: policy.Shared}
 }
 
-// readers are the world's readers, as the dashboard's are, by clock.
 func (w busyWorld) readers(clock func() time.Time) (*ledger.Follower, *readings.Reader, *events.Reader) {
 	quiet := slog.New(slog.DiscardHandler)
 	return ledger.NewFollower(w.state, clock, w.caps(), views.DigestVersion, quiet), readings.NewReader(w.state, quiet), events.NewReader(w.state, clock, quiet)
 }
 
-// busySeat is the session of the world's dth day's jth seat of those
-// running: the long one, at the first; else the gth of those that run three
-// days, from its first day, as busyFirst has it.
 func busySeat(d, j int) int {
 	if j == 0 {
 		return busyLong
@@ -133,7 +111,6 @@ func busySeat(d, j int) int {
 	return busyStarting*d + j - 1
 }
 
-// busyFirst is the first day of the world's gth session.
 func busyFirst(g int) int {
 	if g == busyLong {
 		return 0
@@ -141,21 +118,17 @@ func busyFirst(g int) int {
 	return g/busyStarting - busyLasts + 1
 }
 
-// busySession is the id of the world's gth session.
 func busySession(g int) string {
 	r := rand.New(rand.NewPCG(uint64(g), 7))
 	return fmt.Sprintf("%08x-%04x-4%03x-8%03x-%012x", r.Uint32(), r.Uint32()&0xffff, r.Uint32()&0xfff, r.Uint32()&0xfff, r.Uint64()&0xffffffffffff)
 }
 
-// busyOn is the account the world's gth session runs on on its dth day: a
-// day on, another, as it's rescored after a night idle.
+// Another account each day, as a session is scored again after a night idle.
 func busyOn(g, d int) string {
 	n := len(busyAccounts)
 	return busyAccounts[((g+d)%n+n)%n]
 }
 
-// running are the sessions the router lists at the world's now: today's,
-// each on its account.
 func (w busyWorld) running() []status.Session {
 	d := busyDays - 1
 	sessions := make([]status.Session, busyRunning)
@@ -169,8 +142,6 @@ func (w busyWorld) running() []status.Session {
 	return sessions
 }
 
-// longest is the session running at the world's now that has run longest,
-// every day of the world's; and lately one that has run three days.
 func (w busyWorld) longest() string {
 	return busySession(busyLong)
 }
@@ -179,10 +150,6 @@ func (w busyWorld) lately() string {
 	return busySession(busySeat(busyDays-1, 1))
 }
 
-// busyLine is the format of a line of the busy world: when it arrived, its
-// request's id, session, directory, account, reason, and from and pool where
-// it names them, timings, prompt, size, answer's id, usage given, and its
-// limits.
 const busyLine = `{"at":"%s","request":"%016x","kind":"message","session":"%s","dir":"~/Code/project-%d","model":"claude-opus-5-5",` +
 	`"account":"%s","reason":"%s"%s,"status":200,"attempts":1,"first_ms":%d,"total_ms":%d,"agent":"claude-cli/2.1.300 (external, cli)",` +
 	`"betas":["claude-code-20250219","context-1m-2025-08-07","interleaved-thinking-2025-05-14"],"prompt":"%s","class":"main",` +
@@ -193,10 +160,6 @@ const busyLine = `{"at":"%s","request":"%016x","kind":"message","session":"%s","
 	`"output_tokens":%d,"service_tier":"standard"},"limits":{"status":"allowed","5h-utilization":"%.2f","5h-reset":"%d",` +
 	`"5h-status":"allowed","7d-utilization":"%.2f","7d-reset":"%d","7d-status":"allowed"}}` + "\n"
 
-// busyLines are the lines of the world's dth day, which starts at start,
-// that arrived by now: busyRequests through the day, the dozen sessions
-// running taking turns, thirty requests a prompt, each routed as route
-// routes its session that day.
 func busyLines(start time.Time, d int, now time.Time, route busyRouting) []byte {
 	r := rand.New(rand.NewPCG(uint64(d), 1))
 	var day bytes.Buffer
@@ -227,8 +190,6 @@ func busyLines(start time.Time, d int, now time.Time, route busyRouting) []byte 
 	return day.Bytes()
 }
 
-// busyReadings are the readings history's lines of the day that starts at
-// start, to now: each account's 5-hour window and week read every minute.
 func busyReadings(tb testing.TB, start, now time.Time) []byte {
 	tb.Helper()
 	var day bytes.Buffer
@@ -249,9 +210,6 @@ func busyReadings(tb testing.TB, start, now time.Time) []byte {
 	return day.Bytes()
 }
 
-// busyEvents are the router's events' lines of the world's dth day, which
-// starts at start, to now: each session's move as the day begins, and an
-// account reaching its cap and coming back every few hours.
 func busyEvents(tb testing.TB, start time.Time, d int, now time.Time) []byte {
 	tb.Helper()
 	var day bytes.Buffer
@@ -283,8 +241,6 @@ func busyEvents(tb testing.TB, start time.Time, d int, now time.Time) []byte {
 	return day.Bytes()
 }
 
-// writeDay writes data to the file of the given name in dir, compressed as
-// the files of a day two days past are.
 func writeDay(tb testing.TB, dir, name string, data []byte, compressed bool) {
 	tb.Helper()
 	if compressed {
@@ -306,21 +262,6 @@ func writeDay(tb testing.TB, dir, name string, data []byte, compressed bool) {
 	}
 }
 
-// BenchmarkTheBusyDashboard times the dashboard on a busy world, as
-// newBusyWorld writes it, as its user meets it: enter on a session in
-// Accounts' Detail till its page shows its lines, of the session that ran
-// every day of the four weeks, and of one that ran the last three; the Log
-// shown the first time, till its first read lands; a look at the router's
-// document with that page open, and with the Log shown; a batch of the
-// request stream's events, an answer of the session's streaming on, with the
-// page open and on the Log, the stream having told of the hour's requests
-// before; a look with the Log's panel open; on the Overview by account,
-// ROUTING beside USAGE, a look, and a resize; Runway built afresh, and a look at
-// it, its readings history having gained a reading of each account since
-// the last; Graphs alike, its lanes of the week, and with POOL or GLANCE
-// shown too, and POOL's stack built afresh; a request sent, with the
-// Log shown; and the Events, filled through every kind, refiltered to a kind
-// none of the four weeks holds.
 func BenchmarkTheBusyDashboard(b *testing.B) {
 	w := newBusyWorld(b, start)
 	for _, s := range []struct{ name, id string }{{"of four weeks", w.longest()}, {"of three days", w.lately()}} {
@@ -455,7 +396,6 @@ func BenchmarkTheBusyDashboard(b *testing.B) {
 	})
 }
 
-// busyDocument is the router's document of the busy world's accounts.
 func busyDocument() status.Document {
 	accounts := make([]status.Account, len(busyAccounts))
 	for i, id := range busyAccounts {
@@ -464,23 +404,16 @@ func busyDocument() status.Document {
 	return routerDocument(accounts...)
 }
 
-// harness is a model of the router of the busy world, reading its files,
-// in a terminal 160 columns wide and 37 tall, started.
 func (w busyWorld) harness(tb testing.TB) *harness {
 	tb.Helper()
 	return w.harnessIn(tb, views.PoolRead{})
 }
 
-// harnessIn is the world's harness as harness has it, reading the request
-// ledger through the pool read given from its start, as the dashboard
-// showing the pool reads it.
 func (w busyWorld) harnessIn(tb testing.TB, read views.PoolRead) *harness {
 	tb.Helper()
 	return w.harnessListing(tb, read, w.running())
 }
 
-// harnessListing is the world's harness as harnessIn has it, the router
-// listing the sessions running given.
 func (w busyWorld) harnessListing(tb testing.TB, read views.PoolRead, running []status.Session) *harness {
 	tb.Helper()
 	h := routedHarness(tb, busyDocument())
@@ -494,8 +427,6 @@ func (w busyWorld) harnessListing(tb testing.TB, read views.PoolRead, running []
 	return h
 }
 
-// byAccount is the busy world's harness on the Overview by account, so
-// ROUTING sits beside USAGE, its first look taken.
 func (w busyWorld) byAccount(tb testing.TB) *harness {
 	tb.Helper()
 	h := w.harness(tb)
@@ -504,8 +435,6 @@ func (w busyWorld) byAccount(tb testing.TB) *harness {
 	return h
 }
 
-// onRunway is the busy world's harness on Runway's live week view, the view
-// it opens on, its first look taken.
 func (w busyWorld) onRunway(tb testing.TB) *harness {
 	tb.Helper()
 	h := w.harness(tb)
@@ -514,10 +443,6 @@ func (w busyWorld) onRunway(tb testing.TB) *harness {
 	return h
 }
 
-// onGraphs is the busy world's harness on Graphs, showing the sections
-// named, where any are, else those it shows at first, what they draw built,
-// its lanes over Runway's live view of each window among them, its first
-// look taken.
 func (w busyWorld) onGraphs(tb testing.TB, shown ...string) *harness {
 	tb.Helper()
 	h := w.harness(tb)
@@ -529,8 +454,6 @@ func (w busyWorld) onGraphs(tb testing.TB, shown ...string) *harness {
 	return h
 }
 
-// gained has the world's readings history gain a reading of each account's
-// 5-hour window at at, as the router files them, on the day's file.
 func (w busyWorld) gained(tb testing.TB, at time.Time) {
 	tb.Helper()
 	at = at.In(w.now.Location())
@@ -552,16 +475,11 @@ func (w busyWorld) gained(tb testing.TB, at time.Time) {
 	}
 }
 
-// onDetail is the busy world's harness on Accounts' Detail of the account
-// the session with the given id runs on, its SESSIONS choosing it.
 func (w busyWorld) onDetail(tb testing.TB, id string) *harness {
 	tb.Helper()
 	return w.onDetailIn(tb, views.PoolRead{}, id)
 }
 
-// onDetailIn is the world's harness on Accounts' Detail, as onDetail has
-// it, reading the request ledger through the pool read given, as harnessIn
-// has it.
 func (w busyWorld) onDetailIn(tb testing.TB, read views.PoolRead, id string) *harness {
 	tb.Helper()
 	h := w.harnessIn(tb, read)
@@ -576,9 +494,8 @@ func (w busyWorld) onDetailIn(tb testing.TB, read views.PoolRead, id string) *ha
 	return h
 }
 
-// entered presses enter, and runs what it starts, and what that starts in
-// turn, till the page of the session with the given id shows its lines:
-// what the update that shows it starts runs after it's on screen.
+// What the update that shows the page starts isn't run, as that comes after it's
+// on screen.
 func (h *harness) entered(id string) {
 	h.t.Helper()
 	cmds, d := []tea.Cmd{h.updated(tea.KeyPressMsg{Code: tea.KeyEnter})}, delivery{h: h}
@@ -595,21 +512,16 @@ func (h *harness) entered(id string) {
 	}
 }
 
-// updated gives the model msg, and returns the command it returns, unrun.
 func (h *harness) updated(msg tea.Msg) tea.Cmd {
 	next, cmd := h.model.Update(msg)
 	h.model = next.(Model)
 	return cmd
 }
 
-// pageShows reports whether the page open shows the lines of the session
-// with the given id.
 func (h *harness) pageShows(id string) bool {
 	return h.model.session != nil && !h.model.session.shown.Loading && h.model.session.shown.Page.Session == id
 }
 
-// openedLog shows the Log the first time, and delivers what that starts,
-// till its first read lands.
 func (h *harness) openedLog() {
 	h.t.Helper()
 	h.model.view = dashboard.Log
@@ -619,9 +531,6 @@ func (h *harness) openedLog() {
 	}
 }
 
-// hearHour has the request stream tell of the busy world's last hour of
-// requests, each sent and done, and a request of its longest session's
-// sent, its answer streaming.
 func (h *harness) hearHour(w busyWorld) {
 	h.t.Helper()
 	var events []router.StreamEvent
@@ -643,15 +552,11 @@ func (h *harness) hearHour(w busyWorld) {
 	}
 }
 
-// look has the model take in a look at the router's document, the
-// sessions it lists listed, and what it sends back.
 func (h *harness) look(w busyWorld) {
 	h.t.Helper()
 	h.deliver(fetchedMsg{doc: busyDocument(), sessions: w.running(), listed: true})
 }
 
-// sent has the request stream tell of a request of the busy world's
-// longest session sent, with the id given, a tenth of a second on.
 func (h *harness) sent(w busyWorld, id string) {
 	h.t.Helper()
 	h.clock.now = h.clock.now.Add(time.Second / 10)
@@ -659,8 +564,6 @@ func (h *harness) sent(w busyWorld, id string) {
 		Account: views.Routed(w.running(), w.longest()).Assignments[0].Account})
 }
 
-// settled has the model take in frames till every read for the Log it
-// wants, a day back each, has landed.
 func (h *harness) settled() {
 	h.t.Helper()
 	for range busyDays + 2 {
@@ -668,8 +571,6 @@ func (h *harness) settled() {
 	}
 }
 
-// refiltered applies the Log's panel with its Events' filter as given, and
-// takes in what it has the Log read.
 func (h *harness) refiltered(shows views.EventFilter) {
 	h.t.Helper()
 	h.keyed("f")
@@ -678,9 +579,6 @@ func (h *harness) refiltered(shows views.EventFilter) {
 	h.settled()
 }
 
-// streamingOn has the request stream tell of the answer of the busy
-// world's longest session streaming on, a tenth of a second on, a batch of
-// four of its progress.
 func (h *harness) streamingOn(w busyWorld) {
 	h.t.Helper()
 	h.clock.now = h.clock.now.Add(time.Second / 10)

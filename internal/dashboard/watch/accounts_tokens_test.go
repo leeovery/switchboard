@@ -12,11 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Accounts' Tokens' page is built of the days held over the dial's period,
-// as views.Past.TokensOver builds it: never before Tokens shows, nor again
-// for a message that changes neither, as a frame or a resize; afresh for
-// each look, which reads today's days, and for a period shown anew. The
-// frame draws it as built.
 func TestAccountsTokensPageIsBuiltWhileTokensShows(t *testing.T) {
 	h, _ := pastHarness(t, dashboard.Accounts)
 	h.start()
@@ -54,8 +49,6 @@ func TestAccountsTokensPageIsBuiltWhileTokensShows(t *testing.T) {
 	builtOver(views.LengthToday.Now())
 }
 
-// v cycles Tokens' split, its rows back at their top, and the preferences
-// keep it; on Compare and Detail, v does nothing.
 func TestVCyclesTokensSplitAndKeepsIt(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	prefs := &fakePrefs{}
@@ -84,9 +77,6 @@ func TestVCyclesTokensSplitAndKeepsIt(t *testing.T) {
 	}
 }
 
-// Tokens reads the days held alone, so at today a look leaves the read of
-// the ledger's tail it makes due untaken, the tail unfollowed; turned to
-// Compare, which charts today by the tail's fold, Accounts reads it at once.
 func TestAccountsTokensAtTodayAsksNoReadOfTheTail(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	h.start()

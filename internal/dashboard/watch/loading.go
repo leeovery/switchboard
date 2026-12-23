@@ -9,51 +9,27 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// LoadingAfter is how long what's shown waits on a read before it says it's
-// loading: a read landing sooner draws nothing more, so nothing flashes.
+// A read that lands sooner never draws that it's loading, so nothing flashes.
 const LoadingAfter = 150 * time.Millisecond
 
-// waiting is the tab shown as it waits on a read of what it draws, as
-// awaiting has it, and since when: zero while it doesn't.
 type waiting struct {
-	view  dashboard.View
+	view dashboard.View
+	// Zero while the tab waits on nothing.
 	since time.Time
 }
 
-// loadingMsg wakes the watch as the tab shown has waited LoadingAfter on a
-// read, for its heading to say it's loading.
+// Carries nothing: it wakes the watch so the heading can say it's loading.
 type loadingMsg struct{}
 
-// pageLoadingMsg is the page the asked'th open asked for, of the session
-// with the given id, having waited LoadingAfter on its read.
 type pageLoadingMsg struct {
 	asked int
 	id    string
 }
 
-// awaiting reports whether the tab shown waits on a read of the files it's
-// drawn of: Accounts on the ledger's days its page reads, and the fold of
-// the day gone it charts by the hour, while it has no page to draw, as
-// accountsBuilt lets it go to await them, never on a read it no longer
-// needs, as one overtaken by a step on in time, and Detail in a past period
-// on the router's events its LATELY tells, as pastLatelyAwaited has it;
-// Projects on the sessions' days, read for it and of the ledger's tail, or
-// the fold of its day gone, while it has no page to draw, as daysReady and
-// hoursReady have it, and the List held, which
-// names its sessions running, as listAwaited has it; and Detail's SESSIONS,
-// listing a session, as followed held them for the message, on the List
-// held, as the Overview's SESSIONS and Sessions do, which names their
-// sessions, till its first read lands, as listAwaited has it, and Sessions'
-// List on the sessions' days too, as Projects does, while it has no log to
-// draw; Runway on the
-// readings history; Graphs on its live
-// tail, while it reads lanes, POOL or GLANCE's pool's room of it, as
-// graphsReadsHistory has it, never on a span Runway stepped back to, and on
-// the ledger's days while it shows a section drawn of them, as
-// trendsDaysWanted has it; and the Log on its lines and
-// events, from as it first shows till its first read lands, whether or not
-// that read has begun, as it waits for another read of the ledger to land
-// first. A session's page says its own, as pageLoading has it.
+// A tab waits while it has nothing to draw, not while a read runs, so a read a
+// step of the dial overtook doesn't count. The Log and the List wait from when
+// they first show, as their first read may have to wait for another to land.
+// Graphs waits on Runway's live tail, never on a span Runway stepped back to.
 func (m Model) awaiting() bool {
 	switch m.shownView() {
 	case dashboard.Overview:
@@ -75,17 +51,10 @@ func (m Model) awaiting() bool {
 	return false
 }
 
-// listAwaited reports whether the List, whose lines name the sessions
-// running, is awaited: the ledger read, and its first read yet to land,
-// whether or not it has begun, as it waits for a read of the tail to land
-// first.
 func (m Model) listAwaited() bool {
 	return m.cfg.Ledger != nil && !m.sessionsTab.listed
 }
 
-// waited is m noting, at now, when the tab shown began to wait on a read,
-// as awaiting has it, and arming loadingMsg for when it will have waited
-// LoadingAfter: once, as it begins, or as another tab shown begins to.
 func (m Model) waited(now time.Time) (Model, tea.Cmd) {
 	shown := m.shownView()
 	switch {
@@ -98,16 +67,12 @@ func (m Model) waited(now time.Time) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// loading reports whether the tab shown has waited on a read LoadingAfter or
-// longer at now, as waited noted it.
 func (m Model) loading(now time.Time) bool {
 	return !m.waiting.since.IsZero() && m.waiting.view == m.shownView() && !now.Before(m.waiting.since.Add(LoadingAfter))
 }
 
-// pageLoading is m with the page asked to open shown loading, as
-// views.AskedPage names it, its read under way LoadingAfter after it was
-// asked: not where it has landed, nor where the page was dropped since, or
-// another asked to open, as unasked has it.
+// Nothing if the read has landed, the page was dropped, or another was asked for
+// since.
 func (m Model) pageLoading(msg pageLoadingMsg) Model {
 	if msg.asked != m.opening || m.arrived >= msg.asked {
 		return m

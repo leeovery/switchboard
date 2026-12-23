@@ -16,10 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// While Graphs shows, the week's lanes are built over Runway's live view of
-// it, across the columns Runway's lanes take on the terminal, once a message
-// and never at a frame, and the frame shows them alone; Runway's own are
-// built only while Runway shows, and neither while another tab does.
 func TestGraphsBuildsTheWeeksLanesOnceAMessageWhileItShows(t *testing.T) {
 	r := runwayHarness(t, dashboard.Graphs, nil)
 	shown := r.model.frame(r.model.now()).Graphs.Lanes
@@ -75,11 +71,6 @@ func TestGraphsBuildsTheWeeksLanesOnceAMessageWhileItShows(t *testing.T) {
 	}
 }
 
-// Graphs reads the week's lanes over Runway's own live view of it at the
-// terminal's width: across the columns Runway's lanes take, its account
-// column collapsed or not as Runway shows it, sized for the accounts' labels,
-// long ones among them; and live, whatever Runway was stepped back to before
-// Graphs showed.
 func TestGraphsLanesAreOverRunwaysOwnLiveViewOfEachWindow(t *testing.T) {
 	long := three()
 	long[0].Label, long[2].Label = "someone@example.com", "a-much-longer-team-account"
@@ -88,11 +79,10 @@ func TestGraphsLanesAreOverRunwaysOwnLiveViewOfEachWindow(t *testing.T) {
 		name  string
 		doc   status.Document
 		setup func(*runwayed, *Config)
-		// back are the keys Runway is stepped back by before tab shows Graphs.
+		// The keys that step Runway back before Graphs shows.
 		back string
-		// moved is set where Runway's lanes take other columns than those of
-		// the short labels, expanded, 148, so the case tells a timeline sized
-		// otherwise from Runway's.
+		// Set if Runway's lanes take other columns than the short labels' 148, so
+		// a timeline sized any other way fails.
 		moved bool
 	}{
 		{name: "short labels, expanded", doc: routerDocument(three()...)},
@@ -125,10 +115,6 @@ func TestGraphsLanesAreOverRunwaysOwnLiveViewOfEachWindow(t *testing.T) {
 	}
 }
 
-// Graphs builds the week's lanes while WEEK or GLANCE shows, which place
-// GLANCE's ✕ as a card's, and no 5-hour's, every account having one; and
-// reads the readings history's lanes only then: with neither, nothing is
-// built or read, at a look as at the start.
 func TestGraphsBuildsAndReadsTheWeeksLanesWhileWeekOrGlanceShows(t *testing.T) {
 	week, glance := dashboard.GraphsWeek, dashboard.GraphsGlance
 	tests := []struct {
@@ -162,8 +148,6 @@ func TestGraphsBuildsAndReadsTheWeeksLanesWhileWeekOrGlanceShows(t *testing.T) {
 	}
 }
 
-// WEEK or GLANCE toggled while Graphs shows has the week's lanes built while
-// either shows after it, and shown, and none kept while neither does.
 func TestGraphsBuildsTheWeeksLanesAsWeekAndGlanceAreToggled(t *testing.T) {
 	r := runwayHarness(t, dashboard.Graphs, nil)
 	week := []views.RunwayWindow{views.RunwayWeek}
@@ -193,11 +177,6 @@ func TestGraphsBuildsTheWeeksLanesAsWeekAndGlanceAreToggled(t *testing.T) {
 	}
 }
 
-// While Graphs shows, the readings history's live tail is read as it opens,
-// and again at each look for what it gained, and Graphs' lanes are judged by
-// what it holds; and live, by the ledger's days where they reach back before
-// the first day the readings history holds, a week before each timeline's
-// first day to its last, as Runway's are.
 func TestGraphsLanesAreJudgedByTheReadingsHistoryAndTheLedgersDaysAsRunways(t *testing.T) {
 	inSpan := filedOn("work", "five_hour", start.Add(-time.Hour), 0.3)
 	r := runwayHarness(t, dashboard.Graphs, nil, inSpan)
@@ -229,9 +208,6 @@ func TestGraphsLanesAreJudgedByTheReadingsHistoryAndTheLedgersDaysAsRunways(t *t
 	}
 }
 
-// Graphs, waiting on a read of the readings history LoadingAfter or longer,
-// as its burn-downs, POOL or GLANCE read it, says loading… on its first section's
-// heading till the read lands; a read landing sooner says nothing of it.
 func TestGraphsSaysItsLoadingWhileItsReadOfTheReadingsHistoryTakesAWhile(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -273,10 +249,6 @@ func TestGraphsSaysItsLoadingWhileItsReadOfTheReadingsHistoryTakesAWhile(t *test
 	}
 }
 
-// Graphs with WEEK, POOL and GLANCE hidden waits on no read of the
-// readings history, so its first heading, WHEN YOU WORK's here,
-// says nothing of loading while a read of the live tail asked before they
-// were hidden is under way, however long it takes.
 func TestGraphsWithItsBurnDownsHiddenSaysNothingOfLoading(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	h.model.view = dashboard.Graphs
@@ -301,9 +273,6 @@ func TestGraphsWithItsBurnDownsHiddenSaysNothingOfLoading(t *testing.T) {
 	h.deliver(unread...)
 }
 
-// Graphs shown while the read of a span Runway was stepped back to is under
-// way waits on none of its own, so says nothing of loading, however long that
-// read takes.
 func TestGraphsSaysNothingOfLoadingWhileRunwaysSteppedBackReadIsUnderWay(t *testing.T) {
 	h := runwayHarness(t, dashboard.Runway, nil)
 	h.keyed("left")
@@ -326,7 +295,6 @@ func TestGraphsSaysNothingOfLoadingWhileRunwaysSteppedBackReadIsUnderWay(t *test
 	h.deliver(back...)
 }
 
-// windowName is the window as Runway's heading names it, as "week".
 func windowName(w views.RunwayWindow) string {
 	if w == views.RunwayWeek {
 		return "week"
@@ -334,7 +302,6 @@ func windowName(w views.RunwayWindow) string {
 	return string(w)
 }
 
-// windowNames are the windows given, each as windowName names it.
 func windowNames(windows []views.RunwayWindow) []string {
 	names := make([]string, len(windows))
 	for i, w := range windows {

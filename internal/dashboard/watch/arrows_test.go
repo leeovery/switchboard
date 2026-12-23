@@ -16,7 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Keys as the terminal sends them.
 var (
 	upKey    = tea.KeyPressMsg{Code: tea.KeyUp}
 	downKey  = tea.KeyPressMsg{Code: tea.KeyDown}
@@ -24,15 +23,12 @@ var (
 	escKey   = tea.KeyPressMsg{Code: tea.KeyEscape}
 )
 
-// The sample sessions' ids, each a Claude Code session's.
 const (
 	idD28C = "d28c5e17-3a9b-4f60-8c21-7e4d9b0a6f13"
 	id7F3A = "7f3a0c94-5d2e-4b18-a6f7-31c8e9d24b05"
 	id9E21 = "9e21d4a8-6b0c-4f35-8e72-a39c5d1f0b47"
 )
 
-// sessionOn is a session whose requests of a model go to account, put there
-// an hour before the clock starts, and seen seen before it.
 func sessionOn(id, model, account string, seen time.Duration) status.Session {
 	return status.Session{ID: id, Assignments: []status.Assignment{{
 		Model: model, Family: strings.Split(model, "-")[1], Account: account, Reason: "new",
@@ -40,14 +36,10 @@ func sessionOn(id, model, account string, seen time.Duration) status.Session {
 	}}}
 }
 
-// four are three and client.
 func four() status.Document {
 	return routerDocument(append(three(), account("client", "Client", session(0.3, 2*time.Hour), week(0.4)))...)
 }
 
-// gridHarness is a model of the router of four, idD28C, busy, and 7f3a, idle,
-// on work, and 9e21 on client, in a terminal 160 columns wide and 40 tall,
-// started.
 func gridHarness(t *testing.T) *harness {
 	t.Helper()
 	h := routedHarness(t, four())
@@ -61,7 +53,6 @@ func gridHarness(t *testing.T) *harness {
 	return h
 }
 
-// keys presses each key in turn, delivering what each sends back.
 func (h *harness) keys(keys ...tea.KeyPressMsg) {
 	h.t.Helper()
 	for _, k := range keys {
@@ -101,9 +92,7 @@ func TestAnotherRouterThatCantListTheSessionsShowsNone(t *testing.T) {
 	}
 }
 
-// The Overview has no focus, GRAPHS gone: where USAGE shows every account,
-// ↓ and ↑ change nothing, and neither the key line nor help names them,
-// however the windows are grouped, on a phone too.
+// It had a focus once, along the GRAPHS section that's gone.
 func TestUpAndDownDoNothingWhereUSAGEShowsEveryAccount(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -135,10 +124,6 @@ func TestUpAndDownDoNothingWhereUSAGEShowsEveryAccount(t *testing.T) {
 	}
 }
 
-// Help names ↑↓ scroll exactly where USAGE scrolls, at every height from
-// where it shows none of its rows to where it shows them all, grouped
-// either way, wide and on a phone, and the key line never, leaving it to
-// help as it leaves j and k; and ↓ moves USAGE exactly there.
 func TestUpAndDownAreNamedAndScrollExactlyWhereUSAGEScrolls(t *testing.T) {
 	t.Parallel()
 	scroll := dashboard.Key{Key: "↑↓", Does: "scroll"}
@@ -168,9 +153,6 @@ func TestUpAndDownAreNamedAndScrollExactlyWhereUSAGEScrolls(t *testing.T) {
 	}
 }
 
-// ↓ and ↑ scroll the Overview alone: on another tab, they do that tab's own
-// thing, as on Accounts' Detail, where ↓ chooses the next account, and
-// scroll nothing.
 func TestUpAndDownScrollOnlyOnTheOverview(t *testing.T) {
 	h := shortUSAGE(t)
 	h.press("tab")

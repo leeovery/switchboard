@@ -14,19 +14,14 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// yearDays is how many days back from today a year's ledger holds, as the
-// ledger keeps them by default.
+// The ledger's default keep.
 const yearDays = 400
 
-// yearUsage is the usage of each request of a year's sides.
 const yearUsage = `{"input_tokens":10,"cache_creation_input_tokens":1000,"cache_read_input_tokens":100000,` +
 	`"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1000},"output_tokens":500}`
 
-// yearLedger is a busy world's request ledger as a Follower reads it, but
-// holding a busy day's summary and side of each day from first, as days and
-// sides hold them by their dates, as a year of busy days would, to today by
-// clock: each held in memory, as the Follower holds the summaries it has
-// read, so none of their files is read.
+// The days are held in memory, as the Follower holds summaries it has read, so
+// none of their files is read.
 type yearLedger struct {
 	*ledger.Follower
 	clock func() time.Time
@@ -35,10 +30,6 @@ type yearLedger struct {
 	sides map[string]json.RawMessage
 }
 
-// yearOf is the busy world's request ledger read by f, holding yearDays of
-// summaries to today by clock, each day before it summarised as one of the
-// world's ended days in turn, its date its own, and today as the world's
-// today; and the side of each day before today, as yearOfSides builds them.
 func yearOf(b *testing.B, f *ledger.Follower, w busyWorld, clock func() time.Time) yearLedger {
 	b.Helper()
 	first := dayfile.DayStart(w.now, -yearDays)
@@ -56,11 +47,8 @@ func yearOf(b *testing.B, f *ledger.Follower, w busyWorld, clock func() time.Tim
 	return l
 }
 
-// yearOfSides are the sides of each day from first's to the day before
-// now's, as the views' Digests build them, each of the busy world's: a
-// dozen sessions running, four starting each day and running three, each on
-// the account busyOn gives it that day, in one of eight projects, asking
-// for two models every hour of eight.
+// A dozen sessions run at a time, each on its day's account in one of eight
+// projects, with two models every hour of eight.
 func yearOfSides(b *testing.B, first, now time.Time) map[string]json.RawMessage {
 	b.Helper()
 	sides := make(map[string]json.RawMessage)
@@ -112,10 +100,6 @@ func (l yearLedger) FirstLinesDay(now time.Time) (time.Time, error) {
 	return l.FirstDay(now)
 }
 
-// overAYear is the busy world's harness reading a year of its days, as
-// yearOf holds them, on the view given, Accounts' Compare or Projects,
-// weeks starting on Monday, its period of the length given at now, as the
-// keys given lengthen it, its page built.
 func (w busyWorld) overAYear(b *testing.B, view dashboard.View, keys string) *harness {
 	b.Helper()
 	h := routedHarness(b, busyDocument())
@@ -135,8 +119,6 @@ func (w busyWorld) overAYear(b *testing.B, view dashboard.View, keys string) *ha
 	return h
 }
 
-// periodPageBuilt reports whether the page of the tab h shows, Accounts or
-// Projects, is built of the period its dial shows.
 func periodPageBuilt(h *harness) bool {
 	if h.model.view == dashboard.Projects {
 		page := h.model.projects.shown.Page
@@ -145,16 +127,9 @@ func periodPageBuilt(h *harness) bool {
 	return pageOfThePeriod(h)
 }
 
-// BenchmarkAStepBack times a step back on Accounts' Compare and on
-// Projects from now, on a Thursday, of a busy world whose ledger holds a
-// year of busy days, as overAYear has it: from the 12 months to the 12
-// months before them, reading back the days they reach, and again on
-// Accounts with those days held; and from this week to last week, whose
-// weeks reach back before Accounts' 12 months' read, so it reads back too,
-// and before the week Projects holds. Each step's page built. The days'
-// summaries and sides are held in memory, so a step reads none of their
-// files: the follower's read of the sessions of each of the busy world's 27
-// digested days, as Projects reads each day's of its side, times that.
+// It starts on a Thursday, so last week reaches back before Accounts' 12 months'
+// read, and that step reads back too. No step reads a file, so Projects' reads of
+// each day's sessions aren't timed here.
 func BenchmarkAStepBack(b *testing.B) {
 	w := newPooledWorld(b, start.AddDate(0, 0, 3), unpooled)
 	steps := []struct {

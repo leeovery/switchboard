@@ -10,20 +10,14 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// Prefs is where the dashboard keeps its preferences as the user changes
-// them, for the next watch to start with.
+// Prefs keeps the dashboard's preferences for the next watch.
 type Prefs interface {
 	// Update changes the preferences as change says, and keeps them.
 	Update(change func(*theme.Prefs)) error
 }
 
-// errNowhereToKeep is why a theme chosen isn't kept where the watch has no
-// preferences to keep it in.
 var errNowhereToKeep = errors.New("there are no preferences to keep it in")
 
-// prefsChange is a change to the preferences the watch keeps: what it is,
-// and attrs saying how it stands, for the log, where it can't be kept; and
-// where it's a theme picked, the pick, and the listing it was picked from.
 type prefsChange struct {
 	what    string
 	change  func(*theme.Prefs)
@@ -32,33 +26,27 @@ type prefsChange struct {
 	listing theme.Listing
 }
 
-// keeping is how the watch keeps its preferences: one write at a time, off
-// Update, each of the changes made since the last, in the order made, so the
-// latest of each stands, as no write lands after a later one. unkept are the
-// changes no write has yet been seen to keep, the first writing of them
-// those of the write under way; and gate is what the writes share with the
-// last, as the watch stops, as keepLeft has it. shown are the preferences
-// the watch opened with, every change made since made in them, kept or not:
-// what this watch shows, whatever another dashboard keeps meanwhile.
+// One write runs at a time, off Update, and takes every change since the last, in
+// order, so none lands after a later one.
 type keeping struct {
+	// The changes no write has been seen to keep. The first writing of them are in
+	// the write under way.
 	unkept  []prefsChange
 	writing int
 	gate    *prefsGate
-	shown   theme.Prefs
+	// What this watch shows, kept or not, whatever another dashboard keeps
+	// meanwhile.
+	shown theme.Prefs
 }
 
-// prefsGate lets one write of the preferences through at a time, and none
-// once the watch has stopped and kept what was left, which held every
-// change of the write under way then.
+// mu lets one write through at a time. Once stopped, none is, as keepLeft has
+// already made its changes.
 type prefsGate struct {
 	mu      sync.Mutex
 	stopped bool
 }
 
-// prefsKeptMsg is how a write of the preferences went: the changes it made,
-// as many as it says, the first of those unkept; and of a theme picked among
-// them, the choice as kept, and pair the themes it draws in; or why they
-// weren't kept.
+// choice and pair are set only if a theme was picked among changes.
 type prefsKeptMsg struct {
 	changes []prefsChange
 	choice  theme.Choice
@@ -66,15 +54,11 @@ type prefsKeptMsg struct {
 	err     error
 }
 
-// keepPrefs keeps what change changes in the preferences, where there are
-// preferences to keep it in, noting what it is, and attrs saying how it
-// stands, where it can't be kept. What can't be kept is shown all the same.
 func (m Model) keepPrefs(what string, change func(*theme.Prefs), attrs ...any) Model {
 	return m.toKeep(prefsChange{what: what, change: change, attrs: attrs})
 }
 
-// toKeep has c kept, after the changes before it, as keptPrefs has a write
-// taken up, making it in the preferences shown at once.
+// The change shows at once, whether or not it can be kept.
 func (m Model) toKeep(c prefsChange) Model {
 	c.change(&m.keeping.shown)
 	if m.cfg.Prefs == nil {
@@ -84,9 +68,6 @@ func (m Model) toKeep(c prefsChange) Model {
 	return m
 }
 
-// keepPick has the theme picked from listing kept, set in the choice as it
-// stands then: where there are no preferences to keep it in, it stands as it
-// was, the picker saying so.
 func (m Model) keepPick(p pick, listing theme.Listing) Model {
 	c := prefsChange{
 		what:    "the theme chosen",
@@ -102,8 +83,6 @@ func (m Model) keepPick(p pick, listing theme.Listing) Model {
 	return m.toKeep(c)
 }
 
-// keptPrefs writes the changes unkept, where no write is under way: every
-// one, in a command, in one write.
 func (m Model) keptPrefs() (Model, tea.Cmd) {
 	if m.keeping.writing > 0 || len(m.keeping.unkept) == 0 {
 		return m, nil
@@ -115,8 +94,6 @@ func (m Model) keptPrefs() (Model, tea.Cmd) {
 	}
 }
 
-// keep makes the changes in prefs, in one write, unless the watch has
-// stopped, having kept them.
 func (g *prefsGate) keep(prefs Prefs, changes []prefsChange) prefsKeptMsg {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -126,9 +103,8 @@ func (g *prefsGate) keep(prefs Prefs, changes []prefsChange) prefsKeptMsg {
 	return write(prefs, changes)
 }
 
-// keepThen makes the changes in prefs, in one write, then runs then, which
-// a restart replaces the process by, holding off every other write till then
-// returns: so none is cut off part way as the process is replaced.
+// then replaces the process, so it runs under the lock: no other write is cut off
+// part way.
 func (g *prefsGate) keepThen(prefs Prefs, changes []prefsChange, then func() error) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -138,9 +114,6 @@ func (g *prefsGate) keepThen(prefs Prefs, changes []prefsChange, then func() err
 	return then()
 }
 
-// write makes the changes in prefs, in one write, and of the last theme
-// picked among them, pairs the choice kept from the listing it was picked
-// from.
 func write(prefs Prefs, changes []prefsChange) prefsKeptMsg {
 	var kept theme.Prefs
 	err := prefs.Update(func(p *theme.Prefs) {
@@ -156,7 +129,6 @@ func write(prefs Prefs, changes []prefsChange) prefsKeptMsg {
 	return msg
 }
 
-// lastPick is the index of the last theme picked among changes: -1 for none.
 func lastPick(changes []prefsChange) int {
 	for i, c := range slices.Backward(changes) {
 		if c.pick != (pick{}) {
@@ -166,11 +138,6 @@ func lastPick(changes []prefsChange) int {
 	return -1
 }
 
-// prefsWritten takes in how a write of the preferences went: the changes it
-// made no longer unkept, and those made since left for the next; each it
-// couldn't keep noted in the log; and where a theme was picked among them,
-// the dashboard drawn by the choice as kept from now on, or, not kept, the
-// picker saying so.
 func (m Model) prefsWritten(msg prefsKeptMsg) Model {
 	m.keeping.unkept, m.keeping.writing = m.keeping.unkept[len(msg.changes):], 0
 	msg.noteUnkept()
@@ -184,9 +151,8 @@ func (m Model) prefsWritten(msg prefsKeptMsg) Model {
 	return m.chosen(msg.choice, msg.pair)
 }
 
-// keepLeft keeps the changes the watch, as it stops, has left unkept, those
-// of the write under way among them, which, kept here, it lets through to
-// write nothing, so none lands after a later change.
+// These include the changes of a write still under way, which stopped then has
+// write nothing, so it can't land after a later one.
 func (m Model) keepLeft() {
 	gate := m.keeping.gate
 	gate.mu.Lock()
@@ -197,7 +163,6 @@ func (m Model) keepLeft() {
 	}
 }
 
-// noteUnkept notes in the log each change the write couldn't keep, and why.
 func (msg prefsKeptMsg) noteUnkept() {
 	if msg.err == nil {
 		return

@@ -19,16 +19,13 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// ofSession is l, a request of the session with the given id, routed in the
-// pool with the given id, "" for none.
 func ofSession(l ledger.Held, session, pool string) ledger.Held {
 	l.Session, l.Pool = session, pool
 	return l
 }
 
-// pooledToday are today's lines of three sessions: d28c in Acme's pool; 7f3a
-// naming none, as before pools, so Default's; and 9e21 in Default's, then
-// resumed in Acme's, as once its directory's fence changes.
+// 7f3a names no pool, as from before pools, so it's Default's. 9e21 starts in
+// Default and is resumed in Acme.
 var pooledToday = []ledger.Held{
 	ofSession(arrived("0a000001", "k3f9", -50*time.Minute), idD28C, "q7mt"),
 	ofSession(arrived("0a000002", "work", -40*time.Minute), id7F3A, ""),
@@ -37,8 +34,6 @@ var pooledToday = []ledger.Held{
 	ofSession(arrived("0a000005", "k3f9", -10*time.Minute), id9E21, "q7mt"),
 }
 
-// listedRequests are the requests of each session the List draws, by its
-// id.
 func listedRequests(h *harness) map[string]int {
 	h.t.Helper()
 	log := h.model.sessionsTab.shown.Log
@@ -48,11 +43,6 @@ func listedRequests(h *harness) map[string]int {
 	return periodRequests(log.Sessions)
 }
 
-// Sessions lists the sessions of the pool shown alone, each with its
-// requests in the pool, as its first read holds them and as a look gains
-// more, which the store takes in of the pool alone; and a session's page
-// shows its work in the pool alone: Acme's d28c and 9e21's two last; and
-// Default's 7f3a and 9e21's first; and every pool's, all.
 func TestSessionsAndAPageHoldThePoolShownsWorkAlone(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -91,8 +81,6 @@ func TestSessionsAndAPageHoldThePoolShownsWorkAlone(t *testing.T) {
 	}
 }
 
-// requestsHeld counts the requests of the days Accounts' reads hold, as
-// their summaries count them.
 func requestsHeld(h *harness) int {
 	now := h.clock.Now()
 	n := 0
@@ -106,10 +94,6 @@ func requestsHeld(h *harness) int {
 	return n
 }
 
-// Accounts, and Trends' WHEN YOU WORK, which share its reads, read the days
-// of the pool shown's work alone: its requests of the day before and today,
-// Acme's two, Default's three, one of them naming none, and every pool's
-// five.
 func TestTheDaysAccountsAndTrendsReadAreThePoolShowns(t *testing.T) {
 	lines := []ledger.Held{
 		pooledArrived("0b000001", "k3f9", "q7mt", -day), pooledArrived("0b000002", "work", "b2n8", -day+time.Minute),
@@ -147,12 +131,8 @@ func TestTheDaysAccountsAndTrendsReadAreThePoolShowns(t *testing.T) {
 	}
 }
 
-// A pool added to a ledger weeks old begins where its work begins: Acme,
-// whose first request was ten days ago, Default working every day of five
-// weeks. WHEN YOU WORK counts Acme's ten days alone, two weeks, none of the
-// days before it as days of none, and Accounts begins on its first day;
-// Default's and every pool's count the four weeks, beginning where the
-// ledger began.
+// Acme's first request was ten days ago, and Default has worked every day of five
+// weeks.
 func TestAPoolsDaysBeginWhereItsWorkBegins(t *testing.T) {
 	var lines []ledger.Held
 	for back := 1; back <= 35; back++ {
@@ -196,11 +176,6 @@ func TestAPoolsDaysBeginWhereItsWorkBegins(t *testing.T) {
 	}
 }
 
-// followedOn has h's dashboard read the request ledger in state as the
-// dashboard's Turn makes it, on the grounds of the turn, as freshIn asks for
-// one: following the files there, knowing the grounds' first pool, as
-// idmove.FirstPool has the dashboard's know the one the accounts record
-// notes; the one it reads now made so on the grounds it has.
 func followedOn(h *harness, state string) {
 	on := func(g ledger.Grounds) func() views.Ledger {
 		return func() views.Ledger {
@@ -216,10 +191,7 @@ func followedOn(h *harness, state string) {
 	}
 }
 
-// digestedAsTheRouter has the days before today of the request ledger in
-// state summarised and digested as the router digests them, at h's now, its
-// first pool the one with the id first, failing where the day before
-// today's digest isn't written.
+// first is the pool that lines naming none count as.
 func digestedAsTheRouter(t *testing.T, h *harness, state, first string) {
 	t.Helper()
 	quiet := slog.New(slog.DiscardHandler)
@@ -233,23 +205,10 @@ func digestedAsTheRouter(t *testing.T, h *harness, state, first string) {
 	}
 }
 
-// A turn, P or a fresh start as the config changes, has every tab read the
-// pool turned to, as the turn reads it, its first pool among it, through the
-// ledger in use after it: Accounts' days and where they begin, which Runway
-// and Trends share, Sessions, and a session's page, whose reads the
-// routing card prices its moves by, never those of the pool or the first
-// pool before. The lines naming none, 7f3a's five days ago and today, and
-// 9e21's beside Default's yesterday, are the first pool's: Default's, till
-// Acme is put first, the accounts record noting no first pool, and Acme's
-// then. The router summarised and digested the days before today with
-// Default first. So 9e21's entry of yesterday holds one state of both its
-// lines: a read with Acme first, holding no state of its alone, reads its
-// lines whole, its page in Default its Default request of yesterday and of
-// today alone. And the summaries of those days hold their work in no pool
-// as Default's, as a summary keeps the first pool it was made with (see
-// Pools' What pools can't hold): Accounts' days before today are Default's
-// still, today's as the ledger the turn made, on Acme first, summarises
-// them.
+// The router digested yesterday with Default first, so 9e21's entry holds one
+// state of both its lines, and a read with Acme first has to read them whole. A
+// summary keeps the first pool it was made with, so Accounts' days before today
+// are Default's still.
 func TestATurnReadsEveryTabOfThePoolTurnedTo(t *testing.T) {
 	everyAccount := slices.Concat(defaultAccounts, acmeAccounts)
 	unpooled := config.Accounts{{ID: "work", Label: "Work"}, {ID: "personal", Label: "Personal"}, {ID: "side", Label: "Side"}, {ID: "k3f9", Label: "Acme 1"}}

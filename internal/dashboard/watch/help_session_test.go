@@ -9,10 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Help over a session's page lists its own keys, not its tab's, j and k,
-// PgUp and PgDn and the wheel among them wherever they scroll something: its
-// turns, or with a turn open, that turn's requests, which they scroll in its
-// turns' place.
 func TestHelpOverASessionsPageListsItsKeysNotItsTabs(t *testing.T) {
 	running := []string{"tab views", "esc back", "↑↓ turn", "enter its requests", "p pin", "R refresh", "? help", "q quit"}
 	opened := []string{"tab views", "esc close", "↑↓ request", "enter open", "p pin", "R refresh", "? help", "q quit"}
@@ -29,8 +25,7 @@ func TestHelpOverASessionsPageListsItsKeysNotItsTabs(t *testing.T) {
 	tests := []struct {
 		name string
 		page func(*dashboard.SessionShown)
-		// over is the tab the page is open over, where it isn't the
-		// Overview.
+		// The Overview if empty.
 		over dashboard.View
 		want []string
 	}{
@@ -50,7 +45,6 @@ func TestHelpOverASessionsPageListsItsKeysNotItsTabs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Opened from the Overview, whose toggles don't work on it.
 			h := sessionPaged(t, "")
 			if tt.over != "" {
 				h.model.view = tt.over
@@ -69,8 +63,6 @@ func TestHelpOverASessionsPageListsItsKeysNotItsTabs(t *testing.T) {
 	}
 }
 
-// ? on a session's page opens its help, explaining its STORY first,
-// whatever tab it's open over.
 func TestQuestionMarkOnASessionsPageOpensItsHelp(t *testing.T) {
 	for _, over := range []dashboard.View{dashboard.Overview, dashboard.Log} {
 		t.Run(string(over), func(t *testing.T) {

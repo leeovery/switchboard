@@ -20,14 +20,11 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// targets are the targets of the page on screen.
 func (h *harness) targets() []dashboard.Target {
 	f, doc, at := h.model.screen(h.clock.now)
 	return f.Targets(doc, at)
 }
 
-// tabTarget is the target of the tab given on the page on screen, failing
-// the test where there's none.
 func (h *harness) tabTarget(tab dashboard.View) dashboard.Target {
 	h.t.Helper()
 	i := slices.IndexFunc(h.targets(), func(t dashboard.Target) bool { return t.On == dashboard.OnTab && t.Tab == tab })
@@ -37,8 +34,6 @@ func (h *harness) tabTarget(tab dashboard.View) dashboard.Target {
 	return h.targets()[i]
 }
 
-// click clicks the left button on the cell at x along row y, delivering what
-// it sends back, and reports whether it quit.
 func (h *harness) click(x, y int) bool {
 	h.t.Helper()
 	msgs := h.update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
@@ -46,8 +41,6 @@ func (h *harness) click(x, y int) bool {
 	return quits(msgs)
 }
 
-// clickOn clicks the target given, as clicked lands on it, delivering what it
-// sends back, and reports whether it quit.
 func (h *harness) clickOn(t dashboard.Target) bool {
 	h.t.Helper()
 	next, cmd := h.model.clickedOn(t)
@@ -57,7 +50,6 @@ func (h *harness) clickOn(t dashboard.Target) bool {
 	return quits(msgs)
 }
 
-// keyTarget is a key of the key line, as the page's targets give it.
 func keyTarget(key string) dashboard.Target {
 	return dashboard.Target{On: dashboard.OnKey, Key: key}
 }
@@ -104,10 +96,8 @@ func TestAClickOnTheTabShownChangesNothing(t *testing.T) {
 	}
 }
 
-// A click lands on a target or on none, as targetAt has it, so a cell off
-// every target acts as every other in its run of them: the test clicks the
-// cells each run starts and ends on, beside a target or at the row's edge,
-// and one inside it, as runEnds has them.
+// Every cell in a run under one target, or under none, acts alike, so only each
+// run's ends and a cell inside it are clicked.
 func TestAClickOffEveryTargetDoesNothing(t *testing.T) {
 	t.Parallel()
 	settled := func(t *testing.T) *harness {
@@ -133,10 +123,6 @@ func TestAClickOffEveryTargetDoesNothing(t *testing.T) {
 	}
 }
 
-// runEnds are the cells of row y, of a page width cells wide, that a click
-// tells apart: the row split into runs of cells under one target of those
-// given, or under none, each run's first, middle and last cell, those off
-// every target and those on one.
 func runEnds(targets []dashboard.Target, y, width int) (off, on []int) {
 	for x := 0; x < width; {
 		under, onTarget := targetAt(targets, x, y)
@@ -199,8 +185,7 @@ func TestOnlyTheLeftButtonClicks(t *testing.T) {
 
 func TestAClickOnAKeyOfTheKeyLineActsAsTheKey(t *testing.T) {
 	tests := []struct {
-		key string
-		// acted reports whether the key acted, as the model now stands.
+		key   string
 		acted func(m Model) bool
 	}{
 		{key: "tab", acted: func(m Model) bool { return m.view == dashboard.Accounts }},
@@ -223,7 +208,6 @@ func TestAClickOnTheCellsOfAKeyOnTheKeyLineActsAsTheKey(t *testing.T) {
 	tests := []struct {
 		size  tea.WindowSizeMsg
 		drawn string
-		// acted reports whether the key acted, as the model now stands.
 		acted func(m Model) bool
 	}{
 		{size: wide, drawn: "tab views", acted: func(m Model) bool { return m.view == dashboard.Accounts }},
@@ -255,7 +239,6 @@ func TestAClickOnTheCellsOfAKeyOnTheKeyLineActsAsTheKey(t *testing.T) {
 func TestAClickOnTheOverviewsKeysActsAsTheKey(t *testing.T) {
 	tests := []struct {
 		drawn string
-		// acted reports whether the key acted, as the model now stands.
 		acted func(m Model) bool
 	}{
 		{drawn: "s sessions", acted: func(m Model) bool { return m.sections.Has(dashboard.SectionSessions) }},
@@ -336,9 +319,8 @@ func TestNoClickActsWhileACardIsOpen(t *testing.T) {
 	for _, card := range []string{"p", "?"} {
 		t.Run(card, func(t *testing.T) {
 			t.Parallel()
-			// opened is the card open, every target the page gives clicked
-			// under it, each failing the test where it acts, so every sweep
-			// of a row starts where the clicks on the targets left it.
+			// The card stays open under every click, so each row's sweep starts
+			// where the last left it.
 			opened := func(t *testing.T) *harness {
 				t.Helper()
 				h := routedHarness(t, routerDocument(three()...))
@@ -397,9 +379,6 @@ func TestWhileThePickerIsOpenAClickActsAsItsKeysAlone(t *testing.T) {
 	}
 }
 
-// pickerOpened is h in colour, its terminal's background dark, with the
-// keys given pressed, as keyed presses them, then the theme picker opened and
-// moved down a theme, which it shows, failing the test where it doesn't open.
 func pickerOpened(t *testing.T, h *harness, keys string) *fakeThemes {
 	t.Helper()
 	themes := &fakeThemes{listing: listing(), prefs: theme.Prefs{Choice: theme.One("nord")}}
@@ -412,21 +391,6 @@ func pickerOpened(t *testing.T, h *harness, keys string) *fakeThemes {
 	return themes
 }
 
-// While the theme picker is open, a click on what the page under it gives
-// does nothing, as no key reaches past the picker: each of two on any target
-// left of the picker but a key's leaves the screen as it was, colours and
-// all, the picker open on the theme it shows, nothing kept, no card open, no
-// page opened or closed, and the Overview's scroll and what Accounts shows
-// where they were. On the Log, two clicks on a line, which choose it and
-// open its details as enter does, neither choose it nor open them; on
-// Accounts, two on any of its targets, its sub-tabs, Compare's columns, or
-// Detail's accounts and sessions, which focus, choose and select what they
-// land on, and open it the second time, do none of it: Detail drawn tall
-// enough to show SESSIONS with its list focused, or its session selected by
-// → and ↓, which bring SESSIONS into view. No < or > by a period
-// lies left of the picker. Nor does a Graphs section's heading, or the Log's
-// ▼ N new, each of which presses a key, hide the section or follow again,
-// nor press their key into the picker, which would clear its note.
 func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
 	onPage := func(keys string) func(*testing.T) (*harness, *fakeThemes) {
 		return func(t *testing.T) (*harness, *fakeThemes) {
@@ -571,11 +535,6 @@ func TestShowingTheOverviewAsAnAnswerStreamsDrawsItsFrames(t *testing.T) {
 	}
 }
 
-// TestNoClickOrTurnOfTheWheelRoutesQuitsOrPanics clicks, and turns the
-// wheel, on each target the page gives and at cells picked at random, on
-// every tab, at sizes from a wide terminal's to a cell's, with nothing open
-// over the page, the routing card, help, and the theme picker, drawing the
-// screen after each.
 func TestNoClickOrTurnOfTheWheelRoutesQuitsOrPanics(t *testing.T) {
 	t.Parallel()
 	sizes := []tea.WindowSizeMsg{{Width: 160, Height: 40}, {Width: 52, Height: 40}, {Width: 20, Height: 6}, {Width: 1, Height: 1}}
@@ -590,8 +549,8 @@ func TestNoClickOrTurnOfTheWheelRoutesQuitsOrPanics(t *testing.T) {
 					wheels := wheelsToTurn(len(cells), r)
 					t.Run(fmt.Sprintf("%dx%d on %s", size.Width, size.Height, tab), func(t *testing.T) {
 						t.Parallel()
-						// Built above, as the cells are picked in turn from its
-						// targets, the harness is this subtest's alone from here.
+						// The harness is built before the subtest runs, as the
+						// cells are picked in turn from its targets.
 						h.t = t
 						routing := h.model.open == routingOpen
 						for j, cell := range cells {
@@ -610,9 +569,6 @@ func TestNoClickOrTurnOfTheWheelRoutesQuitsOrPanics(t *testing.T) {
 	}
 }
 
-// clickedHarness is a model drawn in colour of the router of three, d28c
-// busy on work, showing the tab given in a terminal of the size given,
-// started, with the key given pressed, where it's one.
 func clickedHarness(t *testing.T, tab dashboard.View, size tea.WindowSizeMsg, opening string) *harness {
 	t.Helper()
 	h, _ := themedHarness(t, theme.One("amber"))
@@ -628,9 +584,6 @@ func clickedHarness(t *testing.T, tab dashboard.View, size tea.WindowSizeMsg, op
 	return h
 }
 
-// cellsToClick are the cells to click on a terminal of the size given: the
-// first of each target's, and a few picked by r, a cell beyond it either way
-// among them.
 func cellsToClick(targets []dashboard.Target, size tea.WindowSizeMsg, r *rand.Rand) [][2]int {
 	var cells [][2]int
 	for _, t := range targets {
@@ -642,8 +595,6 @@ func cellsToClick(targets []dashboard.Target, size tea.WindowSizeMsg, r *rand.Ra
 	return cells
 }
 
-// wheelsToTurn are the turns of the wheel, up or down as r picks them, to
-// give before each of n clicks.
 func wheelsToTurn(n int, r *rand.Rand) []tea.MouseButton {
 	wheels := make([]tea.MouseButton, n)
 	for i := range wheels {
@@ -652,8 +603,6 @@ func wheelsToTurn(n int, r *rand.Rand) []tea.MouseButton {
 	return wheels
 }
 
-// A click on a row of the Log's table chooses it, pausing it; on ▼ N new,
-// the table follows again; and on a sub-tab, it's shown.
 func TestAClickOnTheLogChoosesALineFollowsAgainAndShowsASubTab(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "side", -4*time.Minute))
@@ -692,9 +641,6 @@ func TestAClickOnTheLogChoosesALineFollowsAgainAndShowsASubTab(t *testing.T) {
 	}
 }
 
-// onKey, onStep and onPress report whether a target is the key given on
-// the key line, the heading's < or > stepping the way given, or what on the
-// page presses the key given, as the heading's - and +.
 func onKey(key string) func(dashboard.Target) bool {
 	return func(t dashboard.Target) bool { return t.On == dashboard.OnKey && t.Key == key }
 }
@@ -707,9 +653,7 @@ func onPress(key string) func(dashboard.Target) bool {
 	return func(t dashboard.Target) bool { return t.On == dashboard.OnPress && t.Key == key }
 }
 
-// keyLineKeys are the keys the key line names by a word, an arrow or a
-// pair, as the terminal sends them, a pair as the way on: what a click on
-// one acts as. Any other key it names is a printable ASCII character.
+// A pair is sent as its way on.
 var keyLineKeys = map[string]tea.KeyPressMsg{
 	"tab":   {Code: tea.KeyTab},
 	"enter": {Code: tea.KeyEnter},
@@ -724,8 +668,6 @@ var keyLineKeys = map[string]tea.KeyPressMsg{
 	"[ ]":   {Code: ']', Text: "]"},
 }
 
-// keyNamed is the key the key line names as given, as keyLineKeys has it,
-// failing the test where it names one no key is known by.
 func keyNamed(t *testing.T, name string) tea.KeyPressMsg {
 	t.Helper()
 	if press, ok := keyLineKeys[name]; ok {
@@ -738,14 +680,9 @@ func keyNamed(t *testing.T, name string) tea.KeyPressMsg {
 	return tea.KeyPressMsg{Code: r, Text: name}
 }
 
-// A click on each key of the key line acts as its key does, on every tab,
-// on a phone's width and a wide terminal's, and on the pages whose key line
-// names keys of their own: Projects' list and SESSIONS, Accounts' Detail's
-// SESSIONS and Compare focused, a session's page, the Log paused and with
-// its find open, the theme picker, Runway, and Trends split by account.
-// Each key is clicked on a model and pressed on its twin, and both must
-// draw the one screen; and in each state some key must change the screen,
-// so a state whose keys all do nothing can't pass by matching.
+// Each key is clicked on one model and pressed on its twin. In each state some key
+// must change the screen, so a state whose keys all do nothing can't pass by
+// matching.
 func TestAClickOnEachKeyOfTheKeyLineActsAsItsKey(t *testing.T) {
 	t.Parallel()
 	type state struct {
@@ -831,8 +768,6 @@ func TestAClickOnEachKeyOfTheKeyLineActsAsItsKey(t *testing.T) {
 	}
 }
 
-// loggedHarness is a model of the router of three on the Log, its ledger
-// holding two requests, started, the keys given pressed.
 func loggedHarness(t *testing.T, keys ...tea.KeyPressMsg) *harness {
 	t.Helper()
 	state := t.TempDir()

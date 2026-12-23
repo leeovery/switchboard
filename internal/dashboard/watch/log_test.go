@@ -72,7 +72,6 @@ func TestLogsWhenAWatchStartsAndStops(t *testing.T) {
 	}
 }
 
-// logged is how the log shows t: in the local zone.
 func logged(t time.Time) string {
 	return t.Local().Format("2006-01-02T15:04:05.000-07:00")
 }

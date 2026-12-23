@@ -17,10 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The steps GET /history is asked for, as the charts draw them: the 5-hour
-// window's at five minutes, and a window longer than shortUpTo, as a week,
-// at half an hour; but never shorter than lets the router give a window's
-// whole length in mostPoints, as it refuses to.
+// The router refuses to give more than mostPoints of a window, so a step is never
+// too short for its whole length to fit.
 const (
 	shortStep  = 5 * time.Minute
 	longStep   = 30 * time.Minute
@@ -28,55 +26,40 @@ const (
 	mostPoints = 1000
 )
 
-// mostSeen is how many of a window's readings the watch keeps of those it has
-// seen itself: the oldest go first, as the router's history, where there is
-// one, holds them anyway.
+// The oldest go first, as the router's history, if there is one, holds them
+// anyway.
 const mostSeen = 1000
 
-// history is how the accounts' windows have been used, as the watch keeps it
-// for the charts: each window's as the router gave it at the last full read,
-// or without the router, as the readings history's files held it at the
-// last; and the readings the watch has seen itself, which carry those on
-// since.
 type history struct {
-	// asked counts the times the router, or the readings history's files,
-	// have been asked: an answer to one a later asking overtook is dropped.
+	// Counts the times the router or the files were asked. An answer that a later
+	// asking overtook is dropped.
 	asked int
-	// router is each window's history, by its key, as the router last gave
-	// it.
+	// By window key.
 	router map[string]router.History
-	// filed are the readings of each account's windows the readings
-	// history's files held when last read, the oldest first.
+	// filed is what the files held when last read, and seen what the watch has
+	// read itself. Both are oldest first.
 	filed map[dashboard.Ref][]score.Reading
-	// filedSince is set once the files have been read since probing began:
-	// the readings the watch sees itself carry them on from then, so they're
-	// read again only once probing begins again.
+	// Set once the files have been read since probing began. What the watch sees
+	// itself carries them on, so they're read again only once probing begins
+	// again.
 	filedSince bool
-	// outdated is set while the router is from before GET /history.
+	// The router is from before GET /history.
 	outdated bool
-	// seen are the readings of each account's windows the watch has seen
-	// itself, the oldest first.
-	seen map[dashboard.Ref][]score.Reading
+	seen     map[dashboard.Ref][]score.Reading
 }
 
-// historyMsg is what asking the router for its history found: each window's,
-// by its key, and why one couldn't be had, the last that couldn't.
 type historyMsg struct {
 	asked int
 	got   map[string]router.History
-	err   error
+	// Of the last window that couldn't be had. got may still hold the others.
+	err error
 }
 
-// filedMsg is what reading the readings history's files found: each
-// account's windows' readings, the oldest first.
 type filedMsg struct {
 	asked int
 	got   map[dashboard.Ref][]score.Reading
 }
 
-// stepFor is the step the history of the window with the given key is asked
-// for at, as history says; reporting false for a window whose key doesn't
-// give its length.
 func stepFor(key string) (time.Duration, bool) {
 	length, ok := quota.Length(key)
 	if !ok {
@@ -90,9 +73,6 @@ func stepFor(key string) (time.Duration, bool) {
 	return max(step, least.Truncate(time.Minute)+time.Minute), true
 }
 
-// keysOf are the keys of the windows of the moment's accounts that have a
-// step to ask the history at, each once, in the order the accounts first
-// have them.
 func keysOf(moment status.Moment) []string {
 	var keys []string
 	for _, a := range moment.Accounts {
@@ -105,8 +85,6 @@ func keysOf(moment status.Moment) []string {
 	return keys
 }
 
-// askHistory asks the router for the history of the moment's windows, as
-// the next asking, as histories asks it.
 func (m Model) askHistory(moment status.Moment) (Model, tea.Cmd) {
 	m.history.asked++
 	asked, ctx, source, keys := m.history.asked, m.ctx, m.cfg.Source, keysOf(moment)
@@ -115,9 +93,6 @@ func (m Model) askHistory(moment status.Moment) (Model, tea.Cmd) {
 	}
 }
 
-// histories asks the source for the history of the windows with the given
-// keys, each at its step, as the asking given: a router from before GET
-// /history stops it, there being nothing more to ask of it.
 func histories(ctx context.Context, source Source, keys []string, asked int) historyMsg {
 	msg := historyMsg{asked: asked, got: make(map[string]router.History)}
 	for _, key := range keys {
@@ -135,9 +110,6 @@ func histories(ctx context.Context, source Source, keys []string, asked int) his
 	return msg
 }
 
-// readFiled reads the readings history's files for the readings of the
-// moment's windows as they run then, as the next asking, where there's no
-// router to ask: nothing where the watch has no readings history to read.
 func (m Model) readFiled(moment status.Moment) (Model, tea.Cmd) {
 	if m.cfg.Readings == nil {
 		return m, nil
@@ -150,10 +122,6 @@ func (m Model) readFiled(moment status.Moment) (Model, tea.Cmd) {
 	}
 }
 
-// filedOf are the readings the readings history's files hold of the moment's
-// windows, by account and window, read as the history verb reads them, from
-// the day the earliest of the spans the charts draw them over then, as
-// ChartSpan has them, started.
 func filedOf(files views.Readings, moment status.Moment) map[dashboard.Ref][]score.Reading {
 	from := moment.Now
 	for _, a := range moment.Accounts {
@@ -173,8 +141,6 @@ func filedOf(files views.Readings, moment status.Moment) map[dashboard.Ref][]sco
 	return got
 }
 
-// filedAs takes in what reading the readings history's files found, unless a
-// later asking overtook it.
 func (h history) filedAs(msg filedMsg) history {
 	if msg.asked == h.asked {
 		h.filed = msg.got
@@ -182,9 +148,7 @@ func (h history) filedAs(msg filedMsg) history {
 	return h
 }
 
-// answered takes in what asking the router found, unless a later asking
-// overtook it: the windows' histories it gave, beside those it couldn't
-// give again; and whether the router is from before GET /history.
+// A window the router couldn't give this time keeps what it gave before.
 func (h history) answered(msg historyMsg) history {
 	if msg.asked != h.asked {
 		return h
@@ -205,12 +169,8 @@ func (h history) answered(msg historyMsg) history {
 	return h
 }
 
-// saw takes in the readings of the moment's windows the charts draw then,
-// each over its span, as ChartSpan has it: each window's use as read, when it
-// was read, one reading the same use again carrying the last on to then; but
-// none of an account not read, none read before its span starts, as of one
-// that has reset since, nor of one without a span, as of one not started. A
-// window's readings from before its span starts go.
+// Leaves out a reading from before its window's span starts, as the window has
+// reset since, and a window with no span, as it hasn't started.
 func (h history) saw(moment status.Moment) history {
 	seen := maps.Clone(h.seen)
 	if seen == nil {
@@ -233,9 +193,7 @@ func (h history) saw(moment status.Moment) history {
 	return h
 }
 
-// record adds r to readings, a copy: as the newest, unless it's no newer than
-// the newest, or carrying the newest on where it reads the same use. The
-// oldest go past mostSeen.
+// Returns a copy, as earlier models share the slice.
 func record(readings []score.Reading, r score.Reading) []score.Reading {
 	n := len(readings)
 	switch {
@@ -251,12 +209,8 @@ func record(readings []score.Reading, r score.Reading) []score.Reading {
 	}
 }
 
-// drawn is the history the charts draw of the moment's windows, each over
-// its span then, as ChartSpan has it, its readings in order from when that
-// started, so none of one that has reset since it was read: those the router
-// gave, or where it gave none, those the readings history's files held; then
-// those the watch has seen after the last of them; or those the watch has
-// seen alone, where neither holds any.
+// The router's readings, or the files' if it gave none, then what the watch has
+// seen since the last of them.
 func (h history) drawn(moment status.Moment) dashboard.Trails {
 	drawn := make(dashboard.Trails)
 	for _, a := range moment.Accounts {
@@ -281,8 +235,6 @@ func (h history) drawn(moment status.Moment) dashboard.Trails {
 	return drawn
 }
 
-// routers are the readings of the window ref names, from start, as the
-// router last gave them.
 func (h history) routers(ref dashboard.Ref, start time.Time) []score.Reading {
 	var readings []score.Reading
 	for _, a := range h.router[ref.Window].Accounts {
@@ -298,18 +250,15 @@ func (h history) routers(ref dashboard.Ref, start time.Time) []score.Reading {
 	return readings
 }
 
-// since are the readings, in order, first read at t or after.
 func since(readings []score.Reading, t time.Time) []score.Reading {
 	return readings[firstIndex(readings, func(r score.Reading) bool { return !r.At.Before(t) }):]
 }
 
-// beyond are the readings, in order, first read after t.
 func beyond(readings []score.Reading, t time.Time) []score.Reading {
 	return readings[firstIndex(readings, func(r score.Reading) bool { return r.At.After(t) }):]
 }
 
-// firstIndex is the index of the first of readings that is, or their length
-// where none is.
+// Their length, not -1, if there is none.
 func firstIndex(readings []score.Reading, is func(score.Reading) bool) int {
 	if i := slices.IndexFunc(readings, is); i >= 0 {
 		return i
@@ -317,7 +266,6 @@ func firstIndex(readings []score.Reading, is func(score.Reading) bool) int {
 	return len(readings)
 }
 
-// lastRead is when a reading's use was last read so.
 func lastRead(r score.Reading) time.Time {
 	if r.Last.After(r.At) {
 		return r.Last

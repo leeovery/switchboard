@@ -10,31 +10,23 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// onePool routes a busy world of one pool, Default, as unpooled does, each
-// line recording Default, as since the move to pools.
 func onePool(g, d int) (account, pool string) {
 	return busyOn(g, d), "b2n8"
 }
 
-// onePoolRead is the read of a busy world of one pool's pool, Default, each
-// of its accounts in it.
 func onePoolRead() views.PoolRead {
 	return views.PoolRead{ID: "b2n8", First: "b2n8", PoolOf: func(account string) (string, bool) {
 		return "b2n8", slices.Contains(busyAccounts, account)
 	}}
 }
 
-// The accounts of a busy world of two pools: Acme's, a client's, and
-// Default's, the first pool's.
 var (
 	acmeBusy    = []string{"client"}
 	defaultBusy = []string{"work", "personal", "side"}
 )
 
-// twoPools routes a busy world of two pools, each session in one for good:
-// every fourth of those that run three days in Acme's, a fifth of the work
-// or so, the rest in Default; each on one of its pool's accounts, a day on
-// another.
+// A session keeps its pool for good: every fourth of those that run three days is
+// Acme's, a fifth of the work or so.
 func twoPools(g, d int) (account, pool string) {
 	if g != busyLong && g%4 == 0 {
 		return acmeBusy[0], "q7mt"
@@ -43,8 +35,6 @@ func twoPools(g, d int) (account, pool string) {
 	return defaultBusy[((g+d)%n+n)%n], "b2n8"
 }
 
-// twoPoolsRead is the read of a busy world of two pools' pool with the
-// given id, its accounts placed as twoPools routes them.
 func twoPoolsRead(id string) views.PoolRead {
 	return views.PoolRead{ID: id, First: "b2n8", PoolOf: func(account string) (string, bool) {
 		switch {
@@ -57,9 +47,6 @@ func twoPoolsRead(id string) views.PoolRead {
 	}}
 }
 
-// newPooledWorld writes a busy world whose today ends at now, its sessions
-// routed as route routes them, as the router leaves it: every day that has
-// ended summarised, and its digest and head built.
 func newPooledWorld(tb testing.TB, now time.Time, route busyRouting) busyWorld {
 	tb.Helper()
 	w := writeBusyWorld(tb, now, route)
@@ -73,16 +60,11 @@ func newPooledWorld(tb testing.TB, now time.Time, route busyRouting) busyWorld {
 	return w
 }
 
-// pooledHarness is the world's harness, its Log read through the pool read
-// given, as the dashboard showing the pool reads it.
 func (w busyWorld) pooledHarness(tb testing.TB, read views.PoolRead) *harness {
 	tb.Helper()
 	return w.harnessIn(tb, read)
 }
 
-// readBackADay reads the Log back a day, as its tables reaching back read
-// it, and delivers what the read finds, returning the date of the day it
-// read, "" where it read none.
 func (h *harness) readBackADay() string {
 	h.t.Helper()
 	m, cmd := h.model.readBack(h.clock.now)
@@ -98,8 +80,6 @@ func (h *harness) readBackADay() string {
 	return from
 }
 
-// rowsMovedOn is views' Digests, its heads and rows of the version given,
-// as after RowsVersion moves on.
 type rowsMovedOn struct {
 	views.Digests
 	version int
@@ -109,15 +89,6 @@ func (r rowsMovedOn) RowsVersion() int {
 	return r.version
 }
 
-// BenchmarkThePooledLog times the Log on a busy world whose lines record
-// their pools, as newPooledWorld writes it, as the owner meets it: shown the
-// first time, till its first read lands, today's lines read; and the day
-// before today read back from its rows, as its tables reach back a day. Of
-// a world of one pool, and of one of two, read every pool's, as the Log
-// read before it read the pool shown's alone, then each pool's, by its id,
-// as the dashboard reads it. And the first pass of a ledger opened afresh, as the router's
-// once it restarts, with nothing due, and with the heads of the four weeks'
-// ended days due, as once after RowsVersion moves on.
 func BenchmarkThePooledLog(b *testing.B) {
 	one, two := newPooledWorld(b, start, onePool), newPooledWorld(b, start, twoPools)
 	for _, on := range []struct {

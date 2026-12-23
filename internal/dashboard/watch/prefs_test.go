@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// countedPrefs is a preferences file in a directory of the test's own,
-// counting the updates made of it.
 type countedPrefs struct {
 	file    theme.PrefsFile
 	updates int
@@ -27,8 +25,6 @@ func (p *countedPrefs) Update(change func(*theme.Prefs)) error {
 	return p.file.Update(change)
 }
 
-// keepWritten has the preferences changed outside Update written, as Update
-// would have them, and delivers how it went.
 func (h *harness) keepWritten() {
 	h.t.Helper()
 	next, cmd := h.model.keptPrefs()
@@ -53,8 +49,6 @@ func TestThePreferencesAreKeptInACommandNeverInUpdate(t *testing.T) {
 	}
 }
 
-// While a write is under way, the changes made meanwhile wait for it, then
-// go in one write, in the order made, so the latest of each is kept.
 func TestChangesMadeWhileAWriteIsUnderWayAreKeptAfterItTheLatestStanding(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	prefs := newCountedPrefs(t)
@@ -97,9 +91,7 @@ func TestAThemePickedAndATabKeyAtOnceAreBothKept(t *testing.T) {
 	}
 }
 
-// A watch that stops keeps what it changed and hadn't yet kept, the write
-// under way's changes among them; and that write, should it run after, writes
-// nothing over the later changes.
+// The write still under way may run after the watch has stopped.
 func TestAWatchThatStopsKeepsWhatItHadntYet(t *testing.T) {
 	h := newHarness(t, calm())
 	prefs := newCountedPrefs(t)
