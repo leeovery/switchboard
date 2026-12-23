@@ -13,22 +13,15 @@ import (
 )
 
 const (
-	// maxSize is how large a log grows before it's rolled over.
 	maxSize = 10 << 20
-	// keep is how many rolled-over files a log keeps: .1, the newest, to .5.
-	keep = 5
+	keep    = 5
 
 	dirMode  = 0o700
 	fileMode = 0o600
 )
 
-// logFile appends records to a log, rolling it over to .1 before a record
-// would take it past its cap. Several processes can share a log, as every
-// CLI command writes cli.log: each record goes out in a single appending
-// write, so none is ever split around another, and when another process
-// rolls the log over, the next write moves on to the new file. Nothing is
-// buffered, so a record is safe as soon as it's logged, even if the process
-// execs or exits straight after.
+// Several processes can share a log, so each record goes out in one appending write. Nothing is
+// buffered, so a record is safe even if the process then execs or exits.
 type logFile struct {
 	path    string
 	maxSize int64
@@ -39,7 +32,6 @@ type logFile struct {
 	closed bool
 }
 
-// openFile opens the role's log in dir, which it creates if it must.
 func openFile(dir string, role Role) (*logFile, error) {
 	if !filepath.IsAbs(dir) {
 		return nil, fmt.Errorf("log directory %q isn't an absolute path", dir)
@@ -47,8 +39,6 @@ func openFile(dir string, role Role) (*logFile, error) {
 	return openLog(role.Path(dir), maxSize, keep)
 }
 
-// MakeDir makes dir, a directory logs are written in, where it isn't there,
-// for its owner alone to use.
 func MakeDir(dir string) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create the log directory: %w", err)
@@ -56,8 +46,6 @@ func MakeDir(dir string) error {
 	return nil
 }
 
-// openLog opens the log at path to append to, rolling it over first if it's
-// full.
 func openLog(path string, maxSize int64, keep int) (*logFile, error) {
 	if err := MakeDir(filepath.Dir(path)); err != nil {
 		return nil, err
@@ -71,7 +59,6 @@ func openLog(path string, maxSize int64, keep int) (*logFile, error) {
 	return l, nil
 }
 
-// Write appends p to the log in a single write.
 func (l *logFile) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -84,7 +71,6 @@ func (l *logFile) Write(p []byte) (int, error) {
 	return l.file.Write(p)
 }
 
-// Close closes the log. Writes after it fail.
 func (l *logFile) Close() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -92,10 +78,7 @@ func (l *logFile) Close() error {
 	return l.file.Close()
 }
 
-// makeRoom readies the log for n more bytes. It moves on to the file at the
-// path when that's no longer the one open, as when another process has rolled
-// it over or it's been deleted; and it rolls the log over when n more bytes
-// would take it past its cap, unless it's empty.
+// An empty log takes a record of any size.
 func (l *logFile) makeRoom(n int64) error {
 	info, err := l.file.Stat()
 	if err != nil || !l.isAtPath(info) {
@@ -113,15 +96,12 @@ func (l *logFile) makeRoom(n int64) error {
 	return nil
 }
 
-// isAtPath reports whether the file described by info, the one open, is
-// still the file at the log's path.
 func (l *logFile) isAtPath(info os.FileInfo) bool {
 	named, err := os.Stat(l.path)
 	return err == nil && os.SameFile(info, named)
 }
 
-// reopen opens the file at the log's path in place of the one open. When it
-// can't, the one open stays, for the next write to try again.
+// On failure the open file stays, for the next write to try again.
 func (l *logFile) reopen() error {
 	file, err := l.open()
 	if err != nil {
@@ -132,8 +112,6 @@ func (l *logFile) reopen() error {
 	return nil
 }
 
-// open opens the file at the log's path to append to, first rolling it over
-// if it's full.
 func (l *logFile) open() (*os.File, error) {
 	if info, err := os.Stat(l.path); err == nil && info.Size() >= l.maxSize {
 		l.roll(info)
@@ -145,13 +123,8 @@ func (l *logFile) open() (*os.File, error) {
 	return file, nil
 }
 
-// roll renames the log to .1, first moving each rolled-over file up one,
-// which drops the oldest; unless full, the file found full, is no longer the
-// one at the path, because another process has rolled it over first.
-// Processes sharing a log take turns to roll it over, holding a lock on its
-// directory, since two at once can rename one's new log over the other's
-// rolled-over one. A log that can't be rolled over is still written, past
-// its cap, rather than losing records.
+// Processes take turns under a lock on the directory, as two at once can rename one's new log
+// over the other's rolled one. A log that can't be rolled is written past its cap.
 func (l *logFile) roll(full os.FileInfo) {
 	unlock := filelock.TakeDir(filepath.Dir(l.path))
 	defer unlock()
@@ -164,13 +137,11 @@ func (l *logFile) roll(full os.FileInfo) {
 	_ = os.Rename(l.path, rotated(l.path, 1))
 }
 
-// rotated is where the log at path goes once it has been rolled over n times.
 func rotated(path string, n int) string {
 	return path + "." + strconv.Itoa(n)
 }
 
-// tee writes each record to every one of its writers, whether or not the
-// others take it.
+// tee, unlike io.MultiWriter, writes to every writer even when one fails.
 type tee []io.Writer
 
 func (t tee) Write(p []byte) (int, error) {

@@ -18,10 +18,8 @@ import (
 	"github.com/leeovery/switchboard/internal/atomicfile"
 )
 
-// rewriteDate is the day the rewrite tests' files are of.
 const rewriteDate = "2026-11-02"
 
-// toNew rewrites each "old" in a line to "new", as a move of ids does.
 func toNew(line []byte) []byte {
 	return bytes.ReplaceAll(line, []byte("old"), []byte("new"))
 }
@@ -78,16 +76,12 @@ func TestRewritingADayWhoseLinesDontChangeLeavesItsFilesAsTheyAre(t *testing.T) 
 	}
 }
 
-// gzipCutShort is a compressed file of the lines given, its last bytes lost, as
-// a write cut short loses them: its lines read whole, then it fails.
 func gzipCutShort(t *testing.T, lines string) []byte {
 	whole := gzipOf(t, lines)
 	return whole[:len(whole)-6]
 }
 
-// gzipFlushed is a gzip member of kept, then lost, flushed between, so kept
-// inflates whatever comes after it; and where lost's compressed data lies in
-// it, from from to to.
+// Flushed after kept, so it inflates whatever follows.
 func gzipFlushed(t *testing.T, kept, lost string) (member []byte, from, to int) {
 	t.Helper()
 	var data bytes.Buffer
@@ -108,29 +102,21 @@ func gzipFlushed(t *testing.T, kept, lost string) (member []byte, from, to int) 
 	return data.Bytes(), from, data.Len() - 8
 }
 
-// gzipCutInside is a compressed file of kept, then lost, cut short inside
-// lost's compressed data, as a write cut short there leaves it: kept reads
-// whole, then it fails.
 func gzipCutInside(t *testing.T, kept, lost string) []byte {
 	member, from, to := gzipFlushed(t, kept, lost)
 	return member[:(from+to)/2]
 }
 
-// gzipBrokenAt is a gzip member of kept, then lost, whose compressed data is
-// broken where lost's starts, as a disk's fault breaks it: kept reads whole,
-// then it fails, lost and anything after it lost.
 func gzipBrokenAt(t *testing.T, kept, lost string) []byte {
 	member, from, _ := gzipFlushed(t, kept, lost)
-	// A block of the type no block has.
+	// A block of a type that doesn't exist.
 	member[from] = 0xff
 	return member
 }
 
-// lostLine is a long line, which damage inside its compressed data loses all
-// but a start of, no whole JSON.
+// Long, so damage inside its compressed data leaves only a start of it, which isn't whole JSON.
 var lostLine = linesOf(`{"a":"old","lost":"` + strings.Repeat("0123456789abcdef", 64) + `"}`)
 
-// staged returns the files staged beside the file at path and left there.
 func staged(t *testing.T, path string) []string {
 	t.Helper()
 	found, err := atomicfile.Leftovers(path)
@@ -140,7 +126,6 @@ func staged(t *testing.T, path string) []string {
 	return found
 }
 
-// linkFailing links no file, failing as linking does, as why says.
 func linkFailing(why syscall.Errno) func(oldname, newname string) error {
 	return func(oldname, newname string) error {
 		return &os.LinkError{Op: "link", Old: oldname, New: newname, Err: why}
@@ -185,11 +170,6 @@ func TestADamagedCompressedFileIsRewrittenUpToItsDamageAndSetAside(t *testing.T)
 	}
 }
 
-// A compress stopped once it had written the compressed file, before it
-// removed the plain one, then damage that lost the end of the lines it added:
-// the repair keeps each member's lines a member of their own, so the
-// compress after finds the lines of the plain file it holds, and holds each
-// line once.
 func TestADamagedFileACompressStoppedPartWayLeftHoldsEachLineOnce(t *testing.T) {
 	f := requestLedger(t.TempDir())
 	added := linesOf(`{"a":"old","n":1}`)
@@ -226,16 +206,12 @@ func TestADamagedFileIsSetAsideAsACopyOnAFileSystemWithoutLinks(t *testing.T) {
 	}
 }
 
-// failingAfter has a repair read n bytes of what it reads, then fail, as a
-// disk's fault has it.
 func failingAfter(n int) func(io.Reader) io.Reader {
 	return func(r io.Reader) io.Reader {
 		return io.MultiReader(io.LimitReader(r, int64(n)), iotest.ErrReader(syscall.EIO))
 	}
 }
 
-// An I/O error repairing a damaged file fails the rewrite, leaving the file as
-// it was and nothing beside it, so the rewrite run again repairs it.
 func TestAnIOErrorRepairingADamagedFileFailsTheRewriteForItToBeRunAgain(t *testing.T) {
 	first := gzipOf(t, linesOf(`{"a":"old"}`))
 	damaged := slices.Concat(first, gzipCutShort(t, linesOf(`{"a":"old","b":1}`)))
@@ -449,8 +425,6 @@ func TestADayThatKeepsChangingFailsToBeRewritten(t *testing.T) {
 	}
 }
 
-// finish writes rest at the end of the file at path, as a write still going
-// as the file was read finishes the line it was writing.
 func finish(t *testing.T, path, rest string) {
 	t.Helper()
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
@@ -465,7 +439,6 @@ func finish(t *testing.T, path, rest string) {
 	}
 }
 
-// statOf looks at the file at path.
 func statOf(t *testing.T, path string) os.FileInfo {
 	t.Helper()
 	info, err := os.Stat(path)
@@ -475,7 +448,6 @@ func statOf(t *testing.T, path string) os.FileInfo {
 	return info
 }
 
-// leftovers counts the files of f's directory that aren't a day's.
 func leftovers(t *testing.T, f *Files) int {
 	t.Helper()
 	entries, err := os.ReadDir(f.Dir)

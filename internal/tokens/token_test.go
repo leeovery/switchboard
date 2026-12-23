@@ -60,8 +60,7 @@ func TestParseFrom(t *testing.T) {
 	}
 }
 
-// checkParsed checks a token parsed from text is want, or that parsing it
-// failed with wantErr, without showing the text.
+// The text is never shown, as it may be a token.
 func checkParsed(t *testing.T, token tokens.Token, err error, want string, wantErr error) {
 	t.Helper()
 	switch {

@@ -15,7 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// prefsNow is when the tests' preferences files are read.
 var prefsNow = time.Date(2026, 10, 2, 9, 30, 0, 0, time.UTC)
 
 func clock() time.Time { return prefsNow }
@@ -73,9 +72,6 @@ func TestUpdateKeepsWhatAnotherDashboardWroteSince(t *testing.T) {
 	}
 }
 
-// Dashboards each keeping a change at once, as their files each read it,
-// lose none of them: no Update writes back what it read before another's
-// change.
 func TestUpdatesAtOnceEachKeepTheirChange(t *testing.T) {
 	state := t.TempDir()
 	const dashboards = 16
@@ -150,12 +146,6 @@ func TestTheOverviewsSectionsAndGroupingAreKeptBesideTheTab(t *testing.T) {
 	}
 }
 
-// A file v0.2.7 wrote, with the Overview's GRAPHS shown, or its burn-down
-// chosen, or both, reads cleanly, as its other sections and the rest as it
-// kept them, and the next write keeps them and drops what's gone: GRAPHS
-// among the sections and its chart. With GRAPHS alone shown, it reads as
-// none kept, nil, so the Overview opens on those shown at first, and the
-// next write drops it; a list kept empty stays empty, for none.
 func TestAFileOfV027WithGRAPHSReadsWithoutItAndTheNextWriteDropsIt(t *testing.T) {
 	tests := []struct {
 		name, file string
@@ -211,10 +201,6 @@ func TestAFileOfV027WithGRAPHSReadsWithoutItAndTheNextWriteDropsIt(t *testing.T)
 	}
 }
 
-// Whether w showed each model's own window, which earlier builds kept, reads
-// cleanly and is ignored, shown or hidden, the rest as it was kept, and the
-// next write drops it: a model's own window shows now where an account has
-// used it, with no key.
 func TestWhetherModelsWindowsShowedReadsCleanlyAndTheNextWriteDropsIt(t *testing.T) {
 	for _, kept := range []string{"true", "false"} {
 		t.Run("models "+kept, func(t *testing.T) {
@@ -239,9 +225,6 @@ func TestWhetherModelsWindowsShowedReadsCleanlyAndTheNextWriteDropsIt(t *testing
 	}
 }
 
-// What Accounts shows is kept under a key of its own, the view and the
-// period by name, beside the rest and the keys of another build, and left
-// out where none is made, as this week is.
 func TestAccountsViewAndPeriodAreKeptUnderAKeyOfTheirOwn(t *testing.T) {
 	state := t.TempDir()
 	path := filepath.Join(state, "prefs.json")
@@ -270,9 +253,6 @@ func TestAccountsViewAndPeriodAreKeptUnderAKeyOfTheirOwn(t *testing.T) {
 	}
 }
 
-// What Sessions shows is kept under a key of its own, the view by name,
-// beside the rest and the keys of another build, and left out where none is
-// made, as the Switchboard is.
 func TestSessionsViewIsKeptUnderAKeyOfItsOwn(t *testing.T) {
 	state := t.TempDir()
 	path := filepath.Join(state, "prefs.json")
@@ -300,11 +280,6 @@ func TestSessionsViewIsKeptUnderAKeyOfItsOwn(t *testing.T) {
 	}
 }
 
-// Whether Runway's account column is collapsed is kept under a key of its
-// own, read back as it was kept, and read as expanded from a file without
-// it, and left out once it's expanded again. The window an earlier build
-// kept, the 5-hour or the week, is read as nothing, and written back without
-// it.
 func TestWhetherRunwaysAccountColumnIsCollapsedIsKeptAndItsWindowDropped(t *testing.T) {
 	for _, window := range []string{"5-hour", "week"} {
 		t.Run(window, func(t *testing.T) {
@@ -337,12 +312,6 @@ func TestWhetherRunwaysAccountColumnIsCollapsedIsKeptAndItsWindowDropped(t *test
 	}
 }
 
-// A file of a build with the History tab, which kept what its views showed
-// under "history", reads without error, its tab as kept, for the watch to
-// open the tab that took its place; its Tokens' split read as Accounts'
-// Tokens', which kept none, the rest of History's fields as nothing; and the
-// next write keeps the split as Accounts' and drops History's, keeping the
-// rest and the keys of another build.
 func TestAFileWithHistorysViewsReadsAndTheNextWriteDropsThem(t *testing.T) {
 	state := t.TempDir()
 	path := filepath.Join(state, "prefs.json")
@@ -366,10 +335,6 @@ func TestAFileWithHistorysViewsReadsAndTheNextWriteDropsThem(t *testing.T) {
 	}
 }
 
-// Accounts' Tokens' split, where a file keeps one, stands over History's
-// Tokens' split the same file keeps, whether the dashboard knows it or not;
-// and a history key that isn't History's views, as no build wrote, reads as
-// no split, the file read cleanly.
 func TestHistorysSplitIsReadOnlyWhereAccountsKeepsNone(t *testing.T) {
 	tests := []struct {
 		name, file, want string
@@ -394,9 +359,6 @@ func TestHistorysSplitIsReadOnlyWhereAccountsKeepsNone(t *testing.T) {
 	}
 }
 
-// The Log's columns are kept under a key of their own, by name, beside the
-// rest and the keys of another build: none shown kept as [], apart from the
-// defaults, which are left out.
 func TestTheLogsColumnsAreKeptUnderAKeyOfTheirOwn(t *testing.T) {
 	state := t.TempDir()
 	path := filepath.Join(state, "prefs.json")
@@ -432,9 +394,6 @@ func TestTheLogsColumnsAreKeptUnderAKeyOfTheirOwn(t *testing.T) {
 	}
 }
 
-// Graphs' sections shown are kept under a key of their own, by name, apart
-// from "graphs", where a file of before them keeps the Overview's GRAPHS'
-// chart: none shown kept as [], apart from the defaults, which are left out.
 func TestGraphsSectionsAreKeptUnderAKeyOfTheirOwn(t *testing.T) {
 	state := t.TempDir()
 	path := filepath.Join(state, "prefs.json")
@@ -631,11 +590,6 @@ func TestAPreferencesFileLinkedElsewhereIsWrittenWhereItLeads(t *testing.T) {
 	}
 }
 
-// Preferences written in the file's shape elsewhere, as a dashboard carries
-// what it shows to the one it restarts into, read as the file's do: a key
-// they don't know passed over, a retired section dropped, History's split
-// read where Accounts keeps none, and one they don't hold as a file without
-// it reads.
 func TestPrefsWrittenInTheFilesShapeReadAsTheFilesDo(t *testing.T) {
 	got, err := theme.PrefsOf([]byte(`{"tab": "runway", "sections": ["usage", "graphs"], "history": {"tokens": {"split": "model"}}, "a-later-key": 7}`))
 	want := theme.Prefs{Tab: "runway", Sections: []string{"usage"}, Accounts: theme.AccountsPrefs{Split: "model"}}

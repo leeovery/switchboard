@@ -61,9 +61,7 @@ func TestWhatsWrittenToAnOutputLogHeldOpenLandsAfterWhatsKept(t *testing.T) {
 	const most, kept = 40, 20
 	before := "one 56789\ntwo 56789\nthree 789\nfour 6789\nfive 6789\n"
 	tests := []struct {
-		name string
-		// flags are what the log is held open with, for the process's output
-		// and its errors.
+		name  string
 		flags []int
 	}{
 		{name: "held to append, as launchd holds it", flags: []int{os.O_WRONLY | os.O_APPEND}},
@@ -81,8 +79,6 @@ func TestWhatsWrittenToAnOutputLogHeldOpenLandsAfterWhatsKept(t *testing.T) {
 			for _, flags := range tt.flags {
 				held = append(held, openHeld(t, path, flags))
 			}
-			// Another file the process writes to, as a terminal, which is no
-			// business of the trim's.
 			other := filepath.Join(dir, "other")
 			if err := os.WriteFile(other, []byte("$ "), 0o600); err != nil {
 				t.Fatal(err)
@@ -117,7 +113,6 @@ func TestAnOutputLogThatIsntTheProcesssOutputIsLeftAlone(t *testing.T) {
 	before := "one 56789\ntwo 56789\nthree 789\nfour 6789\nfive 6789\n"
 	tests := []struct {
 		name string
-		// held are the process's output, as the test opens them in dir.
 		held func(t *testing.T, dir string) []io.Writer
 	}{
 		{name: "with none held", held: func(*testing.T, string) []io.Writer { return nil }},
@@ -154,8 +149,6 @@ func TestAnOutputLogThatIsntThereIsLeftSo(t *testing.T) {
 	}
 }
 
-// openHeld opens the file at path with flags, as a service manager holds a
-// process's output open, at its end, until the test ends.
 func openHeld(t *testing.T, path string, flags int) *os.File {
 	t.Helper()
 	f, err := os.OpenFile(path, flags, 0o600)

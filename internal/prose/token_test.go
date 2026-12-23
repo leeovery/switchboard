@@ -7,9 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// A token's year ending is told as news, whole, with what makes a new token,
-// and short, without its date: its days left, its last day, or that it's up,
-// its date in now's time zone.
 func TestATokensYearEndingIsToldAsNewsWholeAndShort(t *testing.T) {
 	until := time.Date(2026, 11, 17, 23, 30, 0, 0, time.UTC)
 	east := time.FixedZone("UTC+1", 60*60)
@@ -55,9 +52,6 @@ func TestATokensYearEndingIsToldAsNewsWholeAndShort(t *testing.T) {
 	}
 }
 
-// A token's year ending is told in its parts, for one who shows them apart:
-// its verb and its date, in now's time zone; the two whole; and the days
-// left, none once it's up.
 func TestATokensYearEndingIsToldInItsParts(t *testing.T) {
 	until := time.Date(2026, 11, 17, 23, 30, 0, 0, time.UTC)
 	east := time.FixedZone("UTC+1", 60*60)

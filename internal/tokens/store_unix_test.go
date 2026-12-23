@@ -40,8 +40,6 @@ func TestWriteAndRemoveWaitForTheTokensDirectorysLock(t *testing.T) {
 	token := parse(t, workToken)
 	tests := []struct {
 		name string
-		// act is what's done while another holds the lock, and done
-		// whether it's been done.
 		act  func(store tokens.Store) error
 		done func(store tokens.Store) bool
 	}{

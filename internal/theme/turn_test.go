@@ -6,15 +6,11 @@ import (
 	"testing"
 )
 
-// labOf is c as OKLab.
 func labOf(c color.Color) (l, a, b float64) {
 	r, g, bl, _ := c.RGBA()
 	return toOKLab(linear(r), linear(g), linear(bl))
 }
 
-// A colour turned keeps its lightness, so text that reads on it reads on the
-// turned one, and its chroma where sRGB holds it; turned all the way round,
-// or not at all, it's the colour it was; a grey has no hue to turn.
 func TestTurnedKeepsTheColoursLightness(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -47,8 +43,6 @@ func TestTurnedKeepsTheColoursLightness(t *testing.T) {
 	}
 }
 
-// A colour turned is another hue, as far round as asked, where the colour
-// has one.
 func TestTurnedMovesTheHue(t *testing.T) {
 	lilac := color.RGBA{R: 0xB4, G: 0x8E, B: 0xAD, A: 0xff}
 	_, a, b := labOf(lilac)
@@ -59,7 +53,6 @@ func TestTurnedMovesTheHue(t *testing.T) {
 	}
 }
 
-// near reports whether two colours differ by a step of a channel at most.
 func near(a, b color.Color) bool {
 	ar, ag, ab, _ := a.RGBA()
 	br, bg, bb, _ := b.RGBA()

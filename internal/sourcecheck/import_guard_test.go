@@ -14,7 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// sourceCheck is this package's import path, under switchboard's module.
 const sourceCheck = "github.com/leeovery/switchboard/internal/sourcecheck"
 
 func TestNothingButTestsImportsTheSourceCheck(t *testing.T) {
@@ -37,11 +36,8 @@ func TestTheImportGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// importedFix says why a file but a test mustn't import the source check.
 const importedFix = ": it reads the module's source for tests, and must stay out of every binary"
 
-// importedOutsideTests are the files of the module at root, but its tests,
-// that import the source check, in their paths' order.
 func importedOutsideTests(t *testing.T, root string) []string {
 	t.Helper()
 	files := importsOf(t, root)
@@ -63,10 +59,6 @@ func TestTheGuardsReadTheSourceThroughTheSourceCheck(t *testing.T) {
 	}
 }
 
-// importsOf are the import paths of each Go file of the module at root, by
-// its path from the root: every file, whatever its build constraints, so a
-// build for any platform is among them; none under testdata, vendor, or a
-// directory the go command passes over.
 func importsOf(t *testing.T, root string) map[string]map[string]bool {
 	t.Helper()
 	fset := token.NewFileSet()

@@ -6,10 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// Each unit is 1,024 of the one before; a count moves to the next unit where
-// it would round to a thousand of its own, and from tenths to whole units
-// where it would round to ten, so none takes more than the six cells the
-// Log's size has.
 func TestBytesAreCountedInTheLeastUnitThatHoldsThemInSixCells(t *testing.T) {
 	const kb, gb = 1 << 10, 1 << 30
 	tests := []struct {

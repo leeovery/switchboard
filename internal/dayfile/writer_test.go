@@ -14,29 +14,21 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// noted is what the tests note to a Writer: a line's text, filed under the
-// local day of when it was noted.
 type noted struct {
 	at   time.Time
 	text string
 }
 
-// linesNoted puts n as the files' lines.
 func linesNoted(n noted) Lines {
 	lines := make(Lines)
 	lines.Add(n.at, []byte(n.text))
 	return lines
 }
 
-// testWriter returns a Writer of f, on now's clock, whose queue holds queue
-// of what's noted, keeping a day's files two weeks, and logging what's noted
-// as readings.
 func testWriter(f *Files, now func() time.Time, queue int) *Writer[noted] {
 	return NewWriter(f, linesNoted, WriterOptions{Queue: queue, Keep: twoWeeks, Now: now, Items: "readings"})
 }
 
-// running has w write what's noted to it, and returns what stops it, once it
-// has written everything noted before.
 func running[T any](t *testing.T, w *Writer[T]) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -51,7 +43,6 @@ func running[T any](t *testing.T, w *Writer[T]) (stop func()) {
 	}
 }
 
-// testClock is a clock that reads now, which a test moves as it goes.
 type testClock struct {
 	now time.Time
 }
@@ -107,8 +98,7 @@ func TestAWriteThatFailsIsLoggedOnceUntilOneSucceeds(t *testing.T) {
 	w := testWriter(f, at(start), 1)
 	one := noted{at: start, text: "one"}
 	today := f.path(plainFile(DateOf(start)))
-	// Today's file can't be opened to append while a directory stands at its
-	// path.
+	// A directory at today's path stops it opening to append.
 	block := func() {
 		if err := os.Mkdir(today, 0o700); err != nil {
 			t.Fatal(err)
@@ -170,7 +160,6 @@ func TestTheFilesArePrunedOnTheFirstWriteOfANewDay(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	w := testWriter(f, clock.read, 1)
 	w.round()
-	// Its day ended 13 days before start's, so it goes on the day after.
 	old := DateOf(start.Local().AddDate(0, 0, -14))
 	writeDay(t, f, plainFile(old), linesOf("old"))
 
@@ -193,8 +182,6 @@ func TestTheFilesArePrunedOnANewDayWithNothingToWrite(t *testing.T) {
 		stop := running(t, w)
 		defer stop()
 		synctest.Wait()
-		// A day long past keeping, whose file comes once the files have been
-		// pruned for start's day, so it goes at the next prune.
 		old := DateOf(start.Local().AddDate(0, 0, -30))
 		writeDay(t, f, plainFile(old), linesOf("old"))
 		y, m, d := start.Local().Date()
@@ -205,8 +192,7 @@ func TestTheFilesArePrunedOnANewDayWithNothingToWrite(t *testing.T) {
 		if !holdsDay(f, old) {
 			t.Fatal("the day's file went before the day after start's, want it kept until the files are next pruned")
 		}
-		// The writer looks every pruneLook, and the clocks may change by an
-		// hour on the way.
+		// The clocks may change by an hour on the way.
 		time.Sleep(time.Minute + 2*pruneLook)
 		synctest.Wait()
 		if holdsDay(f, old) {
@@ -218,7 +204,6 @@ func TestTheFilesArePrunedOnANewDayWithNothingToWrite(t *testing.T) {
 func TestAWriterMakesItsRoundAsItStartsAndEveryHourAfterBeforePruning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := readingsHistory(t.TempDir())
-		// A day long past keeping, which the first round's pruning removes.
 		old := DateOf(start.Local().AddDate(0, 0, -30))
 		writeDay(t, f, plainFile(old), linesOf("old"))
 		began := time.Now()
@@ -246,7 +231,6 @@ func TestAWriterMakesItsRoundAsItStartsAndEveryHourAfterBeforePruning(t *testing
 func TestAWritersPruningComesJustBeforeEachPruneAlone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := readingsHistory(t.TempDir())
-		// A day long past keeping, which the first prune removes.
 		old := DateOf(start.Local().AddDate(0, 0, -30))
 		writeDay(t, f, plainFile(old), linesOf("old"))
 		began := time.Now()
@@ -264,8 +248,6 @@ func TestAWritersPruningComesJustBeforeEachPruneAlone(t *testing.T) {
 		stop := running(t, w)
 		tomorrow := DayStart(start.Local(), 1)
 
-		// Rounds every pruneLook into the day after start's, the clocks
-		// changing by an hour on the way, it may be.
 		time.Sleep(tomorrow.Sub(start) + time.Minute + 2*pruneLook)
 		synctest.Wait()
 		stop()
@@ -288,7 +270,6 @@ func TestARoundAskedForAgainComesAtOnceOnceWhatsQueuedIsWritten(t *testing.T) {
 		began := time.Now()
 		var w *Writer[noted]
 		var rounds []time.Time
-		// held is what start's plain file held as each round began.
 		var held []string
 		w = NewWriter(f, linesNoted, WriterOptions{Queue: 4, Keep: twoWeeks, Now: func() time.Time { return start.Add(time.Since(began)) }, Items: "readings",
 			Round: func(now time.Time) {
@@ -300,7 +281,6 @@ func TestARoundAskedForAgainComesAtOnceOnceWhatsQueuedIsWritten(t *testing.T) {
 					w.Note(noted{at: start, text: "one"})
 					w.RoundAgain()
 				case 2:
-					// Asked for twice before it's made, it's made once.
 					w.RoundAgain()
 					w.RoundAgain()
 				}
@@ -350,7 +330,6 @@ func TestAHeldWritersRoundsKeepAndPruneNothingTillTheyreLetGo(t *testing.T) {
 
 func TestAWritersPruneSparesTheDaysItsSpareKeeps(t *testing.T) {
 	f := readingsHistory(t.TempDir())
-	// Two days long past keeping, the first spared; and one still kept.
 	spared, pruned, kept := DateOf(start.Local().AddDate(0, 0, -31)), DateOf(start.Local().AddDate(0, 0, -30)), DateOf(start)
 	for _, date := range []string{spared, pruned, kept} {
 		writeDay(t, f, plainFile(date), linesOf(date))
@@ -376,7 +355,6 @@ func TestAWritersPruneSparesTheDaysItsSpareKeeps(t *testing.T) {
 func TestTheFirstWriteOfANewDayMakesTheRoundBeforeItPrunes(t *testing.T) {
 	clock := &testClock{now: start}
 	f := readingsHistory(t.TempDir())
-	// A day whose files go once they're pruned a day on.
 	old := DateOf(start.Local().AddDate(0, 0, -14))
 	writeDay(t, f, plainFile(old), linesOf("old"))
 	var rounds []time.Time
@@ -387,8 +365,6 @@ func TestTheFirstWriteOfANewDayMakesTheRoundBeforeItPrunes(t *testing.T) {
 	}})
 	w.round()
 
-	// A day on, the first write comes before the hourly round, as after a
-	// sleep, which holds that back.
 	clock.now = start.Local().AddDate(0, 0, 1)
 	w.write(noted{at: clock.now, text: "one"})
 	if want := []time.Time{start, clock.now}; !slices.EqualFunc(rounds, want, time.Time.Equal) || !slices.Equal(held, []bool{true, true}) {
@@ -401,8 +377,6 @@ func TestTheFirstWriteOfANewDayMakesTheRoundBeforeItPrunes(t *testing.T) {
 
 func TestWhatsLoggedNamesTheFilesAndWhatTheyHold(t *testing.T) {
 	old, done, today := DateOf(start.Local().AddDate(0, 0, -30)), DateOf(start.Local().AddDate(0, 0, -3)), DateOf(start)
-	// blockedDir returns a directory that can't be made, nor read, as a file
-	// stands in its path.
 	blockedDir := func(t *testing.T) string {
 		t.Helper()
 		file := filepath.Join(t.TempDir(), "state")
@@ -418,10 +392,8 @@ func TestWhatsLoggedNamesTheFilesAndWhatTheyHold(t *testing.T) {
 		}
 	}
 	tests := []struct {
-		name string
-		// blocked says the files' directory can't be made, nor read.
+		name    string
 		blocked bool
-		// trouble brings the files f, written by w, to trouble.
 		trouble func(t *testing.T, f *Files, w *Writer[noted])
 		want    []string
 	}{
@@ -440,7 +412,6 @@ func TestWhatsLoggedNamesTheFilesAndWhatTheyHold(t *testing.T) {
 		{
 			name: "a file that can't be pruned",
 			trouble: func(t *testing.T, f *Files, _ *Writer[noted]) {
-				// A directory, not empty, stands where the file is.
 				if err := os.MkdirAll(filepath.Join(f.path(plainFile(old)), "held"), 0o700); err != nil {
 					t.Fatal(err)
 				}

@@ -7,11 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// A pool with no accounts says a session started in it doesn't start, by
-// its directories, or outside every fence, how to add an account or move one
-// in by its id, and how long it holds its directories; and one whose
-// accounts the router hasn't taken up, that it takes them up as it
-// restarts, and how to restart it now.
 func TestAPoolWithNoAccountsSaysWhatDoesntStartAndHowToAddOne(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -61,8 +56,6 @@ func TestAPoolWithNoAccountsSaysWhatDoesntStartAndHowToAddOne(t *testing.T) {
 	}
 }
 
-// A title is led by its pool's label where there's one to name, and stands
-// as it is where there isn't.
 func TestATitleIsLedByItsPoolsLabel(t *testing.T) {
 	if got, want := prose.PoolLed("Acme", "k3f9 · Acme 1"), "Acme · k3f9 · Acme 1"; got != want {
 		t.Errorf("PoolLed(Acme) = %q, want %q", got, want)
@@ -72,8 +65,6 @@ func TestATitleIsLedByItsPoolsLabel(t *testing.T) {
 	}
 }
 
-// A turn that fails says why by the first line of its reason, cleaned, as a
-// key line holds one: a config that can't be read gives several.
 func TestATurnThatFailsSaysWhyInALine(t *testing.T) {
 	tests := []struct{ why, want string }{
 		{why: "no config file at ~/.config/switchboard/config.toml", want: "can't turn to the next pool: no config file at ~/.config/switchboard/config.toml"},

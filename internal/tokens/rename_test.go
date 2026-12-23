@@ -9,15 +9,11 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// A store's accounts, by the ids they had and the ids they're given.
 const (
 	formerID = "work"
 	madeID   = "wk7q"
 )
 
-// storeWithToken returns a store in a state directory of its own whose
-// account formerID has a token file put there as put puts it, and a record
-// of when its token was taken.
 func storeWithToken(t *testing.T, put func(t *testing.T, path string)) tokens.Store {
 	t.Helper()
 	store := tokens.NewStore(t.TempDir(), os.Getuid())
@@ -29,8 +25,6 @@ func storeWithToken(t *testing.T, put func(t *testing.T, path string)) tokens.St
 	return store
 }
 
-// tokenAndDate returns the token the store's account with the given id
-// reads, and when it was taken, failing the test where either can't be read.
 func tokenAndDate(t *testing.T, store tokens.Store, id string) (string, string) {
 	t.Helper()
 	token, err := store.Read(id)

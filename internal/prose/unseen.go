@@ -7,8 +7,6 @@ import (
 	"unicode"
 )
 
-// The characters that make the sequences an unseen character can be kept
-// in, by their code points.
 const (
 	zeroWidthNonJoiner = '\u200c'
 	zeroWidthJoiner    = '\u200d'
@@ -20,74 +18,44 @@ const (
 	cancelTag          = '\U000e007f'
 )
 
-// subdivisionFlags are the subdivisions whose flags Unicode recommends,
-// England's, Scotland's and Wales's, as their tags spell them, a tag for
-// each ASCII character. A black flag before any other run of tags draws as
-// the black flag alone, the tags as nothing, so they could carry text
-// unseen.
+// A black flag before any other run of tags draws as the flag alone, so the tags could carry
+// text unseen.
 var subdivisionFlags = []string{"gbeng", "gbsct", "gbwls"}
 
-// unjoined are the scripts that never shape with joiners: a joiner between
-// two of their letters does nothing that shows.
+// Scripts that never shape with joiners.
 var unjoined = []*unicode.RangeTable{
 	unicode.Latin, unicode.Greek, unicode.Cyrillic, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul,
 }
 
-// unselected are the scripts whose letters have no variants a variation
-// selector picks.
+// Scripts whose letters have no variants a variation selector picks.
 var unselected = []*unicode.RangeTable{unicode.Latin, unicode.Greek, unicode.Cyrillic}
 
-// Unseen reports whether r is drawn as nothing: Unicode's default ignorable
-// code points, the format characters, the variation selectors and the others
-// it names, but for whitespace, and for the prepended concatenation marks,
-// such as the Arabic number signs, which draw.
+// Unseen reports whether r is drawn as nothing. The prepended concatenation marks are format
+// characters that do draw.
 func Unseen(r rune) bool {
 	return (unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r) ||
 		unicode.Is(unicode.Variation_Selector, r)) &&
 		!unicode.IsSpace(r) && !Prepends(r)
 }
 
-// Prepends reports whether r is a prepended concatenation mark, such as an
-// Arabic number sign, which joins the character after it into one, and the
-// two, as the dashboard measures what it draws, take no cells, so that
-// character never shows.
+// Prepends reports a mark that joins the next character, the two then taking no cells as the
+// dashboard measures them.
 func Prepends(r rune) bool {
 	return unicode.Is(unicode.Prepended_Concatenation_Mark, r)
 }
 
-// Reorders reports whether r is a bidirectional embedding, override or
-// isolate, U+202A to U+202E and U+2066 to U+2069, which can reorder the rest
-// of a line it's shown in.
+// Reorders reports a bidirectional embedding, override or isolate, which can reorder the line.
 func Reorders(r rune) bool {
 	return (r >= '\u202a' && r <= '\u202e') || (r >= '\u2066' && r <= '\u2069')
 }
 
-// DirectionMark reports whether r is a direction mark: left-to-right,
-// right-to-left or Arabic letter.
 func DirectionMark(r rune) bool {
 	return r == '\u200e' || r == '\u200f' || r == '\u061c'
 }
 
-// MapUnseen returns text with each unseen character that does nothing to
-// show, as a sequence owns one, and each prepended concatenation mark, which
-// hides the character after it, replaced by what replace makes of it: ""
-// to drop it, the character itself to keep it, or other text, such as an
-// escape, to show in its place. Every other character is kept as it is.
-//
-// An unseen character is kept only where it does something that shows,
-// judged left to right on what's kept, so the character before one is the
-// last kept, never one dropped, and after text shown in one's place, nothing
-// is owned; the character after one is the first seen, passing over the
-// unseen:
-//   - a zero-width joiner between two pictographs, symbols beyond ASCII,
-//     after one or an emoji presentation selector kept after one; and, as a
-//     non-joiner is, between two letters or marks of a script that shapes
-//     with joiners;
-//   - a variation selector after a symbol, punctuation beyond ASCII, a
-//     letter outside Latin, Greek and Cyrillic, such as an ideograph, or a
-//     keycap's #, * or digit, as the keycap follows;
-//   - a subdivision flag's tags: a black flag, the tags spelling one of
-//     subdivisionFlags and the tag that cancels them, whole.
+// MapUnseen replaces each prepended mark, and each unseen character that does nothing that shows,
+// with what replace makes of it, "" to drop it. The character before one is the last kept, and
+// the one after is the first seen.
 func MapUnseen(text string, replace func(r rune) string) string {
 	runes := []rune(text)
 	flagged, next := flagTags(runes), seenAfter(runes)
@@ -112,24 +80,18 @@ func MapUnseen(text string, replace func(r rune) string) string {
 	return b.String()
 }
 
-// shown stands, among the characters kept, for text replace put in place of
-// an unseen character, such as an escape: seen, it ends any sequence, and
-// owns nothing after it.
+// shown stands for text put in place of an unseen character: it ends any sequence.
 const shown rune = 0
 
-// recent is the last two characters kept, last first, shown standing too for
-// none, as at the start, which owns nothing after it alike.
+// shown also stands for none, as at the start.
 type recent struct {
 	last, before rune
 }
 
-// add has r kept last.
 func (k *recent) add(r rune) {
 	k.last, k.before = r, k.last
 }
 
-// owns reports whether the unseen r, kept after k's characters and before
-// next, the first seen character after it, does something that shows.
 func (k recent) owns(r, next rune) bool {
 	switch {
 	case r == zeroWidthJoiner:
@@ -142,34 +104,23 @@ func (k recent) owns(r, next rune) bool {
 	return false
 }
 
-// afterPictograph reports whether k's last kept ends a pictograph: one, or
-// an emoji presentation selector kept after one.
 func (k recent) afterPictograph() bool {
 	return pictograph(k.last) || k.last == emojiPresentation && pictograph(k.before)
 }
 
-// pictograph reports whether r is a symbol beyond ASCII, such as an emoji or
-// an emoji modifier: ASCII's, such as + and =, join nothing.
+// ASCII's symbols, such as + and =, join nothing.
 func pictograph(r rune) bool {
 	return unicode.IsSymbol(r) && r > unicode.MaxASCII
 }
 
-// joins reports whether r is a letter or a mark of a script that shapes
-// with joiners.
 func joins(r rune) bool {
 	return (unicode.IsLetter(r) || unicode.IsMark(r)) && !Unseen(r) && !unicode.In(r, unjoined...)
 }
 
-// selector reports whether r is a variation selector, U+FE00 to U+FE0F or
-// U+E0100 to U+E01EF.
 func selector(r rune) bool {
 	return (r >= '\ufe00' && r <= '\ufe0f') || (r >= '\U000e0100' && r <= '\U000e01ef')
 }
 
-// selects reports whether a variation selector after last, and before next,
-// picks a variant of last: a symbol, punctuation beyond ASCII, a letter
-// outside Latin, Greek and Cyrillic, or a keycap's #, * or digit, the
-// keycap next.
 func selects(last, next rune) bool {
 	switch {
 	case unicode.IsSymbol(last):
@@ -182,9 +133,6 @@ func selects(last, next rune) bool {
 	return last >= '0' && last <= '9' && next == keycap
 }
 
-// flagTags marks the tags of runes, and the tags that cancel them, that
-// make a subdivision's flag: after a black flag, the tags spelling one of
-// subdivisionFlags, then the cancel tag.
 func flagTags(runes []rune) []bool {
 	flagged := make([]bool, len(runes))
 	for i, r := range runes {
@@ -205,7 +153,6 @@ func flagTags(runes []rune) []bool {
 	return flagged
 }
 
-// spelt is what tags spell: each tag's ASCII character.
 func spelt(tags []rune) string {
 	ascii := make([]rune, len(tags))
 	for i, t := range tags {
@@ -214,8 +161,6 @@ func spelt(tags []rune) string {
 	return string(ascii)
 }
 
-// seenAfter is, for each of runes, the first seen character after it,
-// passing over the unseen ones between, 0 where there's none.
 func seenAfter(runes []rune) []rune {
 	next := make([]rune, len(runes))
 	var seen rune
@@ -228,7 +173,6 @@ func seenAfter(runes []rune) []rune {
 	return next
 }
 
-// escaped is r as an escape, as \u200B, so it shows as what it is.
 func escaped(r rune) string {
 	if r > 0xffff {
 		return fmt.Sprintf(`\U%08X`, r)

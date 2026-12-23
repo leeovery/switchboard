@@ -11,7 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// The fix each kind of breach gives in the fixture's rule.
 const (
 	readFix  = "read the view's fact"
 	usedFix  = "say it as its owner does"
@@ -84,15 +83,9 @@ func TestACheckFindsEachBreachButWhereItsAllowed(t *testing.T) {
 	}
 }
 
-// checkFixture is a module whose packages break a rule and keep it, each
-// file as its comment says. The reader imports a module the fixture doesn't
-// have, as the source loader stubs it.
+// The reader imports a module the fixture doesn't have, so the loader stubs it.
 var checkFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
-	// The types the rule guards, one embedding another and one wrapping
-	// them; a function absorbed, and one absorbed in other alone, as is a
-	// field of a type the rule doesn't guard; and functions and methods
-	// taking a guarded type.
 	"internal/data/data.go": `package data
 
 type Meta struct{ Note string }
@@ -116,8 +109,6 @@ func Banned() string                   { return "" }
 func Scoped() string                   { return "" }
 func Named(o Other) string             { return o.Name }
 `,
-	// What's absorbed in other, used there, the field read directly and
-	// through a type embedding its own.
 	"internal/other/other.go": `package other
 
 import "example.com/fixture/internal/data"
@@ -128,7 +119,6 @@ func named(o data.Other) string { return o.Name }
 
 func through(e data.Embeds) string { return e.Name }
 `,
-	// The reader's breaches.
 	"internal/reader/breaches.go": `package reader
 
 import (
@@ -154,9 +144,6 @@ func breaches(r data.Record, w data.Wrapper, o data.Other) string {
 
 var first = data.Record{}.ID
 `,
-	// Functions and package-level variables allowed, each variable by its
-	// name, two declared together by the value given each; and a function
-	// and a variable allowed that keep the rule.
 	"internal/reader/fns.go": `package reader
 
 import "example.com/fixture/internal/data"
@@ -179,19 +166,16 @@ var (
 
 var two, also = data.Record{}.ID, data.Record{}.ID
 `,
-	// A file allowed.
 	"internal/reader/allowed.go": `package reader
 
 import "example.com/fixture/internal/data"
 
 func allowed(r data.Record) string { return r.ID + data.Banned() }
 `,
-	// A file allowed that keeps the rule.
 	"internal/reader/kept.go": `package reader
 
 func kept() {}
 `,
-	// A test file, which a check passes over.
 	"internal/reader/reader_test.go": `package reader
 
 import "example.com/fixture/internal/data"
@@ -221,13 +205,6 @@ func TestACheckFindsEachTypeAndConstantNamedThatItsRuleBans(t *testing.T) {
 	}
 }
 
-// typesNamedFixture is a module whose data package declares a type and a
-// constant a rule bans, beside a type, a constant and a function it
-// doesn't; a reader package naming the banned type embedded, aliased, in a
-// map's type and a variable's, and the constant, beside what isn't banned,
-// a value of the banned type among it, made without naming it, and a test
-// file naming them, which a check passes over; and another package, where
-// the type is allowed and the constant isn't, naming both.
 var typesNamedFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/data/data.go": `package data
@@ -300,12 +277,6 @@ func TestACheckFindsABannedTypeByEachRouteToIt(t *testing.T) {
 	}
 }
 
-// routesFixture is a module whose data package declares a type and a
-// variable a rule bans, beside a variable it doesn't; an elsewhere package,
-// which no check reads, declaring an alias of the banned type, a type defined
-// as it, another defined as that one, and a struct of its own alike but for
-// its name; and a reader package naming each of elsewhere's, reading a field
-// of each, and naming both variables.
 var routesFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/data/data.go": `package data
@@ -358,11 +329,6 @@ func TestACheckSeesRawDataTakenThroughFuncsChannelsAndTypeArguments(t *testing.T
 	}
 }
 
-// shapesFixture is a module whose data package has functions taking a
-// guarded type through each shape that holds one: a func's parameter, and
-// its result; a channel; a generic named type's type arguments, iter's
-// among them, nested; and a recursive generic type. One takes recursive
-// types holding none, and a reader calls each.
 var shapesFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/data/data.go": `package data
@@ -408,8 +374,6 @@ func shapes() {
 `,
 }
 
-// A rule's Node judges every node of a file's declarations; and a loader's
-// check judges the very objects worked out of what it loaded beforehand.
 func TestALoadersCheckJudgesNodesByWhatItLoaded(t *testing.T) {
 	root := sourcecheck.WriteModule(t, map[string]string{
 		"go.mod": "module example.com/fixture\n",
@@ -432,9 +396,6 @@ func TestALoadersCheckJudgesNodesByWhatItLoaded(t *testing.T) {
 	}
 }
 
-// A check judges every file, whatever platform it's built for, each once:
-// one built for this platform as it's built here, and one built for
-// another alone as that platform builds it.
 func TestACheckJudgesTheFilesBuiltForEveryPlatform(t *testing.T) {
 	root := sourcecheck.WriteModule(t, map[string]string{
 		"go.mod":                              "module example.com/fixture\n",
@@ -474,13 +435,6 @@ func TestACheckSeesRawDataThroughNamedTypesOfThePackagesThatDeclareIt(t *testing
 	}
 }
 
-// namedFixture is a module whose data package declares a guarded type and
-// named types holding it: a slice, a map of pointers, a func whose result is
-// iter's sequence of it, a recursive func, and a type defined as another of
-// them; and a recursive func holding none. Its functions each take one of
-// them. store, an owner too, declares no guarded type, but a slice of one,
-// which it's judged by its name, and a function taking a slice of one
-// unnamed. A reader calls each.
 var namedFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/data/data.go": `package data

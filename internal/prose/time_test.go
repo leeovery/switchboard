@@ -41,7 +41,6 @@ func TestNoDayIsWiderThanDayWidestAndADayOfTwoFiguresFillsIt(t *testing.T) {
 	}
 }
 
-// Every time of day is said as wide as TimeOfDayWidest.
 func TestATimeOfDayIsAsWideAsItsWidest(t *testing.T) {
 	now := time.Date(2026, 10, 7, 9, 5, 0, 0, time.FixedZone("UTC+1", 60*60))
 	widest := prose.TimeOfDayWidest()
@@ -55,9 +54,6 @@ func TestATimeOfDayIsAsWideAsItsWidest(t *testing.T) {
 	}
 }
 
-// No stay Stint says is wider than StintWidest, from starts across more than
-// a year back to ends on their own day, the next, or any day after, dated
-// or not; and the widest fills it.
 func TestAStintIsNeverWiderThanItsWidest(t *testing.T) {
 	now := time.Date(2027, 1, 3, 9, 5, 0, 0, time.FixedZone("UTC+1", 60*60))
 	widest, filled := ansi.StringWidth(prose.StintWidest()), 0
@@ -111,8 +107,6 @@ func TestAStintGivesItsEndsTheirDaysWhereTheSessionSpansDays(t *testing.T) {
 	}
 }
 
-// A time after a start that names its own day is its time of day on the
-// start's day, whichever day that is, and with its day on another.
 func TestALaterTimeNamesItsDayOnlyOffItsStartsDay(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 31, 0, 0, time.FixedZone("UTC+1", 60*60))
 	at := func(days, hour, minute int) time.Time {
@@ -179,7 +173,6 @@ func TestClock(t *testing.T) {
 	}
 }
 
-// An hour of the day is named in two figures, as an axis of hours names it.
 func TestHourNamed(t *testing.T) {
 	for hour, want := range map[int]string{0: "00", 3: "03", 9: "09", 12: "12", 21: "21", 23: "23"} {
 		if got := prose.HourNamed(hour); got != want {
@@ -188,7 +181,6 @@ func TestHourNamed(t *testing.T) {
 	}
 }
 
-// A time to the second, and a reading's time, are in now's time zone.
 func TestATimeToTheSecondAndAReadingsAreInNowsTimeZone(t *testing.T) {
 	now := time.Date(2026, 10, 6, 22, 30, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -212,8 +204,6 @@ func TestATimeToTheSecondAndAReadingsAreInNowsTimeZone(t *testing.T) {
 	}
 }
 
-// Brief is a time of day on now's day, in now's time zone, else its weekday
-// alone.
 func TestBriefIsATimeOfDayOnNowsDayElseItsWeekday(t *testing.T) {
 	now := time.Date(2026, 10, 2, 14, 31, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -235,9 +225,6 @@ func TestBriefIsATimeOfDayOnNowsDayElseItsWeekday(t *testing.T) {
 	}
 }
 
-// BriefDated reads as Brief has it, but more than a day ahead on now's
-// weekday, its date alone, as RunOut dates it there; a week back on now's
-// weekday is Brief's weekday still.
 func TestBriefDatedIsBriefButAWeekOnItsDate(t *testing.T) {
 	zone := time.FixedZone("UTC+1", 60*60)
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, zone)
@@ -264,9 +251,6 @@ func TestBriefDatedIsBriefButAWeekOnItsDate(t *testing.T) {
 	}
 }
 
-// Befell shows when an event befell as Dated does, but a week back, on now's
-// weekday, by its date, as its weekday alone would read as today's; never
-// wider than BefellWidth, which a date of two figures fills.
 func TestBefellIsDatedButAWeekBackItsDate(t *testing.T) {
 	zone := time.FixedZone("UTC+1", 60*60)
 	now := time.Date(2026, 11, 19, 16, 0, 0, 0, zone)
@@ -296,8 +280,6 @@ func TestBefellIsDatedButAWeekBackItsDate(t *testing.T) {
 	}
 }
 
-// A day gone named by its date in another year than now's carries its year;
-// one within the week names no date, so no year.
 func TestADayGoneInAnotherYearCarriesItsYear(t *testing.T) {
 	now := time.Date(2026, 1, 4, 16, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -316,11 +298,6 @@ func TestADayGoneInAnotherYearCarriesItsYear(t *testing.T) {
 	}
 }
 
-// A day gone, a time lately and a time begun name the day before now, in
-// now's time zone, alike: yesterday; its weekday within the six days before
-// today; else its date, a day gone and a time begun with its weekday, a time
-// begun with its time after the day. Today, a day gone is today, and a time
-// lately and a time begun its time.
 func TestADayGoneAndATimeLatelyNameTheDayBeforeNow(t *testing.T) {
 	zone := time.FixedZone("UTC+1", 60*60)
 	now := time.Date(2026, 11, 19, 16, 0, 0, 0, zone)
@@ -352,11 +329,7 @@ func TestADayGoneAndATimeLatelyNameTheDayBeforeNow(t *testing.T) {
 	}
 }
 
-// Befell dates a time by the calendar in now's time zone, not by the hours
-// gone: in London, 00:30 on the day the clocks go back, 24h15m before 23:45
-// that day, reads as today's, the one time before now a rule of hours dates
-// otherwise; and a time ahead of now, on now's weekday a week on, is said
-// as Dated says it, as Befell dates only what's gone.
+// 00:30 on the day London's clocks go back is 24h15m before 23:45, yet still today.
 func TestBefellDatesByTheCalendarAcrossAClockChange(t *testing.T) {
 	london, err := time.LoadLocation("Europe/London")
 	if err != nil {
@@ -379,8 +352,6 @@ func TestBefellDatesByTheCalendarAcrossAClockChange(t *testing.T) {
 	}
 }
 
-// A day is named by the date it has in its own time zone, as a date parsed
-// in UTC has it, however far west of UTC now is.
 func TestADayIsNamedByTheDateItHasInItsOwnTimeZone(t *testing.T) {
 	tests := []struct {
 		name                                     string
@@ -421,8 +392,6 @@ func TestADayIsNamedByTheDateItHasInItsOwnTimeZone(t *testing.T) {
 	}
 }
 
-// A day named at now carries its year only where it isn't now's, the year
-// now has in its own time zone.
 func TestADayNamedAtNowCarriesItsYearOnlyWhereItIsntNows(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -458,10 +427,6 @@ func TestADayNamedAtNowCarriesItsYearOnlyWhereItIsntNows(t *testing.T) {
 	}
 }
 
-// Days from one to another are named by their dates, an en dash between:
-// within a month the first by its date alone, across months by its date
-// and month; the last with its year where it isn't now's, and the first
-// where it isn't the last's.
 func TestDaysAreNamedFromTheFirstToTheLast(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, time.UTC)
 	day := func(year int, month time.Month, d int) time.Time {
@@ -488,8 +453,6 @@ func TestDaysAreNamedFromTheFirstToTheLast(t *testing.T) {
 	}
 }
 
-// A time with its date is told in now's time zone, by its date, month and
-// time, whatever the day.
 func TestDayMonthTimeIsInNowsTimeZone(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -510,8 +473,6 @@ func TestDayMonthTimeIsInNowsTimeZone(t *testing.T) {
 	}
 }
 
-// A time with its date carries its year where that isn't now's, by the
-// calendar in now's time zone.
 func TestDayMonthTimeAtGivesTheYearOfAnotherYear(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -532,7 +493,6 @@ func TestDayMonthTimeAtGivesTheYearOfAnotherYear(t *testing.T) {
 	}
 }
 
-// The weeks to a day are counted, then the day named.
 func TestWeeksToCountsTheWeeksThenNamesTheDay(t *testing.T) {
 	last := time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -550,11 +510,8 @@ func TestWeeksToCountsTheWeeksThenNamesTheDay(t *testing.T) {
 	}
 }
 
-// A reading of an account whose last read failed says when it was taken,
-// in full and short: by its time today, its weekday within the week, and
-// its date from this day last week, short its date alone.
 func TestNotReadSinceSaysWhenTheLastReadingWasTaken(t *testing.T) {
-	// Thursday 1 October, 14:42, an hour ahead of UTC.
+	// A Thursday.
 	zone := time.FixedZone("UTC+1", 60*60)
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, zone)
 	tests := []struct {
@@ -577,7 +534,7 @@ func TestNotReadSinceSaysWhenTheLastReadingWasTaken(t *testing.T) {
 }
 
 func TestPastShowsMoreOfATimeTheFurtherBackItsDayIs(t *testing.T) {
-	// Wednesday 7 October, 01:30, an hour ahead of UTC.
+	// A Wednesday.
 	now := time.Date(2026, 10, 7, 1, 30, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
 		name string
@@ -599,9 +556,6 @@ func TestPastShowsMoreOfATimeTheFurtherBackItsDayIs(t *testing.T) {
 	}
 }
 
-// PastAt shows a time as Past does, but a date in another year than now's
-// with its year; a time within the week names no date, so no year, though
-// the year turned since.
 func TestPastAtGivesTheYearOfADateInAnotherYear(t *testing.T) {
 	now := time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -625,9 +579,6 @@ func TestPastAtGivesTheYearOfADateInAnotherYear(t *testing.T) {
 	}
 }
 
-// A run-out within a day of now reads as Dated has it; further ahead, its
-// weekday alone, in now's time zone, but on now's weekday, which would read
-// as today, its day as Day names it.
 func TestARunOutReadsAsDatedWithinADayElseItsWeekdayButAWeekOnItsDay(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -658,8 +609,6 @@ func TestARunOutReadsAsDatedWithinADayElseItsWeekdayButAWeekOnItsDay(t *testing.
 	}
 }
 
-// A run-out on now's weekday six days on, across a month's turn, is dated
-// in the month it falls in.
 func TestARunOutOnTodaysWeekdayAcrossAMonthsTurnReadsDated(t *testing.T) {
 	now := time.Date(2026, 10, 29, 9, 0, 0, 0, time.FixedZone("UTC+1", 60*60))
 	if got, want := prose.RunOut(now, now.Add(6*24*time.Hour+18*time.Hour)), "Thu 5 Nov"; got != want {
@@ -667,8 +616,6 @@ func TestARunOutOnTodaysWeekdayAcrossAMonthsTurnReadsDated(t *testing.T) {
 	}
 }
 
-// No run-out RunOut says is wider than RunOutWidth, from a day back to a
-// week on, and a dated one of two figures fills it.
 func TestNoRunOutIsWiderThanRunOutWidthAndADatedOneFillsIt(t *testing.T) {
 	now := time.Date(2026, 10, 8, 14, 42, 0, 0, time.FixedZone("UTC+1", 60*60))
 	widest := 0
@@ -680,8 +627,7 @@ func TestNoRunOutIsWiderThanRunOutWidthAndADatedOneFillsIt(t *testing.T) {
 	}
 }
 
-// A day is 24 hours gone, not the wall clock's: across London's fall back,
-// 24h30m on reads as its day alone, though the clock reads 23h30m on.
+// Across London's fall back, 24h30m on reads only 23h30m on by the clock.
 func TestARunOutsDayIsTheHoursGoneAcrossAClockChange(t *testing.T) {
 	london, err := time.LoadLocation("Europe/London")
 	if err != nil {
@@ -728,10 +674,8 @@ func TestDatedShowsTheDayOnAnyOtherDay(t *testing.T) {
 	}
 }
 
-// DatedAfar shows a time as Dated does within the week either side of now's
-// day, and by its date from a week on, before or after.
 func TestDatedAfarShowsTheDateAWeekOrMoreAway(t *testing.T) {
-	// Thursday 1 October, 14:42, an hour ahead of UTC.
+	// A Thursday.
 	now := time.Date(2026, 10, 1, 14, 42, 7, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
 		name string
@@ -754,10 +698,6 @@ func TestDatedAfarShowsTheDateAWeekOrMoreAway(t *testing.T) {
 	}
 }
 
-// No time Past says is wider than PastWidest says it, nor Later than
-// LaterWidest, and the day before's fills PastWidest, from now's day to more
-// than a year back, across a turn of the year; on its start's day, Later is
-// as wide as LaterWidest at any clock.
 func TestPastWidestIsAsWideAsPastOrLaterEverSays(t *testing.T) {
 	now := time.Date(2027, 1, 3, 9, 5, 0, 0, time.FixedZone("UTC+1", 60*60))
 	widest := ansi.StringWidth(prose.PastWidest(now, now))

@@ -80,8 +80,6 @@ func TestAnAccountWithoutATokenOfItsOwnIsSaidShortByWhy(t *testing.T) {
 	}
 }
 
-// A reading the API refuses says why in full and short: its subscription
-// lapsed, or its token refused.
 func TestARefusedReadingIsSaidByWhyInFullAndShort(t *testing.T) {
 	tests := []struct{ full, short, wantFull, wantShort string }{
 		{prose.SubscriptionLapsed, prose.SubscriptionLapsedShort, "subscription lapsed", "lapsed"},
@@ -128,8 +126,6 @@ func TestListOrRunsWhatsChosenBetweenTogether(t *testing.T) {
 	}
 }
 
-// What goes before each item of a list is what List and ListOr put there, so
-// a list drawn a part at a time reads as one run together.
 func TestAJoinerIsWhatGoesBeforeAnItemOfAList(t *testing.T) {
 	tests := []struct {
 		i, n int
@@ -167,8 +163,6 @@ func TestListOfNamesTheThingsANounNamesByTheirKinds(t *testing.T) {
 	}
 }
 
-// CutShort cuts text whether or not it fits, as where what follows it won't,
-// so text that fills its cells exactly is cut too.
 func TestCutShortCutsTextWhetherOrNotItFits(t *testing.T) {
 	tests := []struct {
 		text  string
@@ -350,8 +344,6 @@ func TestClean(t *testing.T) {
 	}
 }
 
-// Clean leaves nothing it cleans away, and nothing it would clean again, so
-// text shown twice over, as a label cleaned then named, shows the same.
 func TestCleanLeavesNothingToClean(t *testing.T) {
 	for _, text := range []string{
 		"  Work \t team\n",
@@ -380,9 +372,6 @@ func TestCleanLeavesNothingToClean(t *testing.T) {
 	}
 }
 
-// markKept is what a test has MapUnseen make of an unseen character that
-// does nothing that shows: a direction mark kept, for Clean keeps those
-// within text written right to left, and anything else dropped.
 func markKept(r rune) string {
 	if prose.DirectionMark(r) {
 		return string(r)
@@ -405,11 +394,8 @@ func TestVisible(t *testing.T) {
 	}
 }
 
-// england is England's flag: a black flag, then the tags that name the
-// subdivision, then the tag that ends them.
 const england = "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f"
 
-// Scotland's and Wales's flags, as england is England's.
 const (
 	scotland = "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"
 	wales    = "\U0001f3f4\U000e0067\U000e0062\U000e0077\U000e006c\U000e0073\U000e007f"

@@ -11,29 +11,23 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// The default pair: what a choice that names no theme draws in.
 const (
 	DefaultLight = "tokyo-night-day"
 	DefaultDark  = "nord"
 )
 
-// Terminal is the slug of the theme drawn in the terminal's own colours.
 const Terminal = "terminal"
 
-// fileExt ends a theme file's name.
 const fileExt = ".theme"
 
-// The built-ins are .theme files read as a user's are, so a built-in is a
-// file added here; but the terminal's, whose colours #RRGGBB can't name.
+// The built-ins are read as a user's files are. The terminal theme is code, as #RRGGBB can't name
+// its colours.
 //
 //go:embed builtin/*.theme
 var builtinFiles embed.FS
 
-// builtins are the built-in themes, by slug.
 var builtins = loadBuiltins()
 
-// loadBuiltins reads the built-in themes. One that doesn't load is a broken
-// build, which every test of the package reports.
 func loadBuiltins() map[string]Theme {
 	themes := map[string]Theme{Terminal: terminal()}
 	files, err := builtinFiles.ReadDir("builtin")
@@ -55,13 +49,11 @@ func loadBuiltins() map[string]Theme {
 	return themes
 }
 
-// Builtin returns the built-in theme slug names, and whether there's one.
 func Builtin(slug string) (Theme, bool) {
 	t, ok := builtins[slug]
 	return t, ok
 }
 
-// Builtins lists the built-in themes, in order of their slugs.
 func Builtins() []Theme {
 	var themes []Theme
 	for _, slug := range slices.Sorted(maps.Keys(builtins)) {
@@ -70,15 +62,9 @@ func Builtins() []Theme {
 	return themes
 }
 
-// terminal is the theme for a terminal whose background is transparent or an
-// image: its text in the terminal's own foreground, dim text, borders and a
-// bar's track faint in it, its selection, what's picked out for attention and
-// a field's cursor, a surface of text.primary, in reverse, and its colours
-// the terminal's own sixteen, on the terminal's own background, so it paints
-// no canvas, and, its colours being whatever the terminal makes them, blends
-// nothing. A bar's ramp steps from colour to
-// colour rather than through them, a ramp of shades stays at its hue, and an
-// older version is drawn faint in its family's colour.
+// None of a terminal's sixteen colours is dim on every terminal (bright black is Solarized Dark's
+// background), or shows behind its foreground on every one. So dim text is faint and surfaces are
+// reversed.
 func terminal() Theme {
 	t := Theme{Slug: Terminal}
 	for tok, c := range map[Token]color.Color{

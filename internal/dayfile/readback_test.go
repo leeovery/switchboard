@@ -18,8 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// upTo returns what takes each value it's handed into got, until got holds
-// n.
 func upTo[T any](got *[]T, n int) func(T) bool {
 	return func(v T) bool {
 		*got = append(*got, v)
@@ -27,116 +25,75 @@ func upTo[T any](got *[]T, n int) func(T) bool {
 	}
 }
 
-// backTo returns what ReadBack hands on of f's day with the given date, as
-// decode makes it, up to the n-th, and what it returns.
 func backTo[T any](f *Files, date string, decode func([]byte) (T, bool), n int) (got []T, lines, unread int, ok bool, err error) {
 	lines, unread, ok, err = ReadBack(f, date, decode, upTo(&got, n))
 	return got, lines, unread, ok, err
 }
 
-// forwardTo returns what ReadDay hands on of f's day with the given date, as
-// decode makes it, up to the n-th, and what it returns.
 func forwardTo[T any](f *Files, date string, decode func([]byte) (T, bool), n int) (got []T, lines, unread int, err error) {
 	lines, unread, err = ReadDay(f, date, decode, upTo(&got, n))
 	return got, lines, unread, err
 }
 
-// turnedAbout returns values, the last first.
 func turnedAbout[T any](values []T) []T {
 	turned := slices.Clone(values)
 	slices.Reverse(turned)
 	return turned
 }
 
-// jsonLine returns a line of JSON numbered n, length bytes long, or as short
-// as it can be where that's longer.
 func jsonLine(n, length int) string {
 	head := `{"n":` + strconv.Itoa(n) + `,"pad":"`
 	return head + strings.Repeat("x", max(length-len(head)-2, 0)) + `"}`
 }
 
-// torn returns the first half of line, as a write cut short leaves it.
 func torn(line string) string {
 	return line[:len(line)/2]
 }
 
-// lineKinds are the kinds of line a day's plain file holds, each as it's
-// written, its line ending included: numbered n, of length bytes as a rule,
-// in files read with LineMax most.
 var lineKinds = []func(n, length, most int) string{
-	// JSON, as a line written whole is.
 	func(n, length, _ int) string { return jsonLine(n, length) + "\n" },
-	// JSON ending in a carriage return and a line feed, the return dropped.
 	func(n, length, _ int) string { return jsonLine(n, length) + "\r\n" },
-	// JSON ending in two carriage returns and a line feed, one return kept.
 	func(n, length, _ int) string { return jsonLine(n, length) + "\r\r\n" },
-	// Blank.
 	func(int, int, int) string { return "\n" },
-	// Blank but for a carriage return.
 	func(int, int, int) string { return "\r\n" },
-	// Not JSON.
 	func(int, int, int) string { return "not JSON\n" },
-	// Cut short, as a crash leaves a line, and ended by the next write.
 	func(n, length, _ int) string { return torn(jsonLine(n, length)) + "\n" },
-	// As long as is held, its line ending included.
+	// The longest line held, its ending included.
 	func(n, _, most int) string { return jsonLine(n, most-1) + "\n" },
-	// As long as is held, ending in a carriage return and a line feed.
 	func(n, _, most int) string { return jsonLine(n, most-2) + "\r\n" },
 	// A byte too long to hold.
 	func(n, _, most int) string { return jsonLine(n, most) + "\n" },
-	// A byte too long to hold, by its carriage return.
+	// Too long only by its carriage return.
 	func(n, _, most int) string { return jsonLine(n, most-1) + "\r\n" },
-	// Far too long to hold.
 	func(n, length, most int) string { return jsonLine(n, most+3*length) + "\n" },
 }
 
-// endings are the ways a day's plain file ends, each its last line as it's
-// written: numbered n, of length bytes as a rule, in files read with LineMax
-// most.
 var endings = []func(n, length, most int) string{
-	// In a line ending.
 	func(int, int, int) string { return "" },
-	// In a line of JSON without its ending.
 	func(n, length, _ int) string { return jsonLine(n, length) },
-	// In a line cut short, as one still being written.
 	func(n, length, _ int) string { return torn(jsonLine(n, length)) },
-	// In a carriage return alone.
 	func(int, int, int) string { return "\r" },
-	// In a line of JSON and a carriage return.
 	func(n, length, _ int) string { return jsonLine(n, length) + "\r" },
-	// In a line as long as is held without its ending.
 	func(n, _, most int) string { return jsonLine(n, most-1) },
-	// In a line a byte too long to hold without its ending.
 	func(n, _, most int) string { return jsonLine(n, most) },
 }
 
-// backShape is a shape of the day's plain files the property tests generate.
 type backShape struct {
 	name string
-	// most is the files' LineMax, and longest the longest of most lines held.
+	// most is the files' LineMax, and longest the longest of most lines.
 	most, longest int
-	// before is how much of a file comes before the line too long to hold
-	// planted across the edge of the stretch its last lines fill, at least.
+	// before is the least that comes ahead of the planted line too long to hold.
 	before int
-	// whole is how many files of the shape the property tests generate to read
-	// whole, by the seeds from none up, each ending as endings has it in turn;
-	// and stepped how many of those they read to each line in turn, which
+	// whole counts the seeds read whole, and stepped those also read to each line in turn, which
 	// takes far longer.
 	whole, stepped uint64
 }
 
-// backShapes are the shapes of the plain files the property tests generate:
-// of lines as long as a request's; and of lines longer than a stretch, those
-// as long as can be held among them, held across a stretch's edge, which take
-// longer to read, so fewer.
 var backShapes = []backShape{
 	{name: "lines as long as a request's", most: 4096, longest: 1500, before: backStretch, whole: 6 * uint64(len(endings)), stepped: 2 * uint64(len(endings))},
 	{name: "lines longer than a stretch", most: 80 << 10, longest: 72 << 10, before: backStretch, whole: 2 * uint64(len(endings)), stepped: uint64(len(endings))},
 }
 
-// eachBackFile runs test with the files of each shape the property tests
-// generate, as many as files says, by shape and seed, each in a test of its
-// own named for them.
 func eachBackFile(t *testing.T, files func(backShape) uint64, test func(t *testing.T, shape backShape, seed uint64)) {
 	t.Helper()
 	for _, shape := range backShapes {
@@ -148,7 +105,6 @@ func eachBackFile(t *testing.T, files func(backShape) uint64, test func(t *testi
 	}
 }
 
-// backFiles returns files read with the LineMax of the shape given.
 func backFiles(t *testing.T, shape backShape) *Files {
 	t.Helper()
 	f := requestLedger(t.TempDir())
@@ -156,12 +112,6 @@ func backFiles(t *testing.T, shape backShape) *Files {
 	return f
 }
 
-// backFile returns a day's plain file of the shape given, as the seed given
-// generates it: every kind of line once, among lines of JSON mostly, now and
-// then another kind, in an order of their own; then a line too long to hold,
-// across the edge of the stretch the lines after it fill, read back, or,
-// where an ending as long as can be held fills one alone, the next; then
-// lines and an ending as the seed has them.
 func backFile(shape backShape, seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, uint64(shape.most)))
 	n := 0
@@ -187,8 +137,6 @@ func backFile(shape backShape, seed uint64) string {
 	return strings.Join(head, "") + planted + strings.Join(tail, "") + ending
 }
 
-// anyKind returns a kind of line: JSON three times in four, and any other
-// kind now and then.
 func anyKind(rng *rand.Rand) func(n, length, most int) string {
 	if rng.IntN(4) > 0 {
 		return lineKinds[0]
@@ -196,8 +144,6 @@ func anyKind(rng *rand.Rand) func(n, length, most int) string {
 	return lineKinds[rng.IntN(len(lineKinds))]
 }
 
-// lineLength returns how long a line runs, as a rule, up to longest: most as
-// long as a request's, now and then one longer.
 func lineLength(rng *rand.Rand, longest int) int {
 	if rng.IntN(4) > 0 {
 		return rng.IntN(min(longest, 1500))
@@ -205,27 +151,20 @@ func lineLength(rng *rand.Rand, longest int) int {
 	return rng.IntN(longest)
 }
 
-// braced reports whether line is between braces, as a line of JSON written
-// whole is, and a blank line, one cut short, or one ending in a carriage
-// return kept, isn't: as cheap to tell as can be, for reads again and again.
+// A cheap stand-in for valid JSON, for reading again and again.
 func braced(line []byte) bool {
 	return len(line) > 1 && line[0] == '{' && line[len(line)-1] == '}'
 }
 
-// asBraced is a line as the text it holds, where it's braced.
 func asBraced(line []byte) (string, bool) {
 	return string(line), braced(line)
 }
 
-// mark is a line as the property tests tell one from another without
-// holding it: by how long it is, and its first and last bytes, which number
-// a line of the tests and end it.
 type mark struct {
 	length      int
 	first, last [12]byte
 }
 
-// asMarked is a line as its mark, where it's braced.
 func asMarked(line []byte) (mark, bool) {
 	m := mark{length: len(line)}
 	copy(m.first[:], line)
@@ -262,26 +201,18 @@ func TestReadBackReadingWholeHandsWhatReadDayHandsTurnedAbout(t *testing.T) {
 	})
 }
 
-// heldForward returns what readOpened, which reads a plain day's file for
-// ReadDay, hands on of a file holding text, as asMarked makes it, up to the
-// n-th, and what it returns.
 func heldForward(f *Files, text string, n int) (got []mark, lines, unread int) {
 	file := openFile{dayFile: plainFile("2026-09-25"), ReadCloser: io.NopCloser(strings.NewReader(text))}
 	lines, unread = readOpened(f, []openFile{file}, asMarked, upTo(&got, n))
 	return got, lines, unread
 }
 
-// heldBack returns what readBackOpened, which reads a plain day's file for
-// ReadBack, hands on of a file holding text, as asMarked makes it, up to the
-// n-th, and what it returns.
 func heldBack(f *Files, text string, n int) (got []mark, lines, unread int) {
 	lines, unread = readBackOpened(f, plainFile("2026-09-25"), strings.NewReader(text), int64(len(text)), asMarked, upTo(&got, n))
 	return got, lines, unread
 }
 
-// The reads read files held in memory, through what ReadDay and ReadBack read
-// a plain day's file with: a file's lines read every way twice over, from
-// disk, take too long.
+// The files are held in memory: reading them every way from disk takes too long.
 func TestReadBackToAnyLineReadsWhatReadDayReadsOfTheLastLines(t *testing.T) {
 	eachBackFile(t, func(s backShape) uint64 { return s.stepped }, func(t *testing.T, shape backShape, seed uint64) {
 		f := backFiles(t, shape)
@@ -291,8 +222,7 @@ func TestReadBackToAnyLineReadsWhatReadDayReadsOfTheLastLines(t *testing.T) {
 		for k := 1; k <= len(forward); k++ {
 			back, backLines, backUnread := heldBack(f, text, k)
 			_, forwardLines, forwardUnread := heldForward(f, text, len(forward)-k+1)
-			// Read forward to the line, and back to it, every line is read, that
-			// one twice.
+			// The line read forward to and back to is counted twice.
 			wantLines, wantUnread := lines-forwardLines+1, unread-forwardUnread
 			if !slices.Equal(back, turnedAbout(forward[len(forward)-k:])) || backLines != wantLines || backUnread != wantUnread {
 				t.Fatalf("%s, seed %d: read back to the %d-th line handed on = %d, %d; want the last %d read forward turned about, %d, %d: the file's, "+
@@ -308,7 +238,6 @@ func TestReadBackReadsAFileAsFarAsItWasLongAsItOpenedIt(t *testing.T) {
 	text := "one\r\ntwo\n" + long + "\nthree"
 	tests := []struct {
 		name string
-		// size is how long the file was as it was opened.
 		size int
 	}{
 		{name: "holding nothing", size: 0},
@@ -342,15 +271,12 @@ func TestReadBackReadsAFileAsFarAsItWasLongAsItOpenedIt(t *testing.T) {
 func TestReadBackNeverHandsALineAppendedAsItReads(t *testing.T) {
 	const date = "2026-09-25"
 	f := requestLedger(t.TempDir())
-	// Lines enough for more than one stretch, the last cut short, as one still
-	// being written.
 	writeDay(t, f, plainFile(date), numbered(0, 8000)+`{"n":8000`)
 	want, wantLines, wantUnread, _ := forwardTo(f, date, asText, math.MaxInt)
 
 	var got []string
 	lines, unread, ok, err := ReadBack(f, date, asText, func(line string) bool {
 		if len(got) == 0 {
-			// The line cut short written whole, and lines after it.
 			appendTo(t, f, plainFile(date), "}\n"+numbered(8001, 8100))
 		}
 		got = append(got, line)
@@ -365,9 +291,8 @@ func TestReadBackNeverHandsALineAppendedAsItReads(t *testing.T) {
 func TestReadBackReadsNothingOfADayWithACompressedFile(t *testing.T) {
 	const date = "2026-09-25"
 	tests := []struct {
-		name  string
-		files []dayFile
-		// locked are those of the files that can't be opened.
+		name   string
+		files  []dayFile
 		locked []dayFile
 	}{
 		{name: "alone", files: []dayFile{compressedFile(date)}},
@@ -399,8 +324,6 @@ func TestReadBackReadsNothingOfADayCompressedAsItOpensItsPlainFile(t *testing.T)
 	const date = "2026-09-25"
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, plainFile(date), linesOf(`{"n":1}`))
-	// Another process, a router, compresses the day once its plain file is
-	// opened.
 	f.opened = func(dayFile) {
 		if err := requestLedger(f.Dir).compress(date); err != nil {
 			t.Fatal(err)
@@ -418,7 +341,6 @@ func TestADayWhoseCompressedFileCantBeLookedAtIsLeftToBeReadForward(t *testing.T
 	const date = "2026-09-25"
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, plainFile(date), linesOf(`{"n":1}`))
-	// A link to itself, which can't be looked at.
 	compressed := f.path(compressedFile(date))
 	if err := os.Symlink(filepath.Base(compressed), compressed); err != nil {
 		t.Fatal(err)
@@ -438,7 +360,7 @@ func TestADayWhosePlainFileCantBeLookedAtOnceOpenedIsLeftToBeReadForward(t *test
 	if plain == nil {
 		t.Fatalf("the plain file couldn't be opened: %+v", failed)
 	}
-	// Closed, it can't be looked at, as an open file now and then can't be.
+	// Closed, so it can't be looked at.
 	if err := plain.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +405,6 @@ func TestADamagedFileIsReadBackAsFarAsTheDamage(t *testing.T) {
 	f := requestLedger(t.TempDir())
 	text := numbered(0, 20000)
 	whole := turnedAbout(strings.Split(strings.TrimSuffix(text, "\n"), "\n"))
-	// A bad sector a little way into the file, in its second line.
 	bad := badSector{data: []byte(text), from: 10, to: 11}
 
 	var got []string
@@ -504,8 +425,7 @@ func TestAFileCutShortUnderAReadBackIsWarnedOfAndNoneOfItsLinesCutHandedOn(t *te
 	const date = "2026-09-25"
 	f := requestLedger(t.TempDir())
 	text := numbered(0, 20000)
-	// The file was as long as text as it was opened, and lost its last byte
-	// since, as no writer leaves one: the least a read can fall short by.
+	// A byte short of the length the file had when opened, the least a read can fall short by.
 	cut := strings.NewReader(text[:len(text)-1])
 
 	var got []string
@@ -526,8 +446,6 @@ func TestReadBackReadsNoFurtherBackThanTakeWants(t *testing.T) {
 	const date = "2026-09-25"
 	f := requestLedger(t.TempDir())
 	text := numbered(0, 20000)
-	// A bad sector at the file's start, which a read back that has had enough
-	// by then never reaches.
 	bad := badSector{data: []byte(text), from: 0, to: 1}
 
 	var got []string
@@ -545,8 +463,6 @@ func TestADamagedFileReadShortOfTheDamageIsWarnedOfOnceStill(t *testing.T) {
 	text := numbered(0, 20000)
 	reads := []struct {
 		name string
-		// read reads the day's plain file, damaged where the read reaches last,
-		// handing take its lines until it reports false.
 		read func(f *Files, take func(line []byte) bool)
 	}{
 		{
@@ -568,8 +484,6 @@ func TestADamagedFileReadShortOfTheDamageIsWarnedOfOnceStill(t *testing.T) {
 			log := logstest.Capture(t)
 			f := requestLedger(t.TempDir())
 
-			// Read whole, which reaches the damage; then stopped short of it, which
-			// never reads to the file's end; then whole again.
 			tt.read(f, every[[]byte])
 			tt.read(f, func([]byte) bool { return false })
 			tt.read(f, every[[]byte])
@@ -585,8 +499,6 @@ func TestADamagedFileReadBackIsWarnedOfOnceUntilItReadsBackWhole(t *testing.T) {
 	const date = "2026-09-25"
 	plain := plainFile(date)
 	f := requestLedger(t.TempDir())
-	// damage has the plain file open, but fail as it's read, as a directory
-	// does, and mend has it read whole.
 	damage := func() {
 		if err := os.Mkdir(f.path(plain), 0o700); err != nil {
 			t.Fatal(err)

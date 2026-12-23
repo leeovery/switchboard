@@ -18,34 +18,24 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// start is the time by the clock in tests: a Monday, 13:12 UTC.
 var start = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
-// twoWeeks is how long the tests' files are kept from the end of their day,
-// where a test doesn't say.
 const twoWeeks = 14 * 24 * time.Hour
 
-// testLogger is what the tests' files log through.
 var testLogger = logs.For("dayfile")
 
-// readingsHistory returns files in dir named and logged of as the readings
-// history's are.
 func readingsHistory(dir string) *Files {
 	return &Files{Dir: dir, Prefix: "readings", Name: "readings history", LineMax: 4096, Logger: testLogger}
 }
 
-// requestLedger returns files in dir named and logged of as the request
-// ledger's are.
 func requestLedger(dir string) *Files {
 	return &Files{Dir: dir, Prefix: "requests", Name: "request ledger", LineMax: 4096, Logger: testLogger}
 }
 
-// at is a clock stopped at t.
 func at(t time.Time) func() time.Time {
 	return func() time.Time { return t }
 }
 
-// zone loads the time zone with the given name.
 func zone(t *testing.T, name string) *time.Location {
 	t.Helper()
 	loc, err := time.LoadLocation(name)
@@ -55,7 +45,6 @@ func zone(t *testing.T, name string) *time.Location {
 	return loc
 }
 
-// linesOf returns texts as lines, a line each.
 func linesOf(texts ...string) string {
 	var lines strings.Builder
 	for _, text := range texts {
@@ -65,7 +54,6 @@ func linesOf(texts ...string) string {
 	return lines.String()
 }
 
-// gzipOf returns texts compressed, a gzip member each, one after another.
 func gzipOf(t *testing.T, texts ...string) []byte {
 	t.Helper()
 	var data bytes.Buffer
@@ -81,8 +69,6 @@ func gzipOf(t *testing.T, texts ...string) []byte {
 	return data.Bytes()
 }
 
-// writeDay writes the file of f, holding members, one after another:
-// compressed, a gzip member each, when the file is.
 func writeDay(t *testing.T, f *Files, file dayFile, members ...string) {
 	t.Helper()
 	data := []byte(strings.Join(members, ""))
@@ -94,8 +80,6 @@ func writeDay(t *testing.T, f *Files, file dayFile, members ...string) {
 	}
 }
 
-// heldIn returns the lines the file of f holds: a compressed file's, its
-// members' one after another.
 func heldIn(t *testing.T, f *Files, file dayFile) string {
 	t.Helper()
 	data, err := os.ReadFile(f.path(file))
@@ -116,8 +100,6 @@ func heldIn(t *testing.T, f *Files, file dayFile) string {
 	return string(lines)
 }
 
-// holdsDay reports whether f holds a file of the local day with the given
-// date, plain or compressed.
 func holdsDay(f *Files, date string) bool {
 	for _, file := range []dayFile{plainFile(date), compressedFile(date)} {
 		if _, err := os.Stat(f.path(file)); err == nil {
@@ -127,7 +109,6 @@ func holdsDay(f *Files, date string) bool {
 	return false
 }
 
-// linesWith returns the lines of the log that hold text.
 func linesWith(log *logstest.Log, text string) []string {
 	return slices.DeleteFunc(log.Lines(), func(line string) bool { return !strings.Contains(line, text) })
 }
@@ -136,7 +117,7 @@ func TestADaysFilesAreNamedForItsDate(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	tests := []struct {
 		name string
-		// want is the file it names, the zero dayFile when none.
+		// want is the zero dayFile where the name is none of the files'.
 		want dayFile
 	}{
 		{name: "readings-2026-09-28.jsonl", want: plainFile("2026-09-28")},
@@ -182,8 +163,6 @@ func TestADaysDateGivesWhenItStartsAndEnds(t *testing.T) {
 	}
 }
 
-// A day's bounds are Day's, and hold every instant from its start to the
-// last before its end, the next day's start, which they don't hold.
 func TestADaysBoundsHoldFromItsStartToBeforeItsEnd(t *testing.T) {
 	day, ok := DayBounds("2026-09-28")
 	if start, end, _ := Day("2026-09-28"); !ok || !day.Start.Equal(start) || !day.End.Equal(end) {
@@ -209,9 +188,6 @@ func TestADaysBoundsHoldFromItsStartToBeforeItsEnd(t *testing.T) {
 	}
 }
 
-// The files that may hold a day's lines are its own and those of the days
-// either side of it, as a change of time zone files a line under a date
-// beside its own: across a month's end and a year's alike.
 func TestADaysLinesMayBeInItsFilesAndThoseOfTheDaysEitherSide(t *testing.T) {
 	tests := []struct {
 		date string
@@ -234,9 +210,6 @@ func TestADaysLinesMayBeInItsFilesAndThoseOfTheDaysEitherSide(t *testing.T) {
 	}
 }
 
-// A date parses as a day in UTC, its midnight, whatever the local zone, the
-// one parse every reader of a date shares; and a date that isn't one is no
-// day.
 func TestADateParsesAsItsDayInUTC(t *testing.T) {
 	day, ok := Civil("2026-09-28")
 	if !ok || !day.Equal(time.Date(2026, 9, 28, 0, 0, 0, 0, time.UTC)) || day.Location() != time.UTC {
@@ -249,8 +222,6 @@ func TestADateParsesAsItsDayInUTC(t *testing.T) {
 	}
 }
 
-// The day a time falls on is its local day, as its date gives it, a day in
-// UTC as Civil gives one, however far from UTC it was told.
 func TestTheDayATimeFallsOnIsItsLocalDay(t *testing.T) {
 	late := time.Date(2026, 9, 28, 23, 30, 0, 0, time.Local)
 	for _, at := range []time.Time{late, late.UTC(), late.In(time.FixedZone("UTC+14", 14*60*60))} {
@@ -263,8 +234,6 @@ func TestTheDayATimeFallsOnIsItsLocalDay(t *testing.T) {
 	}
 }
 
-// The days between two times are counted by the dates each has in the zone
-// asked of, however long the days between ran.
 func TestTheDaysBetweenAreCountedByTheirDatesInTheZoneAskedOf(t *testing.T) {
 	london, err := time.LoadLocation("Europe/London")
 	if err != nil {
@@ -301,8 +270,6 @@ func TestTheDaysBetweenAreCountedByTheirDatesInTheZoneAskedOf(t *testing.T) {
 	}
 }
 
-// A month is named as a date leads with it, and starts on its first day, a
-// day as Civil gives one.
 func TestAMonthIsNamedAsADateLeadsWithIt(t *testing.T) {
 	if got := MonthOf(time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)); got != "2026-10" {
 		t.Errorf("MonthOf(31 October 2026) = %q, want 2026-10", got)
@@ -320,9 +287,7 @@ func TestAMonthIsNamedAsADateLeadsWithIt(t *testing.T) {
 
 func TestADayStartsAtItsFirstInstantWhereTheClocksGoForwardAtMidnight(t *testing.T) {
 	tests := []struct {
-		zone string
-		// date is of a day the clocks went forward at its midnight, from
-		// 00:00 to 01:00, and before of the day before it.
+		zone         string
 		date, before string
 	}{
 		{zone: "America/Santiago", date: "2026-09-06", before: "2026-09-05"},
@@ -361,10 +326,7 @@ func TestADayStartsAtItsFirstInstantWhereTheClocksGoForwardAtMidnight(t *testing
 
 func TestADayStartsAtTheFirstOfItsMidnightsWhereTheClocksGoBackOverIt(t *testing.T) {
 	tests := []struct {
-		zone string
-		// date is of a day the clocks went back over the midnight it starts
-		// at, in a zone ahead of UTC, so the midnight came twice, first at
-		// first; and before is of the day before it.
+		zone         string
 		date, before string
 		first        time.Time
 	}{
@@ -387,8 +349,6 @@ func TestADayStartsAtTheFirstOfItsMidnightsWhereTheClocksGoBackOverIt(t *testing
 			if _, beforeEnd, _ := dayIn(tt.before, loc); !beforeEnd.Equal(tt.first) {
 				t.Errorf("the day before ends at %v, want the day's first midnight, %v", beforeEnd, tt.first.In(loc))
 			}
-			// Each instant of the day, those before its second midnight among
-			// them, starts there.
 			for _, within := range []time.Time{tt.first, tt.first.Add(30 * time.Minute), tt.first.Add(11 * time.Hour), nextMidnight.Add(-time.Nanosecond)} {
 				if got := DayStart(within.In(loc), 0); !got.Equal(tt.first) {
 					t.Errorf("DayStart(%v, 0) = %v, want %v", within.In(loc), got, tt.first.In(loc))
@@ -403,9 +363,7 @@ func TestADayStartsAtTheFirstOfItsMidnightsWhereTheClocksGoBackOverIt(t *testing
 
 func TestATimeOfDayIsWhenTheClocksFirstReadIt(t *testing.T) {
 	tests := []struct {
-		name, zone string
-		// date and clock are the day and the time of day asked for, and want
-		// when it is, in UTC.
+		name, zone  string
 		date, clock string
 		want        time.Time
 	}{
@@ -440,8 +398,7 @@ func TestATimeOfDayIsWhenTheClocksFirstReadIt(t *testing.T) {
 
 func TestADayEndsAtTheNextOnesStartWhereTheClocksGoBackAtMidnight(t *testing.T) {
 	santiago := zone(t, "America/Santiago")
-	// Chile's clocks went back from 00:00 on 5 April 2026 to 23:00 on the 4th,
-	// which ran 25 hours.
+	// Chile's clocks went back from 00:00 on 5 April 2026 to 23:00 on the 4th.
 	start, end, ok := dayIn("2026-04-04", santiago)
 	if !ok || !start.Equal(time.Date(2026, 4, 4, 0, 0, 0, 0, santiago)) || end.Sub(start) != 25*time.Hour {
 		t.Errorf("the 4th runs from %v to %v (%v), want from its midnight for 25 hours", start, end, ok)
@@ -483,14 +440,10 @@ func TestLinesAreAppendedToThePlainFilesOfTheirDays(t *testing.T) {
 func TestAnAppendStartsALineOfItsOwnAfterOneCutShort(t *testing.T) {
 	const appended = `{"n":3}`
 	tests := []struct {
-		name string
-		// held is what the day's plain file holds before the append, and
-		// wantHeld what it holds after.
+		name           string
 		held, wantHeld string
-		// wantRead are the lines read back after the append, and wantUnread
-		// how many lines weren't.
-		wantRead   []string
-		wantUnread int
+		wantRead       []string
+		wantUnread     int
 	}{
 		{
 			name:       "a line cut short, ended first, and passed over in reading",
@@ -545,8 +498,6 @@ func TestADaysFilesGoOnceItsDayEndedAsLongAgoAsTheyreKept(t *testing.T) {
 	for _, days := range []int{8, 14, 400} {
 		t.Run(strconv.Itoa(days)+" days", func(t *testing.T) {
 			f := readingsHistory(t.TempDir())
-			// kept says whether a day's files are kept, by how many days before
-			// now it is. Those past keeping are compressed as well as plain.
 			kept := map[int]bool{0: true, days: true, days + 1: false, days + 30: false}
 			for back, stays := range kept {
 				writeDay(t, f, plainFile(dated(back)), linesOf("a"))
@@ -568,9 +519,7 @@ func TestADaysFilesGoOnceItsDayEndedAsLongAgoAsTheyreKept(t *testing.T) {
 func TestADaysFilesKeptForeverAreCompressedButNeverGo(t *testing.T) {
 	now := time.Date(2026, 9, 28, 12, 0, 0, 0, time.Local)
 	today := DateOf(now)
-	// Today's, then days done with: one, one past the keep the config gives
-	// unless it says, and one that ended longer ago than a time.Duration
-	// holds.
+	// The last two are past the default keep, and longer ago than a time.Duration holds.
 	dates := []string{today, DateOf(now.AddDate(0, 0, -3)), DateOf(now.AddDate(0, 0, -401)), "0001-01-01"}
 	for _, files := range []func(dir string) *Files{readingsHistory, requestLedger} {
 		f := files(t.TempDir())
@@ -595,12 +544,8 @@ func TestADaysFilesKeptForeverAreCompressedButNeverGo(t *testing.T) {
 	}
 }
 
-// keptInZones are days' files kept as long as keep says, in a time zone, and
-// the date of the last day there they're kept on: whole days by the calendar,
-// wherever the clocks change between, and part of a day as a whole one. The
-// clocks go back in London on 25 Oct 2026, and forward on 28 Mar 2027,
-// forward in Sydney on 4 Oct 2026, and forward over midnight in Santiago on 6
-// Sep 2026, so that day starts at 01:00.
+// London's clocks change on 25 Oct 2026 and 28 Mar 2027, Sydney's go forward on 4 Oct 2026, and
+// Santiago skips midnight on 6 Sep 2026.
 var keptInZones = []struct {
 	name, zone, date string
 	keep             time.Duration
@@ -706,8 +651,6 @@ func TestPruningLeavesAnythingButItsOwnFilesAlone(t *testing.T) {
 	dir := t.TempDir()
 	f, other := readingsHistory(dir), requestLedger(dir)
 	old, done := DateOf(now.AddDate(0, 0, -30)), DateOf(now.AddDate(0, 0, -3))
-	// Another prefix's files, one past keeping and one of a day done with, and
-	// anything else, as a compressed file left half written.
 	writeDay(t, other, plainFile(old), linesOf("old"))
 	writeDay(t, other, plainFile(done), linesOf("done"))
 	others := []string{other.path(plainFile(old)), other.path(plainFile(done))}
@@ -744,7 +687,6 @@ func TestADamagedFileSetAsideGoesWithItsDayPastKeeping(t *testing.T) {
 	stay := []string{
 		aside(compressedFile(spared), ".damaged"),
 		aside(compressedFile(kept), ".damaged"),
-		// Names no damaged file set aside has.
 		aside(plainFile(old), ".damaged"),
 		aside(compressedFile(old), ".damaged-"),
 		aside(compressedFile(old), ".damaged-two"),
@@ -770,16 +712,12 @@ func TestADamagedFileSetAsideGoesWithItsDayPastKeeping(t *testing.T) {
 func TestADaysFileIsCompressedOnceItEndedTwoDaysAgo(t *testing.T) {
 	const date = "2026-09-25"
 	day, _, _ := Day(date)
-	// twoDaysOn is the start of the second day after the day ends, by the
-	// calendar.
+	// Three day starts on from day, as the first is the day's end.
 	twoDaysOn := DayStart(day, 3)
 	lines := linesOf("nine", "ten")
 	tests := []struct {
-		name string
-		// since is how long after twoDaysOn now is.
-		since time.Duration
-		// in is the day's file that holds its lines once the files are pruned,
-		// and gone the one that isn't there.
+		name     string
+		since    time.Duration
 		in, gone dayFile
 	}{
 		{name: "plain, a minute short of two days on", since: -time.Minute, in: plainFile(date), gone: compressedFile(date)},
@@ -809,10 +747,6 @@ func TestADaysFileIsCompressedOnceItEndedTwoDaysAgo(t *testing.T) {
 	}
 }
 
-// doneInZones are days in a time zone, and the date of the day whose start
-// each is done with at, so its file is compressed. The clocks go back in
-// London on 25 Oct 2026, forward in Sydney on 4 Oct 2026, and forward over
-// midnight in Santiago on 6 Sep 2026, so that day starts at 01:00.
 var doneInZones = []struct {
 	name, zone, date, done string
 }{
@@ -850,12 +784,9 @@ func TestCompressingADayAddsItsLinesToTheEndOfItsCompressedFile(t *testing.T) {
 	day := time.Date(2026, 9, 25, 12, 0, 0, 0, time.Local)
 	date := day.Format(time.DateOnly)
 	older, newer := linesOf("nine"), linesOf("ten")
-	// torn is older and a line cut short after them.
 	torn := older + "elev"
 	tests := []struct {
-		name string
-		// members are those the day's compressed file holds already, and want
-		// the lines it holds once the day's compressed.
+		name    string
 		members []string
 		want    string
 	}{
@@ -875,7 +806,6 @@ func TestCompressingADayAddsItsLinesToTheEndOfItsCompressedFile(t *testing.T) {
 			writeDay(t, f, compressedFile(date), tt.members...)
 			writeDay(t, f, plainFile(date), newer)
 
-			// Days on, wherever the clocks changed between.
 			f.prune(day.AddDate(0, 0, 4), twoWeeks, nil)
 			if got := heldIn(t, f, compressedFile(date)); got != tt.want {
 				t.Errorf("the day's compressed file holds\n%s\nwant its lines, older first, each once\n%s", got, tt.want)
@@ -893,15 +823,12 @@ func TestALineCutShortIsCompressedAsItIsAndTheLinesCompressedAfterItRead(t *test
 	torn := linesOf(`{"n":1}`) + `{"n":`
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, plainFile(date), torn)
-	// Days on, wherever the clocks changed between.
 	later := day.AddDate(0, 0, 4)
 
 	f.prune(later, twoWeeks, nil)
 	if got := heldIn(t, f, compressedFile(date)); got != torn {
 		t.Errorf("the day's compressed file holds %q, want its lines as they were, the one cut short too: %q", got, torn)
 	}
-	// The clock set back to the day, a line is written to it again, and then
-	// compressed in turn.
 	lines := make(Lines)
 	lines.Add(day, []byte(`{"n":3}`))
 	if err := f.Append(lines); err != nil {
@@ -920,12 +847,10 @@ func TestACompressionThatFailsLeavesThePlainFileToCompressAgain(t *testing.T) {
 	lines := linesOf("a line read at nine")
 	f := readingsHistory(t.TempDir())
 	writeDay(t, f, plainFile(date), lines)
-	// The day's compressed file isn't gzip, so its lines can't be added to.
 	damaged := f.path(compressedFile(date))
 	if err := os.WriteFile(damaged, []byte(lines), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Days on, wherever the clocks changed between.
 	now := day.AddDate(0, 0, 4)
 
 	f.prune(now, twoWeeks, nil)
@@ -949,8 +874,7 @@ func TestAClockSetBackKeepsTheDaysItIsBefore(t *testing.T) {
 	today := time.Date(2026, 9, 28, 14, 12, 0, 0, time.Local)
 	tests := []struct {
 		name string
-		// now is the clock, set back from today.
-		now time.Time
+		now  time.Time
 	}{
 		{name: "two days", now: today.AddDate(0, 0, -2)},
 		{name: "a week", now: today.AddDate(0, 0, -7)},
@@ -959,8 +883,6 @@ func TestAClockSetBackKeepsTheDaysItIsBefore(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := readingsHistory(t.TempDir())
-			// The files of the last ten days, the older compressed, as kept
-			// before the clock was set back.
 			var days []dayFile
 			for back := range 10 {
 				file := plainFile(today.AddDate(0, 0, -back).Format(time.DateOnly))
@@ -988,8 +910,7 @@ func TestTheFilesArentReadWhilePrunedNorPrunedWhileRead(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// hold holds the files as one at work on them does, returning what lets
-		// them go, and run does what must wait for that.
+		// hold takes the files as one at work on them does, and run is what must wait for that.
 		hold func(f *Files) (release func())
 		run  func(f *Files)
 	}{

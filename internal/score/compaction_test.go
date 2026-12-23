@@ -40,8 +40,6 @@ func TestLeftAtReset(t *testing.T) {
 }
 
 func TestAtCompaction(t *testing.T) {
-	// work is the account the session is on, its week resetting in five
-	// days.
 	work := weekly("work", 0.5, 5*day, 0.004)
 	tests := []struct {
 		name   string
@@ -156,19 +154,14 @@ func TestAtCompaction(t *testing.T) {
 	}
 }
 
-// weekly returns a candidate whose week is at utilization, resets after
-// resetsIn, and has been used lately at rate, a share of it an hour.
 func weekly(id string, utilization float64, resetsIn time.Duration, rate float64) score.Candidate {
 	return withWeek(id, window("7d", utilization, resetsIn), rate)
 }
 
-// withWeek returns a candidate whose session has used a fifth of it, its week
-// as given, used lately at rate.
 func withWeek(id string, w quota.Window, rate float64) score.Candidate {
 	return score.Candidate{ID: id, Windows: []quota.Window{window("5h", 0.2, 3*time.Hour), w}, PerishableRate: rate, PerishableKnown: true}
 }
 
-// unrated is c, how fast its week has been used lately not known.
 func unrated(c score.Candidate) score.Candidate {
 	c.PerishableRate, c.PerishableKnown = 0, false
 	return c

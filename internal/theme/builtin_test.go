@@ -41,8 +41,6 @@ func TestEveryBuiltInGivesEveryToken(t *testing.T) {
 	}
 }
 
-// leftToTheTerminal reports whether the terminal theme leaves tok as the
-// terminal has it: its text in its own foreground, on its own background.
 func leftToTheTerminal(b theme.Theme, tok theme.Token) bool {
 	if b.Slug != theme.Terminal {
 		return false
@@ -146,9 +144,6 @@ func TestNordIsNordTunedWithTheDashboardsOwnBars(t *testing.T) {
 	}
 }
 
-// The terminal theme mixes no colour toward a canvas it doesn't paint: an
-// older version is drawn faint in its family's colour, and every step of the
-// days' shades in accent.key, a glyph's density telling them apart.
 func TestTheTerminalThemeDrawsAnOlderVersionFaintAndADaysShadesInOneHue(t *testing.T) {
 	term, _ := theme.Builtin(theme.Terminal)
 	for _, tt := range []struct {
@@ -222,10 +217,7 @@ func TestTheBuiltInsAsTheirSheetsDrawThem(t *testing.T) {
 	}
 }
 
-// Every built-in gives the pool's accounts four hues apart, so POOL tells
-// them apart, but Amber, monochrome by intent, as its families are. The
-// terminal theme's fourth is the terminal's own foreground, nil, apart from
-// the others.
+// Amber is monochrome by intent. The terminal theme's fourth hue is its own foreground, nil.
 func TestEveryBuiltInGivesFourAccountHuesApart(t *testing.T) {
 	for _, b := range theme.Builtins() {
 		if b.Slug == "amber" {
@@ -254,13 +246,11 @@ func TestEveryBuiltInsTextReadsOnItsSurfaces(t *testing.T) {
 	}
 }
 
-// contrast is the WCAG contrast ratio of a colour against another.
 func contrast(a, b color.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
 
-// luminance is a colour's relative luminance, as WCAG works it out.
 func luminance(c color.Color) float64 {
 	r, g, b, _ := c.RGBA()
 	linear := func(v uint32) float64 {

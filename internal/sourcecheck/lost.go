@@ -8,20 +8,14 @@ import (
 	"strings"
 )
 
-// Lost is an identifier the type checker never resolved, as it lost the type
-// of what it's selected from, or never reached it. The loader stubs every
-// package but the module's and the standard library's, so the type checker
-// loses the type of what a package of the module takes from one, and of all
-// that's worked out of it: what's selected of it, the type asserted of it,
-// the keys of a literal of its type. What a rule would judge there, it
-// can't, so what's lost breaks the rule.
+// Lost is an identifier the type checker never resolved, as it came from a stubbed package's type
+// or was worked out from one. A rule can't judge it, so it breaks the rule.
 type Lost struct {
 	Name *ast.Ident
-	// Of is what Name is selected from: nil of a bare identifier.
+	// Of is nil for a bare identifier.
 	Of ast.Expr
 }
 
-// Says says how what's lost breaks a rule that would judge it.
 func (l Lost) Says() string {
 	if l.Of == nil {
 		return LostSays(l.Name.Name, "its type")
@@ -30,11 +24,7 @@ func (l Lost) Says() string {
 	return LostSays(of+"."+l.Name.Name, "the type of "+of)
 }
 
-// LostIn are the identifiers in n the type checker never resolved, in the
-// order they come: each selected from what it lost the type of, but from a
-// stubbed package's name, which names what it selects by the package's
-// path; and each bare, as a key of a literal of a type it lost, or what a
-// stubbed package dot-imported declares.
+// A name selected from a stubbed package itself isn't lost, as the package's path names it.
 func (f File) LostIn(n ast.Node) []Lost {
 	var lost []Lost
 	selected := make(map[*ast.Ident]bool)
@@ -58,7 +48,6 @@ func (f File) LostIn(n ast.Node) []Lost {
 	return lost
 }
 
-// isPackage reports whether e names an imported package.
 func (f File) isPackage(e ast.Expr) bool {
 	id, ok := e.(*ast.Ident)
 	if !ok {
@@ -68,8 +57,6 @@ func (f File) isPackage(e ast.Expr) bool {
 	return ok
 }
 
-// resolved reports whether the type checker resolved id, as what it uses or
-// what it declares: nil, of the blank identifier and a package's own name.
 func (f File) resolved(id *ast.Ident) bool {
 	if _, ok := f.Info.Uses[id]; ok {
 		return true
@@ -78,31 +65,22 @@ func (f File) resolved(id *ast.Ident) bool {
 	return ok
 }
 
-// lostFix says how to give a guard what the loader lost.
 const lostFix = "give the guard a type it can see, as a variable declared with one"
 
-// LostSays says how what breaks a rule that can't judge it, as of, its type,
-// is lost to a package the loader stubs.
 func LostSays(what, of string) string {
 	return what + " can't be judged, as " + of + " is lost to a package the loader stubs; " + lostFix
 }
 
-// typeSeen is the type and value of e, and whether the guard can see its
-// type: false where the type checker lost it, or the type it's defined as,
-// to a package the loader stubs.
+// A type defined as a lost one is lost too.
 func typeSeen(e ast.Expr, info *types.Info) (types.TypeAndValue, bool) {
 	tv, ok := info.Types[e]
 	return tv, ok && tv.Type.Underlying() != types.Typ[types.Invalid]
 }
 
-// unseen are the names by which what's lost may break a rule: of a selector,
-// a field it may read, or a function or method it may use; of a bare
-// identifier, a function it may use.
 type unseen struct {
 	selected, bare map[string]bool
 }
 
-// bans reports whether what's lost may break the rule.
 func (u unseen) bans(l Lost) bool {
 	if l.Of == nil {
 		return u.bare[l.Name.Name]
@@ -110,8 +88,6 @@ func (u unseen) bans(l Lost) bool {
 	return u.selected[l.Name.Name]
 }
 
-// function adds the function or method named, as Names or
-// (*types.Func).FullName names it.
 func (u unseen) function(name string, method bool) {
 	name = name[strings.LastIndex(name, ".")+1:]
 	u.selected[name] = true
@@ -120,13 +96,6 @@ func (u unseen) function(name string, method bool) {
 	}
 }
 
-// unseenIn are the names by which what's lost in the package pkg, in dir,
-// may break the rule: the fields of each of Fields, through any field
-// embedded in it, that pkg can read; each function and field of Used, a
-// field selected as a method is, and each function of Calls, whose ban holds
-// in dir, but where it judges only what it sees; and each function and
-// method of Owners that takes one of Fields, that pkg can use, but those
-// allowed.
 func (r Rule) unseenIn(pkg *types.Package, dir string) unseen {
 	u := unseen{selected: make(map[string]bool), bare: make(map[string]bool)}
 	for name, ban := range r.Used {
@@ -154,14 +123,11 @@ func (r Rule) unseenIn(pkg *types.Package, dir string) unseen {
 	return u
 }
 
-// namesMethod reports whether name, as Names.Func has it, names a method:
-// its package's name, its receiver's type's, then its own.
+// A method's name has two dots after the last slash: package, type, method.
 func namesMethod(name string) bool {
 	return strings.Count(name[strings.LastIndex(name, "/")+1:], ".") == 2
 }
 
-// reachable are the packages pkg imports, through any package between, and
-// pkg itself, by path.
 func reachable(pkg *types.Package) map[string]*types.Package {
 	pkgs := make(map[string]*types.Package)
 	var reach func(p *types.Package)
@@ -178,8 +144,6 @@ func reachable(pkg *types.Package) map[string]*types.Package {
 	return pkgs
 }
 
-// typeNamed is the type name names, as Names.Type has it, among pkgs: nil
-// where none of them declares it.
 func (r Rule) typeNamed(pkgs map[string]*types.Package, name string) *types.TypeName {
 	i := strings.LastIndex(name, ".")
 	if i < 0 || pkgs[r.internal+name[:i]] == nil {
@@ -189,8 +153,6 @@ func (r Rule) typeNamed(pkgs map[string]*types.Package, name string) *types.Type
 	return obj
 }
 
-// fieldsOf adds to names the fields of the struct t is, or points to, that
-// pkg can read, through each field embedded in it, once each struct.
 func fieldsOf(t types.Type, pkg *types.Package, names map[string]bool, seen map[*types.Struct]bool) {
 	_, s := StructOf(t)
 	if s == nil || seen[s] {
@@ -207,8 +169,6 @@ func fieldsOf(t types.Type, pkg *types.Package, names map[string]bool, seen map[
 	}
 }
 
-// taking adds to u each function and method of the owner p that takes one
-// of Fields, that pkg can use, but those the rule allows.
 func (r Rule) taking(p, pkg *types.Package, u unseen) {
 	add := func(fn *types.Func, method bool) {
 		if (fn.Exported() || fn.Pkg() == pkg) && !slices.Contains(r.Allowed, r.Func(fn)) && r.takes(fn) != "" {
