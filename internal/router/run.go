@@ -24,49 +24,26 @@ import (
 )
 
 const (
-	// drainTimeout is how long requests in flight get to finish once the
-	// router is stopping. They can be long streams.
 	drainTimeout = 30 * time.Second
-	// unwindTimeout is how long the routed requests the drain cuts off get to
-	// finish as they unwind, before what they change is no longer kept,
-	// written or told of.
+	// For the routed requests the drain cuts off to unwind, while what they
+	// change is still saved, written and told of.
 	unwindTimeout = 5 * time.Second
-	// StopTimeout is the longest a stopping router waits on what's still
-	// going, restarting in place or not: its requests in flight, those it
-	// cuts off as they unwind, and its last notifications as they post.
-	// Saving what it keeps takes a moment after.
+	// StopTimeout is the longest a stopping router waits on its requests and
+	// notifications. Saving what it keeps takes a moment more.
 	StopTimeout = drainTimeout + unwindTimeout + finishWait
-	// readHeaderTimeout bounds how long a client takes to send a request's
-	// headers. Nothing bounds a response: it streams for as long as it takes.
+	// Nothing bounds a response: it streams for as long as it takes.
 	readHeaderTimeout = 10 * time.Second
-	// controlCloseWait is how long the control API, as it closes, gives the
-	// requests it has accepted to be answered. A launcher's health check takes
-	// milliseconds, so one accepted as it closes is answered rather than cut
-	// off, while a request that waits on more, as a refresh waits on its
-	// probes, holds the stop up no longer. Restarting in place, every
-	// request waits at the proxy's socket meanwhile, so it's short; and a
-	// health check cut off at it is asked again, as one a router stopping
-	// closed unanswered.
+	// A launcher's health check takes milliseconds, so one accepted as the
+	// control API closes is still answered. It's short because, in a restart in
+	// place, every request waits at the proxy's socket meanwhile.
 	controlCloseWait = time.Second
 )
 
-// errCutOff is the cause a request's context ends with as the router cuts it
-// off, stopping once the drain's time has passed.
 var errCutOff = errors.New("cut off as the router stopped")
 
-// Run builds a router and serves until ctx ends: the proxy on cfg.Listen, and
-// the control API on a socket in cfg.StateDir, where it keeps its state file
-// too, taking up the listeners cfg.Handed names, where they're at those
-// addresses, in place of listening afresh. A supervised router also restarts
-// once its config file, the binary it upgrades from or the time zone has
-// changed, or it's asked to: it replaces itself with its binary, handing its
-// listeners over, as cfg.Exec says, or else returns nil, for launchd to start
-// it again. As it starts, it removes what copies cut short left beside its
-// own copy, where it runs one. It fails when another router already answers
-// there, or when it can't listen. On its way out it stops taking requests,
-// gives those in flight up to 30 seconds to finish, and the routed ones it
-// cuts off then up to 5 more to unwind, saves its state, and removes the
-// socket, but for one it hands over.
+// Run serves until ctx ends, or a supervised router restarts. A router that
+// can't replace itself then returns nil, for launchd to start it again. It
+// fails if another router already answers.
 func Run(ctx context.Context, cfg Config) error {
 	r, err := New(cfg)
 	if err != nil {
@@ -75,10 +52,8 @@ func Run(ctx context.Context, cfg Config) error {
 	return r.run(ctx)
 }
 
-// Startable fails, saying why, where Run, given cfg, would fail before it
-// listens: where New can't build the router, or the control socket's path
-// can't be a unix socket's. It starts no router and writes nothing of the
-// router's, reading only the token files.
+// Startable fails if Run would before it listens. It writes nothing, and reads
+// only the token files.
 func Startable(cfg Config) error {
 	r, err := New(cfg)
 	if err != nil {
@@ -98,7 +73,7 @@ func (r *Router) run(ctx context.Context) error {
 		return err
 	}
 	r.proxyAddr = ls.proxy.Addr().String()
-	// Only now is the state directory this router's, and its copy with it:
+	// Only now are the state directory and the router's copy this router's:
 	// another starting alongside would have failed by here.
 	r.moving.settle()
 	r.file.load(filepath.Join(r.cfg.StateDir, stateFileName))
@@ -111,20 +86,11 @@ func (r *Router) run(ctx context.Context) error {
 	return r.serve(ctx, ls)
 }
 
-// socket returns the path of the router's control socket, failing where it
-// can't be a unix socket's.
 func (r *Router) socket() (string, error) {
 	path := SocketPath(r.cfg.StateDir)
 	return path, checkSocketPath(path)
 }
 
-// openLedger keeps the request ledger in dir from now on, a day's summary
-// from before pools giving its work the first pool, as idmove.FirstPool
-// says, an account's day of no work the pool the router has it in as the
-// day's summarised, as the pools stand then, its rounds held while the move
-// onto the ids holds them, as moving.holds says, and the router's events
-// beside it, as long as the ledger's lines, those heard before filed as they
-// now stand.
 func (r *Router) openLedger(dir string) {
 	r.ledger.open(dir, ledger.HistoryIn(r.history.files), idmove.FirstPool(r.cfg.StateDir, func() config.Pools { return r.state.pools.current().pools }),
 		ledger.IdlePools(func(account string) (string, bool) { return r.state.pools.current().in(account) }), ledger.Holding(r.moving.holds))
@@ -132,11 +98,7 @@ func (r *Router) openLedger(dir string) {
 	r.recent.fileTo(r.eventFiles, r.started)
 }
 
-// openHistory keeps the readings history in the state directory from now
-// on, and takes up the readings it holds of the last half hour, so the
-// recent rates outlast the router's restart; then restates the windows of
-// each account whose reserve has changed since the history last recorded
-// them, as by a config edited, as restate says.
+// The readings are taken up so the recent rates outlast a restart.
 func (r *Router) openHistory() {
 	r.history.open(readings.Dir(r.cfg.StateDir))
 	kept := r.state.seed(r.history.readBack(r.cfg.Now()))
@@ -144,12 +106,10 @@ func (r *Router) openHistory() {
 	r.state.restateNow()
 }
 
-// listeners are the proxy's listener and the control API's.
 type listeners struct {
 	proxy, control net.Listener
 }
 
-// close closes the listeners there are.
 func (ls listeners) close() {
 	for _, ln := range []net.Listener{ls.proxy, ls.control} {
 		if ln != nil {
@@ -158,11 +118,6 @@ func (ls listeners) close() {
 	}
 }
 
-// listen takes up the listeners handed over by the router this one replaced,
-// where they're at the addresses this one listens on, and listens afresh for
-// the rest: the proxy on its address, and the control API on the socket at
-// path socket, once no other router answers there. A control socket handed
-// over is this router's already.
 func (r *Router) listen(ctx context.Context, socket string) (listeners, error) {
 	ls := r.inherit(socket)
 	var err error
@@ -184,9 +139,8 @@ func (r *Router) listen(ctx context.Context, socket string) (listeners, error) {
 	return ls, nil
 }
 
-// ensureAlone fails when a router already answers on the control socket at
-// path. The check runs to its end even if ctx ends first, which would
-// otherwise read as something on the socket failing to answer.
+// The check runs on if ctx ends, which would otherwise read as something on the
+// socket that doesn't answer.
 func ensureAlone(ctx context.Context, path string) error {
 	h, err := NewClient(path).Health(context.WithoutCancel(ctx))
 	switch {
@@ -199,8 +153,6 @@ func ensureAlone(ctx context.Context, path string) error {
 	}
 }
 
-// listen listens on the proxy's address, saying plainly when another program
-// already does.
 func listen(addr string) (net.Listener, error) {
 	ln, err := net.Listen("tcp", addr)
 	switch {
@@ -212,21 +164,6 @@ func listen(addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-// serve serves the proxy and the control API until ctx ends, either fails,
-// or the router restarts itself, probing each account nothing has been read
-// of in the meantime, priming the accounts on the schedule, probing on its
-// rounds the accounts nothing has read lately, looking after itself, keeping
-// the state file, the readings history, the request ledger and what has
-// happened lately, filing its events, exporting the history into the folder
-// the config names, moving the accounts and their history onto their ids
-// where that's owed, and readying what it posts notifications through and
-// posting them, its stop ending the readying, then cuts short any import
-// under way, leaves any export under way unwaited, shuts both down, writes
-// what's left to write, and restarting, replaces itself, handing their
-// listeners over. Restarting in place, it stops all it runs beside them, but
-// for keeping the state file and filing its events, before the control API
-// closes, so a launcher is answered meanwhile, and saves what that changes
-// once it has.
 func (r *Router) serve(ctx context.Context, ls listeners) error {
 	proxySrv, controlSrv := newProxyServer(r.Proxy()), newControlServer(r.Control())
 	var serving sync.WaitGroup
@@ -244,9 +181,8 @@ func (r *Router) serve(ctx context.Context, ls listeners) error {
 	looked.Go(func() { r.rounds.run(looking) })
 	looked.Go(func() { r.exports.run(looking, r.upkeep.firstLook()) })
 	looked.Go(func() { r.moving.run(looking, r.historyFiles, r.takeUpPools) })
-	// The requests still in flight as the router stops change what's to be
-	// saved, and what's to be told of, and each has its line in the ledger,
-	// so writing and notifying outlast ctx, as keeping and filing do.
+	// The requests still in flight as the router stops change what's saved and
+	// told of, and each has a line in the ledger, so these outlast ctx.
 	background, cancelBackground := context.WithCancel(context.WithoutCancel(ctx))
 	var running sync.WaitGroup
 	running.Go(func() { r.history.run(background) })
@@ -260,10 +196,9 @@ func (r *Router) serve(ctx context.Context, ls listeners) error {
 		cancelBackground()
 		running.Wait()
 	}
-	// The state file is kept, and what recent keeps filed, until everything
-	// else has stopped: the control API, which a restart in place closes only
-	// once the rest has, can still change what the state file keeps, and tell
-	// of an event, as recent's last look can.
+	// These run until everything else has stopped. A restart in place closes
+	// the control API last, and a request to it can still change what's saved
+	// or make an event.
 	keeping, stopKeeping := context.WithCancel(context.WithoutCancel(ctx))
 	var kept sync.WaitGroup
 	kept.Go(func() { r.file.keep(keeping) })
@@ -279,8 +214,8 @@ func (r *Router) serve(ctx context.Context, ls listeners) error {
 	}
 	logger.Info("stopping")
 	stopLooking()
-	// An import under way stops now, rather than run on as the router stops:
-	// the control API, closing, waits on its handler.
+	// The control API waits on an import's handler as it closes, so an import
+	// is stopped first.
 	r.imports.stop()
 	looked.Wait()
 	r.probes.stop()
@@ -308,14 +243,11 @@ func newServer(h http.Handler) *http.Server {
 	}
 }
 
-// proxyServer is the server the proxy's requests come in on, each request's
-// context derived from one cut ends.
 type proxyServer struct {
 	*http.Server
 	cut context.CancelCauseFunc
 }
 
-// newProxyServer returns the server the proxy, h, takes its requests on.
 func newProxyServer(h http.Handler) proxyServer {
 	requests, cut := context.WithCancelCause(context.Background())
 	srv := newServer(h)
@@ -323,25 +255,19 @@ func newProxyServer(h http.Handler) proxyServer {
 	return proxyServer{Server: srv, cut: cut}
 }
 
-// cutOff cuts off the requests still in flight: their contexts end, errCutOff
-// their cause, before their connections close, which leaves them to unwind.
-// A request whose context ended first, as its client went, keeps that cause.
+// The contexts end before the connections close, so each request's cause is
+// errCutOff, unless its client went first.
 func (s proxyServer) cutOff() {
 	s.cut(errCutOff)
 	_ = s.Close()
 }
 
-// controlServer is the server the control API's requests come in on, each
-// request's context derived from one cut ends, and each counted by handling
-// while its handler runs.
 type controlServer struct {
 	*http.Server
 	cut      context.CancelFunc
 	handling *handling
 }
 
-// newControlServer returns the server the control API, h, takes its requests
-// on.
 func newControlServer(h http.Handler) controlServer {
 	requests, cut := context.WithCancel(context.Background())
 	handling := &handling{}
@@ -350,12 +276,8 @@ func newControlServer(h http.Handler) controlServer {
 	return controlServer{Server: srv, cut: cut, handling: handling}
 }
 
-// close closes the control API, answering what it has accepted: it takes no
-// more requests, gives those it has, a launcher's health check among them,
-// within to be answered, then cuts off any still going, their contexts ending
-// before their connections close, and waits for their handlers to be done.
-// So what a request it accepted changes, such as a pin, is changed before the
-// router saves its state and files its events, never after.
+// What an accepted request changes, such as a pin, must be changed before the
+// router saves its state, so this waits for every handler to be done.
 func (s controlServer) close(within time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), within)
 	defer cancel()
@@ -365,16 +287,14 @@ func (s controlServer) close(within time.Duration) {
 	s.handling.end()
 }
 
-// handling counts the requests whose handlers run, until it's ended: one that
-// comes after, as a connection caught as the server closes can bring, is cut
-// off unanswered, as closing the connection would have cut it off.
+// A connection caught as the server closes can bring a request once handling
+// has ended. It's cut off unanswered.
 type handling struct {
 	mu      sync.Mutex
 	ended   bool
 	running sync.WaitGroup
 }
 
-// count returns next, counting each request while it handles it.
 func (h *handling) count(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !h.begin() {
@@ -385,7 +305,6 @@ func (h *handling) count(next http.Handler) http.Handler {
 	})
 }
 
-// begin counts a request, reporting false once handling has ended.
 func (h *handling) begin() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -396,7 +315,6 @@ func (h *handling) begin() bool {
 	return true
 }
 
-// end ends handling, and waits for the requests counted to be done.
 func (h *handling) end() {
 	h.mu.Lock()
 	h.ended = true
@@ -404,7 +322,6 @@ func (h *handling) end() {
 	h.running.Wait()
 }
 
-// serveOn serves srv on ln until it's shut down, which isn't a failure.
 func serveOn(srv *http.Server, ln net.Listener) error {
 	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve on %s: %w", ln.Addr(), err)
@@ -412,12 +329,8 @@ func serveOn(srv *http.Server, ln net.Listener) error {
 	return nil
 }
 
-// shutdown stops the servers taking requests. The control API takes none from
-// the start, so a launcher that checks the router's health finds it gone, and
-// asks again for 2 seconds, routing through a router back within them, else
-// stopping unless told to go direct; its listener's closing removes the
-// socket. It answers those it has accepted, as closeControl does, while the
-// proxy's requests in flight get their time to finish, as drain gives it.
+// The control API closes from the start, so a launcher finds the router gone,
+// and asks again rather than send a session to it.
 func (r *Router) shutdown(control controlServer, proxy proxyServer) {
 	var closing sync.WaitGroup
 	closing.Go(func() { r.closeControl(control) })
@@ -425,29 +338,21 @@ func (r *Router) shutdown(control controlServer, proxy proxyServer) {
 	closing.Wait()
 }
 
-// closeControl ends the request stream, where a restart in place hasn't
-// already, without waiting for its readers, then closes the control API,
-// answering what it has accepted, as close does, within controlCloseWait:
-// the readers write what they've been told of meanwhile, as requests it
-// accepted, and so hold the stop up no longer than that.
+// The stream's readers are requests the control API has accepted, so closing it
+// gives them time to write what they've been told.
 func (r *Router) closeControl(control controlServer) {
 	r.stream.end(0)
 	control.close(controlCloseWait)
 }
 
-// refuse stops the proxy taking requests, as drain does first, without
-// waiting for those in flight: a shutdown with no time left closes its
-// listener and returns.
+// A Shutdown with no time left closes the listener and returns, without waiting
+// for the requests in flight.
 func refuse(proxy *http.Server) {
 	expired, cancel := context.WithCancel(context.Background())
 	cancel()
 	_ = proxy.Shutdown(expired)
 }
 
-// drain stops the proxy taking requests, giving those in flight drainTimeout
-// to finish, or as long as the config says. It then cuts off any still going,
-// as cutOff does, and waits for the routed ones among them to unwind, as
-// awaitUnwinding does.
 func (r *Router) drain(proxy proxyServer) {
 	within := cmp.Or(r.cfg.DrainFor, drainTimeout)
 	ctx, cancel := context.WithTimeout(context.Background(), within)
@@ -460,10 +365,6 @@ func (r *Router) drain(proxy proxyServer) {
 	r.awaitUnwinding()
 }
 
-// awaitUnwinding waits up to unwindTimeout for the routed requests still in
-// flight, as those the drain cut off unwind, each until its line is noted,
-// so what they change is kept and told of, and their lines written, before
-// that stops. Should the time pass first, it warns how many are left.
 func (r *Router) awaitUnwinding() {
 	select {
 	case <-r.proxy.routing.quiet():
@@ -472,9 +373,6 @@ func (r *Router) awaitUnwinding() {
 	}
 }
 
-// logStart notes where the router listens, where it sends requests, and which
-// accounts it can send them on, warning of each it can't, and why, and when
-// it can send them on none yet.
 func (r *Router) logStart(proxy, control net.Addr) {
 	tokens := make([]any, len(r.accounts))
 	for i, a := range r.accounts {

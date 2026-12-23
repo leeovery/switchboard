@@ -16,52 +16,40 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// built is when the documents worked out here were built: a Monday, 13:12
-// UTC.
+// A Monday.
 var built = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
 const day = 24 * time.Hour
 
-// labels are the windows' labels, by key.
 var labels = map[string]string{"5h": "Session", "7d": "Week", "7d_oi": "Fable week"}
 
-// windowIn is the window with the given key, used so far, resetting resetsIn
-// after built.
 func windowIn(key string, used float64, resetsIn time.Duration) quota.Window {
 	return quota.Window{Key: key, Label: labels[key], Utilization: used, ResetsAt: built.Add(resetsIn)}
 }
 
-// spentIn is the window with the given key, read spent, resetting resetsIn
-// after built.
 func spentIn(key string, used float64, resetsIn time.Duration) quota.Window {
 	w := windowIn(key, used, resetsIn)
 	w.Status = quota.StatusRejected
 	return w
 }
 
-// readAt is an account labelled as its id, with a usable token, its windows
-// those given, read as the document was built.
 func readAt(id string, windows ...quota.Window) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true, FetchedAt: built, Windows: windows}
 }
 
-// routerDocOf is the router's document of the accounts, built at built.
 func routerDocOf(accounts ...status.Account) status.Document {
 	return status.Document{GeneratedAt: built, Source: status.SourceRouter, Accounts: accounts}
 }
 
-// pinnedTo is doc, the global pin naming the accounts with the given ids.
 func pinnedTo(doc status.Document, ids ...string) status.Document {
 	doc.Pin = status.Pin{Accounts: ids, Since: built.Add(-time.Hour)}
 	return doc
 }
 
-// reserving has the account leave a tenth of every window unused.
 func reserving(a *status.Account) {
 	a.Reserve = 0.1
 }
 
-// pressedAt has the router see the account's session used at rate lately.
 func pressedAt(rate float64) func(*status.Account) {
 	return func(a *status.Account) {
 		a.Pressure = status.Pressure{Window: "5h", Rate: rate, Recent: true}
@@ -252,7 +240,6 @@ func TestEachWindowsEvenPaceAndAllowance(t *testing.T) {
 	}
 }
 
-// figureOf shows a figure, as an even pace, or that there's none.
 func figureOf(figure *float64) string {
 	if figure == nil {
 		return "none"
@@ -260,7 +247,6 @@ func figureOf(figure *float64) string {
 	return fmt.Sprintf("%.6g", *figure)
 }
 
-// paceWanted shows the even pace a test wants: pace, or none unless ok.
 func paceWanted(ok bool, pace float64) string {
 	if !ok {
 		return "none"
@@ -280,8 +266,7 @@ func TestThePool(t *testing.T) {
 		doc      status.Document
 		accounts []string
 		pinned   bool
-		// want are its windows, as poolLines shows them.
-		want []string
+		want     []string
 	}{
 		{name: "none with one account", doc: routerDocOf(work)},
 		{
@@ -502,11 +487,6 @@ func TestAnAccountsRoomIsWhatThePoolCountsOfIt(t *testing.T) {
 	}
 }
 
-// The pool judged at now paces its windows as they stand then, as of when
-// the document was read, as each account's are: on the tick after work's
-// session resets, before it's read again, the session has lapsed, and the
-// pool's session paces side's alone, not the pace the document worked out of
-// work's at its end.
 func TestThePoolJudgedAtNowPacesTheWindowsRunningThen(t *testing.T) {
 	work := readAt("work", windowIn("5h", 0.4, time.Hour), windowIn("7d", 0.5, 2*day))
 	side := readAt("side", windowIn("5h", 0.2, 3*time.Hour), windowIn("7d", 0.1, 6*day))
@@ -530,10 +510,6 @@ func TestThePoolsWindowsAreAListEvenOfNone(t *testing.T) {
 	}
 }
 
-// Each of the pool's windows counts the accounts that have it or may have
-// it, not those that lack it; a window every model shares that some lack,
-// and fewer than two have, isn't pooled; and a model's own window counts
-// every account, as none lacks it. Room and use are of those that have it.
 func TestThePoolCountsTheAccountsWithEachWindow(t *testing.T) {
 	both := func(id string) status.Account {
 		return readAt(id, windowIn("5h", 0.4, 3*time.Hour), windowIn("7d", 0.5, 2*day))
@@ -543,7 +519,6 @@ func TestThePoolCountsTheAccountsWithEachWindow(t *testing.T) {
 	tests := []struct {
 		name string
 		doc  status.Document
-		// want are its windows, as poolOfLines shows them.
 		want []string
 	}{
 		{name: "every account with both", doc: routerDocOf(both("work"), both("side")), want: []string{"5h of 2: room 1.2", "7d of 2: room 1"}},
@@ -573,10 +548,6 @@ func TestThePoolCountsTheAccountsWithEachWindow(t *testing.T) {
 	}
 }
 
-// The pool lacks a window it leaves out because its accounts lack it, as
-// it keeps those at least two have or may have, or every one; never one
-// nothing has been read of, which every account may have, nor a window a
-// pin of one keeps, nor any without a pool.
 func TestThePoolLacksAWindowItLeavesOutAsItsAccountsLackIt(t *testing.T) {
 	both := func(id string) status.Account {
 		return readAt(id, windowIn("5h", 0.4, 3*time.Hour), windowIn("7d", 0.5, 2*day))
@@ -632,8 +603,6 @@ func TestThePoolsWindowsSayHowManyAccountsHaveThem(t *testing.T) {
 	}
 }
 
-// poolOfLines shows each of the pool's windows: its key, how many accounts
-// have it, and its room.
 func poolOfLines(p status.Pool) []string {
 	var lines []string
 	for _, w := range p.Windows {
@@ -642,8 +611,6 @@ func poolOfLines(p status.Pool) []string {
 	return lines
 }
 
-// poolLines shows each of the pool's windows: its key, label, room, use and
-// even pace.
 func poolLines(p status.Pool) []string {
 	var lines []string
 	for _, w := range p.Windows {
@@ -652,8 +619,6 @@ func poolLines(p status.Pool) []string {
 	return lines
 }
 
-// poolNowLines shows each of a moment's pool's windows: its key, room, use
-// and even pace.
 func poolNowLines(p status.PoolNow) []string {
 	var lines []string
 	for _, w := range p.Windows {
@@ -662,8 +627,6 @@ func poolNowLines(p status.PoolNow) []string {
 	return lines
 }
 
-// poolNowOf is the document's pool p as a moment has its own: its windows by
-// their keys, as a moment names its windows apart.
 func poolNowOf(p status.Pool) status.PoolNow {
 	now := status.PoolNow{Accounts: p.Accounts, Pinned: p.Pinned}
 	for _, w := range p.Windows {
@@ -672,18 +635,12 @@ func poolNowOf(p status.Pool) status.PoolNow {
 	return now
 }
 
-// roomOf is the room the account of m with the given id has left at m in its
-// window with the given key, as the pool counts it: none where it has no such
-// window.
 func roomOf(m status.Moment, id, key string) float64 {
 	a, _ := m.Account(id)
 	w, _ := a.Window(key)
 	return w.Room
 }
 
-// The pool counts no room in a window that its account's hold of every
-// request lasts through, as it can take nothing before it resets: one the
-// hold lifts before keeps its room, as it can be used again once it does.
 func TestThePoolCountsNoRoomInAWindowItsAccountsHoldOutlasts(t *testing.T) {
 	limitedTill := func(key string, in time.Duration) func(*status.Account) {
 		return func(a *status.Account) { a.Limit = status.Limit{Windows: []string{key}, Until: built.Add(in)} }
@@ -732,17 +689,15 @@ func TestWhatsComingUp(t *testing.T) {
 	back := func(id, key string, in time.Duration, capped bool) status.Upcoming {
 		return status.Upcoming{At: built.Add(in), Account: id, Kind: status.UpcomingBack, Window: key, Cap: capped}
 	}
-	// backFromRefusal is the account with the given id back in that long
-	// from the refusal of its token, the last of its holds to lift.
+	// Its refusal is the last of its holds to lift.
 	backFromRefusal := func(id string, in time.Duration) status.Upcoming {
 		return status.Upcoming{At: built.Add(in), Account: id, Kind: status.UpcomingBack, Refused: true}
 	}
 	runsOut := func(id, key string, in time.Duration, capped bool) status.Upcoming {
 		return status.Upcoming{At: built.Add(in), Account: id, Kind: status.UpcomingRunsOut, Window: key, Cap: capped}
 	}
-	// pressed's session began an hour ago, half used, so its use since it
-	// started has it run out in an hour; at the quarter of it an hour it's
-	// been used at lately, in two.
+	// Half used in its first hour, it would run out in one more, but at its
+	// recent quarter an hour, in two.
 	pressed := with(readAt("work", windowIn("5h", 0.5, 4*time.Hour), windowIn("7d", 0.2, 3*day)), pressedAt(0.25))
 	limited := with(readAt("work", spentIn("5h", 1, time.Hour), windowIn("7d", 0.89, 3*day)), func(a *status.Account) {
 		a.Limit = status.Limit{Windows: []string{"5h"}, Until: built.Add(time.Hour)}
@@ -966,9 +921,6 @@ func TestWhatsComingUp(t *testing.T) {
 	}
 }
 
-// fullDocument is a router's document with something of everything worked
-// out of it: a pin, a session under pressure, a cap, a limit, a refusal, a
-// session lapsed, a week reset since it was read, and primes.
 func fullDocument() status.Document {
 	doc := pinnedTo(routerDocOf(
 		with(readAt("work", windowIn("5h", 0.5, 4*time.Hour), windowIn("7d", 0.95, 2*day), windowIn("7d_oi", 0.3, 3*day)), func(a *status.Account) {
@@ -1026,8 +978,6 @@ func TestWorkingADocumentOutAgainChangesNothing(t *testing.T) {
 	}
 }
 
-// forecastFull is fullDocument, its weeks forecast by the pool's use, 5% of a
-// Pro week an hour, side's 2% of its own an hour, held on it.
 func forecastFull() status.Document {
 	doc := fullDocument()
 	fastAt("7d", 0.02)(&doc.Accounts[2])
@@ -1047,10 +997,8 @@ func TestAnAccountWorkedOutAloneIsAsTheDocumentWorkedOutHasIt(t *testing.T) {
 	}
 }
 
-// The JSON of a document worked out is held to the bytes status --json gave
-// before the read model, but for the pool's use, its accounts' mean since:
-// its pool and what's coming up most of all, which WorkedOut works out as a
-// view does at the moment it was built.
+// The golden file is what status --json gave before the read model, but for the
+// pool's use, now its accounts' mean.
 func TestADocumentWorkedOutGivesTheJSONItAlwaysHas(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join("testdata", "worked-out.golden"))
 	if err != nil {

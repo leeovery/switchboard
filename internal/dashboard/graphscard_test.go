@@ -13,28 +13,20 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// burnCardAt is a burn-down card of a window ten hours long from 08:00 on 1
-// October 2026, as chartAt has it, at now, in the ramp's first stop, its
-// readings as given, nothing ahead known.
 func burnCardAt(now time.Time, readings ...score.Reading) burnCard {
 	return burnCard{window: chartAt(now, readings...), ink: ink{token: theme.VizRamp1}, ahead: steady(0, false)}
 }
 
-// steady is a room ahead that's room all along, known as given.
 func steady(room float64, known bool) func(time.Time) (float64, bool) {
 	return func(time.Time) (float64, bool) { return room, known }
 }
 
-// cardIn is cd drawn width cells wide in look, its chart h rows over its
-// axis, on a canvas of its own.
 func cardIn(cd burnCard, look Look, width, h int) *canvas {
 	c := newCanvas(width, h+1)
 	cd.draw(c, look, bounds{width: width, rows: h + 1})
 	return c
 }
 
-// cardRows are the rows of a card drawn h rows tall on c, its chart's and
-// its axis's, as text, top first.
 func cardRows(c *canvas, h int) []string {
 	rows := make([]string, h+1)
 	for y := range rows {
@@ -43,9 +35,6 @@ func cardRows(c *canvas, h int) []string {
 	return rows
 }
 
-// roomFilled are the eighths each column of a card's chart h rows tall on
-// c is filled to, read back from its cells: a cell on a surface counts
-// eight, and the top one its eighth block, in the fill's ink.
 func roomFilled(c *canvas, h int) []int {
 	filled := make([]int, c.width)
 	for x := range c.width {
@@ -71,8 +60,7 @@ func TestABurnCardFillsEachColumnBeforeNowToTheRoomItsMiddleHadInEighths(t *test
 		readings []score.Reading
 		want     []int
 	}{
-		// Ten columns of an hour each, from 08:00, two rows, 16 eighths; now,
-		// 12:40, falls in column round(4.67) = 5, which holds no room.
+		// A column an hour, 16 eighths a column. 12:40 is column round(4.67) = 5.
 		{name: "full", readings: []score.Reading{readOn(8, 0, 0)}, want: []int{16, 16, 16, 16, 16, 0, 0, 0, 0, 0}},
 		{name: "half", readings: []score.Reading{readOn(8, 0, 0.5)}, want: []int{8, 8, 8, 8, 8, 0, 0, 0, 0, 0}},
 		{name: "a sliver: its lowest eighth", readings: []score.Reading{readOn(8, 0, 0.99)}, want: []int{1, 1, 1, 1, 1, 0, 0, 0, 0, 0}},
@@ -98,7 +86,7 @@ func TestABurnCardsRoomIsInItsWindowsInkWith55PercentShowing(t *testing.T) {
 	cd := burnCardAt(clockOn(12, 40), readOn(8, 0, 0.4))
 	cd.ink = warningInk
 	c := cardIn(cd, nord, 10, 2)
-	// 0.6 of two rows is 9.6 eighths, 10: a full cell, and two eighths.
+	// 0.6 of two rows is 9.6 eighths, 10: a full cell and two eighths.
 	want := []cell{
 		{glyph: " ", ink: ink{on: hue{token: theme.AccentAttention, fade: 0.45}}},
 		{glyph: levels[2], ink: ink{token: theme.AccentAttention, fade: 0.45}},
@@ -133,8 +121,7 @@ func TestAWindowsInkIsByTheStateItsIn(t *testing.T) {
 }
 
 func TestADotsRowIsTheCeilingOfItsRoomOf4hLessOneFromTheFoot(t *testing.T) {
-	// A 5% reserve's room, 1 − its cap, is 0.050000000000000044: its rows
-	// are whole at five rows tall and every five more, not one over.
+	// 1 − its cap is 0.050000000000000044, which mustn't take a row over.
 	reserve := less(1, less(1, 0.05))
 	tests := []struct {
 		room float64
@@ -161,8 +148,6 @@ func TestADotsRowIsTheCeilingOfItsRoomOf4hLessOneFromTheFoot(t *testing.T) {
 	}
 }
 
-// less is a − b, worked out as the program runs, as a share left is, rather
-// than exactly, as Go works out a constant.
 func less(a, b float64) float64 {
 	return a - b
 }
@@ -173,9 +158,8 @@ func TestARoomsEighthsRoundAShareWorkedOutBySubtractionAsTheShareItIs(t *testing
 		h    int
 		want int
 	}{
-		// 3/80 of five rows is 1.5 eighths, to even 2, and 9/80 is 4.5, to
-		// even 4; 1 − 0.9625 falls a float's error short of the one, and
-		// 1 − 0.8875 over the other.
+		// 3/80 of five rows is 1.5 eighths and 9/80 is 4.5, each to even. 1 − 0.9625 falls
+		// a float's error short of the one, and 1 − 0.8875 over the other.
 		{room: less(1, 0.9625), h: 5, want: 2},
 		{room: less(1, 0.8875), h: 5, want: 4},
 		{room: less(1, less(1, 0.05)), h: 5, want: 2},
@@ -189,8 +173,8 @@ func TestARoomsEighthsRoundAShareWorkedOutBySubtractionAsTheShareItIs(t *testing
 }
 
 func TestABurnCardHeadsFromNowsColumnADotAHalfColumnAtTheRoomItsMiddleHasAhead(t *testing.T) {
-	// Now, 12:20, is column round(4.33) = 4: its half columns' middles, from
-	// 12:15, are a half hour apart, the first before now, so taken at now.
+	// 12:20 is column round(4.33) = 4. Its first half column's middle, 12:15, is
+	// before now, so it's taken at now.
 	now := clockOn(12, 20)
 	var asked []time.Time
 	cd := burnCardAt(now, readOn(8, 0, 0))
@@ -217,8 +201,7 @@ func TestABurnCardHeadsFromNowsColumnADotAHalfColumnAtTheRoomItsMiddleHasAhead(t
 }
 
 func TestABurnCardsReserveDotsFallOnEmptyCellsAlone(t *testing.T) {
-	// A quarter of two rows is dot row 6 of 8: the third row of the lower
-	// cell, ⠠ the right-hand dot of it, every other column from the first.
+	// A quarter of two rows is dot row 6 of 8.
 	tests := []struct {
 		name  string
 		ahead func(time.Time) (float64, bool)
@@ -251,7 +234,7 @@ func TestABurnCardsNowLineRunsDownNowsColumnFromItsStartToNearItsReset(t *testin
 		want []string
 	}{
 		{name: "at its start", now: clockOn(8, 0), want: []string{"│", "│"}},
-		// 17:50 is column round(9.83) = 10, the last, 9, at the most.
+		// 17:50 is column round(9.83) = 10, held to the last, 9.
 		{name: "near its reset", now: clockOn(17, 50), want: []string{"█████████│", "█████████│"}},
 	}
 	for _, tt := range tests {
@@ -264,9 +247,8 @@ func TestABurnCardsNowLineRunsDownNowsColumnFromItsStartToNearItsReset(t *testin
 }
 
 func TestABurnCardsCrossFallsOnItsFloorWhereItRunsOutOrItsHoldBegan(t *testing.T) {
-	// Four rows, 16 dot rows; now, 12:40, column 5, unless given; the room
-	// on the floor, as the room ahead has it, a fifth unless given: dot row
-	// 3 from the foot, so ✕ on the lowest row.
+	// Unless given, now is 12:40, column 5, and the floor is a fifth, dot row 3 from
+	// the foot.
 	tests := []struct {
 		name      string
 		now       time.Time
@@ -331,8 +313,7 @@ func TestABurnCardsCrossFallsOnItsFloorWhereItRunsOutOrItsHoldBegan(t *testing.T
 }
 
 func TestABurnCardsCrossIsDrawnLastOverTheRoom(t *testing.T) {
-	// Held since 09:10, column 1, on the floor's row, over the room filled
-	// there before the hold; its dots along the floor from now's column.
+	// 09:10 is column 1.
 	cd := burnCardAt(clockOn(12, 40), readOn(8, 0, 0))
 	cd.held, cd.heldSince, cd.ahead = true, clockOn(9, 10), steady(0, true)
 	if got := cardRows(cardIn(cd, Look{}, 10, 2), 2)[1]; got != "█✕███⣀⣀⣀⣀⣀" {
@@ -360,8 +341,6 @@ func TestAStaleCardOrOneOutOfThePoolIsFaded(t *testing.T) {
 			}
 		})
 	}
-	// Heading at three quarters, on the upper row; the reserve at a
-	// quarter, on the lower.
 	stale, _ := trio(func(d *status.Document) { d.Accounts[2].Error = "usage endpoint answered 500" }).At(printNow, printPolicy).Account("side")
 	if fade := burnCardOf(stale, "7d", Trail{}, printNow).fade; fade != staleFade {
 		t.Errorf("a stale week's card fades %v, want %v", fade, staleFade)
@@ -384,18 +363,12 @@ func TestAStaleCardOrOneOutOfThePoolIsFaded(t *testing.T) {
 	}
 }
 
-// sameFade reports whether a and b are the same ink, their fades within a
-// rounding of each other.
 func sameFade(a, b ink) bool {
 	close := a.fade-b.fade < 1e-9 && b.fade-a.fade < 1e-9
 	a.fade, b.fade = 0, 0
 	return close && a == b
 }
 
-// A card's figures are the moment's: the room ahead, from the moment's room
-// now, of a window that falls from the room it has; and ✕ in the column the
-// window runs out in, as the moment's Out has it, on the foot, as none of
-// these accounts' reserves holds them back from running out.
 func TestABurnCardAgreesWithTheMoment(t *testing.T) {
 	m := trio().At(printNow, printPolicy)
 	for _, a := range m.Accounts {
@@ -423,8 +396,6 @@ func TestABurnCardAgreesWithTheMoment(t *testing.T) {
 	}
 }
 
-// crossOn is where ✕ is on a card's chart drawn width cells wide and h rows
-// tall on c, reporting false where it isn't.
 func crossOn(c *canvas, width, h int) (x, y int, ok bool) {
 	for y := range h {
 		for x := range width {
@@ -443,10 +414,8 @@ func TestACardHeldAtItsCapCrossesWhereItsHoldBeganAndHeadsAlongTheCap(t *testing
 	if !cd.held {
 		t.Fatal("work's week isn't held, want held at its cap")
 	}
-	// The week runs Sun 27 Sep 21:00 to Sun 4 Oct 21:00, ten columns of 16
-	// hours 48 minutes; now, Thu 14:42, column 5; the hold's start, Tue 29
-	// Sep 12:00, column 2; the cap, 5% of four rows, on the lowest dot row,
-	// where the reserve's dots show every other column till now's.
+	// Columns are 16h48m from Sun 27 Sep 21:00: now is column 5 and the hold's start
+	// column 2.
 	cd.heldSince = on(-1, 12, 0)
 	want := []string{"     │", "     │", "     │", "⢀ ✕ ⢀⣀⣀⣀⣀⣀"}
 	if got := cardRows(cardIn(cd, Look{}, 10, 4), 4)[:4]; !slices.Equal(got, want) {
@@ -474,9 +443,7 @@ func TestACardHeldByItsLimitCrossesOnItsFloor(t *testing.T) {
 	if cd.ink != errorInk {
 		t.Errorf("held by its limit, the card is in %+v, want state.destructive", cd.ink)
 	}
-	// The week runs from five days before now for seven: now's column is
-	// 7 of 10, the hold's start, a day before, 5; none left till it resets,
-	// on the foot.
+	// Now is column 7 of 10 and the hold's start, a day before, 5.
 	want := []string{"       │", "     ✕ ⣀⣀⣀"}
 	if got := cardRows(cardIn(cd, Look{}, 10, 2), 2)[:2]; !slices.Equal(got, want) {
 		t.Errorf("the chart is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -484,8 +451,7 @@ func TestACardHeldByItsLimitCrossesOnItsFloor(t *testing.T) {
 }
 
 func TestACardRunningOutHeadsAlongItsFloorFromItsCrossToItsReset(t *testing.T) {
-	// side's week runs out on Friday 2 October at 15:00 UTC, 115 hours into
-	// it, column 34 of 50; empty from then, on the foot's lowest dot row.
+	// Out 115 hours into the week, column 34 of 50.
 	side, _ := trio().At(printNow, printPolicy).Account("side")
 	c := cardIn(burnCardOf(side, "7d", Trail{}, printNow), Look{}, 50, 8)
 	if got, want := rowOf(c, 7), strings.Repeat(" ", 27)+"│  ⠉⠒⠤⣀✕"+strings.Repeat("⣀", 15); got != want {
@@ -494,8 +460,7 @@ func TestACardRunningOutHeadsAlongItsFloorFromItsCrossToItsReset(t *testing.T) {
 }
 
 func TestACardRunningOutAtItsReserveCrossesOnTheReservesRow(t *testing.T) {
-	// personal's week, with a quarter kept back, runs out at its cap: on
-	// the reserve's dot row, 24 of 32, the seventh of eight rows.
+	// The reserve's dot row is 24 of 32, in the seventh of eight rows.
 	personal, _ := trio(func(d *status.Document) { d.Accounts[1].Reserve = 0.25 }).At(printNow, printPolicy).Account("personal")
 	if w, _ := personal.Window("7d"); !w.RunsOut || !personal.ReserveHolds {
 		t.Fatalf("personal's week runs out %v, its reserve holding %v, want both", w.RunsOut, personal.ReserveHolds)
@@ -505,10 +470,6 @@ func TestACardRunningOutAtItsReserveCrossesOnTheReservesRow(t *testing.T) {
 	}
 }
 
-// A week the moment gives no span, not read, or of an account without a
-// usable token, is charted over its length from now: empty but for now's
-// line, in its first column, over its axis from now; no reserve, though the
-// account keeps one; and no ✕, though when a hold began is told.
 func TestACardWithNothingToDrawIsEmptyButForNowsLineFromNow(t *testing.T) {
 	unread := trio(func(d *status.Document) { d.Accounts[0].FetchedAt = time.Time{} })
 	tokenless := trio(func(d *status.Document) { d.Accounts[0].TokenSet = false })

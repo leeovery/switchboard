@@ -17,10 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionsDocument is what sessions --json prints of today's sessions: where
-// they were read from, as views.SessionsSource says; the pool they're of, by
-// its id and label, none before the router has made the first pool; and the
-// List.
 type sessionsDocument struct {
 	Source    string `json:"source"`
 	Pool      string `json:"pool,omitempty"`
@@ -89,9 +85,6 @@ func oneSessionAtMost(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-// sessions prints today's sessions of the pool named, as filedPool has it, as
-// Sessions' List has them, telling errOut where the router can't say which
-// are running.
 func (a *app) sessions(ctx context.Context, out, errOut io.Writer, named string, asJSON bool) error {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -125,14 +118,8 @@ func (a *app) sessions(ctx context.Context, out, errOut io.Writer, named string,
 	return writeSessions(out, list, now)
 }
 
-// routedSessions returns the sessions the router lists in the pool given, or,
-// for none, in every pool, as the ledger's are read in every pool of a config
-// with no pools, and whether no router lists them, as it can't be asked,
-// telling errOut so, and what it does instead, as what's printed is then the
-// ledger's alone. Of a pool kept but not configured, it asks nothing, as the
-// router runs no session in a pool it doesn't route; nor of a router from
-// before pools, as routerBeforePools has it, whose sessions are no pool's,
-// though it says so, as of one that can't be asked.
+// unlisted is set if no router can list them, so what's printed is the ledger's
+// alone. A router from before pools isn't asked, as its sessions are in no pool.
 func (a *app) routedSessions(ctx context.Context, errOut io.Writer, pool filedPool, instead string) (sessions []status.Session, unlisted bool) {
 	switch {
 	case pool.kept:
@@ -156,8 +143,6 @@ func (a *app) routedSessions(ctx context.Context, errOut io.Writer, pool filedPo
 	return sessions, err != nil
 }
 
-// routerSessions lists the sessions the router routed in the last hour, as
-// list asks its client for them.
 func (a *app) routerSessions(ctx context.Context, list func(*router.Client) ([]status.Session, error)) ([]status.Session, error) {
 	client, err := a.routerClient()
 	if err != nil {
@@ -166,11 +151,8 @@ func (a *app) routerSessions(ctx context.Context, list func(*router.Client) ([]s
 	return list(client)
 }
 
-// sessionHeads are the heads of the columns of sessions' text, as the List's.
 var sessionHeads = []string{"", "session", "on", "model", "state", "started", "requests", "worth", "routing"}
 
-// writeSessions writes list as sessions' text, at now: a row a session under
-// the List's heads, then a line summing them; or says there were none.
 func writeSessions(out io.Writer, list views.SessionList, now time.Time) error {
 	if len(list.Sessions) == 0 {
 		_, err := fmt.Fprintln(out, "no sessions today")
@@ -188,11 +170,6 @@ func writeSessions(out io.Writer, list views.SessionList, now time.Time) error {
 	return err
 }
 
-// sessionRow is a session's row: its mark; its id cut short and its
-// directory; the account it's on, and its model; what it's doing, at now;
-// when it started; its requests today, and their worth; and how it came to
-// its account, as the Log's routing says it, "from work, at its cap  $1.82",
-// each account named as the List's Named names it.
 func sessionRow(s views.ListedSession, now time.Time) []string {
 	session := status.ShortID(prose.Clean(s.Session))
 	if s.Dir != "" {

@@ -1,16 +1,6 @@
-// Package idmove moves switchboard's accounts and their history onto the ids
-// it makes, once, as the router first starts on a build that makes them:
-// each configured account takes the id its organization derives, its token
-// file and its token's record that id's names, and the config its id, and its
-// old id as its label where it had none; each account the history holds that
-// the config doesn't goes into the accounts record, removed; and every file
-// that names an account is written anew under the new ids, and what the
-// router builds of them built again.
-//
-// What's decided goes into the accounts record before anything else
-// changes, each account's old id its was, so a stop anywhere carries on to
-// the same end the next time: and a new id is never an old one, so a file
-// moved reads the same moved again.
+// Package idmove moves switchboard's accounts and their history onto generated ids, once.
+// It records what it decides before changing anything else, so a run stopped anywhere carries
+// on to the same end. A new id is never an old one, so a file moved twice reads the same.
 package idmove
 
 import (
@@ -39,123 +29,73 @@ import (
 var logger = logs.For("idmove")
 
 const (
-	// markName is the name, in the state directory, of the file that marks
-	// the move done, holding when it was.
-	markName = "accounts.moved"
-	// stateName is the router's state file's name in the state directory.
-	stateName = "state.json"
-	// firstRetry is how long the move first waits to ask the API again
-	// where it didn't answer for a token, as Mover.AskAgain has it, and
-	// leastRetry how long it waits at the least.
+	markName   = "accounts.moved"
+	stateName  = "state.json"
 	firstRetry = 30 * time.Second
 	leastRetry = time.Millisecond
-	// lookAgain is how long the move waits to look again at a token file it
-	// can't read, as a writer that empties a file before it writes the token
-	// leaves it for a moment, and to ask again for a token whose answer named
-	// no organization; and mostLooks how many looks it takes at most, for
-	// two that agree.
-	lookAgain = 3 * time.Second
-	mostLooks = 3
-	// lastsFor is how long the API's answers for a token have to name no
-	// organization before that counts, as Mover.lasting has it.
-	lastsFor = 10 * time.Minute
-	// configTries is how many times the move edits the config afresh where
-	// it changed as it was edited.
+	// A token file being rewritten reads as unreadable for a moment, and the API may name
+	// no organization for a moment. mostLooks bounds the looks taken for two that agree.
+	lookAgain   = 3 * time.Second
+	mostLooks   = 3
+	lastsFor    = 10 * time.Minute
 	configTries = 5
 )
 
-// ErrAwaitingRestart is what a move run beside a router on the accounts' old
-// ids returns once the config holds their new ids: the rest of it, which
-// would take the old ids' files from under that router, waits for it to
-// restart onto the new ones, as a supervised router does once its config
-// changes.
 var ErrAwaitingRestart = errors.New("the config holds the accounts' new ids, so the rest of the move waits for the router to restart onto them")
 
-// ErrUnanswered is what a run of the move beside a router fails with, having
-// changed nothing, where the API didn't answer for a token whose
-// organization decides an id: it's to be run again a while later, as
-// Mover.AskAgain says, so no passing outage gives an account a random id.
+// ErrUnanswered means nothing changed. Run the move again after AskAgain's wait, so no
+// passing outage gives an account a random id.
 var ErrUnanswered = errors.New("the API didn't answer for every token whose organization decides an id")
 
-// Organizations tells which organization a token is of, as the API's answer
-// to a request made with it names it: "" where it names none. A failure
-// whose APIStatus method reports a status the API itself answered with, as a
-// refusal, is the API answering naming none, unless the status says to ask
-// again, as 408, 425, 429 and a 5xx do; any other is the API not answering,
-// which is asked again.
+// Organizations returns "" if the API names no organization. An error with an APIStatus
+// method reporting a status other than 0, 408, 425, 429 or 5xx also counts as an answer naming
+// none. Any other error means the API didn't answer.
 type Organizations interface {
 	Organization(ctx context.Context, token tokens.Token) (string, error)
 }
 
-// History is the history's files the move writes anew: the request ledger,
-// as a router keeps it, and the readings history's and the router's events'
-// files. A router hands its own, so each rewrite holds off its writers as
-// they hold one another off.
+// A router passes its own History, so each rewrite holds off its writers.
 type History struct {
 	Ledger   *ledger.Ledger
 	Readings *dayfile.Files
 	Events   *dayfile.Files
 }
 
-// Mover moves the accounts and their history onto the ids switchboard makes,
-// as Run does.
 type Mover struct {
-	// ConfigPath is the config file, StateDir the state directory, and Tokens
-	// the token files.
 	ConfigPath string
 	StateDir   string
 	Tokens     tokens.Store
-	// HomeDir returns the home directory the config file is read in, which
-	// a pool's directory starting ~/ is in: nil knows of none.
-	HomeDir func() (string, error)
-	// Organizations tells the organization of each account's token.
+	// HomeDir expands a pool's ~/ directory: nil knows of no home.
+	HomeDir       func() (string, error)
 	Organizations Organizations
-	// Routing are the ids of the accounts the router running beside the move
-	// routes under, which keeps the state file and appends to the history
-	// meanwhile: nil where none does, as for a copy of a state directory.
+	// Routing are the ids a router running beside the move routes under. It keeps the state
+	// file and appends to the history meanwhile. nil if no router runs.
 	Routing []string
-	// History is the history's files as the router running beside the move
-	// keeps them: nil opens them afresh, where none does.
+	// History is that router's: nil opens the files afresh.
 	History *History
-	// Now reads the clock, and Random is what random ids are drawn from:
-	// nil reads the system's, and draws from crypto/rand.
+	// A nil Now is the system clock, and a nil Random is crypto/rand.
 	Now    func() time.Time
 	Random io.Reader
-	// Retry is how long the move first waits to ask the API again where it
-	// didn't answer, as AskAgain has it: zero is 30 seconds. Again is how
-	// long the move waits to look again at a token file it can't read, or to
-	// ask again for a token whose answer named no organization: zero is 3
-	// seconds. Lasts is how long the API's answers for a token have to name
-	// no organization, as a refusal names none, each heard within Lasts of
-	// the one before, before that counts: zero is 10 minutes.
+	// Zero means 30s for Retry, 3s for Again and 10m for Lasts. Answers naming no organization
+	// count once they've gone on for Lasts, each within Lasts of the one before.
 	Retry, Again, Lasts time.Duration
 
-	// stop, where it's set, is called with each step's name once it's done:
-	// a failure stops the move there, as a test of one stopped there has it.
-	// lookingAgain, where it's set, is called with an account's id as the
-	// move's about to look again at its token. clock, where it's set, times
-	// the answers naming no organization in place of time.Now.
+	// stop, lookingAgain and clock are for tests. clock times nameless answers in place of
+	// time.Now.
 	stop         func(step string) error
 	lookingAgain func(id string)
 	clock        func() time.Time
-	// told is what the history tells of the accounts, as the first attempt
-	// of the mover found it, kept for those after it; and nameless the streak
-	// of the API's answers for each account's token naming no organization,
-	// by the account's id, as lasting reads it, kept alike.
+	// told and nameless carry over from one attempt to the next.
 	told     *accountsTold
 	nameless map[string]streak
 }
 
-// Moved reports whether the move is done in the state directory given, as
-// its mark says.
 func Moved(stateDir string) bool {
 	_, err := os.Lstat(filepath.Join(stateDir, markName))
 	return err == nil
 }
 
-// Pending reports whether the history in the state directory given waits on
-// the move: it isn't done, and there's a history to move, the request
-// ledger's directory, the readings history's or the router's state file.
+// Pending reports whether there's history still waiting to be moved.
 func Pending(stateDir string) bool {
 	if Moved(stateDir) {
 		return false
@@ -168,19 +108,8 @@ func Pending(stateDir string) bool {
 	return false
 }
 
-// Run moves the accounts and their history onto the ids switchboard makes,
-// as the package says, unless it's done, and marks it done: deciding each
-// account's id and writing it to the accounts record; giving each moved
-// account's token file its new id's name beside its old, as a link to it;
-// writing the config's ids and labels; where a router routes under the old
-// ids, returning ErrAwaitingRestart for it to restart onto the new; then
-// moving the state file, where no router keeps it, moving the token files
-// and their records onto the new ids' names, writing the history anew, and having the request ledger
-// build what it builds of it again. Where the API doesn't answer for a token
-// whose organization decides an id, it waits and asks again, from the
-// start, until ctx ends, changing nothing meanwhile, so no passing outage
-// gives an account a random id. It fails, changing no more, where a step
-// does, which a Run after carries on from.
+// Run retries while the API doesn't answer, until ctx ends. After any other failure, a later
+// Run carries on.
 func (m *Mover) Run(ctx context.Context) error {
 	var wait time.Duration
 	for {
@@ -196,12 +125,8 @@ func (m *Mover) Run(ctx context.Context) error {
 	}
 }
 
-// AskAgain is how long to wait to run the move again where the API didn't
-// answer, having waited wait the time before: Retry the first time, for
-// zero, then twice as long each time; half Lasts at the most, the first time
-// too, so a refusal that lasts is heard again before lasting takes the time
-// between for a gap it may have stopped in; and leastRetry at the least,
-// however low Retry and Lasts are set.
+// AskAgain returns the next wait, given the last one (zero at first). It's half of Lasts at
+// most, so the next answer is heard before a run naming no organization counts as broken.
 func (m *Mover) AskAgain(wait time.Duration) time.Duration {
 	most := m.lasts() / 2
 	next := min(wait*2, most)
@@ -211,16 +136,12 @@ func (m *Mover) AskAgain(wait time.Duration) time.Duration {
 	return max(next, leastRetry)
 }
 
-// RunBeside runs the move once, as Run does, beside a router that keeps the
-// history's files as history has them, but where the API doesn't answer,
-// fails with ErrUnanswered, for the router to run it again a while later,
-// telling meanwhile what holds it up.
+// RunBeside is Run beside a live router: it returns ErrUnanswered instead of waiting.
 func (m *Mover) RunBeside(ctx context.Context, history History) error {
 	m.History = &history
 	return m.attempt(ctx)
 }
 
-// pause waits for wait to pass, failing once ctx ends first.
 func pause(ctx context.Context, wait time.Duration) error {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -232,19 +153,14 @@ func pause(ctx context.Context, wait time.Duration) error {
 	}
 }
 
-// again is how long the mover waits to look again at a token file, or ask
-// again for a token, as Again says.
 func (m *Mover) again() time.Duration {
 	return cmp.Or(m.Again, lookAgain)
 }
 
-// lasts is how long the API's answers for a token have to name no
-// organization before that counts, as Lasts says.
 func (m *Mover) lasts() time.Duration {
 	return cmp.Or(m.Lasts, lastsFor)
 }
 
-// tick reads the clock answers naming no organization are timed by.
 func (m *Mover) tick() time.Time {
 	if m.clock == nil {
 		return time.Now()
@@ -252,21 +168,21 @@ func (m *Mover) tick() time.Time {
 	return m.clock()
 }
 
-// step is a step of the move, by its name.
 type step struct {
 	name string
 	run  func() error
 }
 
-// attempt makes the move once, step by step, as Run says.
 func (m *Mover) attempt(ctx context.Context) error {
 	if Moved(m.StateDir) {
 		return nil
 	}
 	steps := []step{
 		{"decide", func() error { return m.decide(ctx) }},
+		// Before the config changes, so a router on either id finds its token.
 		{"give", m.give},
 		{"config", func() error { _, err := m.configure(); return err }},
+		// What follows takes the old ids' files from under a router still on them.
 		{"restart", m.awaitRestart},
 		{"state", m.moveState},
 		{"drop", m.drop},
@@ -285,8 +201,6 @@ func (m *Mover) attempt(ctx context.Context) error {
 	return nil
 }
 
-// stopped fails where the move is to stop once the step with the given name
-// is done, as stop says.
 func (m *Mover) stopped(name string) error {
 	if m.stop == nil {
 		return nil
@@ -294,12 +208,8 @@ func (m *Mover) stopped(name string) error {
 	return m.stop(name)
 }
 
-// Settle moves the files a router takes up on its accounts' ids as it
-// starts, before it does: the state file, and the readings history's newest
-// two days, which it takes the recent rates up from, each account under the
-// id the accounts record has for the one it had, once the config no longer
-// configures that one. Nothing else runs on them then, so nothing's held. It
-// does nothing once the move is done.
+// Settle renames what a router takes up as it starts: call it before the router does, as it
+// holds off none of the router's writers.
 func (m *Mover) Settle() error {
 	if Moved(m.StateDir) {
 		return nil
@@ -311,6 +221,7 @@ func (m *Mover) Settle() error {
 	if err := m.renameState(rename); err != nil {
 		return err
 	}
+	// The router takes its recent rates up from the newest two days.
 	files := readings.Files(readings.Dir(m.StateDir), logger)
 	for _, date := range files.Newest(m.now(), 2) {
 		if _, err := files.Rewrite(date, rewritingLines(readingNames, ledger.Renaming{Account: rename.of})); err != nil {
@@ -320,8 +231,6 @@ func (m *Mover) Settle() error {
 	return nil
 }
 
-// standing reads the config's accounts, as the config file stands, and the
-// accounts record.
 func (m *Mover) standing() (*config.Draft, identity.Record, error) {
 	draft, err := config.Edit(m.ConfigPath, m.HomeDir)
 	if err != nil {
@@ -331,32 +240,26 @@ func (m *Mover) standing() (*config.Draft, identity.Record, error) {
 	return draft, record, err
 }
 
-// record is the accounts record's file.
 func (m *Mover) record() identity.File {
 	return identity.NewFile(m.StateDir)
 }
 
-// now reads the mover's clock, as readClock does.
 func (m *Mover) now() time.Time {
 	return readClock(m.Now)
 }
 
-// random is what random ids are drawn from, as drawnFrom gives it.
 func (m *Mover) random() io.Reader {
 	return drawnFrom(m.Random)
 }
 
-// give gives each account moved its token file by its new id, as
-// tokens.Store's Give does, beside its old: while the config still
-// configures its old id, so a router on either finds its token; or where its
-// new id names no token file, as of an account another Mac moved, whose
-// config this one shares.
 func (m *Mover) give() error {
 	draft, record, err := m.standing()
 	if err != nil {
 		return err
 	}
 	for _, e := range moved(record) {
+		// Another Mac sharing the config may have moved the account already,
+		// leaving this one's token file under the old id.
 		if !configures(draft, e.Was) && named(m.Tokens.Path(e.ID)) {
 			continue
 		}
@@ -367,9 +270,6 @@ func (m *Mover) give() error {
 	return nil
 }
 
-// drop moves the token file and record of each account moved that the
-// config configures by its new id from its old id's names onto its new id's,
-// as tokens.Store's Drop does.
 func (m *Mover) drop() error {
 	draft, record, err := m.standing()
 	if err != nil {
@@ -386,11 +286,7 @@ func (m *Mover) drop() error {
 	return nil
 }
 
-// configure writes each moved account's new id in the config, and its old id
-// as its label, where it has none, as renameConfig does, as one edit, under
-// the accounts record's lock, as adding and removing an account edit it:
-// made afresh where the config changed as it was made, configTries times at
-// most. It reports whether it changed the config.
+// configure edits under the accounts record's lock, as adding and removing an account do.
 func (m *Mover) configure() (bool, error) {
 	for range configTries {
 		changed := false
@@ -414,8 +310,6 @@ func (m *Mover) configure() (bool, error) {
 	return false, fmt.Errorf("write the accounts' new ids in the config: %w", config.ErrChanged)
 }
 
-// renameConfig gives each account draft configures that the record has moved
-// its new id, as moveAccount does, reporting whether it gave any.
 func renameConfig(draft *config.Draft, record identity.Record) (bool, error) {
 	if draft.Config() == nil {
 		return false, nil
@@ -434,12 +328,8 @@ func renameConfig(draft *config.Draft, record identity.Record) (bool, error) {
 	return changed, nil
 }
 
-// moveAccount gives the account a, configured by the id it had before, its
-// new id, id, and, where draft writes it no label, its old id as its label,
-// as labelFor makes it one of its own. Where draft configures id already, as
-// a merge of two of the config's versions can leave it, it drops a instead,
-// as dropAccount does, so no router routes the account by its old id.
 func moveAccount(draft *config.Draft, a config.Account, id string) error {
+	// A merge of two versions of the config can leave both ids in it.
 	if configured, ok := findFold(draft.Config().Accounts.IDs(), id); ok {
 		return dropAccount(draft, a, configured)
 	}
@@ -453,10 +343,6 @@ func moveAccount(draft *config.Draft, a config.Account, id string) error {
 	return draft.SetLabel(id, labelFor(draft.Config().Accounts, id, a.ID))
 }
 
-// dropAccount takes the account a, configured by the id it had before, out of
-// draft, which configures it by its new id, id, too, giving the one by id the
-// label a shows, as labelFor makes it one of its own, where it has none of its
-// own, and what else a sets, as carry gives it.
 func dropAccount(draft *config.Draft, a config.Account, id string) error {
 	accounts := draft.Config().Accounts
 	kept := accounts[slices.IndexFunc(accounts, func(c config.Account) bool { return c.ID == id })]
@@ -473,25 +359,17 @@ func dropAccount(draft *config.Draft, a config.Account, id string) error {
 	return carry(draft, a, kept, was)
 }
 
-// primacy is whether an account is its pool's primary, marked or as its
-// first with none marked, and whether the config marks it so.
+// primary is true of a marked account, and of the first in a pool with none marked.
 type primacy struct {
 	primary, marked bool
 }
 
-// primacyOf is the primacy of the account with the given id, in the pool
-// with the given id, as draft configures it now.
 func primacyOf(draft *config.Draft, id, pool string) primacy {
 	primary, _ := draft.Config().Accounts.PrimaryOf(pool)
 	return primacy{primary: primary.ID == id, marked: draft.MarksPrimaryOf(id)}
 }
 
-// carry gives the configured account kept the primary, plan and reserve of
-// the account a, dropped for it, each where it has none of its own. Kept is
-// its pool's primary exactly where a was, as was says, and the two are in
-// one pool, as a's primacy was its own pool's, never another account's in
-// kept's: marked where a was marked, so the mark written holds, or where
-// coming first in it no longer makes kept its primary.
+// a's primacy was in its own pool, so it passes only to an account in that pool.
 func carry(draft *config.Draft, a, kept config.Account, was primacy) error {
 	if was.primary && config.SamePool(a.Pool, kept.Pool) {
 		if now, _ := draft.Config().Accounts.PrimaryOf(kept.Pool); was.marked || now.ID != kept.ID {
@@ -511,10 +389,6 @@ func carry(draft *config.Draft, a, kept config.Account, was primacy) error {
 	return nil
 }
 
-// labelFor is the label the account with the given id is given of the label
-// it showed before, shown: that, else, where another of accounts shows it
-// already, as labels are compared, it and the first number from 2 that makes
-// one none shows, as "work 2".
 func labelFor(accounts config.Accounts, id, shown string) string {
 	label := shown
 	for n := 2; accounts.LabelTaken(id, label); n++ {
@@ -523,14 +397,9 @@ func labelFor(accounts config.Accounts, id, shown string) string {
 	return label
 }
 
-// Heal writes the accounts' new ids in the config file at configPath, and
-// labels as the move does, where the move is done in the state directory
-// stateDir and the config names any account by the id it had before, as
-// where a change to the config made by hand, or a repository it's kept in,
-// put its old ids back, which name no token file once the move's done. A
-// router heals its config before it reads it, so it starts on the new ids.
-// The config is read in the home directory homeDir returns. It reports
-// whether it changed the config.
+// Heal writes the new ids back into a config that a hand edit, or the repository it's kept
+// in, returned to old ones, which name no token file once moved. A router must heal its
+// config before reading it.
 func Heal(configPath, stateDir string, homeDir func() (string, error)) (bool, error) {
 	if !Moved(stateDir) {
 		return false, nil
@@ -539,8 +408,6 @@ func Heal(configPath, stateDir string, homeDir func() (string, error)) (bool, er
 	return m.configure()
 }
 
-// awaitRestart fails with ErrAwaitingRestart where the router running beside
-// the move routes under an old id the record has moved.
 func (m *Mover) awaitRestart() error {
 	if m.Routing == nil {
 		return nil
@@ -557,9 +424,7 @@ func (m *Mover) awaitRestart() error {
 	return nil
 }
 
-// moveState moves the router's state file, where no router keeps it: one
-// that does has its moved as it starts, as Settle moves it, and writes it
-// whole after.
+// A router that keeps the state file renames it in Settle and writes it whole after.
 func (m *Mover) moveState() error {
 	if m.Routing != nil {
 		return nil
@@ -571,8 +436,6 @@ func (m *Mover) moveState() error {
 	return m.renameState(rename)
 }
 
-// renameState writes the router's state file anew, each account it names
-// renamed as rename has it, where that changes it.
 func (m *Mover) renameState(rename renames) error {
 	path := filepath.Join(m.StateDir, stateName)
 	data, err := os.ReadFile(path)
@@ -592,9 +455,6 @@ func (m *Mover) renameState(rename renames) error {
 	return nil
 }
 
-// moveHistory writes the history anew, each account it names renamed as the
-// record has it, as rewriteHistory writes it. It stops, failing, once ctx
-// ends.
 func (m *Mover) moveHistory(ctx context.Context) error {
 	rename, err := m.renames()
 	if err != nil {
@@ -603,13 +463,10 @@ func (m *Mover) moveHistory(ctx context.Context) error {
 	return rewriteHistory(ctx, m.history(), ledger.Renaming{Account: rename.of}, "", m.stopped)
 }
 
-// rebuild has the request ledger build what it builds of its days again,
-// from their lines as they now stand.
 func (m *Mover) rebuild() error {
 	return m.history().Ledger.Rebuild()
 }
 
-// mark marks the move done, as Moved reads it.
 func (m *Mover) mark() error {
 	if err := markDone(m.StateDir, markName, m.now()); err != nil {
 		return fmt.Errorf("mark the move onto the accounts' ids done: %w", err)
@@ -618,8 +475,6 @@ func (m *Mover) mark() error {
 	return nil
 }
 
-// history is the history's files the move writes anew: the router's, where
-// it's running, else opened afresh, as historyIn opens them.
 func (m *Mover) history() History {
 	if m.History != nil {
 		return *m.History
@@ -627,11 +482,9 @@ func (m *Mover) history() History {
 	return historyIn(m.StateDir, m.now)
 }
 
-// renames are each old id the record has moved, in lower case, and its new
-// id.
+// renames maps each old id, in lower case, to its new one.
 type renames map[string]string
 
-// of renames id as the record has it: as it is, where it hasn't moved it.
 func (r renames) of(id string) string {
 	if to, ok := r[strings.ToLower(id)]; ok {
 		return to
@@ -639,14 +492,11 @@ func (r renames) of(id string) string {
 	return id
 }
 
-// none reports whether there's nothing to rename.
 func (r renames) none() bool {
 	return len(r) == 0
 }
 
-// renames are the ids the record has moved that the config no longer
-// configures, so files named by them can be renamed: each account moved by
-// the old id it had, and each removed before ids were made.
+// renames leaves out old ids the config still configures, as their files are in use.
 func (m *Mover) renames() (renames, error) {
 	draft, record, err := m.standing()
 	if err != nil {
@@ -661,8 +511,6 @@ func (m *Mover) renames() (renames, error) {
 	return r, nil
 }
 
-// moved are the accounts the record has moved onto ids that are configured,
-// as the record has them: each with the id it had before.
 func moved(record identity.Record) []identity.Entry {
 	var found []identity.Entry
 	for _, e := range record.Accounts {
@@ -673,8 +521,7 @@ func moved(record identity.Record) []identity.Entry {
 	return found
 }
 
-// configures reports whether draft configures an account with the given id,
-// in any case, as the token files' names ignore it.
+// configures ignores case, as token file names do.
 func configures(draft *config.Draft, id string) bool {
 	if draft.Config() == nil {
 		return false
@@ -683,7 +530,6 @@ func configures(draft *config.Draft, id string) bool {
 	return found
 }
 
-// named reports whether anything's at path, not followed where it's a link.
 func named(path string) bool {
 	_, err := os.Lstat(path)
 	return err == nil

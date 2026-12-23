@@ -23,8 +23,7 @@ func TestAnEventsRowIsWhenItHappenedItsSessionAndItsLineAsTheLogTellsIt(t *testi
 		row.Kind != "pressure" || wordsSaid(row.Account) != "[work]" || wordsSaid(row.What) != "its 5-hour to run out at 12:05" {
 		t.Errorf("the pressure's row is %+v, want it at 11:00 in now's zone, of no session, told as the Log's Events tell it", row)
 	}
-	// The move's facts take in the events told before it: its choice passed
-	// work over as it was to run out at 12:05.
+	// The events told before say work was to run out at 12:05.
 	if row := telling.Row(moved, now); row.Session != "5b0e7c1a-1f2a" || wordsSaid(row.What) != "[work] came under pressure, its 5-hour to run out at 12:05" {
 		t.Errorf("the move's row is %+v, want its session, and what happened, the pressure told before it taken in", row)
 	}

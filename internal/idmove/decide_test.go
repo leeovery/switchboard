@@ -17,13 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// spareToken is the token of a token file of an account neither configured
-// nor known.
 const spareToken = "test-token-spare"
 
-// runBounded runs the move of the fixture's install to its end, failing the
-// test where it fails, or hasn't ended in a few seconds, as a move that
-// waits forever would.
 func (f fixture) runBounded(t *testing.T, o idmove.Organizations) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -43,29 +38,23 @@ func TestAStrayTokenFileHoldsTheMoveUpNowhere(t *testing.T) {
 		name      string
 		configure string
 		orgs      func() *organizations
-		// spoil, where it's set, is the token file spoilt, emptied.
+		// spoil, if set, is a token file to empty.
 		spoil string
-		// given is set where b6s7 has a token of work's organization given
-		// here, so it keeps its id; and personalStray where personal isn't
-		// configured, so its token file is a stray the history names.
+		// given gives b6s7 a token of work's organization here, so it keeps its id. personalStray
+		// leaves personal unconfigured, so its token file is a stray.
 		given, personalStray bool
 		wantAsked            int
-		// wantTaken are the ids the tokens of accounts take, by the
-		// accounts' old ids, as their organizations spell them.
-		wantTaken map[string]string
+		wantTaken            map[string]string
 	}{
 		{name: "every configured account with its token, the stray never asked about", configure: fixtureConfig, orgs: answering},
 		{name: "a configured account without one, the API silent for the stray", configure: fixtureConfig + "\n[[account]]\nid = \"side-1\"  # do not edit: links the account to its history\n", orgs: silentForTheStray, wantAsked: 1},
 		{name: "a configured account without one, the stray's file unreadable", configure: fixtureConfig + "\n[[account]]\nid = \"side-1\"  # do not edit: links the account to its history\n", orgs: answering, spoil: "spare"},
-		// Work's id is one switchboard could make, but the history here names
-		// it, so it's no account another Mac moved.
+		// The history names work's id here, so it's no account another Mac moved.
 		{name: "a configured account without one, by an id the history names, the API silent for the stray", configure: fixtureConfig, orgs: silentForTheStray, spoil: work, wantAsked: 1},
-		// Work's token takes the id the config names it by too, as its
-		// organization spells it.
+		// Work's token takes the config's id too, as its organization spells it.
 		{name: "an account configured by the id another Mac moved it onto too, its token here answered for, the API silent for the stray", configure: fixtureConfig + "\n[[account]]\nid = \"" + workID + "\"\n", orgs: silentForTheStray, wantAsked: 1,
 			wantTaken: map[string]string{work: workID}},
-		// B6s7 may take a former id, but only a token file the history
-		// names may be one.
+		// B6s7 may take a former id, but only one the history names.
 		{name: "the primary another Mac moved alone, its token given here, the API silent for the stray", configure: primaryAlone, orgs: silentForTheStray,
 			given: true, personalStray: true},
 	} {
@@ -213,9 +202,6 @@ label = "personal 2"
 	}
 }
 
-// A second Mac upgrading with the config the first moved, its token files
-// still by the old ids, and starting before its network's up, waits to
-// join them, rather than take its own accounts for removed ones.
 func TestASecondMacStartingBeforeItsNetworkWaitsToJoinTheAccountsAnotherMoved(t *testing.T) {
 	f := newFixture(t)
 	writeFile(t, f.config, movedConfig)
@@ -243,17 +229,12 @@ func TestASecondMacStartingBeforeItsNetworkWaitsToJoinTheAccountsAnotherMoved(t 
 	}
 }
 
-// A config merged with another Mac's that moved first, before this one moves,
-// names an account by its old id and the new one the other Mac moved it onto:
-// the account's token here takes the other Mac's id, which its organization
-// spells, so the two Macs agree on it, and the config keeps it alone.
 func TestAConfigMergedBeforeTheMoveToNameAnAccountByBothItsIDsHasItTakeTheOtherMacs(t *testing.T) {
 	const (
 		old   = "[[account]]\nid = \"work\"  # do not edit: links the account to its history\nlabel = \"Work\"\nprimary = true\nplan = \"max\"\nreserve = 0.1\n\n"
 		other = "[[account]]\nid = \"personal\"  # do not edit: links the account to its history\n\n"
 		moved = "[[account]]\nid = \"" + workID + "\"\n\n"
-		// As the other Mac's move wrote it, the plan and the reserve changed
-		// there since.
+		// As the other Mac wrote it, with the plan and reserve changed there since.
 		movedThere = "[[account]]\nid = \"" + workID + "\"\nlabel = \"Work\"\nplan = \"ultra\"\nreserve = 0.2\n\n"
 	)
 	wantWork := config.Account{ID: workID, Label: "Work", Primary: true, Plan: "max", Reserve: 0.1}
@@ -295,18 +276,13 @@ func TestAConfigMergedBeforeTheMoveToNameAnAccountByBothItsIDsHasItTakeTheOtherM
 	}
 }
 
-// Two organizations whose ids clash at four characters: another Mac moved
-// the first's account onto its four, and the second's, those held, onto its
-// five, which start with them.
+// Two organizations whose ids clash at four characters, so the second's has five, starting
+// with the first's four.
 const (
 	clashing, clashingLater     = "test-org-clash-17", "test-org-clash-616"
 	clashingID, clashingLaterID = "q1ie", "q1iew"
 )
 
-// A config merged with another Mac's, that names two accounts whose
-// organizations' ids clash by their old ids and the new: each account's token
-// takes the longest id its organization spells, so neither takes the other's,
-// whichever the config names first.
 func TestAnAccountTakesTheLongestIDItsOrganizationSpellsOfThoseAnotherMacMoved(t *testing.T) {
 	const (
 		first  = "[[account]]\nid = \"first\"  # do not edit: links the account to its history\n\n"
@@ -344,10 +320,6 @@ func TestAnAccountTakesTheLongestIDItsOrganizationSpellsOfThoseAnotherMacMoved(t
 	}
 }
 
-// A second Mac upgrading with the config another Mac moved, which names two
-// accounts whose organizations' ids clash, its token files still by their
-// old ids: each token file joins the longest id its organization spells, so
-// neither joins the other's, though the later's file is the first asked.
 func TestATokenFileJoinsTheLongestIDItsOrganizationSpellsOfThoseAnotherMacMoved(t *testing.T) {
 	const tokenA, tokenB = "test-token-alpha", "test-token-beta"
 	f := newFixture(t)
@@ -422,9 +394,6 @@ func TestARefusalCountsOnlyOnceItHasLasted(t *testing.T) {
 	}
 }
 
-// A refusal has lasted only where it's heard throughout: each refusal heard
-// within Lasts of the one before, and no answer naming the organization nor a
-// token file that can't be read between, though the API not answering may be.
 func TestARefusalHasLastedOnlyWhereHeardThroughout(t *testing.T) {
 	const (
 		refuses  = "refuses"
@@ -464,8 +433,7 @@ func TestARefusalHasLastedOnlyWhereHeardThroughout(t *testing.T) {
 
 			for _, a := range tc.attempts {
 				at = now.Add(a.at)
-				// Work's token goes unanswered while personal's names its
-				// organization, so the move waits on it, rather than end there.
+				// Work's token goes unanswered while personal's is named, so the move waits on it.
 				o.silent = map[string]bool{personalToken: a.token == silent, workToken: a.token == names}
 				o.refused = map[string]int{personalToken: always}
 				if a.token == names {

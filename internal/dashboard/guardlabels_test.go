@@ -6,16 +6,13 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// labelsOwner is the file that owns a column of accounts' names: its least
-// and its most, which no other file of the dashboard names.
 const labelsOwner = "internal/dashboard/labelcolumn.go"
 
 func labelBoundSays(name string) string {
 	return name + " names a column of names' bound; take the column, its least or a sentence's cut from " + labelsOwner
 }
 
-// No file of the dashboard's but labelsOwner names a column of names' least
-// or its most, so every column of names takes its bounds from one owner.
+// So every column of names takes its bounds from one owner.
 func TestOnlyTheOwnerNamesAColumnOfNamesBounds(t *testing.T) {
 	t.Parallel()
 	root := sourcecheck.ModuleRoot(t)

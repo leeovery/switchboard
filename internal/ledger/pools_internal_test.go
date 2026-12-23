@@ -9,14 +9,10 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// A pool an account did no work in, as one a move of no session off it named
-// alone, is none of its pools, so its day lists the same pools made afresh,
-// made again over itself and merged with a day of no work.
 func TestAPoolOfNoWorkIsNoneOfAnAccountsPoolsHoweverItsDayIsMade(t *testing.T) {
 	const date = "2026-10-05"
 	at := time.Date(2026, 10, 5, 9, 0, 0, 0, time.Local)
-	// request is a request of the session given, in the pool given, answered
-	// on the account given, moved off from where it's given.
+	// from is "" if it moved no session.
 	request := func(id, session, account, from, pool string) Line {
 		return Line{At: at, Request: id, Kind: KindMessage, Session: session, Model: "claude-opus-5-5", Account: account, Reason: "sticky",
 			From: from, Pool: pool, Status: 200, Attempts: 1}
@@ -24,8 +20,7 @@ func TestAPoolOfNoWorkIsNoneOfAnAccountsPoolsHoweverItsDayIsMade(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []Line
-		// pool is the pool side's day names, and pools the pools it lists,
-		// by their ids.
+		// pool is the pool the day names, and pools those it lists.
 		pool  string
 		pools []string
 	}{
@@ -64,7 +59,6 @@ func TestAPoolOfNoWorkIsNoneOfAnAccountsPoolsHoweverItsDayIsMade(t *testing.T) {
 	}
 }
 
-// sidesDay is side's day in s.
 func sidesDay(s Summary) AccountDay {
 	i := slices.IndexFunc(s.Accounts, func(a AccountDay) bool { return a.Account == "side" })
 	if i < 0 {
@@ -73,7 +67,6 @@ func sidesDay(s Summary) AccountDay {
 	return s.Accounts[i]
 }
 
-// idsOf are the ids of pools, in their order.
 func idsOf(pools []PoolDay) []string {
 	var ids []string
 	for _, p := range pools {

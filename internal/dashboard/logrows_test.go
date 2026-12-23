@@ -14,20 +14,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The usages of the rows of each kind's answers: a turn's, reading its
-// context from the cache; and a move's, writing a million tokens of it again
-// for an hour, worth $8 of Claude Opus 5.5.
+// Writing a million tokens for an hour is worth $8 on Claude Opus 5.5.
 const (
 	aTurnsUsage = `{"input_tokens":3,"cache_read_input_tokens":180000,"cache_creation_input_tokens":2000,"cache_creation":{"ephemeral_1h_input_tokens":2000},"output_tokens":900}`
 	aMovesUsage = `{"input_tokens":3,"cache_creation_input_tokens":1000000,"cache_creation":{"ephemeral_1h_input_tokens":1000000},"output_tokens":1200}`
 )
 
-// rowsOfEachKind are the lines and the stream of d28c's requests of each
-// kind the Requests draw, at 14:42:00 on 1 October: its first, on work, at
-// 14:30:00; a move to side after work's limit and then personal's, writing
-// its context again, at 14:35:00; a 429 every account refused, passed on, at
-// 14:36:00; and two in flight, answering since 14:41:40 and asking since
-// 14:41:56.
 func rowsOfEachKind() ([]ledger.Line, views.Stream, time.Time) {
 	opened := time.Date(2026, 10, 1, 14, 30, 0, 0, now.Location())
 	at := opened.Add(12 * time.Minute)
@@ -50,14 +42,11 @@ func rowsOfEachKind() ([]ledger.Line, views.Stream, time.Time) {
 	return []ledger.Line{first, moved, refused}, stream, at
 }
 
-// inked is a cell a test holds a row to: the first of the text given in the
-// row, drawn in the ink given.
 type inked struct {
 	text string
 	ink  ink
 }
 
-// The inks a row's cells are held to.
 var (
 	modeMark      = ink{token: theme.AccentMode, bold: true}
 	keyMark       = ink{token: theme.AccentKey, bold: true}
@@ -66,15 +55,6 @@ var (
 	attention     = ink{token: theme.AccentAttention}
 )
 
-// The Requests draw each kind of row in its columns at each width the design
-// checks: a session's first, ▲ in accent.mode; a move, ▸ in accent.key, its
-// routing cut where the column's short of it, the cost of writing its
-// context again kept whole, in accent.attention; a request every account
-// refused, ■ and its status in bold state.destructive; and two in flight, ↓
-// answering and ↑ asking, each mark bold in accent.key, its took counting in
-// accent.key, and what it's doing bold in accent.key. Each is the design's
-// at its width, cut with an ellipsis where it's cut, so a row reaching the
-// last column ends there, whole.
 func TestTheRequestsDrawEachKindOfRowAtEachWidth(t *testing.T) {
 	lines, stream, at := rowsOfEachKind()
 	p := requestsOf(views.LogSources{From: at, Stream: stream, Now: at}, lines)
@@ -158,8 +138,6 @@ func TestTheRequestsDrawEachKindOfRowAtEachWidth(t *testing.T) {
 	}
 }
 
-// endsAtTheLast reports whether one of rows, drawn on the canvas c from row
-// top, reaches the last of width columns, its cell there last.
 func endsAtTheLast(c *canvas, rows []string, top, width int, last string) bool {
 	for i, r := range rows {
 		if utf8.RuneCountInString(r) == width && c.at(width-1, top+i).glyph == last {
@@ -169,8 +147,6 @@ func endsAtTheLast(c *canvas, rows []string, top, width int, last string) bool {
 	return false
 }
 
-// inkedOn are the cells of row i the inks given hold, none where they hold none
-// of it.
 func inkedOn(inks [][]inked, i int) []inked {
 	if i < len(inks) {
 		return inks[i]
@@ -178,8 +154,6 @@ func inkedOn(inks [][]inked, i int) []inked {
 	return nil
 }
 
-// inkOfText is the ink of the first cell of the first of text in the row y
-// of the canvas c, whose text is row: the zero ink where it holds none.
 func inkOfText(c *canvas, y int, row, text string) ink {
 	before, _, found := strings.Cut(row, text)
 	if !found {

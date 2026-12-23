@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// limitedDay is an account's day, of the models' days given, on which it
-// reached the limits of the windows given.
 func limitedDay(id string, windows []string, models ...ledger.ModelDay) ledger.AccountDay {
 	a := account(id, models...)
 	for _, w := range windows {
@@ -18,10 +16,6 @@ func limitedDay(id string, windows []string, models ...ledger.ModelDay) ledger.A
 	return a
 }
 
-// acrossTheMonthsEnd are the days from 29 September, the ledger's first, to
-// today: work's, side's and spare's requests in September, work reaching its
-// 5-hour limit, and in October, side reaching both its windows', and an
-// unpriced model and requests without usage.
 var acrossTheMonthsEnd = daysFrom("2026-09-29",
 	day("2026-09-29",
 		limitedDay("work", []string{"5h"}, sent("claude-opus-5-5", 1, opusUsage)),
@@ -43,21 +37,15 @@ func TestByMonthIsEachMonthsRequestsWorthAndLimitsAgainstThePlans(t *testing.T) 
 		want     string
 	}{
 		{
-			// Begun today, the ledger prices the month so far from today to
-			// its end, 25 days at 12/365 of a month, with no ratio, two of
-			// the three accounts' plans known.
+			// From today, 25 days at 12/365 of a month, two of three plans known.
 			name: "the empty ledger: the month so far from its first day, and no ratio", days: daysFrom("2026-10-07"),
 			want: `[{"month":"2026-10","requests":0,"cost":180.82191780822,"plans":{"known":2,"of":3}}]`,
 		},
 		{name: "one day", days: daysFrom("2026-10-07", day("2026-10-07", account("work", sent("claude-opus-5-5", 2, inputUsage)))),
 			want: `[{"month":"2026-10","requests":2,"worth":4,"cost":180.82191780822,"plans":{"known":2,"of":3},"by_family":[{"family":"opus","worth":4}]}]`},
 		{
-			// September, which the ledger began part-way through, costs its
-			// plans from the ledger's first day, the 29th, 2 days at 12/365
-			// of a month, and spare, on no plan known, adds nothing to the
-			// cost or the worth against it: (7.60 + 2) / 14.47. Of October,
-			// whole, so far, the requests are messages alone, and the worth
-			// names what it can't price.
+			// September from the 29th is 2 days at 12/365 of a month, and spare has no
+			// plan: (7.60 + 2) / 14.47.
 			name: "across a month's end",
 			days: acrossTheMonthsEnd,
 			want: `[{"month":"2026-09","requests":3,"worth":17.6,"cost":14.465753424658,"against":0.6636363636363423,"plans":{"known":2,"of":3},` +
@@ -102,8 +90,7 @@ func TestAMonthAPlanPriceChangedInCostsItsPriceOnItsFirstDay(t *testing.T) {
 			want: `[{"month":"2026-09","requests":0,"cost":200,"against":0,"plans":{"known":1,"of":1}},` +
 				`{"month":"2026-10","requests":0,"cost":250,"plans":{"known":1,"of":1}}]`},
 		{
-			// September from the 20th is 11 days at 12/365 of a month, at
-			// the price of the ledger's first day.
+			// September from the 20th is 11 days at 12/365 of a month.
 			name: "the month the ledger began in, at its first day's price", began: "2026-09-20",
 			want: `[{"month":"2026-09","requests":0,"cost":90.41095890411,"against":0,"plans":{"known":1,"of":1}},` +
 				`{"month":"2026-10","requests":0,"cost":250,"plans":{"known":1,"of":1}}]`,

@@ -11,15 +11,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// seen is a cell as a terminal shows it: its glyph, its colours, and
-// whether it's bold.
 type seen struct {
 	glyph  rune
 	fg, bg shade
 	bold   bool
 }
 
-// String reads as a failure names the cell.
 func (s seen) String() string {
 	weight := ""
 	if s.bold {
@@ -28,14 +25,11 @@ func (s seen) String() string {
 	return fmt.Sprintf("%q %s on %s%s", s.glyph, s.fg, s.bg, weight)
 }
 
-// shade is a colour SGR sets in 24 bits, or none, where it leaves the
-// terminal's own.
 type shade struct {
 	r, g, b uint8
 	set     bool
 }
 
-// shadeOf is c as SGR sets it: none where c is nil.
 func shadeOf(c color.Color) shade {
 	if c == nil {
 		return shade{}
@@ -44,7 +38,6 @@ func shadeOf(c color.Color) shade {
 	return shade{r: uint8(r >> 8), g: uint8(g >> 8), b: uint8(b >> 8), set: true}
 }
 
-// String reads as a hex colour, or "default" where none is set.
 func (s shade) String() string {
 	if !s.set {
 		return "default"
@@ -52,15 +45,13 @@ func (s shade) String() string {
 	return fmt.Sprintf("#%02X%02X%02X", s.r, s.g, s.b)
 }
 
-// near reports whether s and o are one colour, a channel one apart at most,
-// as the frames' generator rounded a half to even, where Go's mixing rounds
-// it away from zero: the shades tests give from it.
+// The frames' generator rounds a half to even, and Go's mixing away from zero,
+// so a channel may be one apart.
 func (s shade) near(o shade) bool {
 	apart := func(x, y uint8) bool { return max(x, y)-min(x, y) <= 1 }
 	return s.set == o.set && apart(s.r, o.r) && apart(s.g, o.g) && apart(s.b, o.b)
 }
 
-// or is s, or o where s isn't set.
 func (s shade) or(o shade) shade {
 	if s.set {
 		return s
@@ -68,12 +59,6 @@ func (s shade) or(o shade) shade {
 	return o
 }
 
-// screenOf reads rows of ANSI into the cells a terminal shows, a glyph a
-// cell, each in the pen SGR left set, which carries on from cell to cell and
-// row to row until it's reset. It fails the test on anything it would read
-// otherwise than a terminal shows it: an escape that isn't SGR, an SGR
-// attribute but bold, a colour that isn't 24-bit, or a glyph not a cell
-// wide.
 func screenOf(t *testing.T, rows []string) [][]seen {
 	t.Helper()
 	cells := make([][]seen, len(rows))
@@ -96,8 +81,6 @@ func screenOf(t *testing.T, rows []string) [][]seen {
 	return cells
 }
 
-// apply sets the pen as the SGR sequence s starts with says, and returns the
-// sequence's length in bytes.
 func (s *seen) apply(t *testing.T, sgr string) int {
 	t.Helper()
 	end := strings.IndexByte(sgr, 'm')
@@ -135,7 +118,6 @@ func (s *seen) apply(t *testing.T, sgr string) int {
 	return end + 1
 }
 
-// channel is a colour's channel as SGR gives it.
 func channel(t *testing.T, code string) uint8 {
 	t.Helper()
 	n, err := strconv.ParseUint(code, 10, 8)
@@ -145,8 +127,6 @@ func channel(t *testing.T, code string) uint8 {
 	return uint8(n)
 }
 
-// seenAt is the cell at x along row y, or a blank one where none was drawn,
-// as a terminal shows what wasn't written.
 func seenAt(cells [][]seen, x, y int) seen {
 	if y >= len(cells) || x >= len(cells[y]) {
 		return seen{glyph: ' '}

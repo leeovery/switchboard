@@ -17,17 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionPage prints the page of the session given names, in the pool pooled
-// names, as sessionsPool has it, among the router's sessions there, telling
-// errOut where the router can't say whether it runs: its work in that pool
-// alone, and of one with none there, that there's no such session in it.
-// Where pooled names none, it's of every pool's sessions, the page of the
-// session's work in the pool it's in now, as sessionIn reads it. One read
-// of the ledger gives both the sessions given is named among, as
-// views.NamedAmong names it, and the page, but of a session split between
-// pools, read again in its pool: given is read too, as the whole id of a
-// session of an earlier day. The page names the pool it's of, its text as
-// filedPool's heading heads it, its JSON as pooledPage gives it.
 func (a *app) sessionPage(ctx context.Context, out, errOut io.Writer, given, pooled string, asJSON bool) error {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -78,19 +67,12 @@ func (a *app) sessionPage(ctx context.Context, out, errOut io.Writer, given, poo
 	return writeSessionPage(out, page, now)
 }
 
-// pooledPage is a session's page as its JSON gives it: the page, and the
-// pool it's of, by its id and its label, once the config has pools, as
-// every verb's JSON gives a pool.
 type pooledPage struct {
 	views.SessionPage
 	Pool      string `json:"pool,omitempty"`
 	PoolLabel string `json:"pool_label,omitempty"`
 }
 
-// sessionsPool returns the pool a session given is looked for in, named or
-// not: none, for whatever pool it's in, where none is named, and in a config
-// with no pools; else the one named, as filedPool has it of cfg, of the files
-// in the state directory dir, failing as it does.
 func (a *app) sessionsPool(ctx context.Context, cfg *config.Config, dir, named string) (filedPool, error) {
 	if named == "" {
 		return filedPool{}, nil
@@ -99,13 +81,7 @@ func (a *app) sessionsPool(ctx context.Context, cfg *config.Config, dir, named s
 	return pool, err
 }
 
-// runsElsewhere fails where the session with the given id, looked for in the
-// pool with the id pool, isn't among those the router lists running there,
-// running, but is among those it lists in every pool, so its page isn't
-// shown as ended or idle there: as findSession refuses a session the router
-// hasn't seen in the pool named. It's nil where no pool is named, and where
-// the router can't say, as unlisted says, or lists it nowhere, the page
-// then the ledger's.
+// A session running in another pool is refused, not shown as ended in this one.
 func (a *app) runsElsewhere(ctx context.Context, pool string, running []status.Session, unlisted bool, id string) error {
 	if pool == "" || unlisted || views.Routed(running, id) != nil {
 		return nil
@@ -121,11 +97,6 @@ func (a *app) runsElsewhere(ctx context.Context, pool string, running []status.S
 	return fmt.Errorf("%w %s in pool %s: it runs in another; name that one with --pool, or none", router.ErrUnknownSession, redact.Text(id), prose.Clean(pool))
 }
 
-// writeSessionPage writes p as a session's page's text, at now: its id cut
-// short and its directory; what it's doing, where it runs and why, and when
-// it started; its models, while it runs, else how long its lines are kept;
-// the accounts it ran on, a row each; and its totals, then its turns, a row
-// each, newest first; each account named as the page names it.
 func writeSessionPage(out io.Writer, p views.SessionPage, now time.Time) error {
 	heading := "session " + status.ShortID(prose.Clean(p.Session))
 	if p.Dir != "" {
@@ -158,17 +129,10 @@ func writeSessionPage(out io.Writer, p views.SessionPage, now time.Time) error {
 	return err
 }
 
-// startedSaid says when the session p started, at now, and how it has run
-// since, as row 6 says them: "started 12:02 · 2h 40m", "started yesterday
-// 16:40 · resumed 09:12", or "started yesterday 13:20 · ran 5h 27m".
 func startedSaid(p views.SessionPage, now time.Time) string {
 	return "started " + p.StartedSaid(now) + " · " + p.RanSaid(now)
 }
 
-// goesOrKept says, of the session p while it runs, as its Runs says, where
-// each of its models goes, as its Goes has them, as the page's row 7 names
-// them: "opus-5-5 → side   haiku-4-5 → side"; of one ended, until when the
-// ledger keeps the lines of its first day, as views.KeptUntil says it.
 func goesOrKept(p views.SessionPage, now time.Time) string {
 	if !p.Runs() {
 		return views.KeptUntil(p.KeptUntil, now)
@@ -180,9 +144,6 @@ func goesOrKept(p views.SessionPage, now time.Time) string {
 	return strings.Join(goes, "   ")
 }
 
-// ranOnRows are the rows of the accounts the session p ran on, at now: each
-// with its time there, as its Stays say it; its requests; the points of each
-// window they took, as PointsSaid says them; and their worth.
 func ranOnRows(p views.SessionPage, now time.Time) [][]string {
 	var rows [][]string
 	for _, s := range p.Stays(now) {
@@ -191,11 +152,8 @@ func ranOnRows(p views.SessionPage, now time.Time) [][]string {
 	return rows
 }
 
-// turnHeads are the heads of the columns of a session's turns.
 var turnHeads = []string{"#", "started", "took", "requests", "tools", "read", "written", "out", "worth", "on"}
 
-// turnRows are the rows of the session p's turns, newest first, at now,
-// under their heads.
 func turnRows(p views.SessionPage, now time.Time) [][]string {
 	rows := [][]string{turnHeads}
 	for _, t := range p.Turns {
@@ -205,8 +163,6 @@ func turnRows(p views.SessionPage, now time.Time) [][]string {
 	return rows
 }
 
-// turnTook says how long a turn took, at now, as its Took says it, as "3m";
-// and of one still going, "…" after it.
 func turnTook(t views.Turn, now time.Time) string {
 	minutes, going := t.Took(now)
 	if going {
@@ -215,8 +171,6 @@ func turnTook(t views.Turn, now time.Time) string {
 	return minutes
 }
 
-// accountsSaid says the accounts a turn went to, in the order it did, as the
-// page draws a turn that moved, each as its Said names it: "work → side".
 func accountsSaid(names []status.AccountName) string {
 	said := make([]string, len(names))
 	for i, n := range names {

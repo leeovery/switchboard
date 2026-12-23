@@ -16,14 +16,12 @@ import (
 )
 
 const (
-	// personalToken is personal's token, when a test gives it one.
 	personalToken = "test-token-personal"
-	// notAToken is what a token file holds that holds more than a token.
+	// More than a token.
 	notAToken = "test-token-one test-token-two"
 )
 
-// withoutWork is testConfigured once work has left it, which leaves side
-// the primary.
+// side becomes the primary.
 var withoutWork = config.Accounts{{ID: "side", Label: "Side", Primary: true}, {ID: "personal", Label: "Personal"}}
 
 func TestTheTokensOfAnAccountThatLeftTheConfigAreThePrimarysOnce(t *testing.T) {
@@ -41,7 +39,7 @@ func TestTheTokensOfAnAccountThatLeftTheConfigAreThePrimarysOnce(t *testing.T) {
 		t.Error("the state file keeps work's tokens as its own, want them kept as side's alone")
 	}
 
-	// A token work's file comes to hold after it left the config isn't side's.
+	// What work's file holds after work left isn't side's.
 	f.files.set(tokenstest.Files{"work": renewedToken, "side": sideToken})
 	f.look()
 	f.retire(heirs{accounts: withoutWork})
@@ -49,7 +47,6 @@ func TestTheTokensOfAnAccountThatLeftTheConfigAreThePrimarysOnce(t *testing.T) {
 		t.Error("the token work's file came to hold after it left the config counts as side's, want not")
 	}
 
-	// A week on, work's token is forgotten, and not taken up again.
 	clock.now = start.Add(formerFor)
 	f.accounts.forget(clock.now)
 	f.retire(heirs{accounts: withoutWork})
@@ -68,7 +65,7 @@ func TestAnAccountBackInTheConfigHasItsTokensBack(t *testing.T) {
 	side, _ := f.accounts.byID("side")
 	work, _ := f.accounts.byID("work")
 
-	// A config caught while it's edited leaves work out; then it's back.
+	// The config was caught mid-edit, then work is back.
 	f.retire(heirs{accounts: withoutWork})
 	f.retire(heirs{accounts: config.Accounts(testConfigured)})
 	if side.secret.was(workHash, start) {
@@ -91,24 +88,19 @@ func TestAnAccountBackInTheConfigHasItsTokensBack(t *testing.T) {
 func TestTokenFilesAreTakenUpAsTheyChange(t *testing.T) {
 	tests := []struct {
 		name string
-		// before is what the token files hold as the router starts, testTokens
-		// unless given, and after what they hold as it looks again, twice.
+		// before is testTokens if nil. after is what the files hold at two
+		// looks.
 		before, after tokenstest.Files
-		// wantSendable are the accounts requests can go out on after, and
-		// wantWork the token work goes out on.
-		wantSendable []string
-		wantWork     string
-		// wantWorkRouted is whether a request carrying the token work had as
-		// the router started is routed as work's.
+		// wantWork is the token work goes out on.
+		wantSendable   []string
+		wantWork       string
 		wantWorkRouted bool
-		// wantLog is the line the change is logged with, if any.
-		wantLog []string
+		wantLog        []string
 		// wantKept is whether the state file hears of the change, and
-		// wantReplanned whether the priming schedule is worked out again.
+		// wantReplanned whether priming is planned again.
 		wantKept, wantReplanned bool
-		// wantReplaced are the accounts heard to go out on another token,
-		// wantGained those heard to have a usable token again, and wantLost
-		// those heard to have none.
+		// wantReplaced go out on another token, wantGained have one again, and
+		// wantLost have none.
 		wantReplaced, wantGained, wantLost []string
 	}{
 		{
@@ -219,8 +211,7 @@ func TestTokenFilesAreTakenUpAsTheyChange(t *testing.T) {
 
 func TestAnAccountLosesItsTokenOnlyOnceItsFileHoldsNoneTwoLooksInARow(t *testing.T) {
 	tests := []struct {
-		name string
-		// caught is what the token files hold as a look catches work's.
+		name   string
 		caught tokenstest.Files
 	}{
 		{name: "emptied, as a writer does before it writes the token", caught: tokenstest.Files{"work": "", "side": sideToken}},
@@ -308,8 +299,7 @@ func TestAnAccountWhoseTokenFileIsBackGoesOutOnWhatItHolds(t *testing.T) {
 
 func TestAnAccountThatGoesOutOnAnotherTokenIsNoLongerHeldBackByTheRefusalOfItsLast(t *testing.T) {
 	tests := []struct {
-		name string
-		// takeUp has work take up the token its file holds.
+		name   string
 		takeUp func(r *Router)
 	}{
 		{name: "as the router looks at the token files", takeUp: func(r *Router) { r.upkeep.tokens.look() }},
@@ -375,24 +365,19 @@ func TestTokenFilesAreTakenUpForTheStateFile(t *testing.T) {
 	}
 }
 
-// testTokenFiles takes up what the token files hold, counting the changes it
-// tells of.
 type testTokenFiles struct {
 	*tokenFiles
 	files           *changingFiles
 	kept, replanned int
-	// records are when each token was taken, by the token, as the records
-	// beside the token files say: none of a token without one.
+	// By token, as the records beside the files say. A token without one has
+	// none.
 	records map[string]time.Time
-	// renewed are the accounts heard to go out on another token, in turn,
-	// regained those heard to have a usable token again, and forgone those
-	// heard to have none.
+	// renewed go out on another token, regained have one again, and forgone
+	// have none.
 	renewed, regained, forgone []string
 }
 
-// newTestTokenFiles returns what takes up testConfigured's token files, as
-// after holds them, having read them first as before held them, at start's
-// time.
+// The files were read first as before has them, at start.
 func newTestTokenFiles(before, after tokenstest.Files) *testTokenFiles {
 	f := &testTokenFiles{files: &changingFiles{files: after}}
 	f.tokenFiles = &tokenFiles{
@@ -411,7 +396,6 @@ func newTestTokenFiles(before, after tokenstest.Files) *testTokenFiles {
 	return f
 }
 
-// changingFiles are token files a test changes as it goes.
 type changingFiles struct {
 	files tokenstest.Files
 }
@@ -424,7 +408,6 @@ func (c *changingFiles) read(id string) (tokens.Token, error) {
 	return c.files.Read(id)
 }
 
-// checkNoToken checks the log shows no token.
 func checkNoToken(t *testing.T, log *logstest.Log) {
 	t.Helper()
 	for _, token := range []string{workToken, sideToken, renewedToken, personalToken} {

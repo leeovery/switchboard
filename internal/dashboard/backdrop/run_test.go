@@ -34,13 +34,10 @@ func TestTheMouseMovingOrLetGoNeverReachesTheScreen(t *testing.T) {
 	}
 }
 
-// stepped is a screen counting the steps it's told to take, which quits
-// once it has taken one.
 type stepped struct {
 	steps int
 }
 
-// step is a step a stepped screen takes.
 type step struct{}
 
 func (s stepped) Init() tea.Cmd {
@@ -64,8 +61,7 @@ func (s stepped) Backdrop() backdrop.Backdrop {
 }
 
 func TestAFilterHeedingTheScreenIsGivenItAsItsLastStepLeftIt(t *testing.T) {
-	// Bubble Tea reads these itself: set, they have it write a trace, or a
-	// log of a panic it recovers from in the working directory.
+	// Set, these have Bubble Tea write a trace or panic log in the working directory.
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
 	quitting := -1
@@ -95,23 +91,16 @@ func TestAFilterHeedingTheScreenPassesOverAModelRunDidntWrap(t *testing.T) {
 	}
 }
 
-// payload is what a screen holds, as the dashboard's model holds its ledger.
 type payload struct {
 	read []byte
 }
 
-// replacing is a screen whose first step replaces the payload it started
-// with, then has it collected and notes, in let, whether the payload it
-// started with, first, was let go: as a turn has the dashboard's model let
-// go of the ledger it opened with.
 type replacing struct {
 	held  *payload
 	first weak.Pointer[payload]
 	let   *bool
 }
 
-// collected is what the screen found of the payload it started with, once
-// it was replaced and collected.
 type collected struct {
 	let bool
 }
@@ -144,17 +133,11 @@ func (s replacing) Backdrop() backdrop.Backdrop {
 	return backdrop.Backdrop{}
 }
 
-// startingWithPayload is a replacing screen and the payload it starts with,
-// which nothing but the screen holds.
 func startingWithPayload(let *bool) replacing {
 	held := &payload{read: make([]byte, 1<<10)}
 	return replacing{held: held, first: weak.Make(held), let: let}
 }
 
-// Nothing of a screen a step has left behind stays reachable while Bubble
-// Tea runs: the payload a screen started with, once a step replaces it, is
-// collected, though Bubble Tea keeps the model it was started with till it
-// stops.
 func TestAScreenAStepLeftBehindIsLetGoWhileItRuns(t *testing.T) {
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
@@ -168,8 +151,6 @@ func TestAScreenAStepLeftBehindIsLetGoWhileItRuns(t *testing.T) {
 	}
 }
 
-// stopping is a screen whose background is set, which stops, at its first
-// step, as stop has it.
 type stopping struct {
 	back backdrop.Backdrop
 	stop func(stopping) (tea.Model, tea.Cmd)
@@ -194,9 +175,6 @@ func (s stopping) Backdrop() backdrop.Backdrop {
 	return s.back
 }
 
-// However a screen stops that Bubble Tea catches, Run puts back the
-// terminal's background, then, last, once Bubble Tea has written its last,
-// throws away what was typed and never read, once.
 func TestRunThrowsAwayWhatWasTypedUnreadLastHoweverTheScreenStops(t *testing.T) {
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
@@ -229,8 +207,6 @@ func TestRunThrowsAwayWhatWasTypedUnreadLastHoweverTheScreenStops(t *testing.T) 
 	}
 }
 
-// What a screen reads that isn't a terminal is left as it is: nothing of it
-// is thrown away as the screen stops.
 func TestUnreadLeavesWhatIsntATerminalAlone(t *testing.T) {
 	r, w, err := os.Pipe()
 	if err != nil {

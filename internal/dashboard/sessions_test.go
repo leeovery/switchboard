@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// What the preferences keep of Sessions reads back as it was kept: the
-// sub-tab, by its name; never the row chosen, which is the run's alone.
 func TestSessionsChoicesAreKeptByNameAndReadBack(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -37,8 +35,6 @@ func TestSessionsChoicesAreKeptByNameAndReadBack(t *testing.T) {
 	}
 }
 
-// What the preferences kept that names nothing Sessions knows, as a later
-// build's, shows as Sessions opens: the Switchboard.
 func TestSessionsChoicesKeptThatNameNothingReadAsItOpens(t *testing.T) {
 	for _, kept := range []theme.SessionsPrefs{{View: "lanes"}, {View: "List"}, {}} {
 		if got := SessionsKept(kept); !reflect.DeepEqual(got, SessionsShown{}) {
@@ -47,10 +43,6 @@ func TestSessionsChoicesKeptThatNameNothingReadAsItOpens(t *testing.T) {
 	}
 }
 
-// Sessions' heading row names it and its sub-tabs, the one shown picked out,
-// and [ ] after them, as sessions-switchboard-160 draws it, and on the List
-// the period's dial at its right; on a phone, its sub-tabs set apart after
-// its name, as sessions-phone-52 draws them.
 func TestSessionsHeadingRow(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -81,9 +73,6 @@ func TestSessionsHeadingRow(t *testing.T) {
 	}
 }
 
-// sessionsOnTheBoard is Sessions with d28c on work and side, a row on each,
-// and 7f3a and 41e0 on side, as the patch keeps them; the List's log listing
-// 41e0, then d28c, then 9c2e, ended today.
 func sessionsOnTheBoard(shown SessionsView) SessionsShown {
 	calls := []views.Call{
 		{Session: "41e0", Account: "side"},
@@ -98,10 +87,6 @@ func sessionsOnTheBoard(shown SessionsView) SessionsShown {
 	return SessionsShown{Shown: shown, Patched: views.Patch(views.Patched{}, calls, nil), Calls: calls, Log: log}
 }
 
-// ↑ and ↓ step through the rows top to bottom, no further than the first and
-// the last: on the Switchboard, the calls, the lines in the accounts' order,
-// each row of a session on two accounts a stop of its own; on the List, its
-// sessions, ended or not. From none, ↓ chooses the first and ↑ the last.
 func TestSessionsUpAndDownStepThroughTheRows(t *testing.T) {
 	accounts := []string{"work", "personal", "side"}
 	board, list := sessionsOnTheBoard(SessionsSwitchboard), sessionsOnTheBoard(SessionsList)
@@ -136,9 +121,6 @@ func TestSessionsUpAndDownStepThroughTheRows(t *testing.T) {
 	}
 }
 
-// [ and ] turn the sub-tab, round, the choice kept where its session shows on
-// the other, on the Switchboard its first row, else ended; a click shows the
-// sub-tab it's on, and no other.
 func TestSessionsSubTabTurnsKeepingTheChoiceWhereItsSessionShows(t *testing.T) {
 	accounts := []string{"work", "personal", "side"}
 	tests := []struct {
@@ -187,11 +169,6 @@ func TestSessionsSubTabTurnsKeepingTheChoiceWhereItsSessionShows(t *testing.T) {
 	}
 }
 
-// The choice follows its session from look to look: kept on its row where it
-// still shows, a row in two groups among them; else on its session's first
-// row, as where a move took it to another account; else it ends, as once
-// the router stops listing it, or the List lets it go. While the List awaits
-// its log, the choice is kept, for the log to keep once it's built.
 func TestSessionsChoiceFollowsItsSessionFromLookToLook(t *testing.T) {
 	accounts := []string{"work", "personal", "side"}
 	tests := []struct {
@@ -223,8 +200,6 @@ func TestSessionsChoiceFollowsItsSessionFromLookToLook(t *testing.T) {
 	}
 }
 
-// esc deselects, reporting a change only where there was one; enter
-// opens a page only while a row is chosen; a click chooses the row it's on.
 func TestSessionsChoiceEndsOpensAndIsClicked(t *testing.T) {
 	s := sessionsOnTheBoard(SessionsSwitchboard)
 	if _, changed := s.Unchosen(); changed || s.Opens() {
@@ -239,9 +214,6 @@ func TestSessionsChoiceEndsOpensAndIsClicked(t *testing.T) {
 	}
 }
 
-// The Switchboard's lines are the moment's accounts, in their order, each a
-// row a window the live views list of it: each model's own only where some
-// account has used it.
 func TestTheSwitchboardsLinesAreTheMomentsAccounts(t *testing.T) {
 	for _, tt := range []struct {
 		fable   float64
@@ -257,8 +229,6 @@ func TestTheSwitchboardsLinesAreTheMomentsAccounts(t *testing.T) {
 	}
 }
 
-// The List scrolls a row at a time; the Switchboard, where it scrolls, an
-// account at a time.
 func TestSessionsListScrollsRowsAndTheSwitchboardAccounts(t *testing.T) {
 	f := frameOf(160, 37)
 	f.View = Sessions

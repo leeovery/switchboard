@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// logHelpPart is the part of the Log's help headed heading: false where
-// there's none.
 func logHelpPart(heading string) (helpPart, bool) {
 	parts := Frame{View: Log}.logHelp()
 	if i := slices.IndexFunc(parts, func(p helpPart) bool { return p.heading == heading }); i >= 0 {
@@ -40,9 +38,6 @@ func TestLogHelpListsItsKeysThenEachPartInTheDesignsOrder(t *testing.T) {
 	}
 }
 
-// Every mark a request's row can lead with is explained once, drawn as the
-// table draws it, in the order the table picks the first that applies; and
-// the event kinds' marks as LATELY's help explains them.
 func TestLogHelpExplainsEachMarkAsTheTableDrawsIt(t *testing.T) {
 	requests, _ := logHelpPart("REQUESTS")
 	var got []line
@@ -62,9 +57,6 @@ func TestLogHelpExplainsEachMarkAsTheTableDrawsIt(t *testing.T) {
 	}
 }
 
-// Every column is explained by its head, drawn in text.subtle as the heads
-// are, with what it holds: those shown at first in the table's order, then
-// the extras f shows.
 func TestLogHelpExplainsEveryColumnByItsHead(t *testing.T) {
 	columns, _ := logHelpPart("COLUMNS")
 	var heads []string
@@ -83,8 +75,6 @@ func TestLogHelpExplainsEveryColumnByItsHead(t *testing.T) {
 	}
 }
 
-// Help says all the find matches a session by, and that esc has a paused
-// table follow before it clears a filter.
 func TestLogHelpSaysWhatTheFindMatchesAndWhatEscDoesFirst(t *testing.T) {
 	find, _ := logHelpPart("FIND")
 	said := strings.Join(plainLines(find.says), " ")
@@ -98,8 +88,6 @@ func TestLogHelpSaysWhatTheFindMatchesAndWhatEscDoesFirst(t *testing.T) {
 	}
 }
 
-// Help says what the ledger never keeps, in the words a request's details
-// say it.
 func TestLogHelpSaysWhatTheLedgerNeverKeeps(t *testing.T) {
 	never, _ := logHelpPart("NEVER KEPT")
 	if said := plainLines(never.says); len(said) != 1 || !strings.Contains(said[0], ledgerNeverKeeps) {

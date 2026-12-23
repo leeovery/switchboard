@@ -73,8 +73,7 @@ func TestTheCompletionsCompleteCommandsAndFlags(t *testing.T) {
 		name string
 		args []string
 		want []string
-		// not is what's never completed.
-		not []string
+		not  []string
 	}{
 		{name: "commands", args: []string{"__complete", ""}, want: []string{"\nsetup\t", "\nstatus\t", "\nusage\t"}, not: []string{"\ncompletion\t"}},
 		{name: "a command's flags", args: []string{"__complete", "status", "--"}, want: []string{"\n--json\t"}},
@@ -97,9 +96,6 @@ func TestTheCompletionsCompleteCommandsAndFlags(t *testing.T) {
 	}
 }
 
-// shellFile is switchboard's file for sh, in dir, its shell directory, bin
-// its bin directory, as a command tree from deps writes it, its completions
-// loaded.
 func shellFile(t *testing.T, deps cli.Deps, sh shell.Shell, dir, bin string) []byte {
 	t.Helper()
 	text, err := shell.Init(sh, dir, bin, completion(t, deps, sh))
@@ -109,8 +105,6 @@ func shellFile(t *testing.T, deps cli.Deps, sh shell.Shell, dir, bin string) []b
 	return text
 }
 
-// completion is switchboard's completion script for sh, as a command tree
-// from deps writes it.
 func completion(t *testing.T, deps cli.Deps, sh shell.Shell) []byte {
 	t.Helper()
 	root := cli.NewRootCommand(deps)
@@ -130,7 +124,6 @@ func completion(t *testing.T, deps cli.Deps, sh shell.Shell) []byte {
 	return b.Bytes()
 }
 
-// writeShellFile writes text to the file at path, making its directory.
 func writeShellFile(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

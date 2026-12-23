@@ -16,23 +16,15 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The tests of a session resumed in another pool: session one starts in
-// Default, on its primary, work, as pairedWeeks have it, and is resumed in
-// Acme's directories while the process it started as runs on in Default, so
-// its requests come from both pools in turn, each on its pool's primary's
-// token. Each pool's work is its own: the session is new to Acme, and stays
-// where it is in Default.
+// Session one starts in Default, on work, and is resumed in Acme while its
+// first process runs on, so its requests come from both pools in turn.
 
-// fromBothPools are the pools session one's requests come from, in turn, once
-// it's resumed in Acme, with the token each carries: Default's process first.
 var fromBothPools = []struct{ pool, token string }{
 	{defaultPool, workToken}, {acmePool, personalToken},
 	{defaultPool, workToken}, {acmePool, personalToken},
 	{defaultPool, workToken}, {acmePool, personalToken},
 }
 
-// resumeInAcme has r route session one's requests from each pool in turn, as
-// fromBothPools has them, a minute apart from start on clock.
 func resumeInAcme(t *testing.T, r *Router, clock *setClock) {
 	t.Helper()
 	for i, from := range fromBothPools {
@@ -90,7 +82,6 @@ func TestEachPoolsDayOfASessionResumedInAnotherPoolHasItsOwnAccountsAlone(t *tes
 	}
 }
 
-// noReadings is a readings history that holds none.
 func noReadings(time.Time, time.Time) iter.Seq[readings.Reading] {
 	return func(func(readings.Reading) bool) {}
 }
@@ -120,7 +111,6 @@ func TestASessionResumedInAnotherPoolIsListedInEachOnItsOwnAccount(t *testing.T)
 	}
 }
 
-// assignedTo returns the account each of the session's assignments is on.
 func assignedTo(s status.Session) []string {
 	accounts := make([]string, len(s.Assignments))
 	for i, a := range s.Assignments {
@@ -130,15 +120,11 @@ func assignedTo(s status.Session) []string {
 }
 
 func TestASessionResumedInAnotherPoolLeavesAnAccountThatLeftOnePoolInThatPoolAlone(t *testing.T) {
-	// Default's session is on side, Acme's on personal; then an account moves
-	// from Default to Acme, and each pool's process sends its next request.
 	tests := []struct {
-		name string
-		// moved is the account that moves to Acme.
+		name  string
 		moved string
-		// wantSent is where those requests went, and wantCode and wantReason
-		// what Default's was answered and why its line says it went where it
-		// did, as Acme's stays on personal.
+		// Acme's session stays on personal, so wantCode and wantReason are only
+		// Default's.
 		wantSent   []string
 		wantCode   int
 		wantReason string
@@ -189,10 +175,7 @@ func TestAPinOfASessionResumedInAnotherPoolActsInOnePoolAlone(t *testing.T) {
 	resumeInAcme(t, r, clock)
 	steps := []struct {
 		name, method, target, body string
-		// wantOn is the account the session answered with runs on, in the pool
-		// it was pinned in, where it's answered 200; else wantRefused is what
-		// the refusal says. wantPins are the session's pins in Default and in
-		// Acme after.
+		// Set if it's answered 200, else wantRefused is.
 		wantOn      string
 		wantRefused string
 		wantPins    [2]string
@@ -253,16 +236,13 @@ func TestForceInOnePoolLeavesThePinOfASessionResumedInAnotherInTheOther(t *testi
 }
 
 func TestAPinToAnAccountOfAPoolActsThereWhileTheSessionRunsThere(t *testing.T) {
-	// Session one ran in Default, on work, and is resumed in Acme a while on,
-	// just before a pin to side, Default's, by its id alone: the pin acts in
-	// Default while the session runs there, as it's listed running there, its
-	// last request there no longer than cacheLife before; past that, in Acme,
-	// the pool it was routed in last, which side is outside.
+	// The session is resumed in Acme just before a pin by its id alone. The pin
+	// acts in Default while the session's last request there is within
+	// cacheLife, and after that in Acme, where side isn't.
 	tests := []struct {
 		name  string
 		after time.Duration
-		// wantPins are the session's pins in Default and Acme after, where it's
-		// pinned; else wantRefused is what the refusal says.
+		// In Default then Acme.
 		wantPins    [2]string
 		wantRefused string
 	}{
@@ -329,8 +309,7 @@ func TestASessionResumedInAnotherPoolIsListedInFlightInThePoolItsRequestIsIn(t *
 	}
 }
 
-// pinsOfOne returns session one's pins in Default and in Acme, as r answers
-// for it in each.
+// In Default then Acme.
 func pinsOfOne(t *testing.T, r *Router) [2]string {
 	t.Helper()
 	var pins [2]string

@@ -21,16 +21,12 @@ import (
 	"github.com/leeovery/switchboard/internal/service"
 )
 
-// What serve logs as it moves over to the router's copy, where it can't,
-// and where the service puts it off.
 const (
 	movingOverLine    = `msg="moving over to the router's own copy of switchboard" component=cli`
 	cantMoveOverLine  = `msg="can't move over to the router's own copy of switchboard; carrying on from the binary it was started as" component=cli`
 	notMovingOverLine = `msg="not moving over to the router's own copy of switchboard this time; carrying on from the binary it was started as" component=cli`
 )
 
-// addedByHand is a variable added by hand to the plist switchboard wrote
-// before the router's copy.
 const addedByHand = "<key>HTTPS_PROXY</key>\n\t\t<string>http://proxy.example:8080</string>"
 
 func TestServeRunByAServiceFromBeforeTheCopyMovesOverToIt(t *testing.T) {
@@ -38,7 +34,6 @@ func TestServeRunByAServiceFromBeforeTheCopyMovesOverToIt(t *testing.T) {
 	argv := []string{s.srv.binary, "serve"}
 	made := s.srv.replaceable(t, argv...)
 	environ := s.srv.deps.Environ()
-	// Sent as a claude started meanwhile sends it.
 	waiting := s.srv.sendWaiting(t)
 
 	stop := s.srv.launch(t)
@@ -86,11 +81,8 @@ func TestServeRunByAServiceFromBeforeTheCopyMovesOverToIt(t *testing.T) {
 
 func TestServeThatDoesntMoveOverCarriesOnFromTheBinaryItWasStartedAs(t *testing.T) {
 	tests := []struct {
-		name string
-		// keep keeps serve from moving over.
-		keep func(t *testing.T, s *movingOver)
-		// level and line are how serve says it didn't, once, and why what
-		// it says of why, in part.
+		name             string
+		keep             func(t *testing.T, s *movingOver)
 		level, line, why string
 	}{
 		{
@@ -101,8 +93,6 @@ func TestServeThatDoesntMoveOverCarriesOnFromTheBinaryItWasStartedAs(t *testing.
 		{
 			name: "the copy can't be made",
 			keep: func(t *testing.T, s *movingOver) {
-				// The copy's directory there, its lock with it, but nothing
-				// more can be written into it, as on a full disk.
 				unlock, err := routercopy.At(s.routerCopy).Lock()
 				if err != nil {
 					t.Fatal(err)
@@ -149,8 +139,7 @@ func TestServeThatDoesntMoveOverCarriesOnFromTheBinaryItWasStartedAs(t *testing.
 		{
 			name: "an upgrade moving the link on as serve starts",
 			keep: func(_ *testing.T, s *movingOver) {
-				// Serve asks which launchd job it runs as once it has found
-				// its binary, before it moves over.
+				// Serve asks its launchd job once it has found its binary, before it moves over.
 				getenv := s.srv.deps.Getenv
 				var moved sync.Once
 				s.srv.deps.Getenv = func(key string) string {
@@ -159,8 +148,7 @@ func TestServeThatDoesntMoveOverCarriesOnFromTheBinaryItWasStartedAs(t *testing.
 					}
 					return getenv(key)
 				}
-				// The router's own restart for the upgrade is a test of its
-				// own: it isn't looked for here.
+				// The restart for the upgrade is another test's.
 				s.srv.deps.WatchEvery = time.Hour
 			},
 			level: "level=INFO", line: notMovingOverLine, why: "leads to another switchboard than the one running",
@@ -168,9 +156,8 @@ func TestServeThatDoesntMoveOverCarriesOnFromTheBinaryItWasStartedAs(t *testing.
 		{
 			name: "its binary not there as serve starts",
 			keep: func(t *testing.T, s *movingOver) {
-				// Leading nowhere as serve finds its binary, as for a moment
-				// while an upgrade moves the link on, and back by the time it
-				// asks which launchd job it runs as, before it moves over.
+				// Leads nowhere as serve finds its binary, as for a moment mid-upgrade, and is
+				// back by the time it moves over.
 				version, err := os.Readlink(s.srv.binary)
 				if err != nil {
 					t.Fatal(err)
@@ -232,8 +219,7 @@ func TestServeThatDoesntMoveOverCarriesOnFromTheBinaryItWasStartedAs(t *testing.
 func TestServeMovesOverOnlyAsTheServiceRunsItWithoutFrom(t *testing.T) {
 	tests := []struct {
 		name string
-		// job is the launchd job serve runs as, "" for none, and args what
-		// it's run with, each <binary> the link it's started as.
+		// "" for none.
 		job  string
 		args []string
 	}{
@@ -268,18 +254,11 @@ func TestServeMovesOverOnlyAsTheServiceRunsItWithoutFrom(t *testing.T) {
 	}
 }
 
-// movingOver is serve run by launchd as the service from a plist switchboard
-// wrote before the router's copy, as the link watch gives it, with the
-// listeners handed over by the router it replaced, as after an upgrade.
 type movingOver struct {
 	*serviceSetup
-	// handed names the listeners handed over, as handover.Variable does,
-	// and before is what the plist held as it was put in place.
 	handed, before string
 }
 
-// newMovingOver sets serve up to move over to the router's copy, replacing
-// itself as it doesn't unless a test says otherwise.
 func newMovingOver(t *testing.T) *movingOver {
 	t.Helper()
 	s := newServiceSetup(t)
@@ -296,10 +275,6 @@ func newMovingOver(t *testing.T) *movingOver {
 	return &movingOver{serviceSetup: s, handed: handed, before: before}
 }
 
-// putPlistBeforeTheCopy puts the plist switchboard wrote before the router's
-// copy in the service's place, and returns it: running binary itself with
-// serve, in the environment serve runs in, ExitTimeOut and ProcessType among
-// its keys, and a variable added to it by hand.
 func (s *serviceSetup) putPlistBeforeTheCopy(t *testing.T, binary string) string {
 	t.Helper()
 	log := service.LogIn(s.srv.state)
@@ -346,7 +321,6 @@ func (s *serviceSetup) putPlistBeforeTheCopy(t *testing.T, binary string) string
 	return plist
 }
 
-// readOnly has nothing written into the directory dir till the test ends.
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Chmod(dir, 0o500); err != nil {
@@ -355,7 +329,6 @@ func readOnly(t *testing.T, dir string) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 }
 
-// readPlist returns what the service's plist holds.
 func (s *serviceSetup) readPlist(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile(s.plist)
@@ -365,9 +338,6 @@ func (s *serviceSetup) readPlist(t *testing.T) string {
 	return string(data)
 }
 
-// handOver hands over listeners on the proxy's address and the control
-// socket, as a router replacing itself does, and returns what names them, as
-// handover.Variable does: they wait, open, for a router to take them up.
 func (s *serveSetup) handOver(t *testing.T) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(s.socket()), 0o700); err != nil {
@@ -398,9 +368,6 @@ func (s *serveSetup) handOver(t *testing.T) string {
 	return named
 }
 
-// sendWaiting sends a messages request through the proxy, on a connection of
-// its own, as Claude Code does, and returns the connection, for the answer
-// to be read once a router takes the proxy's socket up.
 func (s *serveSetup) sendWaiting(t *testing.T) net.Conn {
 	t.Helper()
 	conn, err := net.Dial("tcp", s.listen)
@@ -414,8 +381,6 @@ func (s *serveSetup) sendWaiting(t *testing.T) net.Conn {
 	return conn
 }
 
-// answerOn returns the status of the answer to the request sent on conn,
-// waiting a few seconds at most.
 func answerOn(t *testing.T, conn net.Conn) int {
 	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {

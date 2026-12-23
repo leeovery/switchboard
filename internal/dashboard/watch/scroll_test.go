@@ -15,8 +15,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// twelve is the probe of twelve accounts, more than USAGE shows at once in a
-// short terminal.
+// More than USAGE shows at once in a short terminal.
 func twelve() status.Document {
 	accounts := make([]status.Account, 12)
 	for i := range accounts {
@@ -25,13 +24,8 @@ func twelve() status.Document {
 	return document(accounts...)
 }
 
-// yearSize is a terminal Trends' YEAR and BY MONTH of a month's requests
-// scroll in.
 var yearSize = tea.WindowSizeMsg{Width: 150, Height: 26}
 
-// yearHarness is a model of the router of three, showing Trends' YEAR and
-// BY MONTH of the ledger's last 30 days, ten requests each, in a terminal of
-// the size given, started.
 func yearHarness(t *testing.T, size tea.WindowSizeMsg) *harness {
 	t.Helper()
 	h, l := readingHarness(t)
@@ -44,8 +38,6 @@ func yearHarness(t *testing.T, size tea.WindowSizeMsg) *harness {
 	return h
 }
 
-// overTheView is a row of what of the view on screen scrolls, at column 10,
-// failing the test where there's none.
 func (h *harness) overTheView() int {
 	h.t.Helper()
 	f, at := h.model.onScreen()
@@ -58,7 +50,6 @@ func (h *harness) overTheView() int {
 	return 0
 }
 
-// scrolled is the first row of what scrolls the screen shows.
 func (h *harness) scrolled() string {
 	return strings.Split(h.view(), "\n")[h.overTheView()]
 }
@@ -103,8 +94,6 @@ func TestScrollingMovesWhatScrollsUnderTheRowsOverItWhichStayPut(t *testing.T) {
 	}
 }
 
-// drawnAt is the cell text is first drawn from on the screen: its column
-// and its row, failing the test where it's drawn nowhere.
 func (h *harness) drawnAt(text string) (x, y int) {
 	h.t.Helper()
 	for y, row := range strings.Split(h.view(), "\n") {
@@ -116,7 +105,6 @@ func (h *harness) drawnAt(text string) (x, y int) {
 	return 0, 0
 }
 
-// wheel turns the wheel, down or up, over the cell at x along row y.
 func (h *harness) wheel(button tea.MouseButton, x, y int) {
 	h.t.Helper()
 	h.deliver(h.update(tea.MouseWheelMsg{X: x, Y: y, Button: button})...)
@@ -167,12 +155,10 @@ func TestTheWheelScrollsTheViewNoFurtherThanItGoes(t *testing.T) {
 	}
 }
 
-// rowsAbove is USAGE's line under its rows while some are scrolled out of
-// view above, as in "▲ 2 more above".
+// As in "▲ 2 more above".
 var rowsAbove = regexp.MustCompile(`▲ \d+ more above`)
 
-// tenRouted is the router's document of ten accounts, Account A to Account
-// J, more than USAGE shows at once in a short terminal.
+// More than USAGE shows at once in a short terminal.
 func tenRouted() status.Document {
 	accounts := make([]status.Account, 10)
 	for i := range accounts {
@@ -181,9 +167,7 @@ func tenRouted() status.Document {
 	return routerDocument(accounts...)
 }
 
-// shortUSAGE is a model of the router's ten accounts in a terminal 160 by
-// 18, started: USAGE, every other section folded, its accounts a row apart
-// under its windows' heading, scrolls whole, a row at a time.
+// Every section but USAGE is folded, so it scrolls whole, a row at a time.
 func shortUSAGE(t *testing.T) *harness {
 	t.Helper()
 	h := routedHarness(t, tenRouted())
@@ -231,9 +215,6 @@ func TestUSAGEScrollsARowAtATimeAsTheKeysAndTheWheelOverItMoveIt(t *testing.T) {
 	scrolled("a turn down over ROUTING's heading", 0)
 }
 
-// ↓ and ↑ scroll USAGE as j and k do, a row a press, each press showing a
-// change, as far as it goes and no further: from its top to its foot and
-// back.
 func TestUpAndDownScrollUSAGEAsJAndKDoEachPressShowingAChange(t *testing.T) {
 	most := shortUSAGE(t).model.scrolling().Most
 	for _, way := range []struct {
@@ -267,9 +248,6 @@ func TestUpAndDownScrollUSAGEAsJAndKDoEachPressShowingAChange(t *testing.T) {
 	}
 }
 
-// Scrolled, a click on an account's row moves nothing, the Overview having
-// no focus, GRAPHS gone, nor does a click on the windows' heading kept over
-// USAGE's first row.
 func TestAClickOnUSAGEScrolledMovesNothing(t *testing.T) {
 	h := shortUSAGE(t)
 	for range 3 {
@@ -285,15 +263,13 @@ func TestAClickOnUSAGEScrolledMovesNothing(t *testing.T) {
 	}
 }
 
-// scrollForm is the form USAGE's scroll is read in on the screen.
 func (h *harness) scrollForm() dashboard.ScrollForm {
 	f, at := h.model.onScreen()
 	return f.ScrollForm(h.model.doc, at)
 }
 
-// resized is the screen's frame resized to width by height, built and laid
-// out afresh for it, as the watch lays out a resize: a copy only resized
-// would draw the sections as they were built at the screen's size.
+// Built afresh: a frame only resized would draw the sections as built at the screen's
+// size.
 func (h *harness) resized(width, height int) (dashboard.Frame, time.Time) {
 	f, at := h.model.onScreen()
 	f.Width, f.Height = width, height
@@ -302,10 +278,7 @@ func (h *harness) resized(width, height int) (dashboard.Frame, time.Time) {
 	return f, at
 }
 
-// tallerInForm is the first height past the screen's, at its width, up to
-// 40 rows, where USAGE still scrolls, in the form it's read in now, and
-// scrolls a row less far than now or more, failing the test where none
-// does.
+// Up to 40 rows, failing if none does.
 func (h *harness) tallerInForm() int {
 	h.t.Helper()
 	f, _ := h.model.onScreen()
@@ -320,9 +293,6 @@ func (h *harness) tallerInForm() int {
 	return 0
 }
 
-// acrossAForm is a resize of the screen, at 160 columns or under, where
-// USAGE still scrolls, as far as it's scrolled now, in another form,
-// failing the test where none does.
 func (h *harness) acrossAForm() tea.WindowSizeMsg {
 	h.t.Helper()
 	form, held := h.scrollForm(), h.model.scroll
@@ -338,9 +308,6 @@ func (h *harness) acrossAForm() tea.WindowSizeMsg {
 	return tea.WindowSizeMsg{}
 }
 
-// Within one form, USAGE's scroll, in rows, holds across a read that changes
-// what it shows; and a resize keeps it within how far USAGE then goes, and
-// then no further.
 func TestUSAGEsScrollHoldsWithinItsFormAcrossAReadAndAResize(t *testing.T) {
 	h := shortUSAGE(t)
 	for range 2 {
@@ -363,9 +330,8 @@ func TestUSAGEsScrollHoldsWithinItsFormAcrossAReadAndAResize(t *testing.T) {
 	}
 }
 
-// Below 150 columns, USAGE's key line takes a second row while a mark it
-// names shows, as a read can bring or take away; the rows over it are as
-// they were, and so is the scroll into them.
+// Below 150 columns, the key line takes a second row while a mark it names shows,
+// which a read can change.
 func TestUSAGEsScrollHoldsAsAReadChangesItsKeyLine(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -405,12 +371,8 @@ func TestUSAGEsScrollHoldsAsAReadChangesItsKeyLine(t *testing.T) {
 	}
 }
 
-// Where USAGE's form changes, as b groups it the other way or a resize lays
-// it out otherwise, an offset into rows laid out otherwise means nothing, so
-// USAGE goes back to its top. As USAGE scrolls only in the step that gives
-// its key way, the key showing wherever a step keeping it fits, a resize
-// changes the form it scrolls in by the width: its windows stacked where
-// the matrix doesn't fit.
+// USAGE scrolls only in the step that gives its key way, so a resize changes the form
+// by the width alone: its windows stack if the matrix doesn't fit.
 func TestWhereUSAGEsFormChangesItGoesBackToItsTop(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -438,9 +400,7 @@ func TestWhereUSAGEsFormChangesItGoesBackToItsTop(t *testing.T) {
 	}
 }
 
-// Wherever USAGE scrolls, a turn of the wheel over it scrolls wheelRows
-// rows, as j scrolls one: from 14 rows, as under them USAGE shows no rows
-// to scroll.
+// Under 14 rows, USAGE shows no rows to scroll.
 func TestTheWheelScrollsUSAGEByRowsWhereverItScrolls(t *testing.T) {
 	t.Parallel()
 	found := 0
@@ -482,13 +442,8 @@ func TestTheWheelScrollsUSAGEByRowsWhereverItScrolls(t *testing.T) {
 	}
 }
 
-// Where what the view's scroll counts changes, rows where it counted
-// accounts or accounts where it counted rows, the view goes back to its top,
-// so no offset is read in the other's unit, though it goes as far again in
-// the other: Sessions' Switchboard of ten accounts, two calls each, scrolled
-// an account at a time where every account's lines fit the view, and by
-// rows once a read lists twenty more calls on the last, more than the view
-// holds.
+// The Switchboard scrolls by accounts while each one's lines fit the view, and by rows
+// once twenty more calls land on the last.
 func TestAViewWhoseScrollChangesWhatItCountsGoesBackToItsTop(t *testing.T) {
 	var accounts []status.Account
 	for i := range 10 {

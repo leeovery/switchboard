@@ -53,12 +53,9 @@ func TestWhatSettlesOnScreenAloneMovesTheFrame(t *testing.T) {
 		status.Event{At: now.Add(-time.Minute).UTC(), Kind: status.EventRoom, Account: "work"},
 		status.Event{At: now.Add(-2 * time.Minute).UTC(), Kind: status.EventRoom, Account: "side"},
 	)
-	// fabledNews are the same events, of three accounts with a model's own
-	// week used, whose COMING UP and LATELY open short at 116x44.
 	fabledNews := threeFabled()
 	fabledNews.Events = news.Events
-	// usageAlone is USAGE alone, too short for every account: studio's
-	// out of view at 16 rows, and lab's, whose words say out ~, at 13.
+	// studio is out of view at 16 rows, and lab, whose words say out ~, at 13.
 	usageAlone := func(height int) Frame {
 		f := frameOf(160, height)
 		f.Sections = Sections{}.Toggled(SectionRouting).Toggled(SectionComing).Toggled(SectionLately)
@@ -141,11 +138,6 @@ func TestWhatSettlesOnScreenAloneMovesTheFrame(t *testing.T) {
 	}
 }
 
-// What travels a cord moves frames only while the cord's drawn, on screen:
-// a pulse along it frame by frame, the shimmer down it a step at a time, and
-// a loose cord fading frame by frame. A cord the page doesn't draw, as one
-// scrolled out of view, moves nothing, nor does any off Sessions, or under a
-// session's page.
 func TestWhatTravelsACordOnScreenAloneMovesTheFrame(t *testing.T) {
 	work, side := Plug{Session: idD28C, Account: "work"}, Plug{Session: id7F3A, Account: "side"}
 	pulsing := Call{Doing: Asking, Pulsing: true, Pulse: Pulse{Along: 0.5}}

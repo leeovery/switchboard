@@ -11,31 +11,22 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// jsonUsage is --json's help for a verb whose JSON is what it prints off a
-// terminal.
 const jsonUsage = "print JSON, as off a terminal"
 
-// formFlags are a data verb's --json and --pretty, which choose the form it
-// prints in wherever stdout is: JSON, or the form for a person.
 type formFlags struct {
 	json, pretty bool
 }
 
-// add registers --json and --pretty on cmd, and has its argument check
-// refuse the two together before it checks the rest.
+// add wraps cmd.Args, so it's called after that's set.
 func (f *formFlags) add(cmd *cobra.Command) {
 	f.addWithJSON(cmd, jsonUsage)
 }
 
-// addWithJSON is add, with --json's help given, for a verb whose JSON isn't
-// always what it prints off a terminal.
 func (f *formFlags) addWithJSON(cmd *cobra.Command, usage string) {
 	cmd.Flags().BoolVar(&f.json, "json", false, usage)
 	cmd.Flags().BoolVar(&f.pretty, "pretty", false, "print the form for a person, as on a terminal")
 	next := cmd.Args
 	if next == nil {
-		// Cobra lets a command with no check, and no commands of its own,
-		// take any arguments.
 		next = cobra.ArbitraryArgs
 	}
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
@@ -46,8 +37,6 @@ func (f *formFlags) addWithJSON(cmd *cobra.Command, usage string) {
 	}
 }
 
-// printsJSON reports whether a data verb prints JSON to out, as f says: with
-// --json, or off a terminal unless --pretty.
 func (a *app) printsJSON(f formFlags, out io.Writer) bool {
 	var asJSON bool
 	var why string
@@ -65,13 +54,10 @@ func (a *app) printsJSON(f formFlags, out io.Writer) bool {
 	return asJSON
 }
 
-// schema is the version of the data verbs' JSON, which every object they
-// print carries first, as "schema". It goes up only where a field's meaning
-// changes or one is removed: fields are added without it.
+// schema goes up only when a field's meaning changes or one is removed, not
+// when one is added.
 const schema = 1
 
-// writeJSON writes v, which JSON gives as an object, as a data verb prints
-// it: indented, "schema" first, ending with a newline.
 func writeJSON(w io.Writer, v any) error {
 	body, err := json.Marshal(v)
 	if err != nil {
@@ -90,16 +76,10 @@ func writeJSON(w io.Writer, v any) error {
 	return err
 }
 
-// writeStored writes a line as it's stored, a ledger's or the events', as a
-// data verb prints it: "schema" first, before the line's own fields, on a
-// line of its own. The line stored is left as it is.
 func writeStored(w io.Writer, line []byte) error {
 	return writeStoredInPool(w, line, "")
 }
 
-// writeStoredInPool writes a line as writeStored does, with the label of
-// the pool it names, "pool_label", after "schema", where poolLabel gives
-// one: as the verbs' JSON gives a pool by its id and its label.
 func writeStoredInPool(w io.Writer, line []byte, poolLabel string) error {
 	var lead []byte
 	if poolLabel != "" {
@@ -117,9 +97,6 @@ func writeStoredInPool(w io.Writer, line []byte, poolLabel string) error {
 	return err
 }
 
-// schemaFirst is a copy of the JSON object given with "schema" put first,
-// before its own fields, and lead after it, a field of its own where it's
-// given. It refuses JSON that isn't an object.
 func schemaFirst(object []byte, lead ...byte) ([]byte, error) {
 	fields, ok := bytes.CutPrefix(bytes.TrimSpace(object), []byte("{"))
 	if !ok {

@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// storedWorlds are the generated worlds whose lines the stored form's tests
-// decode: a session's, a run of feeds', and a page's, among other sessions'.
 var storedWorlds = []struct {
 	name  string
 	lines func(seed uint64) []ledger.Line
@@ -24,9 +22,6 @@ var storedWorlds = []struct {
 	}},
 }
 
-// A request restored from its stored form, as a file holds it, is the one
-// decoded of its line, its sum included, of every line of the generated
-// worlds.
 func TestARequestRestoredFromItsStoredFormIsTheOneDecoded(t *testing.T) {
 	t.Parallel()
 	for _, w := range storedWorlds {
@@ -40,9 +35,6 @@ func TestARequestRestoredFromItsStoredFormIsTheOneDecoded(t *testing.T) {
 	}
 }
 
-// Of lines a router never writes, but a file edited by hand could hold, a
-// request restored from its stored form is the one decoded of its line all
-// the same, exactly.
 func TestARequestRestoredFromItsStoredFormIsExactWhateverItsLine(t *testing.T) {
 	tests := []struct {
 		name string
@@ -77,9 +69,6 @@ func TestARequestRestoredFromItsStoredFormIsExactWhateverItsLine(t *testing.T) {
 	}
 }
 
-// restoredOtherwise is how the request of the line l, decoded, stored as a
-// file holds it and restored, differs from the one decoded: none where it's
-// the same.
 func restoredOtherwise(l *ledger.Line) string {
 	r := heldRequestOf(l)
 	stored, err := json.Marshal(r.stored())
@@ -96,9 +85,6 @@ func restoredOtherwise(l *ledger.Line) string {
 	return ""
 }
 
-// sumLine is a request's line, as the sums' tests edit it: of its session's
-// own conversation, moved after an account couldn't serve it, its answer
-// calling tools, every name a held request decodes given.
 func sumLine() ledger.Line {
 	return ledger.Line{
 		At: time.Date(2026, 10, 7, 20, 0, 0, 123e6, time.UTC), Request: "r1", Kind: ledger.KindMessage, Session: "s", Dir: "/code/app/web", Project: "/code/app",
@@ -109,10 +95,6 @@ func sumLine() ledger.Line {
 	}
 }
 
-// A held request sums otherwise than another where any of what it decodes
-// of its line differs, and alike where the lines say otherwise only of what
-// none of it decodes, as their usages' bytes; and restored from its stored
-// form, it sums as it did.
 func TestAHeldRequestSumsAllItDecodes(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -172,9 +154,6 @@ func TestAHeldRequestSumsAllItDecodes(t *testing.T) {
 	}
 }
 
-// A held request's stored form is all it decodes of its line, each by a
-// short key, every zero left out, what it spent in its own stored form:
-// never its worth, though it's priced, nor its sum.
 func TestAHeldRequestsStoredFormIsWhatItDecodes(t *testing.T) {
 	l := sumLine()
 	r := heldRequestOf(&l).pricedOn(ledger.Pricing, "2026-10-07")

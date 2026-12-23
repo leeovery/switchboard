@@ -2,11 +2,6 @@ package views
 
 import "testing"
 
-// Where a session ran, as a request of it names it, follows the router's
-// assignment: a request naming no place leaves it as it was; one naming a
-// directory or a project takes its project, and its name, none where it
-// names none, as a session resumed outside every terminal session is named
-// by none; and one naming a name alone keeps the directory and project.
 func TestWhereASessionRanIsAsTheRoutersAssignmentHoldsIt(t *testing.T) {
 	was := sessionPlace{dir: "~/Code/api/cmd", project: "~/Code/api", name: "deploy"}
 	tests := []struct {

@@ -10,13 +10,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sameUnkept reports whether a and b tell alike of the days no longer kept.
 func sameUnkept(a, b views.UnkeptDays) bool {
 	return a.KeptFrom.Equal(b.KeptFrom) && a.Every == b.Every
 }
 
-// A period of a single day is that day, today's at now and one gone a step
-// back, by its date; a longer one isn't one day, gone or not.
 func TestAPeriodOfADayIsThatDay(t *testing.T) {
 	tests := []struct {
 		length     views.Length
@@ -40,9 +37,6 @@ func TestAPeriodOfADayIsThatDay(t *testing.T) {
 	}
 }
 
-// A day before the work began is never charted by the hour, though its
-// fold is given, on Projects and on Accounts alike, as a pool whose work
-// began today shows yesterday: none of its hours are counted.
 func TestADayBeforeTheWorkBeganIsNeverChartedByTheHour(t *testing.T) {
 	const dir = "/code/switchboard"
 	world := projectAsks(endedInside, dir, dir, "work", september(30, 22, 0))
@@ -72,9 +66,6 @@ func TestADayBeforeTheWorkBeganIsNeverChartedByTheHour(t *testing.T) {
 	}
 }
 
-// Just after midnight, before the tail's next read, a day gone's sessions
-// are the tail's fold of it, and so are its hours, though the day's read is
-// given: a project's hours sum to its row's worth.
 func TestADayJustAfterMidnightIsChartedByTheFoldItsSessionsAreOf(t *testing.T) {
 	const dir = "/code/switchboard"
 	early := projectAsks(endedInside, dir, dir, "work", september(30, 22, 0))
@@ -95,10 +86,6 @@ func TestADayJustAfterMidnightIsChartedByTheFoldItsSessionsAreOf(t *testing.T) {
 	}
 }
 
-// The days whose lines the ledger no longer keeps are the Log's: the later
-// of where its lines begin and the oldest its keep keeps, so a day the
-// ledger still holds, past its keep, is no longer kept for the List,
-// Projects and a day's hours as for the Log, none of its sessions counted.
 func TestTheDaysNoLongerKeptAreTheLogs(t *testing.T) {
 	const dir = "/code/switchboard"
 	const keep = 5 * 24 * time.Hour
@@ -134,10 +121,6 @@ func TestTheDaysNoLongerKeptAreTheLogs(t *testing.T) {
 	}
 }
 
-// The fold a day is charted by tells whether it's the ledger's tail's: the
-// tail's wherever it's of the day, as yesterday's is till the tail's first
-// read after midnight, and today's; else a read of a day gone, which isn't;
-// none of a period of more than a day.
 func TestTheFoldADayIsChartedByTellsWhetherItsTheTails(t *testing.T) {
 	const dir = "/code/switchboard"
 	l := keptFrom(projectAsks(endedInside, dir, dir, "work", september(30, 10, 0))...)
@@ -164,10 +147,6 @@ func TestTheFoldADayIsChartedByTellsWhetherItsTheTails(t *testing.T) {
 	}
 }
 
-// A ledger kept as long as no keep says keeps its lines 400 days, as the
-// router keeps them, not for good: a year gone tells the days before then
-// as no longer kept, and counts none of their sessions; kept for good, it
-// counts every session of it.
 func TestAKeepOfNoneKeeps400DaysNotForever(t *testing.T) {
 	const dir = "/code/switchboard"
 	on := func(month time.Month, day int) time.Time { return time.Date(2025, month, day, 10, 0, 0, 0, time.Local) }
@@ -198,9 +177,6 @@ func TestAKeepOfNoneKeeps400DaysNotForever(t *testing.T) {
 	}
 }
 
-// A session counted of a day kept that began on a day held but no longer
-// kept starts at its first request, wherever it fell, though none of that
-// day's requests is counted.
 func TestASessionBegunOnADayNoLongerKeptStartsAtItsFirstRequest(t *testing.T) {
 	const dir = "/code/switchboard"
 	world := projectAsks(wentOnLater, dir, dir, "work", september(24, 10, 0), september(27, 10, 0))
@@ -219,10 +195,6 @@ func TestASessionBegunOnADayNoLongerKeptStartsAtItsFirstRequest(t *testing.T) {
 	}
 }
 
-// A read of the sessions' days made before the ledger held a line, held as
-// the day turns, keeps the day it was read on as where the lines begin: the
-// sessions the tail gained of it are counted a step back, after midnight,
-// and none of its days is told as no longer kept.
 func TestADayReadBeforeItsFirstLineIsKeptAfterTheDayTurns(t *testing.T) {
 	const dir = "/code/switchboard"
 	lines := projectAsks(endedInside, dir, dir, "work", september(30, 10, 0))
@@ -237,10 +209,6 @@ func TestADayReadBeforeItsFirstLineIsKeptAfterTheDayTurns(t *testing.T) {
 	}
 }
 
-// A past period's weeks are named by the last day of their last whole
-// week, for Detail's words, "the eight weeks to Sun 27 Sep": its last
-// week's, but where that's this week, still running, the week before's, as
-// of a past day this week, Tue 29 Sep; none at now.
 func TestAPastPeriodsWeeksRunToTheLastDayOfTheirLastWholeWeek(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -273,13 +241,6 @@ func TestAPastPeriodsWeeksRunToTheLastDayOfTheirLastWholeWeek(t *testing.T) {
 	}
 }
 
-// Detail's weeks are said by where they end: its rule, "the last eight
-// weeks" where they end at this week, a past day of it as Tue 29 Sep among
-// them, else by the last day of the last, "the eight weeks to Sun 27 Sep";
-// and its facts, in every period gone, by the last day of the last whole
-// week, "limit hit 3 of the 7 weeks to Sun 27 Sep", in full and short, as
-// at now they're "of the last 7 weeks". A day in another year than now's
-// carries its year.
 func TestDetailsWeeksAreSaidByWhereTheyEnd(t *testing.T) {
 	tests := []struct {
 		name, keys        string
@@ -312,8 +273,6 @@ func TestDetailsWeeksAreSaidByWhereTheyEnd(t *testing.T) {
 	}
 }
 
-// A page of now says its weeks as the last, rule and facts alike, whatever
-// ThisWeek holds: the two agree on what now is.
 func TestAPageOfNowSaysItsWeeksAsTheLast(t *testing.T) {
 	var page views.AccountsPage
 	full, _ := page.LimitHitOver(3, 7, framesNow)
@@ -323,8 +282,6 @@ func TestAPageOfNowSaysItsWeeksAsTheLast(t *testing.T) {
 	}
 }
 
-// The rows that lead, running or gone on after a period gone, lead, as
-// Leads tells the drawing; those that ended don't.
 func TestTheRowsThatLeadAreTold(t *testing.T) {
 	tests := []struct {
 		name string

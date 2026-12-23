@@ -2,10 +2,7 @@ package ledger
 
 import "testing"
 
-// A version added to the table takes the shades afresh: a newer Opus takes
-// viz.version.1, and Opus 5.5 and Opus 5 move down one, Opus 5 to none; a
-// family with one version has none older; and one the table gives no shades
-// gets none.
+// A new Opus takes the first shade, and the others move down one.
 func TestAVersionAddedToTheTableTakesTheShadesAfresh(t *testing.T) {
 	rows := shaded([]Version{
 		{Name: "Opus 6", Family: "opus"},

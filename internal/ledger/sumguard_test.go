@@ -11,22 +11,15 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so no sum of worth wraps round past
-// what Picodollars hold: every one goes through Picodollars.Plus, which
-// reports a sum too large, so it reads as unpriced.
+// A sum with + wraps round past what Picodollars hold; Picodollars.Plus reports it.
 
-// sumAllowed are the functions allowed to add Picodollars with +, by path
-// from the module's root, a colon and the function's name, a method's its
-// receiver's type's then its own. The list only shrinks: an entry must still
-// be there, and still add them.
+// By path and function. The list only shrinks: each must still be there, and still add them.
 var sumAllowed = []string{
-	// The one helper that sums, and checks the sum fits.
 	"internal/ledger/worth.go:Picodollars.Plus",
-	// A cent past a row's most, a constant some thousands of dollars.
+	// The sum is a constant, some thousands of dollars.
 	"internal/views/pagesaid.go:worthSaidWidest",
 }
 
-// The fix each kind of breach gives.
 const (
 	sumSays       = "adds Picodollars with +, which wraps round past what they hold; sum them with Picodollars.Plus, a sum too large reading as unpriced, or name the function in sumAllowed in internal/ledger/sumguard_test.go, saying why it can't pass what they hold"
 	sumAllowedFix = "remove it from sumAllowed in internal/ledger/sumguard_test.go"
@@ -55,13 +48,8 @@ func TestTheSumGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// picodollars is the type a sum of worth is held in, as sourcecheck names it.
 const picodollars = "ledger.Picodollars"
 
-// sumBreaches are where the non-test files of the packages in dirs, of the
-// module at root with the given path, add Picodollars with + or +=, but in
-// the functions allowed. Then each function allowed that's gone, or adds
-// none.
 func sumBreaches(t *testing.T, root, module string, dirs, allowed []string) []string {
 	t.Helper()
 	names := sourcecheck.NamesIn(module)
@@ -85,9 +73,6 @@ func sumBreaches(t *testing.T, root, module string, dirs, allowed []string) []st
 	return sourcecheck.Check(t, root, module, rule, dirs, sourcecheck.Allowance{Entries: allowed, List: "sumAllowed", Fix: sumAllowedFix})
 }
 
-// sumFixture is a module of the ledger, whose Plus adds Picodollars, as it's
-// allowed to, and which adds other numbers, which keeps the rule; views,
-// which adds them with + and +=; and a test file adding them.
 var sumFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/ledger/ledger.go": `package ledger

@@ -11,34 +11,29 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// heldEvents are the router's events the watch holds for the Log's Events
-// and Runway's LATELY, one read for both: the read, once the first of them
-// to show has read the files, each look since taken in, as looked has it;
-// how many times it has changed, which what's built of it is made again by;
-// who told the events the last look took in, and when; when the files are
-// to be read again from for the events a document skipped, as Skips has
-// it, none while none did; whether Runway's LATELY wants them, which keeps
-// the week it tells held; and whether a read of LATELY's is under way, one
-// at a time, the Log's reads waiting on it, as it waits on theirs.
+// One read of the router's events serves the Log's Events and Runway's LATELY.
 type heldEvents struct {
-	read    views.EventsRead
-	opened  bool
+	read views.EventsRead
+	// The files have been read. Looks add nothing till they have.
+	opened bool
+	// Counts the changes to read, for what's built of it to know.
 	changes int
 	told    logTold
+	// When to read the files again from, for events a document skipped. Zero if
+	// none did.
 	skipped time.Time
-	lately  bool
+	// Runway's LATELY wants the events, which keeps its week of them held.
+	lately bool
+	// A read for LATELY is under way. The Log's reads wait on it, and it on
+	// theirs.
 	reading bool
 }
 
-// holding is e holding the read given, counted changed.
 func (e heldEvents) holding(read views.EventsRead) heldEvents {
 	e.read, e.changes = read, e.changes+1
 	return e
 }
 
-// took is e with what a read of the router's files found taken in: the
-// events read as it first read them, where opened gives them; else those
-// found since, beside those held, as Took has it.
 func (e heldEvents) took(opened *views.EventsRead, found *views.EventsFiled) heldEvents {
 	switch {
 	case opened != nil:
@@ -50,16 +45,10 @@ func (e heldEvents) took(opened *views.EventsRead, found *views.EventsFiled) hel
 	return e
 }
 
-// looked is e with the events the document look is a moment of gives taken
-// in, told by the router from, once its files are read, while the router
-// answers, as answering says: a probed document's tell of none, and once
-// the router's gone, the document on screen is stale, its files read in its
-// place. Who told them, and when, is noted, the first router's alone till
-// its files are read again, as refiling has it. Where the document skips
-// events the router told since the last, as Skips has it, its files are to
-// be read again from when the last was built, or where that's not noted, as
-// since they were read again, from where the events begin, the earliest
-// such moment kept till they are.
+// Only a document the router answered with counts: a probed one tells of no
+// events, and once the router's gone the one on screen is stale, so the files are
+// read instead. told stays with the first router till its files are read again.
+// For events skipped, the earliest moment is kept till then too.
 func (e heldEvents) looked(look status.Moment, from router.Health, answering bool) heldEvents {
 	if !e.opened || !look.Routed || !answering {
 		return e
@@ -78,12 +67,9 @@ func (e heldEvents) looked(look status.Moment, from router.Health, answering boo
 	return e
 }
 
-// refiling is when the router's files of events are to be read again from,
-// and e with that forgotten: from when the document the events last took in
-// was built, where the router that told it no longer answers, as answering
-// says, or another, routed, answers in its place, as what it filed after
-// that document no document tells of; else from when the events want them
-// for what a document skipped. It's false where neither wants them.
+// What a router files after the last document it told is in no document. So its
+// files are read from that document on, once it stops or another router takes its
+// place.
 func (e heldEvents) refiling(answering bool, routed router.Health) (heldEvents, time.Time, bool) {
 	switch {
 	case !e.told.at.IsZero() && (!answering || !e.told.run.Equal(routed.StartedAt)):
@@ -98,8 +84,6 @@ func (e heldEvents) refiling(answering bool, routed router.Health) (heldEvents, 
 	return e, time.Time{}, false
 }
 
-// reaching is e, once its files are read, reaching back no further than
-// since, as Reaching has it.
 func (e heldEvents) reaching(since time.Time) heldEvents {
 	if !e.opened {
 		return e
@@ -110,13 +94,8 @@ func (e heldEvents) reaching(since time.Time) heldEvents {
 	return e
 }
 
-// eventsLetGo is m with the events held letting go at now of those neither
-// the Log nor Runway's LATELY wants: before EventsFrom of the day the Log
-// spans from, where it's opened, and before the day LATELY's week begins
-// on, where LATELY wants them, as RunwayLatelyFrom has it, so a day at a
-// time. It lets go of none while a read of the Log's or LATELY's is under
-// way, as the Log comes to span the day it reads back to as it lands, and
-// the events of that day would be gone.
+// None go while a read is under way. The Log spans the day it reads back to only
+// as the read lands, and that day's events would be gone.
 func (m Model) eventsLetGo(now time.Time) Model {
 	if m.log.reading || m.events.reading {
 		return m

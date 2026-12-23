@@ -18,8 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// graphsHarness is a harness of the router of three on Graphs, at the size
-// given, its preferences kept as prefs has them.
 func graphsHarness(t *testing.T, width, height int) (*harness, *fakePrefs) {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -30,10 +28,6 @@ func graphsHarness(t *testing.T, width, height int) (*harness, *fakePrefs) {
 	return h, prefs
 }
 
-// On Graphs, w, o, g and h each show their section where it's hidden and
-// hide it where it shows, and the sections shown are kept by name, every one
-// hidden kept as none; f, no section's key, leaves them as they were; the
-// Overview's sections and each model's own window are left as they were.
 func TestGraphsKeysShowOrHideItsSectionsAndKeepThem(t *testing.T) {
 	h, prefs := graphsHarness(t, 160, 37)
 	for _, step := range []struct {
@@ -64,8 +58,6 @@ func TestGraphsKeysShowOrHideItsSectionsAndKeepThem(t *testing.T) {
 	}
 }
 
-// Graphs' keys act on Graphs alone: on the Overview, w is its own, and on
-// the Log, f opens its panel.
 func TestGraphsKeysLeaveItsSectionsAsTheyWereOnAnotherTab(t *testing.T) {
 	for _, view := range []dashboard.View{dashboard.Overview, dashboard.Runway, dashboard.Log} {
 		t.Run(string(view), func(t *testing.T) {
@@ -94,11 +86,6 @@ func TestTheWatchOpensGraphsShowingTheSectionsThePreferencesKept(t *testing.T) {
 	}
 }
 
-// Graphs' key line is a page of toggles', as the Overview's: wide, tab
-// views, then each toggle, its word faint where its section is hidden, then
-// p pin, ? help and q quit, each group five cells apart; on a phone, tab
-// views, ? keys and toggles and q quit. Whatever the accounts' windows, it
-// has no f 5-hour.
 func TestGraphsKeyLineIsTheDesigns(t *testing.T) {
 	toggles := "tab views     w week  o pool  g glance  h when  y year  m months  d models     "
 	phone := "tab views   ? keys and toggles   q quit"
@@ -150,13 +137,9 @@ func TestGraphsKeyLineIsTheDesigns(t *testing.T) {
 	}
 }
 
-// A click on a section's heading, or on its key at the heading's end, hides
-// it as its key does, and keeps it so; a click on a toggle of the key line
-// shows its section.
 func TestAClickOnGraphsHeadingOrAToggleActsAsItsKey(t *testing.T) {
 	tests := []struct {
 		name string
-		// at is the cell clicked, as the screen draws it.
 		at   func(h *harness) (x, y int)
 		want []string
 	}{
@@ -181,8 +164,6 @@ func TestAClickOnGraphsHeadingOrAToggleActsAsItsKey(t *testing.T) {
 	}
 }
 
-// Graphs' help lists its toggles first, then the keys every page takes, the
-// scroll keys always.
 func TestGraphsHelpListsItsTogglesThenTheSharedKeys(t *testing.T) {
 	h, _ := graphsHarness(t, 160, 37)
 	h.typed("o")
@@ -199,10 +180,6 @@ func TestGraphsHelpListsItsTogglesThenTheSharedKeys(t *testing.T) {
 	}
 }
 
-// Where Graphs' sections don't fit, as WEEK's, POOL's and GLANCE's of two
-// accounts on a phone of 73 by 41, j and k scroll the page a row, PgDn and
-// PgUp a page, and a turn of the wheel over it three rows, no further than
-// shows its last row; the row over the key line says what's out of view.
 func TestGraphsScrollsARowAtATimeByTheKeysAndTheWheel(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	h.model.view, h.model.cfg.Accounts = dashboard.Graphs, config.Accounts{{ID: "work"}, {ID: "personal"}}
@@ -240,8 +217,6 @@ func TestGraphsScrollsARowAtATimeByTheKeysAndTheWheel(t *testing.T) {
 	}
 }
 
-// Over Graphs, w on a session's page does nothing, and leaves Graphs'
-// sections as they were: WEEK's key is Graphs' alone.
 func TestASessionsPageOverGraphsLeavesWToGraphs(t *testing.T) {
 	h := sessionPaged(t, "")
 	h.model.view = dashboard.Graphs
@@ -251,9 +226,6 @@ func TestASessionsPageOverGraphsLeavesWToGraphs(t *testing.T) {
 	}
 }
 
-// whenHarness is pastHarness on Graphs, its sections those named, every
-// one hidden where none is, the ledger holding work's requests on Monday 21
-// September 2026 at 09:00, a week before the clock starts.
 func whenHarness(t *testing.T, sections ...string) (*harness, *daysLedger) {
 	t.Helper()
 	h, l := pastHarness(t, dashboard.Graphs)
@@ -262,8 +234,6 @@ func whenHarness(t *testing.T, sections ...string) (*harness, *daysLedger) {
 	return h, l
 }
 
-// hourly is a day of n requests of Opus 5.5 on work, in one session, every
-// one at the hour given.
 func hourly(date string, hour, n int) ledger.Summary {
 	d := requested(date, n)
 	var hours [24]int
@@ -272,11 +242,6 @@ func hourly(date string, hour, n int) ledger.Summary {
 	return d
 }
 
-// Graphs reads the ledger's days while WHEN YOU WORK shows, and not
-// otherwise: the last 12 months, once, as Accounts reads them, as h shows it,
-// then today alone at each look; its page of them, the 4 weeks before today,
-// Monday's 9 o'clock its 8 requests over the four Mondays; and hidden again,
-// none at a look, and no page.
 func TestGraphsReadsTheLedgersDaysWhileWhenYouWorkShows(t *testing.T) {
 	h, l := whenHarness(t, "week")
 	h.start()
@@ -308,9 +273,6 @@ func TestGraphsReadsTheLedgersDaysWhileWhenYouWorkShows(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK's page is of the last 12 months' days, never of a calendar
-// year Runway stepped back to, the page built afresh at a message with
-// both held.
 func TestWhenYouWorksPageIsOfTheLast12MonthsNeverACalendarYear(t *testing.T) {
 	h, l := whenHarness(t, "when")
 	h.start()
@@ -324,11 +286,6 @@ func TestWhenYouWorksPageIsOfTheLast12MonthsNeverACalendarYear(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK's four weeks move on at midnight with the first message
-// after it, before a look's read of the day lands: the heading says the day
-// just ended, and the grid counts it, as the days held have it; then the
-// look's read brings what came later that day, and the page is built afresh
-// of it.
 func TestWhenYouWorksWeeksMoveOnAtMidnightBeforeTheLook(t *testing.T) {
 	h, l := whenHarness(t, "when")
 	l.days["2026-09-28"] = hourly("2026-09-28", 10, 4)
@@ -342,8 +299,8 @@ func TestWhenYouWorksWeeksMoveOnAtMidnightBeforeTheLook(t *testing.T) {
 	midnight := dayfile.DayStart(start.Local(), 1)
 	h.clock.now = midnight.Add(time.Minute)
 	h.redraw()
-	// Of the four Mondays from 7 September, 28 September's 4 requests at
-	// 10:00, held as read before midnight; 21 September's 8 at 09:00.
+	// The four Mondays run from 7 September. The 28th's 10:00 holds 4 requests,
+	// read before midnight, and the 21st's 09:00 holds 8.
 	if got := hours(); len(l.reads) != reads || got == nil || got.Description != "the 4 weeks to Mon 28 Sep" || got.Days[0].Hours[10].Requests != 1 || got.Days[0].Hours[9].Requests != 2 {
 		t.Fatalf("a message after midnight, the ledger read %d more times, the page %+v; want none, the 4 weeks to Mon 28 Sep, Monday's 10:00 at 1 and 09:00 at 2",
 			len(l.reads)-reads, got)
@@ -356,9 +313,6 @@ func TestWhenYouWorksWeeksMoveOnAtMidnightBeforeTheLook(t *testing.T) {
 	}
 }
 
-// While the read of the ledger's days takes LoadingAfter or longer, the
-// first heading says loading…, as WHEN YOU WORK waits on it, till it lands;
-// with WHEN YOU WORK hidden, nothing waits on it, and nothing says so.
 func TestGraphsSaysItsLoadingWhileWhenYouWorksReadTakesAWhile(t *testing.T) {
 	h, _ := whenHarness(t, "pool", "when")
 	unread := holdingBack[pastReadMsg](h, h.init()...)
@@ -384,10 +338,6 @@ func TestGraphsSaysItsLoadingWhileWhenYouWorksReadTakesAWhile(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK kept shown, Graphs wants the ledger's days only while it's
-// the page shown: on the Overview, or under a session's page opened over
-// Graphs, nothing reads them, nothing waits on them, and no page is built,
-// as none was before it left the tab.
 func TestGraphsReadsNoDaysOffItsTab(t *testing.T) {
 	tests := []struct {
 		name string

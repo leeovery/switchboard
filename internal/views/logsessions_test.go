@@ -14,17 +14,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// logDoingNames name what the panel's doing column says, for the tests to
-// say it.
 var logDoingNames = map[views.LogDoing]string{
 	views.LogBusy: "nothing", views.LogAsking: "asking", views.LogStarted: "started", views.LogIdle: "idle", views.LogEnded: "ended",
 }
 
-// The panel's doing column says the first that holds: asking, while a
-// request of the session waits for its answer, asking, throttled or refused;
-// started, while its first request came within the busy minute; nothing,
-// while it's busy; idle; or ended. The frame's two sessions answering read
-// differently, the one started within the minute, the other not.
 func TestThePanelSaysWhatASessionIsDoing(t *testing.T) {
 	sent := now.Add(-7 * time.Second)
 	tests := []struct {
@@ -103,11 +96,6 @@ func TestThePanelSaysWhatASessionIsDoing(t *testing.T) {
 	}
 }
 
-// panelOf is the panel's sessions of the ledger's lines that arrived by now,
-// the router listing those given, the stream telling what it did: today's
-// sessions counted as the Log's Requests count them, each line of today's,
-// and each request the stream told of whose line hasn't come, toward the
-// session it counts toward; and the events of each, as counted.
 func panelOf(lines []ledger.Line, running []status.Session, unlisted bool, stream views.Stream, events map[string]int, at time.Time) []views.LogSession {
 	today := views.Today(at)
 	var todays []ledger.Line
@@ -123,12 +111,6 @@ func panelOf(lines []ledger.Line, running []status.Session, unlisted bool, strea
 	})
 }
 
-// At each moment the views have to tell what a session is doing at, the
-// panel holds each of today's sessions as the List does: its directory, the
-// account it's on and what it's doing; started at its first line today, not
-// the List's first request on any day; and says it asking exactly where it
-// waits for an answer, as Activity.Waiting says, the one rule SESSIONS says
-// ↑ ask by.
 func TestThePanelsSessionsAreTheListsAtEachHardMoment(t *testing.T) {
 	compared := 0
 	waited := make(map[views.Doing]bool)
@@ -173,8 +155,6 @@ func TestThePanelsSessionsAreTheListsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// firstToday is when the first of lines that arrived today by now and count
-// toward the session with the given id arrived: zero where none did.
 func firstToday(lines []ledger.Line, id string, now time.Time) time.Time {
 	var first time.Time
 	for _, l := range lines {
@@ -185,9 +165,6 @@ func firstToday(lines []ledger.Line, id string, now time.Time) time.Time {
 	return first
 }
 
-// A session's started is its first line's time today: one begun the day
-// before reads started at its first line after midnight, while that came
-// within the busy minute, and a count of its tokens is a line of it.
 func TestThePanelsStartedIsASessionsFirstLineToday(t *testing.T) {
 	counted := withID("t0", line(older, opus, "work", "sticky", october(7, 0, 4), ""))
 	counted.Kind = ledger.KindCount
@@ -210,9 +187,6 @@ func TestThePanelsStartedIsASessionsFirstLineToday(t *testing.T) {
 	}
 }
 
-// The panel lists today's sessions the Log counts lines or events of, with
-// those counts as given, and no other: those that haven't ended, seen last
-// first, then those ended, the latest ended first.
 func TestThePanelListsTodaysSessionsInItsOrder(t *testing.T) {
 	lines := []ledger.Line{
 		in("~/Code/web", line(early, opus, "work", "new", local(9, 0, 0), smallUsage)),
@@ -248,9 +222,6 @@ func TestThePanelListsTodaysSessionsInItsOrder(t *testing.T) {
 	}
 }
 
-// A quota check, which Claude Code sends as it resumes a session under an id
-// it never uses again, counts toward no session, its line come or in flight:
-// the panel never lists that id, nor counts a check among a session's lines.
 func TestTheQuotaChecksSessionIsNoneThePanelLists(t *testing.T) {
 	const throwaway = "99999999-0000-4000-8000-000000000009"
 	r0 := withID("r0", line(mover, opus, "work", "new", october(7, 12, 0), hourUsage))
@@ -283,10 +254,6 @@ func TestTheQuotaChecksSessionIsNoneThePanelLists(t *testing.T) {
 	}
 }
 
-// At each hard moment the Log's rows have to get right, the panel lists the
-// sessions today's lines count toward, each with as many lines, as the day's
-// sessions read off its lines do, by the one counted rule; and the day's
-// summary names them alike.
 func TestThePanelTheDaysSessionsAndItsSummaryNameTheSameSessionsAtEachHardMoment(t *testing.T) {
 	checked := 0
 	for _, hm := range viewstest.LogMoments() {
@@ -335,13 +302,6 @@ func TestThePanelTheDaysSessionsAndItsSummaryNameTheSameSessionsAtEachHardMoment
 	}
 }
 
-// A session the filter ticks joins the panel's sessions, ticked, though it
-// has no lines nor events today, as one ticked before midnight, or of
-// another day the find picked: as the List has it from its story where the
-// Log's read holds its lines; else as the find found it, ended at its last
-// request, its account not known; else its id alone. It's listed after those
-// that haven't ended, and once, as one of today's or ticked twice; and one
-// the find found that's not ticked isn't.
 func TestASessionTickedThatTodayCountsNoneOfJoinsThePanel(t *testing.T) {
 	last := local(15, 0, 0).AddDate(0, 0, -2)
 	theirs := []ledger.Line{
@@ -359,8 +319,7 @@ func TestASessionTickedThatTodayCountsNoneOfJoinsThePanel(t *testing.T) {
 		ticked []string
 		found  []views.FoundSession
 		want   []string
-		// ended is whether older is listed ended at its last request.
-		ended bool
+		ended  bool
 	}{
 		{name: "its lines read", read: read, ticked: []string{older}, want: []string{early + " ~/Code/web work", older + " ~/Code/api side"}, ended: true},
 		{

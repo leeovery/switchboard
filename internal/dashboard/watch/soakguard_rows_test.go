@@ -8,16 +8,11 @@ import (
 	"github.com/leeovery/switchboard/internal/dayfile"
 )
 
-// rowsGuardDays are the days the Log's day back's guarded world has run as
-// it starts, in the evening: every one before today's head built, its rows
-// standing.
+// Enough for every day before today to have its rows standing.
 const rowsGuardDays = 4
 
-// The Log's day back's part: the Log opened in the evening, paged back
-// through every past day the world ran, reads each day from its rows where
-// they stand and no day's lines whose rows do: here every past day's, so it
-// reads none of their lines. Read so, its Requests are those of one read
-// whole, every day's lines read raw, as sameLogAsOneRead has it.
+// Guards that the Log reads back through a day's rows, never its lines, if the rows
+// stand.
 func TestTheLogsDayBackReadsNoDayRawWhoseRowsStand(t *testing.T) {
 	t.Parallel()
 	start := soakAt(21, 0)

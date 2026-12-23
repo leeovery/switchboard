@@ -14,16 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// A look judges the timeline's past once, an account a column before now's,
-// or every column of a week gone, and holds it while what it's judged from
-// stands: the next look in the same column, the moment read a second on,
-// judges none, and builds the lanes a first look would; a look with a
-// reading gained, now's column moved on, the other view, the readings
-// history's keep moved, past a week shown or not, or the readings the watch
-// read itself begun, as each tells whether a hold read first from it began
-// before, a reserve changed, or another hold told of, judges it all again.
-// A hold at now whose start no event tells is judged at now, at each look,
-// as its readings tell it; one whose event tells it, or on a week gone, isn't.
 func TestALookJudgesThePastOnceWhileWhatItsJudgedFromStands(t *testing.T) {
 	auto := runwayMoment(t, "the auto world, judging the 5-hour")
 	team := runwayMoment(t, "a hold no event tells of, the router's")
@@ -84,9 +74,6 @@ func TestALookJudgesThePastOnceWhileWhatItsJudgedFromStands(t *testing.T) {
 	}
 }
 
-// The lanes are learning while the moment's forecast is, where they draw
-// what's ahead, live or on this week stepped back to: not on a week gone, which
-// has no now.
 func TestTheLanesAreLearningWhileTheForecastIsWhereTheyDrawWhatsAhead(t *testing.T) {
 	withDemand := func(rm viewstest.RunwayMoment, demand *status.Demand) viewstest.RunwayMoment {
 		rm.Doc.Demand = demand
@@ -117,7 +104,6 @@ func TestTheLanesAreLearningWhileTheForecastIsWhereTheyDrawWhatsAhead(t *testing
 	}
 }
 
-// runwayMoment is Runway's moment with the given name.
 func runwayMoment(t *testing.T, name string) viewstest.RunwayMoment {
 	t.Helper()
 	moments := viewstest.RunwayMoments()
@@ -128,26 +114,21 @@ func runwayMoment(t *testing.T, name string) viewstest.RunwayMoment {
 	return moments[i]
 }
 
-// later is the moment rm, d later.
 func later(rm viewstest.RunwayMoment, d time.Duration) viewstest.RunwayMoment {
 	rm.Now = rm.Now.Add(d)
 	return rm
 }
 
-// withReadings is the moment rm, its readings those given.
 func withReadings(rm viewstest.RunwayMoment, read []readings.Reading) viewstest.RunwayMoment {
 	rm.Readings = read
 	return rm
 }
 
-// withDoc is the moment rm, its document the one given.
 func withDoc(rm viewstest.RunwayMoment, doc status.Document) viewstest.RunwayMoment {
 	rm.Doc = doc
 	return rm
 }
 
-// reserveOf is the document doc, the account with the given id keeping the
-// reserve given, worked out again.
 func reserveOf(doc status.Document, id string, reserve float64) status.Document {
 	doc.Accounts = slices.Clone(doc.Accounts)
 	for i := range doc.Accounts {
@@ -158,20 +139,16 @@ func reserveOf(doc status.Document, id string, reserve float64) status.Document 
 	return doc.WorkedOut(claude.Policy())
 }
 
-// withEvent is the document doc, the router telling of the event e too, newest.
 func withEvent(doc status.Document, e status.Event) status.Document {
 	doc.Events = append([]status.Event{e}, doc.Events...)
 	return doc
 }
 
-// inWeek is the moment rm, judging the week.
 func inWeek(rm viewstest.RunwayMoment) viewstest.RunwayMoment {
 	rm.Key = ""
 	return rm
 }
 
-// thisWeek is the moment rm, judging the week, stepped back to this week,
-// weeks starting on Monday.
 func thisWeek(rm viewstest.RunwayMoment) viewstest.RunwayMoment {
 	rm = inWeek(rm)
 	y, m, d := rm.Now.Date()
@@ -179,8 +156,6 @@ func thisWeek(rm viewstest.RunwayMoment) viewstest.RunwayMoment {
 	return rm
 }
 
-// A stretch is said to end as its own hold lifts where the stretch after it
-// holds its account on, else as room returns, where either is known.
 func TestAStretchEndsAsItLiftsOfARunElseAsItsBack(t *testing.T) {
 	lifts, back := time.Date(2026, 10, 1, 19, 0, 0, 0, time.UTC), time.Date(2026, 10, 5, 21, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -202,11 +177,6 @@ func TestAStretchEndsAsItLiftsOfARunElseAsItsBack(t *testing.T) {
 	}
 }
 
-// A window its cap or its limit holds began to be held as its lane's stretch
-// through now's column says, where that's of the same hold and dated; else,
-// as the lane starts after the hold did, as the moment's events tell it, the
-// window's Since of a limit, the account's CapSince of a cap; else never, as
-// of a window nothing holds.
 func TestAHeldWindowWasHeldSinceItsLanesStretchSaysElseItsEvent(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 0, 0, time.UTC)
 	tl := viewstest.FiveHourTimeline(now, 136)
@@ -251,9 +221,6 @@ func TestAHeldWindowWasHeldSinceItsLanesStretchSaysElseItsEvent(t *testing.T) {
 	}
 }
 
-// A lane's use says why it's not read where its account has no usable token,
-// and, where that's as the token it holds is another subscription's, says so,
-// as the moment has the account's window, judging either window.
 func TestALanesUseSaysWhereItsTokenIsAnotherSubscriptions(t *testing.T) {
 	foreign := status.Account{ID: "work", Label: "work", TokenForeign: true, Error: "its token is another subscription's"}
 	tokenless := status.Account{ID: "personal", Label: "personal", Error: "no token"}

@@ -14,11 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// shellLine is switchboard's line for zsh, as the shell step writes it.
 const shellLine = `if [ -r "$HOME/.local/share/switchboard/shell/init.zsh" ]; then . "$HOME/.local/share/switchboard/shell/init.zsh"; fi  # switchboard`
 
-// notFirst is what the claude link step finds where zsh runs Claude Code's
-// own claude, and the user leaves switchboard's line to add by hand.
 func notFirst() *setup.LinkFound {
 	return &setup.LinkFound{
 		Made: setup.LinkCreated,
@@ -32,8 +29,6 @@ func notFirst() *setup.LinkFound {
 	}
 }
 
-// doneScreen is the screen at Done, every step before it passed through, as
-// frame 5 has it, with the changes given.
 func doneScreen(changes ...func(*Setup)) Setup {
 	working := setup.TokenStanding{State: setup.TokenWorking}
 	review := setup.Review{Accounts: []setup.Reviewed{
@@ -112,7 +107,7 @@ func TestDoneOffersTheLineToCopyOnlyWhereTheLinkWantsIt(t *testing.T) {
 	tests := []struct {
 		name string
 		link *setup.LinkFound
-		// want is what's offered, and key the key line's left, "" for none.
+		// want is what's offered, key the key line's left, "" for none.
 		want, key string
 	}{
 		{name: "not first on PATH: the line", link: notFirst(), want: shellLine, key: "c copy the line"},
@@ -198,11 +193,6 @@ func TestDonesLineToAddBreaksAWordWiderThanItsColumn(t *testing.T) {
 	}
 }
 
-// wrapFault says where rows aren't text wrapped width cells wide at its
-// words: each row the next of text's characters as they are, spaces and
-// all; each break where spaces fall, which it drops, or after a hyphen, as
-// ansi.Wrap breaks; and no row's next word one that would have fitted on
-// it. It's "" where they are.
 func wrapFault(rows []string, text string, width int) string {
 	rest := text
 	for i, row := range rows {

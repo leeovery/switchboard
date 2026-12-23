@@ -6,10 +6,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// A request of a session's own conversation either calls a tool or ends its
-// turn, so a turn still going with no tool call to make has none of them
-// answered yet: its request out is its conversation's, and its lines before
-// it are side requests for its prompt.
+// A conversation's request either calls a tool or ends its turn, so with no tool call left a going
+// turn's lines are all side requests.
 func TestATurnStillGoingWithNoToolCallToMakeHasOnlySideRequests(t *testing.T) {
 	now := localMoment()
 	p := sessionPlan{

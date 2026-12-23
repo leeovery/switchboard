@@ -8,21 +8,15 @@ import (
 	"strings"
 )
 
-// The variables no test may see: those that configure switchboard, Claude
-// Code and the Anthropic API, which can hold real tokens; tmux's, which lead
-// to the real tmux server; zmx's, which name the real terminal session a
-// launch would tell the router; and proxies', as a proxy on loopback would
-// carry a request past the dial guard to the network. scripts/test-isolated
-// unsets the same before any test binary starts.
+// Variables no test may see: they can hold real tokens, lead to the real tmux
+// or zmx session, or carry a request through a loopback proxy to the network.
+// scripts/test-isolated unsets the same.
 var (
 	clearedPrefixes = []string{"SWITCHBOARD_", "CLAUDE_", "ANTHROPIC_", "TMUX", "ZMX_"}
-	// clearedSuffix counts in either case, as proxies' lower-case names are
-	// honoured too.
+	// Proxies' lower-case names are honoured too.
 	clearedSuffix = "_PROXY"
 )
 
-// isolateEnv clears the variables no test may see, points HOME and XDG's base
-// directories at home, and PATH at the stubs' directory alone.
 func isolateEnv(home, stubs string) error {
 	for _, variable := range os.Environ() {
 		name, _, _ := strings.Cut(variable, "=")

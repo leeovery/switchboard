@@ -7,14 +7,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// idB3E9 is the session the routing scenario starts.
 const idB3E9 = "b3e94c07-6a1d-4f82-9e5b-0c7d2a8f6e31"
 
-// scenarios are every scenario, in nord, over the worlds of the frames'
-// moment: the README's demos. Each one's cues are what its router does, a
-// request at a time, each at its offset in seconds from the start; the keys
-// are its tape's, in demo/, which presses them as the cues come, and which
-// the themes, runway-week, phone and help tapes press over routing's.
+// scenarios are the README's demos. Each one's keys are its tape in demo/,
+// timed against the cues. The themes, runway-week, phone and help tapes press
+// theirs over routing's.
 func scenarios() []Scenario {
 	all := []Scenario{
 		{Name: "routing", Size: wide(37), world: accountWorlds.auto, cues: routingCues},
@@ -27,17 +24,9 @@ func scenarios() []Scenario {
 	return all
 }
 
-// routingCues are the routing scenario's, over the auto world from 14:42:07,
-// as the Overview's frames draw it: the three requests in flight landing in
-// the first 3 seconds; side's sessions asking every second and a half or
-// so, and personal's, 41e0 and 9c2e, every 4; and b3e9 starting on side,
-// the best, at 2.5, shown at the look by 5. demo/routing.tape presses p at
-// 9, ↓ three times then space at 10.5, ticking side, m at 12, the card
-// counting 41e0 and 9c2e to move, and enter at 14.5, pinning new and running
-// sessions to side: neither asks again till then, when 41e0's next request,
-// at 17, and 9c2e's, at 21, each go to side, a move shown at each of the
-// looks by 20 and 25, and the tape hides at 27.
-// 9c2e asks clear of the look at 20, which a cue on it races.
+// Cue times are set against demo/routing.tape: p at 9, space at 10.5, m at 12,
+// enter at 14.5, hide at 27. 41e0's request at 17 and 9c2e's at 21 show the
+// move. 9c2e asks clear of the look at 20, which a cue on it would race.
 var routingCues = []cue{
 	asks(1.2, idDB8A, opus, brief),
 	starts(2.5, idB3E9, opus, "~/Code/cli", long),
@@ -68,11 +57,8 @@ var routingCues = []cue{
 	asks(25.2, idC61B, opus, brief),
 }
 
-// busyOnWork is the dashboard scenario's world: work alone, as Sessions'
-// frame of it lists its sessions, aloneOnWork, its requests in flight there;
-// the router telling of its afternoon as Accounts' frame of work alone has
-// it, oneLately; and today's lines on work, as onWorkLines has them, so its
-// trace and its sessions' costs are drawn from the start.
+// busyOnWork has today's lines on work, so the trace and costs are drawn from
+// the start.
 func (a accountWorlds) busyOnWork() accountWorld {
 	return a.kept("busyOnWork", func() accountWorld {
 		w := a.aloneOnWork()
@@ -81,9 +67,6 @@ func (a accountWorlds) busyOnWork() accountWorld {
 	})
 }
 
-// onWorkLines are the sessions' world's lines, each put on work, as onWork
-// puts its sessions: none moved or tried elsewhere, nor sent anywhere afresh,
-// work keeping each session while its cache is warm.
 func onWorkLines(now time.Time) []ledger.Line {
 	lines := sessionsLines(now)
 	for i := range lines {
@@ -96,12 +79,9 @@ func onWorkLines(now time.Time) []ledger.Line {
 	return lines
 }
 
-// dashboardCues are the dashboard scenario's, over work alone from 14:42:07:
-// the three requests in flight landing in the first 3 seconds, and work's
-// five sessions asking in turn, a request a second, each once its last is
-// answered, so the dashboard's views move as they're shown.
-// demo/dashboard.tape shift-tabs twice from 6, to Graphs, and again at 11.3,
-// to Runway.
+// Each of work's five sessions asks once its last request is answered.
+// demo/dashboard.tape shift-tabs twice from 6, to Graphs, and at 11.3 to
+// Runway.
 var dashboardCues = []cue{
 	asks(0.6, id41E0, opus, long),
 	asks(1.6, id9C2E, opus, long),
@@ -123,19 +103,13 @@ var dashboardCues = []cue{
 	asks(18.8, idC61B, opus, steady),
 }
 
-// repatchLead is how long before personal reaches its limit, at 16:05:41,
-// the repatch scenario starts; and repatchFrom, how long after the worlds'
-// moment that is: at 16:05:26.
+// The repatch scenario starts at 16:05:26, 15s before personal reaches its
+// limit.
 const (
 	repatchLead = 15 * time.Second
 	repatchFrom = refusedAfter - repatchLead
 )
 
-// beforeTheLimit is the repatch scenario's world: the auto world as it
-// stands at 16:05:26, as refusedAt's would have it then, before personal
-// reaches its limit: its readings toward it read by then, personal's last
-// below it; the router reading it fresh, telling of the auto world's day,
-// and listing the sessions as routedBeforeTheLimit has them, none in flight.
 func (a accountWorlds) beforeTheLimit() accountWorld {
 	return a.kept("beforeTheLimit", func() accountWorld {
 		now, refused := a.now.Add(repatchFrom), ago(a.now.Add(refusedAfter), refusedFor)
@@ -147,11 +121,6 @@ func (a accountWorlds) beforeTheLimit() accountWorld {
 	})
 }
 
-// routedBeforeTheLimit are the sessions the router lists at 16:05:26, as
-// routedAtTheLimit has them 15 seconds on, each idle: on personal, 41e0,
-// since 16:04:48, and 9c2e, since 15:52:30; on side c61b, since 16:04:40,
-// and, moved from work as it reached its cap, d28c, since 16:05:12, db8a,
-// since 16:04:55, and 7f3a, since 16:03:12.
 func routedBeforeTheLimit(now time.Time) []status.Session {
 	at := func(hour, minute, second int) time.Time { return clockAt(now, 0, hour, minute, second) }
 	return []status.Session{
@@ -164,16 +133,8 @@ func routedBeforeTheLimit(now time.Time) []status.Session {
 	}
 }
 
-// repatchCues are the repatch scenario's, from 16:05:26: side's sessions at
-// work, c61b's answer streaming through personal's limit, as the frames at it
-// draw; 41e0's request at 14.5 reaching personal's limit, refused at 14.8,
-// as the frame at 16:05:41 has it, and sent on to side at 15.34, as the
-// refusal's pulse comes home, before the frame at 16:05:42, its old cord
-// hanging from the look by 20, as the limit counts it; and 9c2e asking at
-// 21, after that look, moved to side, the limit counting it second, its cord
-// hanging from the look by 25. demo/repatch.tape presses tab three times,
-// hidden, to Sessions' Switchboard, shows it from 2, and hides it at 27,
-// the second cord hanging 2 seconds.
+// Timed against demo/repatch.tape, shown from 2 to 27: 41e0 reaches the limit
+// at 14.5, and 9c2e asks at 21, after the look by 20 has hung 41e0's old cord.
 var repatchCues = []cue{
 	asks(1, idDB8A, opus, brief),
 	asks(3, id7F3A, opus, brief),

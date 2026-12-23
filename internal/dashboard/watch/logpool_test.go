@@ -13,23 +13,18 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The reads of the request ledger of these tests' pools: Acme's, and the
-// first pool's, Default, where work naming no pool is.
 var (
 	acmeRead  = views.PoolRead{ID: "q7mt", First: "b2n8", PoolOf: status.AccountPools(slices.Concat(defaultAccounts, acmeAccounts), nil)}
 	firstRead = views.PoolRead{ID: "b2n8", First: "b2n8", PoolOf: status.AccountPools(slices.Concat(defaultAccounts, acmeAccounts), nil)}
 )
 
-// pooledArrived is arrived, routed in the pool with the given id, "" for
-// none.
 func pooledArrived(request, account, pool string, d time.Duration) ledger.Held {
 	l := arrived(request, account, d)
 	l.Pool = pool
 	return l
 }
 
-// pooledDays are the lines of today and the day before of Acme, of Default
-// and naming no pool, as before pools, so Default's.
+// Work naming no pool is from before pools, so it's Default's.
 var pooledDays = []ledger.Held{
 	pooledArrived("0b000001", "k3f9", "q7mt", -day), pooledArrived("0b000002", "work", "b2n8", -day+time.Minute),
 	pooledArrived("0b000003", "work", "", -day+2*time.Minute),
@@ -37,11 +32,6 @@ var pooledDays = []ledger.Held{
 	pooledArrived("0a000003", "work", "", -time.Minute),
 }
 
-// The Log shows the requests of the pool shown alone, as its pool's read
-// keeps them, today's as it opens and as a look gains them, and the day
-// before's as it reads back, with the figures of the pool's work that day:
-// Acme's its own, Default's those naming it and none, every pool's all, and
-// none's none.
 func TestTheLogShowsThePoolShownsRequestsAlone(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -84,10 +74,6 @@ func TestTheLogShowsThePoolShownsRequestsAlone(t *testing.T) {
 	}
 }
 
-// The find finds the sessions of the pool shown alone, walking back only
-// the days whose summaries in the pool name one: api, in Acme three days
-// back, and api-docs, in Default the day before, "api" finding each in its
-// own pool alone.
 func TestTheFindFindsThePoolShownsSessionsAlone(t *testing.T) {
 	inPool := func(l ledger.Held, pool string) ledger.Held {
 		l.Pool = pool
@@ -123,10 +109,6 @@ func TestTheFindFindsThePoolShownsSessionsAlone(t *testing.T) {
 	}
 }
 
-// The Log reads back no further than the days' summaries in the pool shown
-// say its lines reach, though the ledger keeps a week: Acme's to the day
-// before, its first, though Default's go back three days, and Default's to
-// its own first.
 func TestTheLogReadsBackNoFurtherThanThePoolShownsLinesReach(t *testing.T) {
 	tests := []struct {
 		name string
@@ -152,8 +134,6 @@ func TestTheLogReadsBackNoFurtherThanThePoolShownsLinesReach(t *testing.T) {
 	}
 }
 
-// After P, the Log reads the next pool's requests afresh, as the view
-// starts afresh: none of the pool before carried into it.
 func TestPTurnsTheLogToTheNextPoolsRequests(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, pooledDays...)
@@ -173,14 +153,8 @@ func TestPTurnsTheLogToTheNextPoolsRequests(t *testing.T) {
 	}
 }
 
-// A change to the config starts the pool shown afresh at the next read on
-// its read of the request ledger as the config now has it: the Log reads
-// today's lines again, and never shows another pool's, filed since. Default
-// shown alone, Acme added with an account placed in it, Default's read is of
-// Default as it was, its lines and those naming none; Default shown beside
-// Acme, where the accounts record notes no first pool, so the config's first
-// is it, Acme put first moves it to Acme, and Default's read keeps its own
-// lines alone, those naming none now Acme's.
+// The accounts record notes no first pool, so the config's first is it. With Acme
+// put first, work naming no pool is Acme's.
 func TestAChangeToTheConfigStartsTheLogAfreshOnThePoolShownsRead(t *testing.T) {
 	everyAccount := slices.Concat(defaultAccounts, acmeAccounts)
 	tests := []struct {
@@ -231,13 +205,6 @@ func TestAChangeToTheConfigStartsTheLogAfreshOnThePoolShownsRead(t *testing.T) {
 	}
 }
 
-// A dashboard opened on no pool follows the config as one showing a pool
-// does: opened on a config without pools, reading every pool's work, or
-// where the pools couldn't be told, reading none, once the config names two
-// pools it starts afresh at the next read on the pool the verbs act on,
-// Default, its Log Default's alone: the line from before pools, naming
-// none, and Default's filed since, never Acme's; and on a ledger made on
-// Default's grounds, its first pool, where none was.
 func TestADashboardOpenedOnNoPoolStartsAfreshOnThePoolTheConfigNames(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -278,20 +245,12 @@ func TestADashboardOpenedOnNoPoolStartsAfreshOnThePoolTheConfigNames(t *testing.
 	}
 }
 
-// pooledAt is arrivedAt, on the account given, routed in the pool with the
-// given id, "" for none.
 func pooledAt(request, account, pool string, at time.Time) ledger.Held {
 	l := arrivedAt(request, at)
 	l.Account, l.Pool = account, pool
 	return l
 }
 
-// A day the Log reads again, as a filter picked since leaves it unserved,
-// is read in the pool shown alone, as it was read back: Acme's day before,
-// read back through an account of Acme's, is read again for the failed
-// alone, which have no reach, so the Log reads it again rather than letting
-// it go, the Requests then showing Acme's failed line and none of
-// Default's.
 func TestADayReadAgainThroughAnotherFilterIsThePoolShownsAlone(t *testing.T) {
 	failedIn := func(request, account, pool string, d time.Duration) ledger.Held {
 		l := pooledArrived(request, account, pool, d)
@@ -322,10 +281,6 @@ func TestADayReadAgainThroughAnotherFilterIsThePoolShownsAlone(t *testing.T) {
 	}
 }
 
-// A day the tail followed no further, read again whole late as the day
-// turns, gives the Log the pool shown's lines alone, and figures of them
-// alone: Acme's line filed under the day before after the Log opened shows,
-// and Default's filed beside it never does, nor counts in its figures.
 func TestALateDayGivesTheLogThePoolShownsLinesAlone(t *testing.T) {
 	state := t.TempDir()
 	night := onTheDay(23, 59, 30)

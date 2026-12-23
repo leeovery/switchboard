@@ -22,10 +22,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// openedOn is a model at the clock's start of d28c and 7f3a running, over
-// a ledger in state holding lines, priced at the price table's prices,
-// opened on the view given, and the ledger. On Runway or Graphs it reads no
-// List.
 func openedOn(t *testing.T, state string, view dashboard.View, lines ...ledger.Held) (*harness, *ledger.Follower) {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -39,7 +35,6 @@ func openedOn(t *testing.T, state string, view dashboard.View, lines ...ledger.H
 	return h, l
 }
 
-// helds are the lines given, each as the ledger holds it.
 func helds(lines []ledger.Line) []ledger.Held {
 	held := make([]ledger.Held, len(lines))
 	for i, l := range lines {
@@ -48,12 +43,8 @@ func helds(lines []ledger.Line) []ledger.Held {
 	return held
 }
 
-// The Log opens only as it shows: a page open over another tab is closed as
-// the Log shows, and, where a page's read is under way, the Log opens only
-// once that has landed, opening nothing; a page opened over the Log itself,
-// from one of its lines, opens over a Log already shown, its open asked. So
-// the read of the ledger's tail the Log opens with, of every one of today's
-// lines afresh, is given to no page.
+// The Log's open reads all of today's lines again, which a page must never take in
+// twice.
 func TestTheLogsOpenGivesNoSessionsPageTodaysLinesAfresh(t *testing.T) {
 	tests := []struct {
 		name string
@@ -90,15 +81,8 @@ func TestTheLogsOpenGivesNoSessionsPageTodaysLinesAfresh(t *testing.T) {
 	}
 }
 
-// A session's page, its turn open, given every one of today's lines afresh
-// by a read of the ledger's tail, as the Log's open gives them, and the
-// tail gives them as the day's file is replaced: its turn open shows each of
-// its requests once, the page drawn is the page read whole, its points among
-// it, each rise of work's shared with another session's lines without ids,
-// and the store counts each line once. Of its own lines, some without an id,
-// the store reads the session whole, as it can't place a line without one;
-// each with one, it reads nothing whole, its points taking each line in as
-// often as the day's file holds it.
+// Some of the session's lines have no id, so the store can't place them and reads
+// the session whole. With ids on them all, it reads nothing whole.
 func TestAPageGivenTodaysLinesAfreshHoldsEachLineOnce(t *testing.T) {
 	reading := func(l ledger.Line, used float64) ledger.Line {
 		l.Usage = json.RawMessage(`{"input_tokens":1000}`)
@@ -176,12 +160,6 @@ func TestAPageGivenTodaysLinesAfreshHoldsEachLineOnce(t *testing.T) {
 	}
 }
 
-// The store, fed by the page's open, the Log's open and its read of the day
-// before, in either order, a read of the ledger's tail between and after,
-// holds what one fed whole holds, wanting what its last feed wanted: the
-// List of it alike, alike its requests held open, and alike what moving the
-// session read back would cost, by the prices its story was read at, once
-// a line today has it writing its cache.
 func TestTheStoreFedByThePageAndTheLogInEitherOrderIsAsOneFedWhole(t *testing.T) {
 	gained := func(l ledger.Held) func(*harness, string) {
 		return func(h *harness, state string) {
@@ -228,12 +206,8 @@ func TestTheStoreFedByThePageAndTheLogInEitherOrderIsAsOneFedWhole(t *testing.T)
 	}
 }
 
-// asFedWhole checks the store h holds is as one fed whole through l at the
-// clock's now holds, wanting what its last feed wanted, the sessions of
-// the Log's lines among them: the List of it alike, alike its requests held
-// open, and alike every session it holds, each listed as running, the List
-// telling of a running session's story more than of the rest, its move's
-// cost among it.
+// Every session is listed as running, as the List tells more of a running one, its
+// move's cost included.
 func asFedWhole(t *testing.T, h *harness, l views.Ledger) {
 	t.Helper()
 	now := h.clock.now
@@ -259,11 +233,6 @@ func asFedWhole(t *testing.T, h *harness, l views.Ledger) {
 	}
 }
 
-// The Log opened past midnight, a page closed before it, nothing reading
-// the ledger's tail between, feeds the store as the Log wants it, whatever
-// it still holds of the page: the day before read again, as the tail
-// followed it no further, so the line filed on it after the tail's last
-// read is the store's too.
 func TestTheLogOpenedAfterAPageClosedFeedsTheStoreTheDayTheTailMissed(t *testing.T) {
 	state := t.TempDir()
 	h, l := openedOn(t, state, dashboard.Graphs, arrivedAt("0a000001", onTheDay(23, 40, 0)))

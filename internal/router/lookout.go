@@ -9,27 +9,20 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// windowOf names one account's window.
 type windowOf struct {
 	account, key string
 }
 
-// lookout compares the accounts, each time it's shown them, with how they
-// stood before: an account whose quota ran out and has come back, and a
-// window that has passed the warning since last shown, call for
-// notifications. It knows nothing of an account's quota until the account has
-// been read or a limit has barred it, so the first look at one calls for
-// none; but a hold of its read refused is known as it starts, as roomAgain
-// says.
+// A quota isn't known until the account has been read or a limit has barred it,
+// so the first look at one calls for nothing. A refused read is known as it
+// starts.
 type lookout struct {
 	room bool
-	// warning is the share of a window's limit whose passing is told of, or 0
-	// for none.
+	// The share of a window's limit to warn at, 0 for none.
 	warning float64
 	short   ranOut
-	// levels holds each window's utilization as last shown.
-	levels map[windowOf]float64
-	// warned holds when the window each warning was last due in resets.
+	levels  map[windowOf]float64
+	// The reset each window was last warned ahead of.
 	warned map[windowOf]time.Time
 }
 
@@ -43,8 +36,6 @@ func newLookout(room bool, warning float64) *lookout {
 	}
 }
 
-// look returns the notices the accounts, as they stand, call for, and
-// remembers how they stand.
 func (l *lookout) look(accounts standings) []notify.Notice {
 	var due []notify.Notice
 	for _, s := range accounts {
@@ -58,27 +49,17 @@ func (l *lookout) look(accounts standings) []notify.Notice {
 	return due
 }
 
-// ranOut holds, by id, the accounts whose quota ran out, or that were held by
-// their read refused, and that haven't had room since, each as shortOf has
-// it.
 type ranOut map[string]shortOf
 
-// shortOf is what has held an account back since it last had room: the keys
-// of the windows that have, each once; and the cause of the latest hold of
-// its read refused, as StaleCause's Said words it, "" where none has.
+// cause is the latest refused read's, "" for none.
 type shortOf struct {
 	windows []string
 	cause   string
 }
 
-// roomAgain reports whether the account's quota ran out, or its read refused
-// held it, since it last had room, and it has room now: its quota is back,
-// its read isn't refused, and its token isn't refused; and returns what held
-// it back meanwhile. A hold is known of an account whatever's known of its
-// quota, as its first read can be the one refused. The upstream's refusal
-// isn't the quota running out, so one lifting says nothing of its own, which
-// a revoked token would otherwise say each time the router tried it again:
-// a hold lifts only as a read comes back clean, so its lift is news once.
+// The token's refusal lifting isn't told as room again, or a revoked token
+// would be told each time the router tried it again. A refused read counts even
+// if the quota isn't known, as the first read can be the one refused.
 func (r ranOut) roomAgain(s standing) (shortOf, bool) {
 	held, ran := r[s.ID]
 	cause, _ := status.RefusedRead(s.RefusedRead).Said()
@@ -95,10 +76,8 @@ func (r ranOut) roomAgain(s standing) (shortOf, bool) {
 	return held, true
 }
 
-// liftedUntold takes in the holds lifted as their accounts' tokens changed
-// while the router was down, why each was refused by its account's id, as
-// liftsUntold gives them: each held its account back since it last had
-// room, so room again tells its lift.
+// lifts are the holds that ended while the router was down, as their accounts'
+// tokens changed.
 func (r ranOut) liftedUntold(lifts map[string]quota.ReadRefusal) {
 	for id, refused := range lifts {
 		cause, _ := status.RefusedRead(refused).Said()
@@ -108,17 +87,12 @@ func (r ranOut) liftedUntold(lifts map[string]quota.ReadRefusal) {
 	}
 }
 
-// with is what has held the account back, with what holds it back as it
-// stands: the windows that leave it no room, and the cause of its read
-// refused, where there's one.
 func (h shortOf) with(s standing, cause string) shortOf {
 	h.windows = withEach(h.windows, s.held...)
 	h.cause = cmp.Or(cause, h.cause)
 	return h
 }
 
-// passed returns the account's windows that have passed the warning since
-// they were last shown, each once a reset.
 func (l *lookout) passed(s standing) []quota.Window {
 	var passed []quota.Window
 	for _, w := range s.Windows {
@@ -134,8 +108,6 @@ func (l *lookout) passed(s standing) []quota.Window {
 	return passed
 }
 
-// warnedIn reports whether the window id names was warned of before its reset
-// as w reads it.
 func (l *lookout) warnedIn(id windowOf, w quota.Window) bool {
 	reset, ok := l.warned[id]
 	return ok && reset.Equal(w.ResetsAt)

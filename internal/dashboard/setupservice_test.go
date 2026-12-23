@@ -9,15 +9,12 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// What the service step says, as frame 4 has it.
 var (
 	serviceInstalled = setup.Said{Mark: setup.Done, Label: "Installed", Detail: "~/Library/LaunchAgents/io.github.leeovery.switchboard.plist"}
 	serviceUpdated   = setup.Said{Mark: setup.Warning, Label: "Updated", Detail: "reinstalled: its plist had no ProcessType · kept its --log-level"}
 	routerHealthy    = setup.Said{Mark: setup.Done, Label: "Router", Detail: "healthy · 127.0.0.1:4747 · v0.2.10"}
 )
 
-// serviceScreen is the screen at the Service step, the two before it passed
-// through, the step done as frame 4 has it, with the changes given.
 func serviceScreen(changes ...func(*Setup)) Setup {
 	serviced := setup.Serviced{
 		Said:   []setup.Said{serviceInstalled, serviceUpdated, routerHealthy},
@@ -28,7 +25,6 @@ func serviceScreen(changes ...func(*Setup)) Setup {
 	}}, changes...)...)
 }
 
-// underWay is the service step under way, at the clock's time given.
 func underWay(at time.Time) func(*Setup) {
 	return func(s *Setup) { s.Now, s.Service, s.UnderWay = at, nil, true }
 }

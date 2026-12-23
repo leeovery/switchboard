@@ -13,16 +13,11 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// What the claude link page does as the user answers it, after Link: add
-// switchboard's line, as the offer card's enter does, asking the login shell
-// again at once where it's added; or ask again, as r does.
 const (
 	addIt    = "add"
 	askAgain = "again"
 )
 
-// settled is what the claude link step finds, as Link finds it, once the
-// user has answered its page as actions say, in turn.
 func (w *world) settled(t *testing.T, actions ...string) setup.LinkFound {
 	t.Helper()
 	s := w.setup(t)
@@ -53,19 +48,14 @@ func TestTheClaudeLinkPageHasTheLoginShellRunTheLink(t *testing.T) {
 	other := shell.Answer{Kind: shell.Other, Claude: "<root>/claude-code/bin/claude"}
 	tests := []struct {
 		name string
-		// lay changes the world, which is done but for switchboard's line in
-		// .zshrc, before the step.
-		lay func(t *testing.T, w *world)
-		// actions are the user's on the claude link page, in turn.
+		// lay changes a world that's done but for switchboard's line in .zshrc.
+		lay     func(t *testing.T, w *world)
 		actions []string
 		want    setup.Situation
-		// wantSaid is the shell's row, its detail <root> for the world's.
-		wantSaid string
-		// wantFile is the startup file, from the home, and wantText what it
-		// reads, <line> standing for switchboard's line.
+		// In wantSaid, <root> is the world's root, and in wantText <line> is switchboard's line.
+		wantSaid           string
 		wantFile, wantText string
-		// unmade is a startup file, from the home, never made.
-		unmade string
+		unmade             string
 	}{
 		{
 			name:     "offered, and added: it runs the link",
@@ -366,8 +356,6 @@ func TestTheClaudeLinkPageHasTheLoginShellRunTheLink(t *testing.T) {
 	}
 }
 
-// checkLinked checks switchboard's claude link leads to switchboard by the
-// path it was run by, which an upgrade moves on.
 func checkLinked(t *testing.T, w *world) {
 	t.Helper()
 	link := filepath.Join(w.bin, "claude")
@@ -376,8 +364,6 @@ func checkLinked(t *testing.T, w *world) {
 	}
 }
 
-// checkShellFiles checks switchboard's files for the shells are each this
-// switchboard's.
 func (w *world) checkShellFiles(t *testing.T) {
 	t.Helper()
 	files, err := w.shellFiles().Refresh()
@@ -394,8 +380,6 @@ func (w *world) checkShellFiles(t *testing.T) {
 	}
 }
 
-// lockedDir makes dir a directory the user can't write to, and restores it
-// once the test ends, so its removal can take what's in it.
 func lockedDir(t *testing.T, dir string) {
 	t.Helper()
 	if os.Getuid() == 0 {

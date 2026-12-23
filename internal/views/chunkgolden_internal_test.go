@@ -9,20 +9,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// goldenRows are lines of a day, written out in full so no change to a
-// generator moves them, so the golden of a chunk of their records holds a
-// value of every key of a stored row and of a chunk's meta: a subagent's
-// request of session s, routed in a pool, moved off the account that hit its
-// limit, with all a router's line says, arriving to the nanosecond, its
-// usage writing to the cache for five minutes and for an hour, reading it
-// and searching the web, its answer reading its account's windows near its
-// limit; a quota check and a count of tokens of the same session, naming no
-// pool, as before pools; a request of session o without an id, cut off as it
-// went upstream, so it gave no usage; and its next, of a model no price
-// knows, its client gone and its answer an overload, its usage counting its
-// input under a name in capitals, a server tool no price knows, and writes
-// to the cache named beside those it breaks down; and its last, its answer
-// broken off by its upstream after it began, so it gave no usage.
+// goldenRows are written out in full so no change to a generator moves them,
+// and hold a value of every key of a stored row and a chunk's meta.
 func goldenRows() []ledger.Line {
 	at := func(hour, minute int) time.Time {
 		return time.Date(2026, 10, 8, hour, minute, 0, 0, time.UTC)
@@ -66,22 +54,13 @@ func goldenRows() []ledger.Line {
 	return []ledger.Line{subagent, check, count, cut, overloaded, broken}
 }
 
-// chunkGolden is the golden of a chunk of a day's rows: each of its rows,
-// the JSON of a line of them, in order; and its meta's.
 type chunkGolden struct {
 	Rows []json.RawMessage `json:"rows"`
 	Meta json.RawMessage   `json:"meta"`
 }
 
-// The chunk of the records of goldenRows' lines, as rowsChunk encodes it,
-// is what the golden of the version of the days' rows it's written in holds,
-// as goldenChunk has it: testdata/rows-chunk-v<RowsVersion>.json. A change
-// to how a row or a chunk's meta is stored, or to the working behind them,
-// that changes it without a new version fails, as rows already written would
-// be read as they no longer are. A new version has its golden written with
-// -update, and the one before removed by hand; one already kept isn't
-// written again. A chunk is the views' alone, in no envelope of the
-// ledger's.
+// A change to what a stored row means needs a new RowsVersion, or rows already
+// written are read wrongly. Remove the old golden by hand.
 func TestAChunkIsEncodedAsTheGoldenOfItsVersionHoldsIt(t *testing.T) {
 	keptGolden{
 		file: "rows-chunk", what: "a chunk of a day's rows", version: RowsVersion, test: "TestAChunkIsEncodedAsTheGoldenOfItsVersionHoldsIt",
@@ -90,8 +69,6 @@ func TestAChunkIsEncodedAsTheGoldenOfItsVersionHoldsIt(t *testing.T) {
 	}.check(t, goldenChunk(t))
 }
 
-// goldenChunk is the chunk of the records of goldenRows' lines, as it's
-// built, as chunkGolden has it, indented, ending its last line.
 func goldenChunk(t *testing.T) []byte {
 	t.Helper()
 	built, _ := encodedChunk(t, recordsOfLines(goldenRows()))

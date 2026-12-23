@@ -18,12 +18,8 @@ func TestTheInitFileText(t *testing.T) {
 	const bin = `/data/it's "$x"/switchboard/bin`
 	const completion = "# the completion script\n"
 	tests := []struct {
-		sh shell.Shell
-		// bin is how the file holds the bin directory, quoted for its shell.
-		bin string
-		// loads is how the completions are loaded, within a guard where the
-		// shell can take them: bash's from a file of their own, which sh,
-		// reading bash's startup file, needn't parse.
+		sh    shell.Shell
+		bin   string
 		loads string
 	}{
 		{sh: shell.Zsh, bin: `	local bin='/data/it'\''s "$x"/switchboard/bin'`, loads: "if (( ${+functions[compdef]} )); then\n" + completion},
@@ -64,17 +60,12 @@ func TestInitFailsForAShellSwitchboardDoesntKnow(t *testing.T) {
 	}
 }
 
-// realShell is a shell installed here, started to run a script without
-// reading any startup file of its own.
 type realShell struct {
 	sh   shell.Shell
 	path string
 	args []string
 }
 
-// realShells are the shells installed here to source the files in: zsh and
-// bash, which macOS has, bash at 3.2, and fish where it's installed, as
-// Homebrew puts it.
 func realShells(t *testing.T) []realShell {
 	t.Helper()
 	shells := []realShell{
@@ -90,7 +81,6 @@ func realShells(t *testing.T) []realShell {
 	return shells
 }
 
-// sourceInit sources $INIT, what that says going to $OUT.
 func (s realShell) sourceInit() string {
 	if s.sh == shell.Fish {
 		return "source $INIT >>$OUT 2>&1\n"
@@ -98,7 +88,6 @@ func (s realShell) sourceInit() string {
 	return ". \"$INIT\" >>\"$OUT\" 2>&1\n"
 }
 
-// quietly runs lines, what they say going to $OUT.
 func (s realShell) quietly(lines string) string {
 	if s.sh == shell.Fish {
 		return "begin\n" + lines + "\nend >>$OUT 2>&1\n"
@@ -106,8 +95,6 @@ func (s realShell) quietly(lines string) string {
 	return "{\n" + lines + "\n} >>\"$OUT\" 2>&1\n"
 }
 
-// statusAndPath prints the status the command before ended with, and PATH,
-// a line each, PATH's directories joined by colons.
 func (s realShell) statusAndPath() string {
 	if s.sh == shell.Fish {
 		return "printf '%s\\n%s\\n' $status (string join : $PATH)\n"
@@ -115,7 +102,6 @@ func (s realShell) statusAndPath() string {
 	return "printf '%s\\n%s\\n' \"$?\" \"$PATH\"\n"
 }
 
-// status prints the status the command before ended with.
 func (s realShell) status() string {
 	if s.sh == shell.Fish {
 		return "echo $status\n"
@@ -123,9 +109,6 @@ func (s realShell) status() string {
 	return "echo $?\n"
 }
 
-// source runs script in s, its environment PATH and HOME, and INIT, the file
-// to source, and OUT, where what sourcing it says goes, and returns what the
-// script printed.
 func (s realShell) source(t *testing.T, script, path, home, init, out string) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), s.path, append(s.args, script)...)
@@ -142,8 +125,6 @@ func (s realShell) source(t *testing.T, script, path, home, init, out string) st
 	return string(printed)
 }
 
-// completion is the completion script for sh of a command named
-// switchboard, as switchboard makes its own.
 func completion(t *testing.T, sh shell.Shell) []byte {
 	t.Helper()
 	root := &cobra.Command{Use: "switchboard", CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true}}
@@ -167,12 +148,9 @@ func completion(t *testing.T, sh shell.Shell) []byte {
 func TestSourcingTheInitFilePutsTheBinDirectoryFirstOnPathOnce(t *testing.T) {
 	tests := []struct {
 		name string
-		// path is PATH, and want what it is once the file is sourced, once
-		// or twice, bin standing for the bin directory, which has a space,
-		// a quote and a dollar in its name.
+		// The bin directory has a space, a quote and a dollar in its name.
 		path, want string
-		// posix is set where fish takes PATH otherwise, as it keeps empty
-		// directories on it as its own.
+		// Set where fish takes PATH otherwise: it keeps empty directories on it.
 		posix bool
 	}{
 		{name: "first already: left as it was, byte for byte", path: "bin:/a:bin:/b", want: "bin:/a:bin:/b"},
@@ -210,13 +188,10 @@ func TestSourcingTheInitFilePutsTheBinDirectoryFirstOnPathOnce(t *testing.T) {
 
 func TestTheInitFileLoadsCompletionsOnlyWhereTheShellCanTakeThem(t *testing.T) {
 	tests := []struct {
-		sh shell.Shell
-		// ready makes the shell ready for completions as its startup file
-		// leaves it, where its own completions are loaded first.
-		ready string
-		// loaded prints "loaded" where switchboard's completions are.
+		sh     shell.Shell
+		ready  string
 		loaded string
-		// always is set for fish, which takes them as they are.
+		// Set for fish, which takes completions as they are.
 		always bool
 	}{
 		{sh: shell.Zsh, ready: "compdef() { :; }\n", loaded: "if (( ${+functions[_switchboard]} )); then print loaded; fi\n"},
@@ -258,8 +233,6 @@ func TestTheInitFileLoadsCompletionsOnlyWhereTheShellCanTakeThem(t *testing.T) {
 }
 
 func TestTheInitFileHoldsUnderTheUsersOptions(t *testing.T) {
-	// names lists every variable and function the shell has, into the file
-	// it's given, so the file's sourcing can be seen to leave none behind.
 	names := map[shell.Shell]string{
 		shell.Zsh:  "names() { local f; print -rl -- ${(k)parameters} >\"$1\"; for f in ${(k)functions}; do print -r -- \"function $f\"; done >>\"$1\"; }\n",
 		shell.Bash: "names() { compgen -v >\"$1\"; compgen -A function -P 'function ' >>\"$1\"; }\n",
@@ -267,8 +240,7 @@ func TestTheInitFileHoldsUnderTheUsersOptions(t *testing.T) {
 	tests := []struct {
 		sh      shell.Shell
 		options string
-		// ready makes the shell ready for completions, which then load.
-		ready string
+		ready   string
 	}{
 		{sh: shell.Zsh, options: "setopt ksh_arrays"},
 		{sh: shell.Zsh, options: "setopt sh_word_split"},
@@ -316,8 +288,8 @@ func TestTheInitFileHoldsUnderTheUsersOptions(t *testing.T) {
 }
 
 func TestBashsFileIsPOSIXShellWhichLoadsNoCompletions(t *testing.T) {
-	// The completion script, here, says it's loaded, where bash's would fail
-	// to parse in sh, and stop it reading ~/.profile.
+	// bash's completion script would fail to parse in sh, and stop it reading
+	// ~/.profile.
 	const completion = "switchboard_completion_loaded=yes\n"
 	shells := []realShell{
 		{sh: shell.Bash, path: "/bin/sh", args: []string{"-c"}},
@@ -334,8 +306,7 @@ func TestBashsFileIsPOSIXShellWhichLoadsNoCompletions(t *testing.T) {
 			bin := filepath.Join(dir, `it's "$x" here`, "bin")
 			init := writeInit(t, shell.Bash, dir, bin, []byte(completion))
 			out := filepath.Join(dir, "out")
-			// bash-completion, as it's loaded, so it's POSIX alone that keeps
-			// the completions out.
+			// bash-completion counts as loaded, so only POSIX mode keeps the completions out.
 			script := "_get_comp_words_by_ref() { :; }\n" + s.sourceInit() + s.statusAndPath() + "echo \"${switchboard_completion_loaded-no}\"\n"
 
 			printed := s.source(t, script, "/a:"+bin+":/b", filepath.Join(dir, "home"), init, out)
@@ -379,8 +350,6 @@ func TestTheStartupLineSourcesTheFileOnlyWhereItsThere(t *testing.T) {
 	}
 }
 
-// writeInit writes switchboard's files for bin in dir, making it, sh's with
-// completion, the others with none, and returns where sh's is.
 func writeInit(t *testing.T, sh shell.Shell, dir, bin string, completion []byte) string {
 	t.Helper()
 	files := shell.Files{Dir: dir, Bin: bin, Completion: func(s shell.Shell) ([]byte, error) {
@@ -395,8 +364,6 @@ func writeInit(t *testing.T, sh shell.Shell, dir, bin string, completion []byte)
 	return shell.InitFile(dir, sh)
 }
 
-// checkSaidNothing checks sourcing the file wrote nothing to out, where its
-// output went.
 func checkSaidNothing(t *testing.T, out string) {
 	t.Helper()
 	said, err := os.ReadFile(out)
@@ -408,7 +375,6 @@ func checkSaidNothing(t *testing.T, out string) {
 	}
 }
 
-// lines are the lines of the file at path.
 func lines(t *testing.T, path string) []string {
 	t.Helper()
 	data, err := os.ReadFile(path)

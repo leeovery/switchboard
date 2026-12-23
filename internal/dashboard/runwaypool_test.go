@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// poolShown is Runway's live view at routedAt, at 160 columns, its
-// lanes those of doc's accounts, its pool's lane as given.
 func poolShown(doc status.Document, pool views.Pool) RunwayShown {
 	lanes := &views.Lanes{Pool: pool}
 	for _, a := range doc.Accounts {
@@ -22,32 +20,17 @@ func poolShown(doc status.Document, pool views.Pool) RunwayShown {
 	return RunwayShown{Timeline: views.LiveTimeline(routedAt, RunwayShown{}.Columns(160)), Lanes: lanes}
 }
 
-// poolDrawn is the canvas of Runway shown as r of doc at routedAt, 160 by
-// 37, in the look given, alone, and the row its pool's lane starts on.
 func poolDrawn(r RunwayShown, doc status.Document, look Look) (*canvas, int) {
 	f := Frame{Width: 160, Height: 37, Look: look, View: Runway, Policy: claudeLike, Runway: r}
 	return runwayDrawn(f, doc), f.runwayFitted(f.top()).pool
 }
 
-// framesDoc is the router's document of the auto world the frames were drawn
-// of at routedAt, as routedWorld has it, work's reserve 5%: work at its cap
-// till 17:10, its 5-hour at 95%, its week at 34%; personal's at 39% and
-// 66%; and side's, where new sessions go, at 13% and 78%.
 func framesDoc() status.Document {
 	doc, _ := routedWorld(false)
 	doc.Accounts[0].Reserve = 0.05
 	return doc.WorkedOut(claudeLike)
 }
 
-// The pool's columns are each as high as the share of the pool's accounts
-// with room, of its two rows, in eighths of a cell, rounded half to even:
-// full cells a background, the top cell part-filled, as Graphs fills its
-// columns; coloured as usage colours the pool's use, the share without
-// room, its ramp's first stop under 70%, its second from 70%, its last from
-// 90%, and with any room, ▃ at the least; ▂ in state.destructive on its
-// lower row where none of its accounts has room, a limit's ink, a
-// quarter-cell along its floor; and blank where none of their states is
-// known.
 func TestThePoolsColumnsAreAsHighAsTheShareOfItsAccountsWithRoom(t *testing.T) {
 	full := func(tok theme.Token) seenCell { return seenCell{" ", ink{on: hue{token: tok}}} }
 	part := func(glyph string, tok theme.Token) seenCell { return seenCell{glyph, ink{token: tok}} }
@@ -82,24 +65,18 @@ func TestThePoolsColumnsAreAsHighAsTheShareOfItsAccountsWithRoom(t *testing.T) {
 	}
 }
 
-// seenCell is a canvas cell's glyph and ink, its mark aside.
 type seenCell struct {
 	glyph string
 	ink   ink
 }
 
-// blankCell is a cell with nothing drawn in it.
 var blankCell = seenCell{" ", ink{}}
 
-// cellAt is the canvas's cell at x along row y, as seenCell has it.
 func cellAt(c *canvas, x, y int) seenCell {
 	here := c.at(x, y)
 	return seenCell{here.glyph, here.ink}
 }
 
-// The pool's columns before now's are dimmed, mix(canvas, colour, 0.45), as
-// the past is: now's and those after it aren't, and on a week gone
-// stepped back to, which has no now, none is.
 func TestThePoolsPastIsDimmed(t *testing.T) {
 	doc := runwayDoc(3)
 	columns := slices.Repeat([]views.PoolColumn{{With: 2, Known: true}}, RunwayShown{}.Columns(160))
@@ -137,10 +114,6 @@ func TestThePoolsPastIsDimmed(t *testing.T) {
 	}
 }
 
-// ▂ on the lane's floor means the pool at its limit alone: a column of the
-// pool's with any of its accounts with room, in any share, down to 1 of 40,
-// fills ▃ at the least on its lower row, or the whole cell. On its upper
-// row, ▂ stands on a full cell, so it can't be read as the limit.
 func TestAPoolsColumnWithRoomFillsThreeEighthsAtTheLeast(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	pools := []int{40}
@@ -163,15 +136,10 @@ func TestAPoolsColumnWithRoomFillsThreeEighthsAtTheLeast(t *testing.T) {
 	}
 }
 
-// atLeastThreeEighths reports whether the cell is filled three eighths of
-// the way up or more: ▃ to ▇, or a full cell, its ground.
 func atLeastThreeEighths(cell seenCell) bool {
 	return slices.Contains([]string{"▃", "▄", "▅", "▆", "▇"}, cell.glyph) || cell.glyph == " " && cell.ink.on != (hue{})
 }
 
-// A column of the pool's where none of its accounts has room is dimmed
-// before now's column as the past is, and where the look has no colour, its
-// ▂ is bold, as a lane's held back from every request is.
 func TestThePoolsColumnsWithNoRoomAreDrawnAsALanesHeldBack(t *testing.T) {
 	doc := runwayDoc(3)
 	columns := slices.Repeat([]views.PoolColumn{{Known: true}}, RunwayShown{}.Columns(160))
@@ -201,15 +169,12 @@ func TestThePoolsColumnsWithNoRoomAreDrawnAsALanesHeldBack(t *testing.T) {
 	}
 }
 
-// mixed is the colour of the token given faded so far into nord's canvas.
 func mixed(t *testing.T, fade float64, tok theme.Token) string {
 	t.Helper()
 	nord := Screen(builtin(t, "nord"))
 	return shadeOf(nord.colour(ink{token: tok, fade: fade})).String()
 }
 
-// Where the look blends nothing, as NO_COLOR's, a full cell of the pool's
-// columns is █, as Graphs draws one.
 func TestThePoolsFullCellsAreBlocksWhereTheLookBlendsNothing(t *testing.T) {
 	doc := runwayDoc(3)
 	columns := slices.Repeat([]views.PoolColumn{{With: 2, Known: true}}, RunwayShown{}.Columns(160))
@@ -222,10 +187,6 @@ func TestThePoolsFullCellsAreBlocksWhereTheLookBlendsNothing(t *testing.T) {
 	}
 }
 
-// Σ pool heads the pool's lane on its first row, as an account's name heads
-// its lane, Σ in text.subtle at the label column's start, and pool in
-// text.secondary; and no rule runs over it, the row before it the
-// last lane's blank row, with three rows an account, or its words, with two.
 func TestSigmaPoolHeadsThePoolsLaneWithNoRuleOverIt(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -258,9 +219,6 @@ func TestSigmaPoolHeadsThePoolsLaneWithNoRuleOverIt(t *testing.T) {
 	}
 }
 
-// lackingFiveHour is the moment at routedAt of the auto world the frames
-// were drawn of, as framesDoc has it, the accounts with the given ids reading
-// as verified Ultra accounts do, with no 5-hour window.
 func lackingFiveHour(ids ...string) status.Moment {
 	doc := framesDoc()
 	doc.Accounts = slices.Clone(doc.Accounts)
@@ -272,11 +230,6 @@ func lackingFiveHour(ids ...string) status.Moment {
 	return doc.WorkedOut(claudeLike).At(routedAt, claudeLike)
 }
 
-// The pool's room is said of how many of its accounts have the window it's
-// of, as the window's Of counts them: of 2 in the 5-hour where one of three
-// is verified Ultra, of 3 in its week, which all have, collapsed and
-// expanded alike; and nothing where the pool keeps no 5-hour, as with side
-// alone having one.
 func TestThePoolsRoomIsSaidOfItsAccountsThatHaveTheWindow(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -309,8 +262,6 @@ func TestThePoolsRoomIsSaidOfItsAccountsThatHaveTheWindow(t *testing.T) {
 	}
 }
 
-// With one account, there's no pool's lane: no columns, no Σ pool and no
-// room, as they'd only repeat the account.
 func TestOneAccountHasNoPoolsLane(t *testing.T) {
 	doc := runwayDoc(1)
 	c, _ := poolDrawn(poolShown(doc, views.Pool{}), doc, Screen(builtin(t, "nord")))
@@ -321,8 +272,6 @@ func TestOneAccountHasNoPoolsLane(t *testing.T) {
 	}
 }
 
-// Lanes of a pool of three drawn for a moment of no accounts draw no pool's
-// lane, as they draw no account's: there's no account to name it under.
 func TestThePoolsLaneIsntDrawnForAMomentOfNoAccounts(t *testing.T) {
 	c := runwayDrawn(runwayFrame(t, 37, lanesOf(3), nil), status.Document{})
 	for y, row := range textOf(c.rows(Look{})) {
@@ -332,12 +281,6 @@ func TestThePoolsLaneIsntDrawnForAMomentOfNoAccounts(t *testing.T) {
 	}
 }
 
-// With the account column collapsed, the pool's lane starts at column 0,
-// without Σ, and on the row of its own under the lane, from column 0, its
-// room short, the room the expanded lane words, of how many accounts the
-// pool is: the room bold text.secondary, brightening as it changes, and "/3"
-// in text.muted, at every width; and where it has no room to say, as on a
-// week gone stepped back to, nothing under it.
 func TestCollapsedThePoolsRoomIsSaidShortUnderItsLane(t *testing.T) {
 	doc, pinned := framesDoc(), framesDoc()
 	pinned.Pin = status.Pin{Accounts: []string{"personal", "side"}, Since: routedClock(1, 13, 40)}
@@ -394,14 +337,6 @@ func TestCollapsedThePoolsRoomIsSaidShortUnderItsLane(t *testing.T) {
 	}
 }
 
-// The pool's room, from column 2, is usage's words for the pool in the
-// week: its name in text.subtle, the room bold text.secondary, brightening
-// as it changes, and " of 3 left" in text.muted, " · pinned" after where a
-// pin holds; drawn while the timeline holds now, live and on this week
-// stepped back to, never on a week gone. It's
-// on a row of its own under the pool's lane, at every width, whole parts
-// left off its end that don't fit before the frame's edge; nothing after
-// it.
 func TestThePoolsRoomIsUsagesWordsForThePoolInTheWeek(t *testing.T) {
 	doc, pinned := framesDoc(), framesDoc()
 	pinned.Pin = status.Pin{Accounts: []string{"personal", "side"}, Since: routedClock(1, 13, 40)}
@@ -451,38 +386,22 @@ func TestThePoolsRoomIsUsagesWordsForThePoolInTheWeek(t *testing.T) {
 	}
 }
 
-// notHeld is a hold curve that keeps none of an account's fast rate on it
-// from an hour on.
 var notHeld = []status.HoldPoint{{Hours: 1}, {Hours: 3}, {Hours: 6}, {Hours: 12}, {Hours: 24}, {Hours: 48}}
 
-// forecastDoc is doc with the pool's use at the day rate given, in Pro weeks
-// an hour, none of it held on an account, as the router measures it, worked
-// out, so its forecast plays it.
 func forecastDoc(doc status.Document, day float64) status.Document {
 	doc.Demand = &status.Demand{Day: day, Hours: 24, Hold: notHeld}
 	return doc.WorkedOut(claudeLike)
 }
 
-// pinnedToSide is the auto world the frames were drawn of, as framesDoc has
-// it, the pool's pin naming side alone.
 func pinnedToSide() status.Document {
 	doc := framesDoc()
 	doc.Pin = status.Pin{Accounts: []string{"side"}, Since: routedClock(1, 13, 40)}
 	return doc
 }
 
-// poolLasting is the auto world the frames were drawn of, as framesDoc has
-// it, its pool's use such that it lasts the week, 20% to spare; and
-// poolRunsShort, such that it runs out on Sunday, lasting at 20% less.
 func poolLasting() status.Document   { return forecastDoc(framesDoc(), 0.02) }
 func poolRunsShort() status.Document { return forecastDoc(framesDoc(), 0.03) }
 
-// After the pool's room in the week, Runway says how near the pool is to
-// running out, after " · ", and after " · pinned" where a pin holds: in full
-// where it fits, short where only that does, as on a phone; short alone with
-// the account column collapsed; and
-// nothing where it says nothing, as without a forecast, nor where the room
-// isn't said, as on a week gone stepped back to.
 func TestThePoolsMarginFollowsItsRoomInTheWeek(t *testing.T) {
 	live := poolShown(framesDoc(), views.Pool{Of: 3, Key: "7d"})
 	phone := live
@@ -524,9 +443,6 @@ func TestThePoolsMarginFollowsItsRoomInTheWeek(t *testing.T) {
 	}
 }
 
-// The margin's words are inked as the pool's room is: " · " and its words in
-// text.muted, its figures bold text.secondary, as the room is; and its
-// run-out's time bold accent.attention, as an account's run-out ahead is.
 func TestThePoolsMarginIsInkedAsItsRoomAndARunOutAhead(t *testing.T) {
 	f := Frame{Width: 160, Height: 37, Look: Screen(builtin(t, "nord")), View: Runway, Policy: claudeLike, Runway: poolShown(framesDoc(), views.Pool{Of: 3, Key: "7d"})}
 	row := f.runwayFitted(f.top()).room
@@ -551,10 +467,6 @@ func TestThePoolsMarginIsInkedAsItsRoomAndARunOutAhead(t *testing.T) {
 	}
 }
 
-// The margin is said in full in the cells given where it fits, else short,
-// and short alone with the account column collapsed; nothing where neither
-// fits; and nothing in the view of any window but the week the forecast
-// plays, the policy's Perishable.
 func TestThePoolsMarginTakesTheFormThatFitsInTheWeekAlone(t *testing.T) {
 	m := poolRunsShort().At(routedAt, claudeLike)
 	full, short := " · runs out ~Sun · lasts if you use 20% less", " · out ~Sun"
@@ -587,9 +499,6 @@ func TestThePoolsMarginTakesTheFormThatFitsInTheWeekAlone(t *testing.T) {
 	}
 }
 
-// Where Runway's lanes scroll, what's out of view keeps the cells it takes
-// without the margin, the margin said in those left before it: in full with
-// room, short where only that fits.
 func TestThePoolsMarginYieldsToWhatsOutOfView(t *testing.T) {
 	tests := []struct {
 		name       string

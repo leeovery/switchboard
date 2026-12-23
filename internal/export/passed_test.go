@@ -11,8 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/export"
 )
 
-// unreadable makes the file at path one that can't be read, failing t where
-// it can't.
 func unreadable(t *testing.T, path string) {
 	t.Helper()
 	if err := os.Chmod(path, 0); err != nil {
@@ -21,10 +19,6 @@ func unreadable(t *testing.T, path string) {
 	t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
 }
 
-// wantPassedOver fails t where an export of state, its 8th's plain file
-// beside the 2nd's file that can't be read, doesn't pass the 2nd's over,
-// naming it as want, why matching why where it's given, and export the rest,
-// export.json among it.
 func wantPassedOver(t *testing.T, state, want string, why error) {
 	t.Helper()
 	writeFile(t, requests.plain(state, day2), []byte(linesOf(`{"n":2}`)), appendedAt)
@@ -80,9 +74,7 @@ func TestADaysErrorSaysWhichAndWhy(t *testing.T) {
 
 func TestADayGoneBetweenItsLookAndItsReadIsPassedOver(t *testing.T) {
 	tests := []struct {
-		name string
-		// files are the day's files, those of the path given with the data
-		// given.
+		name  string
 		files map[string][]byte
 	}{
 		{name: "a compressed day, copied", files: map[string][]byte{requests.compressed("", day1): gzipOf(t, linesOf(`{"n":1}`))}},
@@ -118,7 +110,7 @@ func TestAWriteThatFailsStopsTheExportLeavingNothingHalfWritten(t *testing.T) {
 	writeFile(t, requests.compressed(state, day1), gzipOf(t, linesOf(`{"n":1}`)), compressedAt)
 	writeFile(t, requests.plain(state, day2), []byte(linesOf(`{"n":2}`)), appendedAt)
 	folder := folderOf(t, state, dir)
-	// Where the day's copy goes, a folder that can't be renamed over.
+	// A folder that can't be renamed over.
 	if err := os.MkdirAll(filepath.Join(requests.compressed(folder, day1), "in-the-way"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +127,6 @@ func TestAWriteThatFailsStopsTheExportLeavingNothingHalfWritten(t *testing.T) {
 	}
 }
 
-// diskFull fails every write, as a full disk does.
 type diskFull struct{}
 
 func (diskFull) Write([]byte) (int, error) {
@@ -144,8 +135,8 @@ func (diskFull) Write([]byte) (int, error) {
 
 func TestASnapshotsWriteThatFailsStopsTheExportThoughItsDayCantBeRead(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
-	// A day with both files, its plain file's lines read and written, then
-	// its compressed file found unreadable.
+	// The plain file's lines are read and written before the compressed one is found
+	// unreadable.
 	writeFile(t, requests.compressed(state, day1), gzipOf(t, linesOf(`{"n":1}`)), compressedAt)
 	unreadable(t, requests.compressed(state, day1))
 	writeFile(t, requests.plain(state, day1), []byte(linesOf(`{"n":2}`)), appendedAt)

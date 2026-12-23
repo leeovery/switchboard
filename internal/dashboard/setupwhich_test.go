@@ -9,16 +9,12 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// whichScreen is tokenScreen's page, the card asking which account a token
-// is for open as card is, in the token card's place.
 func whichScreen(card SetupWhichCard) Setup {
 	s := tokenScreen(SetupTokenCard{})
 	s.Accounts.Token, s.Accounts.Which = nil, &card
 	return s
 }
 
-// teamWhich is the card asking which account team's token is for, Spare
-// chosen: a new account, or Spare or Old, each removed.
 func teamWhich() SetupWhichCard {
 	return SetupWhichCard{Label: "Team", Chosen: 1, Ask: setup.WhichAsk{
 		Says: []string{"Its organization matches no account this Mac has had.", "Is it a new account, or one removed?"},
@@ -30,11 +26,6 @@ func teamWhich() SetupWhichCard {
 	}}
 }
 
-// The card asking which account a token is for: titled by the account's
-// label; why it asks, in text.secondary; then a choice list, ■ before the
-// choice chosen, bold, □ before the rest, muted, each mark in accent.key,
-// and when each account was last seen, faint, in a column past the widest
-// label; and its keys, enter saving.
 func TestTheCardAskingWhichIsAChoiceList(t *testing.T) {
 	c := setupDrawn(whichScreen(teamWhich()), 160, 37)
 	want := []string{
@@ -72,8 +63,6 @@ func TestTheCardAskingWhichIsAChoiceList(t *testing.T) {
 	}
 }
 
-// A label too wide to leave when it was last seen room is cut short, never
-// the day.
 func TestALabelTooWideIsCutShortForWhenItWasLastSeen(t *testing.T) {
 	card := teamWhich()
 	card.Ask.Choices[1].Label = strings.Repeat("Spare ", 15)

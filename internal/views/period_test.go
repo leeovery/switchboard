@@ -8,10 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Each period begins at the start of its first local day: today at
-// midnight; this week on the day weeks start on; the last 30 days 29 days
-// before today; the last 12 weeks 11 weeks before this one's first; the last
-// 12 months on the day after today's date a year back.
 func TestEachPeriodBeginsOnItsFirstDay(t *testing.T) {
 	thursday := time.Date(2026, 10, 1, 14, 42, 7, 0, time.Local)
 	tests := []struct {
@@ -43,9 +39,6 @@ func TestEachPeriodBeginsOnItsFirstDay(t *testing.T) {
 	}
 }
 
-// Each period has its name, as the heading and the key line give it, THIS
-// WEEK's title naming it, the unit against its price names it by, and its
-// words after what's in it, as the List says it has no session in it.
 func TestEachPeriodIsNamedTitledAndPriced(t *testing.T) {
 	tests := []struct {
 		period                    views.Length
@@ -76,7 +69,6 @@ func TestEachPeriodIsNamedTitledAndPriced(t *testing.T) {
 	}
 }
 
-// A length's period now is of that length, each length's its own.
 func TestALengthsPeriodNowIsOfThatLength(t *testing.T) {
 	seen := map[views.Period]views.Length{}
 	for _, length := range views.Lengths() {
@@ -91,9 +83,6 @@ func TestALengthsPeriodNowIsOfThatLength(t *testing.T) {
 	}
 }
 
-// < steps to a shorter period and > to a longer, today, this week, 30 days,
-// 12 weeks and 12 months in turn, each stopping at its end, where the period
-// stands.
 func TestThePeriodStepsShorterAndLongerStoppingAtTheEnds(t *testing.T) {
 	tests := []struct {
 		period          views.Length
@@ -119,9 +108,6 @@ func TestThePeriodStepsShorterAndLongerStoppingAtTheEnds(t *testing.T) {
 	}
 }
 
-// The last 12 months are the days History's Year counts as LAST 12 MONTHS,
-// on any day: from the day after today's date a year back to today, a 29
-// February a year back taken to 1 March, whatever day weeks start on.
 func TestTwelveMonthsAreTheYearsLastTwelveMonths(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -151,10 +137,6 @@ func TestTwelveMonthsAreTheYearsLastTwelveMonths(t *testing.T) {
 	}
 }
 
-// A period's plans are priced whole, while it's still running, whatever day
-// of it it is: today a day's price, this week a week's, even on its first
-// day, 30 days a month's, 12 weeks twelve weeks' and 12 months twelve
-// months'.
 func TestAPeriodsPlansArePricedWhole(t *testing.T) {
 	ultra, _ := ledger.Pricing.Plan("ultra")
 	monthly := ultra.Price("2026-10-05")
@@ -185,12 +167,8 @@ func TestAPeriodsPlansArePricedWhole(t *testing.T) {
 	}
 }
 
-// A window's limit is hit at most once a window, so over the longest period
-// the dial steps to, 12 months, of 366 days where they hold a 29 February,
-// as many times as it touches windows, a part of one at each end: a 5-hour
-// window's at most 1,758 times, a week's 54, a day's 367; a key that names no
-// length counts as an hour's window, 8,785 of them, as the 12 months begin
-// part-way through one where it doesn't start on the hour.
+// A window with no length counts as an hour's: 8,785 in 366 days that begin
+// part-way through one.
 func TestLimitsAreHitAtMostOnceAWindowOverTheLongestPeriod(t *testing.T) {
 	for key, want := range map[string]int{"5h": 1758, "7d": 54, "7d_oi": 54, "1d": 367, "session": 8785} {
 		if got := views.LimitsHitMost(key); got != want {
@@ -199,17 +177,12 @@ func TestLimitsAreHitAtMostOnceAWindowOverTheLongestPeriod(t *testing.T) {
 	}
 }
 
-// No placing of the windows lets 366 days touch more of them than
-// LimitsHitMost counts, and some placing touches that many: windows one
-// after another, each length long, the first beginning any minute into the
-// days' first window.
 func TestLimitsHitMostIsTheMostWindows366DaysTouch(t *testing.T) {
 	span := 366 * 24 * time.Hour
 	for key, length := range map[string]time.Duration{"5h": 5 * time.Hour, "7d": 7 * 24 * time.Hour, "1d": 24 * time.Hour} {
 		most := 0
 		for offset := time.Duration(0); offset < length; offset += time.Minute {
-			// The windows touched are those from the one the days begin in
-			// to the one holding their last minute.
+			// From the window the days begin in to the one holding their last minute.
 			most = max(most, int((offset+span-time.Minute)/length)+1)
 		}
 		if got := views.LimitsHitMost(key); got != most {

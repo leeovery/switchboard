@@ -10,7 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The session of the names' tests, and its id as the dashboard shows it.
 const (
 	namedSession = "9a7c41e2-0000-4000-8000-000000000001"
 	namedShownID = "9a7c"
@@ -122,11 +121,6 @@ func TestTheLogNamesEachSessionOfThePeriodAsItsLastLineToNameAPlaceNamedIt(t *te
 	}
 }
 
-// Rows of one list that show the same project and name each show their id
-// too, as much of it as tells them apart, here whole, as the two differ only
-// at their ends, on the List and on a project's SESSIONS alike; a row whose
-// name no other row shows, one of another project, and one shown by its id,
-// don't.
 func TestRowsThatShowAlikeShowTheirIDs(t *testing.T) {
 	days := heldDays(now, slices.Concat(
 		namedAsks("deploy", projectAsks(repoSession, "/code/switchboard", "/code/switchboard", "side", october(6, 9, 0))),
@@ -154,9 +148,6 @@ func TestRowsThatShowAlikeShowTheirIDs(t *testing.T) {
 	}
 }
 
-// A session's page names its project as Projects names one alone, and the
-// session as the List does, but where that's by its id, which its heading
-// shows already.
 func TestASessionsPageNamesItsProjectAndItsName(t *testing.T) {
 	tests := []struct {
 		name, dir, told string
@@ -177,9 +168,6 @@ func TestASessionsPageNamesItsProjectAndItsName(t *testing.T) {
 	}
 }
 
-// Rows of one project named by their ids, whose first 4 characters are
-// alike, each show as much of its id as tells it from the others, and are
-// never marked as twins; one of another project, or alone, shows its 4.
 func TestRowsNamedByIDsAlikeShowAsMuchOfThemAsTellsThemApart(t *testing.T) {
 	const (
 		first  = "c1a0aa00-0000-4000-8000-000000000001"
@@ -199,11 +187,6 @@ func TestRowsNamedByIDsAlikeShowAsMuchOfThemAsTellsThemApart(t *testing.T) {
 	}
 }
 
-// A page asked to open, its lines still read, names its project and the
-// session as the router lists them, the project as the Projects given read
-// it, as the page will once they're read, so its heading holds its shape:
-// none of temporary folders, and a scratchpad's of the directory its slug
-// names; one the router doesn't list, nothing.
 func TestAPageAskedToOpenIsNamedAsTheRouterListsItsSession(t *testing.T) {
 	worktree := "~/Code/api/.claude/worktrees/fix-login"
 	pad := "/scratch/tmp/claude-501/-Users-you-Code-api/" + scratchID(1000) + "/scratchpad"
@@ -241,7 +224,6 @@ func TestAPageAskedToOpenIsNamedAsTheRouterListsItsSession(t *testing.T) {
 	}
 }
 
-// rowsShown is how each of rows is shown, by its session's id.
 func rowsShown(rows []views.PeriodSession) map[string]views.ShownName {
 	shown := make(map[string]views.ShownName)
 	for _, r := range rows {
@@ -250,14 +232,11 @@ func rowsShown(rows []views.PeriodSession) map[string]views.ShownName {
 	return shown
 }
 
-// startedIn is l, of a session started in the terminal session given.
 func startedIn(name string, l ledger.Line) ledger.Line {
 	l.Name = name
 	return l
 }
 
-// namedAsks are lines, each of a session started in the terminal session
-// given.
 func namedAsks(name string, lines []ledger.Held) []ledger.Held {
 	for i := range lines {
 		lines[i].Name = name

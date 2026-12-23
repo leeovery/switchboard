@@ -17,16 +17,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// poolsDocument is what pool --json prints: every pool, in the config's
-// order.
 type poolsDocument struct {
 	Pools []listedPool `json:"pools"`
 }
 
-// listedPool is a pool as pool lists it: its id and label, the directories
-// it's fenced to, as the config writes them and as it resolves them,
-// absolute, as the router fences sessions by them, none for the unfenced
-// pool, and its accounts, in the config's order.
+// Dirs are as the config writes them, and Paths as it resolves them.
 type listedPool struct {
 	Pool      string          `json:"pool"`
 	PoolLabel string          `json:"pool_label"`
@@ -35,8 +30,6 @@ type listedPool struct {
 	Accounts  []pooledAccount `json:"accounts"`
 }
 
-// pooledAccount is an account of a pool, as pool lists it: its id and
-// label, and whether it's the pool's primary.
 type pooledAccount struct {
 	Account string `json:"account"`
 	status.AccountName
@@ -82,9 +75,6 @@ an agent's shell, it prints them as JSON, for an agent or a script to read.
 	return cmd
 }
 
-// listPools are cfg's pools as pool lists them, cfg as its pools stand, as
-// pooledConfig has them: none in a config from before pools, or where none
-// can be told.
 func listPools(cfg *config.Config) []listedPool {
 	listed := []listedPool{}
 	for _, p := range cfg.Pools {
@@ -99,14 +89,11 @@ func listPools(cfg *config.Config) []listedPool {
 	return listed
 }
 
-// listedDirs are dirs as a pool's JSON lists them: a copy, empty for none.
+// listedDirs never returns nil, so the JSON has [] and not null.
 func listedDirs(dirs []string) []string {
 	return append([]string{}, dirs...)
 }
 
-// noPools says why there are no pools to list: before the move to pools, the
-// router makes the first as it moves the history; after it, none of the
-// config, the router or the accounts record names any.
 func (a *app) noPools() string {
 	if a.poolsMoved() {
 		return "no pools: " + launch.NoPoolsNamed
@@ -114,9 +101,6 @@ func (a *app) noPools() string {
 	return "no pools: the router makes the first as it moves the history to pools"
 }
 
-// writePools writes the pools as pool's text: a row a pool, under its heads,
-// its directories joined, a dash for none, and its accounts, each by its id,
-// the primary marked; or, where there are none, none as it says.
 func writePools(out io.Writer, pools []listedPool, none string) error {
 	if len(pools) == 0 {
 		_, err := fmt.Fprintln(out, none)
@@ -184,12 +168,6 @@ started in, and that pool's accounts, till it's resumed.
 	}
 }
 
-// poolAddedSays writes to out that the pool added was, by its label and the
-// id switchboard made for it, fenced or not as fenceSaid says; of one
-// fenced, that the sessions running in its directories keep the pool they
-// started in till they're resumed, as runningKeepTheirPool says; of one
-// unfenced, that the sessions outside every fence go to it; and where the
-// pool the verbs act on without --pool is another now, as verbsSaid says.
 func poolAddedSays(out io.Writer, added accounts.AddedPool) error {
 	var running string
 	var outside []string
@@ -209,40 +187,22 @@ func poolAddedSays(out io.Writer, added accounts.AddedPool) error {
 	return err
 }
 
-// runningKeepTheirPool says that the sessions running in directories a fence
-// takes in keep the pool they started in, as a session's pool is decided as
-// it starts: their work goes on that pool's accounts till they're resumed.
 const runningKeepTheirPool = "sessions running in its directories keep the pool they started in, and its accounts, till they're resumed"
 
-// What pool add and edit say a pool's fence changed for the sessions started
-// outside every fence, and for the verbs.
 const (
-	// outsideGoToIt says that the sessions started outside every fence go to
-	// the pool, unfenced.
 	outsideGoToIt = "sessions started outside every fence go to it now"
-	// noneOutside says that no session starts outside every fence, every
-	// pool fenced, but one started within a session, which takes its pool,
-	// or in a worktree of a repository inside a fence, which is in its pool.
-	noneOutside = "every pool is fenced now, so claude won't start in a folder outside every fence, " +
+	noneOutside   = "every pool is fenced now, so claude won't start in a folder outside every fence, " +
 		"unless it's started within a session, or in a worktree of a repository inside a fence"
-	// verbsReadIt says that the verbs read and act on the pool without
-	// --pool, as config.Pools' Implicit gives it.
-	verbsReadIt = "the verbs read and act on it without --pool"
-	// verbsNeedPool says that the verbs read and act on no pool without
-	// --pool, as config.Pools' Implicit gives none.
+	verbsReadIt   = "the verbs read and act on it without --pool"
 	verbsNeedPool = "the verbs, accounts add among them, need --pool to read or act on a pool"
 )
 
-// poolRemovedSays writes to out that the pool removed was, by its id and
-// label, and that its history stays, read by its id.
 func poolRemovedSays(out io.Writer, removed config.Pool) error {
 	_, err := fmt.Fprintf(out, "removed pool %s (%s): its history stays, read with --pool %s by requests, history, sessions and events\n",
 		removed.ID, prose.Clean(prose.LabelOr(removed.Label, removed.ID)), removed.ID)
 	return err
 }
 
-// fenceSaid says where a pool is fenced: "fenced to ~/Code/acme", or
-// "unfenced".
 func fenceSaid(p config.Pool) string {
 	if !p.Fenced() {
 		return "unfenced"
@@ -250,8 +210,6 @@ func fenceSaid(p config.Pool) string {
 	return "fenced to " + dirsListed(p)
 }
 
-// dirsListed lists p's directories as the config writes them:
-// "~/Code/acme and /Volumes/Acme".
 func dirsListed(p config.Pool) string {
 	dirs := make([]string, len(p.WrittenDirs))
 	for i, d := range p.WrittenDirs {
@@ -260,7 +218,6 @@ func dirsListed(p config.Pool) string {
 	return prose.List(dirs)
 }
 
-// poolEditFlags are pool edit's flags, of which it's given one or more.
 var poolEditFlags = []string{"--label", "--dirs", "--unfence"}
 
 func newPoolEditCommand(a *app) *cobra.Command {
@@ -320,10 +277,6 @@ new fence takes in.
 	return cmd
 }
 
-// poolChangeOf is the change pool edit's flags ask for, those given as given
-// reports: a label, the directories in place of the pool's, or none, to
-// unfence it. It fails for none of them, and for --dirs and --unfence
-// together.
 func poolChangeOf(given func(name string) bool, label string, dirs []string, unfence bool) (accounts.PoolChange, error) {
 	var change accounts.PoolChange
 	switch {
@@ -346,13 +299,6 @@ func poolChangeOf(given func(name string) bool, label string, dirs []string, unf
 	return change, nil
 }
 
-// poolEditedSays says what an edit changed of a pool, each value as it is
-// now, then as it was, and where it fenced it anew, that the sessions
-// running in its directories keep their pool, as runningKeepTheirPool
-// says, and what its fence changed for the sessions outside every fence, as
-// outsideSaid has it; where it wrote its directories in another form alone,
-// as from ~/, that they're rewritten, as they hold the same; or that it
-// changed nothing.
 func poolEditedSays(e accounts.EditedPool) string {
 	if !e.Changed() {
 		return "pool " + e.Now.ID + " has every value given already, so nothing changed"
@@ -378,12 +324,6 @@ func poolEditedSays(e accounts.EditedPool) string {
 	return "edited pool " + e.Now.ID + ": " + strings.Join(changed, ", ") + running
 }
 
-// outsideSaid says what an edit of a pool's fence changed for the sessions
-// started outside every fence, and for the verbs: unfencing it, that those
-// sessions go to it now; fencing the one pool that was unfenced, that none
-// starts outside every fence; and where the pool the verbs act on without
-// --pool is another now, as verbsSaid says: "" where it changed nothing for
-// them.
 func outsideSaid(e accounts.EditedPool) string {
 	var said []string
 	switch _, unfenced := e.Pools.Unfenced(); {
@@ -398,10 +338,6 @@ func outsideSaid(e accounts.EditedPool) string {
 	return strings.Join(said, ", and ")
 }
 
-// verbsSaid says, where the pool the verbs act on without --pool, as
-// config.Pools' Implicit gives it, is another among the pools after a change
-// than before it, that it's p now, or that there's none, so they need
-// --pool: "" where it's the one it was.
 func verbsSaid(before, after config.Pools, p config.Pool) string {
 	was, _ := before.Implicit()
 	switch now, ok := after.Implicit(); {
@@ -415,10 +351,6 @@ func verbsSaid(before, after config.Pools, p config.Pool) string {
 	return ""
 }
 
-// warnUnmade warns w of each of p's directories that isn't a directory on
-// this Mac, as root, the filesystem from its root, finds it, as
-// config.Pool's Missing has them: the pool's made all the same, as its
-// directory may be made later.
 func warnUnmade(w io.Writer, root fs.FS, p config.Pool) {
 	for _, dir := range p.Missing(root) {
 		launch.Notice(w, prose.Clean(dir)+" isn't a directory, so no session starts in it yet: if it's mistyped, fence the pool anew with switchboard pool edit "+p.ID+" --dirs")

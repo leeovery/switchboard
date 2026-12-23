@@ -14,18 +14,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// id9C2E is a sample session's id, as idD28C and the rest are.
 const id9C2E = "9c2e47b1-0d5a-4e83-b6f2-8a1c3e9d0f57"
 
-// reasonCapped is a move off work at its reserve, as the router gives it.
 const reasonCapped = status.ReasonMovedOff + "work " + status.WhyReserve
 
-// overviewSessions are the sessions SESSIONS' frames list at routedAt, as
-// the router lists them, the one seen last first: on personal, 41e0, its
-// sonnet answering, and 9c2e, idle 9m; on side, c61b answering, started at
-// 14:41, and, each moved from work as it reached its cap at 14:31, d28c,
-// its opus asking a moment ago, its haiku going to side too, 7f3a, idle 1m,
-// and db8a, idle 4m.
 func overviewSessions() []status.Session {
 	at := func(hour, minute, second int) time.Time {
 		return time.Date(2026, 10, 1, hour, minute, second, 0, time.UTC)
@@ -46,10 +38,6 @@ func overviewSessions() []status.Session {
 	}
 }
 
-// overviewWorld is the world the Overview's frames draw SESSIONS of at
-// routedAt: routedWorld's accounts, personal the primary, and
-// overviewSessions, the request stream telling of 41e0's answer, ~860
-// tokens so far, c61b's, ~1.2k, and d28c's opus asking.
 func overviewWorld() (status.Document, []status.Session, views.Stream) {
 	doc, _ := routedWorld(false)
 	doc.Accounts[1].Primary = true
@@ -68,8 +56,6 @@ func overviewWorld() (status.Document, []status.Session, views.Stream) {
 	return doc, overviewSessions(), stream
 }
 
-// sessionsDrawn are the rows the frame draws SESSIONS' body in, of doc at
-// routedAt, from row 0, in rows rows, as text alone.
 func sessionsDrawn(f Frame, doc status.Document, rows int) []string {
 	c := newCanvas(f.Width, rows)
 	f.sessionsSection(doc, routedAt).draw(c, bounds{width: f.Width, rows: rows})
@@ -155,10 +141,6 @@ func TestSESSIONSShowsAsManyAsFitTheLastRowSayingHowManyMore(t *testing.T) {
 	}
 }
 
-// A click on a session's row in SESSIONS opens its page: each row of each
-// session shown, across the body, both of a session's on two rows a session,
-// and a session's on each account its models go to; none on the row saying
-// how many more there are.
 func TestEachRowOfASessionInSESSIONSOpensItsPage(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	two := slices.Clone(sessions)
@@ -269,10 +251,6 @@ func TestASessionRunningSaysWhatItsDoing(t *testing.T) {
 	}
 }
 
-// A session running is named by its id, bright while it's busy, then a
-// space and its directory's last part in text.muted, cut to its column, as
-// the List names one, padded to the cells given; by its id alone where it
-// has no directory.
 func TestASessionRunningIsNamedByItsIDAndItsDirectory(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -298,8 +276,6 @@ func TestASessionRunningIsNamedByItsIDAndItsDirectory(t *testing.T) {
 	}
 }
 
-// inDirs are the sessions given, each running in the directory dirs gives
-// it, in their order, "" for none.
 func inDirs(sessions []status.Session, dirs ...string) []status.Session {
 	sessions = slices.Clone(sessions)
 	for i, dir := range dirs {
@@ -311,9 +287,6 @@ func inDirs(sessions []status.Session, dirs ...string) []status.Session {
 	return sessions
 }
 
-// A session's directory takes a column of its own, so the parts after it
-// line up down SESSIONS whatever directory each runs in, or none; on two
-// rows a session, it follows the id, what it's doing still right-aligned.
 func TestSESSIONSDirectoriesTakeAColumnTheRestLinedUp(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	sessions = inDirs(sessions, "~/Code/mobile", "", "~/Code/infra-terraform-modules", "~/Code/api")
@@ -347,11 +320,6 @@ func TestSESSIONSDirectoriesTakeAColumnTheRestLinedUp(t *testing.T) {
 	}
 }
 
-// Where a row's parts run short, why it's there gives way first, whole,
-// as it shows only in whyLeast cells or more; then its directory narrows,
-// cut as status.DirName cuts it, to listDirLeast; and only then gives way,
-// where its id, family, when it was seen and what it's doing don't fit with
-// it at that.
 func TestASessionsWhyGivesWayBeforeItsDirectory(t *testing.T) {
 	parts := runningParts()
 	whole := 0
@@ -412,12 +380,6 @@ func TestASessionsWhyGivesWayBeforeItsDirectory(t *testing.T) {
 	}
 }
 
-// Where ROUTING's trace has room past its least, it cedes a session's
-// directory its cells, so why a session is there keeps them: the trace
-// starts dirRoom cells later, or as many as take it to its least, in an
-// account's row and a session's alike; and a move's reason, which takes 43
-// cells, reads whole wherever why has them, which hangs on the name column:
-// with the sample's of 14, from 155 columns, and cut short before.
 func TestTheTraceCedesASessionsDirectoryItsCells(t *testing.T) {
 	for width := 81; width <= 220; width++ {
 		s, oneRow := flex.Lay(width, routingParts(16)...)
@@ -473,10 +435,6 @@ func TestASessionSeenLongerAgoThanItsColumnHoldsIsDrawnWhole(t *testing.T) {
 	}
 }
 
-// The family's column is fixed at the widest family the version table
-// names: a model's id that names no family is cut there, never moving the
-// columns after it, nor taking why's cells, at any width a session takes a
-// row.
 func TestAFamilyTheVersionTableDoesntNameIsCutToItsColumn(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	mystery := status.Session{ID: id1F9A, Assignments: []status.Assignment{{
@@ -484,9 +442,8 @@ func TestAFamilyTheVersionTableDoesntNameIsCutToItsColumn(t *testing.T) {
 	}}}
 	for _, width := range []int{81, 90, 108, 120, 173} {
 		f := Frame{Width: width, Height: 40, View: Overview, Sessions: sessions, Stream: stream}
-		// Why it's there starts as many cells past the name column as the
-		// id and directory take, and 25 more: the 2 blanks after them, the
-		// family's 6 and a blank, the seen's 4, 3 blanks and the doing's 9.
+		// 25 is the 2 blanks after the id and directory, the family's 6 and a blank, the seen's 4,
+		// 3 blanks and the doing's 9.
 		at := f.runningForm(f.routingColumns(f.Moment(doc, routedAt))).laid()
 		named := at.named
 		whyAt := func(row string) bool {
@@ -508,9 +465,6 @@ func TestAFamilyTheVersionTableDoesntNameIsCutToItsColumn(t *testing.T) {
 	}
 }
 
-// A frame holding the sessions running lists them once, for SESSIONS to list
-// and ROUTING to count, the stream heard once a frame; a look at another
-// moment lists them afresh.
 func TestTheSessionsRunningAreListedOnceAFrame(t *testing.T) {
 	doc, sessions, _ := overviewWorld()
 	f := Frame{Width: 160, Height: 40, View: Overview, Sessions: sessions}.holdRunning(doc, routedAt)
@@ -526,12 +480,6 @@ func TestTheSessionsRunningAreListedOnceAFrame(t *testing.T) {
 	}
 }
 
-// While no router lists the sessions, what its last listing had in flight
-// is as last known, as SESSIONS, ROUTING's counts and Detail list the
-// sessions running: never at work; while one does, at work. It's the
-// watch's one value of it, Unlisted, they read, never when the status line
-// says the router was lost, which is zero while a read failed for a reason
-// of its own.
 func TestWhileNoRouterListsTheSessionsWhatsInFlightIsAsLastKnown(t *testing.T) {
 	doc, sessions, _ := overviewWorld()
 	for _, tt := range []struct {
@@ -569,14 +517,11 @@ func TestTheStreamSeesASessionRunningLaterThanTheRouterListedIt(t *testing.T) {
 	}
 }
 
-// busyAt is a session sending requests on an account: rate of them in the
-// minute to routedAt.
 type busyAt struct {
 	account, session string
 	rate             int
 }
 
-// busyNow are the traces of the sessions given, each sending at its rate.
 func busyNow(busy ...busyAt) views.Traces {
 	var told []views.Told
 	for _, b := range busy {
@@ -587,8 +532,6 @@ func busyNow(busy ...busyAt) views.Traces {
 	return views.Traces{}.Told(told, routedAt)
 }
 
-// sessionsOnPage are the rows of SESSIONS' body as the frame draws the
-// Overview of doc at routedAt, trimmed.
 func sessionsOnPage(f Frame, doc status.Document) []string {
 	laid := f.laidOut(doc, routedAt, 0)
 	body := laid[slices.IndexFunc(laid, func(p planned) bool { return p.Section == SectionSessions })].body
@@ -599,8 +542,6 @@ func sessionsOnPage(f Frame, doc status.Document) []string {
 	return shown
 }
 
-// rowsStart reports whether there are as many rows as wanted, each starting
-// as wanted, and one wanted blank blank.
 func rowsStart(rows, wanted []string) bool {
 	if len(rows) != len(wanted) {
 		return false
@@ -613,13 +554,6 @@ func rowsStart(rows, wanted []string) bool {
 	return true
 }
 
-// SESSIONS lists the busiest accounts first, each one's sessions together,
-// busiest first, as views.BusiestFirst has them; and keeps the sessions it
-// shows, and their order, as the layout was made, till the next: a session
-// coming goes into how many more, the last shown giving way to it where
-// every row is taken; one ending leaves its row blank, and with every one
-// ended, it says none runs; and as rates change, nothing reorders. A resize
-// lays it out afresh, in the order the rates give then.
 func TestSESSIONSKeepsWhatItShowsInTheOrderTakenTillTheNextLayout(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	f := Frame{
@@ -705,9 +639,6 @@ func TestSESSIONSKeepsWhatItShowsInTheOrderTakenTillTheNextLayout(t *testing.T) 
 	}
 }
 
-// Under a layout made with none running, SESSIONS keeps the row saying so:
-// a session that starts shows on it where it fits whole there, a row a
-// session; else the sessions started are counted in how many more.
 func TestUnderALayoutMadeWithNoneRunningSessionsStartingShowWhereTheyFitWhole(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	tests := []struct {
@@ -738,8 +669,6 @@ func TestUnderALayoutMadeWithNoneRunningSessionsStartingShowWhereTheyFitWhole(t 
 	}
 }
 
-// A click on SESSIONS' rows as a layout kept lists them opens the session
-// drawn there: none on a row left blank.
 func TestARowSESSIONSLeftBlankOpensNoPage(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	f := Frame{Width: 160, Height: 13, View: Overview, Sections: SectionsNamed([]string{"sessions"}), Sessions: sessions, Stream: stream}

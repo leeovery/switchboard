@@ -7,19 +7,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// accountHues are how many hues the pool's accounts take in turn,
-// viz.account.1 to viz.account.4.
 const accountHues = 4
 
-// aheadFade is how far POOL's stack fades into the canvas from now on, where
-// it's heading: 50% of it shows.
 const aheadFade = 0.5
 
-// poolKeyApart is what goes between the items of POOL's key.
 const poolKeyApart = 4
 
-// What POOL's key says of what it draws: where the stack's heading; and,
-// without colour, what its one stack is.
 const (
 	poolHeadingMeans = " faint: heading, as forecast"
 	poolTotalMeans   = " the pool's room; its accounts by colour alone"
@@ -27,28 +20,18 @@ const (
 	poolMark         = "█"
 )
 
-// poolNowInk is now's line down POOL's chart.
 var poolNowInk = ink{token: theme.TextPrimary}
 
-// poolStacked is the pool's stack as Graphs' POOL draws it in a look: each of
-// its accounts' room stacked from the foot, in its hue, or, in a look without
-// colour, the pool's total alone.
 type poolStacked struct {
 	stack views.PoolStack
 	look  Look
 }
 
-// stackPart is what of a column of POOL's chart a part of its stack fills:
-// its eighths from the foot, from and to, and its hue.
 type stackPart struct {
 	from, to int
 	hue      hue
 }
 
-// accountHue is the hue of the account at place i among the pool's, from 0:
-// viz.account.1 to viz.account.4 for the first four; each after takes the
-// hue four before it, mixed theme.OlderFade toward the canvas, as an older
-// version takes its family's, the ninth no further than the fifth.
 func accountHue(i int) hue {
 	h := hue{token: theme.VizAccount1 + theme.Token(i%accountHues)}
 	if i >= accountHues {
@@ -57,29 +40,19 @@ func accountHue(i int) hue {
 	return h
 }
 
-// fadedBy is h faded by more into the canvas, as well as its own fade.
 func (h hue) fadedBy(more float64) hue {
 	h.fade = 1 - (1-h.fade)*(1-more)
 	return h
 }
 
-// keyRows are the rows POOL's key takes width cells wide, as key flows it.
 func (p poolStacked) keyRows(width int) int {
 	return len(p.key(width))
 }
 
-// rows are the rows POOL takes width cells wide, its chart h rows tall: the
-// chart's, its axis's and its key's.
 func (p poolStacked) rows(width, h int) int {
 	return h + runwayAxisRows + p.keyRows(width)
 }
 
-// draw draws POOL from x down from row y, width cells wide, its chart h rows
-// tall, and nothing outside that: the chart, a column a cell across the
-// stack's timeline, as column fills it, after now's faded aheadFade, and
-// now's line, │ in text.primary, down now's column through every row; under
-// it, Runway's week's axis over the same timeline, as timeAxis draws it; and
-// under that, its key, as key flows it.
 func (p poolStacked) draw(c *canvas, x, y, width, h int) {
 	tl := p.stack.Timeline
 	if tl.Columns <= 0 || width < 1 || h < 1 {
@@ -103,11 +76,6 @@ func (p poolStacked) draw(c *canvas, x, y, width, h int) {
 	}
 }
 
-// parts are the parts of the stack in its column col, of a chart h rows
-// tall, from the foot: of n accounts, each account's round(room × 8h / n)
-// eighths, none where its room then isn't known, in the stack's order, in its
-// hue, faded aheadFade where it's ahead; in a look without colour, the sum of
-// those eighths alone. None reach past the chart's top.
 func (p poolStacked) parts(col, h int, ahead bool) []stackPart {
 	n, top := len(p.stack.Accounts), 8*h
 	var parts []stackPart
@@ -130,9 +98,6 @@ func (p poolStacked) parts(col, h int, ahead bool) []stackPart {
 	return parts
 }
 
-// stackEighths are the eighths of a chart h rows tall an account's room
-// fills, of n accounts' stacked: round(room × 8h / n), the quotient settled
-// first; none where its room isn't known.
 func stackEighths(r views.AccountRoom, h, n int) int {
 	if !r.Known || n < 1 {
 		return 0
@@ -140,8 +105,6 @@ func stackEighths(r views.AccountRoom, h, n int) int {
 	return halfEven(settled(min(max(r.Room, 0), 1) * float64(8*h) / float64(n)))
 }
 
-// column draws the parts of a column of the stack at x, up from row floor,
-// each cell as stackCell draws it.
 func (p poolStacked) column(c *canvas, x, floor, h int, parts []stackPart) {
 	for r := range h {
 		if glyph, k, ok := stackCell(p.look, parts, 8*r); ok {
@@ -150,16 +113,9 @@ func (p poolStacked) column(c *canvas, x, floor, h int, parts []stackPart) {
 	}
 }
 
-// stackCell is the glyph and ink of the cell of a column whose eighths start
-// at lo, of the parts given, stacked from the foot, and whether any falls in
-// it. A part alone in it fills it to where it ends, as filledCell fills it.
-// Where two or more meet in it: under the stack's top, the lowest's eighths
-// in its hue on the highest's as their ground, any between giving way; at the
-// stack's top, the stack's eighths in the hue of the part with the most of
-// them, the lowest of those even, so the stack's height is never more nor
-// less than its parts'. In a look that doesn't blend, which paints no ground,
-// a cell where they meet is the glyph alone, in the hue of the part with the
-// most of it, as at the stack's top.
+// Where parts meet in a cell, the stack's height stays exact: under its top the
+// lowest is drawn on the highest as ground. At the top, or in a look that paints
+// no ground, the cell takes the hue of the widest.
 func stackCell(look Look, parts []stackPart, lo int) (string, ink, bool) {
 	var inside []stackPart
 	for _, s := range parts {
@@ -184,8 +140,6 @@ func stackCell(look Look, parts []stackPart, lo int) (string, ink, bool) {
 	return levels[first.to-lo], k, true
 }
 
-// widest is the part with the most eighths of those given, the lowest of
-// those even.
 func widest(parts []stackPart) stackPart {
 	most := parts[0]
 	for _, s := range parts[1:] {
@@ -196,16 +150,10 @@ func widest(parts []stackPart) stackPart {
 	return most
 }
 
-// key is POOL's key width cells wide, its items poolKeyApart apart, flowed onto
-// as many rows as it takes, an item never broken: each account's █ in its
-// hue and its name, muted; a █ faded as the stack ahead is, in the last
-// account's hue, and what that means; and │ and now. Without colour, as the
-// accounts can't be told apart, a █ and what the stack is, then │ and now.
 func (p poolStacked) key(width int) []line {
 	return wrapped(spaces(poolKeyApart), width, p.keyItems())
 }
 
-// keyItems are the items of POOL's key, in its order, as key has them.
 func (p poolStacked) keyItems() []line {
 	now := line{{nowLine, poolNowInk}, {poolNowMeans, mutedInk}}
 	if !p.look.coloured {
@@ -221,15 +169,6 @@ func (p poolStacked) keyItems() []line {
 	return append(items, now)
 }
 
-// poolDrawn draws POOL in the section placed, as laid out at now: the stack
-// the watch built, as poolStacked draws it, across the columns
-// GraphsPoolColumns gives it, its chart as tall as the step has every chart;
-// where that has nothing to stack, as with no week window in the policy,
-// nothing in the pool yet or before the watch built it, the configured
-// accounts' stack with nothing known, as unstacked has it, so now's line, the
-// axis and the key hold. Nothing is drawn past the section's rows, so a key
-// of the pool's members, as a pin narrows them, never takes more than the
-// configured accounts' the page counts.
 func (f Frame) poolDrawn(c *canvas, now time.Time, laid graphsLaid, placed graphsPlaced) {
 	columns := GraphsPoolColumns(laid.width)
 	p := poolStacked{stack: f.Graphs.Pool, look: f.Look}
@@ -240,8 +179,6 @@ func (f Frame) poolDrawn(c *canvas, now time.Time, laid graphsLaid, placed graph
 	p.draw(c.within(body), body.x, body.y, body.width, laid.chart)
 }
 
-// unstacked is p with nothing stacked: each of its accounts' room not known
-// in any column of Runway's week's live timeline at now, columns across.
 func (p poolStacked) unstacked(now time.Time, columns int) poolStacked {
 	p.stack.Timeline = views.LiveTimeline(now, columns)
 	accounts := make([]views.PoolStackAccount, len(p.stack.Accounts))

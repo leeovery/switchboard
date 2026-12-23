@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// workThenSide is a config of two accounts, work's table followed by a
-// comment of its own, then side's, labelled, and a table after them.
 const workThenSide = "[[account]]\nid = \"work\"  # do not edit: links the account to its history\n# reserve = 0.2\n\n[[account]]\nid    = \"side\"  # do not edit: links the account to its history\nlabel = \"Side\"\n\n[prime]\nday = \"08:00-23:00\"\n"
 
 func TestSetLabel(t *testing.T) {
@@ -165,9 +163,7 @@ func TestSetLabel(t *testing.T) {
 	}
 }
 
-// england is England's flag: a black flag, then the tags that name the
-// subdivision, then the tag that ends them, which trimming would leave a
-// plain black flag.
+// Trimming its tag characters would leave a plain black flag.
 const england = "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f"
 
 func TestSetLabelTakesTheLabelAsItShows(t *testing.T) {
@@ -175,7 +171,7 @@ func TestSetLabelTakesTheLabelAsItShows(t *testing.T) {
 	tests := []struct {
 		name  string
 		given string
-		// want is the label saved, "" for none.
+		// "" for none.
 		want string
 	}{
 		{name: "format characters at its edges trimmed", given: "\u200b\ufeff\u200eDay job\u200f\u2060 ", want: "Day job"},
@@ -257,7 +253,6 @@ func TestSetLabelKeepsTheUnseenCharactersThatShow(t *testing.T) {
 	}
 }
 
-// overLines is a config whose account's label goes on over lines.
 const overLines = "[[account]]\nid    = \"work\"  # do not edit: links the account to its history\nlabel = \"\"\"\nWork\"\"\"\n"
 
 func TestAnAccountWithALabelOverLinesTakesAPlanBelowIt(t *testing.T) {
@@ -291,8 +286,6 @@ func TestAnAccountWithALabelOverLinesIsMadeThePrimaryBelowIt(t *testing.T) {
 	checkSaved(t, path, draft, "work", overLines+"primary = true\n"+side)
 }
 
-// keyInLabel is a config whose account's label, over lines, holds a line
-// that reads as a key.
 const keyInLabel = "[[account]]\nid    = \"work\"  # do not edit: links the account to its history\nlabel = \"\"\"\nplan = \"max\"\nreserve = 0.1\n\"\"\"\n"
 
 func TestALabelOverLinesHoldingAKeyLineTakesThatKeyBelowIt(t *testing.T) {
@@ -343,8 +336,7 @@ func TestSetPlan(t *testing.T) {
 		id     string
 		plan   string
 		want   string
-		// loads is the plan the account loads on once it's set.
-		loads string
+		loads  string
 	}{
 		{
 			name:   "below the account's last key",
@@ -432,8 +424,6 @@ func TestSetPlan(t *testing.T) {
 	}
 }
 
-// A plan the file gives by its old name keeps it until an edit sets the
-// plan, an edit to another of the account's keys leaving it be.
 func TestAPlansOldNameStaysTillThePlanIsSet(t *testing.T) {
 	const old = "[[account]]\nid   = \"work\"  # do not edit: links the account to its history\nplan = \"max20x\"\n"
 	path := writeConfig(t, old)
@@ -526,11 +516,8 @@ func TestSetReserve(t *testing.T) {
 	}
 }
 
-// accountsInline lists the accounts inline, which a key can't be put in.
 const accountsInline = "account = [{ id = \"work\" }, { id = \"side\" }]\n"
 
-// cantMakeIt is the error of a change editing the text can't make, %s
-// standing for the config file's path.
 const cantMakeIt = "editing %s as text wouldn't make exactly the change meant, so it's left as it was: "
 
 func TestSetLabelRefuses(t *testing.T) {
@@ -539,7 +526,7 @@ func TestSetLabelRefuses(t *testing.T) {
 		config string
 		id     string
 		label  string
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{
@@ -664,7 +651,7 @@ func TestSetPlanRefuses(t *testing.T) {
 		config string
 		id     string
 		plan   string
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{
@@ -709,7 +696,7 @@ func TestSetReserveRefuses(t *testing.T) {
 		config  string
 		id      string
 		reserve float64
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{
@@ -835,8 +822,6 @@ func TestAddingAndRemovingKeepAByteOrderMark(t *testing.T) {
 	checkSaved(t, path, draft, "work", workMarked)
 }
 
-// replaced returns text with old replaced by with, once, failing the test
-// unless text holds old.
 func replaced(t *testing.T, text, old, with string) string {
 	t.Helper()
 	if !strings.Contains(text, old) {
@@ -947,9 +932,6 @@ func TestParseReserveRefuses(t *testing.T) {
 	}
 }
 
-// checkSaved saves the draft of the config at path, checks the file reads
-// want and loads as the draft has it, and returns the account with the given
-// id as it loads.
 func checkSaved(t *testing.T, path string, draft *config.Draft, id, want string) config.Account {
 	t.Helper()
 	save(t, draft)

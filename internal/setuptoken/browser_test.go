@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-// runner is a Runner that runs nothing, noting each run, a line each as
-// "path args…", and answering each program as it's set to: what it printed,
-// or that it failed.
 type runner struct {
 	printed map[program]string
 	failed  map[program]error
@@ -24,7 +21,6 @@ func (r *runner) run(_ context.Context, p program, args ...string) ([]byte, erro
 	return []byte(r.printed[p]), r.failed[p]
 }
 
-// address is the sign-in address the openers are given.
 func address(t *testing.T) Address {
 	t.Helper()
 	a, ok := ParseAddress(signIn)
@@ -154,8 +150,6 @@ func TestProgramsRunNothingButOpenAndOsascript(t *testing.T) {
 	}
 }
 
-// open names the address it couldn't open on its standard error, and an
-// *exec.ExitError keeps what it's given of that, for errors.As and %#v to find.
 func TestOutputKeepsNothingOfWhatAProgramPrintsAsErrors(t *testing.T) {
 	signIn := "https://claude.example/oauth/authorize?state=test-state-work"
 	cmd := exec.Command("/bin/sh", "-c", `echo printed; echo "couldn't open $0" >&2; exit 3`, signIn)

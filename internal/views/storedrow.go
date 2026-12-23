@@ -11,20 +11,9 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// storedRow is a line's record as a day's rows store it, a line of its
-// chunk: all it decodes of its line as the store's request does, in
-// storedRequest's own form; what it asked, by its kind's code, as
-// storedKinds has it; and the Log's facts beyond, each as the record holds
-// it, its answer's blocks as storedBlock has them, the windows its answer
-// read in claude.KeptWindow's own stored form, and the pool it was routed
-// in as its line recorded it, none where it named none, which pool that is
-// its reader's to tell, as PoolRead's keeps has it. It holds facts alone:
-// never a price, as what its request was worth is priced of what it spent at
-// the reader's day; nor what its session's story tells of it, whether it's
-// the session's first, wrote its context again, how it was routed and so its
-// mark, told afresh as it's read. So it restores to the record it stores
-// exactly. Its keys are short and its zeros left out, a pointer's nil apart
-// from what it points at.
+// storedRow is a line's record as a day's rows store it. It holds facts only, never a price or what
+// the session's story tells, which are worked out as it's read, so it restores exactly. A pointer's
+// nil is kept apart from its zero.
 type storedRow struct {
 	storedRequest
 	Kind           string              `json:"k,omitempty"`
@@ -55,23 +44,16 @@ type storedRow struct {
 	Pool           string              `json:"pl,omitempty"`
 }
 
-// storedKinds are the codes a stored row gives each RowKind by, what its
-// request asked: a request's none, as most rows are one's. A kind's own
-// code, never its number, so the kinds' order can't change what a row
-// stored says.
+// Kinds are stored by code, never by number, so their order can't change what a stored row says.
 var storedKinds = [...]string{RowRequest: "", RowCheck: "check", RowCount: "count"}
 
-// A kind added to rowKinds fails to compile here until storedKinds codes it.
 var _ = [1]int{}[len(storedKinds)-len(rowKinds)]
 
-// storedBlock is an answer's blocks of a kind, as a stored row holds them:
-// the kind, and how many.
 type storedBlock struct {
 	Kind  string `json:"k,omitempty"`
 	Count int    `json:"n,omitzero"`
 }
 
-// stored is r as a day's rows store it.
 func (r *lineRecord) stored() storedRow {
 	return storedRow{
 		storedRequest: r.decodedRequest.stored(), Kind: storedKinds[r.kind], Session: r.session, CountedSession: r.countedSession, Status: r.status,
@@ -82,8 +64,6 @@ func (r *lineRecord) stored() storedRow {
 	}
 }
 
-// restored is the record s stores, exactly as it was decoded of its line:
-// refused where s gives what its request asked by a code storedKinds hasn't.
 func (s *storedRow) restored() (lineRecord, error) {
 	kind := slices.Index(storedKinds[:], s.Kind)
 	if kind < 0 {
@@ -98,15 +78,11 @@ func (s *storedRow) restored() (lineRecord, error) {
 	}, nil
 }
 
-// rowsChunk is a chunk of a day's rows as it's encoded of their records,
-// taken in the order the day gives them, by arrival: each record's stored
-// row, a JSON line, in the order taken; and its meta, of every row taken.
 type rowsChunk struct {
 	rows []byte
 	meta chunkMeta
 }
 
-// take encodes the stored row of r as c's next, and counts r in c's meta.
 func (c *rowsChunk) take(r *lineRecord) error {
 	row, err := json.Marshal(r.stored())
 	if err != nil {
@@ -117,21 +93,16 @@ func (c *rowsChunk) take(r *lineRecord) error {
 	return nil
 }
 
-// taken is how many rows c holds.
 func (c *rowsChunk) taken() int {
 	return c.meta.lines.Lines()
 }
 
-// builtChunk is a chunk of a day's rows as it's built, as the ledger keeps
-// it: its rows, the stored row of each record it took, a JSON line each, in
-// the order taken; how many; and its meta, in its stored form.
 type builtChunk struct {
 	rows  []byte
 	count int
 	meta  json.RawMessage
 }
 
-// built is c as it's built of the records it took, as builtChunk has it.
 func (c *rowsChunk) built() (builtChunk, error) {
 	meta, err := json.Marshal(c.meta.stored())
 	if err != nil {
@@ -140,23 +111,16 @@ func (c *rowsChunk) built() (builtChunk, error) {
 	return builtChunk{rows: c.rows, count: c.taken(), meta: meta}, nil
 }
 
-// rowsAChunk is how many rows a chunk of a day's rows holds, as rowsBuild
-// cuts them, its last as many as are left. It's the rows file's own, not
-// chunkRows, a chunked list's in memory, so neither moves the other.
+// rowsAChunk is the rows file's own, apart from chunkRows in memory, so changing one leaves the
+// other.
 const rowsAChunk = 256
 
-// rowsBuild is a day's rows as they're built of its records, taken in the
-// order the day gives them: in chunks of rowsAChunk, as the ledger keeps
-// them, each built as it fills, and the next begun afresh, as built hands a
-// chunk's rows on as it holds them; and the first error encoding them met,
-// after which none is taken.
 type rowsBuild struct {
 	chunk  rowsChunk
 	chunks []ledger.BuiltChunk
 	err    error
 }
 
-// take encodes r as the next row, its chunk built once it holds rowsAChunk.
 func (d *rowsBuild) take(r *lineRecord) {
 	if d.err != nil {
 		return
@@ -166,8 +130,6 @@ func (d *rowsBuild) take(r *lineRecord) {
 	}
 }
 
-// cut builds the chunk being taken, as the ledger keeps it, among d's
-// chunks, and begins the next afresh.
 func (d *rowsBuild) cut() {
 	built, err := d.chunk.built()
 	if err != nil {
@@ -175,12 +137,10 @@ func (d *rowsBuild) cut() {
 		return
 	}
 	d.chunks = append(d.chunks, ledger.BuiltChunk{Rows: built.rows, Count: built.count, Meta: built.meta})
+	// The built chunk keeps the rows slice itself, so the next starts with a new one.
 	d.chunk = rowsChunk{}
 }
 
-// built are the chunks of the rows taken, in order, the last cut of those
-// left: none of none, failing where a row or a chunk's meta couldn't be
-// encoded.
 func (d *rowsBuild) built() ([]ledger.BuiltChunk, error) {
 	if d.err == nil && d.chunk.taken() > 0 {
 		d.cut()
@@ -191,10 +151,7 @@ func (d *rowsBuild) built() ([]ledger.BuiltChunk, error) {
 	return d.chunks, nil
 }
 
-// restoredRows are records, with the records of a chunk's rows appended,
-// rows as builtChunk has them, each restored exactly as its stored row has
-// it, in order: refused, none given back, where a line of rows isn't a row
-// stored, the error naming which, from 0.
+// One bad row refuses the whole chunk.
 func restoredRows(records []lineRecord, rows []byte) ([]lineRecord, error) {
 	records = slices.Grow(records, bytes.Count(rows, []byte{'\n'}))
 	from := len(records)
@@ -212,25 +169,15 @@ func restoredRows(records []lineRecord, rows []byte) ([]lineRecord, error) {
 	return records, nil
 }
 
-// chunkMeta is what a chunk of a day's rows says of them without a row
-// read: when the first and the last of them arrived; what they count, each
-// row as LogCount's count counts one whatever the Log's filter: those of
-// each kind, those that failed, and by the models they asked for, the
-// accounts they're on and the sessions they count toward; and the pools
-// they recorded, as ledger.RecordingPool keeps them, "" of those that named
-// none. It counts each row as often as the day gives its line, as the rows
-// hold them, where the Log takes a request's line given twice in once. So a
-// reader tells which chunks may hold a session's rows, rows of a time, or a
-// pool's, reading none; and of a day that gives no request's id twice, sums
-// the Log's count of it.
+// chunkMeta lets a reader pick chunks without reading rows. It counts each line as often as the day
+// gives it, while the Log counts a request given twice once, so it sums to the Log's count only for
+// a day with no id twice.
 type chunkMeta struct {
 	first, last instant
 	lines       LogCount
 	pools       []string
 }
 
-// take counts the record r, the chunk's next, in m: when it arrived, its row
-// as its line alone tells it, as lineFacts has it, and the pool it recorded.
 func (m *chunkMeta) take(r *lineRecord) {
 	none := m.lines.Lines() == 0
 	if none || r.at.compare(m.first) < 0 {
@@ -244,44 +191,26 @@ func (m *chunkMeta) take(r *lineRecord) {
 	m.pools = ledger.RecordingPool(m.pools, r.pool)
 }
 
-// holdsPool reports whether the chunk m tells of may hold a row the pool
-// read p keeps, as its keepsOf has it of the pools the chunk's rows
-// recorded: every chunk may, where p reads every pool's.
 func (m *chunkMeta) holdsPool(p PoolRead) bool {
 	some, _ := p.keepsOf(m.pools)
 	return some
 }
 
-// meets reports whether the chunk m tells of may hold a request of the
-// session with the given id that arrived within span: it counts a row toward
-// the session, and its rows arrived from no later than the span's end to no
-// earlier than its start.
 func (m *chunkMeta) meets(id string, span ledger.Span) bool {
 	return m.lines.Sessions[id] > 0 && m.first.compare(instantOf(span.To)) <= 0 && m.last.compare(instantOf(span.From)) >= 0
 }
 
-// mayKeep reports whether the chunk m tells of may hold a row f keeps, as
-// chose keeps one, whatever its kind: each of f's choices ticks none, or an
-// id it counts a row of, as countsAny has it; and of f keeping only those
-// that failed, it counts a failure. It judges each choice apart, so it may
-// keep where no row is of both an account and a model ticked.
+// It judges each choice apart, so it may keep a chunk where no one row matches them all. It may
+// keep too much, never too little.
 func (m *chunkMeta) mayKeep(f LogFilter) bool {
 	c := &m.lines
 	return countsAny(c.Accounts, f.Accounts) && countsAny(c.Models, f.Models) && countsAny(c.Sessions, f.Sessions) && (!f.Failed || c.Failed > 0)
 }
 
-// countsAny reports whether counted, rows by an id, counts a row of any of
-// those a filter's choice ticks, as ticked keeps them: every one where it
-// ticks none.
 func countsAny(counted map[string]int, choice []string) bool {
 	return len(choice) == 0 || slices.ContainsFunc(choice, func(id string) bool { return counted[id] > 0 })
 }
 
-// storedChunkMeta is a chunk's meta as its stored form holds it: when the
-// first and the last of its rows arrived, exactly; how many of them asked
-// what each kind asks; how many failed; how many are of each model, account
-// and session, by its whole id; and the pools they recorded, as
-// ledger.StoredPools stores them. Its keys are short and its zeros left out.
 type storedChunkMeta struct {
 	First    storedInstant  `json:"f,omitzero"`
 	Last     storedInstant  `json:"l,omitzero"`
@@ -295,7 +224,6 @@ type storedChunkMeta struct {
 	Pools    []string       `json:"pl,omitempty"`
 }
 
-// stored is m as its stored form holds it.
 func (m *chunkMeta) stored() storedChunkMeta {
 	c := m.lines
 	return storedChunkMeta{
@@ -304,8 +232,6 @@ func (m *chunkMeta) stored() storedChunkMeta {
 	}
 }
 
-// chunkMetaOf is the meta of a chunk whose stored form is meta, as
-// builtChunk has it, exactly as it was built.
 func chunkMetaOf(meta []byte) (chunkMeta, error) {
 	var s storedChunkMeta
 	if err := json.Unmarshal(meta, &s); err != nil {

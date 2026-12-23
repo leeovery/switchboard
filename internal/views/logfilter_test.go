@@ -11,12 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// The lines a filter keeps reach back to the earliest day whose summary may
-// hold one: of a session alone, its first day; of an account or a model,
-// the first day of its lines; of the kinds ticked alone, the first that
-// counts one; a day whose summary names none of its sessions alike where it
-// doesn't name every one it counts; none where no day may; and of the
-// failed alone, as of all lines, as no summary counts a day's failures.
 func TestALogFiltersLinesReachBackToTheFirstDayASummaryMayHoldOne(t *testing.T) {
 	day := func(date, account, model string, requests, checks int, sessions ...string) ledger.Summary {
 		m := ledger.ModelDay{Model: model, Upstream: requests, Checks: checks, Sessions: len(sessions), SessionIDs: sessions}
@@ -55,11 +49,6 @@ func TestALogFiltersLinesReachBackToTheFirstDayASummaryMayHoldOne(t *testing.T) 
 	}
 }
 
-// The days' summaries bound how far back the Requests read through every
-// filter but one keeping the failed of no session, by the lines it keeps;
-// and the Events through a filter keeping some sessions' events, by those
-// sessions' lines of every kind; never the Events through every session's,
-// as no summary tells the days of an event's kind or account.
 func TestTheDaysSummariesBoundATablesReachWhereTheyTellOfWhatItKeeps(t *testing.T) {
 	ticked := func(f views.LogFilter, tick func(*views.LogFilter)) views.LogFilter {
 		tick(&f)
@@ -100,8 +89,6 @@ func TestTheDaysSummariesBoundATablesReachWhereTheyTellOfWhatItKeeps(t *testing.
 	}
 }
 
-// Two filters are equal where they tick the same, each choice in the same
-// order, and unequal where any one choice differs.
 func TestFiltersAreEqualWhereEveryChoiceTicksTheSame(t *testing.T) {
 	logs := func() views.LogFilter {
 		return views.LogFilter{Accounts: []string{"work"}, Models: []string{opus}, Sessions: []string{mover, older}, Kinds: []views.RowKind{views.RowRequest}, Failed: true}
@@ -138,9 +125,6 @@ func TestFiltersAreEqualWhereEveryChoiceTicksTheSame(t *testing.T) {
 	}
 }
 
-// filterWorld are the lines the filter's tests pick among, today's: of two
-// sessions and none, two models, two accounts and none, every kind, some
-// failed; a quota check naming a session, toward which it counts none.
 func filterWorld() []ledger.Line {
 	kinded := func(kind string, l ledger.Line) ledger.Line {
 		l.Kind = kind
@@ -225,13 +209,6 @@ func TestTheDaysCountsAreTheSameWhateverTheFilter(t *testing.T) {
 	}
 }
 
-// TestTheCountsAgreeWithWhatTheFilterShowsAtEachHardMoment holds each of
-// each day's counts to the rows the filter that picks them shows, at each
-// hard moment: the heading's hidden and the state line's shown make the
-// panel's lines, as each kind's do; failed is what the failed filter shows;
-// and each session's, model's and account's lines are what ticking it shows,
-// together each of the lines naming one, a line naming the session it
-// counts toward, as countedSession has it.
 func TestTheCountsAgreeWithWhatTheFilterShowsAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.LogMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -277,9 +254,6 @@ func TestTheCountsAgreeWithWhatTheFilterShowsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// countedSession is the session the request of the row r counts toward, as
-// ledger.Line.CountedSession has it: none for a quota check, which Claude
-// Code sends under an id it never uses again.
 func countedSession(r views.RequestRow) string {
 	if r.Kind == views.RowCheck {
 		return ""
@@ -287,7 +261,6 @@ func countedSession(r views.RequestRow) string {
 	return r.Session
 }
 
-// datesOf are the dates of the days the table's rows are on, each once.
 func datesOf(table views.LogTable) []string {
 	var dates []string
 	for _, l := range table.Lines() {
@@ -298,8 +271,6 @@ func datesOf(table views.LogTable) []string {
 	return dates
 }
 
-// rowsOn counts the table's rows on the day with the given date that keep
-// says, every one where it's nil.
 func rowsOn(table views.LogTable, date string, keep func(views.RequestRow) bool) int {
 	n := 0
 	for _, l := range table.Lines() {
@@ -310,10 +281,6 @@ func rowsOn(table views.LogTable, date string, keep func(views.RequestRow) bool)
 	return n
 }
 
-// The panel lists the models today's lines asked for the most asked first,
-// those asked alike by their ids, then those the filter ticks that none
-// asked for, as one ticked before midnight, by their ids, each once; and the
-// kinds of line in its own order.
 func TestThePanelsModelsAreTheMostAskedFirstAndItsKindsInItsOrder(t *testing.T) {
 	c := views.LogCount{Models: map[string]int{"claude-haiku-4-5": 40, "claude-opus-5-5": 1200, "claude-fable-5-1": 40}}
 	tests := []struct {

@@ -7,12 +7,9 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// The ways a test replaces an unseen character MapUnseen hands it.
 var (
-	dropped = func(rune) string { return "" }
-	marked  = func(r rune) string { return fmt.Sprintf("<%X>", r) }
-	// keptMarks keeps a direction mark and drops anything else, as a
-	// label's taken.
+	dropped   = func(rune) string { return "" }
+	marked    = func(r rune) string { return fmt.Sprintf("<%X>", r) }
 	keptMarks = func(r rune) string {
 		if prose.DirectionMark(r) {
 			return string(r)

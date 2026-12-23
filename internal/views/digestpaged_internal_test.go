@@ -14,11 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// daily are requests of a session s, one at noon on each of the days from
-// 7 October, of the models given in turn, each on work, its answer reading
-// the five-hour window and the week every model shares, and Claude Sonnet's
-// week, as the answers of either model of Claude Sonnet's and Claude Opus's
-// may, climbing a little each day.
 func daily(models ...string) []ledger.Line {
 	var lines []ledger.Line
 	for day, model := range models {
@@ -36,18 +31,10 @@ func daily(models ...string) []ledger.Line {
 	return lines
 }
 
-// dateOn is the date of the day the given number of days after 7 October.
 func dateOn(days int) string {
 	return dayfile.DateOf(time.Date(2026, 10, 7+days, 12, 0, 0, 0, time.Local))
 }
 
-// A session whose page's points can't take a day in on the state of the day
-// before, as a model first reads a window only some models share, which
-// would count otherwise the requests they sealed, isn't folded on it: it's
-// folded again whole, its part whole; and the day after, it rests on that
-// state, its part folded on it. Its page restored from each day's chain is
-// the page folded whole, and a reader resting it on its page rests it on
-// the chain from that whole part.
 func TestAPageItsPointsCantTakeADayInOnIsFoldedWholeThenRestedOn(t *testing.T) {
 	c := newDigestChain(t, "a model first reading a window only some models share", 0, daily(foldSonnet, foldOpus, foldOpus))
 	c.digestDayByDay(func(LedgerDay) {})
@@ -65,13 +52,6 @@ func TestAPageItsPointsCantTakeADayInOnIsFoldedWholeThenRestedOn(t *testing.T) {
 	c.checkRested(c.at, ledger.RestOnPage, dateOn(1), dateOn(2))
 }
 
-// A state left out mid-chain, as a session the Digests gave no state of on
-// a day, or one whose page JSON can't carry, its state kept without it and
-// with no part, has the day after's state folded on the state before it,
-// its part on that one: the next day's page rests on the chain past it. A
-// reader resting the session on its state alone rests it on the state kept
-// without its page; one resting it on its page, on the state before it. Its
-// page restored from each day's chain is the page folded whole.
 func TestAStateLeftOutMidChainHasTheNextFoldedOnTheOneBefore(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -107,8 +87,6 @@ func TestAStateLeftOutMidChainHasTheNextFoldedOnTheOneBefore(t *testing.T) {
 	}
 }
 
-// pageless is f with its page left out, as of a page JSON can't carry: its
-// state without what the page carries, and no part.
 func pageless(t *testing.T, f ledger.Folded) ledger.Folded {
 	t.Helper()
 	var st storedSession
@@ -123,10 +101,6 @@ func pageless(t *testing.T, f ledger.Folded) ledger.Folded {
 	return ledger.Folded{State: state}
 }
 
-// checkRested checks a Follower of the ledger's files at now, asked to rest
-// s as rest says, rests it on the state of the last of the dates given, with
-// the parts of the days of every one of them, oldest first, as a chain of
-// them, where it's asked to rest on its page; else none.
 func (c *digestChain) checkRested(now time.Time, rest ledger.Rest, dates ...string) {
 	c.t.Helper()
 	follower := ledger.NewFollower(c.state, func() time.Time { return now }, ledger.CapsOf(nil, nil), DigestVersion, quiet)
@@ -145,13 +119,6 @@ func (c *digestChain) checkRested(now time.Time, rest ledger.Rest, dates ...stri
 	}
 }
 
-// The answers a read takes are each answered once of its line, every
-// account's, of no session; given for a session's page, those of the days
-// after the date it asks after, every day's of none, each is as answeredOf
-// makes it of that page, the session's own ours and summed so, whichever
-// page asks first, and a day none of whose answers are its own shares the
-// answers taken. Of generated worlds of a page's, its answers among other
-// sessions'.
 func TestAnswersTakenAreEachAsAnsweredOfThePageAsked(t *testing.T) {
 	for seed := range uint64(20) {
 		lines, _ := pagedRun(seed)

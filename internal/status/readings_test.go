@@ -11,9 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// A moment gives an account's windows as its document read them, a reading
-// of each as the readings history files a probe's, when it was read: none of
-// an account never read, nor of one it doesn't hold.
 func TestAMomentGivesAnAccountsWindowsAsTheReadingsHistoryFilesAProbes(t *testing.T) {
 	read := readNow(0.2, 0.4, 0.2)
 	unread := status.Account{ID: "side", Label: "side", TokenSet: true}
@@ -37,9 +34,6 @@ func TestAMomentGivesAnAccountsWindowsAsTheReadingsHistoryFilesAProbes(t *testin
 	}
 }
 
-// What a moment's document read judges each account at its Now as the
-// moment has it stand, as the documents the dashboard reads while the router
-// doesn't answer join the readings history Runway's lanes are judged by.
 func TestAMomentsOwnReadingsJudgeEachAccountAtNowAsTheMomentDoes(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -53,7 +47,6 @@ func TestAMomentsOwnReadingsJudgeEachAccountAtNowAsTheMomentDoes(t *testing.T) {
 	}
 }
 
-// A window read rejected is read so, as the history files its status.
 func TestAMomentsReadingOfAWindowKeepsItsStatus(t *testing.T) {
 	doc := status.Document{GeneratedAt: stateNow.UTC(), Source: status.SourceProbe, Accounts: []status.Account{with(readNow(1, 0.4, 0.2), func(a *status.Account) {
 		a.Windows[0].Status = quota.StatusRejected

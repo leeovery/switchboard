@@ -12,25 +12,17 @@ import (
 )
 
 const (
-	// idLength is how long an id is at its shortest.
 	idLength = 4
-	// letters are what an id starts with, so none reads as a number.
-	letters = "abcdefghijklmnopqrstuvwxyz"
-	// characters are what the rest of an id is spelled with, in the order a
-	// place's value picks them.
+	// So no id reads as a number.
+	letters    = "abcdefghijklmnopqrstuvwxyz"
 	characters = "0123456789" + letters
-	// mostDraws is how many ids Random draws before it gives up: with about a
-	// million ids, and a few held, drawing that many held is a draw that
-	// isn't random.
+	// With about a million ids and few held, this many held in a row means the
+	// draw isn't random.
 	mostDraws = 100
 )
 
-// Derive returns the id of the account of the given organization: the
-// record's, where it has the organization; else spelled from the
-// organization's SHA-256, so it's the same on every Mac, idLength characters
-// long, or, where that's held, as clashes says of the record and the
-// configured accounts' ids, a character longer, spelled on from the same
-// hash, as many times as it takes.
+// The same on every Mac, being spelled from the organization's SHA-256, unless
+// that's held.
 func (r Record) Derive(organization string, configured []string) string {
 	if e, ok := r.ByOrganization(organization); ok {
 		return e.ID
@@ -38,9 +30,6 @@ func (r Record) Derive(organization string, configured []string) string {
 	return spelledFrom(organization, func(id string) bool { return !r.clashes(id, configured) })
 }
 
-// spelledFrom returns the first id spelled from seed's SHA-256, idLength
-// characters long, then a character longer each time, spelled on from the
-// same hash, that free reports may be given.
 func spelledFrom(seed string, free func(id string) bool) string {
 	sum := sha256.Sum256([]byte(seed))
 	for length := idLength; ; length++ {
@@ -50,11 +39,6 @@ func spelledFrom(seed string, free func(id string) bool) string {
 	}
 }
 
-// Random returns a random id, for an account whose organization can't be
-// known, or a pool: idLength characters, spelled from what rand gives, as
-// Derive spells one from a hash, and never one held, as clashes says of the
-// record and the ids configured. It fails where rand does, and where
-// mostDraws drawn are each held.
 func (r Record) Random(rand io.Reader, configured []string) (string, error) {
 	drawn := make([]byte, sha256.Size)
 	for range mostDraws {
@@ -68,31 +52,20 @@ func (r Record) Random(rand io.Reader, configured []string) (string, error) {
 	return "", fmt.Errorf("draw a random id: each of %d drawn is held already", mostDraws)
 }
 
-// NewPoolID returns the id of a pool being made: random, as no organization
-// stands behind a pool, as Random draws one, configured being the config's
-// accounts' and pools' ids.
 func (r Record) NewPoolID(rand io.Reader, configured []string) (string, error) {
 	return r.Random(rand, configured)
 }
 
-// Spells reports whether id is the one the given organization spells at its
-// length, in any case, as Derive spells one from its SHA-256: an id derived
-// from it, the record holding those shorter, as far as can be told.
+// As far as can be told: the record holds any shorter ones.
 func Spells(organization, id string) bool {
 	sum := sha256.Sum256([]byte(organization))
 	return len(id) >= idLength && strings.EqualFold(id, spell(sum[:], len(id)))
 }
 
-// WellFormed reports whether id is one switchboard makes, as wellFormed says.
 func WellFormed(id string) bool {
 	return wellFormed(id)
 }
 
-// clashes reports whether id can't be given to an account or a pool: the
-// record holds it, as an account's id, one an account had before
-// switchboard made ids, or a pool's, so an account's id and a pool's are
-// never one; or it's one of the ids configured; or it's no id switchboard
-// makes, as the word pin takes for routing isn't.
 func (r Record) clashes(id string, configured []string) bool {
 	_, pooled := r.PoolByID(id)
 	return !wellFormed(id) || pooled || containsFold(configured, id) || slices.ContainsFunc(r.Accounts, func(e Entry) bool {
@@ -100,15 +73,14 @@ func (r Record) clashes(id string, configured []string) bool {
 	})
 }
 
-// containsFold reports whether ids holds id. Ids are compared ignoring case
-// throughout, as macOS ignores it in the token files' names.
+// Ids are compared ignoring case throughout, as macOS ignores it in the token
+// files' names.
 func containsFold(ids []string, id string) bool {
 	return slices.ContainsFunc(ids, func(held string) bool { return strings.EqualFold(held, id) })
 }
 
-// spell returns the id of the given length that b spells, read as a number,
-// a place at a time from its lowest: its first character a letter, the rest
-// any of the characters. Past what b holds, the places are zeros.
+// The number is read a place at a time from its lowest, the first character a
+// letter. Past what b holds, the places are zeros.
 func spell(b []byte, length int) string {
 	n := new(big.Int).SetBytes(b)
 	place := new(big.Int)
@@ -124,8 +96,6 @@ func spell(b []byte, length int) string {
 	return string(id)
 }
 
-// wellFormed reports whether id is one switchboard makes: at least idLength
-// characters, a letter first, and never the word pin takes for routing.
 func wellFormed(id string) bool {
 	return len(id) >= idLength && strings.IndexByte(letters, id[0]) >= 0 &&
 		strings.Trim(id, characters) == "" && !strings.EqualFold(id, config.ReservedID)

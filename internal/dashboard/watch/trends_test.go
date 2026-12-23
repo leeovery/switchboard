@@ -13,10 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// trendsHarness is pastHarness opening on Trends, with the sections
-// named shown, its preferences kept by the fake it returns, its ledger
-// holding yesterday's requests on work, in a terminal 173 cells wide and 53
-// tall. It has started.
 func trendsHarness(t *testing.T, sections ...string) (*harness, *fakePrefs) {
 	t.Helper()
 	h, l := pastHarness(t, dashboard.Graphs)
@@ -28,10 +24,7 @@ func trendsHarness(t *testing.T, sections ...string) (*harness, *fakePrefs) {
 	return h, prefs
 }
 
-// Opening in place of a tab kept that's gone, Trends keeps itself as the tab
-// shown and its sections shown, as its keys keep them, so the next watch
-// opens on them though the tab kept is gone; else it keeps nothing as it
-// opens.
+// So the next watch opens on Trends, though the tab kept is gone.
 func TestTrendsInPlaceOfAGoneTabKeepsItselfAsItOpens(t *testing.T) {
 	for _, keep := range []bool{true, false} {
 		h := &harness{t: t, clock: &fakeClock{now: start}, source: &fakeSource{doc: calm()}, notifier: &fakeNotifier{}}
@@ -52,9 +45,7 @@ func TestTrendsInPlaceOfAGoneTabKeepsItselfAsItOpens(t *testing.T) {
 	}
 }
 
-// onPage reports whether the heading given is on the page, as the screen
-// shows it scrolled a page at a time from its top to its foot; it's left at
-// its top.
+// Pages the screen from its top to its foot, and leaves it at its top.
 func onPage(h *harness, heading string) bool {
 	h.t.Helper()
 	pgDown, pgUp := tea.KeyPressMsg{Code: tea.KeyPgDown}, tea.KeyPressMsg{Code: tea.KeyPgUp}
@@ -69,8 +60,6 @@ func onPage(h *harness, heading string) bool {
 	return found
 }
 
-// y, m and d each show their section where it's hidden and hide it where it
-// shows, as Graphs' own keys do, and the sections shown are kept by name.
 func TestTrendsYearMonthsAndModelsKeysShowOrHideThemAndKeepThem(t *testing.T) {
 	h, prefs := trendsHarness(t, "week")
 	for _, step := range []struct {
@@ -96,10 +85,6 @@ func TestTrendsYearMonthsAndModelsKeysShowOrHideThemAndKeepThem(t *testing.T) {
 	}
 }
 
-// Trends builds YEAR's and BY MONTH's page, and MODELS BY DAY's, of the
-// days the watch's reads hold while one of them shows, and none while none
-// does: hidden again, a look reads no days, and what's built is left as it
-// was.
 func TestTrendsBuildsItsPagesOfTheDaysReadWhileTheyShow(t *testing.T) {
 	h, _ := trendsHarness(t, "week")
 	if h.model.trends.year != nil || h.model.trends.days != nil {
@@ -127,10 +112,8 @@ func TestTrendsBuildsItsPagesOfTheDaysReadWhileTheyShow(t *testing.T) {
 	}
 }
 
-// A frame with nothing YEAR is built of changed builds nothing and asks the
-// days for none of their versions: a version v shows that the days didn't
-// use is left as it is, where a check would show all use; once the days
-// held change, it's checked, and YEAR shows all use.
+// A version the days didn't use is left alone until they change, which shows that no
+// frame asks the days for their versions.
 func TestTrendsChecksWhatYearShowsOnlyWhereItsDaysChange(t *testing.T) {
 	h, _ := trendsHarness(t, "year")
 	unused := views.YearAsk{Version: "never-used"}
@@ -147,10 +130,6 @@ func TestTrendsChecksWhatYearShowsOnlyWhereItsDaysChange(t *testing.T) {
 	}
 }
 
-// v cycles what YEAR shows, all use, each version, then each account, the
-// key line saying what it shows; with one account shown, ← and → step
-// between the accounts, round, and the key line lists them. Without YEAR or
-// BY MONTH, v does nothing.
 func TestTrendsVCyclesWhatYearShowsAndArrowsStepTheAccounts(t *testing.T) {
 	h, _ := trendsHarness(t, "week")
 	h.typed("v")

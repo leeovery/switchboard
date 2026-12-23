@@ -21,13 +21,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The big session's shape, a heavy-tailed session of weeks: one session
-// running every day for five weeks, about 300,000 requests in 3,000 turns,
-// the median turn of 7 requests and the largest near 2,000, its newest the
-// largest of all, and about 20,000 requests naming no prompt, which a page
-// counts in its totals and its story and in no turn. Of those naming one,
-// 6% its own conversation's, a fifth auxiliary, one in 512 a compaction, and
-// the rest its subagents', a subagent to every bigAgent of a turn's requests.
+// One session run every day for five weeks: about 300,000 requests in 3,000 turns,
+// the median turn of 7 requests and the newest, the largest, of 2,000. Some 20,000
+// more name no prompt, so a page counts them in its totals and in no turn.
 const (
 	bigDays     = 35
 	bigTurns    = 3000
@@ -36,15 +32,8 @@ const (
 	bigBand     = 233
 )
 
-// bigLargest are the sizes of the big session's largest turns, the largest
-// first.
 var bigLargest = []int{2000, 1850, 1700, 1600, 1500}
 
-// bigSizes are how many requests each of the big session's turns takes, in
-// the order they came, its largest the newest: the largest five as
-// bigLargest has them; the next bigBand from 1,450 down to 460; and the
-// rest falling away from 100 to one, the median turn of 7, the others in an
-// order of their own.
 func bigSizes() []int {
 	sizes := slices.Clone(bigLargest[1:])
 	for r := range bigBand {
@@ -59,23 +48,17 @@ func bigSizes() []int {
 	return append(sizes, bigLargest[0])
 }
 
-// bigID is the big session's id.
 const bigID = "b16b16b1-0000-4000-8000-000000000001"
 
-// bigWorld is a state directory of the benchmark's own holding the big
-// session's ledger, its last request arriving at now, the days before the
-// last three compressed, each day that has ended summarised and its digest
-// built, as the router leaves them; and the number of its newest turn, and
-// how many requests it has.
+// The big session's ledger as the router leaves it: the days before the last three
+// compressed, and each day that has ended summarised and digested.
 type bigWorld struct {
 	busyWorld
 	newest   int
 	requests int
 }
 
-// bigRequest is one of the big session's requests: its id, when it arrived,
-// its turn, numbered from 1, 0 where it names no prompt, its class, and its
-// subagent, "" for none.
+// turn is numbered from 1, 0 if the request names no prompt.
 type bigRequest struct {
 	id    uint64
 	at    time.Time
@@ -84,7 +67,6 @@ type bigRequest struct {
 	agent string
 }
 
-// newBigWorld writes a big world whose last request arrives at now.
 func newBigWorld(tb testing.TB, now time.Time) bigWorld {
 	tb.Helper()
 	var w bigWorld
@@ -114,9 +96,6 @@ func newBigWorld(tb testing.TB, now time.Time) bigWorld {
 	return w
 }
 
-// bigRequests are the big session's requests, oldest first, evenly through
-// the times it works in, as bigWorking has them, to now: its turns' in turn,
-// as bigSizes has them, and those naming no prompt spread evenly among them.
 func bigRequests(now time.Time) []bigRequest {
 	var requests []bigRequest
 	sizes := bigSizes()
@@ -148,10 +127,8 @@ func bigRequests(now time.Time) []bigRequest {
 	return requests
 }
 
-// bigWorking are the times the big session works in, oldest first, the
-// newest ending at now: three stretches of four hours a day, an hour and a
-// half apart, and nine hours of night between one day's and the next's, so
-// its story folds three times a day.
+// Three stretches of four hours a day, with a night between, so its story folds
+// three times a day.
 func bigWorking(now time.Time) []ledger.Span {
 	gaps := []time.Duration{90 * time.Minute, 90 * time.Minute, 9 * time.Hour}
 	var spans []ledger.Span
@@ -165,10 +142,6 @@ func bigWorking(now time.Time) []ledger.Span {
 	return spans
 }
 
-// bigClass is the class of the big session's gth request naming a prompt,
-// the kth of its turn: its own conversation's, as a turn's first is, 3 of
-// every 50; auxiliary, 10 of every 50; a compaction, one in 512; else a
-// subagent's.
 func bigClass(g, k int) string {
 	switch {
 	case k == 0 || g%50 < 3:
@@ -181,8 +154,6 @@ func bigClass(g, k int) string {
 	return "subagent"
 }
 
-// bigAgentOf is the subagent that sent the kth request of the big session's
-// turn numbered turn, of the class given: none but a subagent's.
 func bigAgentOf(turn, k int, class string) string {
 	if class != "subagent" {
 		return ""
@@ -190,9 +161,6 @@ func bigAgentOf(turn, k int, class string) string {
 	return fmt.Sprintf("a%04d-%02d", turn, k/bigAgent)
 }
 
-// bigLine is the format of a line of the big session: when it arrived, its
-// request's id, timings, prompt, class and subagent, size, answer's id,
-// usage given, and its limits, each window's use rising through it.
 const bigLine = `{"at":"%s","request":"%s","kind":"message","session":"` + bigID + `","dir":"~/Code/project-big","model":"claude-opus-5-5",` +
 	`"account":"work","reason":"sticky","status":200,"attempts":1,"first_ms":%d,"total_ms":%d,"agent":"claude-cli/2.1.300 (external, cli)",` +
 	`"prompt":"%s","class":"%s"%s,"shape":{"bytes":%d,"messages":%d,"system":3,"tools":31,"max_tokens":32000,"stream":true},` +
@@ -200,7 +168,6 @@ const bigLine = `{"at":"%s","request":"%s","kind":"message","session":"` + bigID
 	`"usage":{"input_tokens":%d,"cache_creation_input_tokens":%d,"cache_read_input_tokens":%d,"output_tokens":%d,"service_tier":"standard"},` +
 	`"limits":{"status":"allowed","5h-utilization":"%.2f","5h-reset":"%d","5h-status":"allowed","7d-utilization":"%.2f","7d-reset":"%d","7d-status":"allowed"}}` + "\n"
 
-// line is q's line in the ledger, its figures drawn from r.
 func (q bigRequest) line(r *rand.Rand) string {
 	agent := ""
 	if q.agent != "" {
@@ -214,12 +181,10 @@ func (q bigRequest) line(r *rand.Rand) string {
 		float64(q.at.Sub(week))/float64(7*24*time.Hour), week.Add(7*24*time.Hour).Unix())
 }
 
-// request is q's id, as its line and the stream give it.
 func (q bigRequest) request() string {
 	return fmt.Sprintf("%016x", q.id)
 }
 
-// prompt is the prompt q serves: "" where it names none.
 func (q bigRequest) prompt() string {
 	if q.turn == 0 {
 		return ""
@@ -227,15 +192,11 @@ func (q bigRequest) prompt() string {
 	return fmt.Sprintf("big-%04d", q.turn)
 }
 
-// running is the router's listing of the big session at now, running on
-// work.
 func (w bigWorld) running(now time.Time) []status.Session {
 	return []status.Session{{ID: bigID, Assignments: []status.Assignment{{Dir: "~/Code/project-big", Model: "claude-opus-5-5", Family: "opus",
 		Account: "work", Reason: status.ReasonSticky, AssignedAt: w.now.Add(-time.Hour).UTC(), LastSeen: now.UTC()}}}}
 }
 
-// onProjects is the big world's harness on Projects, its page read, the
-// router listing the big session.
 func (w bigWorld) onProjects(tb testing.TB) *harness {
 	tb.Helper()
 	h := w.harnessListing(tb, views.PoolRead{}, w.running(w.now))
@@ -243,8 +204,6 @@ func (w bigWorld) onProjects(tb testing.TB) *harness {
 	return h
 }
 
-// onPage is the big world's harness with the big session's page open over
-// Projects, its newest turn chosen.
 func (w bigWorld) onPage(tb testing.TB) *harness {
 	tb.Helper()
 	h := w.onProjects(tb)
@@ -253,8 +212,6 @@ func (w bigWorld) onPage(tb testing.TB) *harness {
 	return h
 }
 
-// onLargest is the big world's harness with the big session's page open,
-// its newest turn, its largest, opened, its requests read.
 func (w bigWorld) onLargest(tb testing.TB) *harness {
 	tb.Helper()
 	h := w.onPage(tb)
@@ -266,15 +223,12 @@ func (w bigWorld) onLargest(tb testing.TB) *harness {
 	return h
 }
 
-// wheelOver is a turn of the wheel the way given over the session's page's
-// turns, as the big world's harness draws them, 160 by 37.
 func wheelOver(button tea.MouseButton) tea.MouseWheelMsg {
 	return tea.MouseWheelMsg{X: 10, Y: 30, Button: button}
 }
 
-// notched turns the wheel over the page's turns, twenty notches down then
-// twenty up, as many times as b loops, the screen drawn after each, as
-// Bubble Tea draws it after every message.
+// The screen is drawn after each notch, as Bubble Tea draws it after every
+// message.
 func (h *harness) notched(b *testing.B) {
 	n := 0
 	for b.Loop() {
@@ -289,10 +243,7 @@ func (h *harness) notched(b *testing.B) {
 	}
 }
 
-// busy is the big session running on as its newest turn's busiest, the
-// ledger and the stream telling of its requests: 1.6 a second, a subagent's
-// each, every one done 20 seconds after it's sent, its line filed as it's
-// done.
+// 1.6 requests a second, each done 20 seconds after it's sent.
 type busy struct {
 	w      bigWorld
 	h      *harness
@@ -301,13 +252,10 @@ type busy struct {
 	second int
 }
 
-// busyOn is the big session busy on h, its requests numbered on from the
-// world's.
 func (w bigWorld) busyOn(h *harness) *busy {
 	return &busy{w: w, h: h, next: uint64(w.requests) + 1}
 }
 
-// told is the stream's event of the kind given of q, at the harness's now.
 func (b *busy) told(kind string, q bigRequest) router.StreamEvent {
 	e := router.StreamEvent{At: b.h.clock.now, Kind: kind, Request: q.request(), Attempt: 1, Session: bigID, Model: "claude-opus-5-5",
 		Account: "work", Prompt: q.prompt(), Class: q.class, AgentID: q.agent}
@@ -317,7 +265,6 @@ func (b *busy) told(kind string, q bigRequest) router.StreamEvent {
 	return e
 }
 
-// send has the stream tell of a request of the newest turn sent.
 func (b *busy) send() {
 	q := bigRequest{id: b.next, turn: b.w.newest, class: "subagent", agent: fmt.Sprintf("a%04d-live-%d", b.w.newest, b.next%4)}
 	b.next++
@@ -326,12 +273,8 @@ func (b *busy) send() {
 	b.h.hear(b.told(router.StreamSent, q), b.told(router.StreamFirst, q))
 }
 
-// on runs a second on: the clock ticks; the requests sent 20 seconds before
-// are done, their lines filed and the stream telling of it; one or two are
-// sent, 1.6 a second; every fifth second the router is looked at, its look
-// reading the ledger's tail; and each frame the page asks for in the second
-// is drawn, as Bubble Tea draws 30 a second while anything on screen moves.
-// The screen is drawn after each message.
+// The router is looked at every fifth second, and a second asks for up to 30
+// frames.
 func (b *busy) on(tb testing.TB) {
 	h := b.h
 	second := h.clock.now
@@ -374,16 +317,13 @@ func (b *busy) on(tb testing.TB) {
 	h.clock.now = second.Add(time.Second)
 }
 
-// warm runs the session busy for a minute, so as many of its requests are in
-// flight as stay so while it's busy.
+// A minute has as many requests in flight as stay so.
 func (b *busy) warm(tb testing.TB) {
 	for range 60 {
 		b.on(tb)
 	}
 }
 
-// filed appends the lines of the requests given to today's file, each
-// arriving now.
 func (b *busy) filed(tb testing.TB, done []bigRequest) {
 	tb.Helper()
 	now := b.h.clock.now
@@ -401,16 +341,8 @@ func (b *busy) filed(tb testing.TB, done []bigRequest) {
 	}
 }
 
-// BenchmarkTheBigSessionsPage times the page of a heavy-tailed session of
-// weeks, as newBigWorld writes it, opened over Projects while it runs:
-// opening it, till its lines show; a turn of the wheel over its turns;
-// opening its largest turn, its newest, till its requests show; a turn of
-// the wheel over that turn's requests; and, while it's busy at its peak of
-// 1.6 requests a second, a tick of the clock, a second on, a frame, a
-// request of it sent, and a whole second of it, with no turn open and with
-// its largest open. Each is drawn after, as Bubble Tea draws the screen
-// after every message. The harness draws without colour, so no number
-// brightens and no second asks for frames: a frame is timed alone, and runs
+// Each step is drawn after, as Bubble Tea does. The harness has no colour, so no
+// number brightens and no second asks for frames: a frame is timed alone, and runs
 // 30 a second while anything on the page moves.
 func BenchmarkTheBigSessionsPage(b *testing.B) {
 	w := newBigWorld(b, start)

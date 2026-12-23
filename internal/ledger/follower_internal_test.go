@@ -14,9 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// Reading days ahead reads those of its window side by side, and however
-// long a day before them takes, never more than its window ahead of the day
-// it hands on, each handed on with its lines in the order given.
 func TestReadingDaysAheadReadsNoMoreThanItsWindowAheadOfTheDayHandedOn(t *testing.T) {
 	const ahead = 3
 	var dates []string
@@ -24,7 +21,7 @@ func TestReadingDaysAheadReadsNoMoreThanItsWindowAheadOfTheDayHandedOn(t *testin
 		dates = append(dates, fmt.Sprintf("2026-10-%02d", day+1))
 	}
 	var begun atomic.Int32
-	// beside holds every day's, so no read waits on the first.
+	// It holds every day's, so no read waits on the first.
 	beside := make(chan string, len(dates))
 	read := func(date string) []Line {
 		begun.Add(1)
@@ -41,8 +38,7 @@ func TestReadingDaysAheadReadsNoMoreThanItsWindowAheadOfTheDayHandedOn(t *testin
 				return []Line{{Request: date}}
 			}
 		}
-		// The first day takes a while yet, for any read begun past the window
-		// to show.
+		// It gives any read begun past the window time to show.
 		time.Sleep(20 * time.Millisecond)
 		return []Line{{Request: date}}
 	}
@@ -61,14 +57,10 @@ func TestReadingDaysAheadReadsNoMoreThanItsWindowAheadOfTheDayHandedOn(t *testin
 	}
 }
 
-// A read of a session's lines holds its own, read whole, with their JSON,
-// and reads any other for its session alone, giving none of it, as a read
-// of a few sessions does.
 func TestASessionsLinesAloneAreHeldWithTheirJSON(t *testing.T) {
 	tests := []struct {
 		name, line string
-		// read is whether the line reads as one, and held whether it's held
-		// with its JSON, read whole as lineIn reads it.
+		// held is whether it's read whole, with its JSON.
 		read, held bool
 	}{
 		{name: "the session's", line: `{"at":"2026-10-05T09:00:00Z","request":"1","kind":"message","session":"one","reason":"sticky"}`, read: true, held: true},
@@ -94,17 +86,11 @@ func TestASessionsLinesAloneAreHeldWithTheirJSON(t *testing.T) {
 	}
 }
 
-// A read of a session back from a day's end reads each line as a read of it
-// forward does, passing over the same lines, so a run of lines it counts is
-// the lines a forward read reads; and peeks at when the request of each it
-// reads ended, whosever it is: when it arrived, or that and the time it took
-// where that's later. A line whose arrival or time taken won't read, but a
-// forward read reads, is read with no end told.
 func TestALineReadBackIsReadAsAForwardReadReadsItAndPeekedAtForItsEnd(t *testing.T) {
 	at := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name, line string
-		// timed is whether its end is told, and end when it is.
+		// end is set only if timed.
 		timed bool
 		end   time.Time
 	}{
@@ -139,14 +125,10 @@ func TestALineReadBackIsReadAsAForwardReadReadsItAndPeekedAtForItsEnd(t *testing
 	}
 }
 
-// A read of a few sessions reads the lines of those it keeps whole, and of
-// any other its session alone, giving none of it, but tells a line that
-// doesn't read as one as lineIn does, whosever it is.
 func TestALineOfASessionNotKeptIsReadForItsSessionAlone(t *testing.T) {
 	tests := []struct {
 		name, line string
-		// read is whether the line reads as one, and whole whether it's given
-		// as lineIn gives it.
+		// whole is whether the line is read whole, not for its session alone.
 		read, whole bool
 	}{
 		{name: "a kept session's", line: `{"at":"2026-10-05T09:00:00Z","request":"1","kind":"message","session":"one","reason":"sticky"}`, read: true, whole: true},
@@ -170,9 +152,6 @@ func TestALineOfASessionNotKeptIsReadForItsSessionAlone(t *testing.T) {
 	}
 }
 
-// A whole read of today's lines reads those let go of again as far as the
-// days' files were read, whatever they gained since: so a line they gain
-// between a read of them and the whole read is given once, by the next read.
 func TestAWholeReadOfTodayReadsAgainAsFarAsTheFilesWereRead(t *testing.T) {
 	state := t.TempDir()
 	dir := Dir(state)

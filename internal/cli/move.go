@@ -16,9 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// mover is what moves the accounts and their history onto the ids switchboard
-// makes, beside the router serve starts from cfg, its config file at path:
-// nil where the move's done in the state directory, stateDir.
 func (a *app) mover(path, stateDir string, files tokens.Store, cfg router.Config) router.Mover {
 	if idmove.Moved(stateDir) {
 		return nil
@@ -34,9 +31,6 @@ func (a *app) mover(path, stateDir string, files tokens.Store, cfg router.Config
 	}
 }
 
-// poolMover is what moves the history to pools beside the router serve
-// starts, its config file at path, once the move onto the ids is done: nil
-// where the move to pools is done in the state directory, stateDir.
 func (a *app) poolMover(path, stateDir string) router.PoolMover {
 	if idmove.PoolsMoved(stateDir) {
 		return nil
@@ -44,9 +38,7 @@ func (a *app) poolMover(path, stateDir string) router.PoolMover {
 	return &idmove.PoolMover{ConfigPath: path, StateDir: stateDir, HomeDir: a.HomeDir, Now: a.Now}
 }
 
-// organizations tells the organization of a token as the API's answers to a
-// probe made with it name it, as the router reads the accounts' usage: an
-// answer that names one is an answer, whether the probe read usage or not.
+// An answer naming an organization counts, even if the probe read no usage.
 type organizations struct {
 	prober accounts.Prober
 }
@@ -59,13 +51,8 @@ func (o organizations) Organization(ctx context.Context, token tokens.Token) (st
 	return "", err
 }
 
-// moveAskFor is how long a command that finds the history waiting on a move
-// waits for the router to say how it stands.
 const moveAskFor = 2 * time.Second
 
-// historyMoved fails where the history in the state directory given waits on
-// a move, onto the accounts' ids or to pools, as idmove.Owed says, saying
-// what holds it up, as moveSaid says it.
 func historyMoved(stateDir string) error {
 	move := idmove.Owed(stateDir)
 	if move == "" {
@@ -79,10 +66,6 @@ func historyMoved(stateDir string) error {
 	return expected{fmt.Errorf("%s; try again once it's done", said)}
 }
 
-// moveSaid says how the move given, as status.Moving's Move names it,
-// stands, as the router in the state directory given tells it, asked for
-// moveAskFor at most, as status.MovingAsked and status.Moving's Said have
-// it.
 func moveSaid(ctx context.Context, stateDir, move string) string {
 	ctx, cancel := context.WithTimeout(ctx, moveAskFor)
 	defer cancel()
@@ -90,11 +73,8 @@ func moveSaid(ctx context.Context, stateDir, move string) string {
 	return status.MovingAsked(move, moving, err, errors.Is(err, router.ErrNotRunning)).Said()
 }
 
-// awaitMove waits while the history in the state directory given waits on a
-// move, as idmove.Owed says, saying what holds it up on out, as moveSaid
-// says it, and again whenever that changes, looking again as often as a
-// follow does, until ctx ends: the dashboard holds the days it reads for as
-// long as it runs, so it opens once they're moved.
+// The dashboard holds the days it reads as long as it runs, so it opens once
+// they're moved.
 func (a *app) awaitMove(ctx context.Context, out io.Writer, stateDir string) error {
 	every := logs.PollEvery(a.FollowEvery)
 	for told, move := "", idmove.Owed(stateDir); move != ""; move = idmove.Owed(stateDir) {
@@ -115,15 +95,8 @@ func (a *app) awaitMove(ctx context.Context, out io.Writer, stateDir string) err
 	return nil
 }
 
-// heal heals the config file at path as idmove.HealConfig does, the
-// accounts' new ids written back where the config names any by the id it
-// had before, and the pools the accounts record keeps where it names none,
-// as a router starts, before it reads the config, so it starts on the ids
-// the token files are named by, in the pools it had, the config read in the
-// home directory homeDir returns. Where it can't, the router starts all the
-// same, and it returns why, for the router to tell of, and to try again
-// where the move to pools is done and the config names no pools, as
-// router.Config's Unhealed says.
+// heal runs before the router reads its config, so it starts on the ids the
+// token files are named by. The router starts even if heal fails.
 func heal(path, stateDir string, homeDir func() (string, error)) error {
 	ids, pools, err := idmove.HealConfig(path, stateDir, homeDir)
 	if ids {
@@ -135,10 +108,6 @@ func heal(path, stateDir string, homeDir func() (string, error)) error {
 	return err
 }
 
-// formerly gives the id of the account, not removed, that had the id given
-// before switchboard made ids, as the accounts record in the state directory
-// given has it as the router starts: none where the record can't be read,
-// which is logged.
 func formerly(stateDir string) func(id string) (string, bool) {
 	record, err := identity.NewFile(stateDir).Read()
 	if err != nil {

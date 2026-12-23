@@ -7,11 +7,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// legendApart is the blank cells between the legend's parts.
 const legendApart = 4
 
-// cellsMean are what the legend says each cell a lane draws means, after its
-// glyph.
 var cellsMean = map[views.Cell]string{
 	views.CellRoom:      " room",
 	views.CellRunsOut:   " room, but it runs out at its pace",
@@ -21,12 +18,8 @@ var cellsMean = map[views.Cell]string{
 	views.CellTokenless: " " + prose.Tokenless(false),
 }
 
-// poolLimitMeans is what the legend says the pool's lane at its limit means,
-// after its glyph.
 const poolLimitMeans = " the pool at its limit"
 
-// runwayLegend draws the legend, as laid out, from column 0, a line a row
-// from its row down, as runwayLegendLines has them.
 func (f Frame) runwayLegend(c *canvas, laid runwayLaid) {
 	if !laid.fit.draws(laid.fit.legend) {
 		return
@@ -36,18 +29,10 @@ func (f Frame) runwayLegend(c *canvas, laid runwayLaid) {
 	}
 }
 
-// runwayLegendRows is how many rows the legend takes, as runwayLegend draws
-// it, for Runway's compaction to count.
 func (f Frame) runwayLegendRows() int {
 	return len(f.runwayLegendLines())
 }
 
-// runwayLegendLines are the lines of Runway's legend: the keys of what the
-// lanes draw, as legendKeys has them, legendApart apart, then, legendApart
-// on, what a column is, as columnSaid says it, on one line, where it fits
-// across the frame; else the keys on as many lines as they take, and what a
-// column is on as many after them, as wrapped wraps each. There are none
-// before the watch builds the lanes.
 func (f Frame) runwayLegendLines() []line {
 	if f.Runway.Lanes == nil {
 		return nil
@@ -60,8 +45,6 @@ func (f Frame) runwayLegendLines() []line {
 	return append(wrapped(apart, f.Width, keys), wrapped(said, f.Width, column)...)
 }
 
-// wrapped are the parts given on as many lines width cells wide as they
-// take, apart on a line, a part never broken.
 func wrapped(apart span, width int, parts []line) []line {
 	var lines []line
 	for _, p := range parts {
@@ -77,12 +60,6 @@ func wrapped(apart span, width int, parts []line) []line {
 	return lines
 }
 
-// legendKeys are the keys of what the lanes draw, in the legend's order:
-// each cell, marked as laneMark marks it, then what it means, muted, as
-// cellsMean says it, and after a limit's, where the pool's lane draws one,
-// its own, as poolLimitMark marks it; then, where a lane marks one, │ in
-// text.subtle and the week's resets, as " its week resets"; and where a lane
-// is new in the view, its dots, as laneNewMark marks them, and " new".
 func (f Frame) legendKeys() []line {
 	drawn := f.Runway.Lanes.Drawn
 	var keys []line
@@ -105,15 +82,8 @@ func (f Frame) legendKeys() []line {
 	return keys
 }
 
-// columnApart is what goes between the parts of what the legend says a
-// column is.
 const columnApart = " · "
 
-// columnSaid are the parts of what the legend says a column is, each in
-// text.subtle, columnApart between them: how long, as prose.ColumnLength
-// says it, as in "a column 10 minutes"; that the past is dimmed, where the
-// timeline has a now and the look can dim it; and, stepped back, that under
-// each name is the day's highest use, or the week's.
 func (f Frame) columnSaid() []line {
 	tl := f.Runway.Timeline
 	said := []line{{{"a column " + prose.ColumnLength(tl.Step()), dimInk}}}

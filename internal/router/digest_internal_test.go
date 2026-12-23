@@ -14,47 +14,35 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// handedDays is a ledger.Digester that gives each session it's handed an
-// empty state, and no part, noting the sessions of each day, by its date;
-// and each day an empty side, and a chunk of rows of its own.
+// handedDays is a Digester that notes the sessions it's handed, by day.
 type handedDays map[string][]string
 
-// Version is the version of the states it gives.
 func (handedDays) Version() int {
 	return 1
 }
 
-// Builder gives itself, as the builder of a day's digest.
 func (h handedDays) Builder() ledger.DigestBuilder {
 	return h
 }
 
-// RowsVersion is the version of the sides it gives.
 func (handedDays) RowsVersion() int {
 	return 1
 }
 
-// Day gives a builder of a day's side and rows, as emptySide has it.
 func (handedDays) Day() ledger.DayBuilder {
 	return emptySide{}
 }
 
-// emptySide is a builder of a day's side and rows that gives an empty side,
-// and a chunk of one row, whatever it's handed.
 type emptySide struct{}
 
-// Take takes in no line.
 func (emptySide) Take(ledger.Line) {}
 
-// Built gives an empty side, and a chunk of one row.
 func (emptySide) Built() (ledger.DayBuilt, error) {
 	return ledger.DayBuilt{Side: json.RawMessage(`[]`), Chunks: []ledger.BuiltChunk{{Rows: []byte("{}\n"), Count: 1}}}, nil
 }
 
-// Take takes in no line.
 func (handedDays) Take(string, ledger.Line) {}
 
-// Digest notes the sessions of day, giving each an empty state.
 func (h handedDays) Digest(_ context.Context, day ledger.DigestDay) (map[string]ledger.Folded, error) {
 	folded := make(map[string]ledger.Folded, len(day.Sessions))
 	for id := range day.Sessions {
@@ -64,9 +52,6 @@ func (h handedDays) Digest(_ context.Context, day ledger.DigestDay) (map[string]
 	return folded, nil
 }
 
-// A router given a Digester has its ledger, as it runs, digest each day that
-// has ended with it, once the day is summarised, and build its head and its
-// rows, and keep them beside the day's lines.
 func TestTheRoutersLedgerDigestsEachEndedDayWithItsDigester(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		day := time.Date(2026, 9, 8, 10, 0, 0, 0, time.Local)

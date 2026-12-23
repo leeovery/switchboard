@@ -15,27 +15,16 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The sessions of sessions <id>'s tests, beside sessions' own.
 const (
-	// paging started yesterday on work, and came back this morning, its
-	// conversation rescored onto side, its subagent on work.
 	paging = "5e6f9d33-0004-4a00-8000-000000000004"
-	// gone ran two days ago, and ended then.
-	gone = "3c4d5e6f-0005-4a00-8000-000000000005"
+	gone   = "3c4d5e6f-0005-4a00-8000-000000000005"
 )
 
-// limitsOf are an answer's usage headers reading the session window at
-// fiveHour of its use, resetting at fiveHourReset, and the week at week,
-// resetting on Monday 12 October at 10:00.
 func limitsOf(fiveHour string, fiveHourReset time.Time, week string) map[string]string {
 	unix := func(t time.Time) string { return strconv.FormatInt(t.Unix(), 10) }
 	return map[string]string{"5h-utilization": fiveHour, "5h-reset": unix(fiveHourReset), "7d-utilization": week, "7d-reset": unix(october(12, 10, 0, 0))}
 }
 
-// pagedLine is a request of paging's, its conversation's unless agent names
-// the subagent that sent it, serving prompt, of model on account, routed for
-// reason, arriving at at and taking ms, its answer stopping as stop says,
-// calling tools, and reading the windows as limits gives them.
 type pagedLine struct {
 	request, prompt, agent, model, account, reason, from, stop string
 	at                                                         time.Time
@@ -44,7 +33,6 @@ type pagedLine struct {
 	limits                                                     map[string]string
 }
 
-// line is the line the ledger holds of p.
 func (p pagedLine) line() ledger.Line {
 	l := ledger.Line{At: p.at, Request: p.request, Kind: ledger.KindMessage, Session: paging, Dir: "~/Code/web", Model: p.model, Account: p.account,
 		Reason: p.reason, From: p.from, Status: 200, Attempts: 1, TotalMS: p.ms, Usage: json.RawMessage(hourUsage)}
@@ -56,9 +44,6 @@ func (p pagedLine) line() ledger.Line {
 	return l
 }
 
-// pageLines are sessions <id>'s tests' lines, by the day each arrived on:
-// sessions' own, then paging's and gone's, and another of asking's, which
-// shares work's rises with paging.
 func pageLines() map[string][]ledger.Line {
 	days := maps.Clone(sessionLines)
 	days["2026-10-05"] = []ledger.Line{{At: october(5, 10, 0, 0), Request: "g1", Kind: ledger.KindMessage, Session: gone, Dir: "~/Code/old",
@@ -84,16 +69,12 @@ func pageLines() map[string][]ledger.Line {
 	return days
 }
 
-// pagingRouted is paging as the router lists it: its Claude Opus 5.5 rescored
-// onto side, and being answered, its Claude Haiku 4.5 on work.
 var pagingRouted = status.Session{ID: paging, Assignments: []status.Assignment{
 	{Model: "claude-opus-5-5", Family: "opus", Account: "side", Dir: "~/Code/web", Reason: "rescored after 15h 7m idle", InFlight: status.Answering,
 		AssignedAt: october(7, 9, 12, 0).UTC(), LastSeen: october(7, 13, 10, 0).UTC()},
 	{Model: "claude-haiku-4-5", Family: "haiku", Account: "work", Reason: "sticky", AssignedAt: october(6, 22, 0, 0).UTC(), LastSeen: october(7, 9, 13, 0).UTC()},
 }}
 
-// pageDeps are sessionsDeps holding sessions <id>'s tests' lines, and the
-// router, where routed says, listing sessions' own running and paging.
 func pageDeps(t *testing.T, routed bool) cli.Deps {
 	t.Helper()
 	deps := sessionsDepsOf(t, pageLines())
@@ -103,9 +84,8 @@ func pageDeps(t *testing.T, routed bool) cli.Deps {
 	return deps
 }
 
-// pageText is what sessions prints of paging's page, the router listing it:
-// its rows' worths add up to TURNS' $0.15, side's a cent under what it'd
-// say alone.
+// The rows' worths add up to TURNS' $0.15: side's is a cent under what it'd say
+// alone.
 const pageText = `session 5e6f9d33  ~/Code/web
 ↓ answering  ·  on side since 09:12, rescored after 15h 7m idle: side had the most room  ·  started yesterday 16:40 · resumed 09:12
 opus-5-5 → side   haiku-4-5 → work
@@ -135,8 +115,8 @@ func TestSessionsShowsTheSessionGivenAsMuchOfItsIdAsIsUnique(t *testing.T) {
 func TestASessionsPageJSONHoldsItsShape(t *testing.T) {
 	deps := pageDeps(t, true)
 	at := func(t time.Time) string { return `"` + t.UTC().Format(time.RFC3339) + `"` }
-	// Paging's every request read 100,000 tokens from the cache, but its
-	// subagent's, which sent 8 tokens of input: of 4 × 101,010 + 8 sent.
+	// Every request read 100,000 from the cache but the subagent's, which sent 8 of
+	// input.
 	fromCache := strconv.FormatFloat(400000.0/404048, 'f', -1, 64)
 	want := `{"schema":1,"session":"` + paging + `","dir":"~/Code/web","account":"side","label":"side","model":"claude-opus-5-5","running":true,"last_seen":` + at(october(7, 13, 10, 0)) + `,` +
 		`"models":[{"model":"claude-opus-5-5","account":"side","label":"side","reason":"rescored after 15h 7m idle"},{"model":"claude-haiku-4-5","account":"work","label":"work","reason":"sticky"}],` +
@@ -164,9 +144,6 @@ func TestASessionsPageJSONHoldsItsShape(t *testing.T) {
 	}
 }
 
-// With one pool, a session's page names it in its JSON, as every verb's
-// JSON gives a pool, but not in its text, as no verb's text names the pool
-// till there's a second.
 func TestASessionsPageOfOnePoolNamesItInItsJSONAlone(t *testing.T) {
 	deps := pageDeps(t, true)
 	got := run(t, deps, "sessions", gone, "--json")
@@ -249,9 +226,6 @@ func TestASessionsPageWithoutTheRouterReadsOneWithARequestWithinTheHourAsNotEnde
 	}
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{"2026-10-07": lines})
 	got := run(t, deps, "sessions", paging, "--pretty")
-	// Idle since its answer ended, on side since its move, and on it till
-	// now, as the router's own rule keeps it within the hour; its models
-	// going where its lines last sent them, as the page's row 7 has them.
 	for _, want := range []string{
 		"\nidle 31m  ·  on side since 12:40, moved from work: work reached its limit  ·  started 12:00 · 1h 12m\nopus-5-5 → side\n",
 		"\nside  12:40 – now",
@@ -284,7 +258,7 @@ func TestATurnWhoseConversationMovedReadsAsItsMove(t *testing.T) {
 func TestASessionsPageSaysItsShareFromCacheHalfToEvenAndAWorthUnderHalfACentAsUnderACent(t *testing.T) {
 	asked := pagedLine{request: "c1", prompt: "first", model: "claude-opus-5-5", account: "work", reason: "new", stop: "end_turn",
 		at: october(7, 11, 0, 0), ms: 60000}.line()
-	// One token of its eight read from the cache: 12.5%, which is even down.
+	// One token of eight from the cache: 12.5%, which is even down.
 	asked.Usage = json.RawMessage(`{"input_tokens":7,"cache_read_input_tokens":1,"output_tokens":1}`)
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{"2026-10-07": {asked}})
 
@@ -303,8 +277,6 @@ func TestWhereASessionRunsIsTheMoveOfTheModelItNames(t *testing.T) {
 			stop: "end_turn", at: october(7, 13, 5, 0), ms: 30000}.line(),
 	}
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{"2026-10-07": lines})
-	// Its subagent's Claude Haiku 4.5, routed last, moved onto side; its
-	// conversation's Claude Opus 5.5 was there from the first.
 	serveSessions(t, deps, []status.Session{{ID: paging, Assignments: []status.Assignment{
 		{Model: "claude-haiku-4-5", Account: "side", Reason: "moved: work hit its limit", LastSeen: october(7, 13, 10, 0).UTC()},
 		{Model: "claude-opus-5-5", Account: "side", Reason: "new", LastSeen: october(7, 12, 51, 0).UTC()},
@@ -318,14 +290,12 @@ func TestWhereASessionRunsIsTheMoveOfTheModelItNames(t *testing.T) {
 
 func TestSessionsReadsEachRequestOnceWhereverItsFiled(t *testing.T) {
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{
-		// Its second request arrived today, filed under yesterday's date, as
-		// after a change of time zone.
+		// Arrived today, filed under yesterday, as after a change of time zone.
 		"2026-10-06": {
 			pagedLine{request: "a", prompt: "first", model: "claude-opus-5-5", account: "work", reason: "new", stop: "end_turn", at: october(6, 22, 0, 0), ms: 60000}.line(),
 			pagedLine{request: "b", prompt: "second", model: "claude-opus-5-5", account: "work", reason: "sticky", stop: "end_turn", at: october(7, 0, 30, 0), ms: 60000}.line(),
 		},
-		// One arrives after now, as after a clock set back; another is filed
-		// under tomorrow's date, as a clock once set ahead files one.
+		// One after now, as after a clock set back; one filed under tomorrow.
 		"2026-10-07": {
 			pagedLine{request: "c", prompt: "fourth", model: "claude-opus-5-5", account: "personal", reason: "moved: side hit its limit", from: "side",
 				stop: "end_turn", at: october(7, 13, 30, 0), ms: 60000}.line(),
@@ -369,8 +339,6 @@ func TestWhereAnEndedSessionRanIsItsConversations(t *testing.T) {
 	}
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{"2026-10-07": lines})
 	got := run(t, deps, "sessions", paging, "--pretty")
-	// Its subagent's Claude Haiku 4.5 moved to personal after; its
-	// conversation's Claude Opus 5.5 ran on work, then side.
 	const want = "\nended 11:05  ·  ran on work, then side from 11:02: work reached its limit  ·  started 11:00 · ran 5m\n"
 	if got.code != 0 || !strings.Contains(got.stdout, want) {
 		t.Errorf("switchboard sessions %s --pretty = %+v, want it to say%s", paging, got, want)
@@ -386,13 +354,11 @@ func TestTheAccountARunningSessionIsOnNowIsItsLatestRequests(t *testing.T) {
 			at: october(7, 12, 10, 0), ms: 60000}.line(),
 	}
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{"2026-10-07": lines})
-	// The router has rescored it onto side, before any request of it there.
 	serveSessions(t, deps, []status.Session{{ID: paging, Assignments: []status.Assignment{
 		{Model: "claude-opus-5-5", Account: "side", Reason: "rescored after 1h idle", LastSeen: october(7, 13, 11, 0).UTC()},
 	}}})
 	got := run(t, deps, "sessions", paging, "--pretty")
-	// Its rows add up to TURNS' $0.11, side's a cent under what it'd say
-	// alone.
+	// Adds up to TURNS' $0.11: side's is a cent under what it'd say alone.
 	const want = "\nwork  12:00 – now    2 requests    $0.08\nside  12:05 – 12:05  1 request     $0.03\n"
 	if got.code != 0 || !strings.Contains(got.stdout, want) {
 		t.Errorf("switchboard sessions %s --pretty = %+v, want its accounts' rows\n%s", paging, got, want)

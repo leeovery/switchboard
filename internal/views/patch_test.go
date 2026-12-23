@@ -13,7 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions the patch's tests plug in, by their shown ids.
 const (
 	s41e0 = "41e0"
 	s9c2e = "9c2e"
@@ -23,8 +22,6 @@ const (
 	s5b19 = "5b19"
 )
 
-// group are the calls of the sessions given running on the account given,
-// in RunningOf's order.
 func group(account string, sessions ...string) []views.Call {
 	calls := make([]views.Call, len(sessions))
 	for i, s := range sessions {
@@ -33,14 +30,11 @@ func group(account string, sessions ...string) []views.Call {
 	return calls
 }
 
-// patchLook is a look the patch takes: the calls, and each line's stubs.
 type patchLook struct {
 	calls []views.Call
 	stubs map[string]int
 }
 
-// looked is the board after the looks given, each kept from the last, from
-// the zero Patched.
 func looked(looks ...patchLook) views.Patched {
 	var p views.Patched
 	for _, l := range looks {
@@ -49,9 +43,7 @@ func looked(looks ...patchLook) views.Patched {
 	return p
 }
 
-// boardOf says the lines of the accounts given, as "personal: 9c2e@1 ╌0":
-// each call's session on its jack, top to bottom, then each stub's jack,
-// the first hung first.
+// Each call as session@jack, then ╌jack for each stub.
 func boardOf(p views.Patched, accounts ...string) string {
 	var lines []string
 	for _, a := range accounts {
@@ -201,10 +193,6 @@ func TestThePatchKeepsWhoSitsWhereFromLookToLook(t *testing.T) {
 	}
 }
 
-// However sessions come, go and move, and stubs hang and go, each line's
-// calls hold its jacks in their order, top to bottom, so no two of its cords
-// cross: a cord runs along its call's row, then down to its jack, and a call
-// below another on a jack above that one's would cross its cord.
 func TestEachLinesJacksAreInItsCallsOrder(t *testing.T) {
 	sessions := []string{s41e0, s9c2e, sc61b, sd28c, sf41a, s5b19}
 	accounts := []string{"personal", "side"}
@@ -226,8 +214,6 @@ func TestEachLinesJacksAreInItsCallsOrder(t *testing.T) {
 	}
 }
 
-// leftOf says the jacks the sessions that moved off the account's line left,
-// the last to leave last, as "41e0@0 5b19@2".
 func leftOf(p views.Patched, account string) string {
 	var left []string
 	for _, c := range p.Line(account).Left {
@@ -236,9 +222,6 @@ func leftOf(p views.Patched, account string) string {
 	return strings.Join(left, " ")
 }
 
-// A cord a move let go hangs loose from the jack its session left, so a line
-// keeps each, by its session, till a call or a stub takes it, or its session
-// comes back.
 func TestALineKeepsTheJackEachSessionThatMovedElsewhereLeftTillItsTaken(t *testing.T) {
 	three := slices.Concat(group("personal", s41e0, s9c2e, s5b19), group("side", sc61b))
 	moved := slices.Concat(group("personal", s9c2e, s5b19), group("side", sc61b, s41e0))
@@ -279,8 +262,6 @@ func TestALineKeepsTheJackEachSessionThatMovedElsewhereLeftTillItsTaken(t *testi
 	}
 }
 
-// A board kept is never changed by the patch of a later look, nor by what
-// its line's caller does with what it's given.
 func TestABoardKeptNeverChangesUnderItsHolder(t *testing.T) {
 	kept := looked(patchLook{calls: slices.Concat(group("personal", s41e0, s9c2e), group("side", sc61b))})
 	before := boardOf(kept, "personal", "side")
@@ -291,9 +272,6 @@ func TestABoardKeptNeverChangesUnderItsHolder(t *testing.T) {
 	}
 }
 
-// Each line hangs as many stubs as its limit has moved sessions, as the
-// moment counts them while the limit holds: none for another account, or
-// once it lifts.
 func TestEachLineHangsAStubForEachSessionItsLimitMoved(t *testing.T) {
 	tests := []struct {
 		name string

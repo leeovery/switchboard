@@ -17,9 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// writeBlocks writes, under history's days, the totals over them, each
-// account's plan and its worth against it, as Accounts' Compare sets them
-// side by side; each week's peaks; and Weeks' verdicts, at now.
 func writeBlocks(out io.Writer, history views.History, prices ledger.Table, now time.Time) error {
 	if err := writeTotals(out, history.Totals, history.Plans, prices); err != nil {
 		return err
@@ -30,16 +27,11 @@ func writeBlocks(out io.Writer, history views.History, prices ledger.Table, now 
 	return writeCapacity(out, history.Capacity, now)
 }
 
-// figure is a row of the totals: its label, and what it says of an account,
-// or of every account, its totals and its plan given.
 type figure struct {
 	label string
 	of    func(t views.AccountTotals, p views.PlanCost) string
 }
 
-// writeTotals writes the totals and the plans, each account's a column, in
-// the config's order, every account's last, a row a figure, then a row a
-// model version, its share of each one's use.
 func writeTotals(out io.Writer, totals views.Totals, plans []views.PlanCost, prices ledger.Table) error {
 	figures := []figure{
 		{label: "requests", of: func(t views.AccountTotals, _ views.PlanCost) string { return prose.Grouped(t.Requests) }},
@@ -76,8 +68,6 @@ func writeTotals(out io.Writer, totals views.Totals, plans []views.PlanCost, pri
 	return writeTable(out, rows)
 }
 
-// entryName names an account's column or row, as its Said says it, or
-// every account's.
 func entryName(name status.AccountName, all bool) string {
 	if all {
 		return "all accounts"
@@ -85,8 +75,6 @@ func entryName(name status.AccountName, all bool) string {
 	return name.Said()
 }
 
-// planOf is the plan among plans of the account with the given id, or of
-// every account's: none where plans give none.
 func planOf(plans []views.PlanCost, account string, all bool) views.PlanCost {
 	i := slices.IndexFunc(plans, func(p views.PlanCost) bool { return p.All == all && p.Account == account })
 	if i < 0 {
@@ -95,17 +83,14 @@ func planOf(plans []views.PlanCost, account string, all bool) views.PlanCost {
 	return plans[i]
 }
 
-// byModelRows are the rows of each model version every account used, in the
-// version table's order, its share of each one's use: none where the totals
-// give no every account's.
 func byModelRows(totals views.Totals, prices ledger.Table) [][]string {
 	i := slices.IndexFunc(totals.Accounts, func(t views.AccountTotals) bool { return t.All })
 	if i < 0 || len(totals.Accounts[i].ByModel) == 0 {
 		return nil
 	}
 	all := totals.Accounts[i].ByModel
-	// The heading's empty cells keep the versions' shares in the columns
-	// above them.
+	// The heading's empty cells keep the versions' shares in the columns above
+	// them.
 	rows := [][]string{append([]string{"  by model"}, make([]string, len(totals.Accounts))...)}
 	for _, m := range all {
 		row := []string{"    " + prose.Clean(prices.VersionName(m.Model))}
@@ -117,8 +102,6 @@ func byModelRows(totals views.Totals, prices ledger.Table) [][]string {
 	return rows
 }
 
-// shareText says the share of use of the model version with the given id
-// among shares, as views.ShareSaid says it, or a dash where it has none.
 func shareText(shares []views.ModelShare, model string) string {
 	i := slices.IndexFunc(shares, func(s views.ModelShare) bool { return s.Model == model })
 	if i < 0 {
@@ -130,16 +113,11 @@ func shareText(shares []views.ModelShare, model string) string {
 	return dash
 }
 
-// The totals' words: none, of a figure that counts nothing; and what sets the
-// parts of a figure apart.
 const (
 	none  = "none"
 	apart = " · "
 )
 
-// movedText says how many sessions were moved onto an account and off it, as
-// "2 in · 1 out", or for every account, how many moves there were, as "4
-// moves".
 func movedText(t views.AccountTotals) string {
 	if t.All {
 		return prose.CountedOr(t.Moves(), "move", none)
@@ -154,9 +132,6 @@ func movedText(t views.AccountTotals) string {
 	return cmp.Or(strings.Join(moved, apart), none)
 }
 
-// limitsText says the limits an account reached, as views.LimitsHit says
-// them, joined, as "5-hour ×2 · week ×1", or for every account, how many, as
-// "3".
 func limitsText(t views.AccountTotals) string {
 	switch n := t.LimitCount(); {
 	case n == 0:
@@ -167,9 +142,6 @@ func limitsText(t views.AccountTotals) string {
 	return strings.Join(t.LimitsHit(status.NameOfKey), apart)
 }
 
-// minutesText says how long an account spent at its cap or at a limit, as
-// "3h 10m", and that some of its days never read it, where they didn't: a
-// dash where none did.
 func minutesText(t views.AccountTotals) string {
 	minutes, known := t.AtCapOrLimit()
 	if !known {
@@ -185,10 +157,6 @@ func minutesText(t views.AccountTotals) string {
 	return spent
 }
 
-// leftText says what each window had left at its last reset, each named as
-// windowInProse names it, as "week 59% · 5-hour 0%", in the order the owner
-// reads windows listed, as status.CompareWindows has it: a dash where none
-// reset.
 func leftText(left map[string]float64) string {
 	if len(left) == 0 {
 		return dash
@@ -201,10 +169,6 @@ func leftText(left map[string]float64) string {
 	return strings.Join(shares, apart)
 }
 
-// planText says an account's plan and its price a month, as "Ultra ·
-// $200/mo", or of every account's, the plans' prices summed and how many
-// plans that is, as views.PlansKnown words it, "$220/mo · 2 of 3 plans": a
-// dash where none is known.
 func planText(p views.PlanCost, prices ledger.Table) string {
 	monthly := p.Monthly()
 	switch {
@@ -217,8 +181,6 @@ func planText(p views.PlanCost, prices ledger.Table) string {
 	return monthly + apart + p.Plans.Words().String()
 }
 
-// worthText says what requests were worth, as views.Worth says it to the
-// cent, as "$184.20" or "$184.20+": a dash where there's none.
 func worthText(w views.Worth) string {
 	if w.Amount == nil && len(w.Unpriced) == 0 {
 		return dash
@@ -226,10 +188,6 @@ func worthText(w views.Worth) string {
 	return w.Cents()
 }
 
-// againstText says the worth against what the plans cost, as "4.0× its
-// $46", then, of every account's where some plans aren't known, over how
-// many of them it is, as views.PlansKnown says it: "4.4× its $92 · 2 of 3
-// plans known". It's a dash where no plan is known, or they cost nothing.
 func againstText(a views.Against) string {
 	if a.Ratio == nil || a.Cost == nil {
 		return dash
@@ -241,9 +199,6 @@ func againstText(a views.Against) string {
 	return said
 }
 
-// writeWeeks writes each week's peaks, a column a week, by its first day, a
-// row an account's week, then one of each model's own week it has, every
-// account's last, the peak so far of a week still running marked "…".
 func writeWeeks(out io.Writer, weeks []views.Week) error {
 	if len(weeks) == 0 {
 		return nil
@@ -272,8 +227,6 @@ func writeWeeks(out io.Writer, weeks []views.Week) error {
 	return writeTable(out, rows)
 }
 
-// entryOf is the account's entry in the week that's of the same account as
-// the one given, or of every account: none where the week gives none.
 func entryOf(week views.Week, entry views.AccountWeek) views.AccountWeek {
 	i := slices.IndexFunc(week.Accounts, func(a views.AccountWeek) bool { return a.All == entry.All && a.Account == entry.Account })
 	if i < 0 {
@@ -282,9 +235,6 @@ func entryOf(week views.Week, entry views.AccountWeek) views.AccountWeek {
 	return week.Accounts[i]
 }
 
-// peakKeys are the keys of the windows any of weeks gives a peak of for the
-// account entry is of, in the order the owner reads windows listed, as
-// status.CompareWindows has it: the account's week's at the least.
 func peakKeys(weeks []views.Week, entry views.AccountWeek) []string {
 	keys := map[string]bool{claude.WeekWindow: true}
 	for _, w := range weeks {
@@ -295,9 +245,6 @@ func peakKeys(weeks []views.Week, entry views.AccountWeek) []string {
 	return slices.SortedFunc(maps.Keys(keys), status.CompareWindows(claude.Policy()))
 }
 
-// peakText says an account's week's peak of the window with the given key,
-// as views.Peak says it, as "60%", or "25%…" so far, where its week is still
-// running: a dash where it's not known.
 func peakText(entry views.AccountWeek, key string) string {
 	peak, ok := entry.Peaks[key]
 	if !ok {
@@ -306,8 +253,6 @@ func peakText(entry views.AccountWeek, key string) string {
 	return views.Peak(peak, slices.Contains(entry.Open, key))
 }
 
-// dayFirst names the day with the given date by its day and month, as "14
-// Sep".
 func dayFirst(date string) string {
 	day, ok := dayfile.Civil(date)
 	if !ok {
@@ -316,11 +261,6 @@ func dayFirst(date string) string {
 	return prose.DayMonth(day)
 }
 
-// writeCapacity writes Weeks' verdicts: the headline, as views.Headline says
-// it; how many weeks were short as the accounts stand, with one fewer and
-// with one more; each account's verdict, every account's last; the one to
-// drop, where there's one; and which weeks they're an estimate from; or that
-// there are no whole weeks to judge yet.
 func writeCapacity(out io.Writer, c views.Capacity, now time.Time) error {
 	if c.Weeks == 0 {
 		_, err := fmt.Fprintln(out, "\nWeeks: "+views.NotEnoughWeeks)
@@ -344,11 +284,6 @@ func writeCapacity(out io.Writer, c views.Capacity, now time.Time) error {
 	return err
 }
 
-// replayText says how many weeks were short as the accounts stand, as
-// views.ShortOfWeeks says it, with one fewer, where there's more than one,
-// and with one more, as views.ShortOn says it, as "as now: short on 3 of 7
-// weeks  ·  with one fewer: short on 6  ·  with one more: short on none"; or,
-// where one can be dropped, with two fewer in one more's place.
 func replayText(c views.Capacity) string {
 	replays := []string{views.ReplayAsNow + views.ShortOfWeeks(c.Short, c.Weeks).String()}
 	if c.WithOneFewer != nil {
@@ -362,10 +297,6 @@ func replayText(c views.Capacity) string {
 	return strings.Join(replays, prose.Separator)
 }
 
-// verdictText says Weeks' verdict on an account, as "work: hits its limit
-// most weeks  ·  limit hit 3 of 7 weeks  ·  9% left at a reset, on average
-// ·  without it, the rest: short on 6", each phrase as views says it, or
-// Accounts' on every account.
 func verdictText(v views.AccountVerdict) string {
 	name := entryName(v.AccountName, v.All) + ": "
 	if v.Verdict == "" || v.LeftAtReset == nil {

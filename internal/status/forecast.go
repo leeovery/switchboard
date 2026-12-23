@@ -10,38 +10,25 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// playWeeks plays a pool's use forward, as forecast.Forecast does, and
-// marginOf plays it for its margin, as forecast.MarginOf does: seams, so a
-// test can count how often a document's weeks and margin are played.
+// Seams, so a test can count how often each is played.
 var (
 	playWeeks = forecast.Forecast
 	marginOf  = forecast.MarginOf
 )
 
-// weeksAhead is where each account's shared week is heading, by the
-// account's id, as a document's forecast has it, played as policy judges the
-// pool; and how near the pool is to running out, as poolMargin plays it.
 type weeksAhead struct {
 	policy score.Policy
 	outs   map[string]forecast.Out
 	margin *marginAhead
 }
 
-// marginAhead is how near a document's pool is to running out, played the
-// first time it's asked for, as it costs a dozen plays. It holds no pool and
-// no func, which a pool's hold curve is, so a document worked out stays
-// equal to itself worked out again while neither's margin has been read:
-// the pool is built afresh from the document that asks, whose forecastPool
-// is the one its weeks were played from, as nothing it reads changes after
-// forecasted.
+// marginAhead is played only if asked for, as it costs a dozen plays. It holds
+// no pool and no func, so a document worked out twice still compares equal.
 type marginAhead struct {
 	once   sync.Once
 	margin forecast.Margin
 }
 
-// forecasted is the document with its weeks played afresh, as policy judges
-// the pool, as forecastPool has it, for every window and moment of it to
-// read, and its margin to be: none where it has nothing to play.
 func (d Document) forecasted(policy score.Policy) Document {
 	d.weeks = nil
 	if pool, ok := d.forecastPool(policy); ok {
@@ -50,9 +37,8 @@ func (d Document) forecasted(policy score.Policy) Document {
 	return d
 }
 
-// poolMargin is how near the pool is to running out within the week ahead,
-// as forecast.MarginOf plays the pool the document's weeks were played from,
-// played once for every moment of it: none where its weeks aren't played.
+// The pool is built again rather than kept. It's the one the weeks were played
+// from, as nothing it reads changes after forecasted.
 func (d Document) poolMargin() forecast.Margin {
 	if d.weeks == nil {
 		return forecast.Margin{}
@@ -66,9 +52,6 @@ func (d Document) poolMargin() forecast.Margin {
 	return ahead.margin
 }
 
-// withWeeks is the document with its weeks played, as forecasted has them,
-// where they haven't been, as policy judges the pool: as it is where they
-// have, or where it has nothing to play.
 func (d Document) withWeeks(policy score.Policy) Document {
 	if d.weeks != nil && d.weeks.policy.Equal(policy) {
 		return d
@@ -76,11 +59,6 @@ func (d Document) withWeeks(policy score.Policy) Document {
 	return d.forecasted(policy)
 }
 
-// weekAhead is where the account with the given id's window w is heading, as
-// the document's forecast has it, reporting false where the forecast doesn't
-// say: of a window other than the shared week, as policy names it, of a
-// document whose weeks aren't played, and of an account whose week's reset
-// isn't known.
 func (d Document) weekAhead(id string, w quota.Window, policy score.Policy) (forecast.Out, bool) {
 	if d.weeks == nil || w.Key != policy.Perishable {
 		return forecast.Out{}, false
@@ -89,17 +67,6 @@ func (d Document) weekAhead(id string, w quota.Window, policy score.Policy) (for
 	return out, ok
 }
 
-// forecastPool is the pool the document's forecast plays, as policy judges
-// it, from when the document was built, reporting false where it has nothing
-// to play: no Demand, as a probed document has none, or no time it was
-// built. Each of its accounts, in their order, has its shared week as it
-// stands then, as WindowAt has it, so a week reset since it was read stands
-// empty, with its next reset; its room ending at its floor, as floor has it;
-// its size by its plan, as the price table's Sizes has every account's; the
-// router's fast rate of its week; and when it takes requests from, as
-// takesFrom has it.
-// The pool's use goes to the pool's pin's accounts while one holds, at the
-// Demand's day rate, held on each account as its hold curve has it.
 func (d Document) forecastPool(policy score.Policy) (forecast.Pool, bool) {
 	if d.Demand == nil || d.GeneratedAt.IsZero() {
 		return forecast.Pool{}, false
@@ -124,12 +91,8 @@ func (d Document) forecastPool(policy score.Policy) (forecast.Pool, bool) {
 	}, true
 }
 
-// takesFrom is when the account takes requests from, as the forecast plays
-// it from at, reporting false where it takes none all its play: zero where
-// nothing bars it at at, as Takes says; when the refusal of its token lifts
-// where that alone bars it; and never where anything else does, a read
-// refused among them, which holds till a read comes back clean, as a token
-// revoked or a subscription ended does.
+// A refusal of the token has a known end. A refused read hasn't, so the account
+// takes nothing for the whole play.
 func (a Account) takesFrom(at time.Time) (time.Time, bool) {
 	switch {
 	case a.Takes(at):
@@ -140,8 +103,6 @@ func (a Account) takesFrom(at time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// curve is the hold curve the forecast plays by, as forecast.Curve draws it
-// through the Demand's points.
 func (d Demand) curve() func(after time.Duration) float64 {
 	points := make([]forecast.Point, len(d.Hold))
 	for i, p := range d.Hold {
@@ -150,10 +111,6 @@ func (d Demand) curve() func(after time.Duration) float64 {
 	return forecast.Curve(points)
 }
 
-// headingOf is where a week heads as the forecast has it, out, and when it
-// reaches where its account's room ends: running out then, where it does
-// before it resets, as the forecast plays it to there already; else on pace
-// for its use at its reset.
 func headingOf(out forecast.Out) (Heading, time.Time) {
 	if out.RunsOut.IsZero() {
 		return Heading{Kind: score.OnPace, AtReset: out.AtReset}, time.Time{}

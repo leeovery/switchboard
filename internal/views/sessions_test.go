@@ -17,29 +17,17 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// october is the local time on the given day of October 2026, at
-// hour:minute: the ledger files its lines under local days.
 func october(day, hour, minute int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, 0, 0, time.Local)
 }
 
-// now is the time by the clock in the views' tests: Wednesday 7 October,
-// 13:12 local time.
 var now = october(7, 13, 12)
 
-// The sessions of the List's tests.
 const (
-	// older started yesterday, and runs on work.
-	older = "0a1b2c3d-1111-4000-8000-000000000001"
-	// mover started today on work, its Claude Opus 5.5 moved to side at noon
-	// as work hit its limit, its Claude Haiku 4.5 still on work.
-	mover = "0a1b2c3d-2222-4000-8000-000000000002"
-	// quiet is one the router lists that sent nothing the ledger holds.
-	quiet = "0a1b2c3d-3333-4000-8000-000000000003"
-	// early ended at 11:00, some of its requests unpriced.
-	early = "0a1b2c3d-4444-4000-8000-000000000004"
-	// rescored ended at noon, moved to side three hours after its last
-	// request, so its cache had run out.
+	older    = "0a1b2c3d-1111-4000-8000-000000000001"
+	mover    = "0a1b2c3d-2222-4000-8000-000000000002"
+	quiet    = "0a1b2c3d-3333-4000-8000-000000000003"
+	early    = "0a1b2c3d-4444-4000-8000-000000000004"
 	rescored = "0a1b2c3d-5555-4000-8000-000000000005"
 )
 
@@ -48,10 +36,8 @@ const (
 	haiku = "claude-haiku-4-5"
 )
 
-// The usages of the List's tests' answers. hourUsage writes the cache for an
-// hour: 10 input, 1,000 written and 100,000 read, worth $0.03804 at Claude
-// Opus 5.5's prices, its prompt 101,010 tokens. fiveMinuteUsage writes as
-// much for five minutes, worth $0.03504.
+// hourUsage writes 1,000 for an hour and reads 100,000, plus 10 input: a prompt of 101,010, worth
+// $0.03804 at Opus 5.5's prices. fiveMinuteUsage is the same for five minutes, $0.03504.
 const (
 	hourUsage = `{"input_tokens":10,"cache_creation_input_tokens":1000,"cache_read_input_tokens":100000,` +
 		`"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1000},"output_tokens":500}`
@@ -60,39 +46,29 @@ const (
 	smallUsage = `{"input_tokens":100,"output_tokens":10}`
 )
 
-// micro is an amount of millionths of a dollar, as picodollars.
 func micro(n int64) ledger.Picodollars {
 	return ledger.Picodollars(n * 1_000_000)
 }
 
-// priced is a worth of n millionths of a dollar priced, the counts given left
-// unpriced.
 func priced(n int64, unpriced ...string) views.Worth {
 	amount := micro(n)
 	return views.Worth{Amount: &amount, Unpriced: unpriced}
 }
 
-// cost is a pointer to an amount of millionths of a dollar.
 func cost(n int64) *ledger.Picodollars {
 	c := micro(n)
 	return &c
 }
 
-// What the tests' requests are worth, and cost to move, in millionths of a
-// dollar.
+// In millionths of a dollar.
 const (
-	hourWorth  = 38040
-	smallWorth = 150
-	// hourRewrite is hourUsage's prompt written again for an hour, and
-	// fiveMinuteRewrite for five minutes.
+	hourWorth         = 38040
+	smallWorth        = 150
 	hourRewrite       = 101010 * 8
 	fiveMinuteRewrite = 101010 * 5
-	// hourWrite is hourUsage's own write to the cache.
-	hourWrite = 1000 * 8
+	hourWrite         = 1000 * 8
 )
 
-// line is a request of the session with the given id, of model, on account,
-// routed for reason, at at, its answer's usage as given: none for "".
 func line(session, model, account, reason string, at time.Time, usage string) ledger.Line {
 	l := ledger.Line{At: at, Kind: ledger.KindMessage, Session: session, Model: model, Account: account, Reason: reason, Status: 200, Attempts: 1}
 	if usage != "" {
@@ -101,22 +77,16 @@ func line(session, model, account, reason string, at time.Time, usage string) le
 	return l
 }
 
-// in returns l in the directory given.
 func in(dir string, l ledger.Line) ledger.Line {
 	l.Dir = dir
 	return l
 }
 
-// movedFrom returns l, a request that moved its session from the account
-// given.
 func movedFrom(from string, l ledger.Line) ledger.Line {
 	l.From = from
 	return l
 }
 
-// fakeLedger is a ledger of lines, oldest first, each filed under the date
-// of the day it arrived on, and of the summaries of the days before now's,
-// which name each day's sessions, read at now.
 type fakeLedger struct {
 	lines     []ledger.Line
 	summaries []ledger.Summary
@@ -131,8 +101,6 @@ func (f fakeLedger) DaysOn(dates []string) []ledger.Summary {
 	return slices.DeleteFunc(slices.Clone(f.summaries), func(s ledger.Summary) bool { return !slices.Contains(dates, s.Day) })
 }
 
-// DaysHeldOn gives the summaries of the days before now's, as they're
-// held, and tells of none where now's is among the dates given.
 func (f fakeLedger) DaysHeldOn(dates []string) ([]ledger.Summary, bool) {
 	if slices.Contains(dates, dayfile.DateOf(f.now)) {
 		return nil, false
@@ -151,8 +119,6 @@ func (f fakeLedger) Today(ledger.Mark) ([]ledger.Held, ledger.Mark, bool) {
 	return today, ledger.Mark{}, true
 }
 
-// Day reads as a Follower does: the lines that arrived on the day by now,
-// oldest first.
 func (f fakeLedger) Day(date string) []ledger.Held {
 	var day []ledger.Held
 	for _, l := range f.lines {
@@ -163,26 +129,18 @@ func (f fakeLedger) Day(date string) []ledger.Held {
 	return day
 }
 
-// DaySide reads as a Follower of a ledger that holds no day's head does:
-// no side, whatever the day.
 func (f fakeLedger) DaySide(string, int) (json.RawMessage, bool) {
 	return nil, false
 }
 
-// DayRows reads as a Follower of a ledger that holds no day's head does: no
-// rows, whatever the day.
 func (f fakeLedger) DayRows(string, int) (ledger.DayRows, bool) {
 	return ledger.DayRows{}, false
 }
 
-// RowChunk reads as a Follower of a ledger that holds no day's rows file
-// does: failing with fs.ErrNotExist, whatever the chunk.
 func (f fakeLedger) RowChunk(string, ledger.RowsChunk) ([]byte, error) {
 	return nil, fs.ErrNotExist
 }
 
-// FirstLinesDay reads as a Follower does: the start of the day its oldest
-// line arrived on, failing where it holds none.
 func (f fakeLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	if len(f.lines) == 0 {
 		return time.Time{}, fs.ErrNotExist
@@ -190,8 +148,6 @@ func (f fakeLedger) FirstLinesDay(time.Time) (time.Time, error) {
 	return dayfile.DayStart(f.lines[0].At, 0), nil
 }
 
-// Session reads as a Follower does: the session's lines, the latest first,
-// of the days ledger.Spanning gives of the spans given.
 func (f fakeLedger) Session(id string, within ...ledger.Span) iter.Seq[ledger.Held] {
 	return func(yield func(ledger.Held) bool) {
 		spanned := ledger.Spanning(within)
@@ -203,20 +159,14 @@ func (f fakeLedger) Session(id string, within ...ledger.Span) iter.Seq[ledger.He
 	}
 }
 
-// Sessions reads as a Follower of a ledger that holds no digest does: today's
-// files, and those of the days either side, then the days before whose
-// summaries name a session read, each session read whole.
 func (f fakeLedger) Sessions(_ ledger.RoutedIn, ids []string, _ func(string) ledger.Rest, take func(string, ledger.Line)) map[string]ledger.SessionFrom {
 	return ledger.SessionsWhole(f.sessions(ids, true, take))
 }
 
-// SessionsOf reads as Sessions does, those with the given ids alone.
 func (f fakeLedger) SessionsOf(_ ledger.RoutedIn, ids []string, _ func(string) ledger.Rest, take func(string, ledger.Line)) map[string]ledger.SessionFrom {
 	return ledger.SessionsWhole(f.sessions(ids, false, take))
 }
 
-// sessions reads the sessions with the given ids, and where todays is set,
-// today's, as Sessions reads them.
 func (f fakeLedger) sessions(ids []string, todays bool, take func(string, ledger.Line)) map[string][]ledger.Line {
 	start := dayfile.DayStart(f.now, 0)
 	wanted := make(map[string]bool)
@@ -253,13 +203,10 @@ func (f fakeLedger) sessions(ids []string, todays bool, take func(string, ledger
 	return sessions
 }
 
-// naming is a summary of the day with the given date naming the sessions
-// with the given ids, as work's.
 func naming(date string, ids ...string) ledger.Summary {
 	return ledger.Summary{Version: 2, Day: date, Accounts: []ledger.AccountDay{{Account: "work", Sessions: len(ids), SessionIDs: ids}}}
 }
 
-// world is the ledger of the List's tests.
 func world() fakeLedger {
 	noSession := line("", opus, "work", "new", october(7, 8, 30), hourUsage)
 	check := line(early, haiku, "work", "new", october(7, 8, 0), smallUsage)
@@ -286,8 +233,6 @@ func world() fakeLedger {
 	}}
 }
 
-// routed is what the router lists of the sessions running in the List's
-// tests.
 var routed = []status.Session{
 	{ID: mover, Assignments: []status.Assignment{
 		{Model: opus, Account: "side", Dir: "~/Code/cli", InFlight: status.Answering, Reason: "moved: work hit its limit", LastSeen: october(7, 13, 11)},
@@ -297,15 +242,11 @@ var routed = []status.Session{
 	{ID: quiet, Assignments: []status.Assignment{{Model: "claude-sonnet-5-5", Account: "side", Reason: "new", LastSeen: october(7, 12, 40)}}},
 }
 
-// routingSaid is the routing of a move for the reason given, from the
-// account given to the one given, that cost what's given, its session's
-// context written again where it cost anything.
 func routingSaid(reason, from, to string, c *ledger.Picodollars) views.RoutingSaid {
 	facts := status.Facts{From: from, To: to}
 	return views.RoutingSaid{Words: status.RoutingWords(reason, facts), Brief: status.BriefWords(reason, facts), From: from, Cost: c, Rewrote: c != nil}
 }
 
-// utc is t in UTC, as the List gives its times.
 func utc(t time.Time) time.Time {
 	return t.UTC()
 }
@@ -315,11 +256,9 @@ func TestTheListHoldsTodaysSessionsRunningThenEnded(t *testing.T) {
 	want := views.SessionList{GeneratedAt: utc(now), PricesAsOf: "2026-12-22", Sessions: []views.ListedSession{
 		{
 			Session: older, Dir: "~/Code/api", Project: "~/Code/api", Account: "work", Model: opus, Running: true, LastSeen: utc(october(7, 13, 10)),
-			// Its last request ended at 9:00, and its cache with it, however
-			// lately the router saw it.
+			// Its cache went cold after its last request, however lately the router saw it.
 			Models:  []views.SessionModel{{Model: opus, Account: "work", Reason: "sticky"}},
 			Started: utc(october(6, 22, 0)), Requests: 1, Worth: priced(hourWorth),
-			// Idle since the router saw it, later than its line's end.
 			Activity: views.Activity{Since: utc(october(7, 13, 10)), LastSeen: utc(october(7, 13, 10))},
 		},
 		{
@@ -331,9 +270,8 @@ func TestTheListHoldsTodaysSessionsRunningThenEnded(t *testing.T) {
 			State: status.Answering, MoveCost: cost(hourRewrite), Started: utc(october(7, 10, 0)), Requests: 4, Worth: priced(3*hourWorth + smallWorth),
 			Moved:    &views.Move{At: utc(october(7, 12, 0)), From: "work", Reason: "moved: work hit its limit", Cost: cost(hourWrite)},
 			Activity: views.Activity{Doing: views.Answering, Since: utc(october(7, 13, 11)), LastSeen: utc(october(7, 13, 11))},
-			// Answering outranks its move, which its routing says all the same.
-			Mark:    views.MarkAnswering,
-			Routing: routingSaid("moved: work hit its limit", "work", "side", cost(hourWrite)),
+			Mark:     views.MarkAnswering,
+			Routing:  routingSaid("moved: work hit its limit", "work", "side", cost(hourWrite)),
 		},
 		{
 			Session: quiet, Account: "side", Model: "claude-sonnet-5-5", Running: true, LastSeen: utc(october(7, 12, 40)),
@@ -364,7 +302,7 @@ func TestWithoutTheRouterTheListHoldsTodaysSessionsAsEnded(t *testing.T) {
 		}
 		sessions = append(sessions, s.Session)
 	}
-	// mover and rescored ended at noon alike, and are told apart by their ids.
+	// mover and rescored ended at noon alike, so ids order them.
 	if want := []string{mover, rescored, early, older}; !slices.Equal(sessions, want) {
 		t.Errorf("without the router, the List holds %q, want %q, the latest ended first", sessions, want)
 	}
@@ -421,10 +359,8 @@ func TestAMovesCostIsIdleFromTheEndOfTheRequestItPrices(t *testing.T) {
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	tests := []struct {
 		name string
-		// took is how long the turn it prices took, arriving 70 minutes ago;
-		// then, the class of a request of its conversation's five minutes
-		// ago whose answer gave no usage, if any; flying, the model a request
-		// of which is in flight, if any.
+		// class is of a request five minutes ago whose answer gave no usage, "" for none; flying is
+		// the model of a request in flight, "" for none.
 		took         time.Duration
 		then, flying string
 		want         *ledger.Picodollars
@@ -460,15 +396,13 @@ func TestAMovesCostIsIdleFromTheEndOfTheRequestItPrices(t *testing.T) {
 	}
 }
 
-// of returns l, a request of the class given, as its client's headers say.
 func of(class string, l ledger.Line) ledger.Line {
 	l.Class = class
 	return l
 }
 
 func TestAMovesCostIsOfTheSessionsOwnConversation(t *testing.T) {
-	// A title's request of Claude Haiku 4.5: its prompt of 100 tokens written
-	// again for an hour.
+	// 100 tokens written again for an hour.
 	const titleRewrite = 100 * 2
 	tests := []struct {
 		name  string
@@ -517,8 +451,7 @@ func TestAMoveIsTheOneThatBroughtTheSessionToItsAccountToday(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []ledger.Line
-		// on is the account the router has the session's last request go
-		// to: none where it doesn't list it.
+		// on is "" where the router doesn't list the session.
 		on   string
 		want *views.Move
 	}{
@@ -576,9 +509,6 @@ func TestAMoveIsTheOneThatBroughtTheSessionToItsAccountToday(t *testing.T) {
 }
 
 func TestTheListsAccountModelAndMoveAreItsConversations(t *testing.T) {
-	// Its conversation, of Claude Opus 5.5, moved to side; its titles, of
-	// Claude Haiku 4.5, were rescored onto personal after it; and its last
-	// turn the router answered itself, no account having room.
 	unsent := of("main", line(mover, opus, "", "no account has room", october(7, 12, 40), ""))
 	unsent.Status, unsent.Attempts = 429, 0
 	l := fakeLedger{now: now, lines: []ledger.Line{
@@ -610,8 +540,7 @@ func TestTheListsAccountModelAndMoveAreItsConversations(t *testing.T) {
 }
 
 func TestAMovesCostLastsAsTheSessionsLastWriteToTheCache(t *testing.T) {
-	// Its last turn wrote nothing to the cache, which says nothing of how
-	// long its writes last: the one before wrote for five minutes.
+	// A last turn that wrote nothing to the cache says nothing of how long its writes last.
 	const readOnly = `{"input_tokens":10,"cache_read_input_tokens":100000,"output_tokens":500}`
 	tests := []struct {
 		name string
@@ -648,14 +577,10 @@ func TestAMoveOnAnEarlierDayIsntToday(t *testing.T) {
 	}
 }
 
-// readCounts count a ledger's reads: of sessions' days, as Sessions reads
-// them; of a session's lines; of today's lines; and of the days' summaries
-// from a day to today's.
 type readCounts struct {
 	sessionsRead, session, today, days int
 }
 
-// countedLedger is a fakeLedger that counts its reads.
 type countedLedger struct {
 	fakeLedger
 	counts *readCounts
@@ -767,8 +692,6 @@ func TestASessionsStateIsItsBusiestModels(t *testing.T) {
 	}
 }
 
-// assertList fails the test where got isn't want, showing each as JSON, and
-// what each's sessions are doing, which the JSON leaves out.
 func assertList(t *testing.T, got, want views.SessionList) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
@@ -778,7 +701,6 @@ func assertList(t *testing.T, got, want views.SessionList) {
 	}
 }
 
-// doingOf says what each of the List's sessions is doing, by its id.
 func doingOf(list views.SessionList) string {
 	var says []string
 	for _, s := range list.Sessions {
@@ -787,7 +709,6 @@ func doingOf(list views.SessionList) string {
 	return strings.Join(says, "\n")
 }
 
-// amount shows a cost, or none.
 func amount(c *ledger.Picodollars) string {
 	if c == nil {
 		return "none"
@@ -795,9 +716,6 @@ func amount(c *ledger.Picodollars) string {
 	return c.Cents()
 }
 
-// A List of a pool's sessions is the router's where the router was asked and
-// listed them; else the ledger's alone: where it wasn't asked, as of a pool
-// it doesn't route, or didn't list them.
 func TestAListsSourceIsTheRoutersOnlyWhereItListedTheSessions(t *testing.T) {
 	tests := []struct {
 		name            string

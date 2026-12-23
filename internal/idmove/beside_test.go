@@ -22,11 +22,8 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// errStopped is a move stopped, as by a power cut or a crash.
 var errStopped = errors.New("stopped")
 
-// historyOf is the fixture's history's files, as a router opens them, its
-// request ledger opened with the options given.
 func (f fixture) historyOf(opts ...ledger.Option) idmove.History {
 	return idmove.History{
 		Ledger:   ledger.Open(ledger.Dir(f.state), dayfile.Forever, clock, ledger.HistoryIn(readingsFiles(f.state)), fixtureCaps, logs.For("test"), opts...),
@@ -35,14 +32,11 @@ func (f fixture) historyOf(opts ...ledger.Option) idmove.History {
 	}
 }
 
-// configuredIDs are the ids of the accounts the fixture's config configures,
-// as a router starting on it routes under.
 func (f fixture) configuredIDs(t *testing.T) []string {
 	t.Helper()
 	return f.configured(t).IDs()
 }
 
-// configured are the accounts the fixture's config configures.
 func (f fixture) configured(t *testing.T) config.Accounts {
 	t.Helper()
 	draft, err := config.Edit(f.config, nil)
@@ -52,13 +46,7 @@ func (f fixture) configured(t *testing.T) config.Accounts {
 	return draft.Config().Accounts
 }
 
-// lives runs the move of the fixture's install as routers run it, one after
-// another until it's done: each starts on the config's ids as they stand,
-// with the history's files of its own, settles the move, then runs it beside
-// itself, ending where it waits for a restart. stop is called with each
-// step's name, and each day's file's, as the move tells them, and with
-// "settled in life n" once the nth router has settled it: where it fails,
-// that router stops there.
+// stop is also called with "settled in life n" once the nth router has settled.
 func (f fixture) lives(t *testing.T, stop func(step string) error) {
 	t.Helper()
 	for life := 1; !idmove.Moved(f.state); life++ {
@@ -156,8 +144,7 @@ func TestTheConfigIsWrittenUnderTheAccountsRecordsLock(t *testing.T) {
 
 func TestHealingWritesTheNewIDsBackInAConfigPutBackToTheOld(t *testing.T) {
 	f := newFixture(t)
-	// The config is a link into a folder of its own, as one kept in a
-	// repository of the user's files.
+	// The config is a link, as one kept in a repository of the user's files is.
 	kept := filepath.Join(t.TempDir(), "config.toml")
 	writeFile(t, kept, fixtureConfig)
 	if err := os.Remove(f.config); err != nil {
@@ -192,11 +179,6 @@ func TestHealingWritesTheNewIDsBackInAConfigPutBackToTheOld(t *testing.T) {
 	}
 }
 
-// A config merged mid-move, as one kept in a repository of the user's files,
-// that names an account by its old id and its new: the move drops the one by
-// its old id, giving what it sets to the one by its new id where that sets
-// none, so routers restarted on it route by the new ids alone, and the move
-// ends.
 func TestAConfigMergedMidMoveToNameAnAccountByBothItsIDsKeepsTheOneByItsNew(t *testing.T) {
 	f := newFixture(t)
 	merged := "[[account]]\nid = \"work\"  # do not edit: links the account to its history\nlabel = \"Work\"\nprimary = true\nplan = \"max\"\nreserve = 0.1\n\n" +
@@ -220,8 +202,6 @@ func TestAConfigMergedMidMoveToNameAnAccountByBothItsIDsKeepsTheOneByItsNew(t *t
 	}
 }
 
-// A config with pools, one fenced to a directory in the home, is healed as
-// any other, read in the home directory given: without one, it can't be.
 func TestHealingReadsAConfigWithPoolsInTheHomeDirectory(t *testing.T) {
 	f := newFixture(t)
 	f.moved(t, answering())
@@ -253,10 +233,6 @@ func TestHealingReadsAConfigWithPoolsInTheHomeDirectory(t *testing.T) {
 	}
 }
 
-// A config that names an account by its old id and its new, as a merge of
-// two of its versions leaves it once the move's done, is healed as the move
-// heals one mid-move: the one by its old id dropped, the one by its new id
-// keeping what it sets itself.
 func TestHealingDropsAnAccountByItsOldIDWhereItsNewIsConfiguredToo(t *testing.T) {
 	f := newFixture(t)
 	f.moved(t, answering())
@@ -280,17 +256,9 @@ func TestHealingDropsAnAccountByItsOldIDWhereItsNewIsConfiguredToo(t *testing.T)
 	}
 }
 
-// The account by its new id is its pool's primary after a heal exactly where
-// the one dropped for it was before it, marked or as the first with none
-// marked: marked where the dropped one was, or where it doesn't come first;
-// left as it is where it's the first already, and where the dropped one
-// wasn't the primary, or was another pool's. Another pool's primary keeps
-// its mark. A config without pools is one pool of every account.
 func TestHealingCarriesThePrimaryWithinItsPool(t *testing.T) {
 	const pools = "[[pool]]\nid = \"b2n8\"  # do not edit: links the pool to its history\n\n[[pool]]\nid   = \"q7mt\"  # do not edit: links the pool to its history\ndirs = [\"~/Code/acme\"]\n"
-	// acme is an account in Acme, q7mt, never marked.
 	const acme = "m4x9"
-	// account is an account's table, in the pool given, none for "".
 	account := func(id, pool string, marked bool) string {
 		text := "[[account]]\nid   = \"" + id + "\"\n"
 		if pool != "" {
@@ -302,18 +270,15 @@ func TestHealingCarriesThePrimaryWithinItsPool(t *testing.T) {
 		return text + "\n"
 	}
 	work := func(marked bool) string { return account("work", "q7mt", marked) }
-	// pooled is the config of the accounts given after personal, Default's
-	// primary, marked, in Default and Acme.
+	// pooled puts the accounts given after personal, Default's marked primary.
 	pooled := func(accounts ...string) string {
 		return account("personal", "b2n8", true) + strings.Join(accounts, "") + pools
 	}
 	tests := []struct {
 		name, config string
-		// marked are the accounts the healed config marks primary, as it's
-		// written, and unmarked those it doesn't.
+		// marked and unmarked are the marks as written in the file.
 		marked, unmarked []string
-		// primaries are each pool's primary, healed, by its id: "" for the
-		// one pool of a config without pools.
+		// primaries is each pool's by its id, "" for the one pool of a config without pools.
 		primaries map[string]string
 	}{
 		{
@@ -386,9 +351,6 @@ func TestHealingCarriesThePrimaryWithinItsPool(t *testing.T) {
 	}
 }
 
-// A compressed day damaged since it was summarised: its lines before the
-// damage are moved with the rest, the file itself kept aside, so a round
-// that summarises the day again counts each request once, under its new id.
 func TestADamagedCompressedDayIsMovedUpToItsDamageItsTotalsCountedOnce(t *testing.T) {
 	f := newFixture(t)
 	lines := ledger.Files(ledger.Dir(f.state), logs.For("test")).CompressedPath(longAgo)

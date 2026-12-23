@@ -15,16 +15,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sceneCall is the call of the session with the given id on the account
-// given, run in a directory of the name given, doing what a says, and come
-// from the account named, "" where no move brought it.
 func sceneCall(account, session, dir, from string, a views.Activity) views.Call {
 	return views.Call{Account: account, Session: session, Activity: a, Dir: "~/code/" + dir, From: from}
 }
 
-// phoneScene are the calls of the 14:42:07 scene, as sessions-phone-52
-// draws them: 41e0 and 9c2e idle on personal; on side, c61b answering, d28c
-// asking, 7f3a answering and db8a idle, the last three come from work.
 func phoneScene() []views.Call {
 	return []views.Call{
 		sceneCall("personal", id41E0, "docs", "", idleFor(34*time.Second)),
@@ -36,8 +30,6 @@ func phoneScene() []views.Call {
 	}
 }
 
-// lanesFrame is a frame of Sessions' Switchboard, width by height, in the
-// look given, of the calls given, as the patch keeps them at a first look.
 func lanesFrame(width, height int, look Look, calls []views.Call) Frame {
 	f := frameOf(width, height)
 	f.View, f.Look = Sessions, look
@@ -45,17 +37,10 @@ func lanesFrame(width, height int, look Look, calls []views.Call) Frame {
 	return f
 }
 
-// lanesText are the rows of the frame of doc at routedAt as text alone.
 func lanesText(f Frame, doc status.Document) []string {
 	return textOf(f.Draw(doc, routedAt))
 }
 
-// A session's row says what it's doing where a lane's columns put it, in a
-// session's page's words, bold accent.key while it asks or answers, bold
-// state.destructive while refused, text.subtle while throttled, and
-// text.faint while idle;
-// and its id is bold text.primary while it works, refused or throttled
-// included, as its request is to be sent again, else text.muted.
 func TestALanesSessionSaysWhatItsDoingAndIsBoldWhileItWorks(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -92,11 +77,6 @@ func TestALanesSessionSaysWhatItsDoingAndIsBoldWhileItWorks(t *testing.T) {
 	}
 }
 
-// An account's name row ends at the last column with ● pinned, where the
-// global pin names it, or ✕ out of the pool, in text.faint, where it leaves
-// it out, its name faint; its short state words, cut by whole clauses, end
-// two cells before them. Its windows' bars are faded as the Overview fades
-// them, but its state words keep their colours.
 func TestALanesNameRowSaysWhetherThePinNamesItOrLeavesItOut(t *testing.T) {
 	doc := usageWorld(extraOff, usagePinned("personal", "side"))
 	f := lanesFrame(52, 33, Look{}, phoneScene())
@@ -131,10 +111,6 @@ func TestALanesNameRowSaysWhetherThePinNamesItOrLeavesItOut(t *testing.T) {
 	}
 }
 
-// Where a lane's mark would leave its state words short of their first
-// clause, the mark gives way, the words saying first how the account
-// stands: at 44 columns, work's ● at its cap · 17:10 shows whole, without
-// ✕ out of the pool, while personal's ● open leaves its ● pinned room.
 func TestALanesPinMarkGivesWayToItsFirstWords(t *testing.T) {
 	doc := usageWorld(extraOff, usagePinned("personal", "side"))
 	f := lanesFrame(44, 33, Look{}, phoneScene())
@@ -146,17 +122,10 @@ func TestALanesPinMarkGivesWayToItsFirstWords(t *testing.T) {
 	}
 }
 
-// endsWith is a row width cells wide, left at its start and right ending
-// at its last column.
 func endsWith(left, right string, width int) string {
 	return left + strings.Repeat(" ", width-len([]rune(left))-len([]rune(right))) + right
 }
 
-// Where rows are too few to stack them, a lane's windows share one row, in
-// the order of care: Week at column 1, its bar from 8, a cell and its
-// percentage; three cells on, 5-hour, its bar 7 cells after it, a cell and
-// its percentage; each bar ⌊(width − 28) ÷ 2⌋ cells, ending at the last
-// column where the width leaves no cell over.
 func TestALanesWindowsShareARowEachBarHalfWhatTheWidthLeaves(t *testing.T) {
 	for _, tt := range []struct{ width, bar int }{{52, 12}, {61, 16}, {80, 26}, {99, 35}} {
 		t.Run(fmt.Sprint(tt.width), func(t *testing.T) {
@@ -186,9 +155,6 @@ func TestALanesWindowsShareARowEachBarHalfWhatTheWidthLeaves(t *testing.T) {
 	}
 }
 
-// On a phone, a lane whose account has no 5-hour window keeps the label
-// 5-hour and says no limit in text.subtle from where its bar would start:
-// no bar and no percentage, the label naming the window.
 func TestALanesFiveHourItsAccountLacksSaysNoLimit(t *testing.T) {
 	f := lanesFrame(52, 40, Look{}, phoneScene())
 	doc := usageWorld(extraOff, usageLacking("personal"), func(d *status.Document) { d.Events = onAuto() })
@@ -204,10 +170,6 @@ func TestALanesFiveHourItsAccountLacksSaysNoLimit(t *testing.T) {
 	}
 }
 
-// The lanes draw no pool at any width they're drawn at, whether they fit
-// the view or scroll, with three accounts or one: no rule, no Σ pool and no
-// room left. It isn't an account and has no sessions, and the board never
-// shows it.
 func TestTheLanesDrawNoPool(t *testing.T) {
 	one := usageWorld(extraOff, func(d *status.Document) { d.Accounts, d.Best = d.Accounts[:1], "work" })
 	for _, doc := range []status.Document{phoneDoc(), one} {
@@ -225,16 +187,11 @@ func TestTheLanesDrawNoPool(t *testing.T) {
 	}
 }
 
-// With one account, its lane is drawn as with more: its windows stacked
-// where rows allow, a blank row before its call, and the key over the key
-// line; its name column at its natural, the one label's own cells.
 func TestWithOneAccountTheLaneStandsAlone(t *testing.T) {
 	doc := usageWorld(extraOff, func(d *status.Document) { d.Accounts, d.Best = d.Accounts[:1], "work" })
 	f := lanesFrame(52, 33, Look{}, []views.Call{sceneCall("work", idC61B, "mobile", "", idleFor(time.Minute))})
 	rows := lanesText(f, doc)
 	top := f.top()
-	// Each row starts as given, the windows' rows' bars and words held by the
-	// test of a lane's stacked windows.
 	want := []string{"work  ▲ ● at its cap · 17:10", " Week ", "", " 5-hour ", "", " Fable wk ", "", fmt.Sprintf("%-33sidle 1m", "  c61b mobile")}
 	for i, w := range want {
 		if got := rows[top+i]; !strings.HasPrefix(got, w) || w == "" && got != "" {
@@ -246,10 +203,6 @@ func TestWithOneAccountTheLaneStandsAlone(t *testing.T) {
 	}
 }
 
-// With no session running, as while no router lists any, the lanes say so
-// as the Switchboard does, in text.faint, where the first session would be:
-// under the first account's windows, after the blank row before its calls,
-// its lane two rows longer, the others standing empty after it.
 func TestWithNoSessionRunningTheLanesSaySo(t *testing.T) {
 	doc := phoneDoc()
 	f := lanesFrame(52, 33, Look{}, nil)
@@ -275,10 +228,6 @@ func TestWithNoSessionRunningTheLanesSaySo(t *testing.T) {
 	}
 }
 
-// From 100 columns, where the bent cords outnumber the bends' room, the
-// Switchboard draws lanes under the wide heading: here, too many rows for
-// the windows stacked, side by side, the bars half what the width leaves,
-// and the wide key, its marks four cells apart.
 func TestWhereBentCordsOutnumberTheRoomTheSwitchboardDrawsLanes(t *testing.T) {
 	var calls []views.Call
 	for i := range 28 {
@@ -314,12 +263,6 @@ func TestWhereBentCordsOutnumberTheRoomTheSwitchboardDrawsLanes(t *testing.T) {
 	}
 }
 
-// Where the lanes don't fit the view with the key under them, the key gives
-// way and they scroll an account at a time, its line and its sessions
-// together: ▲ and how many accounts are above on the view's first row, while
-// any are, and ▼ and how many below, right-aligned on the row over the key
-// line, no further than shows the last account; a page up going back as far
-// as shows the lane above the first shown, and no further.
 func TestLanesThatDontFitScrollAnAccountAtATime(t *testing.T) {
 	doc := phoneDoc()
 	tests := []struct {
@@ -360,11 +303,6 @@ func TestLanesThatDontFitScrollAnAccountAtATime(t *testing.T) {
 	}
 }
 
-// Where a lane doesn't fit the view, under ▲ where any are above it, the
-// lanes scroll a row at a time instead, the key giving way, so no session
-// is cut out of reach: a lane's name row shows with its windows' row, or the
-// page ends over it; and right-aligned on the row over the key line, how many
-// rows are out of view, above and below, as USAGE says it.
 func TestLanesScrollARowAtATimeWhereALaneDoesntFit(t *testing.T) {
 	doc := phoneDoc()
 	tests := []struct {
@@ -405,9 +343,6 @@ func TestLanesScrollARowAtATimeWhereALaneDoesntFit(t *testing.T) {
 	}
 }
 
-// Each session's row is a zone a click chooses its call by, across the row,
-// its session and its account named; the row chosen is on bg.selection
-// across the row.
 func TestALanesSessionsAreClickedAndChosen(t *testing.T) {
 	doc := phoneDoc()
 	f := lanesFrame(52, 33, Look{}, phoneScene())
@@ -440,9 +375,6 @@ func TestALanesSessionsAreClickedAndChosen(t *testing.T) {
 	}
 }
 
-// The bars the lanes fill are each account's 5-hour and week the view shows,
-// as they're used, never the windows a lane doesn't show, nor the pool's,
-// nor an account's without a token, whose bars are drawn empty.
 func TestTheLanesFillTheBarsTheyShow(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -476,18 +408,10 @@ func TestTheLanesFillTheBarsTheyShow(t *testing.T) {
 	}
 }
 
-// laneRow is the row of rows a lane's name row is on, starting with its
-// account's label: -1 where none is.
 func laneRow(rows []string, label string) int {
 	return slices.IndexFunc(rows, func(r string) bool { return strings.HasPrefix(r, label+" ") })
 }
 
-// Where rows allow, a lane stacks its windows as the board's lines do, each
-// row the board's own, cell for cell, where its bars reach their natural:
-// Week, a blank row, 5-hour, a blank row, Fable wk; its bar lineBar cells
-// and its words in full, the line running to the last column, from 73
-// columns. Narrower, the line narrows in the board's turns: the bars to
-// leastWideBar, then the words to usage's short form.
 func TestALanesWindowsStackAsTheBoardsLines(t *testing.T) {
 	doc := phoneDoc()
 	board := lanesFrame(160, 60, Look{}, phoneScene())
@@ -523,8 +447,6 @@ func TestALanesWindowsStackAsTheBoardsLines(t *testing.T) {
 	}
 }
 
-// A lane has a blank row between its line and its calls, and the accounts
-// are two blank rows apart, where rows allow.
 func TestTheLanesGapsWhereRowsAllow(t *testing.T) {
 	doc := phoneDoc()
 	f := lanesFrame(73, 70, Look{}, phoneScene())
@@ -555,20 +477,13 @@ func TestTheLanesGapsWhereRowsAllow(t *testing.T) {
 	}
 }
 
-// laneStepOf is the place among laneSteps of the step the lanes of f take,
-// of doc at routedAt, and whether they fit the view with the key under them.
 func laneStepOf(f Frame, doc status.Document) (int, bool) {
 	b := f.lanesOf(doc, routedAt, f.switchboardLaid(doc, routedAt))
 	return slices.Index(laneSteps, b.step), b.fits()
 }
 
-// As rows run short, the lanes take their steps in order: their windows
-// stacked, accounts 2 apart and a blank row before their calls; then side by
-// side; then the gaps back to their least; then they scroll, the key giving
-// way. Each step holds while its lanes, a blank row and the key fit the
-// view and the row over the key line: of the scene's 30 rows stacked, from
-// 42 rows of terminal at 73 columns; its 18 side by side, from 30; and its
-// 14 with the least gaps, from 26.
+// The scene takes 30 rows stacked, which fit from 42 rows of terminal at 73
+// columns, 18 side by side, from 30, and 14 with the least gaps, from 26.
 func TestTheLanesStepsAsRowsRunShort(t *testing.T) {
 	doc := phoneDoc()
 	for height := 13; height <= 71; height++ {
@@ -592,10 +507,6 @@ func TestTheLanesStepsAsRowsRunShort(t *testing.T) {
 	}
 }
 
-// Each lane's label shows whole wherever it fits, its column the widest
-// configured heading and two cells, the state after it alike on every lane;
-// the labels are cut, to their least of 8, only where the width leaves no
-// room.
 func TestALanesLabelIsWholeWhereItFits(t *testing.T) {
 	doc := usageWorld(extraOff, func(d *status.Document) {
 		d.Accounts[0].Label, d.Accounts[1].Label, d.Accounts[2].Label = "work-team-plan", "research", "side-hustle-consulting"
@@ -620,9 +531,6 @@ func TestALanesLabelIsWholeWhereItFits(t *testing.T) {
 	}
 }
 
-// The key sits directly over the key line, as the board's does, its first
-// row two over it, the rows left over lying between the lanes and it; where
-// the lanes scroll, it gives way.
 func TestTheLanesKeyIsOverTheKeyLine(t *testing.T) {
 	doc := phoneDoc()
 	for height := 20; height <= 70; height += 5 {
@@ -639,11 +547,6 @@ func TestTheLanesKeyIsOverTheKeyLine(t *testing.T) {
 	}
 }
 
-// As calls come and go, the lanes' form changes only at a step's edge: in a
-// view of 46 rows at 73 columns, their windows stacked up to 11 calls on
-// side, side by side up to 23, the gaps at their least up to 26, and
-// scrolling past; as many calls give the same form whether they came or
-// went.
 func TestTheLanesFormChangesOnlyAtAStepsEdgeAsCallsComeAndGo(t *testing.T) {
 	doc := phoneDoc()
 	formOf := func(n int) (int, bool) {
@@ -676,15 +579,10 @@ func TestTheLanesFormChangesOnlyAtAStepsEdgeAsCallsComeAndGo(t *testing.T) {
 	}
 }
 
-// unevenLanes are a document of six accounts, each its windows used apart,
-// so no two lanes' rows read alike, and calls on them, as many on each as
-// sessions has it, each idle a minute longer than the last.
 func unevenLanes(sessions ...int) (status.Document, []views.Call) {
 	return lanesWorkedOut(claudeLike, sessions...)
 }
 
-// lanesWorkedOut are the accounts and calls unevenLanes has, worked out by
-// the policy given.
 func lanesWorkedOut(policy score.Policy, sessions ...int) (status.Document, []views.Call) {
 	accounts := make([]status.Account, len(sessions))
 	var calls []views.Call
@@ -701,18 +599,11 @@ func lanesWorkedOut(policy score.Policy, sessions ...int) (status.Document, []vi
 	return doc.WorkedOut(policy), calls
 }
 
-// lanesInView are the rows of the frame's view of doc, scrolled as it has
-// them, each trimmed at its right.
 func lanesInView(f Frame, doc status.Document) []string {
 	rows := lanesText(f, doc)
 	return rows[f.top() : f.top()+f.viewRows()]
 }
 
-// Paged a page at a time, from the top down and from the foot up, the lanes
-// show every row they draw whole, whether they scroll an account at a time
-// or a row at a time: a page down starts at the first lane or row the page
-// before didn't show, and a page up ends at the one above the first it
-// showed, so neither way passes over one.
 func TestPagingTheLanesDownAndUpShowsEveryRow(t *testing.T) {
 	doc, calls := unevenLanes(0, 3, 1, 0, 4, 2)
 	paged := map[bool]bool{}
@@ -755,13 +646,6 @@ func TestPagingTheLanesDownAndUpShowsEveryRow(t *testing.T) {
 	}
 }
 
-// Paged a row at a time, the lanes draw only the rows the view shows, yet
-// show at every scroll what drawing every lane whole shows of it: its rows
-// from as far down as the view is scrolled, cell for cell, the row chosen
-// picked out; the zones a click acts on; what's out of view; and every
-// lane's bars filled. They page a row at a time only at the last of
-// laneSteps, as a lane that doesn't fit takes them past every step, so never
-// with their windows stacked.
 func TestLanesPagedARowAtATimeShowWhatTheWholeDrawingShows(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -822,9 +706,6 @@ func TestLanesPagedARowAtATimeShowWhatTheWholeDrawingShows(t *testing.T) {
 	}
 }
 
-// Paged a row at a time, the lanes make cells for no more rows than the view
-// shows, nor draw a session's row it doesn't, so a lane of thousands of
-// sessions costs a frame no more than a lane of hundreds.
 func TestLanesPagedARowAtATimeDrawOnlyTheRowsShown(t *testing.T) {
 	lanesOf := func(sessions int) lanesBoard {
 		doc, calls := unevenLanes(1, sessions, 2)

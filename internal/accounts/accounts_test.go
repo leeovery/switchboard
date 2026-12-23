@@ -25,41 +25,29 @@ import (
 )
 
 const (
-	workToken = "test-token-work"
-	sideToken = "test-token-side"
-	// upstream is where the config has requests go.
-	upstream = "http://127.0.0.1:4700"
-	// sidePrompt is how the user at a terminal is asked for side's token,
-	// with the newline that ends it, which doesn't show as it's typed; and
-	// sideLabelPrompt for the token of an account labelled Side, to add.
+	workToken       = "test-token-work"
+	sideToken       = "test-token-side"
+	upstream        = "http://127.0.0.1:4700"
 	sidePrompt      = "Paste side's token, from claude setup-token run while signed in to that subscription (it won't show): \n"
 	sideLabelPrompt = "Paste Side's token, from claude setup-token run while signed in to that subscription (it won't show): \n"
-	// refusedErr is the error of a token the API refuses.
-	refusedErr = "the API refused the token (HTTP 401 · Invalid bearer token), so nothing is saved: " +
+	refusedErr      = "the API refused the token (HTTP 401 · Invalid bearer token), so nothing is saved: " +
 		"make another with claude setup-token, run while signed in to that subscription"
 )
 
-// now is when the user gives a token, by the registry's clock.
 var now = time.Date(2026, 10, 27, 9, 30, 0, 0, time.UTC)
 
-// twoAccounts is a config of two accounts, work and personal.
-// idMark is the mark the config is written with beside an account's id.
 const idMark = "  # do not edit: links the account to its history"
 
 var twoAccounts = fmt.Sprintf("upstream = %q\n\n[[account]]\nid    = \"work\"  # do not edit: links the account to its history\nlabel = \"Work\"\n\n[[account]]\nid = \"personal\"  # do not edit: links the account to its history\n", upstream)
 
-// withSide is twoAccounts with side, labelled Side, configured before
-// switchboard made ids.
+// side was configured before switchboard made ids.
 var withSide = twoAccounts + "\n[[account]]\nid    = \"side\"  # do not edit: links the account to its history\nlabel = \"Side\"\n"
 
-// sideID is the id the organization side's tokens are in derives, and
-// sideAdded twoAccounts once side, labelled Side, is added under it.
 var (
 	sideID    = identity.Record{}.Derive(organization, nil)
 	sideAdded = twoAccounts + "\n[[account]]\nid    = \"" + sideID + "\"" + idMark + "\nlabel = \"Side\"\n"
 )
 
-// users are the ways a user gives a token: typed at a terminal, or piped in.
 var users = []struct {
 	name       string
 	atTerminal bool
@@ -136,9 +124,6 @@ func TestAddReplacesATokenFileItsIDHas(t *testing.T) {
 	w.checkToken(t, sideID, sideToken)
 }
 
-// An account isn't added until its organization is known: where the API
-// doesn't answer for its token, nothing is saved, and Add says so, to try
-// again.
 func TestAddSavesNothingTheAPIDidntAnswerFor(t *testing.T) {
 	w := newWorld(t, twoAccounts)
 	log := logstest.Capture(t)
@@ -172,12 +157,11 @@ func TestAddRefuses(t *testing.T) {
 	failed := errors.New("input/output error")
 	side := config.NewAccount{Label: "Side"}
 	tests := []struct {
-		name    string
-		account config.NewAccount
-		user    *user
-		wantErr string
-		wantIs  error
-		// wantAsked is set when the user is asked for a token first.
+		name      string
+		account   config.NewAccount
+		user      *user
+		wantErr   string
+		wantIs    error
 		wantAsked bool
 	}{
 		{
@@ -288,10 +272,6 @@ func TestAddRefuses(t *testing.T) {
 	}
 }
 
-// CheckNew checks an account to add as Add does before it takes the token,
-// writing nothing: a label is required, taken as config takes one, and no
-// other configured account's, as each shows, ignoring case; a label no
-// configured account has can be given, whoever had it before.
 func TestCheckNew(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -324,8 +304,6 @@ func TestCheckNew(t *testing.T) {
 	}
 }
 
-// A config that already has two accounts showing one label, edited by hand,
-// still loads, and takes an edit that gives neither a label.
 func TestAConfigOfOneLabelTwiceTakesEditsOfAnythingButALabel(t *testing.T) {
 	twice := twoAccounts + "\n[[account]]\nid    = \"side\"  # do not edit: links the account to its history\nlabel = \"WORK\"\n"
 	w := newWorld(t, twice)
@@ -360,16 +338,13 @@ func TestSetToken(t *testing.T) {
 	}
 }
 
-// A token the API refuses, or doesn't answer for, isn't saved, piped in or
-// typed, as a token cut short has the shape of a whole one: the account keeps
-// the token it had, and when it was taken, or still has none.
 func TestSetTokenSavesNothingTheAPIDoesntSayYesTo(t *testing.T) {
 	const unansweredErr = "the API didn't answer for the token (timed out after 5s), so nothing is saved: "
 	earlier := now.Add(-24 * time.Hour)
 	tests := []struct {
 		name   string
 		answer error
-		// had is the token the account has: none where it's "".
+		// "" for no token.
 		had     string
 		wantErr string
 	}{
@@ -405,12 +380,9 @@ func TestSetTokenSavesNothingTheAPIDoesntSayYesTo(t *testing.T) {
 	}
 }
 
-// sameErr is the error of a token whose subscription is work's already.
 const sameErr = "work has that subscription already, so nothing is saved: " +
 	"make another with claude setup-token, run while signed in to the other subscription"
 
-// others is a Registry's Others answering with organizations, or failing
-// with err, noting each id it's asked for.
 type others struct {
 	organizations accounts.Organizations
 	err           error
@@ -422,14 +394,10 @@ func (o *others) of(_ context.Context, id string) (accounts.Organizations, error
 	return o.organizations, o.err
 }
 
-// A token given to replace an account's is refused where its organization
-// is another account's, saving nothing, and saved where it's of an
-// organization of its own, or none is known.
 func TestATokenGivenIsComparedWithTheOtherAccounts(t *testing.T) {
 	failed := errors.New("the config can't be read")
 	tests := []struct {
-		name string
-		// organization is the one the API names the token in.
+		name         string
 		organization string
 		others       others
 		wantErr      string
@@ -468,21 +436,12 @@ func TestATokenGivenIsComparedWithTheOtherAccounts(t *testing.T) {
 	}
 }
 
-// A token replacing an account's must be for the account's organization, as
-// the accounts record has it: another's is refused, saving nothing, as
-// another subscription's; and where the record doesn't know the account's
-// yet, the token's is recorded as its own, unless the record has another
-// account of it, named in the refusal. Where the API names none, or the
-// record hasn't the account, as one from before ids were made, the token's
-// saved, and nothing recorded.
 func TestAReplacedTokenMustBeForTheAccountsOrganization(t *testing.T) {
 	sideAt := twoAccounts + "\n[[account]]\nid    = \"k3f9\"  # do not edit: links the account to its history\nlabel = \"Side\"\n"
 	spare := identity.Entry{ID: "h7c2", Organization: organization, Label: "Spare", Added: now, Removed: now}
 	tests := []struct {
-		name   string
-		config string
-		// id is the account given the token, whose organization the API
-		// names as organization.
+		name             string
+		config           string
 		id, organization string
 		record           []identity.Entry
 		wantErr          string
@@ -584,8 +543,7 @@ func TestSetTokenRefusesAnAccountNotConfigured(t *testing.T) {
 
 func TestRemove(t *testing.T) {
 	tests := []struct {
-		name string
-		// token is set when the account has a token file.
+		name        string
 		token       bool
 		wantRemoved bool
 	}{
@@ -611,9 +569,6 @@ func TestRemove(t *testing.T) {
 	}
 }
 
-// The accounts record keeps an account removed, marked removed when it was,
-// with the label it showed, configured or not, as by its id; an account it
-// hasn't, as one from before ids were made, it records nothing of.
 func TestRemoveMarksTheAccountRemovedInTheRecord(t *testing.T) {
 	removing := now.Add(time.Hour)
 	spare := identity.Entry{ID: "h7c2", Label: "Spare", Added: now, Removed: now}
@@ -656,8 +611,6 @@ func TestRemoveMarksTheAccountRemovedInTheRecord(t *testing.T) {
 	}
 }
 
-// Nothing is removed where the accounts record can't be read, as where it's
-// damaged: the account stays, as does its token.
 func TestRemoveRemovesNothingWhereTheRecordIsDamaged(t *testing.T) {
 	w := newWorld(t, withSide)
 	w.writeToken(t, "side", sideToken, 0o600)
@@ -678,11 +631,10 @@ func TestRemoveRemovesNothingWhereTheRecordIsDamaged(t *testing.T) {
 
 func TestRemoveSaysWhichAccountIsThePrimaryOnceTheOneThatWasGoes(t *testing.T) {
 	tests := []struct {
-		name   string
-		config string
-		// id is the account removed, and primary the primary once it's gone.
+		name        string
+		config      string
 		id, primary string
-		// wantPrimary is the primary Remove says of, "" for none.
+		// "" for none.
 		wantPrimary string
 	}{
 		{name: "the first, the primary for want of one marked", config: withSide, id: "work", primary: "personal", wantPrimary: "personal"},
@@ -713,8 +665,7 @@ func TestRemoveSaysWhichAccountIsThePrimaryOnceTheOneThatWasGoes(t *testing.T) {
 
 func TestRemoveLeavesWhereATokenFilesLinkLeads(t *testing.T) {
 	w := newWorld(t, withSide)
-	// side's token file, a link to a file kept elsewhere, as by a dotfiles
-	// step.
+	// A link to a file kept elsewhere, as dotfiles leave it.
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -740,10 +691,6 @@ func TestRemoveLeavesWhereATokenFilesLinkLeads(t *testing.T) {
 	}
 }
 
-// The move onto the ids gives an account's new id a token file that's a link
-// to the one by its old id, until it drops the old name: removing the
-// account then removes both, leaving no copy of its token. A link to a file
-// by another name is left leading there, as any is.
 func TestRemoveTakesTheTokenFileByTheIDAnAccountHadWhereItsOwnLedThere(t *testing.T) {
 	config := twoAccounts + "\n[[account]]\nid = \"" + sideID + "\"\nlabel = \"Side\"\n"
 	t.Run("led to the old id's", func(t *testing.T) {
@@ -807,7 +754,7 @@ func TestRemoveRefuses(t *testing.T) {
 
 func TestRemoveThatCantDeleteTheTokenFileSaysTheAccountIsTakenOut(t *testing.T) {
 	w := newWorld(t, withSide)
-	// A directory, with something in it, where the token file goes.
+	// A directory with something in it, where the token file goes.
 	file := w.tokens().Path("side")
 	if err := os.MkdirAll(file, 0o700); err != nil {
 		t.Fatal(err)
@@ -850,12 +797,9 @@ func TestChangesAreLoggedWithoutTheToken(t *testing.T) {
 	}
 }
 
-// organization is a placeholder id of the organization an account is in.
 const organization = "test-org-side"
 
 func TestCheck(t *testing.T) {
-	// echoed is an API error message that quotes the token, as no answer
-	// should, to show none of it gets through.
 	echoed := "bad bearer token " + sideToken
 	tests := []struct {
 		name    string
@@ -966,11 +910,6 @@ func TestCheckRefusesAnUpstreamAConfigCantHave(t *testing.T) {
 	}
 }
 
-// checkedWrites are the ways to save a token Check has checked: with the
-// account it's added for, under the id its organization derives, or as an
-// account's token in place of the one it had. Each writes to id's token
-// file, and leaves the config reading want. savesUnchecked is set where it
-// saves a token the API didn't answer for.
 var checkedWrites = []struct {
 	name, config, id, want string
 	savesUnchecked         bool
@@ -996,9 +935,8 @@ var checkedWrites = []struct {
 
 func TestTheCheckedWritesSaveWithoutAskingTheAPI(t *testing.T) {
 	checks := []struct {
-		name    string
-		checked accounts.Checked
-		// wantWarned is set when the write warns the token went unchecked.
+		name       string
+		checked    accounts.Checked
 		wantWarned bool
 	}{
 		{name: "checked", checked: accounts.Checked{Organization: organization}},
@@ -1036,9 +974,6 @@ func TestTheCheckedWritesSaveWithoutAskingTheAPI(t *testing.T) {
 	}
 }
 
-// AddChecked saves nothing where the API didn't answer for the token, as an
-// account isn't added until its organization is known; nor where the account
-// isn't one CheckNew takes.
 func TestAddCheckedRefuses(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -1078,8 +1013,6 @@ func TestSetTokenCheckedRefusesAnAccountNotConfigured(t *testing.T) {
 	}
 }
 
-// givingUp are the ways a caller gives up on a check under way: cancelling
-// it once the API is asked, or a deadline sooner than the prober's own.
 var givingUp = []struct {
 	name   string
 	ctx    func(t *testing.T, asked <-chan struct{}) context.Context
@@ -1142,8 +1075,6 @@ func TestTheCheckedWritesWriteNothingOnceTheContextIsDone(t *testing.T) {
 	}
 }
 
-// unasked returns the world's registry, as registry does, whose prober
-// fails the test if it's asked anything.
 func (w *world) unasked(t *testing.T, user *user) accounts.Registry {
 	r := w.registry(user, nil)
 	r.Prober = func(upstream string) accounts.Prober {
@@ -1183,9 +1114,6 @@ func TestTheTokenGivenNeverShows(t *testing.T) {
 	checkNoneOfTheToken(t, sideToken, checked.Why, errorText(unanswered), errorText(retaken), errorText(refuseErr), log.String())
 }
 
-// checkNoneOfTheToken checks that none of what's shown holds the token, or
-// its first or last characters, as cutting it short from either end would
-// leave them.
 func checkNoneOfTheToken(t *testing.T, token string, shown ...string) {
 	t.Helper()
 	const part = 8
@@ -1198,28 +1126,21 @@ func checkNoneOfTheToken(t *testing.T, token string, shown ...string) {
 	}
 }
 
-// quotingRefusal is the API refusing a token, its failure quoting it.
 type quotingRefusal struct{}
 
 func (quotingRefusal) Error() string { return "HTTP 401 · bad bearer token " + sideToken }
 
 func (quotingRefusal) Refused() bool { return true }
 
-// answerWith is how a messages API answers each probe: with a status, and
-// the usage headers of a 200, the organization named, and an API error's
-// message, where given; or, hanging, not until the probe gives up.
 type answerWith struct {
 	status       int
 	organization string
 	message      string
 	hang         bool
-	// asked, where given, is told when the API is first asked, unless it's
-	// told already.
+	// nil tells no one.
 	asked chan<- struct{}
 }
 
-// newRealAPI serves a messages API over loopback that answers every probe
-// as a says, and returns its URL.
 func newRealAPI(t *testing.T, a answerWith) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1249,14 +1170,12 @@ func newRealAPI(t *testing.T, a answerWith) string {
 	return srv.URL
 }
 
-// realRegistry is the world's registry, checking tokens with the Claude
-// provider's prober, which gives up on a probe after 50ms.
 func realRegistry(w *world) accounts.Registry {
 	return registryProbingWithin(w, 50*time.Millisecond)
 }
 
-// patientRegistry is realRegistry with a prober that waits a minute, so the
-// caller gives up first however slowly a loaded machine runs its cancel.
+// The caller must give up first, however slowly a loaded machine runs its
+// cancel.
 func patientRegistry(w *world) accounts.Registry {
 	return registryProbingWithin(w, time.Minute)
 }
@@ -1273,15 +1192,11 @@ func registryProbingWithin(w *world, limit time.Duration) accounts.Registry {
 	}
 }
 
-// world is where a registry keeps the accounts: a config file and a state
-// directory, the test's own.
 type world struct {
 	config string
 	state  string
 }
 
-// newWorld returns a world whose config holds config, or that has no config
-// file when config is empty.
 func newWorld(t *testing.T, config string) *world {
 	t.Helper()
 	dir := t.TempDir()
@@ -1294,8 +1209,6 @@ func newWorld(t *testing.T, config string) *world {
 	return w
 }
 
-// registry returns the world's registry, which takes tokens from user and
-// checks them with api.
 func (w *world) registry(user *user, api *fakeAPI) accounts.Registry {
 	return accounts.Registry{
 		ConfigPath: w.config, Tokens: w.tokens(), Record: identity.NewFile(w.state),
@@ -1303,12 +1216,10 @@ func (w *world) registry(user *user, api *fakeAPI) accounts.Registry {
 	}
 }
 
-// drawn is what the world's random ids are drawn from: the same each time.
 func drawn() io.Reader {
 	return strings.NewReader(strings.Repeat("switchboard", 100))
 }
 
-// randomID is the id the world's registry draws first.
 func randomID(t *testing.T) string {
 	t.Helper()
 	id, err := identity.Record{}.Random(drawn(), nil)
@@ -1318,7 +1229,6 @@ func randomID(t *testing.T) string {
 	return id
 }
 
-// writeRecord writes the accounts record, holding the accounts given.
 func (w *world) writeRecord(t *testing.T, entries ...identity.Entry) {
 	t.Helper()
 	err := identity.NewFile(w.state).Update(func(r *identity.Record) error {
@@ -1330,8 +1240,6 @@ func (w *world) writeRecord(t *testing.T, entries ...identity.Entry) {
 	}
 }
 
-// checkRecord checks the accounts record holds the accounts wanted, in
-// order.
 func (w *world) checkRecord(t *testing.T, want ...identity.Entry) {
 	t.Helper()
 	r, err := identity.NewFile(w.state).Read()
@@ -1340,14 +1248,11 @@ func (w *world) checkRecord(t *testing.T, want ...identity.Entry) {
 	}
 }
 
-// sameEntry reports whether a and b are the same account, as the record keeps
-// it.
 func sameEntry(a, b identity.Entry) bool {
 	return a.ID == b.ID && a.Organization == b.Organization && a.Label == b.Label && a.Was == b.Was &&
 		a.Added.Equal(b.Added) && a.Removed.Equal(b.Removed)
 }
 
-// checkNoRecord checks nothing wrote the accounts record.
 func (w *world) checkNoRecord(t *testing.T) {
 	t.Helper()
 	if _, err := os.Stat(identity.NewFile(w.state).Path()); !errors.Is(err, fs.ErrNotExist) {
@@ -1401,8 +1306,6 @@ func (w *world) checkToken(t *testing.T, id, want string) {
 	}
 }
 
-// checkTaken checks the account's record says its token, secret, was taken
-// at want: that it says nothing of it where want is zero.
 func (w *world) checkTaken(t *testing.T, id, secret string, want time.Time) {
 	t.Helper()
 	if at, err := w.tokens().Taken(id, tokenOf(t, secret)); !at.Equal(want) || (err == nil) == want.IsZero() {
@@ -1410,7 +1313,6 @@ func (w *world) checkTaken(t *testing.T, id, secret string, want time.Time) {
 	}
 }
 
-// tokenOf is the token secret is.
 func tokenOf(t *testing.T, secret string) tokens.Token {
 	t.Helper()
 	token, err := tokens.Parse(secret)
@@ -1427,16 +1329,13 @@ func (w *world) checkNoToken(t *testing.T, id string) {
 	}
 }
 
-// user gives a token: typed at a terminal, when they're at one, or piped in.
 type user struct {
 	atTerminal bool
 	gives      string
-	// fails is what reading what they give fails with.
-	fails error
-	// shown is what they're shown, at a terminal.
-	shown strings.Builder
-	asked bool
-	piped *strings.Reader
+	fails      error
+	shown      strings.Builder
+	asked      bool
+	piped      *strings.Reader
 }
 
 func (u *user) input() accounts.Input {
@@ -1446,14 +1345,11 @@ func (u *user) input() accounts.Input {
 	return accounts.Input{Piped: u}
 }
 
-// typeIt types what the user gives, unseen, as a terminal reads a line: without
-// the newline that ends it.
 func (u *user) typeIt() ([]byte, error) {
 	u.asked = true
 	return []byte(strings.TrimSuffix(u.gives, "\n")), u.fails
 }
 
-// Read pipes in what the user gives.
 func (u *user) Read(p []byte) (int, error) {
 	u.asked = true
 	if u.fails != nil {
@@ -1465,9 +1361,6 @@ func (u *user) Read(p []byte) (int, error) {
 	return u.piped.Read(p)
 }
 
-// fakeAPI answers every probe with err: nil takes the token, naming the
-// organization given. It notes each token it's asked about, after the
-// upstream the probe was made for.
 type fakeAPI struct {
 	err          error
 	organization string
@@ -1491,8 +1384,6 @@ func (p prober) Probe(_ context.Context, token string) (quota.Probe, error) {
 	return quota.Probe{Organization: p.api.organization}, nil
 }
 
-// refusal is a probe's failure as the API refuses the token, as the Claude
-// provider reads one.
 type refusal struct{}
 
 func (refusal) Error() string { return "HTTP 401 · Invalid bearer token" }

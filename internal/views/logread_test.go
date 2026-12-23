@@ -17,29 +17,20 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// countingLedger is a ledger as fakeLedger reads it, its clock as set, each
-// line written as its request ended, as the ledger writes it, that counts
-// what's asked of it: how often its Sessions is called, and each session's
-// id asked of it.
 type countingLedger struct {
 	fakeLedger
 	reads int
 	asked map[string]int
 }
 
-// Sessions reads the lines written by now, as fakeLedger's Sessions does.
 func (c *countingLedger) Sessions(in ledger.RoutedIn, ids []string, rest func(string) ledger.Rest, take func(string, ledger.Line)) map[string]ledger.SessionFrom {
 	return c.written(ids).Sessions(in, ids, rest, take)
 }
 
-// SessionsOf reads the lines written by now, as fakeLedger's SessionsOf
-// does.
 func (c *countingLedger) SessionsOf(in ledger.RoutedIn, ids []string, rest func(string) ledger.Rest, take func(string, ledger.Line)) map[string]ledger.SessionFrom {
 	return c.written(ids).SessionsOf(in, ids, rest, take)
 }
 
-// written counts a read of the sessions with the given ids, and is the
-// ledger of the lines written by now.
 func (c *countingLedger) written(ids []string) fakeLedger {
 	c.reads++
 	for _, id := range ids {
@@ -50,29 +41,16 @@ func (c *countingLedger) written(ids []string) fakeLedger {
 	return written
 }
 
-// writtenAt is when the ledger wrote l: as its request ended.
 func writtenAt(l ledger.Line) time.Time {
 	return l.At.Add(time.Duration(l.TotalMS) * time.Millisecond)
 }
 
-// countingAt is a counting ledger of the moment's lines, its clock at its
-// moment.
 func countingAt(hm viewstest.LogMoment) *countingLedger {
 	return &countingLedger{fakeLedger: ledgerHolding(hm.Now, hm.Lines...), asked: make(map[string]int)}
 }
 
-// readGrowing is the Log's read of the moment's lines through l, as the
-// watch grows it, today's in the order the ledger wrote them: the first half
-// of today's read as the Log opens, by arrival, as Today gives them; each
-// day before taken back, newest first; then the rest of today's taken in a
-// line a look, as the tail gains them. The ledger's clock at each look is as
-// the last line it gave was written, so a session read early is read short
-// of the lines its later looks give, a long request's among them, arriving
-// before lines held; and the store the rows are told by is fed at it, but
-// never at a time before it was last fed, as a clock set back drops it, nor
-// after the moment.
-// Each line read is priced, its request's id and arrival counted in priced,
-// and placed as the moment's stream tells.
+// The store is never fed at a time before it was last fed, as a clock set back
+// drops it.
 func readGrowing(hm viewstest.LogMoment, l *countingLedger, priced map[string]int) viewstest.LogReading {
 	days := spannedDays(hm)
 	today := slices.SortedStableFunc(slices.Values(days[0]), func(a, b ledger.Held) int { return writtenAt(a.Line).Compare(writtenAt(b.Line)) })
@@ -98,7 +76,6 @@ func readGrowing(hm viewstest.LogMoment, l *countingLedger, priced map[string]in
 	return read
 }
 
-// minTime is the earlier of two times.
 func minTime(a, b time.Time) time.Time {
 	if a.Before(b) {
 		return a
@@ -106,11 +83,6 @@ func minTime(a, b time.Time) time.Time {
 	return b
 }
 
-// TestTheLogsReadServesItsEventsAndItsPanelReadingAndPricingNothingMore
-// builds, at each hard moment of the events, the Log's Requests, its Events,
-// the card of each event and its panel's sessions all from the one read and
-// the store it's told by: none reads the ledger, nor has the read price a
-// line again.
 func TestTheLogsReadServesItsEventsAndItsPanelReadingAndPricingNothingMore(t *testing.T) {
 	for _, hm := range viewstest.EventMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -148,8 +120,6 @@ func TestTheLogsReadGrownIsTheReadAtOnceAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// shownOf are what the lines of a table show, in order: each row, rule and
-// oldest day's line, as views.LogLine's own fields hold them.
 func shownOf(table views.LogTable) []views.LogLine {
 	var shown []views.LogLine
 	for _, l := range table.All() {
@@ -158,9 +128,6 @@ func shownOf(table views.LogTable) []views.LogLine {
 	return shown
 }
 
-// sameTable reports whether two tables show the same: the same lines, in
-// the same order, each day's lines counting alike, and the same days
-// awaiting a line.
 func sameTable(a, b views.LogTable) bool {
 	shown := shownOf(a)
 	if !reflect.DeepEqual(shown, shownOf(b)) || !reflect.DeepEqual(a.Awaited(views.LedgerDay{Start: farOff}), b.Awaited(views.LedgerDay{Start: farOff})) {
@@ -180,11 +147,8 @@ func sameTable(a, b views.LogTable) bool {
 	return true
 }
 
-// farOff is a moment after every one the tests tell of.
 var farOff = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// tableLines say a table's lines, as the moments want them, for a failure to
-// show.
 func tableLines(table views.LogTable) string {
 	lines := make([]viewstest.LogLine, 0, table.Len())
 	for _, l := range table.All() {
@@ -228,10 +192,7 @@ func TestTheLogsReadReadsEachSessionOnceAndPricesEachLineOnceAtEachHardMoment(t 
 }
 
 func TestALookReadsOnlyTheSessionsTheStoreDoesntHold(t *testing.T) {
-	// older began yesterday; mover begins today, after the Log opened on
-	// older's request. Each look gives the request that came by its time:
-	// older's again, as the ledger's read afresh, mover's first, mover's
-	// second.
+	// older began yesterday, mover begins after the Log opened.
 	yesterday := withID("r0", of(ledger.ClassMain, line(older, opus, "work", "new", october(6, 22, 0), hourUsage)))
 	olders := withID("r1", of(ledger.ClassMain, line(older, opus, "work", "sticky", october(7, 9, 0), hourUsage)))
 	movers := withID("r2", of(ledger.ClassMain, line(mover, opus, "work", "new", october(7, 9, 5), hourUsage)))
@@ -264,10 +225,6 @@ func TestALookReadsOnlyTheSessionsTheStoreDoesntHold(t *testing.T) {
 	}
 }
 
-// A read of the tail that changes one of a session's moves tells again the
-// rows of that move's request alone, its settling request new: neither the
-// session's other rows, nor those of its other move, which the read leaves
-// as it was.
 func TestARetellTellsAgainOnlyTheRowsOfTheMoveChanged(t *testing.T) {
 	main := func(id, account string, at time.Time) ledger.Line {
 		return withID(id, of(ledger.ClassMain, line(mover, opus, account, "sticky", at, hourUsage)))
@@ -289,9 +246,8 @@ func TestARetellTellsAgainOnlyTheRowsOfTheMoveChanged(t *testing.T) {
 }
 
 func TestGrowingTheLogsReadLeavesTheReadItGrewAsItWas(t *testing.T) {
-	// d1, a side request, moves mover, and runs long; d2, its conversation's
-	// next, arrives after it, but ends first, so its line comes a look before
-	// d1's. d2 settles what d1's move cost only once d1's line has come.
+	// d1 moves mover and runs long. d2 arrives later but ends first, and settles the
+	// move's cost only once d1's line has come.
 	first := withID("d0", of(ledger.ClassMain, line(mover, opus, "work", "new", october(7, 9, 0), hourUsage)))
 	between := withID("d3", of(ledger.ClassMain, line(mover, opus, "work", "sticky", october(7, 9, 30), hourUsage)))
 	moved := movedFrom("work", withID("d1", of("auxiliary", line(mover, opus, "side", "moved: work is at its reserve", october(7, 10, 0), hourUsage))))
@@ -313,9 +269,6 @@ func TestGrowingTheLogsReadLeavesTheReadItGrewAsItWas(t *testing.T) {
 	}
 }
 
-// A read of the tail gaining k lines has the lines tabled catch up copying
-// a chunk of the rows for each at most, however many the table holds: never
-// the table.
 func TestCatchingUpALookCopiesAChunkALineWhateverTheTableHolds(t *testing.T) {
 	t.Parallel()
 	for _, n := range []int{300, 3000} {
@@ -350,10 +303,6 @@ func TestCatchingUpALookCopiesAChunkALineWhateverTheTableHolds(t *testing.T) {
 	}
 }
 
-// A read from a day holds none of the days before it: its table, from any
-// day before, is the table of the read whole from that day, and the lines
-// tabled of the read whole, caught up, are those tabled of it afresh; the
-// read it was made from holds what it held.
 func TestAReadFromADayHoldsNoneOfTheDaysBefore(t *testing.T) {
 	yesterday := withID("y0", line(older, opus, "work", "new", october(6, 22, 0), hourUsage))
 	today := withID("t0", line(mover, opus, "work", "new", october(7, 9, 0), hourUsage))
@@ -374,8 +323,6 @@ func TestAReadFromADayHoldsNoneOfTheDaysBefore(t *testing.T) {
 	}
 }
 
-// listedEvents are the router's events, as its files give them, each as it
-// was filed.
 type listedEvents []events.Line
 
 func (l listedEvents) Between(from, to time.Time) iter.Seq[events.Line] {
@@ -392,10 +339,6 @@ func (l listedEvents) FirstDay() (time.Time, error) {
 	return views.Today(l[0].At).Start, nil
 }
 
-// Events read from a day hold none of those before EventsFrom of it, and
-// those after as they stand, as events read from that day hold them; and the
-// read they were made from holds what it held. Read from a day before, they
-// hold what they held.
 func TestEventsReadFromADayHoldNoneBeforeIt(t *testing.T) {
 	run := october(1, 0, 0)
 	filed := listedEvents{
@@ -416,10 +359,6 @@ func TestEventsReadFromADayHoldNoneBeforeIt(t *testing.T) {
 	}
 }
 
-// A read holds the line of a request the stream tells of on a day before
-// the one given where the request was sent on that day or after, its line
-// filed on the day before, as one sent just after midnight: letting go of
-// that day would have its row told again, awaiting the line there.
 func TestAReadHoldsTheLineOfARequestToldOfFiledOnADayBefore(t *testing.T) {
 	midnight := october(7, 0, 0)
 	crossing := withID("x0", line(mover, opus, "work", "new", midnight.Add(-2*time.Second), hourUsage))
@@ -449,10 +388,6 @@ func TestAReadHoldsTheLineOfARequestToldOfFiledOnADayBefore(t *testing.T) {
 	}
 }
 
-// A session's line without an id told again, as a later line settles what
-// its move cost, is its alone: another session's line without an id that
-// arrived at the same moment keeps its own story, so the read grown is the
-// read at once.
 func TestRetellingALineWithoutAnIDRetellsItsSessionsAlone(t *testing.T) {
 	at := october(7, 10, 0)
 	first := withID("d0", of(ledger.ClassMain, line(mover, opus, "work", "new", october(7, 9, 0), hourUsage)))

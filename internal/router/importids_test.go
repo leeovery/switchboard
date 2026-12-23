@@ -16,19 +16,13 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// workID is the id switchboard made for the account the tests' lines name as
-// work, its id before switchboard made ids.
+// The id made for the account the tests' lines name as work.
 const workID = "b6s7"
 
-// otherInstall is the install of another Mac than the tests' routers'.
 const otherInstall = "fedcba9876543210"
 
-// movedWork is the account work as an accounts record keeps it once it's
-// moved onto workID.
 var movedWork = identity.Entry{ID: workID, Organization: "test-org-work", Added: stagedOn, Was: "work"}
 
-// putRecord writes, in root, a state directory or a folder staged, an
-// accounts record of the accounts given.
 func putRecord(t *testing.T, root string, accounts ...identity.Entry) {
 	t.Helper()
 	data, err := identity.Record{Accounts: accounts}.Encode()
@@ -38,9 +32,8 @@ func putRecord(t *testing.T, root string, accounts ...identity.Entry) {
 	put(t, identity.NewFile(root).Path(), data, stagedOn)
 }
 
-// configuring has cfg configure the accounts with the ids given, each
-// labelled by its id, as a Mac does whose accounts record holds them live:
-// the router keeps its record in step with its config as it starts.
+// The router keeps its record in step with its config as it starts, so accounts
+// its record is to hold live must be configured.
 func configuring(cfg *router.Config, ids ...string) {
 	cfg.Accounts = make([]config.Account, len(ids))
 	for i, id := range ids {
@@ -48,8 +41,6 @@ func configuring(cfg *router.Config, ids ...string) {
 	}
 }
 
-// readRecord is the accounts record in root, failing the test where it can't
-// be read.
 func readRecord(t *testing.T, root string) identity.Record {
 	t.Helper()
 	record, err := identity.NewFile(root).Read()
@@ -59,9 +50,6 @@ func readRecord(t *testing.T, root string) identity.Record {
 	return record
 }
 
-// wantRecord fails the test where the accounts record in root doesn't hold
-// the accounts given, each by its id, organization, label, removal and id
-// before.
 func wantRecord(t *testing.T, root string, want ...identity.Entry) {
 	t.Helper()
 	got := readRecord(t, root).Accounts
@@ -75,7 +63,6 @@ func wantRecord(t *testing.T, root string, want ...identity.Entry) {
 	}
 }
 
-// named is lines with the account work named by id.
 func named(lines []string, id string) []string {
 	renamed := make([]string, len(lines))
 	for i, line := range lines {
@@ -84,14 +71,10 @@ func named(lines []string, id string) []string {
 	return renamed
 }
 
-// asMoved is lines with the account work named by workID, as the move writes
-// them.
 func asMoved(lines []string) []string {
 	return named(lines, workID)
 }
 
-// wantHeld fails the test where the request ledger of the Mac cfg configures
-// doesn't hold want on the day with the given date.
 func wantHeld(t *testing.T, cfg router.Config, date string, want []string) {
 	t.Helper()
 	if got := held(t, requestLines.files(cfg.StateDir), date); !slices.Equal(got, want) {
@@ -99,18 +82,14 @@ func wantHeld(t *testing.T, cfg router.Config, date string, want []string) {
 	}
 }
 
-// stageOthers marks the first folder staged in cfg's state directory another
-// Mac's export: of this build, holding its accounts record, where accounts
-// says so, else from before switchboard made ids.
+// accounts is whether it's an export of this build, holding its record, else
+// one from before switchboard made ids.
 func stageOthers(t *testing.T, cfg router.Config, accounts bool) {
 	t.Helper()
 	stageManifest(t, folder(cfg, 1), export.Manifest{Install: otherInstall, IDs: accounts, Accounts: accounts})
 }
 
-// A folder this Mac exported before the move names the accounts by their old
-// ids: its days are taken in under the ids the Mac's record made, a line the
-// Mac holds under the new id the same line as it, staged under the old, and
-// a day's summary counting the account under its new id.
+// A line held under the new id is the same line as one staged under the old.
 func TestThisMacsFolderExportedBeforeTheMoveIsTakenInUnderTheNewIDs(t *testing.T) {
 	cfg := importConfig(t)
 	putRecord(t, cfg.StateDir, movedWork)
@@ -143,11 +122,9 @@ func TestThisMacsFolderExportedBeforeTheMoveIsTakenInUnderTheNewIDs(t *testing.T
 	checkUnstaged(t, cfg)
 }
 
-// A folder another Mac exported after the move carries its accounts record,
-// which joins the Mac's: its days under the new ids are taken in as they
-// are, and those it kept from before the move, under the old ids, moved onto
-// the new by the record it carries; the account joins without its id before,
-// that Mac's own name for it.
+// It kept days from before the move under the old ids, and its record moves
+// them. The account joins without its old id, which is only that Mac's name for
+// it.
 func TestAFolderExportedAfterTheMoveIsTakenInByTheRecordItCarries(t *testing.T) {
 	cfg := importConfig(t)
 	putRecord(t, cfg.StateDir)
@@ -167,10 +144,8 @@ func TestAFolderExportedAfterTheMoveIsTakenInByTheRecordItCarries(t *testing.T) 
 	wantRecord(t, cfg.StateDir, identity.Entry{ID: workID, Organization: "test-org-work"})
 }
 
-// A folder another Mac exported before the move is refused, saying to export
-// it again from that Mac, nothing taken in: its ids are that Mac's own names.
-// Exported again once that Mac has moved, it's taken in by the record it
-// carries.
+// Its ids are that Mac's own names, so only an export with its record can be
+// told apart.
 func TestAnotherMacsFolderFromBeforeTheMoveIsRefusedUntilExportedAgain(t *testing.T) {
 	cfg := importConfig(t)
 	putRecord(t, cfg.StateDir, movedWork)
@@ -199,9 +174,6 @@ func TestAnotherMacsFolderFromBeforeTheMoveIsRefusedUntilExportedAgain(t *testin
 	wantRecord(t, cfg.StateDir, movedWork, identity.Entry{ID: "r7kq", Label: "team", Removed: stagedOn})
 }
 
-// This Mac's folder exported before the move, then again after it, holding
-// a day of both, has the day taken in once, under the ids the move made, the
-// record as it was.
 func TestThisMacsFolderBeforeAndAfterTheMoveCountsADayOnce(t *testing.T) {
 	cfg := importConfig(t)
 	team := identity.Entry{ID: "h7c2", Label: "team", Added: stagedOn, Removed: stagedOn, Was: "team"}
@@ -230,9 +202,6 @@ func TestThisMacsFolderBeforeAndAfterTheMoveCountsADayOnce(t *testing.T) {
 	wantRecord(t, cfg.StateDir, movedWork, team)
 }
 
-// A folder whose export.json says it holds its accounts record, which a sync
-// hasn't carried yet, is refused, saying so, nothing taken in; once the
-// record arrives, it's taken in.
 func TestAFolderWhoseRecordHasntSyncedIsRefusedUntilItHas(t *testing.T) {
 	cfg := importConfig(t)
 	putRecord(t, cfg.StateDir, movedWork)
@@ -257,8 +226,6 @@ func TestAFolderWhoseRecordHasntSyncedIsRefusedUntilItHas(t *testing.T) {
 	wantHeld(t, cfg, date, asMoved(requestLines.linesOf(date, 1)))
 }
 
-// This Mac's install id is read only where a folder needs it, so one that
-// doesn't read fails no import of a folder carrying its record.
 func TestAnInstallIDThatDoesntReadFailsNoImportThatDoesntNeedIt(t *testing.T) {
 	cfg := importConfig(t)
 	putRecord(t, cfg.StateDir, movedWork)
@@ -272,10 +239,8 @@ func TestAnInstallIDThatDoesntReadFailsNoImportThatDoesntNeedIt(t *testing.T) {
 	wantHeld(t, cfg, date, asMoved(requestLines.linesOf(date, 1)))
 }
 
-// An import judges the accounts this Mac configures by its config file as it
-// stands, as the record is kept in step with, never by the config the router
-// started with: an account added to the config since, which the record holds
-// as configured here, takes no label or organization from another Mac.
+// The config file has added an account since the router started, so it takes no
+// label or organization from another Mac.
 func TestAnImportJudgesTheAccountsConfiguredByTheConfigTheRecordFollows(t *testing.T) {
 	cfg := importConfig(t)
 	putRecord(t, cfg.StateDir, movedWork)
@@ -290,8 +255,6 @@ func TestAnImportJudgesTheAccountsConfiguredByTheConfigTheRecordFollows(t *testi
 	wantRecord(t, cfg.StateDir, movedWork, identity.Entry{ID: "h7c2"})
 }
 
-// A subscription the other Mac has under another id, and had under another
-// before, is taken in under this Mac's id, matched by its organization.
 func TestAnAccountUnderAnotherIDThereIsTakenInUnderThisMacsByItsOrganization(t *testing.T) {
 	cfg := importConfig(t)
 	personal := identity.Entry{ID: "qgr2", Organization: "test-org-personal", Added: stagedOn, Was: "personal"}
@@ -310,9 +273,7 @@ func TestAnAccountUnderAnotherIDThereIsTakenInUnderThisMacsByItsOrganization(t *
 	wantRecord(t, cfg.StateDir, personal)
 }
 
-// A day staged cut short, as one synced part of the way, is taken in of
-// every line that reads before the damage, under the new ids, and none
-// after it, warning of it, rather than failing the import.
+// The lines before the damage are taken in, and none after it.
 func TestADayStagedCutShortIsTakenInUnderTheNewIDsUpToTheDamage(t *testing.T) {
 	log := logstest.Capture(t)
 	cfg := importConfig(t)
@@ -331,8 +292,6 @@ func TestADayStagedCutShortIsTakenInUnderTheNewIDsUpToTheDamage(t *testing.T) {
 	checkUnstaged(t, cfg)
 }
 
-// A folder whose accounts record doesn't read is refused, saying so, nothing
-// taken in.
 func TestAFolderWhoseAccountsRecordDoesntReadIsRefused(t *testing.T) {
 	cfg := importConfig(t)
 	date := dateOf(10)

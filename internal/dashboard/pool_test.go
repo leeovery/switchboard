@@ -10,15 +10,10 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// acme is pool Acme shown, fenced, with three accounts, beside Default.
 var acme = status.ShownPool{ID: "q7mt", Label: "Acme", Dirs: []string{"~/Code/acme"}, Accounts: 3, Pools: 2}
 
-// emptyAcme is acme with no accounts.
 var emptyAcme = status.ShownPool{ID: "q7mt", Label: "Acme", Dirs: []string{"~/Code/acme"}, Pools: 2}
 
-// The title row names the pool shown after the badge, the tabs moved along,
-// once there's a second pool, at every width, the phone's included; never
-// with one pool, or none shown.
 func TestTheTitleRowNamesThePoolShownOnceThereIsASecond(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -59,9 +54,6 @@ func TestTheTitleRowNamesThePoolShownOnceThereIsASecond(t *testing.T) {
 	}
 }
 
-// The pool's label is drawn on its pool's hue, a space either side, as the
-// badge is on its own, and a click on a tab lands where the tab is drawn,
-// moved along after it.
 func TestThePoolsLabelIsOnItsHueAndTheTabsTargetsFollowIt(t *testing.T) {
 	pool := acme
 	pool.Turn = 120
@@ -87,10 +79,6 @@ func TestThePoolsLabelIsOnItsHueAndTheTabsTargetsFollowIt(t *testing.T) {
 	}
 }
 
-// A click on the pool's label presses P, turning to the next pool: its
-// target takes the cells the label is drawn on, its spaces with them, and
-// no more, at every width, a phone's and a label cut short included; where
-// the title row names no pool, there's none.
 func TestAClickOnThePoolsLabelPressesP(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -140,11 +128,6 @@ func TestAClickOnThePoolsLabelPressesP(t *testing.T) {
 	}
 }
 
-// A pool with no accounts says so on its status line, after how the router
-// stands and the restart it has due, which takes up any the config gives it,
-// in place of how it routes, whichever way the document was read. A pool the
-// router refuses to read, not knowing it, says how the router stands as it
-// answered, as one it knows does, whatever document is on screen.
 func TestThePoolWithNoAccountsSaysSoOnItsStatusLine(t *testing.T) {
 	probed := func(d *status.Document) {
 		d.Source, d.Fallback, d.Accounts = status.SourceProbe, status.Fallback{Router: status.RouterNotRunning}, nil
@@ -186,11 +169,6 @@ func TestThePoolWithNoAccountsSaysSoOnItsStatusLine(t *testing.T) {
 	}
 }
 
-// A pool with no accounts draws, on every tab, the page empty-pool-160
-// draws: what doesn't start, how to add an account or move one in, and how
-// long its directories stay fenced; no heading row, no view, nothing to
-// click on but its tabs, the pool's label and its keys, and nothing that
-// scrolls.
 func TestAPoolWithNoAccountsDrawsItsPageOnEveryTab(t *testing.T) {
 	doc := routed(func(d *status.Document) { d.Accounts, d.Best, d.Sessions = nil, "", 0 })
 	want := []string{
@@ -227,8 +205,6 @@ func TestAPoolWithNoAccountsDrawsItsPageOnEveryTab(t *testing.T) {
 	}
 }
 
-// On a phone, the page of a pool with no accounts wraps its lines at the
-// frame's edge, under the tabs' rows.
 func TestAPhonesPageOfAPoolWithNoAccountsWraps(t *testing.T) {
 	doc := routed(func(d *status.Document) { d.Accounts, d.Best, d.Sessions = nil, "", 0 })
 	f := Frame{Width: 52, Height: 30, View: Overview, Pool: emptyAcme, Policy: printPolicy}

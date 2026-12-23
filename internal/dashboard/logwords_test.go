@@ -11,18 +11,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// logNow is the moment the Log's frames are drawn at.
 var logNow = time.Date(2026, 10, 1, 14, 42, 7, 0, time.FixedZone("BST", 60*60))
 
-// loggedOn is the time given today, or on a day back, in logNow's zone.
 func loggedOn(daysBack, hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 1-daysBack, hour, minute, second, 0, logNow.Location())
 }
 
-// The heading's right, in the order it drops its parts: what alone hides
-// the lines, then what f does; a filter's count alone, as several things
-// hide lines; f alone with none hidden; and Events' count of today's, of
-// all of them where some are hidden. On a phone, the count muted and f.
 func TestTheLogsHeadingCountsInItsFormsInTheirDropOrder(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -54,10 +48,6 @@ func TestTheLogsHeadingCountsInItsFormsInTheirDropOrder(t *testing.T) {
 	}
 }
 
-// The heading's right is drawn as the frames draw it: Requests' count,
-// "35 hidden" whole, and Events' figures in text.secondary, the words after
-// them in text.muted, f bold accent.key; on a phone, the count all in
-// text.muted.
 func TestTheLogsHeadingCountIsInkedAsTheFramesDrawIt(t *testing.T) {
 	want := line{
 		{"35 hidden", secondaryInk}, {": checks and counts", mutedInk}, {"   ", ink{}}, {"f", keyInk}, {" what it shows", mutedInk},
@@ -74,10 +64,6 @@ func TestTheLogsHeadingCountIsInkedAsTheFramesDrawIt(t *testing.T) {
 	}
 }
 
-// Narrowing, the heading drops what hides the lines, then what f does,
-// before the filter is cut: each form taken where it leaves the filter
-// whole, the rule shrinking to nothing, in the cells from [ ] to the last
-// column.
 func TestTheLogsHeadingDropsItsRightsPartsBeforeCuttingTheFilter(t *testing.T) {
 	hidden := hiddenCount(35, "checks and counts").forms()
 	filtered := hiddenCount(830, "").forms()
@@ -111,8 +97,6 @@ func TestTheLogsHeadingDropsItsRightsPartsBeforeCuttingTheFilter(t *testing.T) {
 	}
 }
 
-// The filter is said as what it keeps: sessions, accounts, models, then
-// failed, " · " between, in text.faint; nothing where it keeps every line.
 func TestTheLogsFilterIsSaidAsWhatItKeeps(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -138,10 +122,6 @@ func TestTheLogsFilterIsSaidAsWhatItKeeps(t *testing.T) {
 	}
 }
 
-// The state line at 160 columns, and on a phone, says how the table stands
-// at its left and the count at its right: following, paused with what's new
-// since, not live with the ledger's lines to when, filtered to a session, and
-// of events.
 func TestTheLogsStateLineSaysHowTheTableStandsThenItsCount(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -172,9 +152,6 @@ func TestTheLogsStateLineSaysHowTheTableStandsThenItsCount(t *testing.T) {
 	}
 }
 
-// Narrowing, the state line drops its last clause, then its count, then is
-// cut; paused at a line of another day, or not live with lines to another,
-// it names the day; and not live with no lines read, it says no more.
 func TestTheLogsStateLineDropsItsClausesFromTheEndThenTheCount(t *testing.T) {
 	paused := logState{standing: logPaused, at: loggedOn(0, 14, 31, 13), fresh: 214, shown: 1240, noun: "line"}
 	notLive := logState{standing: logNotLive, at: loggedOn(0, 14, 40, 52), shown: 1198, noun: "line"}
@@ -216,9 +193,6 @@ func TestTheLogsStateLineDropsItsClausesFromTheEndThenTheCount(t *testing.T) {
 	}
 }
 
-// Paused, the state line is inked as the design draws it: ‖ bold
-// accent.attention, paused in text.secondary and its time in text.muted; ▼
-// in accent.key and its count bold; end bold accent.key.
 func TestTheLogsPausedStateLineIsInkedAsTheDesignDrawsIt(t *testing.T) {
 	state := logState{standing: logPaused, at: loggedOn(0, 14, 31, 13), fresh: 214, shown: 1240, noun: "line"}
 	got := state.line(68, logNow).inked()
@@ -231,18 +205,12 @@ func TestTheLogsPausedStateLineIsInkedAsTheDesignDrawsIt(t *testing.T) {
 	}
 }
 
-// dayRuleOf is the rule between Wed 30 Sep and Thu 1 Oct, the day that
-// ended's totals as given.
 func dayRuleOf(totals views.DayTotals) views.DayRule {
 	return views.DayRule{Ended: views.LedgerDay{Date: "2026-09-30"}, Began: views.LedgerDay{Date: "2026-10-01"}, Totals: totals}
 }
 
-// wedTotals are the day rule's figures, Wednesday's in the auto world.
 var wedTotals = views.DayTotals{Date: "2026-09-30", Requests: 1912, Sessions: 17, Limits: 2, Amount: usd(212)}
 
-// The day rule at 160 columns is inked as the design says: the days bold
-// text.primary, the figures text.secondary, the limits bold
-// state.destructive and the worth bold text.secondary.
 func TestTheDayRuleIsInkedAsTheDesignSays(t *testing.T) {
 	got := logDayRule(dayRuleOf(wedTotals), 158)
 	inks := line{
@@ -254,9 +222,6 @@ func TestTheDayRuleIsInkedAsTheDesignSays(t *testing.T) {
 	}
 }
 
-// Narrow, the day rule drops its summary's parts from the end, each where it
-// would leave fewer than three cells of rule; then the two days stand alone,
-// their rule as long as the room leaves; then they're cut.
 func TestTheDayRuleDropsItsSummarysPartsFromTheEndKeepingThreeCellsOfRule(t *testing.T) {
 	ruled := func(n int) string { return "  " + rule(n) + "  " }
 	tests := []struct {
@@ -288,9 +253,6 @@ func TestTheDayRuleDropsItsSummarysPartsFromTheEndKeepingThreeCellsOfRule(t *tes
 	}
 }
 
-// A part of the day rule's summary that would say none is left out; one is
-// said as one; a worth part unpriced ends in +, and one all unpriced says
-// so alone.
 func TestTheDayRuleLeavesOutWhatWouldSayNone(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -315,9 +277,6 @@ func TestTheDayRuleLeavesOutWhatWouldSayNone(t *testing.T) {
 	}
 }
 
-// At the top of the oldest day kept, a line says how long the ledger keeps
-// its lines, or, keeping them for good, that it's the ledger's first day; in
-// text.faint, cut where it runs long.
 func TestTheOldestDaysLineSaysHowLongTheLedgerKeepsItsLines(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -340,7 +299,6 @@ func TestTheOldestDaysLineSaysHowLongTheLedgerKeepsItsLines(t *testing.T) {
 	}
 }
 
-// With nothing today, each table says so in text.faint.
 func TestTheLogsTablesSayWhenTheyreEmpty(t *testing.T) {
 	for _, tt := range []struct {
 		l    line

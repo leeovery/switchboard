@@ -8,17 +8,9 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so no package but filelock can take
-// a file lock of its own, rather than through filelock, its one owner,
-// without failing here. A test may: it holds a lock as another process
-// would, to see what the code under test does.
-
-// lockOwner is the one package, by directory from the module's root, that
-// takes a file lock.
+// Test files may lock, as another process would, so only others are read.
 const lockOwner = "internal/filelock"
 
-// lockCalls are the calls that take a file lock, by their full names: flock
-// and fcntl's, the standard library's and golang.org/x/sys/unix's.
 var lockCalls = []string{
 	"syscall.Flock",
 	"syscall.FcntlFlock",
@@ -26,7 +18,6 @@ var lockCalls = []string{
 	"golang.org/x/sys/unix.FcntlFlock",
 }
 
-// lockFix is the fix a breach gives.
 const lockFix = "take the lock through internal/filelock, adding what it lacks there"
 
 func TestOnlyFilelockTakesAFileLock(t *testing.T) {
@@ -50,9 +41,6 @@ func TestTheLockGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// locksTaken are where the non-test files of the packages in dirs, of the
-// module at root with the given path, take a file lock, or hand on what
-// takes one as a value.
 func locksTaken(t *testing.T, root, module string, dirs []string) []string {
 	t.Helper()
 	calls := make(map[string]sourcecheck.CallBan, len(lockCalls))
@@ -62,14 +50,10 @@ func locksTaken(t *testing.T, root, module string, dirs []string) []string {
 	return sourcecheck.Check(t, root, module, sourcecheck.Rule{Names: sourcecheck.NamesIn(module), Calls: calls}, dirs, sourcecheck.Allowance{})
 }
 
-// lockSays says how calling what's named breaks the rule.
 func lockSays(name string) string {
 	return name + " takes a file lock outside " + lockOwner + "; " + lockFix
 }
 
-// lockFixture is a module whose filelock takes a lock, as it may, and a
-// store that takes each kind itself, and hands one on as a value, beside a
-// test of its own that takes one, as a test may.
 var lockFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/filelock/filelock.go": `package filelock

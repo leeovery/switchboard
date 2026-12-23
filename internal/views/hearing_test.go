@@ -12,10 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// anHoursStream is an hour of a busy day's request stream, as the watch
-// keeps it, heard through a Hearing of its own: of each of the sessions
-// given, as many requests, one every 6 seconds back from now, each ended;
-// and those sessions, as the router lists them.
 func anHoursStream(sessions, requests int) ([]status.Session, views.Stream) {
 	var listed []status.Session
 	s := views.Stream{Live: true, Requests: make(map[string]views.Told)}
@@ -34,9 +30,6 @@ func anHoursStream(sessions, requests int) ([]status.Session, views.Stream) {
 	return listed, s.HeardBy(new(views.Hearing))
 }
 
-// BenchmarkRunningOfAnHoursStream is SESSIONS and ROUTING at a frame, as
-// each reads RunningOf: of ten sessions with 600 requests each in the hour,
-// a heavy run of several subscriptions, the stream heard as it changed.
 func BenchmarkRunningOfAnHoursStream(b *testing.B) {
 	sessions, s := anHoursStream(10, 600)
 	m := runningDoc().At(now, claude.Policy())
@@ -46,11 +39,6 @@ func BenchmarkRunningOfAnHoursStream(b *testing.B) {
 	}
 }
 
-// RunningOf, as SESSIONS and ROUTING read it at each frame drawn while
-// anything moves, hears the request stream once as what it told changes,
-// not at each frame: a frame of an hour's stream, 600 requests of each of
-// ten sessions, costs what a frame of one request each does, in the times
-// it allocates and the bytes.
 func TestAFrameOfAnHoursStreamCostsWhatOneOfAMinutesDoes(t *testing.T) {
 	m := runningDoc().At(now, claude.Policy())
 	frame := func(requests int) (allocs float64, bytes uint64) {
@@ -66,8 +54,6 @@ func TestAFrameOfAnHoursStreamCostsWhatOneOfAMinutesDoes(t *testing.T) {
 	}
 }
 
-// bytesPerRun is how many bytes f allocates a run, on average, over the
-// runs given, after one to warm it.
 func bytesPerRun(runs int, f func()) uint64 {
 	f()
 	var before, after runtime.MemStats
@@ -79,10 +65,6 @@ func bytesPerRun(runs int, f func()) uint64 {
 	return (after.TotalAlloc - before.TotalAlloc) / uint64(runs)
 }
 
-// A Stream given a Hearing is heard once for every look at it, and again as
-// what it told changes: its requests, which are another map once any
-// changes, as a Stream's map is its own, copied before it changes; and
-// whether it's live.
 func TestAStreamHeardOnceIsHeardAgainAsWhatItToldChanges(t *testing.T) {
 	sessions := []status.Session{{ID: asking, Assignments: []status.Assignment{seatOn(opus, "opus", "side", status.ReasonNew, 30*time.Minute, time.Minute, "")}}}
 	m := runningDoc().At(now, claude.Policy())
@@ -101,8 +83,7 @@ func TestAStreamHeardOnceIsHeardAgainAsWhatItToldChanges(t *testing.T) {
 	}
 	ended := sent
 	ended.Ended, ended.Heard = now, now
-	// What a Stream's own map holds never changes where it lies: changed so
-	// here, the hearing held stands, as the stream was heard the once.
+	// Changed in place, which no real Stream does, to show the held hearing stands.
 	s.Requests["r1"] = ended
 	if got := doing(s); got != views.Asking {
 		t.Errorf("its map changed where it lies, it's doing %d, want asking still, as heard the once", got)

@@ -19,8 +19,6 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// pooledAccounts are threeAccounts in two pools: work, the primary, and
-// personal in Default, unfenced; and side in Acme, fenced to ~/Code/acme.
 const pooledAccounts = `
 [[account]]
 id    = "work"
@@ -47,8 +45,6 @@ label = "Acme"
 dirs  = ["~/Code/acme"]
 `
 
-// startingIn has commands run with deps start in the directory at rel in
-// their home directory.
 func startingIn(t *testing.T, deps *cli.Deps, rel string) {
 	t.Helper()
 	home, err := deps.HomeDir()
@@ -58,7 +54,6 @@ func startingIn(t *testing.T, deps *cli.Deps, rel string) {
 	deps.Getwd = func() (string, error) { return filepath.Join(home, rel), nil }
 }
 
-// pooledSetup is serve set up with pooledAccounts.
 func pooledSetup(t *testing.T, env map[string]string) *serveSetup {
 	t.Helper()
 	srv := newServeSetup(t, fakeClaudeAPI(t), env)
@@ -74,8 +69,8 @@ func TestRunStartsASessionInItsDirectorysPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A worktree of a repository in Acme's directory, made beside it, as git
-	// links one.
+	// A worktree of a repository in Acme's directory, made beside it, as git links
+	// one.
 	writeAt(t, filepath.Join(home, "Code", "acme", ".git", "worktrees", "feature", "commondir"), "../..\n")
 	writeAt(t, filepath.Join(home, "Code", "acme-feature", ".git"), "gitdir: "+filepath.Join(home, "Code", "acme", ".git", "worktrees", "feature")+"\n")
 	tests := []struct {
@@ -132,13 +127,8 @@ func TestRunStartsASessionInItsDirectorysPool(t *testing.T) {
 	}
 }
 
-// withinPID is the process id of a claude started within a session run
-// started, whose claude keeps run's, testPID.
 const withinPID = 6001
 
-// sessionProcesses are the processes running for a claude started within a
-// session, as launch.Processes tells of them: its own, withinPID, started by
-// the session's claude, testPID, whose environment is env.
 type sessionProcesses struct {
 	env []string
 }
@@ -163,10 +153,6 @@ func (s sessionProcesses) Environ(pid int) ([]string, bool) {
 	return nil, false
 }
 
-// A claude started within a session run started in a fence, in a directory
-// outside every fence and repository, as Claude Code's scratchpads are, is
-// found within the session through the processes run is told of, and starts
-// in its pool, on its account.
 func TestRunWithinASessionStartsInItsPool(t *testing.T) {
 	srv := pooledSetup(t, nil)
 	srv.start(t)
@@ -270,8 +256,6 @@ func TestRunOnItsOwnLoginStartsOutsideEveryFence(t *testing.T) {
 	}
 }
 
-// serveHealth answers GET /health with h on the control socket of the
-// router commands run with deps ask.
 func serveHealth(t *testing.T, deps cli.Deps, h router.Health) {
 	t.Helper()
 	serveRouter(t, router.SocketPath(stateDir(t, deps)), new(atomic.Int64), map[string]http.HandlerFunc{
@@ -279,8 +263,6 @@ func serveHealth(t *testing.T, deps cli.Deps, h router.Health) {
 	})
 }
 
-// pooledHealth is the health answer of a router routing by pooledAccounts'
-// pools, for commands run with deps, which listens at 127.0.0.1:4747.
 func pooledHealth(t *testing.T, deps cli.Deps) router.Health {
 	t.Helper()
 	home, err := deps.HomeDir()
@@ -299,7 +281,7 @@ func pooledHealth(t *testing.T, deps cli.Deps) router.Health {
 func TestRunThroughARouterThatDoesntKnowThePools(t *testing.T) {
 	tests := []struct {
 		name string
-		// down is SWITCHBOARD_WHEN_ROUTER_DOWN, "" where it's unset.
+		// "" where unset.
 		down      string
 		want      result
 		wantToken string
@@ -326,7 +308,6 @@ func TestRunThroughARouterThatDoesntKnowThePools(t *testing.T) {
 				env["SWITCHBOARD_WHEN_ROUTER_DOWN"] = tt.down
 			}
 			srv := pooledSetup(t, env)
-			// A router from before pools, waited for a moment to take them up.
 			serveHealth(t, srv.deps, router.Health{OK: true, Listen: "127.0.0.1:4747", StripsOwnHeaders: true})
 			srv.deps.Patience.TakeUp = 10 * time.Millisecond
 			startingIn(t, &srv.deps, "Code/acme/api")
@@ -371,9 +352,6 @@ func TestRunWithoutAConfigItCanReadRoutesInThePoolTheRouterSays(t *testing.T) {
 	}
 }
 
-// invalidPooled is pooledAccounts in a config otherwise invalid, for a key
-// from before the token files; and invalidPools the same, its pools breaking
-// the config's rules for them, Acme's two directories overlapping.
 var (
 	invalidPooled = strings.Replace(pooledAccounts, "label = \"Side\"\n", "label = \"Side\"\ntoken_env = \"CLAUDE_TOKEN_SIDE\"\n", 1)
 	invalidPools  = strings.Replace(invalidPooled, `dirs  = ["~/Code/acme"]`, `dirs  = ["~/Code/acme", "~/Code/acme/api"]`, 1)
@@ -382,15 +360,11 @@ var (
 func TestRunWithoutAConfigItCanReadNorTheRouterReadsTheConfigsPools(t *testing.T) {
 	const unreadable = "[[pool]\n"
 	tests := []struct {
-		name   string
-		config string
-		dir    string
-		// unmoved has the move to pools not done, and kept the accounts
-		// record keep pooledAccounts' pools.
-		unmoved bool
-		kept    bool
-		// wantSaid is what stderr hears after the config's error, and
-		// wantStarted whether claude starts.
+		name        string
+		config      string
+		dir         string
+		unmoved     bool
+		kept        bool
 		wantSaid    string
 		wantStarted bool
 	}{
@@ -484,16 +458,12 @@ func TestRunWithoutAConfigItCanReadNorTheRouterReadsTheConfigsPools(t *testing.T
 
 func TestRunOnItsOwnLoginWithoutAConfigItCanReadNeverStartsInsideAFence(t *testing.T) {
 	const inside = "~/Code/acme/api is in pool Acme, where claude never starts on its own login"
-	// The pools, breaking the config's rules: Acme's directory relative, and
-	// Acme unfenced beside Default.
+	// Acme's directory relative, and Acme unfenced beside Default.
 	relative := strings.Replace(pooledAccounts, `dirs  = ["~/Code/acme"]`, `dirs  = ["Code/acme"]`, 1)
 	twoUnfenced := strings.Replace(pooledAccounts, "dirs  = [\"~/Code/acme\"]\n", "", 1)
 	tests := []struct {
-		name   string
-		config string
-		// answering has the router answer with pooledAccounts' pools; dir is
-		// where claude starts in the home directory, and wantWhy why it's
-		// refused.
+		name      string
+		config    string
 		answering bool
 		dir       string
 		wantWhy   string
@@ -555,8 +525,6 @@ func TestRunWithoutFindingTheRouterNeverStartsOnItsOwnLoginInsideAFence(t *testi
 	env := map[string]string{"SWITCHBOARD_CONFIG": writeConfig(t, pooled), "SWITCHBOARD_WHEN_ROUTER_DOWN": "direct"}
 	deps := testDeps(env, t.TempDir())
 	handed := recordHandOffs(t, &deps)
-	// Without a home directory, the state directory the router's socket and
-	// the token files are in can't be located.
 	deps.HomeDir = func() (string, error) { return "", errors.New("no home directory") }
 	deps.Getwd = func() (string, error) { return filepath.Join(acme, "api"), nil }
 	env["PATH"] = filepath.Dir(handed.claude)
@@ -574,9 +542,6 @@ func TestRunWithoutFindingTheRouterNeverStartsOnItsOwnLoginInsideAFence(t *testi
 	}
 }
 
-// unpooledSetup is serve set up with threeAccounts, a config naming no pools,
-// as one put back by hand once the move to pools is done, as newServeSetup
-// marks it.
 func unpooledSetup(t *testing.T, env map[string]string) *serveSetup {
 	t.Helper()
 	srv := newServeSetup(t, fakeClaudeAPI(t), env)
@@ -585,9 +550,6 @@ func unpooledSetup(t *testing.T, env map[string]string) *serveSetup {
 	return srv
 }
 
-// keepPooledAccounts has the accounts record in the state directory dir keep
-// pooledAccounts' pools as this Mac's config last wrote them: work, the
-// primary, and personal in Default, side in Acme, fenced to ~/Code/acme.
 func keepPooledAccounts(t *testing.T, dir string) {
 	t.Helper()
 	added := testNow.Add(-24 * time.Hour)
@@ -702,19 +664,13 @@ func TestRunAfterTheMoveToPoolsTakesThePoolsOfAConfigNamingNone(t *testing.T) {
 	})
 }
 
-// A router that fails closed, its config naming no pools and the accounts
-// record unreadable to it, routes nothing until it can tell the pools, so
-// launch routes through it whatever when_router_down says, and never takes it
-// for down: going direct, or on Claude Code's own login, inside a fence the
-// record keeps would go past the pools.
 func TestRunThroughARouterThatFailedClosedNeverGoesPastIt(t *testing.T) {
 	const reason = "the config names no pools and the accounts record can't be read, so the pool each account is in can't be told"
 	closed := router.Health{Reason: reason, Listen: "127.0.0.1:4747", StripsOwnHeaders: true, ReportsPools: true}
 	routed := result{stderr: "switchboard: the router is unhealthy (" + reason + ") — starting claude through it all the same\n"}
 	through := map[string]string{"ANTHROPIC_BASE_URL": "http://127.0.0.1:4747", "CLAUDE_CODE_OAUTH_TOKEN": "test-token-side", "SWITCHBOARD_POOL": "q7mt"}
 	tests := []struct {
-		name string
-		// down is SWITCHBOARD_WHEN_ROUTER_DOWN.
+		name    string
 		down    string
 		args    []string
 		want    result

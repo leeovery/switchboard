@@ -17,32 +17,26 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// defaultHold is the hold curve the document gives before a day of answers:
-// all of an account's use still on it at 1, 3, 6, 12, 24 and 48 hours.
 var defaultHold = []status.HoldPoint{
 	{Hours: 1, Share: 1}, {Hours: 3, Share: 1}, {Hours: 6, Share: 1},
 	{Hours: 12, Share: 1}, {Hours: 24, Share: 1}, {Hours: 48, Share: 1},
 }
 
-// sameHold reports whether two hold curves match, to within rounding.
 func sameHold(got, want []status.HoldPoint) bool {
 	return slices.EqualFunc(got, want, func(g, w status.HoldPoint) bool { return near(g.Hours, w.Hours) && near(g.Share, w.Share) })
 }
 
 func TestAnAnswerReachesTheHoldCurveByItsTokensAndItsSessionsTimeOnItsAccount(t *testing.T) {
-	// answered is what claudetest's answers weigh, their closing usage 3
-	// tokens in, 120 out, 512 written to the cache and 40,000 read from it.
+	// claudetest's answers use 3 tokens in, 120 out, 512 written to the cache
+	// and 40,000 read from it.
 	const answered = 3 + 5*120 + 1.25*512 + 0.1*40000
 	tests := []struct {
 		name string
-		// path is the request's, /v1/messages unless it says, of session.
+		// path is /v1/messages if "".
 		path, session string
-		// work and side are the answers of each, in turn.
-		work, side []answer
-		// weight is what the curve takes in, from a session on its account
-		// for onAccount: none where it takes in nothing.
-		weight    float64
-		onAccount time.Duration
+		work, side    []answer
+		weight        float64
+		onAccount     time.Duration
 	}{
 		{
 			name:    "a message answered whole, its session on work three hours, kept there since",
@@ -70,9 +64,6 @@ func TestAnAnswerReachesTheHoldCurveByItsTokensAndItsSessionsTimeOnItsAccount(t 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				// Session one came to work three hours before, and stuck
-				// there ten minutes before. Side has room too, and its quota
-				// needs using sooner.
 				r := newTestRouter(t, at(start), &stubProber{})
 				r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 				r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
@@ -91,8 +82,6 @@ func TestAnAnswerReachesTheHoldCurveByItsTokensAndItsSessionsTimeOnItsAccount(t 
 }
 
 func TestASessionsTimeOnItsAccountRunsFromWhenItCameThere(t *testing.T) {
-	// Session one came to work at start; what befell it after, each test
-	// has, and its time on each account is read three hours on.
 	req := Request{ID: "a1b2c3d4", Session: "one", Model: opus}
 	other := Request{ID: "e5f6a7b8", Session: "one", Model: opus}
 	toSide := decision{account: "side", reason: "moved: work hit its limit"}
@@ -170,8 +159,6 @@ func TestTheDocumentGivesTheHoldCurve(t *testing.T) {
 		t.Errorf("before any answer, the hold curve is %+v, learning %v, want the default, %+v, learning", got.Hold, got.Learning, defaultHold)
 	}
 
-	// An answer from a session new to its account, and 25 hours on, one
-	// weighing as much from a session on its account for 30.
 	s.answered(quota.Tokens{Input: 1000}, 0, start)
 	clock.now = start.Add(25 * time.Hour)
 	s.answered(quota.Tokens{Output: 200}, 30*time.Hour, clock.now)
@@ -217,7 +204,6 @@ func TestTheHoldCurveOutlivesARestart(t *testing.T) {
 func TestAStateFileWithoutAHoldCurveOrWithAnOddOneLoadsWholeWithTheDefault(t *testing.T) {
 	tests := []struct {
 		name string
-		// hold is the file's hold field, with its comma, or none.
 		hold string
 	}{
 		{name: "none, as from before it was kept"},

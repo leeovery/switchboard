@@ -17,17 +17,12 @@ import (
 	"testing"
 )
 
-// earlierDate is the day of the compressed file an earlier build's compress
-// wrote, in testdata: of {"n":1} and {"n":2}, compressed; then {"n":3} and a
-// line cut short, compressed after them, the clock set back to the day; then
-// {"n":5}, compressed after a line ending, again so.
+// testdata holds this day's compressed file as an earlier build wrote it, over three
+// compresses, the second ending in a line cut short.
 const earlierDate = "2026-09-25"
 
-// earlierLines are the lines the earlier build's compressed file gives.
 const earlierLines = "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n{\"n\":\n{\"n\":5}\n"
 
-// earlierFile returns the compressed file an earlier build's compress wrote,
-// as testdata holds it.
 func earlierFile(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", compressedFile(earlierDate).name("requests")))
@@ -83,9 +78,7 @@ func TestACompressStoppedPartwayIsFinishedByTheNextOnce(t *testing.T) {
 	torn := older + `{"n":`
 	tests := []struct {
 		name string
-		// members are those the compressed file holds before, plain the plain
-		// file, stopped how the compress stopped, and appended what's
-		// appended to the plain file before the next.
+		// plain is what the compress stopped on, and appended what's added to it before the next.
 		members  []string
 		plain    string
 		stopped  func(t *testing.T, f *Files)
@@ -225,15 +218,11 @@ func TestACompressStoppedPartwayIsFinishedByTheNextOnce(t *testing.T) {
 	}
 }
 
-// addingPlain adds the plain file of earlierDate to its compressed file, as a
-// compress stopped before it removed the plain file does.
 func addingPlain(t *testing.T, f *Files) {
 	t.Helper()
 	addPlainOf(t, f, earlierDate)
 }
 
-// addPlainOf adds the plain file of the day with the given date to its
-// compressed file, as addPlain does.
 func addPlainOf(t *testing.T, f *Files, date string) {
 	t.Helper()
 	plain, err := os.Open(f.path(plainFile(date)))
@@ -247,19 +236,14 @@ func addPlainOf(t *testing.T, f *Files, date string) {
 }
 
 func TestACompressStoppedAnywhereGivesWhatOneNeverStoppedDoes(t *testing.T) {
-	// sequences is as many as run in a few seconds under the race detector.
 	const sequences = 300
 	rng := rand.New(rand.NewPCG(26, 10))
 	for i := range sequences {
 		steps := someSteps(rng)
 		got, unread := playedOut(t, steps, true)
 		want, most := playedOut(t, steps, false)
-		// A line cut short to a bare start of one, the last of a compressed
-		// file's members, can be taken as the start of the first line of a
-		// plain file written for the day after, as the files can't tell it from
-		// a stopped compress's: that line reads whole, and the one cut short
-		// unread no more. The twin, of one member, never has it at a member's
-		// start.
+		// The files can't tell a last member's line cut short to a bare start from a stopped compress's,
+		// so that line may read whole. With one member it never starts a member.
 		if !slices.Equal(got, want) || unread > most {
 			t.Fatalf("sequence %d, %v: the day reads %q, %d unread; want %q, no more than %d unread, as when no compress stopped",
 				i, steps, got, unread, want, most)
@@ -267,18 +251,11 @@ func TestACompressStoppedAnywhereGivesWhatOneNeverStoppedDoes(t *testing.T) {
 	}
 }
 
-// step is a step of what befalls a day's files: lines appended to its plain
-// file, a compress stopped once it had written the compressed file, before it
-// removed the plain one, or a compress.
 type step struct {
 	kind  string
 	lines string
 }
 
-// someSteps returns a few steps, the first lines appended, each line
-// appended different from every other, and some of them cut short anywhere,
-// as a crash or a full disk leaves one: to a bare start of a line, such as
-// {"n":, which starts every line, as likely as not.
 func someSteps(rng *rand.Rand) []step {
 	n := 0
 	appended := func() step {
@@ -313,7 +290,6 @@ func someSteps(rng *rand.Rand) []step {
 }
 
 func TestADayAStoppedCompressLeftReadsAsItDoesOnceCompressed(t *testing.T) {
-	// sequences is as many as run in a few seconds under the race detector.
 	const sequences = 300
 	rng := rand.New(rand.NewPCG(10, 26))
 	for i := range sequences {
@@ -330,9 +306,6 @@ func TestADayAStoppedCompressLeftReadsAsItDoesOnceCompressed(t *testing.T) {
 	}
 }
 
-// playedOut plays steps out on a day's files, as played does, then
-// compresses the day, and returns the lines a read of it gives, and how many
-// it couldn't read.
 func playedOut(t *testing.T, steps []step, stopping bool) (read []string, unread int) {
 	t.Helper()
 	f, plain := played(t, steps, stopping)
@@ -342,9 +315,6 @@ func playedOut(t *testing.T, steps []step, stopping bool) (read []string, unread
 	return readJSON(f, earlierDate)
 }
 
-// played plays steps out on a day's files, its stopped compresses stopping
-// where stopping is set, and doing nothing where it isn't, and returns the
-// files, and whether the day has a plain file.
 func played(t *testing.T, steps []step, stopping bool) (f *Files, plain bool) {
 	t.Helper()
 	f = requestLedger(t.TempDir())
@@ -363,7 +333,6 @@ func played(t *testing.T, steps []step, stopping bool) (f *Files, plain bool) {
 	return f, plain
 }
 
-// compressingDay compresses the day of earlierDate.
 func compressingDay(t *testing.T, f *Files) {
 	t.Helper()
 	if err := f.compress(earlierDate); err != nil {
@@ -371,8 +340,6 @@ func compressingDay(t *testing.T, f *Files) {
 	}
 }
 
-// appendingPlain appends lines, where there are any, to the plain file of
-// earlierDate, as Append does.
 func appendingPlain(t *testing.T, f *Files, lines string) {
 	t.Helper()
 	if lines == "" {
@@ -383,9 +350,6 @@ func appendingPlain(t *testing.T, f *Files, lines string) {
 	}
 }
 
-// leavingTemp leaves what a compress stopped before it renamed the
-// compressed file of earlierDate into place leaves: the file it was writing,
-// cut short, beside it.
 func leavingTemp(t *testing.T, f *Files) {
 	t.Helper()
 	member := gzipOf(t, linesOf(`{"n":2}`))
@@ -393,14 +357,10 @@ func leavingTemp(t *testing.T, f *Files) {
 }
 
 func TestCompressingABigDayNeverHoldsItWhole(t *testing.T) {
-	// size is how long each of the files runs to: lines all different, as a
-	// day's are.
 	const size = 4 << 20
 	compressed, plain := bigLines("a", size), bigLines("b", size)
 	tests := []struct {
-		name string
-		// members are what the compressed file holds before, and want what it
-		// gives after.
+		name    string
 		members []string
 		want    string
 	}{
@@ -428,8 +388,6 @@ func TestCompressingABigDayNeverHoldsItWhole(t *testing.T) {
 	}
 }
 
-// bigLines returns numbered lines, each marked with mark, to as many bytes
-// as most, at least.
 func bigLines(mark string, most int) string {
 	var lines bytes.Buffer
 	for n := 0; lines.Len() < most; n++ {
@@ -438,9 +396,7 @@ func bigLines(mark string, most int) string {
 	return lines.String()
 }
 
-// allocatedBy returns how many bytes do allocates, as the runtime counts
-// them: those any other goroutine allocates meanwhile too, which no test
-// running alone has.
+// allocatedBy counts other goroutines' allocations too, so its test can't run in parallel.
 func allocatedBy(t *testing.T, do func()) uint64 {
 	t.Helper()
 	var before, after runtime.MemStats
@@ -450,7 +406,6 @@ func allocatedBy(t *testing.T, do func()) uint64 {
 	return after.TotalAlloc - before.TotalAlloc
 }
 
-// sumOf returns the SHA-256 of the lines the file of f gives.
 func sumOf(t *testing.T, f *Files, file dayFile) [sha256.Size]byte {
 	t.Helper()
 	src, err := os.Open(f.path(file))
@@ -469,7 +424,6 @@ func sumOf(t *testing.T, f *Files, file dayFile) [sha256.Size]byte {
 	return [sha256.Size]byte(sum.Sum(nil))
 }
 
-// put writes data to a file at path, the user's alone.
 func put(t *testing.T, path string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -477,7 +431,6 @@ func put(t *testing.T, path string, data []byte) {
 	}
 }
 
-// written returns the file of f as it's written.
 func written(t *testing.T, f *Files, file dayFile) []byte {
 	t.Helper()
 	data, err := os.ReadFile(f.path(file))
@@ -487,7 +440,6 @@ func written(t *testing.T, f *Files, file dayFile) []byte {
 	return data
 }
 
-// membersIn returns how many gzip members data holds.
 func membersIn(t *testing.T, data []byte) int {
 	t.Helper()
 	src := bytes.NewReader(data)

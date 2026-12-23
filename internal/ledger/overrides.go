@@ -7,15 +7,9 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// With returns the table with the config's prices in place of its own, the
-// table itself left as it is. A price the config gives prices every day
-// alike, rather than from a day of its own; one it leaves out keeps the
-// table's. A model the table doesn't know is priced only where the config
-// gives every kind of token's price, its web searches at the table's price,
-// and US-only inference unpriced; With gives, in order, the ids of those it
-// passes over, as the config doesn't give every price, for its caller to
-// tell of. Overridden is set where any of the config's prices stands in
-// place of the table's.
+// It leaves t as it is. The config's prices apply to every day alike. A model the table doesn't
+// know needs every token price: the ids it passes over for want of one are returned, for the caller
+// to tell of.
 func (t Table) With(prices config.Prices) (Table, []string) {
 	t.Models, t.Plans = slices.Clone(t.Models), slices.Clone(t.Plans)
 	var passed []string
@@ -30,11 +24,7 @@ func (t Table) With(prices config.Prices) (Table, []string) {
 	return t, passed
 }
 
-// priceModel prices the model with the given id as the config does, in
-// place of the table's prices of each kind of token it gives: the model's
-// every id among them, as they're one model. It reports false for a model
-// the table doesn't know whose every price the config doesn't give, which it
-// passes over.
+// It prices all the model's ids.
 func (t *Table) priceModel(id string, given config.ModelPrices) bool {
 	switch i := slices.IndexFunc(t.Models, func(m Model) bool { return slices.Contains(m.IDs, id) }); {
 	case i < 0 && !given.Complete():
@@ -54,7 +44,6 @@ func (t *Table) priceModel(id string, given config.ModelPrices) bool {
 	return true
 }
 
-// pricePlan prices the plan with the given id at monthly, every day alike.
 func (t *Table) pricePlan(id string, monthly Picodollars) {
 	i := slices.IndexFunc(t.Plans, func(p Plan) bool { return p.ID == id })
 	if i < 0 {
@@ -64,7 +53,6 @@ func (t *Table) pricePlan(id string, monthly Picodollars) {
 	t.Overridden = true
 }
 
-// with returns p with each price given in place of its own.
 func (p Prices) with(given config.ModelPrices) Prices {
 	for _, set := range []struct {
 		price *Picodollars

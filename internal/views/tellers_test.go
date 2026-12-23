@@ -12,20 +12,13 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// saying reads a fact the Log's Events and LATELY both say of an event of
-// the kinds given off each one's words, as one or more parts: the Log's what
-// happened, as loggedAlike puts it, and LATELY's sentence in full.
 type saying struct {
 	fact           string
 	kinds          []string
 	logged, lately *regexp.Regexp
 }
 
-// sayings are the facts both tellers say: when the account a move's choice
-// passed over runs out, by the clock, whatever day each names; the sessions
-// a limit, a cap, a refusal or a hold moved, counted, and where to; and the
-// windows an event names. Those one teller leaves unsaid by design, as
-// LATELY a cap's windows, are left out.
+// What one teller leaves unsaid by design, as LATELY leaves a cap's windows, is left out.
 var sayings = []saying{
 	{
 		fact: "when the account passed over runs out", kinds: []string{status.EventMoved},
@@ -54,12 +47,8 @@ var sayings = []saying{
 	},
 }
 
-// loggedAlike puts the Log's words for one session moved, and for several
-// accounts, as LATELY's are, so the two read alike.
 var loggedAlike = strings.NewReplacer("its session moves to", "its 1 sessions move to", "another account", "other accounts")
 
-// readOff is what re reads off words: its parts, " " between them, or "" where
-// it reads none.
 func readOff(re *regexp.Regexp, words string) string {
 	parts := re.FindStringSubmatch(words)
 	if parts == nil {
@@ -68,10 +57,6 @@ func readOff(re *regexp.Regexp, words string) string {
 	return strings.Join(parts[1:], " ")
 }
 
-// For the same events, the document's at each hard moment, the Log's Events
-// and LATELY say the same of each fact both say, each read off its words, as
-// both take the facts from one owner: none where one says none. Every fact
-// is said by both somewhere among the moments.
 func TestTheLogAndLATELYSayTheSameFactsOfTheSameEvents(t *testing.T) {
 	saidByBoth := make(map[string]bool)
 	for _, hm := range viewstest.EventMoments() {

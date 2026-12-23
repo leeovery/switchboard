@@ -16,33 +16,24 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The cells a row of ROUTING's, an account's, or of SESSIONS', a session's,
-// keeps between its parts: its words' end and what follows them, ● pinned,
-// where it shows, or its sessions; ● pinned and the sessions; and the
-// sessions and the trace.
 const (
 	wordsGap      = 2
 	pinnedApart   = 3
 	sessionsApart = 3
 )
 
-// The cells of the parts of a row of ROUTING's that flex, as routingParts
-// lays them: the words' least and most, their most what they had at 173
-// columns before they flexed, so those rows read as they did; and the
-// trace's least.
+// wordsMost is what the words had at 173 columns before they flexed, so those
+// rows read as they did.
 const (
 	wordsLeast = 20
 	wordsMost  = 61
 	traceLeast = 24
 )
 
-// narrowTail is how many cells short of the frame's edge an account's trace
-// ends where it's two rows an account, its sessions and its rate after it.
+// narrowTail leaves an account's two-row trace room for its sessions and rate
+// after it.
 const narrowTail = 20
 
-// The parts of a row of ROUTING's, in routingParts' order: the name column,
-// the words of how the account stands, its sessions, its trace, as its share
-// beside the words and what's past it, and its rate's tail.
 const (
 	rowNames = iota
 	rowWords
@@ -52,14 +43,9 @@ const (
 	rowTail
 )
 
-// routingParts are the parts of a row of ROUTING's across the frame, as flex
-// lays them, the name column names cells: the name column, its sessions
-// sessionsCells wide, wordsGap after the words, and its rate's traceTail,
-// fixed; and the words and the trace, half of what's left each, the words
-// up to wordsMost, the trace taking the rest. The words' natural is the
-// trace's least, so the two stand level before they share, the odd cell the
-// trace's; the trace's share grows up to wordsMost, as the words', and what's
-// past it is the part after it, which grows with no most.
+// The words' natural is the trace's least, so the two stand level before they
+// share, the odd cell the trace's. Past wordsMost the trace grows in the part
+// after it, which has no most.
 func routingParts(names int) []flex.Part {
 	sessions := sessionsCells()
 	return []flex.Part{
@@ -72,14 +58,6 @@ func routingParts(names int) []flex.Part {
 	}
 }
 
-// routingColumns are where a row of ROUTING's and of SESSIONS' lies across a
-// frame: whether it's one row an account and a session; the name column's
-// cells, its words starting after them; and, on one row, the words' cells
-// and the column its sessions start at. Its trace starts at trace, traceCells
-// long: on one row, after the sessions and the cells it cedes a session's
-// directory, its share of the row starting at traceShare; on two, on the
-// second, from the name column to narrowTail cells short of the edge, its
-// share starting there too.
 type routingColumns struct {
 	oneRow            bool
 	names, words      int
@@ -88,15 +66,10 @@ type routingColumns struct {
 	trace, traceCells int
 }
 
-// routingColumns are where the rows of ROUTING and SESSIONS lie across the
-// frame, of the moment m, as routingColumnsOf lays them, the name column as
-// USAGE's rows have it.
 func (f Frame) routingColumns(m status.Moment) routingColumns {
 	return routingColumnsOf(f.Width, nameColumn(namesOf(m), f.Width))
 }
 
-// nameStart is the column the rows' names start at in their own form: a cell
-// in on two rows an account; else column 0.
 func (c routingColumns) nameStart() int {
 	if c.oneRow {
 		return 0
@@ -104,10 +77,6 @@ func (c routingColumns) nameStart() int {
 	return 1
 }
 
-// routingColumnsOf are where the rows of ROUTING and SESSIONS lie across
-// width columns, the name column names cells: one row an account and a
-// session where routingParts fit, laid as they say, the trace ceding a
-// session's directory its cells as traceParts lays them; else two.
 func routingColumnsOf(width, names int) routingColumns {
 	s, oneRow := flex.Lay(width, routingParts(names)...)
 	if !oneRow {
@@ -120,19 +89,14 @@ func routingColumnsOf(width, names int) routingColumns {
 	}
 }
 
-// The parts of the cells routingParts gives the trace, in traceParts' order:
-// those it cedes a session's directory, and those it's drawn in.
 const (
 	traceCeded = iota
 	traceDrawn
 )
 
-// traceParts are the parts of the cells routingParts gives the trace, as
-// flex lays them: first, the cells of a session's directory in SESSIONS,
-// dirRoom, which narrow before the trace does, so the trace gives them up,
-// from where it has room to spare to its least, rather than why a session
-// is there; then the trace, from traceLeast, taking the rest. An account's
-// row starts its trace there too, so the two line up.
+// An account's row starts its trace past dirRoom too, so it lines up with
+// SESSIONS', whose trace gives up a session's directory cells before the
+// reason it is there.
 func traceParts() []flex.Part {
 	return []flex.Part{
 		traceCeded: {Natural: dirRoom, Narrows: 1},
@@ -140,22 +104,15 @@ func traceParts() []flex.Part {
 	}
 }
 
-// sessionsCells are the cells an account's sessions take on its row, as
-// sessionsSpan says a count of a digit.
+// The column is held at a one-digit count's cells.
 func sessionsCells() int {
 	return ansi.StringWidth(sessionsSpan(0).text)
 }
 
-// pinnedSpan marks an account the global pin names, in accent.key.
 var pinnedSpan = span{"● pinned", ink{token: theme.AccentKey}}
 
-// routingCaption says what the traces draw, under the last of them.
 const routingCaption = "requests a minute, last 30 minutes"
 
-// accountRouting is an account as ROUTING draws it: its id; its name and
-// marks, as USAGE draws them; how it stands with the router; whether the
-// global pin names it; how many sessions are on it; its trace; and whether
-// it's out of the pool, which fades its trace and its rate.
 type accountRouting struct {
 	id       string
 	name     accountName
@@ -166,10 +123,6 @@ type accountRouting struct {
 	faded    bool
 }
 
-// routingTable is ROUTING of a document at a moment: each account's, in the
-// config's order; where its rows lie across the frame; the pool's accounts'
-// states counted, where it has a pool, and their sessions and trace
-// together; and the moment.
 type routingTable struct {
 	accounts     []accountRouting
 	states       status.StateCounts
@@ -179,11 +132,6 @@ type routingTable struct {
 	now          time.Time
 }
 
-// routingTableOf is ROUTING of doc at now, as the frame draws it: each
-// account's sessions as views.SessionsOn counts them; and its pool, who's
-// out of it, its accounts' states counted, as status.CountStates counts
-// them, and their sessions and trace, as views.PoolSessions and
-// views.Traces.Pool have them, at now.
 func (f Frame) routingTableOf(doc status.Document, now time.Time) routingTable {
 	m := f.Moment(doc, now)
 	names := namesOf(m)
@@ -208,17 +156,10 @@ func (f Frame) routingTableOf(doc status.Document, now time.Time) routingTable {
 	return t
 }
 
-// routingBesideUsage reports whether ROUTING is drawn beside USAGE's blocks
-// rather than as a section of its own: by account, from besideWidth columns,
-// while both show.
 func (f Frame) routingBesideUsage() bool {
 	return f.By == ByAccount && f.Width >= besideWidth && f.Sections.Has(SectionUsage) && f.Sections.Has(SectionRouting)
 }
 
-// besideUsage is what draws ROUTING's lines beside USAGE's blocks by account
-// of doc at now, as at says the blocks lie, where routingBesideUsage says
-// they're there, as routingBeside draws them, its table built only as it's
-// first drawn: nil where they aren't.
 func (f Frame) besideUsage(doc status.Document, now time.Time) func(c *canvas, at blocksBeside) {
 	if !f.routingBesideUsage() {
 		return nil
@@ -227,15 +168,8 @@ func (f Frame) besideUsage(doc status.Document, now time.Time) func(c *canvas, a
 	return func(c *canvas, at blocksBeside) { f.routingBeside(c, routing(), at) }
 }
 
-// routingSection is the Overview's ROUTING of doc at now: how each account
-// stands with the router, and its trace, its heading's description the mode.
-// At its least, size 1, it's a row an account and its caption under them,
-// a + 3 rows for a accounts; at its most, size 2, two rows of trace an
-// account and a blank row, 3a + 2. Where its row's parts don't fit a row, as
-// routingColumns says, it's two rows an account and a blank row, 3a + 1 at
-// its least and its most. Beside USAGE's blocks, it's as routingAside has
-// it. Folded, its heading says the mode alone. Its table is built only as
-// it's first drawn.
+// At size 1 it's a row an account and the caption, a+3 rows; at size 2, two
+// rows of trace and a blank row an account, 3a+2.
 func (f Frame) routingSection(doc status.Document, now time.Time) section {
 	m := f.Moment(doc, now)
 	if f.routingBesideUsage() {
@@ -257,9 +191,8 @@ func (f Frame) routingSection(doc status.Document, now time.Time) section {
 	})
 }
 
-// routingAside is ROUTING of m beside USAGE's blocks: no rows of its own, and
-// nothing drawn and no targets of its own, as USAGE's draw has routingBeside
-// draw it where its blocks lie; its heading the mode alone, folded or not.
+// routingAside draws nothing itself: USAGE's draw calls routingBeside where
+// its blocks lie.
 func routingAside(m status.Moment) section {
 	mode := oneForm(func() line { return modeAlone(m) })
 	return section{
@@ -269,11 +202,8 @@ func routingAside(m status.Moment) section {
 	}
 }
 
-// routingMode is the mode of m's router, as ROUTING's heading says it in
-// cells cells: the mode alone, as modeAlone has it; and of a pin, where it
-// fits whole, since when, in text.subtle, then p back to auto. It fits
-// measured with its time at its widest, as prose.DatedWidth has it, so a pin
-// set today says as much as one set on an earlier day.
+// It measures with the time at prose.DatedWidth, so a pin set today says as
+// much as one set on an earlier day.
 func routingMode(m status.Moment, cells int) line {
 	mode := modeAlone(m)
 	if !m.Routed || m.Pin.IsZero() {
@@ -292,13 +222,8 @@ func routingMode(m status.Moment, cells int) line {
 	return slices.Concat(mode, since, back)
 }
 
-// pinnedSince leads the time a pin was set, as ROUTING's heading says it.
 const pinnedSince = " since "
 
-// modeAlone is the mode of m's router alone, as ROUTING's heading says it
-// folded, beside USAGE's blocks, and where its fuller words don't fit: auto,
-// in bold text.secondary; or pinned to the accounts the global pin names, in
-// bold accent.attention. A document probed has none.
 func modeAlone(m status.Moment) line {
 	switch {
 	case !m.Routed:
@@ -309,10 +234,6 @@ func modeAlone(m status.Moment) line {
 	return line{{"pinned to " + names(m, m.Pin.Accounts), alertInk}}
 }
 
-// drawRouting draws ROUTING's body in the bounds the planner gives it, its
-// names from column namesFrom: a row an account, or two where it has rows for
-// size 2, with its caption under the last; where its row's parts don't fit a
-// row, two rows an account.
 func (f Frame) drawRouting(c *canvas, t routingTable, body bounds, namesFrom int) {
 	if !t.columns.oneRow {
 		for i, r := range t.accounts {
@@ -330,18 +251,10 @@ func (f Frame) drawRouting(c *canvas, t routingTable, body bounds, namesFrom int
 	c.line(t.columns.traceShare, body.y+step*(len(t.accounts)-1)+rows, line{{routingCaption, faintInk}}.fit(f.Width-t.columns.traceShare))
 }
 
-// routingSized reports whether ROUTING's body of a accounts on a row each
-// has rows for size 2: two rows of trace an account and a blank row.
 func routingSized(a int, body bounds) bool {
 	return body.rows >= 3*a
 }
 
-// wideRouting draws account r's row of ROUTING from row y, on a row an
-// account, its trace rows tall, as t's columns lay it: its name and marks
-// from column namesFrom; its state from the name column, and ● pinned
-// pinnedApart before its sessions, where it shows, as rowState has them in
-// its words' cells; its sessions; and its trace, its rate right-aligned on
-// its last row at the edge rateEdge gives it.
 func (f Frame) wideRouting(c *canvas, t routingTable, r accountRouting, y, rows, namesFrom int) {
 	at := t.columns
 	c.line(namesFrom, y, r.name.lineFrom(at.names, namesFrom))
@@ -356,12 +269,6 @@ func (f Frame) wideRouting(c *canvas, t routingTable, r accountRouting, y, rows,
 	c.right(f.rateEdge(trace), y+rows-1, line{r.rate(t.now)})
 }
 
-// narrowRouting draws account r's two rows of ROUTING from row y, as t's
-// columns lay them: on the first, its name and marks from column namesFrom,
-// its short state from the name column, cut by whole clauses, and ● pinned
-// right-aligned, where it shows, the state then as saidBeside has it; on the
-// second, its trace from the name column to narrowTail cells short of the
-// edge, then its sessions and its rate right-aligned.
 func (f Frame) narrowRouting(c *canvas, t routingTable, r accountRouting, y, namesFrom int) {
 	c.line(namesFrom, y, r.name.lineFrom(t.columns.names, namesFrom))
 	end := f.Width
@@ -375,26 +282,14 @@ func (f Frame) narrowRouting(c *canvas, t routingTable, r accountRouting, y, nam
 	c.right(f.rateEdge(trace), y+1, line{r.sessionsCounted(), spaces(2), r.rate(t.now)})
 }
 
-// drawStanding draws how account r stands from x along row y, in the words
-// given, picked out while its state is newly changed, as cueStanding says.
 func (f Frame) drawStanding(c *canvas, r accountRouting, x, y int, words line) {
 	end := c.line(x, y, words)
 	f.cueStanding(c, r.id, x, y, end-x)
 }
 
-// rowState is how account r stands on its row of ROUTING's, in its words'
-// cells, as rowStanding words it, and whether ● pinned shows beside them, a
-// row ranking its parts: its state's lead; then its time, where it has one,
-// as Timed says; then the mark; then the rest. The lead is never cut where
-// the words' least holds it; a model's own lead, wider than the least, is
-// cut until the words reach its width. Where the global pin names it, the
-// mark shows wherever the words beside it, with pinnedApart and wordsGap,
-// keep their lead whole and, where it has a time, keep that too, so a wider
-// row never says less; the words are then as said has them, the mark saying
-// the pin.
-// Else the mark is left off and the words take its cells, saying the pin
-// where their forms carry it, as at its cap the pin spends; where they
-// don't, the row doesn't, and ROUTING's heading names the accounts pinned.
+// A model's own lead, wider than wordsLeast, is cut until the words reach its
+// width. ● pinned shows only where the words beside it keep their lead and any
+// time, so a wider row never says less.
 func rowState(r accountRouting, cells int) (line, bool) {
 	words, _ := rowStanding(r.standing, cells)
 	if !r.pinned {
@@ -408,9 +303,6 @@ func rowState(r accountRouting, cells int) (line, bool) {
 	return marked, true
 }
 
-// saidBeside is how an account standing r stands in words, where marked says
-// ● pinned shows beside them: as Unpinned has it, the mark saying the pin;
-// else whole.
 func saidBeside(r status.Routing, marked bool) status.Routing {
 	if marked {
 		return r.Unpinned()
@@ -418,23 +310,17 @@ func saidBeside(r status.Routing, marked bool) status.Routing {
 	return r
 }
 
-// pinnedCells are the cells ● pinned takes.
 func pinnedCells() int {
 	return line{pinnedSpan}.width()
 }
 
-// rowForm is a form of how an account stands on a row of ROUTING's: its
-// words whole, and whether they say its time.
 type rowForm struct {
 	words line
 	timed bool
 }
 
-// rowForms are the forms of how an account stands on a row of ROUTING's,
-// none wider than the one before: its words cut to their leading clauses,
-// from all of them down to their lead alone, and its short form; where two
-// are as wide, its words first. Each says its time where r has one, as Timed
-// says, and it keeps the clause or the part that says it.
+// No form is wider than the one before, so the first to fit is the widest; of two
+// as wide, the words come first.
 func rowForms(r status.Routing) []rowForm {
 	var forms []rowForm
 	for n := len(r.Clauses); n >= 0; n-- {
@@ -447,10 +333,6 @@ func rowForms(r status.Routing) []rowForm {
 	return forms
 }
 
-// rowStanding are the words of how an account stands on a row of ROUTING's,
-// in width cells, and whether they say its time: the widest of rowForms that
-// fits whole, so its time is kept wherever a form keeps it; where none does,
-// the narrowest, cut short, as firstFit has it.
 func rowStanding(r status.Routing, width int) (line, bool) {
 	forms := rowForms(r)
 	if i := slices.IndexFunc(forms, func(f rowForm) bool { return f.words.width() <= width }); i >= 0 {
@@ -459,11 +341,6 @@ func rowStanding(r status.Routing, width int) (line, bool) {
 	return forms[len(forms)-1].words.fit(width), false
 }
 
-// standingWords are the words of how an account stands, or short, its short
-// form, in width cells: its glyph and first words in its kind's colour, as
-// routingInk has it, and each clause after them, a dot before it, in
-// text.muted, as many of those as fit, cut whole from the end; where even
-// the first words don't fit, cut short.
 func standingWords(r status.Routing, short bool, width int) line {
 	parts := standingParts(r, short)
 	if len(parts) == 0 {
@@ -480,8 +357,6 @@ func standingWords(r status.Routing, short bool, width int) line {
 	return words.fit(width)
 }
 
-// standingParts are the clauses of how an account stands, or short, of its
-// short form, first words first.
 func standingParts(r status.Routing, short bool) []string {
 	if short {
 		return r.Short
@@ -489,9 +364,6 @@ func standingParts(r status.Routing, short bool) []string {
 	return slices.Concat([]string{r.Says}, r.Clauses)
 }
 
-// standingLeads are the glyph and first words standingWords leads with, of
-// how an account stands, or short, of its short form, whole: none where it
-// says nothing.
 func standingLeads(r status.Routing, short bool) line {
 	if parts := standingParts(r, short); len(parts) > 0 {
 		return standingLead(r.Kind, parts[0])
@@ -499,9 +371,6 @@ func standingLeads(r status.Routing, short bool) line {
 	return nil
 }
 
-// standingLead is an account's glyph and first words, says, of its kind: an
-// open account's glyph in state.positive and its words in text.secondary;
-// any other's both in its kind's colour, as routingInk has it.
 func standingLead(kind status.RoutingKind, says string) line {
 	if kind == status.RoutingOpen || kind == status.RoutingNext {
 		return line{{kind.Glyph(), positiveInk}, {" " + says, secondaryInk}}
@@ -509,11 +378,6 @@ func standingLead(kind status.RoutingKind, says string) line {
 	return line{{kind.Glyph() + " " + says, routingInk(kind)}}
 }
 
-// routingInk is the colour an account's glyph and first words are drawn in,
-// of its kind: what holds it back from every request, or that it can't be
-// read, in state.destructive; what holds back some of its requests, its cap
-// and its pressure in accent.attention; not read yet and idle in
-// text.subtle; and open in text.secondary.
 func routingInk(kind status.RoutingKind) ink {
 	switch kind {
 	case status.RoutingTokenless, status.RoutingLimited, status.RoutingLapsed, status.RoutingRefused, status.RoutingUnreadable:
@@ -527,19 +391,12 @@ func routingInk(kind status.RoutingKind) ink {
 	}
 }
 
-// cueStanding picks out width cells from x along row y, the words of how the
-// account with the given id stands, while its state is newly changed, as far
-// faded back as the frame's Changed says, as cue picks them out.
 func (f Frame) cueStanding(c *canvas, id string, x, y, width int) {
 	if fade, ok := f.Changed[id]; ok {
 		cue(c, f.Look, x, y, width, fade)
 	}
 }
 
-// cue picks out width cells from x along row y, words newly cued, as drawn
-// in look: on bg.attention, as far faded back as fade; or, where the look
-// has no colour, bold. It marks them cued, the page settling while they
-// show.
 func cue(c *canvas, look Look, x, y, width int, fade float64) {
 	c.surface(x, y, width, hue{token: theme.BgAttention, fade: fade})
 	c.cued(x, y, width)
@@ -548,21 +405,14 @@ func cue(c *canvas, look Look, x, y, width int, fade float64) {
 	}
 }
 
-// sessionsCounted are how many sessions are on the account, as sessionsSpan
-// says it, numbered as its sessions.
 func (r accountRouting) sessionsCounted() span {
 	return sessionsSpan(r.sessions).numbered(Number{Kind: NumberSessions, Account: r.id})
 }
 
-// rate is the account's rate at now, as traceRate says it, numbered as its
-// rate.
 func (r accountRouting) rate(now time.Time) span {
 	return traceRate(r.trace, now, r.faded).numbered(Number{Kind: NumberRate, Account: r.id})
 }
 
-// sessionsSpan is how many sessions are on an account, as prose.Counted
-// counts them, as in "2 sessions" or "1 session", in text.muted; "0
-// sessions" in text.faint.
 func sessionsSpan(n int) span {
 	k := mutedInk
 	if n == 0 {
@@ -571,22 +421,12 @@ func sessionsSpan(n int) span {
 	return span{prose.Counted(n, "session"), k}
 }
 
-// blocksBeside are where USAGE draws its blocks by account, for ROUTING to
-// be drawn beside them: from column x, each block where USAGE placed it, an
-// account's, or the pool's, of no id.
+// A block with id "" is the pool's.
 type blocksBeside struct {
 	x      int
 	blocks []rowAt
 }
 
-// routingBeside draws ROUTING's table t beside USAGE's blocks by account, as
-// at says they lie, from its column to the edge, three lines beside each,
-// as besideRows places them: an account's state, its words cut by whole
-// clauses to end wordsGap cells short of the edge; ● pinned, where the
-// global pin names it, then its sessions; and a trace a row tall to
-// traceTail cells short of the edge, its rate right-aligned. Beside the
-// pool's block, its accounts' states counted, as countedStates says; their
-// sessions summed; and their traces and rates summed.
 func (f Frame) routingBeside(c *canvas, t routingTable, at blocksBeside) {
 	for i, block := range at.blocks {
 		rows := besideRows(block.rows, at.ruled(i))
@@ -601,10 +441,6 @@ func (f Frame) routingBeside(c *canvas, t routingTable, at blocksBeside) {
 	}
 }
 
-// besideAccount draws account r's lines beside its block from column x, on
-// the rows given, as routingBeside has them: its sessions and its trace only
-// where they have their rows; its state as saidBeside has it, where ● pinned
-// shows on its sessions' line.
 func (f Frame) besideAccount(c *canvas, t routingTable, r accountRouting, x int, rows []int) {
 	said := saidBeside(r.standing, r.pinned && len(rows) > 1)
 	drawLines(rows,
@@ -617,9 +453,6 @@ func (f Frame) besideAccount(c *canvas, t routingTable, r accountRouting, x int,
 		})
 }
 
-// besidePool draws the pool's lines beside its block from column x, on the
-// rows given, as routingBeside has them, each of the pool's accounts' rows
-// of t: its sessions and its trace only where they have their rows.
 func (f Frame) besidePool(c *canvas, t routingTable, x int, rows []int) {
 	drawLines(rows,
 		func(y int) { c.line(x, y, countedStates(t.states, NumberStates, f.Width-wordsGap-x)) },
@@ -633,22 +466,16 @@ func (f Frame) besidePool(c *canvas, t routingTable, x int, rows []int) {
 		})
 }
 
-// drawLines draws each line on its row of those given, in their order, as
-// many as there are rows.
 func drawLines(rows []int, lines ...func(y int)) {
 	for i, y := range rows {
 		lines[i](y)
 	}
 }
 
-// besideTrace is where a trace beside a block lies along row y, from column
-// x: a row tall, to traceTail cells short of the edge.
 func (f Frame) besideTrace(x, y int) bounds {
 	return bounds{x: x, y: y, width: f.Width - traceTail - x, rows: 1}
 }
 
-// ruled reports whether the row after the block at i is the pool's rule, the
-// pool's block coming straight after it.
 func (at blocksBeside) ruled(i int) bool {
 	if i+1 == len(at.blocks) {
 		return false
@@ -657,10 +484,6 @@ func (at blocksBeside) ruled(i int) bool {
 	return next.id == "" && next.y == block.y+block.rows+1
 }
 
-// besideParts are ROUTING's three lines beside a block, down its rows, as
-// flex lays them: its state, its sessions and its trace, a row each, a blank
-// row between each two that gives way, the two together, where the block's
-// rows don't hold them.
 var besideParts = []flex.Part{
 	{Least: 1, Natural: 1},
 	{Least: 1, Natural: 1, Leaves: 1},
@@ -669,11 +492,8 @@ var besideParts = []flex.Part{
 	{Least: 1, Natural: 1},
 }
 
-// besideRows are the rows, down from a block's first, that ROUTING's three
-// lines beside a block rows tall take, as besideParts lays them in its rows:
-// two rows apart where it has the rows, as three windows give it, else one
-// apart; any past the row after the block is left off, as it would be the
-// next block's, and any on that row too where it's ruled, the pool's rule.
+// besideRows leaves off a line past the row after the block, which is the next
+// block's, and on that row too where it's the pool's rule.
 func besideRows(rows int, ruled bool) []int {
 	s, _ := flex.Lay(rows, besideParts...)
 	lines := []int{s[0].At, s[2].At, s[4].At}
@@ -684,8 +504,6 @@ func besideRows(rows int, ruled bool) []int {
 	return slices.DeleteFunc(lines, func(down int) bool { return down > last })
 }
 
-// besideSessions is account r's sessions beside its block: after ● pinned
-// and a dot, where the global pin names it.
 func besideSessions(r accountRouting) line {
 	if !r.pinned {
 		return line{r.sessionsCounted()}
@@ -693,11 +511,6 @@ func besideSessions(r accountRouting) line {
 	return line{pinnedSpan, {"  ·  ", faintInk}, r.sessionsCounted()}
 }
 
-// countedStates are accounts' states counted, as in "2 open · 1 at cap", in
-// their order, each count in its state's colour, as stateInk has it, a dot in
-// text.faint between them; where that's wider than width cells, how many are
-// open, as OpenOf has it, as in "8 of 10 open", in text.secondary. Each is
-// numbered as the kind given: the pool's states, or every account's.
 func countedStates(counts status.StateCounts, kind NumberKind, width int) line {
 	var counted line
 	for _, c := range counts {
@@ -710,9 +523,6 @@ func countedStates(counts status.StateCounts, kind NumberKind, width int) line {
 	return line{statesCounted(open, fmt.Sprintf("of %d open", of), secondaryInk, kind)}.fit(width)
 }
 
-// stateInk is the colour an account's state in a word is counted in: open in
-// text.secondary; pressure and at cap in accent.attention; limit, refused and
-// lapsed in state.destructive; and not read in text.subtle.
 func stateInk(s status.AccountState) ink {
 	switch s {
 	case status.StatePressure, status.StateAtCap:
@@ -725,8 +535,6 @@ func stateInk(s status.AccountState) ink {
 	return secondaryInk
 }
 
-// statesCounted is n accounts counted in the words given, in k, as in "2
-// open", numbered as the kind given of states counted in those words.
 func statesCounted(n int, words string, k ink, kind NumberKind) span {
 	return span{fmt.Sprintf("%d %s", n, words), k}.numbered(Number{Kind: kind, Of: words})
 }

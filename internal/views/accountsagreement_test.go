@@ -14,17 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// At each of Accounts' hard moments, the totals and plans Compare and THIS
-// WEEK read off a row are history's over the same period, asked for as
-// history --since asks, by its first day, every one of them, of each
-// account and of every account: its requests, its limits, its sessions
-// served and its worth among them, each window's last run, told from the
-// days before the period too, and what its plan cost over the period and
-// its worth against it, the ledger begun part-way through the period or
-// not, as both price a young ledger's plans from its first day. THIS WEEK
-// on its first day is the one period whose plans history can't be asked
-// for, as from its first day history prices today: its plans there are
-// Accounts' TODAY's.
 func TestAccountsTotalsAndPlansAreHistorysOverThePeriod(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		t.Run(am.Name, func(t *testing.T) {
@@ -53,21 +42,13 @@ func TestAccountsTotalsAndPlansAreHistorysOverThePeriod(t *testing.T) {
 	}
 }
 
-// A young ledger's plans are priced from its first day, whatever the period
-// it began in, on Accounts, history and the Tokens row of the week alike: of
-// work's Ultra and side's Pro, $220 a month, from a Wednesday, this week's
-// 5 days at 12/365 of a month to its end, the last 30 days' and the last 12
-// weeks' the days to today and to this week's end; and from the period's
-// first day, whole. A ledger that holds no day yet, as on a fresh install,
-// begins today, as ledger.Begins tells the dashboard and a read of its days
-// alike: this week's 3 days from the Friday.
+// Work's Ultra and side's Pro are $220 a month, and this week's 5 days cost
+// 12/365 of a month each.
 func TestAYoungLedgersPlansArePricedFromItsFirstDayEverywhere(t *testing.T) {
 	friday := on("2026-10-09").Add(15 * time.Hour)
 	tests := []struct {
-		name  string
-		began string
-		// empty is a ledger holding no day, its days those a read of it
-		// gives, where it begins as ledger.Begins says.
+		name   string
+		began  string
 		empty  bool
 		period views.Period
 		want   string
@@ -109,10 +90,6 @@ func TestAYoungLedgersPlansArePricedFromItsFirstDayEverywhere(t *testing.T) {
 	}
 }
 
-// On a week's first day, history from today prices a day, as Accounts'
-// today does, the shorter of the two periods that begin then, so a day asked
-// for is never priced a week; Accounts' THIS WEEK prices the week. Their
-// totals are alike.
 func TestOnAWeeksFirstDayHistoryFromTodayIsAccountsTodayNotThisWeek(t *testing.T) {
 	am := accountsMoment(t, onceItsReFiled)
 	from := views.LengthToday.Now().From(am.Now, am.WeekStarts)
@@ -135,22 +112,18 @@ func TestOnAWeeksFirstDayHistoryFromTodayIsAccountsTodayNotThisWeek(t *testing.T
 	}
 }
 
-// isThisWeeksFirstDay reports whether am is of THIS WEEK on its first day,
-// whose plans history prices as today's.
+// On THIS WEEK's first day history can't be asked for its plans, as from that
+// day it prices today.
 func isThisWeeksFirstDay(am viewstest.AccountsMoment) bool {
 	return am.Period == views.LengthThisWeek.Now() && am.Period.From(am.Now, am.WeekStarts).Equal(views.LengthToday.Now().From(am.Now, am.WeekStarts))
 }
 
-// historySince is history at the moment am, asked for from the time given,
-// as history --since asks for it.
 func historySince(am viewstest.AccountsMoment, from time.Time) views.History {
 	in := accountsIn(am)
 	in.From = from
 	return views.NewHistory(in)
 }
 
-// Every account's sessions served count each session once, however many
-// accounts it ran on, so they're never more than the accounts' summed.
 func TestEveryAccountsSessionsServedAreNoMoreThanTheAccountsSummed(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		t.Run(am.Name, func(t *testing.T) {
@@ -166,9 +139,6 @@ func TestEveryAccountsSessionsServedAreNoMoreThanTheAccountsSummed(t *testing.T)
 	}
 }
 
-// Detail's SESSIONS of each account are the rows RunningOf lists on it, in
-// its order, as many as ROUTING counts on it, and together every row
-// RunningOf lists.
 func TestDetailsSessionsAreRunningOfsOnTheAccountAndROUTINGsCount(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		t.Run(am.Name, func(t *testing.T) {
@@ -190,9 +160,6 @@ func TestDetailsSessionsAreRunningOfsOnTheAccountAndROUTINGsCount(t *testing.T) 
 	}
 }
 
-// Detail's LATELY, of each account and of every account, tells only events
-// of the document's that the Overview's LATELY tells of, a move among them
-// whether or not it's folded there, and never one that names no account.
 func TestDetailsLATELYTellsOnlyEventsLATELYTells(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		t.Run(am.Name, func(t *testing.T) {
@@ -220,16 +187,6 @@ func TestDetailsLATELYTellsOnlyEventsLATELYTells(t *testing.T) {
 	}
 }
 
-// At each of Accounts' hard moments, Detail's WEEKS, its facts and what
-// each account had left at its last reset are history's, each as it stands
-// then: Accounts' page built of the days as they were read, as the watch
-// builds it, and stood at the moment; history of the days the ledger holds
-// then, from the first of Detail's last eight weeks. Over those eight, each
-// row's peaks are history's and its facts history's verdict's, and its left
-// at its last reset history's, where history gives one. An account with more
-// whole weeks of its own than history judges tells of them all in Detail,
-// as many as history's weeks give it a peak of, ended, of those the ledger
-// holds from their first day, with what those left.
 func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 	const judged = 8
 	for _, am := range viewstest.AccountsMoments() {
@@ -268,9 +225,6 @@ func TestDetailsWeeksAreHistorysAtTheMoment(t *testing.T) {
 	}
 }
 
-// ownFacts are the facts of an account's own weeks of the peaks given, those
-// known and ended: how many, and what they left, on average, with the limits
-// given, which history's weeks don't give.
 func ownFacts(peaks []views.WeekPeak, limits int) views.AccountVerdict {
 	v, left := views.AccountVerdict{Limits: limits}, 0.0
 	for _, p := range peaks {
@@ -285,8 +239,6 @@ func ownFacts(peaks []views.WeekPeak, limits int) views.AccountVerdict {
 	return v
 }
 
-// heldHistory is history at the moment am, of the days the ledger holds then
-// from the day with the given date.
 func heldHistory(am viewstest.AccountsMoment, from string) views.History {
 	in := accountsIn(am)
 	if am.Held != nil {
@@ -296,10 +248,6 @@ func heldHistory(am viewstest.AccountsMoment, from string) views.History {
 	return views.NewHistory(in)
 }
 
-// historysPeaks are history's peaks of its week window of the account with
-// index x among its weeks' own, or every account's, past theirs, in the
-// weeks with the dates given, as WEEKS has them: unknown in a week it
-// doesn't give.
 func historysPeaks(h views.History, x int, dates []string) []views.WeekPeak {
 	peaks := make([]views.WeekPeak, len(dates))
 	for i, date := range dates {

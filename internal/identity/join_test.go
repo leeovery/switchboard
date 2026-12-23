@@ -12,12 +12,9 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// otherMac is the install of the Mac whose record the join tests join.
 const otherMac = "fedcba9876543210"
 
-// thisMacs is the record joined into in the join tests: work and personal,
-// configured here; side, removed here, its organization unknown; and home,
-// only another Mac configures, as an import took it in.
+// home is one only another Mac configures, as an import took it in.
 func thisMacs() identity.Record {
 	return identity.Record{Accounts: []identity.Entry{
 		{ID: "b6s7", Organization: "test-org-work", Added: added, Was: "work"},
@@ -27,14 +24,10 @@ func thisMacs() identity.Record {
 	}}
 }
 
-// configuredHere are the accounts this Mac configures in the join tests.
 var configuredHere = config.Accounts{{ID: "B6S7", Label: "Work"}, {ID: "qgr2", Label: "Personal"}}
 
-// joinAs joins as the join tests do, labels taken.
 var joinAs = identity.JoinAs{Configured: configuredHere, From: otherMac, Labels: true}
 
-// joined is record with other's accounts joined into it as as says, and the
-// accounts Join mapped, failing the test where it fails.
 func joined(t *testing.T, record identity.Record, as identity.JoinAs, other ...identity.Entry) (identity.Record, map[string]string) {
 	t.Helper()
 	j, err := record.Join(identity.Record{Accounts: other}, as)
@@ -44,13 +37,6 @@ func joined(t *testing.T, record identity.Record, as identity.JoinAs, other ...i
 	return record, j.Accounts
 }
 
-// Joining another Mac's record matches each of its accounts to this one's by
-// organization, else by id, mapping its id onto this one's where they
-// differ: the account takes its organization where it has none, and its
-// label only where the other Mac configures it and this one neither
-// configures nor removed it. The ids accounts had before are each Mac's own
-// names, so none is matched on or taken. One matching none is added as it
-// is, but for the ids it had before and the other Mac's mark.
 func TestJoiningARecordTakesInItsAccounts(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	own := thisMacs().Accounts
@@ -110,7 +96,6 @@ func TestJoiningARecordTakesInItsAccounts(t *testing.T) {
 	}
 }
 
-// cmpMap is m, an empty map where it's nil.
 func cmpMap(m map[string]string) map[string]string {
 	if m == nil {
 		return map[string]string{}
@@ -118,10 +103,6 @@ func cmpMap(m map[string]string) map[string]string {
 	return m
 }
 
-// An account removed here named by its id alone, as the router names one
-// that left the config while no router ran, takes the label another record
-// names it by, configured there or removed, from this Mac's own export too;
-// any other label it has here it keeps.
 func TestJoiningARecordNamesAnAccountRemovedHereByItsIDAlone(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	bare := identity.Entry{ID: "m2x7", Organization: "test-org-side", Label: "m2x7", Added: added, Removed: removed}
@@ -153,8 +134,6 @@ func TestJoiningARecordNamesAnAccountRemovedHereByItsIDAlone(t *testing.T) {
 	}
 }
 
-// No label is taken from this Mac's own export, which may be older than a
-// label another Mac gave since.
 func TestJoiningThisMacsOwnRecordTakesNoLabel(t *testing.T) {
 	as := joinAs
 	as.Labels = false
@@ -164,19 +143,12 @@ func TestJoiningThisMacsOwnRecordTakesNoLabel(t *testing.T) {
 	}
 }
 
-// Two accounts of one id are one but where both organizations are known and
-// differ, whatever else either is: removed or used, configured here or not.
-// Matched, an account this Mac doesn't configure takes the other's
-// organization where it knows none; one it configures takes none, as its
-// token tells it. Two of known organizations that differ are two, the other
-// taken in under another id.
 func TestJoiningMatchesByIDOnlyWhereTheAccountsAreOne(t *testing.T) {
 	tests := []struct {
-		name       string
-		own, other identity.Entry
-		configured bool
-		same       bool
-		// organization is the account's, matched.
+		name         string
+		own, other   identity.Entry
+		configured   bool
+		same         bool
 		organization string
 	}{
 		{name: "neither organization known", own: identity.Entry{ID: "k3f9", Added: added}, other: identity.Entry{ID: "k3f9", Added: added}, same: true},
@@ -213,10 +185,6 @@ func TestJoiningMatchesByIDOnlyWhereTheAccountsAreOne(t *testing.T) {
 	}
 }
 
-// An account whose id is held here already, by an account of another
-// organization or as an id one had before, is added under an id spelled from
-// the other Mac's install and its id, mapped onto it, the same however often
-// the record is joined, so a folder imported again doubles nothing.
 func TestJoiningAnAccountWhoseIDIsHeldGivesItAnotherForGood(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -243,9 +211,6 @@ func TestJoiningAnAccountWhoseIDIsHeldGivesItAnotherForGood(t *testing.T) {
 	}
 }
 
-// Where the id spelled for an account whose id is held is held too, by an
-// account here or a configured one the record doesn't hold yet, it's spelled
-// a character longer.
 func TestTheIDSpelledForAnAccountWhoseIDIsHeldIsNeverHeld(t *testing.T) {
 	other := identity.Entry{ID: "qgr2", Organization: "test-org-other", Label: "other", Added: added}
 	seed := otherMac + "/qgr2"
@@ -269,8 +234,6 @@ func TestTheIDSpelledForAnAccountWhoseIDIsHeldIsNeverHeld(t *testing.T) {
 	}
 }
 
-// The id spelled for an account whose id is held is never one of the other
-// record's accounts' ids, though the record doesn't hold it yet.
 func TestTheIDSpelledForAnAccountWhoseIDIsHeldIsNeverAnotherOfTheRecordJoined(t *testing.T) {
 	other := identity.Entry{ID: "qgr2", Organization: "test-org-other", Label: "other", Added: added}
 	_, mapped := joined(t, thisMacs(), joinAs, other)
@@ -287,11 +250,6 @@ func TestTheIDSpelledForAnAccountWhoseIDIsHeldIsNeverAnotherOfTheRecordJoined(t 
 	}
 }
 
-// An account configured here that the record doesn't hold, as where another
-// Mac sharing the config added it since this one moved, is the other
-// record's account of its id, whatever its organization: it keeps its id,
-// added with the organization known there, and joined again, nothing
-// changes.
 func TestJoiningTakesAnAccountConfiguredHereForTheOtherMacsOfItsID(t *testing.T) {
 	configured := identity.JoinAs{Configured: append(slices.Clone(configuredHere), config.Account{ID: "r8tw"}), From: otherMac, Labels: true}
 	tests := []struct {
@@ -317,12 +275,6 @@ func TestJoiningTakesAnAccountConfiguredHereForTheOtherMacsOfItsID(t *testing.T)
 	}
 }
 
-// An account both Macs configure, of an id made at random as one Mac moved
-// without its token, whose organization one Mac knows, as one its token
-// told it since, and the other doesn't, is one account, kept under its id,
-// this Mac learning no organization of it from the other, as its token
-// tells it. Joined again, and again once this Mac knows its organization,
-// nothing changes.
 func TestJoiningAnAccountBothMacsConfigureOfARandomIDKeepsIt(t *testing.T) {
 	const random, organization = "r8tw", "test-org-three"
 	as := identity.JoinAs{Configured: config.Accounts{{ID: random}}, From: otherMac, Labels: true}
@@ -355,20 +307,13 @@ func TestJoiningAnAccountBothMacsConfigureOfARandomIDKeepsIt(t *testing.T) {
 	}
 }
 
-// In this Mac's own record, an account of an id this Mac holds is that
-// account, even where both know its organization and they differ; in
-// another Mac's, it's another then, taken in under another id. Either way,
-// where only one knows the organization, it's that account, which takes the
-// organization the record joined gives it where it's neither configured
-// here nor knows one.
 func TestJoiningThisMacsOwnRecordMatchesEveryAccountByItsID(t *testing.T) {
 	for _, tt := range []struct {
-		name        string
-		own         bool
-		configured  bool
-		here, there string
-		same        bool
-		// organization is the account's, matched.
+		name         string
+		own          bool
+		configured   bool
+		here, there  string
+		same         bool
 		organization string
 	}{
 		{name: "this Mac's, configured, of an organization this Mac doesn't know", own: true, configured: true, there: "test-org-spare", same: true},
@@ -395,17 +340,12 @@ func TestJoiningThisMacsOwnRecordMatchesEveryAccountByItsID(t *testing.T) {
 	}
 }
 
-// In this Mac's own record, an account is matched by its id before its
-// organization, so an identical id is always that account, though the
-// organization the record joined gives it is another account's here, which
-// it never takes; in another Mac's, the organization is matched first.
 func TestJoiningThisMacsOwnRecordMatchesByIDBeforeOrganization(t *testing.T) {
 	other := identity.Entry{ID: "m5t2", Organization: "test-org-other", Added: added}
 	exported := identity.Entry{ID: "k3f9", Organization: "test-org-other", Added: added}
 	for _, tt := range []struct {
-		name string
-		own  bool
-		// organization is k3f9's here.
+		name         string
+		own          bool
 		organization string
 		want         string
 	}{
@@ -423,9 +363,6 @@ func TestJoiningThisMacsOwnRecordMatchesByIDBeforeOrganization(t *testing.T) {
 	}
 }
 
-// An account of an id configured here that the record doesn't hold, whose
-// organization another account here has, is that account, as matched by
-// its organization before it's taken for the one configured.
 func TestJoiningAnAccountConfiguredHereUnheldMatchesByOrganizationFirst(t *testing.T) {
 	as := identity.JoinAs{Configured: append(slices.Clone(configuredHere), config.Account{ID: "r8tw"}), From: otherMac}
 	record, mapped := joined(t, thisMacs(), as, identity.Entry{ID: "r8tw", Organization: "test-org-home", Added: removed})
@@ -434,9 +371,6 @@ func TestJoiningAnAccountConfiguredHereUnheldMatchesByOrganizationFirst(t *testi
 	}
 }
 
-// Where the id spelled for an account whose id is held is held by an
-// account whose organization isn't known, that's the account, as one id is
-// one account, which takes its organization, as it isn't configured here.
 func TestTheIDSpelledForAnAccountWhoseIDIsHeldMayBeItsAlready(t *testing.T) {
 	other := identity.Entry{ID: "qgr2", Organization: "test-org-other", Label: "other", Added: added}
 	_, mapped := joined(t, thisMacs(), joinAs, other)

@@ -21,17 +21,11 @@ const (
 	renewedToken  = "test-token-work-renewed"
 )
 
-// everyToken has every account a token: work, the primary, personal and
-// side, in the config's order.
 var everyToken = tokenstest.Files{"work": workToken, "personal": personalToken, "side": sideToken}
 
-// docBuilt is when the router built its status document.
 var docBuilt = time.Date(2026, 11, 17, 15, 0, 0, 0, time.UTC)
 
-// routing returns r, its status document, built at docBuilt, naming the
-// accounts with the given ids, in their order, as the router routes them:
-// each with a usable token of its own and nothing holding it back, but as
-// stands has the account, by its id.
+// An account that stands doesn't name has a token and nothing holding it back.
 func (r *fakeRouter) routing(ids []string, stands map[string]status.Account) *fakeRouter {
 	r.doc = status.Document{GeneratedAt: docBuilt}
 	for _, id := range ids {
@@ -45,15 +39,12 @@ func (r *fakeRouter) routing(ids []string, stands map[string]status.Account) *fa
 	return r
 }
 
-// readRefused is an account, as the router's document gives it, with a
-// usable token of its own, its last read refused as refused says.
 func readRefused(refused quota.ReadRefusal) status.Account {
 	return status.Account{TokenSet: true, RefusedRead: refused}
 }
 
-// keptHolds is what the router's state file keeps holding each account back,
-// by its id, of the token everyToken gives it, as Route's Held reads it: of
-// any other token, nothing. reads counts the times it's read.
+// Each hold is on the token everyToken gives the account. On any other token
+// there's none.
 type keptHolds struct {
 	held  map[string]router.KeptHold
 	reads int
@@ -67,17 +58,6 @@ func (k *keptHolds) of(id string, token tokens.Token) router.KeptHold {
 	return k.held[id]
 }
 
-// Claude Code's own token passes over an account the router doesn't route
-// yet, as one the config made the primary since the router started, whose
-// token would pass the router by, or one it holds back from every request,
-// as what goes out on that token would be refused too, or go out on another
-// subscription: routed, as the router's status document says, by whether
-// the account takes requests, as status judges it; with the router down, as
-// its state file keeps a read refused, or a token another subscription's, of
-// the token the account holds now. Passing over the primary, a usable pin
-// comes next, then the config's order. A pin direct is the whole session's,
-// as asked. Where every account is passed over, it's chosen as if nothing
-// were known: the primary's, else the pin's, else the first with a token.
 func TestClaudeCodesOwnTokenPassesOverAnAccountTheRouterHoldsBack(t *testing.T) {
 	ended := map[string]status.Account{"work": readRefused(quota.SubscriptionEnded)}
 	everyEnded := map[string]status.Account{
@@ -87,16 +67,14 @@ func TestClaudeCodesOwnTokenPassesOverAnAccountTheRouterHoldsBack(t *testing.T) 
 	all := []string{"work", "personal", "side"}
 	tests := []struct {
 		name string
-		// down has the router not running, going direct, as the state file
-		// keeps what holds the accounts back, kept; else the router routes
-		// the accounts routes names, every one where it's nil, standing as
-		// stands has them.
+		// nil routes means every account. If down, kept is used in place of
+		// routes and stands.
 		down   bool
 		routes []string
 		stands map[string]status.Account
 		kept   map[string]router.KeptHold
 		docErr error
-		// tokens are the token files there are, everyToken where nil.
+		// nil means everyToken.
 		tokens  tokenstest.Files
 		account string
 		want    string
@@ -200,10 +178,6 @@ func TestClaudeCodesOwnTokenPassesOverAnAccountTheRouterHoldsBack(t *testing.T) 
 	}
 }
 
-// A router slow to send its status document holds a routed launch up for a
-// second at most, after which the launch goes on as if nothing were known of
-// how the accounts stand: on the primary's token, though the document would
-// have held it back.
 func TestALaunchWaitsASecondAtMostForTheRoutersDocument(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
@@ -225,9 +199,6 @@ func TestALaunchWaitsASecondAtMostForTheRoutersDocument(t *testing.T) {
 	})
 }
 
-// The log says each account passed over and why: what bars it, as the
-// router's document has it, whatever error its last read left; and, where
-// every one is, that Claude Code starts as if nothing held any back.
 func TestPassingOverAnAccountForClaudeCodesOwnTokenSaysWhyInTheLog(t *testing.T) {
 	failed := "HTTP 503 · overloaded"
 	refused := status.Refusal{Until: docBuilt.Add(10 * time.Minute), Status: 401}
@@ -308,9 +279,6 @@ func TestPassingOverAnAccountForClaudeCodesOwnTokenSaysWhyInTheLog(t *testing.T)
 	}
 }
 
-// Where the config can't be read, Claude Code's own token passes over an
-// account the router holds back as Run's does, as the document says that
-// names the accounts of a router that reports no pools, asked for once.
 func TestRunUnreadPassesOverAnAccountTheRouterHoldsBack(t *testing.T) {
 	h := newHarness(t, "HOME=/home/tester")
 	rt := healthy().naming("side", accounts...)
@@ -327,10 +295,6 @@ func TestRunUnreadPassesOverAnAccountTheRouterHoldsBack(t *testing.T) {
 	}
 }
 
-// In a pool, the router's document of the session's pool says how its
-// accounts stand: one the config made the pool's primary since the router
-// started, which it doesn't route yet, is passed over for the first it
-// routes.
 func TestRunStartsOnAnAccountOfThePoolTheRouterRoutes(t *testing.T) {
 	before := pooledConfig()
 	cfg := pooledConfig()

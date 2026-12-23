@@ -17,8 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// pooledConfig has work in Acme, fenced, and side in Default, the first
-// pool, unfenced: every pool fenced where fenced is set.
 func pooledConfig(fenced bool) string {
 	dflt := ""
 	if fenced {
@@ -45,8 +43,6 @@ dirs  = ["/work/acme"]
 `
 }
 
-// pooledLines are today's lines in the pools' tests: side's, before pools,
-// so the first pool's; work's in Acme; and side's in Default.
 var pooledLines = []ledger.Line{
 	{At: october(7, 9, 0, 0), Request: "p1", Kind: ledger.KindMessage, Session: sessionA, Model: "claude-opus-5-5", Account: "side", Reason: "new",
 		Status: 200, Attempts: 1, TotalMS: 100, Usage: json.RawMessage(unknownUsage)},
@@ -56,10 +52,6 @@ var pooledLines = []ledger.Line{
 		Status: 200, Attempts: 1, TotalMS: 100, Usage: json.RawMessage(unknownUsage)},
 }
 
-// pooledEvents are today's events in the pools' tests: a session's start in
-// Acme, and one before pools, so the first pool's; a limit of work, in Acme
-// now; a pin from before pins named their pool, so the first pool's; and
-// the router's restart, every pool's.
 var pooledEvents = []filed{
 	{date: "2026-10-07", line: eventLine(runOne, 1, status.Event{At: october(7, 9, 0, 0), Kind: status.EventStarted, Session: sessionA, Account: "side", Reason: status.ReasonNew})},
 	{date: "2026-10-07", line: eventLine(runOne, 2, status.Event{At: october(7, 10, 0, 0), Kind: status.EventStarted, Session: sessionB, Account: "work", Pool: "q7mt", Reason: status.ReasonNew})},
@@ -68,10 +60,6 @@ var pooledEvents = []filed{
 	{date: "2026-10-07", line: eventLine(runOne, 5, status.Event{At: october(7, 12, 0, 0), Kind: status.EventRestart, Reason: status.RestartForConfig})},
 }
 
-// pooledDeps are deps whose state directory holds the pools' tests' lines
-// and events, the move to pools done with Default the first pool, by a
-// clock stopped at ledgerNow, configured as pooledConfig says. The state
-// directory's path is short enough to hold a router's control socket.
 func pooledDeps(t *testing.T, fenced bool) cli.Deps {
 	t.Helper()
 	deps := testDeps(map[string]string{"XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
@@ -97,15 +85,11 @@ func pooledDeps(t *testing.T, fenced bool) cli.Deps {
 	return deps
 }
 
-// filePooledLines writes pooledLines as the request ledger's day in the
-// state directory given.
 func filePooledLines(t *testing.T, state string) {
 	t.Helper()
 	fileDay(t, state, pooledLines...)
 }
 
-// fileDay writes lines as the request ledger's day of pooledLines in the
-// state directory given, in place of any it held.
 func fileDay(t *testing.T, state string, lines ...ledger.Line) {
 	t.Helper()
 	var day bytes.Buffer
@@ -120,9 +104,6 @@ func fileDay(t *testing.T, state string, lines ...ledger.Line) {
 	writeStateFile(t, ledger.Dir(state), "requests-2026-10-07.jsonl", day.Bytes())
 }
 
-// appendRequests appends lines, each a message answered with hourUsage, to
-// the request ledger's days in deps' state directory, each under the local
-// day it arrived on.
 func appendRequests(t *testing.T, deps cli.Deps, lines ...ledger.Line) {
 	t.Helper()
 	dir := ledger.Dir(stateDir(t, deps))
@@ -137,8 +118,6 @@ func appendRequests(t *testing.T, deps cli.Deps, lines ...ledger.Line) {
 	}
 }
 
-// fieldsOf returns the given field of each JSON object a line printed, as a
-// string.
 func fieldsOf(t *testing.T, got result, field string) []string {
 	t.Helper()
 	var values []string
@@ -176,8 +155,6 @@ func TestTheVerbsReadingTheFilesReadThePoolEachRecordedOneFromBeforePoolsTheFirs
 	}
 }
 
-// Following the events of a pool prints those filed after that are of it
-// alone, as listing them does.
 func TestEventsFollowedInAPoolAreThePoolsAlone(t *testing.T) {
 	deps := pooledDeps(t, false)
 	stdout, interrupt := follow(t, deps, offATerminal, "events", "-f", "--pool", "q7mt")
@@ -199,8 +176,6 @@ func TestEventsFollowedInAPoolAreThePoolsAlone(t *testing.T) {
 	}
 }
 
-// waitForLines waits a few seconds at most for the buffer to hold lines of
-// its own, at least as many as given.
 func waitForLines(t *testing.T, b *syncBuffer, lines int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -238,8 +213,6 @@ func TestTheStoredLinesJSONLabelsThePoolEachNames(t *testing.T) {
 	}
 }
 
-// historyAccounts are the accounts of each day history --json printed, each
-// with the pool its work names, and its label.
 func historyAccounts(t *testing.T, got result) []string {
 	t.Helper()
 	var doc struct {
@@ -281,11 +254,6 @@ func TestHistoryShowsThePoolsWorkAsRecordedAndNamesItsPoolByIDAndLabel(t *testin
 	}
 }
 
-// A pin cleared with force in a pool of several cleared the own pins of that
-// pool's sessions alone, so events names the pool, as it still does once the
-// other is removed, the files holding the work of both; where there never
-// was another pool, it says every session's. Once Acme is removed, work,
-// moved to Default first, is named as in Default now.
 func TestEventsNameThePoolAForcedPinClearedTheOwnPinsOf(t *testing.T) {
 	deps := pooledDeps(t, false)
 	fileEvent(t, deps, "2026-10-07", eventLine(runOne, 6, status.Event{At: october(7, 12, 30, 0), Kind: status.EventAuto, Accounts: []string{"work"}, Pool: "q7mt", Force: true, By: "cli"}))
@@ -314,13 +282,8 @@ func TestEventsNameThePoolAForcedPinClearedTheOwnPinsOf(t *testing.T) {
 	checkSaid("where there never was another pool", []string{"events"}, everyOne)
 }
 
-// acmeRemovedEntry is Acme as the accounts record keeps it once it's
-// removed, as this Mac's config last wrote it.
 var acmeRemovedEntry = identity.PoolEntry{ID: "q7mt", Label: "Acme", Added: testNow, Removed: testNow, Written: identity.PoolWritten{Label: "Acme", PrimaryKnown: true}}
 
-// onePoolLeft configures pooledDeps' deps with Default alone, every account
-// in it, and has the accounts record keep it, the first pool, and the pools
-// kept beside it.
 func onePoolLeft(t *testing.T, deps cli.Deps, kept ...identity.PoolEntry) {
 	t.Helper()
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -338,9 +301,6 @@ func onePoolLeft(t *testing.T, deps cli.Deps, kept ...identity.PoolEntry) {
 	}
 }
 
-// A day's summary keeps its version, and the lines and bytes of the day's
-// files it was made from, to know when to summarise it again: history
-// promises none of them, of one pool or of several.
 func TestHistoryLeavesOutHowEachDaysSummaryWasMade(t *testing.T) {
 	deps := pooledDeps(t, false)
 	for _, args := range [][]string{nil, {"--pool", "q7mt"}} {
@@ -364,9 +324,6 @@ func TestHistoryLeavesOutHowEachDaysSummaryWasMade(t *testing.T) {
 	checkSummaryKeepingLeftOut(t, deps, nil)
 }
 
-// checkSummaryKeepingLeftOut checks history --json with args gives its days
-// without what their summaries keep to know when to summarise them again,
-// each with its date.
 func checkSummaryKeepingLeftOut(t *testing.T, deps cli.Deps, args []string) {
 	t.Helper()
 	got := run(t, deps, append([]string{"history", "--json"}, args...)...)
@@ -388,7 +345,6 @@ func checkSummaryKeepingLeftOut(t *testing.T, deps cli.Deps, args []string) {
 	}
 }
 
-// sessionsListed are the ids of the sessions sessions --json listed.
 func sessionsListed(t *testing.T, got result) []string {
 	t.Helper()
 	var list struct {
@@ -430,8 +386,6 @@ func TestSessionsListsThePoolsSessionsAlone(t *testing.T) {
 	}
 }
 
-// A session with requests in two pools is listed in each with its requests
-// there alone, and their worth, and each list sums its own sessions once.
 func TestASessionInTwoPoolsIsCountedInEachByItsOwnRequests(t *testing.T) {
 	const twoPools = "7c1d2e3f-0004-4a00-8000-000000000004"
 	deps := pooledDeps(t, false)
@@ -492,8 +446,6 @@ func TestTheVerbsReadingTheFilesAskForAPoolWhereEveryPoolIsFenced(t *testing.T) 
 	}
 }
 
-// --pool "" is --pool not given, on every verb reading the files, as the
-// skill passes $SWITCHBOARD_POOL, empty outside a pool.
 func TestAPoolGivenEmptyIsNoneGiven(t *testing.T) {
 	deps := pooledDeps(t, false)
 	for _, args := range [][]string{{"requests"}, {"events"}, {"history"}, {"sessions"}, {"sessions", sessionB}, {"requests", "--session", sessionB}} {
@@ -504,10 +456,6 @@ func TestAPoolGivenEmptyIsNoneGiven(t *testing.T) {
 	}
 }
 
-// A session given to requests --session, or to sessions, is found in
-// whatever pool it's in, or with --pool, in that pool alone, its requests
-// those routed there, and without the router, its page from the ledger; a
-// pool --pool names that's neither configured nor kept is refused.
 func TestASessionGivenIsFoundInWhateverPoolElseInThePoolNamed(t *testing.T) {
 	deps := pooledDeps(t, false)
 	tests := []struct {
@@ -535,8 +483,6 @@ func TestASessionGivenIsFoundInWhateverPoolElseInThePoolNamed(t *testing.T) {
 	}
 }
 
-// unpooledConfig is pooledConfig's accounts in a config naming no pools, as
-// one put back by hand once the move to pools is done.
 const unpooledConfig = `[[account]]
 id    = "work"
 label = "Work"
@@ -546,9 +492,6 @@ id    = "side"
 label = "Side"
 `
 
-// unpooledDeps are pooledDeps with the config given in place of theirs, and
-// the accounts record keeping pooledConfig's pools as this Mac's config last
-// wrote them where kept is set, else none.
 func unpooledDeps(t *testing.T, cfg string, kept bool) cli.Deps {
 	t.Helper()
 	deps := pooledDeps(t, false)
@@ -571,9 +514,6 @@ func unpooledDeps(t *testing.T, cfg string, kept bool) cli.Deps {
 	return deps
 }
 
-// Once the move to pools is done, a config naming none, or one that can't be
-// read, has the verbs read the pools the router routes for, else those the
-// accounts record keeps, as a launch does; never every pool's work together.
 func TestTheVerbsReadingTheFilesTakeThePoolsOfAConfigNamingNoneAsALaunchDoes(t *testing.T) {
 	const unreadable = "[[account\n"
 	tests := []struct {
@@ -610,8 +550,6 @@ func TestTheVerbsReadingTheFilesTakeThePoolsOfAConfigNamingNoneAsALaunchDoes(t *
 	}
 }
 
-// Where none of the config, the router and the accounts record names a pool
-// once the move is done, the verbs reading the files refuse, saying so.
 func TestTheVerbsReadingTheFilesRefuseWhereNothingNamesThePools(t *testing.T) {
 	const why = "can't tell which pool to read: neither the config, the router nor the accounts record names any pools"
 	for _, cfg := range []string{unpooledConfig, "[[account\n"} {

@@ -16,28 +16,19 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// said is the dial's name for the period given on h's clock, as the
-// heading names it.
 func said(h *harness, p views.Period) string {
 	return views.DialOf(p, h.clock.now, h.model.cfg.WeekStarts, h.model.begun.began).Name()
 }
 
-// accountsFrom is where Accounts' page of the period h shows reads the
-// ledger's days from on h's clock, as AccountsFrom has it.
 func accountsFrom(h *harness) time.Time {
 	return h.model.period.AccountsFrom(h.clock.now, h.model.cfg.WeekStarts)
 }
 
-// pageOfThePeriod reports whether Accounts' page is built of the period the
-// dial shows.
 func pageOfThePeriod(h *harness) bool {
 	page := h.model.accounts.page
 	return page != nil && page.Period == h.model.period
 }
 
-// foldsRead delivers msgs and all they send back, as deliver does, and
-// returns the dates of the days whose folds they read, in the order the
-// reads landed.
 func foldsRead(h *harness, msgs ...tea.Msg) []string {
 	h.t.Helper()
 	var dates []string
@@ -50,9 +41,6 @@ func foldsRead(h *harness, msgs ...tea.Msg) []string {
 	return dates
 }
 
-// foldsKeyed presses the keys given, a space between each, as keyed does,
-// and returns the dates of the days whose folds they read, as foldsRead has
-// them.
 func foldsKeyed(h *harness, keys string) []string {
 	h.t.Helper()
 	var dates []string
@@ -62,13 +50,8 @@ func foldsKeyed(h *harness, keys string) []string {
 	return dates
 }
 
-// A step back on Accounts reads the ledger's days once, from where the page
-// of the period it steps to reads, as AccountsFrom has it, where the days
-// held don't reach it: on a Monday, the 12 months' read reaches last week,
-// but not the week before it, nor the 12 months to its Sunday. A step on
-// reads nothing, nor a step back to days held; each page is of the period
-// shown, counting the requests of its days alone, those before the 12
-// months' read among them.
+// It's a Monday, so the 12 months' read reaches last week, but not the week
+// before.
 func TestAStepBackOnAccountsReadsTheDaysItReachesOnce(t *testing.T) {
 	h, l := pastHarness(t, dashboard.Accounts)
 	for date, n := range map[string]int{"2024-09-16": 3, "2024-10-01": 5, "2025-09-17": 7, "2026-09-16": 11, "2026-09-25": 13, "2026-09-28": 17} {
@@ -115,8 +98,6 @@ func TestAStepBackOnAccountsReadsTheDaysItReachesOnce(t *testing.T) {
 	}
 }
 
-// requestsIn are the requests of the days the ledger holds that lie in the
-// period h shows, on h's clock, from its first day to its last, or today.
 func requestsIn(h *harness, l *daysLedger) int {
 	from, now := h.model.period.From(h.clock.now, time.Monday), h.clock.now
 	until, gone := h.model.period.Until(now, time.Monday)
@@ -132,15 +113,11 @@ func requestsIn(h *harness, l *daysLedger) int {
 	return n
 }
 
-// A read back that a step overtakes as it's under way, as the week of 14
-// September's, is kept, as it holds more than a step on needs, the page of
-// the period stepped to built meanwhile of the days held; one further back
-// is asked after it, one read at a time, the page awaiting it.
 func TestAReadBackOvertakenByAStepIsKeptOrAskedAfterIt(t *testing.T) {
 	tests := []struct {
 		name string
 		then string
-		// further is set where the step needs more than the read under way.
+		// The step needs more than the read under way.
 		further bool
 	}{
 		{name: "a step on, needing less", then: ">"},
@@ -179,10 +156,6 @@ func TestAReadBackOvertakenByAStepIsKeptOrAskedAfterIt(t *testing.T) {
 	}
 }
 
-// Runway's lanes stepped back past the 12 months read the calendar year
-// they reach, which serves Accounts' past periods it reaches too, reading
-// nothing; a period reaching further reads back to it, and the lanes are
-// served still, read for nothing as Runway shows again.
 func TestRunwaysReadBackIsServedStillAsAccountsReachesBack(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, nil)
 	for range 80 {
@@ -224,11 +197,8 @@ func TestRunwaysReadBackIsServedStillAsAccountsReachesBack(t *testing.T) {
 	}
 }
 
-// A pool turned to as Accounts' read back is under way reads, in the pool
-// turned to, what the past period kept reaches; the read of the pool before
-// never lands in its place. Each pool reads every pool's days, so each
-// reaches back as far as the ledger, whose days of no work tell no pool's
-// first day.
+// Each pool reads every pool's days here, so each reaches back as far as the
+// ledger.
 func TestAPoolTurnedMidReadReadsWhatThePastPeriodReaches(t *testing.T) {
 	h := routedHarness(t, ofPool(routerDocument(three()...), "b2n8"))
 	acmeDoc := ofPool(routerDocument(account("k3f9", "Acme 1", fableWeek(0.7))), "q7mt")
@@ -287,10 +257,6 @@ func TestAPoolTurnedMidReadReadsWhatThePastPeriodReaches(t *testing.T) {
 	}
 }
 
-// A day gone's fold is read once, as the dial steps to it on a tab that
-// charts its hours, the page waiting on it, then charting the day by the
-// hour; a read the dial steps past as it's under way is dropped, and the
-// day it steps to read in its place.
 func TestADayGonesFoldIsReadOnceAndDroppedAsTheDialLeavesIt(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -338,9 +304,6 @@ func TestADayGonesFoldIsReadOnceAndDroppedAsTheDialLeavesIt(t *testing.T) {
 	}
 }
 
-// A day gone's page never follows the ledger's tail, nor the hour: the hour
-// turning, then a read of the tail gaining a line today, each build today's
-// page afresh, but leave yesterday's as it was built.
 func TestADayGoneIsNeverBuiltAfreshByTheTailOrTheHour(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -385,8 +348,6 @@ func TestADayGoneIsNeverBuiltAfreshByTheTailOrTheHour(t *testing.T) {
 	}
 }
 
-// tailReads splits msgs into the reads of the ledger's tail among them and
-// the rest.
 func tailReads(msgs []tea.Msg) (tails, rest []tea.Msg) {
 	for _, msg := range msgs {
 		if _, ok := msg.(tailedMsg); ok {
@@ -398,19 +359,12 @@ func tailReads(msgs []tea.Msg) (tails, rest []tea.Msg) {
 	return tails, rest
 }
 
-// workedAt is what Accounts' page charts all accounts as worth in the hour
-// given of the day it charts by the hour.
 func workedAt(h *harness, hour int) views.Worth {
 	return h.model.accounts.page.All.WorthBy[0].Buckets[hour].Worth
 }
 
-// Yesterday, stepped back to just after midnight, before the ledger's tail
-// has read the day's lines it owes, has the tail's fold picked, which misses
-// them: no fold of it is read, a read of the tail is asked at once, and the
-// page waits on it; once it lands, the day's fold is read once, not early,
-// and the page built of it: the day's last request, its line filed after
-// the step, is charted in its hour. So on Accounts, all accounts' worth,
-// and on Projects, the chosen project's.
+// The day's last request is filed after the step, so only a fold read once the
+// tail has it can chart it.
 func TestYesterdayJustAfterMidnightWaitsOnTheTailAndIsReadOnce(t *testing.T) {
 	tests := []struct {
 		name string
@@ -472,11 +426,6 @@ func TestYesterdayJustAfterMidnightWaitsOnTheTailAndIsReadOnce(t *testing.T) {
 	}
 }
 
-// A day gone the ledger's tail was last read on, nothing having followed it
-// since, is never charted by the tail's fold of it, which misses the lines
-// filed after that read: no fold of it is read while its page waits on a
-// read of the tail, asked at once; then the day's fold is read once, not
-// early, and charts the line filed after the tail's last read in its hour.
 func TestADayGoneIsNeverChartedByAStaleTailsFold(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	yesterday := dayfile.DayStart(start.Local(), -1)
@@ -505,10 +454,6 @@ func TestADayGoneIsNeverChartedByAStaleTailsFold(t *testing.T) {
 	}
 }
 
-// A read of the ledger's tail under way as the dial steps back to the day
-// it's of, asked before midnight, landing after still of that day, leaves
-// the page waiting no longer than it takes: the message it lands with asks
-// the next read of the tail, which charts the day once it lands.
 func TestATailReadUnderWayAsTheDialStepsAsksTheNextAsItLands(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	today := dayfile.DayStart(start.Local(), 0)
@@ -537,10 +482,6 @@ func TestATailReadUnderWayAsTheDialStepsAsksTheNextAsItLands(t *testing.T) {
 	}
 }
 
-// A day gone the ledger's tail hasn't read since the day before it isn't
-// charted by the tail's fold, so its fold is read at once, early, the tail
-// owing its lines, and charts the day; once the tail has read them, at the
-// next look, it's read again: a line of the day filed between is charted.
 func TestAFoldReadEarlyIsReadAgainOnceTheTailHasItsLines(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	today := dayfile.DayStart(start.Local(), 0)
@@ -570,16 +511,12 @@ func TestAFoldReadEarlyIsReadAgainOnceTheTailHasItsLines(t *testing.T) {
 	}
 }
 
-// A past period keeps its reads as midnight passes: the look after it reads
-// the days since the day just ended alone, and each tab's past reads none
-// again; the period's dates, and its page, are as they were.
 func TestMidnightKeepsAPastPeriodsReads(t *testing.T) {
 	tests := []struct {
 		name  string
 		view  dashboard.View
 		shown dashboard.AccountsView
 		keys  string
-		// reads counts the past period's reads of what the tab shows.
 		reads func(m Model) int
 	}{
 		{name: "Compare, the week of 14 September", view: dashboard.Accounts, keys: "< <", reads: func(m Model) int { return m.past.backs }},
@@ -613,8 +550,6 @@ func TestMidnightKeepsAPastPeriodsReads(t *testing.T) {
 	}
 }
 
-// Past midnight, the look on a past period reads Accounts' days since the
-// day just ended alone, never again those it reached back to.
 func TestMidnightReadsTheDaysSinceAlone(t *testing.T) {
 	h, l := pastHarness(t, dashboard.Accounts)
 	h.start()
@@ -627,10 +562,6 @@ func TestMidnightReadsTheDaysSinceAlone(t *testing.T) {
 	}
 }
 
-// Detail in a past period lists no sessions running, as none runs in the
-// past: → doesn't move into its SESSIONS, and enter, faint, says why in the
-// key line's place; at now, both act. Stepped back from its SESSIONS, the
-// list has the choice again.
 func TestDetailInAPastPeriodListsNoSessions(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -664,10 +595,6 @@ func TestDetailInAPastPeriodListsNoSessions(t *testing.T) {
 	}
 }
 
-// Detail's LATELY in a past period is told in the watch of the router's
-// events up to its end, of the account Detail shows, and handed to the
-// frame: told once, a look leaving it as told, told afresh as another
-// account is chosen; none at now.
 func TestDetailsPastLATELYIsToldInTheWatchOnce(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 	h.model.cfg.Events = pastLatelyFiles(h.clock)
@@ -697,16 +624,12 @@ func TestDetailsPastLATELYIsToldInTheWatchOnce(t *testing.T) {
 	}
 }
 
-// everyEventTold asks LATELY for every event the router's files hold.
 const everyEventTold = 1 << 30
 
-// sameSentence reports whether a and b say alike, by their ids, times and
-// full words.
 func sameSentence(a, b views.Sentence) bool {
 	return a.ID == b.ID && a.At.Equal(b.At) && fmt.Sprint(a.Full) == fmt.Sprint(b.Full)
 }
 
-// sentenceIDs are the sentences' ids, in their order.
 func sentenceIDs(sentences []views.Sentence) []int {
 	var ids []int
 	for _, s := range sentences {
@@ -715,11 +638,8 @@ func sentenceIDs(sentences []views.Sentence) []int {
 	return ids
 }
 
-// A page of a past period is built of the List's sessions running alone, by
-// their ids, as a session of the period that runs now went on after it,
-// though it lists none: one running moving to another account builds last
-// week's page nothing, as it builds now's afresh; one starting to run builds
-// both afresh.
+// A session of the period that still runs went on after it, so its id counts, but
+// not what account it's on.
 func TestAPastPeriodsPageIsBuiltOfTheSessionsRunningByIdAlone(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -754,10 +674,6 @@ func TestAPastPeriodsPageIsBuiltOfTheSessionsRunningByIdAlone(t *testing.T) {
 	}
 }
 
-// A step back on Projects reads the sessions' days once, from the first
-// day of the period it steps to, or the first the ledger holds, where those
-// held don't reach it; a step on reads nothing, nor a step back to days
-// held.
 func TestAStepBackOnProjectsReadsTheSessionsDaysItReachesOnce(t *testing.T) {
 	h := withDelta(projectsHarness(t, dashboard.Projects))
 	h.start()
@@ -788,8 +704,6 @@ func TestAStepBackOnProjectsReadsTheSessionsDaysItReachesOnce(t *testing.T) {
 	}
 }
 
-// Tokens on a day gone reads no fold of it, nor waits for one: it counts
-// the days held alone, by no hour.
 func TestTokensOnADayGoneReadsNoFold(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	h.model.accounts.shown.Shown = dashboard.AccountsTokens
@@ -801,10 +715,6 @@ func TestTokensOnADayGoneReadsNoFold(t *testing.T) {
 	}
 }
 
-// What a page of a day charted by the hour is built of follows the tail's
-// reads only while it's charted by the tail's fold: today's before
-// midnight; not just after, the tail's fold still of the day before till
-// its first read of the day; then the new day's.
 func TestADaysPageFollowsTheTailOnlyWhileChartedByItsFold(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	today := dayfile.DayStart(start.Local(), 0)
@@ -826,9 +736,6 @@ func TestADaysPageFollowsTheTailOnlyWhileChartedByItsFold(t *testing.T) {
 	}
 }
 
-// Detail's LATELY in a past period is read while Detail shows, the page
-// saying it's loading till the read lands; Compare and Tokens, which tell
-// none, read nothing and await nothing.
 func TestOnlyDetailReadsAndAwaitsAPastLATELY(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -856,9 +763,6 @@ func TestOnlyDetailReadsAndAwaitsAPastLATELY(t *testing.T) {
 	}
 }
 
-// A past LATELY asked for another day while its read is under way is asked
-// again as that read lands, while Detail shows it still; turned to Compare
-// meanwhile, nothing is read.
 func TestAPastLATELYAskedAgainIsReadWhileDetailShows(t *testing.T) {
 	tests := []struct {
 		name, keys string
@@ -885,8 +789,6 @@ func TestAPastLATELYAskedAgainIsReadWhileDetailShows(t *testing.T) {
 	}
 }
 
-// Detail's past LATELY is told again as the sessions held change, whose
-// directories it names them by.
 func TestDetailsPastLATELYIsToldAgainAsTheSessionsHeldChange(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 	h.model.cfg.Events = pastLatelyFiles(h.clock)
@@ -902,8 +804,6 @@ func TestDetailsPastLATELYIsToldAgainAsTheSessionsHeldChange(t *testing.T) {
 	}
 }
 
-// A look at now reading the ledger's days since leaves Accounts' page as it
-// stands, saying nothing of loading while the read is under way.
 func TestALookReadingTheDaysSinceAwaitsNothing(t *testing.T) {
 	h, _ := pastHarness(t, dashboard.Accounts)
 	h.start()

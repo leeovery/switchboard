@@ -19,16 +19,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// namedKeys are the keys the routing card and the tabs take that the
-// terminal sends by name, as a test names them.
 var namedKeys = map[string]tea.KeyPressMsg{
 	"up": upKey, "down": downKey, "space": spaceKey, "esc": escKey, "enter": {Code: tea.KeyEnter}, "right": {Code: tea.KeyRight}, "left": {Code: tea.KeyLeft},
 }
 
-// keyed presses the keys given, a space between each, as "@2 @3 m enter",
-// in turn, delivering what each sends back: @ and a row's index, as @2, the
-// routing card's row at that index reached from the cursor with ↑ or ↓,
-// then space, as picking a row takes.
+// @2 goes to the routing card's row 2 and presses space. The other keys are pressed as
+// named.
 func (h *harness) keyed(keys string) {
 	h.t.Helper()
 	for k := range strings.FieldsSeq(keys) {
@@ -44,8 +40,6 @@ func (h *harness) keyed(keys string) {
 	}
 }
 
-// toRow are the keys that take the routing card's cursor from where it is
-// to the row at the index given: ↑ or ↓, as many as it takes.
 func (h *harness) toRow(index string) string {
 	h.t.Helper()
 	row, err := strconv.Atoi(index)
@@ -59,18 +53,14 @@ func (h *harness) toRow(index string) string {
 	return strings.Repeat(key+" ", steps)
 }
 
-// card is the routing card as it stands.
 func (h *harness) card() dashboard.RoutingCard {
 	return h.model.routingCard(h.clock.now)
 }
 
-// tokenless is an account without a usable token.
 func tokenless(id, label string) status.Account {
 	return status.Account{ID: id, Label: label, Error: "token missing: write it to tokens/" + id}
 }
 
-// pinnedTo is doc with new sessions pinned to the accounts given since the
-// clock started.
 func pinnedTo(doc status.Document, accounts ...string) status.Document {
 	doc.Pin = status.Pin{Accounts: accounts, Since: start.UTC()}
 	return doc
@@ -151,9 +141,6 @@ func TestTheRoutingCardsKeysPickItsRows(t *testing.T) {
 	}
 }
 
-// Past nine accounts, the rest are picked as the first nine are, by ↓ and
-// space: no key numbers any, so 1 and 0 pick nothing, not the first, the
-// tenth or auto.
 func TestPastNineAccountsTheRestArePickedAsTheFirst(t *testing.T) {
 	accounts := make([]status.Account, 10)
 	for i := range accounts {
@@ -177,8 +164,7 @@ func TestEnterSendsThePicks(t *testing.T) {
 		name string
 		doc  status.Document
 		keys string
-		// want is the order sent, as fakeSource notes it: none where
-		// nothing is sent.
+		// The order as fakeSource notes it, none if nothing is sent.
 		want []string
 	}{
 		{name: "two accounts", doc: routerDocument(three()...), keys: "@2 @3 enter", want: []string{"pin personal,side"}},
@@ -346,8 +332,6 @@ func TestProbingAsAskedThereIsNoP(t *testing.T) {
 	}
 }
 
-// atItsLimit is a, a limit holding back its every request till an hour after
-// the clock starts.
 func atItsLimit(a status.Account) status.Account {
 	a.Limit = status.Limit{Windows: []string{"5h"}, Until: start.Add(time.Hour).UTC()}
 	return a
@@ -398,8 +382,7 @@ func TestAPinNamingAnAccountWithoutATokenShowsItPickedAndIsSentWithoutItOnceChan
 		pin        []string
 		keys       string
 		wantPicked []string
-		// wantOrders are the orders sent, as fakeSource notes them: none
-		// where nothing is sent.
+		// The orders as fakeSource notes them, none if nothing is sent.
 		wantOrders []string
 	}{
 		{name: "it opens picked with the rest", pin: []string{"personal", "side"}, wantPicked: []string{"personal", "side"}},
@@ -489,8 +472,6 @@ func TestTheCardFollowsAPinSetFromTheCommandLineTillAKeyPicks(t *testing.T) {
 		name       string
 		keys       string
 		wantPicked []string
-		// wantOrders are the orders enter sends then, against the pin as it
-		// stands.
 		wantOrders []string
 	}{
 		{name: "untouched", wantPicked: []string{"side"}},
@@ -570,7 +551,7 @@ func TestPIsFaintAndSaysWhyWhileTheRouterDoesntAnswer(t *testing.T) {
 		name  string
 		h     func(t *testing.T) *harness
 		after func(h *harness)
-		// why is what the key line says in its place.
+		// What the key line says in p's place.
 		why error
 	}{
 		{
@@ -618,7 +599,6 @@ func TestPIsFaintAndSaysWhyWhileTheRouterDoesntAnswer(t *testing.T) {
 	}
 }
 
-// On a phone, p's refusal of a router from before pools keeps what to do.
 func TestPSaysWhatToDoOfARouterFromBeforePoolsOnAPhone(t *testing.T) {
 	doc := document(three()...)
 	doc.Fallback = status.Fallback{Router: status.RouterBeforePools}
@@ -631,9 +611,6 @@ func TestPSaysWhatToDoOfARouterFromBeforePoolsOnAPhone(t *testing.T) {
 	}
 }
 
-// An order from the routing card, opened while the router answered, is
-// refused in the words of how the router's found by the read after: of a
-// router from before pools, that it started before them.
 func TestAnOpenCardsOrderIsRefusedInTheWordsOfARouterFromBeforePools(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	h.start()
@@ -661,12 +638,6 @@ func TestPIsntFaintWhileTheRouterAnswers(t *testing.T) {
 	}
 }
 
-// On a session's page, p is listed while the session runs, where there's
-// more than one account to pin it to, or its own pin stands, to clear it:
-// never on an ended session's page, nor while probing as asked; and it's
-// faint while the router doesn't answer. Its own pin standing then, as the
-// page keeps it, is held by
-// TestASessionsPageListsPForItsOwnPinWhileTheRouterDoesntAnswer.
 func TestPOnASessionsPageIsListedWhileItRunsWithSomewhereToPinIt(t *testing.T) {
 	tests := []struct {
 		name                 string
@@ -720,9 +691,7 @@ func TestEnterSaysSoInTheCardWhileTheRouterDoesntAnswer(t *testing.T) {
 	}
 }
 
-// sessionsLedger is a request ledger of the lines given, by session, each
-// read whole, in any pool as of every pool's, which counts the times its
-// sessions' lines are read.
+// In any pool, and counting the times its sessions' lines are read.
 type sessionsLedger struct {
 	ledger.Empty
 	lines map[string][]ledger.Line
@@ -738,9 +707,8 @@ func (l *sessionsLedger) SessionsOf(in ledger.RoutedIn, ids []string, rest func(
 	return l.Sessions(in, ids, rest, take)
 }
 
-// The usages of the priced sessions' answers. hourUsage writes the cache for
-// an hour: its prompt, 101,010 tokens, costs $0.81 to write again for an hour
-// at Claude Opus 5.5's prices. fiveMinuteUsage writes as much for five
+// hourUsage writes the cache for an hour: its prompt, 101,010 tokens, costs $0.81 to
+// write again at Claude Opus 5.5's prices. fiveMinuteUsage writes as much for five
 // minutes.
 const (
 	hourUsage = `{"input_tokens":10,"cache_creation_input_tokens":1000,"cache_read_input_tokens":100000,` +
@@ -749,11 +717,9 @@ const (
 		`"cache_creation":{"ephemeral_5m_input_tokens":1000,"ephemeral_1h_input_tokens":0},"output_tokens":500}`
 )
 
-// pricedHarness is gridHarness, its moves priced at the price table's prices
-// from the ledger it returns: idD28C's last request on work a minute before
-// the clock starts, writing the cache for an hour; 7f3a's nine minutes
-// before, writing it for five, which have run out; and 9e21, on client,
-// without a line.
+// idD28C's last request, a minute before the clock starts, wrote the cache for an
+// hour. 7f3a's, nine minutes before, wrote it for five, which have run out. 9e21 has
+// no line.
 func pricedHarness(t *testing.T) (*harness, *sessionsLedger) {
 	t.Helper()
 	asked := func(id, model, usage string, ago time.Duration) []ledger.Line {
@@ -771,10 +737,6 @@ func pricedHarness(t *testing.T) (*harness, *sessionsLedger) {
 	return h, l
 }
 
-// The card prices each move by the session's lines in the pool shown alone,
-// as the store reads them: d28c's last request, writing the cache for an
-// hour, made in Acme's, costs $0.81 to write again in Acme's, and in
-// Default's is none of its, so none of the three moves is priced.
 func TestTheCardPricesTheMovesOfTheSessionsLinesInThePoolShown(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -802,9 +764,7 @@ func TestTheCardPricesTheMovesOfTheSessionsLinesInThePoolShown(t *testing.T) {
 	}
 }
 
-// pricedMoves are the sessions the card moves, m ticked, its routing opened
-// afresh with the second row pinned, and what it prices them at: "" where
-// it prices none.
+// The price is "" if none is priced.
 func (h *harness) pricedMoves() (int, string) {
 	h.t.Helper()
 	h.keyed("p @2")
@@ -816,12 +776,8 @@ func (h *harness) pricedMoves() (int, string) {
 	return got.Moving, got.Cost.Cents()
 }
 
-// After a turn, the card prices each move by the session's lines in the
-// pool turned to, as the turn reads it, its first pool among it: d28c's
-// last request, writing the cache for an hour, costs $0.81 to write again
-// in its own pool, and nothing once a turn leaves it another's: P to
-// Default, from Acme, where it was made; and, where it named none, Acme put
-// first, the accounts record noting no first pool, so it's Acme's.
+// d28c's last request was made in Acme, so it has a price there and none in Default.
+// Where the turn names no first pool, Acme is first.
 func TestATurnPricesTheCardsMovesInThePoolTurnedTo(t *testing.T) {
 	everyAccount := slices.Concat(defaultAccounts, acmeAccounts)
 	tests := []struct {
@@ -899,7 +855,7 @@ func TestTheCardPricesTheMovesOnceMIsTicked(t *testing.T) {
 func TestTheCardPricesTheMovesAgainOnlyAsTheSessionsPlacesChange(t *testing.T) {
 	tests := []struct {
 		name string
-		// look changes the sessions the router lists, a look on.
+		// The router's listing a look later.
 		look      func(sessions []status.Session) []status.Session
 		wantReads int
 	}{
@@ -969,8 +925,8 @@ func TestTheCardPricesTheMovesAgainOnlyAsTheSessionsPlacesChange(t *testing.T) {
 	}
 }
 
-// apart is a copy of the sessions that shares no assignments with them, for
-// a look to change without changing those listed before.
+// Shares no assignments with sessions, so a look can change them without changing
+// those listed before.
 func apart(sessions []status.Session) []status.Session {
 	copied := slices.Clone(sessions)
 	for i := range copied {
@@ -982,10 +938,9 @@ func apart(sessions []status.Session) []status.Session {
 func TestTheCardListsTheSessionsToPriceOnceAtATime(t *testing.T) {
 	tests := []struct {
 		name string
-		// meanwhile is what happens while the listing runs.
+		// What happens while the listing runs.
 		meanwhile func(h *harness)
-		// wantReads is how many times the ledger has been read once the
-		// listing lands, and anything it calls for after.
+		// Counts the reads the listing's landing calls for too.
 		wantReads int
 	}{
 		{
@@ -1051,9 +1006,6 @@ func TestTheCardDoesntPriceMovesThatDontHappen(t *testing.T) {
 	}
 }
 
-// The routing card counts the sessions running on each account as ROUTING
-// draws them: a session a move the stream told of took to another account
-// runs there, till a listing of the router's sessions shows it so.
 func TestTheRoutingCardCountsTheSessionsRunningAsROUTINGDrawsThem(t *testing.T) {
 	h := streamingOn(t, dashboard.Sections{})
 	h.hear(alter(told(router.StreamMoved, "r1", "side", 0), func(e *router.StreamEvent) { e.From, e.To, e.Reason = "work", "side", "pinned" }))

@@ -15,49 +15,22 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// How what travels the cords moves: a pulse runs along a cord in pulseFor,
-// as a request goes out, as its answer ends, and as it's refused, the move a
-// refusal brings showing as that pulse comes home; the shimmer down a cord
-// whose answer streams moves a cell as the clock passes each whole
-// shimmerStep, every cord's in step; and a cord a move no limit forced let
-// go fades over looseFor.
+// How long a pulse takes along a cord, how often a shimmer steps, and how long a cord
+// let go takes to fade.
 const (
 	pulseFor    = 540 * time.Millisecond
 	shimmerStep = 80 * time.Millisecond
 	looseFor    = 3 * time.Second
 )
 
-// seenFor is how long the watch keeps a move the stream told of, a request
-// it told of no longer in flight, at the most, its line read or not, and
-// when it last saw each seat whose requests have gone: the router lists the
-// sessions it has seen in the last IdleHour, so one it lists after that it
-// has seen since, as its own listing says.
+// The router lists the sessions of the last IdleHour, so one it lists after this has
+// been seen since, and its own listing says so.
 const seenFor = views.IdleHour
 
-// traffic is what the router's request stream has told of the routed
-// requests, as the watch keeps it for the frame: each request it told of, as
-// the views read it, by its id, till its line is read and taken in, as letGo
-// has it, or seenFor after it ends at the most, as goes has it; the line a
-// read of the ledger's tail has read of each it still keeps, by its
-// request's id, as lined holds it, in flight or not; when it last told of
-// each seat whose requests have gone so, for seenFor; what each request is
-// doing on each account it went out on, as the cords draw it; the moves the
-// stream told of, for seenFor; the account the router's last listing of its
-// sessions put each seat on, which shows each move there done, so the views
-// no longer read it; whether it's live, the stream open and telling what's
-// in flight, as the views trust it; and, the stream opened again, the
-// requests it told of in flight before, by their ids, awaiting its first
-// look, as join has it: nil while none does; when tidy is next due to let go
-// of something of its requests, seats seen, calls and moves; how many times
-// its requests have changed, and how many of those changes changed a
-// request's row, as views.Told.SameRow compares it, so what's made of them
-// is made again only as they change; and what hears the views' stream of it
-// once as what it told changes, rather than at each frame, shared by every
-// copy: nil where each look hears it afresh. Its maps and moves are its own:
-// what changes it copies them first, so its requests and seats seen are
-// another map whenever anything in them changes, as the Hearing reads a
-// change by. A batch copies its requests whole, by choice: they're what's in
-// flight and what awaits its line, tens, not the hour's.
+// Earlier models share traffic's maps and moves, and views.Hearing knows a change by a
+// new map. So a pointer method changes them in place only on a copy its caller has made,
+// as took makes for every event. Copying every request for each batch is cheap: they're those in flight or
+// awaiting a line, tens, not the hour's.
 type traffic struct {
 	requests            map[string]views.Told
 	lines               map[string]ledger.Line
@@ -72,29 +45,21 @@ type traffic struct {
 	heard               *views.Hearing
 }
 
-// dues are when tidy next lets go of something of a traffic's requests, of
-// its seats seen, of its calls and of its moves: each zero where it has
-// nothing yet to end.
+// Zero if nothing is yet to end.
 type dues struct {
 	requests, seen, calls, moves time.Time
 }
 
-// seat is a session's requests of one model, each by its id.
 type seat struct {
 	session, model string
 }
 
-// callKey names a request on an account it went out on: its id, and the
-// account's.
 type callKey struct {
 	request, account string
 }
 
-// call is what a request is doing on an account, as the stream last told of
-// it: the seat it's of; what it's doing, and since when it has, at; whether
-// the upstream refused it there for its limit; when it was done with there,
-// zero while it's in flight; and whether a move brought it there, showing
-// once shows has come.
+// at is when it began what it's doing, and ended is zero while it's in flight. brought
+// is set if a move brought it there, and it then shows only from shows.
 type call struct {
 	seat    seat
 	doing   dashboard.Doing
@@ -105,12 +70,9 @@ type call struct {
 	shows   time.Time
 }
 
-// move is a move the stream told of: the seat it moved, from the account
-// with one id to the account with another, when, and why, as the router's
-// reason gives it; whether a listing of the router's sessions shows it done,
-// and whether a limit moved it, so its cord hangs as the limit's stub rather
-// than loose; the request that moved it, by its id; and when it shows: at
-// once, or once the refusal that moved it has bounced back along its cord.
+// listed is set once the router's listing shows the move done. held is set if a limit
+// moved it, and its cord hangs as the limit's stub, not loose. shows is at once, or
+// once the refusal that moved it has bounced back along its cord.
 type move struct {
 	seat         seat
 	from, to     string
@@ -121,11 +83,7 @@ type move struct {
 	shows        time.Time
 }
 
-// took is the traffic once it has taken in the events heard, in turn, as
-// join, tell and hear take each, held saying whether a limit holds the
-// account with the given id back, each move among them done where the
-// router's last listing shows it so; tidied of what has ended by now, as
-// tidy has it.
+// held says whether a limit holds the account back.
 func (t traffic) took(events []router.StreamEvent, held func(account string) bool, now time.Time) traffic {
 	t.requests, t.calls, t.moves = cloned(t.requests), cloned(t.calls), slices.Clone(t.moves)
 	t.awaiting = maps.Clone(t.awaiting)
@@ -143,7 +101,6 @@ func (t traffic) took(events []router.StreamEvent, held func(account string) boo
 	return t
 }
 
-// cloned is a copy of m to change, made where m is nil.
 func cloned[K comparable, V any](m map[K]V) map[K]V {
 	if m == nil {
 		return make(map[K]V)
@@ -151,12 +108,8 @@ func cloned[K comparable, V any](m map[K]V) map[K]V {
 	return maps.Clone(m)
 }
 
-// hear takes in the event e, of a request of a session's model, but the
-// client's quota check's, which isn't drawn, on the account the request goes
-// out on: in flight as the stream opens, gone out, its answer's first byte,
-// its end, its limit, a refusal, its throttling, or its session's move, as
-// each kind says. Gone out on an account, or done there, the request has left
-// every other, as outOn says.
+// Claude Code's quota check isn't drawn. A request sent or done on one account has
+// left every other.
 func (t *traffic) hear(e router.StreamEvent, held func(account string) bool) {
 	if e.Check || e.Session == "" {
 		return
@@ -181,16 +134,9 @@ func (t *traffic) hear(e router.StreamEvent, held func(account string) bool) {
 	}
 }
 
-// tell takes in what the event e tells of its request, as the views read
-// it, whatever the request, Claude Code's quota check and a count of tokens
-// among them, which the views keep apart: each event names the request
-// afresh, and is when the stream last told of it, but a move, which tells
-// nothing of the request itself. Another request than the one held under
-// its id, as another says, is told of from nothing. In flight as the stream
-// opens, the request is as e has it, but for when it was first sent, where
-// that was told before; gone out again, it waits on another answer, the
-// last one's verdict, first byte and characters gone; and the rest as each
-// kind says.
+// Quota checks and token counts are kept here, as the views tell them apart. A request
+// sent again awaits a new answer, so what the last one said goes. A request in flight
+// as the stream opens keeps when it was first sent, if that was told before.
 func (t *traffic) tell(e router.StreamEvent) {
 	if e.Kind == router.StreamMoved {
 		return
@@ -228,8 +174,6 @@ func (t *traffic) tell(e router.StreamEvent) {
 	t.changed(!had || !before.SameRow(r))
 }
 
-// changed counts a change to the traffic's requests, that changed a
-// request's row where row is set.
 func (t *traffic) changed(row bool) {
 	t.changes++
 	if row {
@@ -237,18 +181,13 @@ func (t *traffic) changed(row bool) {
 	}
 }
 
-// another reports whether e tells of another request than r, the one held
-// under its id, as a request is its id and when: a router gives each request
-// an id of its own while it runs, and tells nothing of one once it has
-// ended; of one lost, only that it's in flight still, as the stream opens
-// again, as one lost while the router ran on is told of first. Anything else
-// under its id is another run's request.
+// A request's id is unique only while its router runs. Nothing is told of a request
+// once it has ended, and of a lost one only that it's in flight still, so anything
+// else under the id is another run's request.
 func another(r views.Told, e router.StreamEvent) bool {
 	return !r.Ended.IsZero() || r.Lost && e.Kind != router.StreamInFlight
 }
 
-// verdictOf is the verdict an event of the stream's kind given tells of a
-// request's answer, as the views read it: none for any other kind.
 func verdictOf(kind string) views.Verdict {
 	switch kind {
 	case router.StreamLimited:
@@ -261,18 +200,14 @@ func verdictOf(kind string) views.Verdict {
 	return 0
 }
 
-// key names the request e tells of on the account it goes out on.
 func key(e router.StreamEvent) callKey {
 	return callKey{request: e.Request, account: e.Account}
 }
 
-// seatTold is the seat of the request e tells of: its session's model.
 func seatTold(e router.StreamEvent) seat {
 	return seat{session: e.Session, model: e.Model}
 }
 
-// inFlight takes in a request in flight as the stream opens: its answer
-// streaming, where its first byte has come, else asking.
 func (t *traffic) inFlight(e router.StreamEvent) {
 	c := call{seat: seatTold(e), doing: dashboard.Asking, at: e.SentAt}
 	if !e.FirstAt.IsZero() {
@@ -281,8 +216,7 @@ func (t *traffic) inFlight(e router.StreamEvent) {
 	t.calls[key(e)] = c
 }
 
-// sent takes in a request gone out on an account: asking, from when it
-// went, or where a move brought it there, from when that shows.
+// If a move brought it, it asks from when the move shows.
 func (t *traffic) sent(e router.StreamEvent) {
 	k := key(e)
 	before := t.calls[k]
@@ -293,9 +227,7 @@ func (t *traffic) sent(e router.StreamEvent) {
 	t.calls[k] = c
 }
 
-// told changes the call of the request e tells of, on the account it goes
-// out on, as change says; a call left doing nothing, as a request that
-// ended unanswered, is gone.
+// A call left doing nothing is dropped.
 func (t *traffic) told(e router.StreamEvent, change func(*call)) {
 	k := key(e)
 	c := t.calls[k]
@@ -308,12 +240,9 @@ func (t *traffic) told(e router.StreamEvent, change func(*call)) {
 	t.calls[k] = c
 }
 
-// outOn takes in the request with the given id being out on the account
-// with the given id at at. A request is out on one account at a time, so
-// its calls on every other end, those yet to, each once it's done with, as
-// done says: a request that left an account without its own move told of,
-// as when its session moved for another request of its, or by a pin, leaves
-// nothing there.
+// A request is out on one account at a time. It can leave one with no move told of it,
+// as when its session moves for another request or by a pin, so its calls elsewhere
+// are ended here.
 func (t *traffic) outOn(request, account string, at time.Time) {
 	for k, c := range t.calls {
 		if k.request == request && k.account != account && c.ended.IsZero() {
@@ -323,18 +252,15 @@ func (t *traffic) outOn(request, account string, at time.Time) {
 	}
 }
 
-// first takes in the first byte of the call's answer, as e tells: its answer
-// streaming, but where the upstream refused it, as the router taps the
-// answer it passes on, which keeps it refused.
+// The router taps the answer it passes on, so a refusal has a first byte too, and
+// stays refused.
 func (c *call) first(e router.StreamEvent) {
 	if c.doing != dashboard.Refused {
 		c.doing, c.at, c.brought = dashboard.Streaming, e.At, false
 	}
 }
 
-// done is when the call is done with, its request gone on from it at at:
-// then, or where it was refused, once its refusal has bounced back along its
-// cord.
+// A refused call lasts until its refusal has bounced back along the cord.
 func (c call) done(at time.Time) time.Time {
 	if c.doing == dashboard.Refused {
 		return score.Later(at, c.at.Add(pulseFor))
@@ -342,9 +268,6 @@ func (c call) done(at time.Time) time.Time {
 	return at
 }
 
-// end takes in the end of the call's request, as e tells, done with as done
-// says: refused, it stays so; answered with success, its answer has just
-// ended, its pulse running home; otherwise there's nothing to show of it.
 func (c *call) end(e router.StreamEvent) {
 	c.ended = c.done(e.At)
 	switch {
@@ -356,12 +279,8 @@ func (c *call) end(e router.StreamEvent) {
 	}
 }
 
-// moved takes in a session's move e tells of, of a request's model: shown
-// once the request is done with on the account it left, as done says; held
-// where a limit moved it, as the refusal there was its limit, or held says a
-// limit holds that account back; and the request brought where it went, for
-// when it goes out there, as it does at once, or else gone with the call it
-// left.
+// The call where the request went is put in already ended, and the request going out
+// there replaces it. If it never does, the call is gone with the one it left.
 func (t *traffic) moved(e router.StreamEvent, held func(account string) bool) {
 	left := t.calls[callKey{request: e.Request, account: e.From}]
 	shows := left.done(e.At)
@@ -370,8 +289,6 @@ func (t *traffic) moved(e router.StreamEvent, held func(account string) bool) {
 	t.calls[callKey{request: e.Request, account: e.To}] = call{seat: seatTold(e), brought: true, shows: shows, ended: shows}
 }
 
-// showing is when the first of the moves yet to show at now shows, reporting
-// false where none is yet to.
 func (t traffic) showing(now time.Time) (time.Time, bool) {
 	var next time.Time
 	for _, m := range t.moves {
@@ -382,9 +299,8 @@ func (t traffic) showing(now time.Time) (time.Time, bool) {
 	return next, !next.IsZero()
 }
 
-// tidied is the traffic without what has ended by now, as tidy has it, each
-// of its maps and moves copied first where tidy is due to let go of any of
-// it: none where nothing is due, however much it keeps.
+// Only the maps something is due to leave are copied, so a tick with nothing due
+// copies none.
 func (t traffic) tidied(now time.Time) traffic {
 	if reached(t.due.requests, now) {
 		t.requests = maps.Clone(t.requests)
@@ -402,11 +318,7 @@ func (t traffic) tidied(now time.Time) traffic {
 	return t
 }
 
-// tidy lets go of what has ended by now, as due says it's due to: the
-// requests no longer in flight whose time is up, the seats seen seenFor
-// ago, the calls with nothing more to show, and the moves told of seenFor
-// ago, as goes, seenGoes and each's goes have it. It changes those of t's
-// maps and moves due, which must be its own copies, and leaves the rest be.
+// Changes the maps and moves that are due, which must be t's own copies.
 func (t *traffic) tidy(now time.Time) {
 	if reached(t.due.requests, now) {
 		n := len(t.requests)
@@ -434,8 +346,6 @@ func (t *traffic) tidy(now time.Time) {
 	}
 }
 
-// dues are when tidy is next due to let go of something of the traffic's
-// requests, calls and moves.
 func (t traffic) dues() dues {
 	return dues{
 		requests: soonest(maps.Values(t.requests), t.goes),
@@ -445,13 +355,9 @@ func (t traffic) dues() dues {
 	}
 }
 
-// goes is when the request r is let go of by the clock, after the stream
-// last told of it: seenFor after, once it's no longer in flight, its line
-// read or not, as one cut off may have no line, nor one whose router went
-// before writing it, and a reader keeping one whose line is read for its
-// own may never take that line in, as the Log on another tab reads back to
-// no day; never while it's in flight, zero. letGo lets one go sooner, once
-// its line is read and its readers have taken it in.
+// A request in flight never goes by the clock. After it ends it goes by seenFor, line
+// or no line: one cut off may never have a line, and a reader keeping a request may
+// never read back to it. letGo lets it go sooner.
 func (t traffic) goes(r views.Told) time.Time {
 	if r.InFlight() {
 		return time.Time{}
@@ -459,26 +365,18 @@ func (t traffic) goes(r views.Told) time.Time {
 	return r.Heard.Add(seenFor)
 }
 
-// lineOf is the line of the request r a read of the ledger's tail has read,
-// as lined holds it, reporting false where none has: none of another
-// request told of since under its id.
+// false also if the line is another request's under the same id.
 func (t traffic) lineOf(r views.Told) (ledger.Line, bool) {
 	l, ok := t.lines[r.Request]
 	return l, ok && r.FiledAs(&l)
 }
 
-// seenGoes is when a seat seen at at, its requests gone, is let go of.
 func seenGoes(at time.Time) time.Time {
 	return at.Add(seenFor)
 }
 
-// lined is the traffic once a read of the ledger's tail has read the lines
-// given, every reader that folds it taking them in: the line of each
-// request it told of among them, as Told.FiledAs has it, held, for letGo to
-// let the request go by, in flight or not, as the router writes a line
-// moments after it tells the request's end, so a read can find the line
-// before the stream's telling of the end comes. It's t itself where none
-// is.
+// The router writes a line moments after it tells of the end, so a read can find the
+// line before the stream tells of the end. The line is held until then, for letGo.
 func (t traffic) lined(lines ...[]ledger.Held) traffic {
 	held := false
 	for _, read := range lines {
@@ -498,14 +396,8 @@ func (t traffic) lined(lines ...[]ledger.Held) traffic {
 	return t
 }
 
-// letGo is the traffic with each request it told of let go that's no longer
-// in flight, whose line a read of the ledger's tail has read, as lined holds
-// it, so each view tells of it from its line, its seat seen as late as the
-// stream last told of it, as views.Stream's Seen keeps it: but for those
-// kept says a reader shows the row of without its line, which await it till
-// goes lets them go by the clock.
-// The line held of one gone, or of another told of since under its id, goes
-// too. It's t itself where nothing goes.
+// kept says whether a reader still shows the request's row without its line. Such a
+// request stays until its time is up. The seat keeps when it was last seen.
 func (t traffic) letGo(kept func(views.Told) bool) traffic {
 	var gone, stale []string
 	for id := range t.lines {
@@ -540,14 +432,10 @@ func (t traffic) letGo(kept func(views.Told) bool) traffic {
 	return t
 }
 
-// holdsLines reports whether a read of the ledger's tail has read the line
-// of a request the traffic keeps, as lined holds it, for letGo to let go.
 func (t traffic) holdsLines() bool {
 	return len(t.lines) > 0
 }
 
-// awaitsLines reports whether the stream told of a request no longer in
-// flight whose line no read of the ledger's tail has read yet.
 func (t traffic) awaitsLines() bool {
 	for _, r := range t.requests {
 		if _, read := t.lineOf(r); !read && !r.InFlight() {
@@ -557,8 +445,7 @@ func (t traffic) awaitsLines() bool {
 	return false
 }
 
-// soonest is the soonest any of those given goes, as goes says, zero where
-// none of them goes yet.
+// Zero if none goes yet.
 func soonest[T any](all iter.Seq[T], goes func(T) time.Time) time.Time {
 	var first time.Time
 	for v := range all {
@@ -569,19 +456,15 @@ func soonest[T any](all iter.Seq[T], goes func(T) time.Time) time.Time {
 	return first
 }
 
-// reached reports whether now has reached at, never where at is zero.
 func reached(at, now time.Time) bool {
 	return !at.IsZero() && !now.Before(at)
 }
 
-// over reports whether the call has nothing more to show at now, as goes has
-// it.
 func (c call) over(now time.Time) bool {
 	return reached(c.goes(), now)
 }
 
-// goes is when the call has nothing more to show: once done with there,
-// and, answered, its pulse home since; zero while it's not done with.
+// Zero while it's in flight. An answered call lasts until its pulse is home.
 func (c call) goes() time.Time {
 	if c.ended.IsZero() || c.doing != dashboard.Answered {
 		return c.ended
@@ -589,35 +472,24 @@ func (c call) goes() time.Time {
 	return c.ended.Add(pulseFor)
 }
 
-// shown reports whether the call shows at now: with more to show, and,
-// brought by a move, once the move shows.
 func (c call) shown(now time.Time) bool {
 	return !c.over(now) && (!c.brought || !now.Before(c.shows))
 }
 
-// over reports whether the move is let go at now, seenFor since it: the
-// views read it until then, what brought its model where it is, though a
-// listing of the router's sessions has shown it done and its cord, held or
-// faded, no longer hangs, until a line of the model's own takes over.
+// The views read a move for seenFor, though its cord is long gone, as it tells why the
+// model is where it is until the model has a later line.
 func (m move) over(now time.Time) bool {
 	return reached(m.goes(), now)
 }
 
-// goes is when the move is let go of, as over has it.
 func (m move) goes() time.Time {
 	return m.at.Add(seenFor)
 }
 
-// showsAt reports whether the move shows at now: from when it shows, until
-// it's over.
 func (m move) showsAt(now time.Time) bool {
 	return !now.Before(m.shows) && !m.over(now)
 }
 
-// at is the traffic as the frame draws it at now: what travels the cord of
-// each session's call on each account, as onRow folds the calls shown
-// there, each of whichever of its models; and the cords moves no limit
-// forced let go, while they hang loose, as loose has them.
 func (t traffic) at(now time.Time) dashboard.Traffic {
 	rows := make(map[dashboard.Plug][]keyedCall)
 	for k, c := range t.calls {
@@ -641,18 +513,14 @@ func (t traffic) at(now time.Time) dashboard.Traffic {
 	return drawn
 }
 
-// keyedCall is a call with its request's id.
 type keyedCall struct {
 	request string
 	call    call
 }
 
-// onRow is what travels a row's cord at now, its calls being those given,
-// each of a request of the session's on the account, of whichever model, as
-// its one cord draws them: what the busiest of them is doing, as Busier has
-// it, and its shimmer, the one that began doing it last where they tie; and
-// the pulse of the one that set its pulse running last. Where they tie, the
-// request whose id sorts last.
+// One cord draws every request the session has on the account. It shows the busiest,
+// or if they tie, the last to begin, and the pulse that began last. The request's id
+// settles a tie in time, so the drawing is steady.
 func onRow(calls []keyedCall, now time.Time) dashboard.Call {
 	slices.SortFunc(calls, func(a, b keyedCall) int {
 		return cmp.Or(a.call.at.Compare(b.call.at), cmp.Compare(a.request, b.request))
@@ -670,11 +538,6 @@ func onRow(calls []keyedCall, now time.Time) dashboard.Call {
 	return row
 }
 
-// drawn is the call as the frame draws it at now: what it's doing, and what
-// travels its cord. A pulse runs along it for pulseFor: out to the jack as
-// its request goes; back to the call as its answer ends; and back, red, as
-// its request is refused. While its answer streams, its shimmer moves on a
-// step as the clock passes each whole shimmerStep.
 func (c call) drawn(now time.Time) dashboard.Call {
 	d := dashboard.Call{Doing: c.doing}
 	switch elapsed := now.Sub(c.at); c.doing {
@@ -687,17 +550,12 @@ func (c call) drawn(now time.Time) dashboard.Call {
 	return d
 }
 
-// steps counts the times the clock passes a whole step of step from from to
-// to: none where to is before from.
+// Counted on the clock's own steps, so every cord's shimmer moves together.
 func steps(from, to time.Time, step time.Duration) int {
 	return max(int(to.UnixNano()/int64(step)-from.UnixNano()/int64(step)), 0)
 }
 
-// loose is the cord the move let go as the frame draws it at now, hanging
-// loose from the jack its session left, faded as far as it has since the
-// move showed, reporting false where it doesn't hang: a limit moved it, its
-// cord hanging as the limit's stub instead; it's yet to show; or its cord
-// has faded.
+// false if a limit moved it, if it's yet to show, or once it has faded.
 func (m move) loose(now time.Time) (dashboard.Loose, bool) {
 	fade := progress(now.Sub(m.shows), looseFor)
 	if m.held || now.Before(m.shows) || fade >= 1 {
@@ -706,9 +564,6 @@ func (m move) loose(now time.Time) (dashboard.Loose, bool) {
 	return dashboard.Loose{Session: m.seat.session, From: m.from, Fade: fade}, true
 }
 
-// listedAs is the traffic once the router has listed its sessions as given,
-// putting each seat on an account, which shows each move that put it there
-// done.
 func (t traffic) listedAs(sessions []status.Session) traffic {
 	t.placed = make(map[seat]string)
 	for _, s := range sessions {
@@ -720,10 +575,8 @@ func (t traffic) listedAs(sessions []status.Session) traffic {
 	return t
 }
 
-// shownDone are the moves, each listed that the listing putting each seat
-// on the account placed says shows done: one that put its seat there, or
-// one before a move of its seat that did, as a listing shows a seat only
-// where it went last.
+// A listing shows only where a seat went last, so an earlier move of a seat is done if
+// a later one is.
 func shownDone(moves []move, placed map[seat]string) []move {
 	done := make(map[seat]bool)
 	for i := len(moves) - 1; i >= 0; i-- {
@@ -734,13 +587,9 @@ func shownDone(moves []move, placed map[seat]string) []move {
 	return moves
 }
 
-// afresh is the traffic as the watch forgets what the stream told of the
-// requests, their router gone, as when the stream won't open, or another
-// router answers: no longer live, each request in flight lost, as what the
-// stream tells as it opens again tells of those still in flight afresh; but
-// keeping the rest it told of, and the moves it told of, which hold all the
-// same until a listing of the router's sessions shows them done, and where
-// its last listing put each seat.
+// What the stream told, once its router is gone. Requests in flight are lost, as the
+// stream tells afresh of any that aren't. The rest still holds: the moves until a
+// listing shows them done.
 func (t traffic) afresh() traffic {
 	requests := make(map[string]views.Told, len(t.requests))
 	lost := false
@@ -757,27 +606,22 @@ func (t traffic) afresh() traffic {
 	return forgot
 }
 
-// unheard is the traffic once the watch no longer hears the stream, as it
-// ends or closes: no longer live, so the views go by the router's listing,
-// but keeping what it told, for its first look to settle as it opens again.
+// Not live, so the views go by the router's listing. What was told is kept, for the
+// stream's first look to settle.
 func (t traffic) unheard() traffic {
 	t.live = false
 	return t
 }
 
-// closed is the traffic once the watch closes the stream: unheard, and what
-// each seat is doing on each account forgotten, as nothing tells of it again
-// until the stream opens, telling of the requests in flight afresh.
+// Nothing tells of what each seat is doing until the stream opens again.
 func (t traffic) closed() traffic {
 	t.calls = nil
 	return t.unheard()
 }
 
-// reopened is the traffic as the stream opens again: what each seat is doing
-// on each account forgotten, as what the stream tells as it opens tells of
-// the requests in flight afresh; and the requests it told of in flight
-// before awaiting its first look, as join has it, it's live once that has
-// settled them, or at once where none was in flight.
+// The calls go, as the stream tells of those in flight as it opens. The requests that
+// were in flight await that first look, and the traffic isn't live until it has
+// settled them.
 func (t traffic) reopened() traffic {
 	t.calls, t.awaiting = nil, nil
 	for id, r := range t.requests {
@@ -793,12 +637,8 @@ func (t traffic) reopened() traffic {
 	return t
 }
 
-// join takes in e, the stream opened again, as its first look: a request in
-// flight as the watch joined it, told of again, awaits it no longer, and
-// once none does, it has settled them all, as settle has it; any other event
-// comes after the router has told of all those in flight as the watch
-// joined, so it settles those still awaiting it. It changes t's awaiting,
-// which must be its own copy.
+// The router tells of every request in flight before anything else, so any other event
+// settles those still awaited. Changes t's awaiting, which must be its own copy.
 func (t *traffic) join(e router.StreamEvent) {
 	switch {
 	case t.awaiting == nil:
@@ -812,10 +652,8 @@ func (t *traffic) join(e router.StreamEvent) {
 	}
 }
 
-// settle ends the stream's first look, as it opened again: each request
-// awaiting it, which it didn't tell of again, lost, as it ended untold, as
-// one cut off as its router went away does; and the traffic live from then
-// on. It changes t's requests, which must be its own copy.
+// A request the first look didn't tell of ended while the stream was closed, so it's
+// lost. Changes t's requests, which must be its own copy.
 func (t *traffic) settle() {
 	for id := range t.awaiting {
 		if r, ok := t.requests[id]; ok && r.InFlight() {
@@ -827,8 +665,6 @@ func (t *traffic) settle() {
 	t.awaiting, t.live = nil, true
 }
 
-// settled is the traffic once the stream, opened again, has told no more as
-// its first look, as settle has it, where it's still awaited.
 func (t traffic) settled() traffic {
 	if t.awaiting == nil {
 		return t
@@ -839,11 +675,8 @@ func (t traffic) settled() traffic {
 	return t
 }
 
-// stream is the traffic as the views read it at now: live or not, the
-// requests the stream told of, and its moves, each while it shows, as at
-// draws it, so a frame never puts a session on an account its cords don't,
-// and whether a listing of the router's sessions has shown it done; heard
-// as the traffic hears it.
+// The moves are only those showing, so a frame never puts a session on an account its
+// cords don't.
 func (t traffic) stream(now time.Time) views.Stream {
 	s := views.Stream{Live: t.live, Requests: t.requests, Seen: t.seen}.HeardBy(t.heard)
 	for _, m := range t.moves {
@@ -856,10 +689,7 @@ func (t traffic) stream(now time.Time) views.Stream {
 	return s
 }
 
-// sentOf are the requests the events tell of going upstream, as the traffic
-// has them, each once, in the order the events first tell of them going:
-// each as it goes out, or in flight as the stream opens; never the client's
-// quota check, or a count of tokens.
+// Each request once, in the order they went.
 func (t traffic) sentOf(events []router.StreamEvent) []views.Told {
 	var sent []views.Told
 	told := make(map[string]bool)
@@ -872,9 +702,7 @@ func (t traffic) sentOf(events []router.StreamEvent) []views.Told {
 	return sent
 }
 
-// sentAt is when the request e tells of went upstream, reporting false
-// where e tells of none going, or of the client's quota check, or a count of
-// tokens, which spend no quota.
+// false for a quota check or a token count, which spend no quota.
 func sentAt(e router.StreamEvent) (time.Time, bool) {
 	switch {
 	case e.Check, e.Count:

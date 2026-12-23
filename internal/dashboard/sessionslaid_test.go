@@ -11,16 +11,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sat is a look at the Switchboard: who runs on each account, in the order
-// views.RunningOf lists them, as "personal: 41e0 9c2e"; and the stubs each
-// account's limit hangs, by its id.
 type sat struct {
 	on    []string
 	stubs map[string]int
 }
 
-// patchedBy is the board the looks given keep, each after the last, as
-// views.Patch keeps it.
 func patchedBy(looks ...sat) views.Patched {
 	var p views.Patched
 	for _, look := range looks {
@@ -36,11 +31,8 @@ func patchedBy(looks ...sat) views.Patched {
 	return p
 }
 
-// threeLines are the three accounts' lines the wide frames draw, each with
-// three windows: 5-hour, Week and Fable wk.
 var threeLines = boardLines{accounts: []string{"work", "personal", "side"}, windows: 3}
 
-// accountsNamed are n accounts' ids, from a0.
 func accountsNamed(n int) []string {
 	ids := make([]string, n)
 	for i := range ids {
@@ -49,16 +41,10 @@ func accountsNamed(n int) []string {
 	return ids
 }
 
-// viewRows are the view's rows at 160 by height: from row 6 to the row over
-// the state line.
 func viewRows(height int) int {
 	return Frame{Width: 160, Height: height, View: Sessions}.viewRows()
 }
 
-// callWidths are what a width gives a call's names, and, on the board, the
-// lines' parts: the directory's cells and the account's after ▸, whether ▸
-// drops its from; the bars' cells, whether the words are short, and the
-// bends' room; and whether it's laid on a lane.
 type callWidths struct {
 	dir, account      int
 	fromShort         bool
@@ -66,20 +52,10 @@ type callWidths struct {
 	shortWords, lanes bool
 }
 
-// boardWidths are what the board's columns give as callWidths.
 func boardWidths(k boardColumns) callWidths {
 	return callWidths{dir: k.dir, account: k.account, fromShort: k.fromShort, bar: k.bar, room: k.room, shortWords: k.shortWords}
 }
 
-// The Switchboard's parts at their leasts, then a call's names raised to
-// their naturals before the lines' bars: the directory to
-// views.SessionDirMost, the account after ▸ to the widest name configured,
-// of 8, 14 or 22 cells, none where no call has moved; then the bars, the
-// lines' words whole, ▸'s from, the bars to 32 and the bends' room the rest.
-// At 108, the 8 cells past the leasts go to the directory alone. Where the
-// leasts don't fit, as under 100 columns whether or not a call has moved,
-// it draws lanes, which lay a call's parts by the same rule, from column 2,
-// what it's doing two cells after the directory, the spare at the row's end.
 func TestACallsNamesAreRaisedBeforeTheLinesBars(t *testing.T) {
 	tests := []struct {
 		width, from int
@@ -129,9 +105,6 @@ func TestACallsNamesAreRaisedBeforeTheLinesBars(t *testing.T) {
 	}
 }
 
-// fromColumnCells are the cells the from column takes in the columns given,
-// its account's natural from cells: none with none; "▸ " and the account
-// where ▸ drops its from; else "▸ from " and the account.
 func fromColumnCells(k callColumns, from int) int {
 	switch {
 	case from == 0:
@@ -142,12 +115,6 @@ func fromColumnCells(k callColumns, from int) int {
 	return 7 + k.account
 }
 
-// keepsItsDistances is an error where a part of the columns given isn't its
-// distance from the part before it, the from column's natural from cells,
-// none with none: on a lane, its lines 0, from column 2, what it's doing two
-// cells after the directory; on the board, from column 0, a cell after it,
-// the plugs two cells after the from column, the jacks 3 after the bends'
-// room, and the lines ending at the last column.
 func keepsItsDistances(k boardColumns, from, width int) error {
 	id, doingGap := 0, 1
 	if k.lines == 0 {
@@ -169,10 +136,6 @@ func keepsItsDistances(k boardColumns, from, width int) error {
 	return nil
 }
 
-// At every width from 100 to 220, of names of each width, the board's parts
-// fit and keep their distances; the lines' bars pass their least, their
-// words are whole and ▸ keeps its from only where a call's names are whole;
-// and as the frame widens a cell, no name narrows, nor does ▸ drop its from.
 func TestAsTheBoardWidensNoNameNarrowsAndNamesComeFirst(t *testing.T) {
 	for _, from := range []int{0, 8, 14, 22} {
 		var before boardColumns
@@ -196,11 +159,6 @@ func TestAsTheBoardWidensNoNameNarrowsAndNamesComeFirst(t *testing.T) {
 	}
 }
 
-// At every width from 52 to 99, of names of each width, a lane's call keeps
-// its parts' distances, and gives way in the board's turns: ▸ drops its
-// from before the account narrows, and the account reaches its least before
-// the directory narrows. A name cut leaves no cell spare at the row's end,
-// and as the frame widens a cell, no name narrows, nor does ▸ drop its from.
 func TestAsTheLanesWidenNoNameNarrowsAndNamesComeFirst(t *testing.T) {
 	for _, from := range []int{0, 8, 14, 22} {
 		var before callColumns
@@ -224,13 +182,6 @@ func TestAsTheLanesWidenNoNameNarrowsAndNamesComeFirst(t *testing.T) {
 	}
 }
 
-// Wherever the board draws cords, every bent cord turns down inside the
-// bends' room, after the plugs and no further right than its last column, 3
-// cells before the jacks, the first there, each on a column of its own: at
-// every width from 100 to 300, of names of 8, 14 and 22 cells, with no call
-// moved and with one, and 0 to 40 bent cords. So the steady room that
-// decides they fit is never wider than the room laid, whichever way the from
-// column's arrival moves it.
 func TestEveryBentCordTurnsDownInsideTheRoomOnAColumnOfItsOwn(t *testing.T) {
 	t.Parallel()
 	for _, labels := range []int{8, 14, 22} {
@@ -258,10 +209,6 @@ func TestEveryBentCordTurnsDownInsideTheRoomOnAColumnOfItsOwn(t *testing.T) {
 	}
 }
 
-// The first bent cord turns down 3 cells before the jacks, at every width the
-// board draws, and the rest 3 apart where the room holds them: of the long
-// names' world, a call moved, the room 18 columns at 108, its 6 bent cords
-// at 61, 58, 55, 52, 49 and 46, 3 apart from 3 before the jacks at 64.
 func TestTheFirstBentCordTurnsDownThreeCellsBeforeTheJacks(t *testing.T) {
 	lines := boardLines{accounts: []string{"work", "personal", "side"}, windows: 2, labels: 22, moved: true}
 	tests := []struct {
@@ -287,13 +234,6 @@ func TestTheFirstBentCordTurnsDownThreeCellsBeforeTheJacks(t *testing.T) {
 	}
 }
 
-// The steady room never narrows as the width grows, from 100 to 300, of
-// names of 8, 14 and 22 cells, and is never wider than the room laid with the
-// from column or without it: it's the widest room that never narrows, the
-// least of the rooms laid at its width and at every width past it. Short of
-// every part's natural, it's the room's least, 18 columns, as at 108, 138
-// and 150 with names of 8 cells; past them, as at 160, it grows a column a
-// column.
 func TestTheSteadyRoomNeverNarrowsAsTheWidthGrows(t *testing.T) {
 	const widest = 300
 	for _, labels := range []int{8, 14, 22} {
@@ -322,10 +262,6 @@ func TestTheSteadyRoomNeverNarrowsAsTheWidthGrows(t *testing.T) {
 	}
 }
 
-// As the width grows from 100 to 300, the board's form changes once at the
-// most, from lanes to cords, for any number of bent cords from 0 to 40, of
-// names of 8, 14 and 22 cells, with no call moved and with one: the steady
-// room never narrows, so cords never give way to lanes on a wider frame.
 func TestTheBoardsFormChangesOnceAsTheWidthGrows(t *testing.T) {
 	t.Parallel()
 	for _, labels := range []int{8, 14, 22} {
@@ -345,16 +281,10 @@ func TestTheBoardsFormChangesOnceAsTheWidthGrows(t *testing.T) {
 	}
 }
 
-// bentOn is a board of n sessions on the second of two accounts, each its
-// cord bent, as the first account's line, of three windows, stands over
-// them all: laid width wide in a view tall enough for step 1.
 func bentOn(width, n int) boardLayout {
 	return bentIn(width, n, boardLines{accounts: []string{"a", "b"}, windows: 3})
 }
 
-// bentIn is a board of n sessions on the second of the lines given, each
-// its cord bent, as the first line stands over them all: laid width wide in
-// a view tall enough for step 1.
 func bentIn(width, n int, lines boardLines) boardLayout {
 	ids := make([]string, n)
 	for i := range ids {
@@ -364,7 +294,6 @@ func bentIn(width, n int, lines boardLines) boardLayout {
 	return sessionsLaid(width, 100, p, lines)
 }
 
-// bends are the columns the layout's bent cords turn down at, top to bottom.
 func (l boardLayout) bends() []int {
 	var bends []int
 	for _, c := range l.calls {
@@ -375,10 +304,6 @@ func (l boardLayout) bends() []int {
 	return bends
 }
 
-// Bent cords sit 3 apart where the bends' room holds them so, else 2, else
-// 1, else the Switchboard draws lanes, the first bend 3 cells left of the
-// jacks: with no call moved, the room is 18 columns at 108, 21 at 145, 36 at
-// 160 and 76 at 200.
 func TestBentCordsSitThreeTwoOrOneApartElseTheSwitchboardDrawsLanes(t *testing.T) {
 	tests := []struct {
 		width, bent int
@@ -428,10 +353,6 @@ func TestBentCordsSitThreeTwoOrOneApartElseTheSwitchboardDrawsLanes(t *testing.T
 	}
 }
 
-// Bent cords turn down in the order of their jacks' rows, the first at the
-// bends' room's last column, so none crosses another: s2, joining b's foot
-// on the jack s0 left above s1's, takes the jack below s1's, s1 moving up to
-// the first, as a line's calls hold its jacks in their order.
 func TestBentCordsAreOrderedByTheirJacksRowsThenTheirCalls(t *testing.T) {
 	p := patchedBy(
 		sat{on: []string{"b: s0 s1"}},
@@ -445,9 +366,6 @@ func TestBentCordsAreOrderedByTheirJacksRowsThenTheirCalls(t *testing.T) {
 	}
 }
 
-// The key ends on the row over the key line, two blank rows after the lines
-// at the least, so at 160 by 37, steps 1 to 4 hold 3, 5, 13 and 26
-// accounts.
 func TestAtOneHundredAndSixtyBy37StepsOneToFourHoldThreeFiveThirteenAndTwentySixAccounts(t *testing.T) {
 	tests := []struct{ accounts, step int }{
 		{accounts: 3, step: 1}, {accounts: 4, step: 2},
@@ -473,12 +391,8 @@ func TestAtOneHundredAndSixtyBy37StepsOneToFourHoldThreeFiveThirteenAndTwentySix
 	}
 }
 
-// The wide frames' scene: personal's limit moved none yet, as at 14:42:07;
-// 41e0 and 9c2e on personal, c61b, d28c, 7f3a and db8a on side.
 var sceneAt1442 = sat{on: []string{"personal: 41e0 9c2e", "side: c61b d28c 7f3a db8a"}}
 
-// tenAccounts are the ten accounts sessions-ten-accounts-160 draws, with its
-// sessions on them.
 var (
 	tenLines = boardLines{
 		accounts: []string{"work", "personal", "side", "client", "spare", "lab", "team", "extra", "ops", "studio"}, windows: 2,
@@ -488,9 +402,6 @@ var (
 	}}
 )
 
-// cordsOf are the layout's calls, as "41e0 6→14 @72", the rows absolute, as
-// a frame from row 6 draws them: each session, its row, its jack's, and
-// where it bends, if it does.
 func (l boardLayout) cordsOf() []string {
 	var cords []string
 	for _, c := range l.calls {
@@ -504,9 +415,6 @@ func (l boardLayout) cordsOf() []string {
 	return cords
 }
 
-// linesOf are the layout's lines, as "personal 14–19", the rows absolute,
-// as a frame from row 6 draws them, with the rows of the stubs hanging from
-// each, as "╌14".
 func (l boardLayout) linesOf() []string {
 	var lines []string
 	for _, ln := range l.lines {
@@ -616,12 +524,6 @@ func TestTheFramesWorldsAreLaidOutAsTheFramesDrawThem(t *testing.T) {
 	}
 }
 
-// At step 5, the lines take the rows they can: where the board's rows pass
-// the view's, the blank row after each group of calls gives way. At 138 by
-// 15, the scene's three accounts all show, where with the blank row the
-// third was out of view over 4 blank rows; by 17, where they show with it,
-// it stays. Twelve accounts of a call each at 160 by 24 all show, the key
-// under them where it still fits, the board whole.
 func TestAtStep5TheLinesTakeTheRowsTheyCan(t *testing.T) {
 	twelve := make([]string, 12)
 	for i, a := range accountsNamed(12) {
@@ -671,8 +573,8 @@ func TestAtStep5TheLinesTakeTheRowsTheyCan(t *testing.T) {
 	}
 }
 
-// Each world in a view of step 3's rows and its key's, no row spare, so its
-// lines are no further apart than the step's gap and their groups move them.
+// Each view holds step 3's rows and the key's with none spare, so only the
+// groups move the lines.
 func TestALineMovesDownToMeetItsGroupSoEveryCordRunsRightThenDown(t *testing.T) {
 	lines := boardLines{accounts: []string{"work", "personal"}, windows: 3}
 	tests := []struct {
@@ -750,9 +652,6 @@ func TestALineGrowsARowForEachJackPastItsOwn(t *testing.T) {
 	}
 }
 
-// A limit hangs a stub from a jack of its line for each session it moved,
-// each 2 cells, as the next tests draw them, the line growing a row for each
-// jack past its own.
 func TestAStubHangsForEachSessionTheLimitMoved(t *testing.T) {
 	l := sessionsLaid(160, viewRows(37), patchedBy(sat{stubs: map[string]int{"personal": 9}}), threeLines)
 	ln, _ := l.line("personal")
@@ -761,9 +660,6 @@ func TestAStubHangsForEachSessionTheLimitMoved(t *testing.T) {
 	}
 }
 
-// The layout the board takes, after trying the spacings before it, is the
-// one laid at its step and spacing alone, whole: nothing of a try before it
-// is left in its calls, lines or stubs.
 func TestTheLayoutTakenIsTheOneLaidAtItsSpacingAlone(t *testing.T) {
 	stubbed := sat{on: sceneAt1442.on, stubs: map[string]int{"work": 2, "side": 1}}
 	twoWindows := boardLines{accounts: []string{"work", "personal", "side"}, windows: 2}

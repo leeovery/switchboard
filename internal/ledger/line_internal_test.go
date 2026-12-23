@@ -82,8 +82,7 @@ func TestARequestUpstreamIsOneCountedTheRouterSentOn(t *testing.T) {
 }
 
 func TestHintsAreCutAsASessionIsAndTheirToolsTimesAsTheAccountsTried(t *testing.T) {
-	// long holds something shaped like a token at its start, which no cut
-	// may part from its prefix.
+	// A token at its start, which no cut may part from its prefix.
 	long := "sk-ant-oat01-fake_hint-token-shaped " + strings.Repeat("☃", textMost)
 	cut := "[redacted] " + strings.Repeat("☃", (textMost-len("[redacted] "))/len("☃"))
 	times := make([]ToolTime, 2*ListMost)
@@ -167,10 +166,8 @@ func TestTheLongestLineIsReadBack(t *testing.T) {
 	}
 }
 
-// longest is a line with every text, path, list and count longer than the
-// ledger holds, and its usage and project as long as it holds, as a longer
-// project is left out, each character of every text one JSON escapes in six
-// bytes: of a name, one cleaning keeps.
+// NUL takes six bytes in JSON. Usage and project are exactly at their most, as a longer one is left
+// out, and the name's characters are ones cleaning keeps.
 func longest() *Line {
 	text := strings.Repeat("\x00", 4*textMost)
 	texts := slices.Repeat([]string{text}, 2*ListMost)

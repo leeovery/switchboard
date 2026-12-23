@@ -8,16 +8,10 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// This test reads the cli package's source, so a verb can't read the
-// recorded files, nor make a reader of them, but through poolfiles.go, where
-// what it reads is read through the pool's read: never the request ledger
-// whole, nor every day of it, nor every pool's windows or events, once its
-// pool is known.
+// A verb reads the recorded files, or makes a reader of them, through
+// poolfiles.go alone, where reads are narrowed to its pool.
 
-// poolFilesAllowed are the functions allowed to read the recorded files
-// raw outside poolfiles.go, by path, a colon and the function's name, a
-// method's its receiver's type's then its own. The list only shrinks: an
-// entry must still be there, and still break the rule.
+// The list only shrinks: an entry must still be there, and still break the rule.
 var poolFilesAllowed = []string{
 	// The verbs' readers and the dashboard's, made: a verb reads its pool's
 	// through poolfiles.go.
@@ -26,8 +20,7 @@ var poolFilesAllowed = []string{
 	// The router's events' follower, which reads their files itself: a verb
 	// makes and follows one through poolfiles.go.
 	"internal/cli/eventsfollower.go",
-	// The dashboard's ledger, its events and its readers, handed to the
-	// watch, which reads them through the pool it shows, its PoolRead.
+	// The watch reads these through the pool it shows.
 	"internal/cli/dashboardpool.go:shownPools.ledgerOn",
 	"internal/cli/dashboardpool.go:shownPools.shownFiled",
 	"internal/cli/dashboardpool.go:shownPools.turn",
@@ -35,17 +28,12 @@ var poolFilesAllowed = []string{
 	"internal/cli/readers.go:app.readers",
 }
 
-// poolFilesFix is how a raw read breaks the rule, and how to fix it.
 const poolFilesFix = "read the recorded files in the pool through filedPool's methods in internal/cli/poolfiles.go, adding one there"
 
-// poolFilesAllowedFix is how to fix an entry of poolFilesAllowed that's
-// gone, or keeps the rule.
 const poolFilesAllowedFix = "remove it from poolFilesAllowed in internal/cli/poolfiles_guard_test.go"
 
-// rawReads are what makes a reader of the recorded files, or reads them
-// raw, or a pool's read itself, each by its name under the module's
-// internal directory: a reader made is banned, not only its reads, as one
-// handed on as a value, as to a view, reads every pool's unseen.
+// Making a reader is banned, not only its reads: one handed on, as to a view,
+// reads every pool's unseen.
 var rawReads = []string{
 	"cli.app.followerIn",
 	"cli.app.ledgerReader",
@@ -78,10 +66,6 @@ func TestTheVerbsReadThePoolsRecordedFilesThroughItsReadAlone(t *testing.T) {
 	sourcecheck.ReportEach(t, poolFilesBreaches(t, root, sourcecheck.ModulePath(t, root), poolFilesAllowed))
 }
 
-// poolFilesBreaches are where the non-test files of the cli package of the
-// module at root with the given path read the recorded files raw, or a
-// pool's read, but in poolfiles.go and the functions allowed; then each
-// function allowed that's gone, or keeps the rule.
 func poolFilesBreaches(t *testing.T, root, module string, allowed []string) []string {
 	t.Helper()
 	used := make(map[string]sourcecheck.Ban, len(rawReads))
@@ -94,7 +78,6 @@ func poolFilesBreaches(t *testing.T, root, module string, allowed []string) []st
 	})
 }
 
-// rawReadSays says how using what's named breaks the rule.
 func rawReadSays(name string) string {
 	return name + " reads the recorded files outside the pool's read; " + poolFilesFix
 }
@@ -134,15 +117,6 @@ func TestThePoolFilesGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// poolFilesFixture is a module of the recorded files' readers, a pool's
-// read and a cli package: its poolfiles.go makes and reads every one of
-// them, as the rule lets it; its verbs.go reads lines, a pool's read of a
-// ledger, and days raw, hands a reader it made to a view as a value, makes
-// the ledger's readers, the events' and the readings', reads the readers'
-// events and readings, and follows the events raw; its follow.go reads the
-// events' follower and its files raw, makes one, and reads the dashboard's
-// events, ledger and readers; and its dashboard.go hands the ledger on,
-// allowed, and reads nothing, allowed all the same.
 var poolFilesFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/ledger/ledger.go": `package ledger

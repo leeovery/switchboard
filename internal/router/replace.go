@@ -13,35 +13,25 @@ import (
 	"github.com/leeovery/switchboard/internal/handover"
 )
 
-// The names a router hands its listeners over by.
 const (
 	proxyListener   = "proxy"
 	controlListener = "control"
 )
 
 const (
-	// execTries is how many times the router tries to exec its binary while
-	// it isn't there, as for a moment while an upgrade moves its link on.
+	// An upgrade leaves the binary's link missing for a moment as it moves it
+	// on.
 	execTries = 5
-	// execRetry is how long it waits between tries, unless its config says
-	// otherwise.
 	execRetry = 500 * time.Millisecond
 )
 
-// errStopped is what an exec is answered with once the router has been told
-// to stop, as by a signal: it exits for good rather than replace itself.
 var errStopped = errors.New("told to stop")
 
-// replaceable reports whether the router means to replace itself as it
-// restarts, rather than exit for launchd to start it again: it has
-// something to exec with, and knows its binary.
+// If it can't, it exits for launchd to start it again.
 func (r *Router) replaceable() bool {
 	return r.cfg.Exec != nil && r.cfg.Binary.path != ""
 }
 
-// hold holds the router's listeners open, to hand over as it replaces
-// itself, or returns nil when it can't replace itself, and so exits instead:
-// it has nothing to exec with, doesn't know its binary, or can't hold them.
 func (r *Router) hold(ls listeners) *handover.Held {
 	if !r.replaceable() {
 		if r.cfg.Exec != nil {
@@ -57,20 +47,10 @@ func (r *Router) hold(ls listeners) *handover.Held {
 	return held
 }
 
-// drainHandingOver stops the proxy taking requests, giving those in flight
-// their time to finish, and those it cuts off theirs to unwind, as drain
-// does, while the control API answers, so a session launched meanwhile sends
-// its requests to the proxy's socket, held open, where they wait for the
-// router this one becomes; then ends the request stream, its readers writing
-// what they were told of, and has stopBackground stop what the router runs
-// beside its servers, the control API answering still, closes the control
-// API, answering what it has accepted, as closeControl does, and returns
-// held, to hand over. Told to stop meanwhile, as by a signal, it stops as at
-// one after all: the sockets held close, so no request waits on one nothing
-// will take up, its control socket is removed, and then the control API
-// goes, as closeControl closes it, so a launcher that finds the router gone
-// finds nothing on its proxy's address either, and goes as it does with the
-// router down; it returns nil once the requests in flight have finished.
+// The control API answers till last. A session launched meanwhile sends its
+// requests to the proxy's socket, held open, where they wait for the router
+// this one becomes. It returns nil if it's told to stop meanwhile, once the
+// requests in flight have finished.
 func (r *Router) drainHandingOver(ctx context.Context, control controlServer, proxy proxyServer, held *handover.Held, stopBackground func()) *handover.Held {
 	refuse(proxy.Server)
 	drained := make(chan struct{})
@@ -84,6 +64,9 @@ func (r *Router) drainHandingOver(ctx context.Context, control controlServer, pr
 	}
 	if ctx.Err() != nil {
 		logger.Info("told to stop as it restarted; stopping instead")
+		// Closed first, so no request waits on a socket nothing will take up,
+		// and a launcher that finds the router gone finds nothing at its
+		// proxy's address either.
 		held.Close()
 		// Removed before the control API closes its socket: macOS can leave a
 		// connection made to a unix socket as it closes hanging, neither
@@ -99,23 +82,16 @@ func (r *Router) drainHandingOver(ctx context.Context, control controlServer, pr
 	return held
 }
 
-// replace replaces this process with the router's binary, by the path it was
-// started as: its own copy, which an upgrade has been copied over, or, with
-// none, the link an upgrade leads on to the new version; run as it was,
-// handing it the listeners held, for the router it becomes to take up: no
-// connection is refused meanwhile, and the process, keeping its id, isn't
-// started afresh, which macOS can refuse a binary an upgrade replaced. It
-// returns only when that fails, the router then exiting as though it had
-// stopped, for launchd to start it again, or once it's told to stop, as by a
-// signal, when it exits for good.
+// An exec keeps the process, as macOS can refuse to start a binary afresh once
+// an upgrade has replaced it. The listeners stay open, so no connection is
+// refused. It returns only if the exec fails, or the router is told to stop.
 func (r *Router) replace(ctx context.Context, held *handover.Held) {
 	defer held.Close()
 	why := r.upkeep.restartReason()
 	exec := func(path string, argv, env []string) error {
 		logger.Info("replacing itself", "path", path, "reason", why, "listeners", handover.Named(env))
-		// A signal to stop taken from here on is this process's alone, and
-		// never reaches the router exec makes of it, so it's looked for as
-		// late as can be.
+		// From here on a signal to stop reaches only this process, never the
+		// router it becomes, so it's looked for as late as can be.
 		if ctx.Err() != nil {
 			return errStopped
 		}
@@ -133,9 +109,6 @@ func (r *Router) replace(ctx context.Context, held *handover.Held) {
 	r.removeSocket()
 }
 
-// execute has held exec the router's binary, trying again while it isn't
-// there, as for a moment while an upgrade moves its link on, execTries times
-// in all, until it's told to stop.
 func (r *Router) execute(ctx context.Context, held *handover.Held, exec func(path string, argv, env []string) error) error {
 	path := r.cfg.Binary.path
 	for try := 1; ; try++ {
@@ -152,18 +125,13 @@ func (r *Router) execute(ctx context.Context, held *handover.Held, exec func(pat
 	}
 }
 
-// removeSocket removes the control socket a listener held, rather than
-// handed over, leaves, as the listener's closing would have.
+// A held listener's closing doesn't remove its socket file.
 func (r *Router) removeSocket() {
 	if err := os.Remove(SocketPath(r.cfg.StateDir)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		logger.Warn("can't remove the control socket", "error", err)
 	}
 }
 
-// inherit takes up the listeners cfg.Handed names, handed over by the router
-// this one replaced: the proxy's, while it's at the address the config asks
-// for, and the control API's, at socket. One elsewhere, as when the config
-// has moved the proxy, is closed, for this router to listen afresh.
 func (r *Router) inherit(socket string) listeners {
 	if r.cfg.Handed == "" {
 		return listeners{}
@@ -189,8 +157,6 @@ func (r *Router) inherit(socket string) listeners {
 	return ls
 }
 
-// listensAt reports whether addr, a TCP listener's, is address, a host:port
-// whose host is an IP address, and whose port 0 is any.
 func listensAt(addr net.Addr, address string) bool {
 	tcp, ok := addr.(*net.TCPAddr)
 	want, err := netip.ParseAddrPort(address)

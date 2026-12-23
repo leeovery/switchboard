@@ -12,16 +12,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// latelyDrawn is LATELY of doc at now drawn in body, on a canvas of the
-// frame's size.
 func latelyDrawn(f Frame, doc status.Document, now time.Time, body bounds) *canvas {
 	c := newCanvas(f.Width, f.Height)
 	f.latelySection(doc, now).draw(c, body)
 	return c
 }
 
-// eventsOf is threeRouted's document with the events given, newest first,
-// numbered from the oldest.
 func eventsOf(events ...status.Event) status.Document {
 	doc := threeRouted()
 	for i := range events {
@@ -62,11 +58,6 @@ func TestLATELYsMarksAreOneAKindInTheirColours(t *testing.T) {
 	}
 }
 
-// The kinds of event are one table, in the design's order, as help and the
-// Log's panel list them: each kind once, named by the word views gives it,
-// as the Log's event column and its panel name it, and meaning what the
-// panel says it is (~3013–3018), word for word; a mark a kind, but for ■,
-// which a limit, a refusal, a hold and a token another subscription's share.
 func TestTheKindsOfEventAreOneTableOfMarksWordsAndMeanings(t *testing.T) {
 	want := []struct{ word, means string }{
 		{"started", "a session first seen"},
@@ -102,9 +93,6 @@ func TestTheKindsOfEventAreOneTableOfMarksWordsAndMeanings(t *testing.T) {
 	}
 }
 
-// Help gives each of LATELY's marks once, in the kinds' order, meaning what
-// each kind drawing it is, as the Log's panel says it: ■ a limit's, a
-// refusal's, a hold's and a token another subscription's, joined.
 func TestHelpGivesEachMarkOnceMeaningWhatEachKindDrawingItIs(t *testing.T) {
 	want := []glyph{
 		{drawn: line{{"▲", accentInk}}, means: "a session first seen"},
@@ -159,8 +147,6 @@ func TestLATELYsTimesAreDatedInAColumn(t *testing.T) {
 	}
 }
 
-// A line from a week back, on today's weekday, says its date in its lead and
-// in its words alike, as its weekday alone would read as today's.
 func TestLATELYsLineFromAWeekBackSaysItsDateInItsLeadAndItsWords(t *testing.T) {
 	week := 7 * 24 * time.Hour
 	doc := eventsOf(
@@ -211,8 +197,6 @@ func TestLATELYDrawsAsManyAsItsBodyHoldsFromItsLeftCutAtItsRight(t *testing.T) {
 
 func TestLATELYCutShortShowsAMoveAloneWhereItsLineDoesnt(t *testing.T) {
 	at := now.Add(-time.Hour).UTC()
-	// Newest first: a move work's cap forced, two accounts open again, then
-	// the cap, the move's line, the first event, numbered 1.
 	doc := eventsOf(
 		status.Event{At: at, Kind: status.EventMoved, Session: "db8a71e3", From: "work", To: "side", Reason: reasonCapped, ForcedBy: 1},
 		status.Event{At: at, Kind: status.EventRoom, Account: "personal"},
@@ -365,17 +349,12 @@ func TestLATELYTakesItsLinesAndTwoRows(t *testing.T) {
 	}
 }
 
-// framedAccount is an account of the Overview's frames, labelled as its id,
-// its 5-hour window and its week resetting as given.
 func framedAccount(id string, session, week time.Time) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true, FetchedAt: routedAt, Windows: []quota.Window{
 		{Key: "5h", Label: "Session", ResetsAt: session}, {Key: "7d", Label: "Week", ResetsAt: week},
 	}}
 }
 
-// framedDoc is the document the Overview's frames draw COMING UP and
-// LATELY of: work, personal and side, coming up as given, and the events
-// given.
 func framedDoc(coming []status.Upcoming, events []status.Event) status.Document {
 	return status.Document{
 		GeneratedAt: routedAt, Source: status.SourceRouter, Best: "side", Router: status.Health{Healthy: true},
@@ -388,9 +367,7 @@ func framedDoc(coming []status.Upcoming, events []status.Event) status.Document 
 	}
 }
 
-// framedEvents are the events given, newest first, numbered from the
-// oldest, their moves counted in the line of the event that forced them,
-// which is the event before them.
+// Each move is counted in the line of the event before it, which forced it.
 func framedEvents(events ...status.Event) []status.Event {
 	line := 0
 	for i := len(events) - 1; i >= 0; i-- {
@@ -405,26 +382,18 @@ func framedEvents(events ...status.Event) []status.Event {
 	return events
 }
 
-// startedAt is a session starting on an account at the time given on 1
-// October, for the reason given.
 func startedAt(hour, minute int, session, account, reason string) status.Event {
 	return status.Event{At: routedClock(1, hour, minute), Kind: status.EventStarted, Session: session, Account: account, Reason: reason}
 }
 
-// movedOff is a session moved off work at its cap at the time given on 1
-// October.
 func movedOff(hour, minute int, session string) status.Event {
 	return status.Event{At: routedClock(1, hour, minute), Kind: status.EventMoved, Session: session, From: "work", To: "side", Reason: reasonCapped}
 }
 
-// primeAt is a prime starting an account's 5-hour window at the time given
-// on 1 October.
 func primeAt(hour, minute int, account string) status.Event {
 	return status.Event{At: routedClock(1, hour, minute), Kind: status.EventPrimed, Account: account, Windows: []string{"5h"}}
 }
 
-// workCapped is work reaching its cap at 14:31, its three sessions moved to
-// side.
 func workCapped() []status.Event {
 	return []status.Event{
 		movedOff(14, 31, "db8a71e3"), movedOff(14, 31, "7f3a5c90"), movedOff(14, 31, "d28c0b1e"),
@@ -432,8 +401,6 @@ func workCapped() []status.Event {
 	}
 }
 
-// onAuto are the events of the frames drawn on auto, newest first, as their
-// twelve lines of LATELY tell them.
 func onAuto() []status.Event {
 	return framedEvents(slices.Concat(
 		[]status.Event{startedAt(14, 41, "c61b2f8d", "side", status.ReasonNew)},

@@ -61,10 +61,6 @@ func TestEveryScenarioPlaysToItsEndTheSameWayEachTime(t *testing.T) {
 	}
 }
 
-// A scenario's world reads its base in place: the windows as they run as it
-// starts are all a document of it needs, so, nothing played yet, its router
-// gives the document, the history and the sessions its world gives, read
-// fresh then.
 func TestAScenariosBaseGivesWhatItsWorldGives(t *testing.T) {
 	for _, s := range scenarios() {
 		t.Run(s.Name, func(t *testing.T) {
@@ -90,7 +86,6 @@ func TestAScenariosBaseGivesWhatItsWorldGives(t *testing.T) {
 	}
 }
 
-// sameSessions reports whether the sessions are the same, in any order.
 func sameSessions(a, b []status.Session) bool {
 	byID := func(x, y status.Session) int { return strings.Compare(x.ID, y.ID) }
 	a, b = slices.Clone(a), slices.Clone(b)
@@ -128,16 +123,12 @@ func TestARequestIsToldOfAsTheRouterTellsOfIt(t *testing.T) {
 	}
 }
 
-// Each answer reads its account's 5-hour window and its week, used more the
-// more it streams; a window is read again only where its use, in whole
-// hundredths, has changed, as the readings history keeps it.
 func TestAnAnswerIsReadOffForItsAccountsUse(t *testing.T) {
 	hundredth := answer{wait: brief.wait, streams: brief.streams, chars: int(0.01 / sessionPerChar)}
 	tests := []struct {
 		name string
 		a    answer
-		// read are the windows read again, each at its use, side's 5-hour
-		// window at 13% and its week at 78% as the scenario starts.
+		// Side's 5-hour window is at 13% and its week at 78% as the scenario starts.
 		read map[string]float64
 	}{
 		{name: "too brief to move a hundredth", a: brief, read: map[string]float64{}},
@@ -238,16 +229,10 @@ func TestALimitReachedHoldsTheAccountBackAndMovesItsSessions(t *testing.T) {
 	}
 }
 
-// personalResets is when personal's 5-hour window resets, as it runs as the
-// base's scenario starts.
 func personalResets(b *base) time.Time {
 	return b.latest[windowOf{account: "personal", key: fiveHourKey}].ResetsAt
 }
 
-// A request that reaches a limit is refused, and the limit told of, as the
-// refusal comes; the session moves, and its request goes out again, as the
-// refusal's pulse comes home: as the frames at personal's limit draw it, on
-// personal still 178ms after its refusal, on side 620ms after.
 func TestARequestThatReachesALimitIsToldOfAsTheRouterTellsOfIt(t *testing.T) {
 	s := testScenario(reaches(4, id41E0, sonnet, brief))
 	b := s.based()
@@ -318,8 +303,7 @@ func TestTheGlobalPinSendsNewSessionsToTheBestOfItsAccounts(t *testing.T) {
 	tests := []struct {
 		name, best string
 		pin        []string
-		// limited is set where personal reaches its limit before the new
-		// session starts.
+		// Set where personal reaches its limit before the new session starts.
 		limited bool
 		want    string
 	}{
@@ -391,8 +375,8 @@ func TestFlyingAreTheRequestsInFlightAsTheRouterKeepsThem(t *testing.T) {
 		}
 		got = append(got, f)
 	}
-	// 41e0's request, refused on personal at 5.3s, went out again on side at
-	// 5.84s, a verdict on it there yet to come.
+	// 41e0's request, refused on personal at 5.3s, went out again on side at 5.84s, with no verdict
+	// there yet.
 	want := []flight{
 		{session: "db8a", account: "side", sent: 4 * time.Second, first: 5100 * time.Millisecond},
 		{session: "7f3a", account: "side", sent: 4500 * time.Millisecond, first: 5200 * time.Millisecond},
@@ -404,9 +388,6 @@ func TestFlyingAreTheRequestsInFlightAsTheRouterKeepsThem(t *testing.T) {
 	}
 }
 
-// What was in flight as a scenario starts lands within its first 3 seconds,
-// the first sent first: each answer streams on from what it had, and one
-// still asking has its first byte come, read off for its account's use.
 func TestTheRequestsInFlightAsItStartsLandWithinItsFirstSeconds(t *testing.T) {
 	b := testScenario().based()
 	flights := flying(b.stream, b.start)
@@ -436,8 +417,6 @@ func TestTheRequestsInFlightAsItStartsLandWithinItsFirstSeconds(t *testing.T) {
 	}
 }
 
-// A scenario's requests are numbered after every id its world's lines and
-// stream use, so none is taken for another, as the router's ids never are.
 func TestAScenariosRequestsAreNumberedAfterEveryIDItsWorldUses(t *testing.T) {
 	for _, s := range scenarios() {
 		t.Run(s.Name, func(t *testing.T) {
@@ -487,19 +466,14 @@ func TestACueOfASessionNoAccountHasPanicsNamingIt(t *testing.T) {
 	}
 }
 
-// ofSession are the events told of the session's requests.
 func ofSession(told []router.StreamEvent, session string) []router.StreamEvent {
 	return slices.DeleteFunc(slices.Clone(told), func(e router.StreamEvent) bool { return e.Session != session })
 }
 
-// testScenario is a scenario over the auto world, from the worlds' moment,
-// with the cues given, at the frames' size, in nord.
 func testScenario(cues ...cue) Scenario {
 	return Scenario{Name: "test", Size: wide(37), worlds: worldsNow, world: accountWorlds.auto, cues: cues, theme: framesTheme()}
 }
 
-// listed is the session with the given id among those listed, failing the
-// test where it isn't one, or has no assignment.
 func listed(t *testing.T, sessions []status.Session, id string) status.Session {
 	t.Helper()
 	i := slices.IndexFunc(sessions, func(l status.Session) bool { return l.ID == id })
@@ -509,7 +483,6 @@ func listed(t *testing.T, sessions []status.Session, id string) status.Session {
 	return sessions[i]
 }
 
-// near reports whether a and b are the same, but for rounding.
 func near(a, b float64) bool {
 	return a-b < 1e-12 && b-a < 1e-12
 }

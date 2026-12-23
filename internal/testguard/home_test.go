@@ -14,10 +14,8 @@ import (
 func TestChangesToTheRealConfig(t *testing.T) {
 	config := filepath.Join(configDir, "config.toml")
 	tests := []struct {
-		name string
-		// files are what the home holds before, by path from it.
-		files []string
-		// change changes the home at home.
+		name   string
+		files  []string
 		change func(t *testing.T, home string)
 		want   []string
 	}{
@@ -91,7 +89,6 @@ func TestChangesToTheRealConfig(t *testing.T) {
 func TestChangesToTheRealConfigThroughLinks(t *testing.T) {
 	tests := []struct {
 		name string
-		// link links the config, kept in dotfiles, into home.
 		link func(t *testing.T, home, dotfiles string)
 	}{
 		{
@@ -130,10 +127,8 @@ func TestChangesToTheRealThemes(t *testing.T) {
 	theme := filepath.Join(configDir, themesDir, "lake.theme")
 	const themes = "the real ~/.config/switchboard/themes"
 	tests := []struct {
-		name string
-		// files are what the home holds before, by path from it.
-		files []string
-		// change changes the home at home.
+		name   string
+		files  []string
 		change func(t *testing.T, home string)
 		want   []string
 	}{
@@ -190,7 +185,6 @@ func TestChangesToTheRealThemes(t *testing.T) {
 func TestChangesToTheRealThemesThroughLinks(t *testing.T) {
 	tests := []struct {
 		name string
-		// link links the themes, kept in dotfiles, into home.
 		link func(t *testing.T, home, dotfiles string)
 	}{
 		{
@@ -227,11 +221,8 @@ func TestChangesToTheRealThemesThroughLinks(t *testing.T) {
 
 func TestALiveDashboardWritingItsPreferencesIsNoTestsChange(t *testing.T) {
 	tests := []struct {
-		name string
-		// before lays out the state directory, at state, and what else the
-		// home holds, at home, before the tests begin.
+		name   string
 		before func(t *testing.T, home, state string)
-		// during changes them as the tests run.
 		during func(t *testing.T, home, state string)
 	}{
 		{
@@ -288,10 +279,8 @@ func TestChangesToTheRealLaunchAgents(t *testing.T) {
 	agent := filepath.Join(launchAgentsDir, "io.github.leeovery.switchboard.plist")
 	other := filepath.Join(launchAgentsDir, "com.example.other.plist")
 	tests := []struct {
-		name string
-		// files are what the home holds before, by path from it.
-		files []string
-		// change changes the home at home.
+		name   string
+		files  []string
 		change func(t *testing.T, home string)
 		want   []string
 	}{
@@ -380,10 +369,8 @@ func TestChangesToTheRealSkill(t *testing.T) {
 	skill := filepath.Join(claudeDir, skillDir, "SKILL.md")
 	other := filepath.Join(claudeDir, "skills", "other", "SKILL.md")
 	tests := []struct {
-		name string
-		// files are what the home holds before, by path from it.
-		files []string
-		// change changes the home at home.
+		name   string
+		files  []string
 		change func(t *testing.T, home string)
 		want   []string
 	}{
@@ -449,7 +436,6 @@ func TestChangesToTheRealSkill(t *testing.T) {
 func TestChangesToTheRealSkillThroughLinks(t *testing.T) {
 	tests := []struct {
 		name string
-		// link links what's kept in dotfiles into home.
 		link func(t *testing.T, home, dotfiles string)
 	}{
 		{
@@ -487,10 +473,8 @@ func TestChangesToTheRealSkillThroughLinks(t *testing.T) {
 func TestChangesToTheRealDataDirectories(t *testing.T) {
 	link := filepath.Join(dataDir, "bin", "claude")
 	tests := []struct {
-		name string
-		// before lays out the home, at home, before the tests begin.
+		name   string
 		before func(t *testing.T, home string)
-		// during changes it as the tests run.
 		during func(t *testing.T, home string)
 		want   []string
 	}{
@@ -596,10 +580,8 @@ func TestChangesToTheRealDataDirectories(t *testing.T) {
 func TestChangesToTheRealStartupFiles(t *testing.T) {
 	const line = "if [ -r \"$HOME/.local/share/switchboard/shell/init.zsh\" ]; then . \"$HOME/.local/share/switchboard/shell/init.zsh\"; fi  # switchboard\n"
 	tests := []struct {
-		name string
-		// before lays out the home, at home, before the tests begin.
+		name   string
 		before func(t *testing.T, home string)
-		// during changes it as the tests run.
 		during func(t *testing.T, home string)
 		want   []string
 	}{
@@ -684,14 +666,10 @@ func TestALinkIsNotedAsALinkWithWhereItLeads(t *testing.T) {
 
 func TestChangesToClaudeOnTheRealPath(t *testing.T) {
 	tests := []struct {
-		name string
-		// before lays out the directories on PATH, first and second, before
-		// the tests begin.
+		name   string
 		before func(t *testing.T, first, second string)
-		// during changes them as the tests run.
 		during func(t *testing.T, first, second string)
-		// want are the changes reported, %[1]s standing for first and %[2]s
-		// for second.
+		// %[1]s stands for first and %[2]s for second.
 		want []string
 	}{
 		{
@@ -843,8 +821,7 @@ func TestChangesToClaudeOnTheRealPath(t *testing.T) {
 				tt.before(t, first, second)
 			}
 			backdate(t, root)
-			// A relative directory, which names none testguard can know, and
-			// first again, which is watched once.
+			// A relative directory is ignored, and first again is watched once.
 			path := strings.Join([]string{first, "bin", second, first}, string(os.PathListSeparator))
 			watched := watchReal("", func(key string) string { return map[string]string{"PATH": path}[key] })
 
@@ -863,10 +840,8 @@ func TestChangesToClaudeOnTheRealPath(t *testing.T) {
 
 func TestTheRealStateDirectoryAppearing(t *testing.T) {
 	tests := []struct {
-		name string
-		// before lays out the state directory, when it's there at the start.
+		name   string
 		before func(t *testing.T, state string)
-		// during changes the state directory as the tests run.
 		during func(t *testing.T, state string)
 		want   []string
 	}{
@@ -918,11 +893,8 @@ func TestTheRealStateDirectoryAppearing(t *testing.T) {
 func TestChangesToTheRealTokenFiles(t *testing.T) {
 	const tokens = "the real ~/.local/state/switchboard/tokens"
 	tests := []struct {
-		name string
-		// before lays out the state directory, at state, before the tests
-		// begin.
+		name   string
 		before func(t *testing.T, state string)
-		// during changes it as the tests run.
 		during func(t *testing.T, state string)
 		want   []string
 	}{
@@ -1007,14 +979,10 @@ func TestNoHomeWatchesNothing(t *testing.T) {
 
 func TestChangesWhereTheEnvironmentPutsTheConfigStateAndSkill(t *testing.T) {
 	tests := []struct {
-		name string
-		// before lays out elsewhere, where the environment puts the config
-		// and state, before the tests begin.
+		name   string
 		before func(t *testing.T, elsewhere string)
-		// during changes it as the tests run.
 		during func(t *testing.T, elsewhere string)
-		// want are the changes reported, each with %[1]s standing for
-		// elsewhere.
+		// %[1]s stands for elsewhere.
 		want []string
 	}{
 		{
@@ -1175,8 +1143,7 @@ func TestChangesWhereTheEnvironmentPutsTheConfigStateAndSkill(t *testing.T) {
 func TestWhatsWatchedIsWhereItsLinkLedAsTheTestsBegan(t *testing.T) {
 	tests := []struct {
 		name string
-		// variable names the link, and file is what's watched in what the
-		// link leads to, "" for that itself.
+		// file "" is what the link leads to itself.
 		variable, file string
 	}{
 		{name: "the config", variable: "SWITCHBOARD_CONFIG"},
@@ -1197,7 +1164,6 @@ func TestWhatsWatchedIsWhereItsLinkLedAsTheTestsBegan(t *testing.T) {
 			backdate(t, dotfiles)
 			watched := watchReal("", func(key string) string { return map[string]string{tt.variable: link}[key] })
 
-			// The link moved to lead elsewhere, and what it led to changed.
 			if err := os.Remove(link); err != nil {
 				t.Fatal(err)
 			}
@@ -1227,36 +1193,28 @@ func TestRelativePlacesAreNoneTestguardCanKnow(t *testing.T) {
 	}
 }
 
-// noEnv is an environment without a variable set.
 func noEnv(string) string { return "" }
 
-// writeState lays out a state directory at state as a router leaves it.
 func writeState(t *testing.T, state string) {
 	t.Helper()
 	write(t, filepath.Join(state, "state.json"), "{\"version\": 1, \"sessions\": []}\n")
 	write(t, filepath.Join(state, "logs", "router.log"), "level=INFO msg=routed\n")
 }
 
-// prefsFile is the dashboard's preferences file, in the state directory.
 const prefsFile = "prefs.json"
 
-// writePrefs lays out a state directory at state as writeState does, with
-// the dashboard's preferences file in it.
 func writePrefs(t *testing.T, state string) {
 	t.Helper()
 	writeState(t, state)
 	write(t, filepath.Join(state, prefsFile), "{\n  \"theme\": \"nord\"\n}\n")
 }
 
-// writeTokens lays out a state directory at state as writeState does, with
-// work's token file in it.
 func writeTokens(t *testing.T, state string) {
 	t.Helper()
 	writeState(t, state)
 	write(t, filepath.Join(state, tokensDir, "work"), "test-token-work\n")
 }
 
-// write writes content to a file at path, creating its directories.
 func write(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -1267,7 +1225,6 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-// symlink links path to target, creating path's directories.
 func symlink(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -1278,10 +1235,8 @@ func symlink(t *testing.T, target, path string) {
 	}
 }
 
-// backdate sets everything under dir as last modified an hour ago, so a change
-// in the same tick as it was written still moves its time: everything but a
-// link, which can't be set without setting where it leads, which may not be
-// there.
+// So a write within the same tick still moves a time. A link is left, as
+// setting its time sets its target's.
 func backdate(t *testing.T, dir string) {
 	t.Helper()
 	then := time.Now().Add(-time.Hour)

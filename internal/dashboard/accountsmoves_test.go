@@ -7,13 +7,10 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// tenConfigured are ten accounts, acct-1 to acct-10, more than Compare shows
-// at 160 columns.
 func tenConfigured() config.Accounts {
 	return numberedConfigured(10)
 }
 
-// numberedConfigured are as many accounts as given, acct-1 on.
 func numberedConfigured(n int) config.Accounts {
 	accounts := make(config.Accounts, n)
 	for i := range accounts {
@@ -22,12 +19,8 @@ func numberedConfigured(n int) config.Accounts {
 	return accounts
 }
 
-// Sessions running on work, by id, in SESSIONS' order.
 var workRunning = []string{"d28c", "7f3a", "9e21"}
 
-// [ and ] move through Compare, Detail and Tokens, round; a click picks one,
-// but the one shown. With one account, Compare goes, and they move between
-// Detail and Tokens, the heading's first sub-tab Detail.
 func TestAccountsSubTabsTurnRound(t *testing.T) {
 	s := AccountsShown{Accounts: threeConfigured}
 	for _, step := range []struct {
@@ -71,9 +64,6 @@ func TestAccountsSubTabsTurnRound(t *testing.T) {
 	}
 }
 
-// v cycles Tokens' split, by account, by model, by both and not at all,
-// round, the key line naming each; off Tokens, it does nothing, and the key
-// line names none.
 func TestTokensSplitCyclesOnTokensAlone(t *testing.T) {
 	s := AccountsShown{Shown: AccountsTokens, Accounts: threeConfigured}
 	for _, want := range []string{"by model", "by account and model", "none", "by account"} {
@@ -90,7 +80,6 @@ func TestTokensSplitCyclesOnTokensAlone(t *testing.T) {
 	}
 }
 
-// On Tokens, ← and → move nothing and enter opens nothing, whatever runs.
 func TestTokensTakesNoneOfComparesOrDetailsMoves(t *testing.T) {
 	for _, accounts := range []int{1, 3} {
 		s := AccountsShown{Shown: AccountsTokens, Accounts: threeConfigured[:accounts]}
@@ -105,9 +94,6 @@ func TestTokensTakesNoneOfComparesOrDetailsMoves(t *testing.T) {
 	}
 }
 
-// ← and → move Compare's focus along its columns, its accounts' then all
-// accounts', no further than either end: from none, → puts it on the first
-// column shown, and ← on all accounts'. On Detail they do nothing to it.
 func TestArrowsMoveComparesFocusAlongItsColumns(t *testing.T) {
 	ten := tenConfigured()
 	tests := []struct {
@@ -140,9 +126,6 @@ func TestArrowsMoveComparesFocusAlongItsColumns(t *testing.T) {
 	}
 }
 
-// enter opens the column Compare's focus is on in Detail, its account chosen
-// there, or all accounts, in the list, the session selected there the
-// first; with no column focused, or on Detail, it does nothing.
 func TestEnterOpensComparesFocusedColumnInDetail(t *testing.T) {
 	was := AccountsShown{Accounts: threeConfigured, Focused: true, Focus: "side", Chosen: "work", InSessions: true, Selected: "d28c"}
 	got, ok := was.Opened()
@@ -160,9 +143,6 @@ func TestEnterOpensComparesFocusedColumnInDetail(t *testing.T) {
 	}
 }
 
-// enter opens something where Compare has a column focused, or Detail a
-// session selected, from its list as from its SESSIONS, with one account too;
-// else nothing.
 func TestEnterOpensWhereAColumnIsFocusedOrASessionSelected(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -190,8 +170,6 @@ func TestEnterOpensWhereAColumnIsFocusedOrASessionSelected(t *testing.T) {
 	}
 }
 
-// esc ends Compare's focus, its columns staying where they are; with no
-// column focused, or on Detail, it does nothing.
 func TestEscEndsComparesFocusWhereTheColumnsAre(t *testing.T) {
 	focused := AccountsShown{Accounts: tenConfigured(), Focused: true, Focus: "acct-7", First: 1}
 	if got, ok := focused.Unfocused(); !ok || got.Focused || got.Focus != "" || got.First != 1 {
@@ -207,8 +185,6 @@ func TestEscEndsComparesFocusWhereTheColumnsAre(t *testing.T) {
 	}
 }
 
-// With no accounts, Compare draws no columns, so ← and → focus none, a click
-// on all accounts' heads focuses nothing, and enter opens nothing.
 func TestComparesFocusFindsNoColumnWithNoAccounts(t *testing.T) {
 	var s AccountsShown
 	for _, by := range []int{-1, 1} {
@@ -224,10 +200,6 @@ func TestComparesFocusFindsNoColumnWithNoAccounts(t *testing.T) {
 	}
 }
 
-// ↑ and ↓ on Detail choose an account in its list, all accounts first, no
-// further than either end, a choice of another account selecting its first
-// session; in its SESSIONS, and with one account, which has no list, they
-// select a session, no further than either end; on Compare, nothing.
 func TestUpAndDownChooseAnAccountInDetailsListOrASessionInItsSESSIONS(t *testing.T) {
 	list := AccountsShown{Shown: AccountsDetail, Accounts: threeConfigured, Selected: "7f3a"}
 	tests := []struct {
@@ -263,10 +235,6 @@ func TestUpAndDownChooseAnAccountInDetailsListOrASessionInItsSESSIONS(t *testing
 	}
 }
 
-// → takes ↑ and ↓ from Detail's list into its SESSIONS, where sessions run
-// on the account it shows, putting the selection on the session it lands on,
-// so it stays with it as SESSIONS reorder; ← takes them back, the selection
-// held; and with one account, which has no list, neither does anything.
 func TestRightTakesUpAndDownIntoDetailsSESSIONSAndLeftBack(t *testing.T) {
 	work := AccountsShown{Shown: AccountsDetail, Accounts: threeConfigured, Chosen: "work"}
 	inSessions := AccountsShown{Shown: AccountsDetail, Accounts: threeConfigured, Chosen: "work", InSessions: true, Selected: "7f3a"}
@@ -297,9 +265,6 @@ func TestRightTakesUpAndDownIntoDetailsSESSIONSAndLeftBack(t *testing.T) {
 	}
 }
 
-// While a session runs on the account Detail shows, one is selected, from its
-// list as from its SESSIONS: the one selected, where it still runs, else the
-// first; none where none runs.
 func TestOneSessionIsSelectedWhileAnyRuns(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -321,10 +286,6 @@ func TestOneSessionIsSelectedWhileAnyRuns(t *testing.T) {
 	}
 }
 
-// The session selected ending gives the selection to the one in its place
-// now, the first listed after it still running, by id, however the rest
-// moved since, else to the last; with none left, ↑ and ↓ go back to the
-// list. One still running keeps it.
 func TestTheSelectedSessionEndingSelectsTheOneInItsPlace(t *testing.T) {
 	five := []string{"d28c", "c61b", "7f3a", "db8a", "9c2e"}
 	tests := []struct {
@@ -354,9 +315,6 @@ func TestTheSelectedSessionEndingSelectsTheOneInItsPlace(t *testing.T) {
 	}
 }
 
-// A click puts Compare's focus on a column, chooses an account in Detail's
-// list, the list taking ↑ and ↓ again, or selects a session in its
-// SESSIONS, taking ↑ and ↓ there; each only where it's drawn.
 func TestAClickPutsTheFocusOrTheChoiceWhereItLands(t *testing.T) {
 	compare := AccountsShown{Accounts: threeConfigured}
 	if got := compare.FocusedOn("personal"); !got.Focused || got.Focus != "personal" {

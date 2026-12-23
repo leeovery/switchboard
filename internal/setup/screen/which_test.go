@@ -13,9 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// teamAsked is a token made to add team that setup asks about, its
-// subscription's organization matching no account this Mac has had: it may
-// be spare or old, each removed before switchboard made ids.
 func teamAsked() *setup.Asked {
 	return &setup.Asked{Question: accounts.Question{Named: true, Choices: []identity.Entry{
 		{ID: "spare", Label: "Spare", Removed: time.Date(2026, 9, 14, 10, 0, 0, 0, time.UTC)},
@@ -23,11 +20,8 @@ func teamAsked() *setup.Asked {
 	}}}
 }
 
-// madeTeam is the token made to add team, a placeholder.
 const madeTeam = "test-token-team"
 
-// askingTeam is a harness of frame 3's accounts, team being added from + add an
-// account, its token made and asked about as asked has it.
 func askingTeam(t *testing.T, asked *setup.Asked) *harness {
 	t.Helper()
 	h := accountsHarness(t, frame3Steps())
@@ -37,9 +31,6 @@ func askingTeam(t *testing.T, asked *setup.Asked) *harness {
 	return h
 }
 
-// The card asking which account team's token is for, as it opens: why it
-// asks, then a new account chosen, then each account it may be, by the label
-// it last showed and the day it was last seen, in the clock's zone.
 var whichCardOpened = []string{
 	"",
 	"  This subscription's organization matches no account this Mac has had.",
@@ -52,9 +43,6 @@ var whichCardOpened = []string{
 	"                                         ↑↓ select   enter save   esc cancel",
 }
 
-// A token made to add an account, whose organization doesn't settle which
-// account it's for, closes the token card, the card asking which open in its
-// place, nothing added.
 func TestATokenAskedAboutOpensTheCardAskingWhich(t *testing.T) {
 	h := askingTeam(t, teamAsked())
 	if h.model.token != nil {
@@ -66,8 +54,6 @@ func TestATokenAskedAboutOpensTheCardAskingWhich(t *testing.T) {
 	}
 }
 
-// ↓ and j choose the answer below, ↑ and k the one above, no further than
-// the last or the first, the mark moving with the choice.
 func TestTheCardAskingWhichMovesItsChoice(t *testing.T) {
 	h := askingTeam(t, teamAsked())
 	for _, tt := range []struct {
@@ -85,9 +71,6 @@ func TestTheCardAskingWhichMovesItsChoice(t *testing.T) {
 	}
 }
 
-// enter saves the token as the answer chosen says, with Answer, the card
-// taking no key till it's answered: saved, the card closes, the account
-// added, its row chosen.
 func TestEnterSavesTheTokenAsTheAnswerChosenSays(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -128,9 +111,6 @@ func TestEnterSavesTheTokenAsTheAnswerChosenSays(t *testing.T) {
 	}
 }
 
-// An answer that saves nothing: asked again, as the accounts the token may
-// be changed since, the card asks afresh; refused, the token card says why
-// in its place; cancelled, the card closes. Nothing is added.
 func TestAnAnswerThatSavesNothing(t *testing.T) {
 	again := &setup.Asked{Question: accounts.Question{Named: true, Choices: []identity.Entry{{ID: "old", Label: "Old"}}}}
 	tests := []struct {
@@ -170,10 +150,6 @@ func TestAnAnswerThatSavesNothing(t *testing.T) {
 	}
 }
 
-// esc closes the card, nothing answered or added: a token made, which lasts
-// a year on the account, is shown in its making's token card in its place,
-// to copy, and given back should setup go; a token pasted, still the user's,
-// closes with it.
 func TestEscClosesTheCardAskingWhich(t *testing.T) {
 	t.Run("made", func(t *testing.T) {
 		h := askingTeam(t, teamAsked())
@@ -197,8 +173,6 @@ func TestEscClosesTheCardAskingWhich(t *testing.T) {
 	})
 }
 
-// checkNothingAnswered checks Answer was given nothing, and nothing was
-// added.
 func checkNothingAnswered(t *testing.T, h *harness) {
 	t.Helper()
 	if len(h.steps.answers) != 0 {
@@ -209,9 +183,6 @@ func checkNothingAnswered(t *testing.T, h *harness) {
 	}
 }
 
-// What a made token's answer saved once the screen had gone is how setup's
-// left: nothing to give back where it saved the token; the token, where it
-// couldn't, with the save's own words.
 func TestAnAnswerSavedOnceTheScreenWentIsHowSetupsLeft(t *testing.T) {
 	notSaved := setup.Tokened{Result: setup.TokenNotSaved, Why: "the config changed while it was being edited", Shown: []string{madeTeam}}
 	tests := []struct {
@@ -234,8 +205,6 @@ func TestAnAnswerSavedOnceTheScreenWentIsHowSetupsLeft(t *testing.T) {
 	}
 }
 
-// A token pasted to add an account is asked about as a made one is: the
-// paste card closes, the card asking which open in its place.
 func TestAPastedTokenAskedAboutOpensTheCardAskingWhich(t *testing.T) {
 	h := pastingTeamAsked(t)
 	if h.model.paste != nil {
@@ -244,9 +213,6 @@ func TestAPastedTokenAskedAboutOpensTheCardAskingWhich(t *testing.T) {
 	checkCard(t, h, "WHICH ACCOUNT · TEAM", whichCardOpened)
 }
 
-// pastingTeamAsked is a harness of frame 3's accounts, team being added
-// from + add an account, its token's making failing, then a token pasted in
-// its place, asked about as teamAsked has it.
 func pastingTeamAsked(t *testing.T) *harness {
 	t.Helper()
 	h := accountsHarness(t, frame3Steps())
@@ -267,10 +233,6 @@ func pastingTeamAsked(t *testing.T) *harness {
 	return h
 }
 
-// A made token an answer didn't save stays held, however the cards come and
-// go: setup left gives it back, as the answer ended where that shows it,
-// with the save's failure's words, else as the making ended, which shows it;
-// and so after p, then esc back to its card.
 func TestAMadeTokenAnAnswerDidntSaveIsGivenBack(t *testing.T) {
 	notSaved := setup.Tokened{Result: setup.TokenNotSaved, Why: "the config changed while it was being edited", Shown: []string{madeTeam}}
 	configuredSince := setup.Tokened{Result: setup.TokenNotSaved, Why: `the token is for "Side" (side), configured already, so nothing is saved`, Shown: []string{madeTeam}}

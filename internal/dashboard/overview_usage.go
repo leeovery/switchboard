@@ -9,30 +9,14 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The cells of USAGE by account from besideWidth columns, beside ROUTING:
-// its bars are besideBar cells with a name column of
-// matrixNames, a cell fewer for each cell the column is wider, and what's
-// beside its blocks starts besideCells after its words.
 const (
 	besideWidth = 150
 	besideBar   = 50
 	besideCells = 4
-	// matrixNames is the name column besideBar is worked out for: a wider
-	// one takes its cells from it.
+	// The name column besideBar is worked out for: a wider one takes its cells from the bar.
 	matrixNames = 14
 )
 
-// usageSection is the Overview's USAGE of doc at now: usage's block, as
-// overviewBlock has it. At its least it's the block as usage lays it out at
-// the frame's width, which by window, where its windows sit side by side, is
-// the compact matrix, 2a + 7 rows for a accounts and the pool; at its most,
-// there, the big bars, its windows stacked as sections at the full width;
-// otherwise its least. Short of its least, it gives way in steps, as giving has them, the
-// planner taking each as a step of its least, as leaner has them, but never
-// folds: given fewer rows than its form takes, it scrolls within them whole,
-// a row at a time, as shown shows it. By account from besideWidth columns,
-// ROUTING is drawn beside its blocks, from besideAt, as besideUsage has it,
-// and follows them as they scroll.
 func (f Frame) usageSection(doc status.Document, now time.Time) section {
 	views := f.overviewBlock(doc, now).views()
 	beside := f.besideUsage(doc, now)
@@ -50,11 +34,6 @@ func (f Frame) usageSection(doc status.Document, now time.Time) section {
 	return f.usageIn(s, views, beside)
 }
 
-// usageIn is USAGE as s has it, its block drawn in the form of the views
-// given, what's beside its blocks drawn beside them: its heading's rows as
-// the form's headed has them, and its body and how it scrolls the form's;
-// its names from the page's column, or where its own form as shown in its
-// rows starts them, as nameAt has it, drawn alone.
 func (f Frame) usageIn(s section, form usageViews, beside func(*canvas, blocksBeside)) section {
 	s.heads = form.block.headed()
 	s.scrolling = form.scrolling
@@ -70,13 +49,6 @@ func (f Frame) usageIn(s section, form usageViews, beside func(*canvas, blocksBe
 	})
 }
 
-// overviewBlock is usage's block of doc at now as the Overview's USAGE draws
-// it, grouped as the frame's By has it: as usage prints it, but for what the
-// Overview alone has. By account from besideWidth columns, its bars leave
-// room for ROUTING beside them. Its key line names the
-// marks the accounts carry, its form judged by those they may. An account
-// out of the pool at now is faint, as overviewGauge draws its windows and
-// namesOf its name.
 func (f Frame) overviewBlock(doc status.Document, now time.Time) usageBlock {
 	m := f.Moment(doc, now)
 	names := namesOf(m)
@@ -94,21 +66,14 @@ func (f Frame) overviewBlock(doc status.Document, now time.Time) usageBlock {
 	return b
 }
 
-// overviewWindows are the windows of doc at now the Overview shows in USAGE,
-// as listedWindows has them.
 func (f Frame) overviewWindows(doc status.Document, now time.Time) []shownWindow {
 	return f.listedWindows(f.Moment(doc, now))
 }
 
-// listedWindows are the windows of m the live views list, as m's Listed has
-// them, each named as windowNamer names it.
 func (f Frame) listedWindows(m status.Moment) []shownWindow {
 	return usageWindows(m.Listed(), f.windowNamer(m))
 }
 
-// windowNamer names m's windows by their keys as the Overview names them
-// wherever it does: as the frame's WindowName has it, else as m names them,
-// as windowNamed has them.
 func (f Frame) windowNamer(m status.Moment) func(key string) string {
 	if f.WindowName != nil {
 		return f.WindowName
@@ -116,9 +81,6 @@ func (f Frame) windowNamer(m status.Moment) func(key string) string {
 	return func(key string) string { return windowNamed(m, key).Name }
 }
 
-// overviewNamed is the account of m with the given id as the Overview names
-// it in a line, in k: its label, as names, namesOf's of m, have it,
-// faint where it's out of the pool; where m lacks it, its id, cleaned.
 func overviewNamed(m status.Moment, names []accountName, id string, k ink) span {
 	if i := place(m, id); i > 0 {
 		return span{names[i-1].label, names[i-1].inked(k)}
@@ -126,12 +88,6 @@ func overviewNamed(m status.Moment, names []accountName, id string, k ink) span 
 	return span{prose.Clean(id), k}
 }
 
-// overviewGauge is g, an account's window or the pool's, as the Overview
-// draws it: where its account is out of the pool, its bar faded as a stale
-// reading's is, the two fades compounding where it's stale too, and its
-// percentage and words faint; its bar filled as far as it has eased, while
-// it eases after a read; and its words cued while their cue for turning to
-// out ~ fades back, as the frame's TurnedOut says, where they say it still.
 func (f Frame) overviewGauge(g gauge, out bool) gauge {
 	if out {
 		g.bar.out, g.words = true, g.words.faint()
@@ -145,28 +101,18 @@ func (f Frame) overviewGauge(g gauge, out bool) gauge {
 	return g
 }
 
-// keyMarks are the marks the accounts named carry, as USAGE's key line names
-// them after the cap's, in their forms, the widest first: ◆ on the primary,
-// and ▲ on the account new sessions go to, worded as each of bestWords.
 func keyMarks(names []accountName) [][]line {
 	return marksNamed(slices.ContainsFunc(names, isPrimary), slices.ContainsFunc(names, func(n accountName) bool { return n.best }))
 }
 
-// markable are the marks the accounts named may carry at any read, as
-// keyMarks words them: ◆ where one is the primary, and ▲, as one may be
-// where new sessions go whether one is now or not.
 func markable(names []accountName) [][]line {
 	return marksNamed(slices.ContainsFunc(names, isPrimary), true)
 }
 
-// isPrimary reports whether the name is the primary's.
 func isPrimary(n accountName) bool {
 	return n.primary
 }
 
-// marksNamed are the marks the key line names, in their forms, the widest
-// first: ◆ where primary is set, and ▲ where best is, worded as each of
-// bestWords.
 func marksNamed(primary, best bool) [][]line {
 	forms := make([][]line, len(bestWords))
 	for i, goes := range bestWords {
@@ -180,18 +126,9 @@ func marksNamed(primary, best bool) [][]line {
 	return forms
 }
 
-// bestWords are the key line's words after ▲, the widest first.
 var bestWords = []string{" new sessions go here", " new"}
 
-// roomLeft is USAGE's description of doc at now: with one account, which has
-// no pool, the room it has left in its week and its 5-hour window at now,
-// where it has them, in the order m lists windows, as its CompareWindows has
-// it, as their Room has it, and numbered as its window's room, as in
-// "room left  week 0.6 of 1  ·  5h 0.4 of 1"; none with more accounts, whose
-// pool's row says the room. Each window's room is an item, as a key's parts
-// are, a blank span before the · after the first, so where the heading has
-// no room for them all, they give way whole from the last, as fitItems cuts
-// them.
+// The blank span before each · after the first parts the items, so they give way whole.
 func (f Frame) roomLeft(doc status.Document, now time.Time) line {
 	m := f.Moment(doc, now)
 	if len(m.Accounts) != 1 {
@@ -225,34 +162,19 @@ func (f Frame) roomLeft(doc status.Document, now time.Time) line {
 	return slices.Concat(line{{"room left  ", faintInk}}, joined(span{"  ", faintInk}, parts...))
 }
 
-// besideAt is the column what's beside the block's blocks starts at, by
-// account from besideWidth columns, ROUTING's lines: hx =
-// n + 10 + bar + 7 + 22 + 4, its words' cells and besideCells after them, 107
-// with a name column of 16.
 func (b usageBlock) besideAt() int {
 	return b.names + windowLabelCells + b.accountBar + afterBar + fullCells + besideCells
 }
 
-// enlarged is the block at its most, where it grows, as enlarges says: with
-// its big bars. Otherwise it's as it is.
 func (b usageBlock) enlarged() usageBlock {
 	b.big = b.enlarges()
 	return b
 }
 
-// enlarges reports whether the block grows: by window, where its windows sit
-// side by side, to its big bars, its windows stacked as sections at the full
-// width.
 func (b usageBlock) enlarges() bool {
 	return b.sideBySide()
 }
 
-// usageViews are the block's views, as USAGE shows it in however many rows
-// it's given, scrolled however far: the block; the rows it takes with its big
-// bars, and as it's laid out; the block laid out whole, as paged pages it;
-// and, drawn only once it's asked for, the block drawn whole, which a
-// heading kept is taken from. Where it's short of rows, its leaner views are
-// the block as it gives way, a step at a time, as giving has them.
 type usageViews struct {
 	block    usageBlock
 	big, all int
@@ -261,8 +183,6 @@ type usageViews struct {
 	leaner   []usageViews
 }
 
-// views are the block's views as it is, and as it is at each step it gives
-// way, as viewsAsLaid has each.
 func (b usageBlock) views() usageViews {
 	v := b.viewsAsLaid()
 	for given := givenApart; given <= givenKey; given++ {
@@ -273,9 +193,6 @@ func (b usageBlock) views() usageViews {
 	return v
 }
 
-// viewsAsLaid are the block's views as it's laid out, its rows measured once
-// so, and once more with its big bars where it has them, as enlarges says;
-// else its big bars' rows are its own.
 func (b usageBlock) viewsAsLaid() usageViews {
 	l := b.layout(0)
 	all := b.heightLaid(l)
@@ -293,8 +210,6 @@ func (b usageBlock) viewsAsLaid() usageViews {
 	}
 }
 
-// given are the block's views as far as given has it give way: as it is, or
-// the leaner view of that step.
 func (v usageViews) given(given giving) usageViews {
 	if given == givenNone {
 		return v
@@ -302,10 +217,6 @@ func (v usageViews) given(given giving) usageViews {
 	return v.leaner[given-1]
 }
 
-// headed are the rows USAGE's heading takes over the block in its form: its
-// own and the blank row under it; but its own alone where the block has
-// given way the blank rows under its windows' headings, as the blank under
-// USAGE's goes with them.
 func (b usageBlock) headed() int {
 	if b.given >= givenHeads {
 		return 1
@@ -313,9 +224,6 @@ func (b usageBlock) headed() int {
 	return sectionHead
 }
 
-// accountsIn is how many accounts the block shows in rows rows, its
-// heading's among them, as headed has them, scrolled to its top: those with
-// a row shown, as accounts has them.
 func (v usageViews) accountsIn(rows int) int {
 	body := rows - v.block.headed()
 	if body <= 0 {
@@ -326,9 +234,6 @@ func (v usageViews) accountsIn(rows int) int {
 	return len(slices.Compact(ids))
 }
 
-// leanerRows are the rows USAGE takes, its heading's among them, as headed
-// has them, at each step its block gives way, the planner stepping it short
-// of its least as its rows run short.
 func (v usageViews) leanerRows() []int {
 	rows := make([]int, len(v.leaner))
 	for i, lean := range v.leaner {
@@ -337,19 +242,10 @@ func (v usageViews) leanerRows() []int {
 	return rows
 }
 
-// paged is how the block, laid out whole, its key line among its rows,
-// pages in rows rows, a row at a time: each window's heading, and each
-// block's name on a row of its own, shown with the first row under it, and
-// each window's heading kept on the page's first row while its rows scroll
-// under it, as layout has them.
 func (v usageViews) paged(rows int) rowsPaged {
 	return rowsPaged{rows: rows, content: v.all, heads: v.laid.heads, kept: v.laid.kept, says: true}
 }
 
-// usageShown is USAGE's block as it's shown in a body's rows: its rows from
-// from up to to, as paged pages them where it scrolls, the block drawn
-// whole with them, which a heading kept is taken from; its rows from the
-// first to the body's last where it fits.
 type usageShown struct {
 	block    usageBlock
 	whole    func() *canvas
@@ -357,14 +253,8 @@ type usageShown struct {
 	from, to int
 }
 
-// usageForm is the form USAGE's rows are laid out in where it scrolls, which
-// an offset into them is read in: grouped by window or by account; how far
-// it has given way; as a matrix, or by account with each block's name on a
-// row of its own, or neither; and how many rows it takes over its key line.
-// Those under them, the key line's, are its last, and as many as the marks
-// it names have, so a read can change them without changing what any offset
-// into the rows over them shows. The zero usageForm where it fits, and
-// doesn't scroll.
+// over leaves out the key line's rows, which a read can change without moving what an offset into
+// the rows above shows. The zero value is a block that fits.
 type usageForm struct {
 	by            By
 	given         giving
@@ -372,8 +262,6 @@ type usageForm struct {
 	over          int
 }
 
-// scrollForm is the form the block's rows are laid out in, shown in rows
-// rows.
 func (v usageViews) scrollForm(rows int) usageForm {
 	if v.all <= rows {
 		return usageForm{}
@@ -382,9 +270,6 @@ func (v usageViews) scrollForm(rows int) usageForm {
 	return usageForm{by: v.block.by, given: v.block.given, matrix: v.block.matrixed(), above: above, over: v.laid.end}
 }
 
-// shown is the block as USAGE shows it in rows rows, scrolled offset rows
-// down: in the form fitted has it, where that fits; else whole, a row at a
-// time, as paged pages it.
 func (v usageViews) shown(rows, offset int) usageShown {
 	if v.all <= rows {
 		return usageShown{block: v.fitted(rows), to: rows}
@@ -394,13 +279,7 @@ func (v usageViews) shown(rows, offset int) usageShown {
 	return usageShown{block: v.block, whole: v.whole, paged: p, from: from, to: to}
 }
 
-// fitted is the block as USAGE draws it in rows rows, as it is or at a step
-// it gives way: with its big bars, as enlarged has them, where they take no
-// fewer rows than it does laid out, and fit, as with one window, whose big
-// bars take its matrix's rows; else as it's laid out. A step it gives way to
-// is never given more rows than its own matrix takes, as the planner has it,
-// so two windows or more draw the matrix at every step. Only the rows given
-// choose, never what it holds.
+// Only the rows given choose the form, never what the block holds.
 func (v usageViews) fitted(rows int) usageBlock {
 	if v.all <= v.big && v.big <= rows {
 		return v.block.enlarged()
@@ -408,8 +287,6 @@ func (v usageViews) fitted(rows int) usageBlock {
 	return v.block
 }
 
-// scrolling is how far the block scrolls in rows rows, scrolled offset down:
-// a row at a time, as paged has it; nowhere where it fits.
 func (v usageViews) scrolling(rows, offset int) Scrolling {
 	if v.all <= rows {
 		return Scrolling{}
@@ -417,15 +294,8 @@ func (v usageViews) scrolling(rows, offset int) Scrolling {
 	return v.paged(rows).scrolling(offset)
 }
 
-// usageRowsOut is the form of the line saying how many of USAGE's rows are
-// out of view, where it scrolls: "▲ 3 more above · ▼ 9 more below", in
-// text.subtle.
 var usageRowsOut = outForm{above: " above", below: " below", gap: " · ", inks: subtleOut}
 
-// draw draws the block in body, its rows shown in those rowsIn gives them,
-// its key line after a blank row among them; the heading paged keeps on the
-// body's first row, where it keeps one; and on the row after the rows shown,
-// how many are out of view, where it scrolls.
 func (s usageShown) draw(c *canvas, body bounds) {
 	in := c.within(s.rowsIn(body))
 	end := s.block.draw(in, body.y-s.from)
@@ -436,8 +306,6 @@ func (s usageShown) draw(c *canvas, body bounds) {
 	s.paged.said(c, body.y, s.from, s.to, s.block.width, usageRowsOut)
 }
 
-// rowsIn are the rows of body the block's rows shown are drawn in: from the
-// first, but under a heading kept on it.
 func (s usageShown) rowsIn(body bounds) bounds {
 	top := s.paged.top(s.from, s.to)
 	body.y += top - s.from
@@ -445,14 +313,10 @@ func (s usageShown) rowsIn(body bounds) bounds {
 	return body
 }
 
-// placed is where the block draws each of its rows, the accounts' and the
-// pool's, counted from its first row.
 func (b usageBlock) placed() []rowAt {
 	return b.layout(0).placed
 }
 
-// beside is where the block draws its rows shown in body, for ROUTING to be
-// drawn beside them from column x.
 func (s usageShown) beside(x int, body bounds) blocksBeside {
 	at := blocksBeside{x: x}
 	for _, p := range s.block.placed() {
@@ -462,8 +326,6 @@ func (s usageShown) beside(x int, body bounds) blocksBeside {
 	return at
 }
 
-// accounts are the ids of the accounts with a row shown, but a row a heading
-// kept takes, in the block's order.
 func (s usageShown) accounts() []string {
 	var ids []string
 	top := s.paged.top(s.from, s.to)

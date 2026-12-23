@@ -410,8 +410,6 @@ func TestParseLayoutReadsEachLayoutByItsNameAloneInAnyCase(t *testing.T) {
 	}
 }
 
-// A plan loads by its name, and by the name it had before Anthropic renamed
-// it, as an account's plan and as the key that prices it, as its name now.
 func TestLoadEachPlanAnAccountCanBeOn(t *testing.T) {
 	tests := []struct{ given, want string }{
 		{given: "pro", want: "pro"},
@@ -632,9 +630,6 @@ func TestLoadWhetherTheDashboardDrawsNerdFontGlyphs(t *testing.T) {
 	}
 }
 
-// keeps are the tables that say how long something is kept: each by its
-// name, how long it keeps it where it doesn't say, and how long the config
-// loaded from it has it kept.
 var keeps = []struct {
 	table     string
 	byDefault time.Duration

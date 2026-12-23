@@ -11,17 +11,14 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// stepFiveBoard is a Switchboard that takes step 5 at 160 columns in a
-// short terminal: its world, and the calls the watch built of it.
 type stepFiveBoard struct {
 	name  string
 	doc   status.Document
 	calls []views.Call
 }
 
-// stepFiveBoards are the scene, personal's calls starting above its line;
-// the frame of ten accounts; and twenty calls on side, more than a short
-// terminal's view holds.
+// In the scene personal's calls start above its line; side's twenty are more than
+// a short view holds.
 func stepFiveBoards() []stepFiveBoard {
 	crowd := make([]views.Call, 20)
 	for i := range crowd {
@@ -34,9 +31,6 @@ func stepFiveBoards() []stepFiveBoard {
 	}
 }
 
-// eachAtStep5 calls each with the frame of each board at each height from
-// 10 to 30 rows at which it takes step 5, and draws its view, scrolled to
-// its top, and its layout.
 func eachAtStep5(t *testing.T, each func(t *testing.T, b stepFiveBoard, f Frame, laid boardLayout)) {
 	t.Helper()
 	for _, b := range stepFiveBoards() {
@@ -49,10 +43,6 @@ func eachAtStep5(t *testing.T, each func(t *testing.T, b stepFiveBoard, f Frame,
 	}
 }
 
-// At step 5, each account's rows run from its first, its group's first
-// call's or its line's, whichever is higher, to its line's last, its calls
-// among them; and start below the account above's, its group moving down to
-// clear them: the one rule an account's rows are laid out and scrolled by.
 func TestAtStep5EachAccountsRowsStartBelowTheAccountAbovesLast(t *testing.T) {
 	eachAtStep5(t, func(t *testing.T, _ stepFiveBoard, _ Frame, laid boardLayout) {
 		for i, ln := range laid.lines {
@@ -71,15 +61,6 @@ func TestAtStep5EachAccountsRowsStartBelowTheAccountAbovesLast(t *testing.T) {
 	})
 }
 
-// At step 5, every call shows at some scroll, its row whole. Where every
-// account fits the view, under the row saying how many are above, it
-// scrolls an account at a time, as Accounts does: each scroll shows the
-// accounts from the one scrolled to, each whole, its every call with it,
-// and none of the next, so paging on never cuts a call; the view's first
-// row says how many accounts are above, and the row over the key line how
-// many are below, those it doesn't show. Where one doesn't fit, it scrolls
-// a row at a time, the row over the key line saying how many rows are above
-// and below.
 func TestAtStep5EveryCallShowsAtSomeScrollAndWhatsOutOfViewIsCounted(t *testing.T) {
 	eachAtStep5(t, func(t *testing.T, b stepFiveBoard, f Frame, laid boardLayout) {
 		byRows := f.sessionsForm(b.doc, routedAt).byRows
@@ -106,8 +87,6 @@ func TestAtStep5EveryCallShowsAtSomeScrollAndWhatsOutOfViewIsCounted(t *testing.
 	})
 }
 
-// targetedCalls are the calls the frame f of doc draws as rows has them
-// that a click chooses, each on its row, which starts with its id.
 func targetedCalls(t *testing.T, f Frame, doc status.Document, rows []string) map[Plug]bool {
 	t.Helper()
 	targeted := make(map[Plug]bool)
@@ -123,9 +102,6 @@ func targetedCalls(t *testing.T, f Frame, doc status.Document, rows []string) ma
 	return targeted
 }
 
-// rowsCounted holds the row over the key line, under, of a Switchboard
-// scrolled offset rows of most, to saying how many rows are above and
-// below.
 func rowsCounted(t *testing.T, offset, most int, under string) {
 	t.Helper()
 	if said := fmt.Sprintf("▲ %d more above", offset); offset > 0 && !strings.Contains(under, said) {
@@ -136,10 +112,6 @@ func rowsCounted(t *testing.T, offset, most int, under string) {
 	}
 }
 
-// accountsCounted holds the frame f of doc, drawn as rows, its layout laid,
-// its calls targeted, to showing a page of accounts whole from the one it's
-// scrolled to, each with every call of its, and to saying how many are
-// above, on the view's first row, and below, on the row over the key line.
 func accountsCounted(t *testing.T, f Frame, doc status.Document, laid boardLayout, rows []string, targeted map[Plug]bool) {
 	t.Helper()
 	var shown []int

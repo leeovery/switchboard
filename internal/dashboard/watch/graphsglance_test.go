@@ -14,25 +14,14 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// glanceKeys are the keys of the windows GLANCE draws, at the harness's
-// moment: the week's alone.
 func glanceKeys(r *runwayed) []string {
 	return []string{dashboard.GraphsWindow.KeyIn(r.model.moment(r.model.now()))}
 }
 
-// spansBuilt are how many times the pool's room over GLANCE's week's span
-// has been built, by the window's key.
 func spansBuilt(r *runwayed) map[string]int {
 	return maps.Clone(r.spanBuilds)
 }
 
-// While Graphs shows GLANCE, the pool's room over the week's span is built
-// once a message and never at a frame, of the readings history's live tail,
-// read through when its last read was asked, across GLANCE's sparklines'
-// columns at the terminal's width, from the last, as it holds what it
-// judged; the frame shows it. With GLANCE hidden none is built, the last
-// kept, and shown again it's built from that; on another tab, none is
-// built.
 func TestGraphsBuildsGlancesPoolRoomOnceAMessageWhileItShows(t *testing.T) {
 	read := filedOn("work", "7d", start.Add(-2*time.Hour), 0.3)
 	r := runwayHarness(t, dashboard.Graphs, graphsShowing("glance"), read)
@@ -105,9 +94,6 @@ func TestGraphsBuildsGlancesPoolRoomOnceAMessageWhileItShows(t *testing.T) {
 	}
 }
 
-// Under a session's page opened over Graphs, GLANCE alone shown, nothing
-// reads the live tail, and neither the pool's room nor any lanes are built at
-// a look; closed, Graphs builds the pool's room again from what it held.
 func TestGraphsUnderASessionsPageBuildsNoGlance(t *testing.T) {
 	r := runwayHarness(t, dashboard.Graphs, graphsShowing("glance"), filedOn("work", "7d", start.Add(-2*time.Hour), 0.3))
 	r.source.sessions = []status.Session{sessionOn(idD28C, opus, "work", 0)}

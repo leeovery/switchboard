@@ -20,9 +20,6 @@ func TestTheFirstPoolIsTheOneTheRecordNotesFirst(t *testing.T) {
 	}
 }
 
-// Noting a pool first marks the record's pool so, this Mac's and configured,
-// or adds it so where the record hasn't it, as of a config another Mac gave
-// its pools, keeping the label it's written with, where it's given one.
 func TestNotingTheFirstPoolMarksItOrAddsIt(t *testing.T) {
 	at := added.Add(time.Hour)
 	everything := identity.PoolWritten{Label: "Everything", Primary: "b6s7", PrimaryKnown: true}
@@ -62,12 +59,6 @@ func TestNotingTheFirstPoolMarksItOrAddsIt(t *testing.T) {
 	}
 }
 
-// Joining another Mac's record takes in its pools: matched by id, the
-// record's own, keeping its times and removal, and its label but where
-// another Mac configures it and this one neither configures, as its config
-// or its record says, nor removed it; else added as the other Mac keeps it,
-// its label and removal with it, labelled by its id where it's live and has
-// none, but never as this Mac's, nor as its first.
 func TestJoiningARecordTakesInItsPools(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	own := []identity.PoolEntry{
@@ -81,7 +72,7 @@ func TestJoiningARecordTakesInItsPools(t *testing.T) {
 	tests := []struct {
 		name  string
 		other identity.PoolEntry
-		// want is the record's pools joined, those after own's four.
+		// The pools joined, after own's four.
 		want  []identity.PoolEntry
 		owned []identity.PoolEntry
 	}{
@@ -149,8 +140,6 @@ func TestJoiningARecordTakesInItsPools(t *testing.T) {
 	}
 }
 
-// Joining this Mac's own record, as its own export carries it, takes no
-// pool's label, as it may be older than one another Mac gave since.
 func TestJoiningThisMacsOwnRecordTakesNoPoolsLabel(t *testing.T) {
 	record := identity.Record{Pools: []identity.PoolEntry{{ID: "h3ll", Label: "Home", Added: added}}}
 	other := identity.Record{Pools: []identity.PoolEntry{{ID: "h3ll", Label: "Old home", Added: added, Configured: true}}}
@@ -162,19 +151,6 @@ func TestJoiningThisMacsOwnRecordTakesNoPoolsLabel(t *testing.T) {
 	}
 }
 
-// Joining another Mac's record takes each of its pools in as the pool here
-// holding the accounts its config puts in it, each by its id here, those not
-// configured here passed over, so a Mac taking over from another reads the
-// history in its own pools: that pool not added to the record. Where none
-// holds them, they're in several here, the other puts none in it, this Mac
-// has no pools, or its config isn't known, the pool is kept apart, added as
-// the other Mac keeps it, and Join says why, where it's live there. One
-// configured here, or this Mac's own, is matched by its id, as ever. Where
-// records are joined beside it, a pool is placed by every account any of
-// their Macs' configs put in it, its own Mac's among them, whether or not
-// its own Mac can place it; and one the record held as the import began, as
-// an import before kept it apart, is taken in all the same, Join saying its
-// days imported then stay apart, but never one an import put there since.
 func TestJoiningARecordTakesItsPoolsInAsThePoolHereHoldingTheirAccounts(t *testing.T) {
 	own := identity.Record{
 		Accounts: []identity.Entry{
@@ -198,11 +174,9 @@ func TestJoiningARecordTakesItsPoolsInAsThePoolHereHoldingTheirAccounts(t *testi
 		name   string
 		theirs config.Accounts
 		pool   identity.PoolEntry
-		// members are the accounts the import's Macs put in each pool, as
-		// records joined beside it give them; noPools has this Mac configure
-		// none; before has the record keep the pool as another Mac's as the
-		// import began, as an import before kept it apart, and since has it
-		// keep it so only since, as a record joined beside it put it there.
+		// members: the accounts the import's Macs put in each pool. noPools: this Mac
+		// configures none. before: an earlier import already kept the pool apart. since:
+		// records joined beside it put it there.
 		members       map[string][]string
 		noPools       bool
 		before, since bool

@@ -21,8 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Readings of an account whose quota needs using soon, and one whose can
-// wait: the week of the first resets tomorrow, the second's in five days.
 var (
 	soonWeek  = quota.Window{Key: "7d", Label: "Week", Utilization: 0.5, ResetsAt: start.Add(24 * time.Hour)}
 	laterWeek = quota.Window{Key: "7d", Label: "Week", Utilization: 0.5, ResetsAt: start.Add(5 * 24 * time.Hour)}
@@ -47,8 +45,8 @@ func TestAChoiceAfreshProbesNoAccountWhoseSessionHasLapsed(t *testing.T) {
 	clock := &testClock{now: start.Add(-20 * time.Minute)}
 	prober := &stubProber{}
 	r := newTestRouter(t, clock.read, prober)
-	// Both were read 20 minutes ago: work's session has lapsed since, with
-	// nothing read of it, and side's still runs.
+	// Both were read 20 minutes ago. work's session has lapsed since, and
+	// side's still runs.
 	lapsing, running := session, session
 	lapsing.ResetsAt, running.ResetsAt = start.Add(-5*time.Minute), start.Add(2*time.Hour)
 	r.state.record("work", []quota.Window{lapsing, week}, r.state.mark())
@@ -65,9 +63,8 @@ func TestAChoiceAfreshProbesAnAccountWhoseSessionHasLapsedUnderALimit(t *testing
 	clock := &testClock{now: start.Add(-20 * time.Minute)}
 	prober := &stubProber{}
 	r := newTestRouter(t, clock.read, prober)
-	// Both were read 20 minutes ago: work's session has lapsed since, with
-	// nothing read of it, but work is under a limit reached in its week, which
-	// holds back every request; side's session still runs.
+	// Both were read 20 minutes ago. work's session has lapsed since, but a
+	// limit reached in its week holds back every request.
 	lapsing, running, spentWeek := session, session, week
 	lapsing.ResetsAt, running.ResetsAt = start.Add(-5*time.Minute), start.Add(2*time.Hour)
 	spentWeek.Utilization, spentWeek.Status = 1, quota.StatusRejected
@@ -88,8 +85,7 @@ func TestWithNoRoomAnAccountWhoseSessionHasLapsedIsProbedAgainOnlyWhenSpent(t *t
 	spentWeek.Utilization, spentWeek.Status = 1, quota.StatusRejected
 	spentFableWeek.Utilization, spentFableWeek.Status = 1, quota.StatusRejected
 	tests := []struct {
-		name string
-		// week and fableWeek are work's, as read.
+		name            string
 		week, fableWeek quota.Window
 		want            map[string]int
 	}{
@@ -111,8 +107,8 @@ func TestWithNoRoomAnAccountWhoseSessionHasLapsedIsProbedAgainOnlyWhenSpent(t *t
 			clock := &testClock{now: start.Add(-2 * time.Minute)}
 			prober := &stubProber{}
 			r := newTestRouter(t, clock.read, prober)
-			// Read two minutes ago, neither has room for a Fable request:
-			// work's session has lapsed since, and side's is spent till later.
+			// Both were read two minutes ago, with no room for a Fable request.
+			// work's session has lapsed since.
 			lapsing := session
 			lapsing.ResetsAt = start.Add(-time.Minute)
 			r.state.record("work", []quota.Window{lapsing, tt.week, tt.fableWeek}, r.state.mark())
@@ -182,18 +178,16 @@ func TestAChoiceIsMadeAgainOnProbesThatEndedSinceItWasMade(t *testing.T) {
 	workFirst := map[string][]quota.Window{"work": {session, soonWeek}, "side": {session, laterWeek}}
 	tests := []struct {
 		name string
-		// look names the check the readings land in, as readingsLandIn says.
+		// Which check the readings land in: see readingsLandIn.
 		look func(*scheduler) *func(id string, now time.Time) bool
-		// kept are the accounts' windows as read age ago, none where it's nil:
-		// 20 minutes is stale, so await would probe them, and two minutes
-		// isn't, though recheck would.
+		// nil is none. Read 20 minutes ago, they're stale, so await would probe
+		// them. Two minutes ago they aren't, though recheck would.
 		kept   map[string][]quota.Window
 		age    time.Duration
 		landed map[string]quota.Probe
 		client string
 		want   Choice
-		// overturned is what the log tells of the decision the readings
-		// overturned, nil where they overturned none.
+		// What the log says was overturned, nil for nothing.
 		overturned []string
 	}{
 		{
@@ -359,8 +353,7 @@ func TestAChoiceAwaitsOnlyTheProbesOfTheAccountsItWouldProbe(t *testing.T) {
 		prober := &stubProber{gate: make(chan struct{})}
 		r := newTestRouter(t, at(start), prober)
 		defer r.probes.stop()
-		// Both accounts were read just now, and a prime of work is under
-		// way, which never ends.
+		// The prime never ends.
 		r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 		r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
 		r.probes.prime(r.accounts.only([]string{"work"}), func(string, time.Time) bool { return true })
@@ -485,8 +478,7 @@ func TestASessionStartedByARequestThatStuckIsToldOfAsItsAssignmentSays(t *testin
 		sideToken: probed(nil, session, laterWeek),
 	}})
 	choose(t.Context(), r, Request{ID: "first", Session: "one", Model: opus, Client: "work"})
-	// The session's next request, chosen while its first is out, stays where
-	// the first went, and is answered first.
+	// It's chosen while the first is out, and answered before it.
 	next := Request{ID: "next", Session: "one", Model: opus, Client: "work"}
 	c := choose(t.Context(), r, next)
 	if c.Account != "work" || c.Reason != reasonSticky {
@@ -504,13 +496,11 @@ func TestANewSessionIsRememberedOnceItsAnswered(t *testing.T) {
 	tests := []struct {
 		name     string
 		upstream *scriptedUpstream
-		// goneAfter is when the client goes, if it does.
-		goneAfter time.Duration
-		// wantStatus is what the client is answered, or zero when it's gone.
+		// Zero if the client stays.
+		goneAfter  time.Duration
 		wantStatus int
 		wantSent   []string
-		// want is the account the session is remembered on, "" for none.
-		want string
+		want       string
 	}{
 		{name: "answered", upstream: scripted(served, served), wantStatus: http.StatusOK, wantSent: []string{"work"}, want: "work"},
 		{
@@ -536,7 +526,7 @@ func TestANewSessionIsRememberedOnceItsAnswered(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				log := logstest.Capture(t)
-				// Work's quota needs using first, so the session goes there.
+				// work's quota needs using first.
 				r := newTestRouter(t, at(start), &stubProber{})
 				r.state.record("work", []quota.Window{session, soonWeek}, r.state.mark())
 				r.state.record("side", []quota.Window{session, laterWeek}, r.state.mark())
@@ -571,12 +561,10 @@ func TestANewSessionIsRememberedOnceItsAnswered(t *testing.T) {
 
 func TestASessionKeepsItsAccountWhateverItsRequestsEnd(t *testing.T) {
 	tests := []struct {
-		name     string
-		upstream *scriptedUpstream
-		// goneAfter is when the client goes, if it does.
+		name      string
+		upstream  *scriptedUpstream
 		goneAfter time.Duration
-		// want is the account the session is on once it's done.
-		want string
+		want      string
 	}{
 		{name: "a 429 passed on", upstream: scripted(refusedAlone, served), want: "work"},
 		{name: "another error", upstream: scripted(serverError, served), want: "work"},
@@ -613,8 +601,8 @@ func TestForgettingANewSessionLeavesTheAccountAnotherRequestWasChosenSince(t *te
 		t.Fatalf("Choose() = %+v, want the new session on work", got)
 	}
 
-	// Another request of the session, which reached work's limit, moves it
-	// to side on its replay; then the first goes unanswered.
+	// The other request reached work's limit and moves the session to side as
+	// it's replayed. Then the first goes unanswered.
 	moving := Request{ID: "e5f6a7b8", Session: "one", Model: opus, Client: "work", Tried: []Attempt{{Account: "work", Why: whyLimit}}}
 	if got := choose(t.Context(), r, moving); got.New || got.Account != "side" {
 		t.Fatalf("Choose() = %+v, want the session moved to side, and not new", got)
@@ -702,9 +690,8 @@ func TestAChoiceLeavesTheAssignmentAnotherRequestMadeSinceItLooked(t *testing.T)
 	assign(r.sessions, k, "", decision{account: "work", reason: reasonNew}, start.Add(-time.Minute))
 	first := Request{Session: "one", Model: opus, Client: "work"}
 
-	// One request of the session finds it on work, and chooses to stay; then
-	// another, which reached work's limit, moves it to side on its replay;
-	// then the first remembers its choice.
+	// The first request chooses to stay on work. Another then moves the session
+	// to side, before the first notes its choice.
 	stay, on := s.decide(first)
 	choose(t.Context(), r, Request{Session: "one", Model: opus, Client: "work", Tried: []Attempt{{Account: "work", Why: whyLimit}}})
 	s.remember(on, stay)
@@ -728,9 +715,7 @@ func TestAChoiceLeavesTheAssignmentAnotherRequestMadeSinceItLooked(t *testing.T)
 
 func TestTheQuotaCheckIsChosenForButNeverRemembered(t *testing.T) {
 	tests := []struct {
-		name string
-		// assigned is the account the session is on before its check, "" for
-		// none, as for a new session.
+		name     string
 		assigned string
 	}{
 		{name: "of a new session"},
@@ -752,8 +737,7 @@ func TestTheQuotaCheckIsChosenForButNeverRemembered(t *testing.T) {
 			if err != nil {
 				t.Fatalf("New() error = %v", err)
 			}
-			// Work has no room in its session; side has, and its quota needs
-			// using soon.
+			// work has no room, and side's quota needs using soon.
 			full := session
 			full.Utilization = 1
 			r.state.record("work", []quota.Window{full, laterWeek}, r.state.mark())
@@ -796,17 +780,15 @@ func TestMovesAreLogged(t *testing.T) {
 }
 
 func TestAMoveSaysWhatHeldItsRequestBack(t *testing.T) {
-	// fableAlone has work reach a limit in the Fable week, which holds back
-	// Fable's requests alone.
+	// A limit in the Fable week holds back only Fable's requests.
 	fableAlone := func(s *state) {
 		s.learn(fable, []quota.Window{fableWeek})
 		s.limit("work", []string{"7d_oi"}, start.Add(time.Hour), s.mark())
 	}
 	tests := []struct {
 		name string
-		// hold holds work back from the session's Opus request, which moves
-		// it to side, for reason, "moved: work has no room" when it's "", work
-		// keeping a tenth of every window back as its reserve.
+		// work keeps a tenth of every window as its reserve. reason is "moved:
+		// work has no room" if "".
 		hold      func(s *state)
 		reason    string
 		wantHeld  Hold
@@ -883,9 +865,7 @@ func TestAMoveSaysWhatHeldItsRequestBack(t *testing.T) {
 
 func TestOnlyAMoveTheSessionHadToMakeSaysWhatHeldItsRequestBack(t *testing.T) {
 	holds := []struct {
-		name string
-		// hold holds work back from the session's Opus request, as held and
-		// limit say.
+		name  string
 		hold  func(s *state)
 		held  Hold
 		limit int
@@ -912,14 +892,13 @@ func TestOnlyAMoveTheSessionHadToMakeSaysWhatHeldItsRequestBack(t *testing.T) {
 	}
 	moves := []struct {
 		name string
-		// idle is how long the session has idled on work; launched is the pin
-		// it was launched with, which its requests carry; own is the pin it's
-		// given while it runs; and poolPin is the pool's pin.
+		// launched is the pin the session was launched with, own the one given
+		// while it runs, and poolPin the pool's.
 		idle     time.Duration
 		launched string
 		own      string
 		poolPin  status.Pin
-		// forced is set where the session has to leave work.
+		// Whether the session has to leave work.
 		forced bool
 	}{
 		{name: "as work can't take its request", idle: time.Minute, forced: true},
@@ -932,8 +911,8 @@ func TestOnlyAMoveTheSessionHadToMakeSaysWhatHeldItsRequestBack(t *testing.T) {
 	for _, h := range holds {
 		for _, m := range moves {
 			if m.launched == "work" && h.held == HeldByReserve {
-				// A session's own pin spends its account's reserve, so it
-				// yields at its limit or a refusal alone.
+				// Its own pin spends the reserve, so only a limit or a refusal
+				// moves it.
 				continue
 			}
 			t.Run(h.name+", "+m.name, func(t *testing.T) {
@@ -964,9 +943,8 @@ func TestOnlyAMoveTheSessionHadToMakeSaysWhatHeldItsRequestBack(t *testing.T) {
 	}
 }
 
-// newReserving returns a router of testConfigured at start, work keeping a
-// tenth of every window back as its reserve, and its quota needing using
-// before side's, with the events it tells, as it tells them.
+// work keeps a tenth of every window as its reserve, and its quota needs using
+// before side's.
 func newReserving(t *testing.T) (*Router, *[]Event) {
 	t.Helper()
 	var heard []Event
@@ -990,16 +968,13 @@ func newReserving(t *testing.T) (*Router, *[]Event) {
 	return r, &heard
 }
 
-// dueCheck and dueAgainCheck name the checks a choice's looks make of which
-// accounts are due a probe: before a choice afresh, and again before one that
-// found no account with room.
+// dueCheck is asked before a choice afresh, and dueAgainCheck before choosing
+// again when no account has room.
 func dueCheck(s *scheduler) *func(id string, now time.Time) bool      { return &s.due }
 func dueAgainCheck(s *scheduler) *func(id string, now time.Time) bool { return &s.dueAgain }
 
-// readingsLandIn has the check look names, as it's first asked, take in what
-// read holds of each account, as a probe's end takes in what it read, then
-// answer as it would have: the readings land once the choice has decided, as
-// its look finds which accounts are due a probe. It returns what reports
+// As the check is first asked, it takes in what read holds, so the readings
+// land between the decision and the look for what's due. What it returns says
 // whether they landed.
 func readingsLandIn(r *Router, look func(*scheduler) *func(id string, now time.Time) bool, read map[string]quota.Probe) (landed func() bool) {
 	check := look(r.proxy.chooser.(*scheduler))

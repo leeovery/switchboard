@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// WEEKS says a week's peak as a whole percentage without its sign, in
-// text.muted, at its cap bold state.destructive, as views marks it, never by
-// its figure alone, and a dash where it isn't known, its bar then empty.
 func TestWEEKSSaysEachWeeksPeak(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -46,8 +43,6 @@ func TestWEEKSSaysEachWeeksPeak(t *testing.T) {
 	}
 }
 
-// A day of BY DAY is its cells in its shade, a red ▪ in its middle where it
-// hit a 5-hour limit: of two cells, the first; of three, the second.
 func TestBYDAYMarksADaysLimitInItsMiddle(t *testing.T) {
 	f := Frame{Look: NoColour()}
 	k := dayInk(3)
@@ -75,8 +70,6 @@ func TestBYDAYMarksADaysLimitInItsMiddle(t *testing.T) {
 	}
 }
 
-// BY DAY draws the days still to come of this week as · in text.faint, a
-// cell each of the day's.
 func TestBYDAYDotsTheDaysToCome(t *testing.T) {
 	doc := usageWorld(extraOff)
 	page := detailsPage(t)
@@ -96,24 +89,15 @@ func TestBYDAYDotsTheDaysToCome(t *testing.T) {
 	}
 }
 
-// panelOf is Detail's panel of doc at routedAt in the frame given, drawn
-// whole, as text alone, and how it's drawn.
 func panelOf(f Frame, doc status.Document) ([]string, detailDrawn) {
 	d := f.detailDrawn(doc, routedAt, laidIn(f, doc))
 	return textOf(d.panel().rows(Look{})), d
 }
 
-// fromPanel is the row from the panel's column, trimmed at its right.
 func fromPanel(row string, l detailLayout) string {
 	return strings.TrimRight(ansi.Cut(row, l.panel, ansi.StringWidth(row)), " ")
 }
 
-// Detail's weeks section reaches over as many weeks as fit across the
-// width, never fewer than the period's own where they fit, and at least
-// six: its rule names those shown, "the last 13 weeks"; BY DAY shows them,
-// the latest, to this one; and where those it reaches over, the period's,
-// don't all show, as at 12 months, BY DAY says how many more there are at
-// the panel's left, on its dates' row, in text.subtle.
 func TestDetailsWeeksReachAtEachPeriodAndWidth(t *testing.T) {
 	doc := usageWorld(extraOff)
 	thisWeek := time.Date(2026, time.September, 28, 0, 0, 0, 0, time.UTC)
@@ -166,15 +150,6 @@ func TestDetailsWeeksReachAtEachPeriodAndWidth(t *testing.T) {
 	}
 }
 
-// All accounts' weeks are bands wherever the wide form draws them, however
-// short the view, the panel scrolling past them: all accounts' band first,
-// then an account's each, 5 rows apart, its name at the left, each week's
-// peak under its column, and its facts at its right, Weeks' facts on the
-// weeks it reaches over, all accounts' saying how many some account was
-// short. In the stack, as on a phone at 73 columns, it's Weeks'
-// table, however tall the view: WEEKS, its heads' row, all accounts' row,
-// a blank row, then an account's each, its facts in two headed columns.
-// Neither draws BY DAY, nor any verdict.
 func TestDetailOfAllAccountsDrawsBandsWideAndTheTableStacked(t *testing.T) {
 	doc := usageWorld(extraOff)
 	verdicts := []string{"BY DAY", views.HitsItsLimit, views.PlentyToSpare, views.EndsWithRoom, views.RoomToSpare, views.LittleToSpare}
@@ -254,11 +229,6 @@ func TestDetailOfAllAccountsDrawsBandsWideAndTheTableStacked(t *testing.T) {
 	}
 }
 
-// WORTH reaches across the panel, from cx to the weeks' edge, a blank row
-// under the weeks section: its heading at the panel's left on its chart's
-// top row; its chart detailWorthChart rows tall, its peak's column the
-// whole of them, its buckets' slots laid across the weeks' cells as
-// namedSlots lays them; its axis under it; and its peak under that.
 func TestDetailsWORTHReachesAcrossThePanel(t *testing.T) {
 	doc := usageWorld(extraOff)
 	for _, width := range []int{120, 160, 220} {
@@ -294,10 +264,6 @@ func TestDetailsWORTHReachesAcrossThePanel(t *testing.T) {
 	}
 }
 
-// LATELY tells every event the document carries, whatever the view's
-// height: it fills the rows down to the key line, where it starts in view,
-// and the rest scrolls, the row over the key line saying how many more lie
-// below.
 func TestDetailsLATELYTellsEveryEventTheRestScrolling(t *testing.T) {
 	const told = 60
 	var events []status.Event

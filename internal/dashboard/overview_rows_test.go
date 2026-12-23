@@ -13,9 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// rowsDown is how many rows the units take laid out in turn: each its rows,
-// or its heading's alone where it folds, and a blank row between two, but
-// two folded.
 func rowsDown(units []unit) int {
 	n := 0
 	for i, u := range units {
@@ -27,9 +24,6 @@ func rowsDown(units []unit) int {
 	return n
 }
 
-// nextStep is the fewest rows the unit grows by next, as grow grows it:
-// USAGE and ROUTING to their next form whole, USAGE given way back a step
-// among them, SESSIONS a whole session, any other a row.
 func nextStep(u unit) int {
 	if !u.ledBy(SectionUsage, SectionRouting, SectionSessions) {
 		return 1
@@ -45,11 +39,6 @@ func nextStep(u unit) int {
 	return next - u.rows
 }
 
-// leastShort is the fewest rows the unit takes short of folding a section
-// for it: USAGE's first step short of its least, its accounts a row apart;
-// any other's least, COMING UP's and LATELY's among them, as their short
-// form opens only in rows the plan leaves blank, never to keep a section
-// open.
 func leastShort(u unit) int {
 	if leaner := u.sections[0].leaner; u.ledBy(SectionUsage) && len(leaner) > 0 {
 		return leaner[0]
@@ -57,12 +46,6 @@ func leastShort(u unit) int {
 	return u.least
 }
 
-// COMING UP and LATELY sit side by side where each one's least fits beside
-// the other, COMING UP's 43 cells in round(w × 0.45) from 95 columns, a name
-// counted at its least, as a column of names has it: 8 for a name of 8
-// cells, 14 or 22 alike, so the switch falls at 95 for each; and a shorter
-// name's own cells, so for one of 3 it falls at 84. Under it, LATELY is
-// under COMING UP.
 func TestCOMINGUPAndLATELYSitSideBySideWhereTheirLeastsFit(t *testing.T) {
 	if got := comingLeast(8); got != 43 {
 		t.Fatalf("COMING UP's least is %d cells, want 43: ~Thu 12 Nov, two blanks, a name at 8, is primed and its countdown's 12", got)
@@ -94,15 +77,6 @@ func TestCOMINGUPAndLATELYSitSideBySideWhereTheirLeastsFit(t *testing.T) {
 	}
 }
 
-// Every height from 10 to 120 at the phone's widths, the iPad's, the
-// landscape phone's and the desktop's, with the sections shown at first and
-// with every one, of three accounts by window and by account, three of three
-// windows by window and by account, and six and ten by window: a unit folded
-// never fits at its least with the others at theirs, and rows are left blank
-// at the foot only where every unit not folded is at its most, or none's
-// next step fits in them, as the plan has them before its last step; and in
-// its last step, COMING UP and LATELY, folded, open in their short form
-// wherever it fits in the rows left blank.
 func TestNoUnitFoldsWhereItFitsAndNoRowIsLeftBlankWhereAStepFits(t *testing.T) {
 	t.Parallel()
 	ten, _ := tenAccounts()
@@ -135,8 +109,6 @@ func TestNoUnitFoldsWhereItFitsAndNoRowIsLeftBlankWhereAStepFits(t *testing.T) {
 	}
 }
 
-// threeFabled is threeRouted with a model's own week each account has used,
-// its third window.
 func threeFabled() status.Document {
 	fabled := threeRouted()
 	fabled.Accounts = slices.Clone(fabled.Accounts)
@@ -147,28 +119,22 @@ func threeFabled() status.Document {
 	return fabled.WorkedOut(claudeLike)
 }
 
-// allotments are the units of doc a frame allots at each height, each
-// height's worked out once: a sweep asks for most of them more than once.
 type allotments struct {
 	frame Frame
 	doc   status.Document
 	at    map[int][]unit
 }
 
-// allotmentsOf are the allotments of doc in frames as f but for their
-// height.
 func allotmentsOf(f Frame, doc status.Document) allotments {
 	return allotments{frame: f, doc: doc, at: make(map[int][]unit)}
 }
 
-// sized is the frame height rows tall.
 func (a allotments) sized(height int) Frame {
 	f := a.frame
 	f.Height = height
 	return f
 }
 
-// of are the units the frame height rows tall allots.
 func (a allotments) of(height int) []unit {
 	units, ok := a.at[height]
 	if !ok {
@@ -178,15 +144,6 @@ func (a allotments) of(height int) []unit {
 	return units
 }
 
-// allottedFully holds the units allotted at height to the rules, as the
-// plan has them before its last step, as beforeShort has it: none folded
-// that fits at its least, the others at theirs, USAGE's blank rows between
-// its accounts given way; and no row blank at the foot that a unit not
-// folded, short of its most, could take its next step in, but where USAGE's
-// blank rows between its accounts are given way and come back before a
-// section unfolds, as heldAt works it out, which holds them from every
-// form. Then, after its last step, none of COMING UP and LATELY folded
-// whose short form fits in the rows left blank.
 func allottedFully(t *testing.T, allots allotments, height int) {
 	t.Helper()
 	f := allots.sized(height)
@@ -228,14 +185,10 @@ func allottedFully(t *testing.T, allots allotments, height int) {
 	}
 }
 
-// short reports whether the unit is COMING UP's or LATELY's in their short
-// form, as shorten opens them.
 func (u unit) short() bool {
 	return u.ledBy(SectionComing, SectionLately) && u.lean == givenShort
 }
 
-// beforeShort are the units allotted as the plan has them before its last
-// step: COMING UP and LATELY in their short form folded again.
 func beforeShort(units []unit) []unit {
 	before := slices.Clone(units)
 	for i, u := range before {
@@ -270,9 +223,6 @@ func TestSESSIONSRowsAreASessionAndHowManyMoreToEveryOneASessionAtATime(t *testi
 	}
 }
 
-// SESSIONS' least is a session and the row saying how many more, or every
-// one where that's no fewer: it folds only where even that doesn't fit, beside
-// USAGE's 13 rows and the blank row between.
 func TestSESSIONSFoldsOnlyWhereASessionAndHowManyMoreDontFit(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -297,10 +247,6 @@ func TestSESSIONSFoldsOnlyWhereASessionAndHowManyMoreDontFit(t *testing.T) {
 	}
 }
 
-// The rows to spare go to SESSIONS first, a whole session at a time, two rows
-// a session here, to every one, its row saying how many more going once every
-// one shows; a row left that's less than a session goes on to COMING UP and
-// LATELY, never left blank, but where USAGE's big bars fit whole.
 func TestSESSIONSGrowsFirstAWholeSessionAtATimeWhatsLeftGoingOn(t *testing.T) {
 	sections := []section{
 		sized(SectionUsage, 13, 35), sessionsSized(6, 2),
@@ -334,10 +280,8 @@ func TestSESSIONSGrowsFirstAWholeSessionAtATimeWhatsLeftGoingOn(t *testing.T) {
 	}
 }
 
-// leanUsage is USAGE sized at 13 rows, giving way to 11, its accounts a row
-// apart; to 10, its headings' blank rows gone; and to 8, its key gone. At
-// each step it shows its three accounts in its rows, two a row short of
-// them, one two rows short, and none shorter.
+// 13 rows as it is, 11 with its accounts a row apart, 10 without its headings' blank rows and 8
+// without its key.
 func leanUsage() section {
 	usage := sized(SectionUsage, 13, 13)
 	usage.leaner = []int{11, 10, 8}
@@ -348,14 +292,6 @@ func leanUsage() section {
 	return usage
 }
 
-// USAGE's blank rows between its accounts give way only where, keeping them,
-// a section open would fold, the rows they free going on to growth; where
-// every section open stays open with them, they stay. Every other section
-// folded, short of its least, USAGE takes the step that shows the most
-// accounts, its blank rows between accounts given way, then those under its
-// headings, then its key, the rows a step leaves blank at the foot, and
-// scrolls where none fits. Here ROUTING takes 6 rows to 11, and COMING UP
-// and LATELY, side by side, 5 to 14.
 func TestUSAGEsBlankRowsGiveWayOnlyWhereASectionWouldFoldOrAtTheShortestHeights(t *testing.T) {
 	sections := []section{leanUsage(), sized(SectionRouting, 6, 11), sized(SectionComing, 5, 9), sized(SectionLately, 5, 14)}
 	others := []Section{SectionRouting, SectionComing, SectionLately}
@@ -396,9 +332,6 @@ func TestUSAGEsBlankRowsGiveWayOnlyWhereASectionWouldFoldOrAtTheShortestHeights(
 	}
 }
 
-// USAGE's heading keeps the blank row under it while its block keeps those
-// under its windows' headings, and gives it way with them: its body starts
-// on the row under that blank, or straight under its heading.
 func TestUSAGEsHeadingGivesWayItsBlankRowWithItsWindowsHeadings(t *testing.T) {
 	f := frameOf(138, 60)
 	usage := f.usageSection(threeRouted(), now)
@@ -423,16 +356,8 @@ func TestUSAGEsHeadingGivesWayItsBlankRowWithItsWindowsHeadings(t *testing.T) {
 	}
 }
 
-// threeAccountsRow matches the row of one of threeRouted's accounts in USAGE's
-// block.
 var threeAccountsRow = regexp.MustCompile(`^\s?(work|personal|side)\b`)
 
-// Each step USAGE's block gives way takes its own part, and keeps the rest:
-// as it is, its accounts two rows apart, a blank row under its windows'
-// headings, and its key; its blank rows between accounts given way, its
-// accounts a row apart, the rest kept; its headings' blank rows given way
-// too, its key kept; and its key given way too. In the matrix, stacked, and
-// on a phone.
 func TestEachStepUSAGEGivesWayTakesItsOwnPart(t *testing.T) {
 	tests := []struct {
 		given      giving
@@ -471,16 +396,6 @@ func TestEachStepUSAGEGivesWayTakesItsOwnPart(t *testing.T) {
 	}
 }
 
-// At every height from 10 to 60, at the phone's widths, the iPad's, the
-// landscape phone's and the desktops', with the sections shown at first and
-// with every one, of three accounts and of three with a model's own week
-// used, USAGE gives way in its steps' order, as the plan has it before its
-// last step, COMING UP and LATELY in their short form folded: its blank rows
-// between accounts, with a section open, only where it doesn't fit with
-// them, and never further; every other section folded, at the step that
-// shows the most accounts in its rows, the least far of those that tie, but
-// for its key, kept only where it shows; and the accounts it shows never fall
-// as the rows grow.
 func TestUSAGEGivesWayInItsStepsOrder(t *testing.T) {
 	worlds := []struct {
 		name string
@@ -498,8 +413,6 @@ func TestUSAGEGivesWayInItsStepsOrder(t *testing.T) {
 	}
 }
 
-// usageStepsInOrder holds USAGE's steps to their order in frames width
-// columns wide showing the sections given, of doc, from 10 rows to 60.
 func usageStepsInOrder(t *testing.T, doc status.Document, shown Sections, width int) {
 	t.Helper()
 	fewest := 0
@@ -544,22 +457,13 @@ func usageStepsInOrder(t *testing.T, doc status.Document, shown Sections, width 
 	}
 }
 
-// keyHidden reports whether USAGE's section s, at the step given in rows
-// rows, keeps its key out of view: the step keeps it, and takes more rows
-// whole than it's given.
 func keyHidden(s section, given giving, rows int) bool {
 	return given < givenKey && s.rowsAt(given) > rows
 }
 
-// Squeezed, USAGE keeps its key only where it shows: of the steps that show
-// the most accounts, it takes the least far whose key isn't left out of view
-// under its rows, the step that gives the key way where none keeps it in
-// view, whichever step would have won the tie.
 func TestUSAGEKeepsItsKeyOnlyWhereItShows(t *testing.T) {
-	// The steps' rows, as a matrix of three accounts and the pool has them:
-	// as it is, 14; its accounts a row apart, 12; its headings' blank rows
-	// gone, 10; its key gone, 8. As it is, it shows one account under 13
-	// rows; its accounts a row apart show two in 9 or 10 rows, three from 11.
+	// The matrix takes 14 rows, then 12, 10 and 8 as it gives way. As it is it shows one account
+	// under 13 rows, and a row apart two in 9 or 10 and three from 11.
 	usage := unit{sections: []section{{Section: SectionUsage, least: 14, leaner: []int{12, 10, 8}, accounts: func(given giving, rows int) int {
 		switch {
 		case given == givenNone && rows < 13:
@@ -588,9 +492,6 @@ func TestUSAGEKeepsItsKeyOnlyWhereItShows(t *testing.T) {
 	}
 }
 
-// At 15 rows, USAGE's blank rows and its key give way, so its accounts show:
-// side by side at 138 columns, its windows' headings straight under USAGE's,
-// and an account a row under them.
 func TestAt15RowsUSAGEShowsItsAccounts(t *testing.T) {
 	rows := textOf(frameOf(138, 15).Draw(threeRouted(), now))
 	at := slices.IndexFunc(rows, func(r string) bool { return strings.HasPrefix(r, "USAGE ") })
@@ -613,9 +514,6 @@ func TestAt15RowsUSAGEShowsItsAccounts(t *testing.T) {
 	}
 }
 
-// heightWorlds are the documents the Overview is swept down the height
-// with, by their names: one account, whose trace takes a row more for its
-// second; three; six; and ten.
 var heightWorlds = []struct {
 	name string
 	doc  status.Document
@@ -627,10 +525,7 @@ var heightWorlds = []struct {
 	{name: "ten", doc: func() status.Document { ten, _ := tenAccounts(); return ten }(), to: 120},
 }
 
-// heldAt reports whether the rows to spare are held from the forms in the
-// units allotted at height: USAGE's blank rows between its accounts given
-// way, and a taller frame, before one whose sections fold otherwise, has
-// them back.
+// COMING UP's short form never grows, so rows stay blank.
 func heldAt(allots allotments, height int, units []unit) bool {
 	if !slices.ContainsFunc(units, unit.apart) {
 		return false
@@ -646,11 +541,6 @@ func heldAt(allots allotments, height int, units []unit) bool {
 	}
 }
 
-// sweepHeights allots the Overview of each of the heightWorlds, with the
-// sections shown at first and with every one, at a phone's widths, an
-// iPad's and the desktop's, from 10 rows to the world's own most, a row at
-// a time, and has check hold each height's units against those a row
-// shorter, nil at the first.
 func sweepHeights(t *testing.T, check func(t *testing.T, height int, units, shorter []unit)) {
 	t.Helper()
 	for _, w := range heightWorlds {
@@ -672,19 +562,11 @@ func sweepHeights(t *testing.T, check func(t *testing.T, height int, units, shor
 	}
 }
 
-// oneArrangement reports whether two allotments of the same units are one
-// arrangement: each unit folded in both, or open in both, as the plan has
-// them before its last step, COMING UP and LATELY in their short form
-// folded.
 func oneArrangement(units, other []unit) bool {
 	folded := func(u unit) bool { return u.fold || u.short() }
 	return slices.EqualFunc(units, other, func(u, o unit) bool { return folded(u) == folded(o) })
 }
 
-// A row taller, within one arrangement, no form a section took turns off:
-// USAGE's blank rows between its accounts stay back, SESSIONS keeps every
-// session it showed, and USAGE's big bars and ROUTING's two rows of trace
-// stay on, so each switches on at one height alone.
 func TestNoFormTurnsOffARowTallerWithinOneArrangement(t *testing.T) {
 	t.Parallel()
 	sweepHeights(t, func(t *testing.T, height int, units, shorter []unit) {
@@ -703,10 +585,6 @@ func TestNoFormTurnsOffARowTallerWithinOneArrangement(t *testing.T) {
 	})
 }
 
-// Where USAGE's blank rows between its accounts give way and a section
-// unfolds before they come back, nothing holds the rows to spare from the
-// forms: on a phone with ten accounts and every section, ROUTING folded,
-// SESSIONS shows more sessions as the rows grow.
 func TestTheFormsTakeRowsWhereASectionUnfoldsBeforeUSAGEsBlankRowsComeBack(t *testing.T) {
 	t.Parallel()
 	ten, _ := tenAccounts()
@@ -725,9 +603,6 @@ func TestTheFormsTakeRowsWhereASectionUnfoldsBeforeUSAGEsBlankRowsComeBack(t *te
 	}
 }
 
-// At 160 columns, three accounts and the sections shown at first, ROUTING
-// takes its two rows of trace from 37 rows and keeps them, and USAGE's big
-// bars come in only beside them, at 47, where they once took them away.
 func TestAt160ROUTINGsTraceKeepsItsSecondRowAsTheBigBarsComeIn(t *testing.T) {
 	t.Parallel()
 	for height := 30; height <= 60; height++ {
@@ -743,8 +618,6 @@ func TestAt160ROUTINGsTraceKeepsItsSecondRowAsTheBigBarsComeIn(t *testing.T) {
 	}
 }
 
-// twoRows reports whether ROUTING's unit takes two rows of trace an account:
-// open, and grown past its least.
 func twoRows(u unit) bool {
 	return !u.fold && u.rows > u.least
 }

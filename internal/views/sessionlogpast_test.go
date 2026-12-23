@@ -7,8 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A period with no session to list says it had none, but where every day
-// of it is no longer kept, as the words saying so take their place.
 func TestAPeriodOfNoSessionSaysSoButWhereEveryDayIsGone(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -26,9 +24,6 @@ func TestAPeriodOfNoSessionSaysSoButWhereEveryDayIsGone(t *testing.T) {
 	}
 }
 
-// The days of a period gone no longer kept are said by the first day kept,
-// its year only where it isn't now's; every day, without one; and none,
-// not at all.
 func TestTheDaysNoLongerKeptAreSaidByTheFirstDayKept(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -47,8 +42,6 @@ func TestTheDaysNoLongerKeptAreSaidByTheFirstDayKept(t *testing.T) {
 	}
 }
 
-// A session of a period gone that went on after it says so in place of its
-// end; one that ended says when, by the clock, as its activity does.
 func TestASessionThatWentOnSaysSoInPlaceOfItsEnd(t *testing.T) {
 	ended := views.Activity{Doing: views.Ended, Since: time.Date(2026, 9, 27, 17, 40, 0, 0, time.Local)}
 	tests := []struct {
@@ -66,8 +59,6 @@ func TestASessionThatWentOnSaysSoInPlaceOfItsEnd(t *testing.T) {
 	}
 }
 
-// The List's period line tells what the period's sessions come to, but
-// where every day of it is no longer kept, as there's nothing to count.
 func TestThePeriodLineTellsNoCountsWhereEveryDayIsGone(t *testing.T) {
 	tests := []struct {
 		name   string

@@ -13,9 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// runDigesting runs a digesting of a ledger of no days, in the test's
-// synctest bubble, returning it, how many passes it has made, and what ends
-// its run, done closed as the run returns.
 func runDigesting(t *testing.T) (d *digesting, passes *atomic.Int32, cancel context.CancelFunc, done <-chan struct{}) {
 	t.Helper()
 	passes = new(atomic.Int32)
@@ -32,9 +29,6 @@ func runDigesting(t *testing.T) (d *digesting, passes *atomic.Int32, cancel cont
 	return d, passes, cancel, ended
 }
 
-// Run's digesting makes no pass before its first kick, which the writer's
-// first round gives as it ends, however long that round takes; then one at
-// each kick.
 func TestRunsDigestingPassesFirstAtItsFirstKick(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, passes, cancel, done := runDigesting(t)
@@ -58,16 +52,13 @@ func TestRunsDigestingPassesFirstAtItsFirstKick(t *testing.T) {
 	})
 }
 
-// A round kicks the digesting only once it leaves no day to summarise again
-// for a later one, so no pass finds a day whose summary is still of an older
-// version, which it can't tell the day's lines against.
 func TestARoundKicksTheDigestingOnceItLeavesNoDayForALaterOne(t *testing.T) {
 	dir := t.TempDir()
 	at := time.Date(2026, 10, 20, 10, 0, 0, 0, time.Local)
 	for back := 1; back <= summariseAtOnce+1; back++ {
 		day := at.AddDate(0, 0, -back)
 		date := dayfile.DateOf(day)
-		// A day of a request, summarised under version 5.
+		// Version 5 is out of date, so the day is to be summarised again.
 		files := map[string]string{
 			filepath.Join(dir, "requests-"+date+".jsonl"): `{"at":"` + day.UTC().Format(time.RFC3339) + `","request":"1","kind":"message","status":200}`,
 			SummaryFile(dir, date):                        `{"version":5,"day":"` + date + `","lines":1}`,
@@ -89,8 +80,6 @@ func TestARoundKicksTheDigestingOnceItLeavesNoDayForALaterOne(t *testing.T) {
 	}
 }
 
-// Run's digesting ends as its context does, though no kick ever came, as
-// where Run's context ends during the writer's first round.
 func TestRunsDigestingEndsWithItsContextBeforeItsFirstKick(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, passes, cancel, done := runDigesting(t)

@@ -1,7 +1,5 @@
-// Package viewstest builds what views read of the router's events and the
-// request ledger, as the router files and gives them, at the moments views
-// have got them wrong at, or could, for each view's facts to be checked
-// against what's wanted of them at each.
+// Package viewstest builds the made-up events and ledger that the views' tests
+// read.
 package viewstest
 
 import (
@@ -13,53 +11,32 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// EventMoment is the router's events at a moment: those its files hold, and
-// those the router running gives in its status document, read at Now from
-// Since; and what's wanted of them then.
+// EventMoment's Events, Facts, Moves and Details are what's wanted; the rest is
+// what's read.
 type EventMoment struct {
 	Name string
-	// Filed are the versions of the events the router's files hold, in the
-	// order filed, each with when it was: a version is filed under the
-	// local day it's written on.
+	// A version is filed under the local day it's written on.
 	Filed []Filing
-	// Live are the events the router running gives in its status document,
-	// the newest first, and Run when it started: none, and zero, where none
-	// runs.
-	Live []status.Event
-	Run  time.Time
-	// Now is when the events are read, and Since when those read begin.
+	// Live is newest first. Live and Run are zero where no router runs.
+	Live       []status.Event
+	Run        time.Time
 	Now, Since time.Time
-	// From is the first day the Log's Events show, at its start: Since, or,
-	// where Since reaches back before it for the facts of its first events,
-	// the day after.
+	// From is the first day the Log's Events show: Since, or the day after it
+	// where Since reaches back for the facts of the first events.
 	From time.Time
-	// Events are the events wanted of those read: each once, as it last
-	// stands, oldest first, by when it happened, then by run and id.
+	// Events are each once, as last filed, oldest first.
 	Events []events.Line
-	// Facts are what's wanted told of Events beyond their own fields,
-	// worked out over them, by their keys: an event not named has none.
+	// An event not in Facts has none.
 	Facts map[Key]Facts
-	// Lines are the ledger's lines of the sessions the events are of, every
-	// day's, oldest first, each filed under the local day its request
-	// arrived on: none where no line tells of them.
+	// Lines are filed under the local day each request arrived on.
 	Lines []ledger.Line
-	// Moves are what each move event's move came to, by the event's key, as
-	// the Log's Events and its request's routing say it: a move not named is
-	// one no line tells of.
+	// A move not in Moves is one no line tells of.
 	Moves map[Key]Move
-	// Details are what's wanted of the details cards of the events named, by
-	// their keys: an event not named isn't held to any.
+	// An event not in Details isn't checked.
 	Details map[Key]Details
 }
 
-// Details are what's wanted of an event's details card: its headline; WHAT
-// HAPPENED's items, "name: value" each; the id of the request it was known
-// from; `<ACCOUNT>` THEN's, as "account: work", each window's use, as
-// "5-hour: 97%", "resets: 17:10" and "sessions: 3"; and WHAT FOLLOWED's,
-// each move it counted, as "d28c: to side $2.00", "new sessions: till
-// 17:10" and "in all: $7.00", or a move's own, as "request: d1", "cached
-// again: 1000000" and "the move: $8.00". Times are as the card shows them
-// beside the event's.
+// Details are an event's details card, each item "name: value".
 type Details struct {
 	Headline  string
 	Happened  []string
@@ -68,39 +45,31 @@ type Details struct {
 	Followed  []string
 }
 
-// Move is what a move event's move came to: the request that made it, and,
-// where a request wrote the session's context again on the account it went
-// to, the tokens it wrote and what that cost; none, and 0, where none has,
-// or the cache would have run out anyway.
+// Move's Written and Cost are zero where nothing was written again, or the
+// cache would have run out anyway.
 type Move struct {
 	Request string
 	Written int
 	Cost    ledger.Picodollars
 }
 
-// Filing is a version of an event as the router filed it, and when.
 type Filing struct {
 	Line  events.Line
 	Filed time.Time
 }
 
-// Key tells an event apart from every other, as the router's files do: the
-// run of the router that told it, to the nanosecond, and its id.
+// An event's id is only unique within one router's run.
 type Key struct {
 	Run int64
 	ID  int
 }
 
-// KeyOf is the key of the event line is a version of.
 func KeyOf(line events.Line) Key {
 	return Key{Run: line.Run.UnixNano(), ID: line.ID}
 }
 
-// Facts are what's told of an event beyond its own fields: when the account
-// its reason passed over under pressure runs out, as that account's latest
-// pressure event before it said; the sessions a limit, a cap or a refusal
-// moved, and the account they went to, where they all went to one; and the
-// windows it names, as status.NameOfKey names them in a sentence.
+// Facts' RunsOut is when the account passed over under pressure runs out, as
+// its latest pressure event before said.
 type Facts struct {
 	RunsOut time.Time
 	Moved   int
@@ -108,31 +77,18 @@ type Facts struct {
 	Windows []string
 }
 
-// The accounts the moments' events befall, and the window each is named by.
 const (
 	personal, side, work = "personal", "side", "work"
 	fiveHour, week       = "5h", "7d"
 )
 
-// fiveHourNamed and bothNamed are a 5-hour window's names, and the 5-hour
-// and week's, as status.NameOfKey names them in a sentence.
 var (
 	fiveHourNamed = []string{"5-hour"}
 	bothNamed     = []string{"5-hour", "week"}
 )
 
-// EventMoments are the moments views have got the router's events wrong at,
-// or could. Those of the events alone are in London's time, whose clocks go
-// back an hour at 02:00 on Sunday 25 October 2026; those whose sessions'
-// requests the ledger's lines tell of are in time.Local, as the ledger files
-// its lines under local days: a move whose choice passed an account over,
-// its pressure told the day before; two like moves of one session in a day;
-// a cap moving one session twice, the second's request in flight; a side
-// request's move, settled on its conversation's next request; a move
-// after its cache ran out; a cap whose moves count after it's told, and one
-// with all three counted; a model family refused alone; pins, global and a
-// session's own; an event-free today, filled from yesterday; and the
-// router's health turning, and a restart falling due.
+// EventMoments without ledger lines are in London's time; those with lines are
+// in time.Local, as the ledger files lines under local days.
 func EventMoments() []EventMoment {
 	london := zone("Europe/London")
 	on := func(day, hour, minute int) time.Time { return time.Date(2026, 10, day, hour, minute, 0, 0, london) }
@@ -161,11 +117,7 @@ func EventMoments() []EventMoment {
 	}
 }
 
-// restarted is a router restarted at noon on 7 October, the limit work
-// reached under its first run holding across it, reached again under the
-// second; the second run's move passing personal over under pressure, which
-// the first run's pressure event says when it runs out. The second run's
-// last event isn't filed yet.
+// The second run's last event isn't filed yet.
 func restarted(on func(day, hour, minute int) time.Time) EventMoment {
 	first, second := on(6, 9, 0), on(7, 12, 0)
 	pressure := status.Event{ID: 1, At: on(7, 11, 40), Kind: status.EventPressure, Account: personal, Windows: []string{fiveHour}, Until: on(7, 15, 10), Since: on(7, 11, 10)}
@@ -201,9 +153,7 @@ func restarted(on func(day, hour, minute int) time.Time) EventMoment {
 	}
 }
 
-// joined is a limit work reached in its 5-hour window, then in its week,
-// joining its event, filed again as each of its moves counts; the document
-// holding it as it stands since its last move, which isn't filed yet.
+// The document holds the limit as of its last move, which isn't filed yet.
 func joined(on func(day, hour, minute int) time.Time) EventMoment {
 	run := on(7, 8, 0)
 	limit := limitOf(1, on(7, 13, 0), on(7, 18, 0), fiveHour)
@@ -225,8 +175,7 @@ func joined(on func(day, hour, minute int) time.Time) EventMoment {
 	}
 }
 
-// overlapping is sixty sessions started under one run: the document holding
-// the newest 50, the files every one but the last two, not filed yet.
+// The document holds the newest 50; the files all but the last two.
 func overlapping(on func(day, hour, minute int) time.Time) EventMoment {
 	run := on(7, 6, 0)
 	m := EventMoment{Name: "the document's newest 50 overlapping the files", Run: run, Now: on(7, 9, 0), Since: on(7, 0, 0), From: on(7, 0, 0)}
@@ -244,9 +193,6 @@ func overlapping(on func(day, hour, minute int) time.Time) EventMoment {
 	return m
 }
 
-// eventFree is a router that's told of nothing today: side primed yesterday,
-// a session started, work open again, and a limit reached then that lifts
-// today.
 func eventFree(on func(day, hour, minute int) time.Time) EventMoment {
 	run := on(6, 9, 0)
 	told := []status.Event{
@@ -262,10 +208,8 @@ func eventFree(on func(day, hour, minute int) time.Time) EventMoment {
 	return m
 }
 
-// midnightLimit is the limit work reached at 23:50 on 6 October, and its
-// moves either side of midnight, as acrossMidnight and filedAgainToday read
-// them: the limit filed again as each counts, its last version under the
-// 7th.
+// The limit's last version is filed under 7 October, though it happened on the
+// 6th.
 func midnightLimit(on func(day, hour, minute int) time.Time) (limit status.Event, moves []status.Event, versions []Filing) {
 	run := on(6, 9, 0)
 	limit = limitOf(2, on(6, 23, 50), on(7, 3, 50), fiveHour)
@@ -278,10 +222,6 @@ func midnightLimit(on func(day, hour, minute int) time.Time) (limit status.Event
 	return limit, moves, versions
 }
 
-// acrossMidnight is midnightLimit's limit and moves read from the day before,
-// with personal under pressure before midnight, to run out after it, and a
-// session moved off personal after midnight, its choice passing personal
-// over.
 func acrossMidnight(on func(day, hour, minute int) time.Time) EventMoment {
 	run := on(6, 9, 0)
 	limit, moves, versions := midnightLimit(on)
@@ -305,9 +245,7 @@ func acrossMidnight(on func(day, hour, minute int) time.Time) EventMoment {
 	}
 }
 
-// filedAgainToday is midnightLimit's limit and moves read from today, by a
-// reader whose router isn't running: the limit's last version is filed under
-// today, but it happened yesterday.
+// Read with no router running.
 func filedAgainToday(on func(day, hour, minute int) time.Time) EventMoment {
 	_, moves, versions := midnightLimit(on)
 	return EventMoment{
@@ -320,10 +258,8 @@ func filedAgainToday(on func(day, hour, minute int) time.Time) EventMoment {
 	}
 }
 
-// fallingBack is two events at 01:30 on 25 October, as London's clocks go
-// back an hour at 02:00: personal under pressure at the first, to run out at
-// 01:40 by the clocks gone back, and a session started at the second,
-// passing personal over.
+// The clocks go back at 02:00, so both are at 01:30, and 01:40 is by the clocks
+// gone back.
 func fallingBack(london *time.Location) EventMoment {
 	utc := func(hour, minute int) time.Time {
 		return time.Date(2026, 10, 25, hour, minute, 0, 0, time.UTC).In(london)
@@ -347,33 +283,23 @@ func fallingBack(london *time.Location) EventMoment {
 	}
 }
 
-// limitOf is the limit work reached at at, with the given id, in the windows
-// with the given keys, lifting at until, as it's first told, moving none yet.
 func limitOf(id int, at, until time.Time, windows ...string) status.Event {
 	return status.Event{ID: id, At: at, Kind: status.EventLimit, Account: work, Windows: windows, Until: until, Limit: 4}
 }
 
-// counting is the event e, a limit, a cap or a refusal, once it has moved
-// count sessions, to the account given.
 func counting(e status.Event, count int, to string) status.Event {
 	e.Count, e.To = count, to
 	return e
 }
 
-// forcedBy is a move of the session with the given id off the account e, a
-// limit, held back, to side, at at, with the given id, counted in e's line.
 func forcedBy(e status.Event, id int, session string, at time.Time) status.Event {
 	return status.Event{ID: id, At: at, Kind: status.EventMoved, Session: session, From: e.Account, To: side, Reason: "moved: work hit its limit", Limit: e.ID, ForcedBy: e.ID}
 }
 
-// filed is the event e, told by the router whose run started at run, as it
-// was filed at at.
 func filed(run time.Time, e status.Event, at time.Time) Filing {
 	return Filing{Line: events.Line{Event: e, Run: run}, Filed: at}
 }
 
-// zone is the time zone with the given name, as the system's zone files
-// give it: the moments can't be built without it.
 func zone(name string) *time.Location {
 	loc, err := time.LoadLocation(name)
 	if err != nil {

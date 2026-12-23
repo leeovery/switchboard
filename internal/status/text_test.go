@@ -17,15 +17,12 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// weekRead is a week read a tenth used, beside a fixture's session, so a
-// test of the session stays of it alone: an account read with its session
-// and without its week lacks the week, as a test meant for that says.
+// Beside a session, as an account read without its week would be shown to lack
+// it.
 func weekRead() quota.Window {
 	return quota.Window{Key: "7d", Label: "Week", Utilization: 0.1, ResetsAt: time.Date(2026, 10, 4, 1, 10, 0, 0, time.UTC)}
 }
 
-// sessionRead is a session read a tenth used, beside a fixture's week, as
-// weekRead is beside a session.
 func sessionRead() quota.Window {
 	return quota.Window{Key: "5h", Label: "Session", Utilization: 0.1, ResetsAt: time.Date(2026, 9, 28, 16, 10, 0, 0, time.UTC)}
 }
@@ -433,10 +430,8 @@ func TestTextMarksThePrimaryAndAReserveHoldingItsAccountBack(t *testing.T) {
 	tests := []struct {
 		name string
 		pin  status.Pin
-		// week is work's week's line, at its cap, which it runs out nowhere
-		// past, unless the pin spends its reserve; and work are the lines
-		// status gives work beside its usage; and pool is the pool's room,
-		// the pin's alone.
+		// week is work's week's line, work the lines beside its usage, and pool
+		// the pool's room.
 		week, work, pool string
 	}{
 		{
@@ -499,10 +494,6 @@ func TestTextKeepsItsWordsForAModelsOwnWindowAtItsReserve(t *testing.T) {
 	}
 }
 
-// A week heading short of where its account runs out never reads as reaching
-// it: short of its cap where its reserve holds, short of its limit without a
-// reserve or where the global pin spends it, which reads its figure as Percent
-// does where that's short of the limit.
 func TestTextWordsAWeekShortOfItsAccountsFloor(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	week := func(used float64) []quota.Window {
@@ -539,9 +530,8 @@ func TestReserved(t *testing.T) {
 	tests := []struct {
 		name    string
 		account status.Account
-		// pin are the accounts the global pin names.
-		pin  []string
-		want string
+		pin     []string
+		want    string
 	}{
 		{name: "at its reserve, where the reserve starts", account: atReserve, want: "at its reserve (85%)"},
 		{name: "at its reserve, the global pin elsewhere", account: atReserve, pin: []string{"side"}, want: "at its reserve (85%)"},
@@ -563,9 +553,8 @@ func TestReserved(t *testing.T) {
 
 func TestPressed(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
-	// The session, 40% used, resets at 18:12, having started at 13:12: at its
-	// rate over the last half hour, 30% an hour, it runs out at 16:12, and a
-	// reserve of a tenth is reached at 15:52.
+	// From 40% at 30% an hour, it runs out at 16:12, and reaches a tenth's
+	// reserve at 15:52, before its reset at 18:12.
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: time.Date(2026, 9, 28, 17, 12, 0, 0, time.UTC)}
 	pressed := status.Account{
 		ID: "work", Windows: []quota.Window{session}, Rates: []status.Rate{{Window: "5h", Rate: 0.3, Since: now.Add(-30 * time.Minute)}},
@@ -574,9 +563,8 @@ func TestPressed(t *testing.T) {
 	tests := []struct {
 		name    string
 		account status.Account
-		// pin are the accounts the global pin names.
-		pin  []string
-		want string
+		pin     []string
+		want    string
 	}{
 		{name: "running out", account: pressed, want: "under pressure: runs out ~16:12"},
 		{name: "reaching its reserve", account: with(pressed, reserving), want: "under pressure: at its reserve ~15:52"},
@@ -621,18 +609,16 @@ func TestPressed(t *testing.T) {
 
 func TestTextSaysWhenAnAccountIsUnderPressure(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
-	// The session, 60% used, resets at 17:10, having started at 12:10: 30% an
-	// hour runs it out at 15:32, a reserve of a tenth reached at 15:12, and
-	// its use since it started runs it out at 15:33.
+	// From 60% at 30% an hour, it runs out at 15:32, and reaches a tenth's
+	// reserve at 15:12. At its pace since 12:10, it runs out at 15:33.
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.6, ResetsAt: time.Date(2026, 9, 28, 16, 10, 0, 0, time.UTC)}
 	lastHalfHour := now.Add(-30 * time.Minute).UTC()
 	tests := []struct {
 		name     string
 		reserve  float64
 		pressure status.Pressure
-		// heading is where the session heads, as its line says.
-		heading string
-		// notes are the lines status gives the account beside its usage.
+		heading  string
+		// The lines beside the account's usage.
 		notes string
 	}{
 		{
@@ -677,8 +663,6 @@ func TestTextSaysWhenAnAccountIsUnderPressure(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// The router gives the session's recent rate where it's the one
-			// its pressure goes by.
 			var rates []status.Rate
 			if tt.pressure.Recent {
 				rates = []status.Rate{{Window: "5h", Rate: tt.pressure.Rate, Since: tt.pressure.Since}}
@@ -705,9 +689,6 @@ func TestTextSaysWhenAnAccountIsUnderPressure(t *testing.T) {
 	}
 }
 
-// status judges a session at now, as the dashboard does: read running and
-// under pressure, on the tick after it resets, before it's read again, it's
-// empty and not started, and nothing says it's under pressure.
 func TestTextSaysASessionThatResetSinceItWasReadHasntStarted(t *testing.T) {
 	read := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	reset := time.Date(2026, 9, 28, 16, 10, 0, 0, time.UTC)
@@ -732,13 +713,6 @@ func TestTextSaysASessionThatResetSinceItWasReadHasntStarted(t *testing.T) {
 	}
 }
 
-// status says a window hasn't started where the dashboard draws it so, as
-// WindowStates stand it, in ROUTING's order: read running, on the tick after
-// its session resets, before it's read again, an account the router's limit
-// holds in its session has it held, and one whose token is refused has it
-// stale, each reading empty, with no reset, as it has lapsed, as the router's
-// next document has it; while one whose last read failed, nothing read since
-// the reset, has it not started.
 func TestTextSaysASessionLapsedAtNowHasntStartedUnlessALimitOrARefusalComesFirst(t *testing.T) {
 	read := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	reset := time.Date(2026, 9, 28, 16, 10, 0, 0, time.UTC)
@@ -784,9 +758,6 @@ func TestTextSaysASessionLapsedAtNowHasntStartedUnlessALimitOrARefusalComesFirst
 	}
 }
 
-// status gives a window's reset as it stands at now, beside its use: work,
-// its token refused, has its week, read before it reset and not read since,
-// empty, and resetting next a week on, not at the reset already past.
 func TestTextGivesAWeekResetSinceItWasReadItsNextReset(t *testing.T) {
 	read := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	reset := read.Add(time.Hour)
@@ -809,9 +780,6 @@ func TestTextGivesAWeekResetSinceItWasReadItsNextReset(t *testing.T) {
 	}
 }
 
-// status says a window every model shares that an account lacks has no such
-// window, in its place, its name lining up with every account's windows;
-// and says nothing of one an account not read may have.
 func TestTextSaysAWindowAnAccountLacksIsNone(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	week := quota.Window{Key: "7d", Label: "Week", Utilization: 0.4, ResetsAt: time.Date(2026, 10, 4, 1, 10, 0, 0, time.UTC)}
@@ -839,10 +807,8 @@ func TestTextSaysAWindowAnAccountLacksIsNone(t *testing.T) {
 	}
 }
 
-// status says a session the router notes has lapsed hasn't started, and when
-// it's primed, though the account's last probe failed: the router doesn't
-// probe a lapsed account, so its error stands until the prime, and nothing has
-// been read since the session reset.
+// The router doesn't probe a lapsed account, so its error stands until the
+// prime.
 func TestTextSaysASessionNotedLapsedHasntStartedThoughItsProbeFailed(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	doc := status.Document{
@@ -867,14 +833,12 @@ func TestTextSaysASessionNotedLapsedHasntStartedThoughItsProbeFailed(t *testing.
 
 func TestTextSaysAWeeksRunOutWithoutTheRateItGoesBy(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
-	// The week, 99% used, began three days ago: its use since it started
-	// runs it out at 14:55, and 7% an hour at 14:20.
+	// Three days in, 99% used runs out at 14:55, and at 7% an hour at 14:20.
 	week := quota.Window{Key: "7d", Label: "Week", Utilization: 0.99, ResetsAt: time.Date(2026, 10, 2, 13, 12, 0, 0, time.UTC)}
 	tests := []struct {
-		name   string
-		demand *status.Demand
-		rates  []status.Rate
-		// heading is where the week heads, as its line says.
+		name    string
+		demand  *status.Demand
+		rates   []status.Rate
 		heading string
 	}{
 		{
@@ -1019,9 +983,6 @@ func TestSessionLine(t *testing.T) {
 	}
 }
 
-// A session's line names each account, and its pin's, as the names given name
-// it: one configured by its label, one removed by the label it showed last,
-// saying when it was removed.
 func TestASessionsLineNamesItsAccountsByTheirLabels(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.UTC)
 	removed := status.RemovedAccounts{{ID: "h7c2", Label: "team", Removed: time.Date(2026, 9, 4, 12, 0, 0, 0, time.UTC)}}
@@ -1141,7 +1102,7 @@ func TestASessionsDirectoryIsShownWholeTheHomeAsATildeCutFromItsStart(t *testing
 
 func TestTextShowsWhatCameFromElsewhereCleaned(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.UTC)
-	// clear clears the screen, as a terminal shown it takes it.
+	// Clears a terminal's screen, if it isn't cleaned.
 	const clear = "\x1b[2J"
 	work := status.Account{
 		ID: "work", Label: "Work" + clear, TokenSet: true, FetchedAt: now.Add(-time.Minute),
@@ -1314,8 +1275,6 @@ func TestARestartsLabelSaysWhetherItsDueOrHeldAndWhy(t *testing.T) {
 	}
 }
 
-// A refusal's answer is the one form whoever tells of it: its status code,
-// then the family refused alone, cleaned, either left out where it's none.
 func TestARefusalsAnswerIsItsCodeThenItsFamily(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -1342,8 +1301,6 @@ func TestARefusalsAnswerIsItsCodeThenItsFamily(t *testing.T) {
 	}
 }
 
-// When an account's back, and till when what holds it holds, are said as
-// Dated shows a time, in now's time zone; neither where it's unknown.
 func TestBackAndTillSayATimeAsDatedShowsIt(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	tests := []struct {
@@ -1404,12 +1361,6 @@ func TestRefusal(t *testing.T) {
 	}
 }
 
-// status's text says a limit holding an account back as the moment's hold
-// has it, whatever the router's limit says, or where there's none, as
-// probing reads it: of one holding back every request, until the account's
-// back from every hold, its cap and its token's refusal too; of one holding
-// back some models' alone, until it lifts; and that it's reached alone where
-// that isn't known.
 func TestTextSaysALimitTillTheAccountsBack(t *testing.T) {
 	now := built.In(time.FixedZone("UTC+1", 60*60))
 	routerLimit := func(windows ...string) func(*status.Account) {
@@ -1421,7 +1372,6 @@ func TestTextSaysALimitTillTheAccountsBack(t *testing.T) {
 	tests := []struct {
 		name string
 		doc  status.Document
-		// want are the lines the text gives work of what holds it back.
 		want []string
 	}{
 		{
@@ -1487,16 +1437,12 @@ func TestTextSaysALimitTillTheAccountsBack(t *testing.T) {
 	}
 }
 
-// The text says an account's read refused in ROUTING's words, before a limit
-// holding it too, and nothing of a read that failed otherwise, beyond its
-// error.
 func TestTextSaysAReadRefusedInItsCausesWords(t *testing.T) {
 	weekLimit := func(a *status.Account) { a.Limit = status.Limit{Windows: []string{"7d"}, Until: built.Add(2 * day)} }
 	tests := []struct {
 		name    string
 		account status.Account
-		// want are the lines the text gives work after its windows.
-		want []string
+		want    []string
 	}{
 		{
 			name:    "its subscription ended",
@@ -1573,13 +1519,6 @@ func TestOver(t *testing.T) {
 	}
 }
 
-// status's text says where a window is heading as its moment has it: where
-// it runs out at Now, at its Out, as runOutOf owns it, so where its cap
-// starts where its reserve holds, its projection short of its limit; else
-// where its projection has it, but never that it runs out, as of a window
-// held, stale, at its cap, not started, or whose run-out the clock has
-// reached, whatever its projection says; nor that it reaches its floor,
-// where its projection heads short of it, unless its use beside it reads so.
 func TestProjection(t *testing.T) {
 	now := time.Date(2026, 9, 28, 14, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 	out := time.Date(2026, 10, 2, 18, 40, 0, 0, time.UTC)
@@ -1656,8 +1595,6 @@ func TestWindowLabelsInWords(t *testing.T) {
 	}
 }
 
-// A moment says an account is held while its last read was refused for a
-// cause status knows, and of no account it doesn't give.
 func TestAMomentSaysWhichAccountsAreHeldByTheirReadRefused(t *testing.T) {
 	doc := status.Document{Source: status.SourceRouter, Accounts: []status.Account{
 		{ID: "work", TokenSet: true, RefusedRead: quota.SubscriptionEnded},
@@ -1673,12 +1610,6 @@ func TestAMomentSaysWhichAccountsAreHeldByTheirReadRefused(t *testing.T) {
 	}
 }
 
-// After the last account, where there are two or more accounts, status says
-// the pool's room in the week under Σ pool, as the Runway does, lined up as
-// the accounts' windows are, to a tenth of how many of the pool's accounts
-// have it, " · pinned" after where a pin holds, even one naming one account,
-// and where its margin says anything, how near it is to running out, in
-// full: nothing of one account.
 func TestTextSaysThePoolsRoomAndMarginInTheWeek(t *testing.T) {
 	two := sharing()
 	tests := []struct {

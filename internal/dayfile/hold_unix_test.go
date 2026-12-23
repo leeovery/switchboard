@@ -10,14 +10,10 @@ import (
 	"time"
 )
 
-// replacings are the ways a day's plain file is replaced or removed, holding
-// it: each replaces the plain file of rewriteDate, of the one line
-// {"a":"old"}, in f.
 var replacings = []struct {
 	name    string
 	replace func(f *Files) error
-	// then is what the day's files hold once a line, {"a":"late"}, another
-	// process appended as the plain file was replaced, has landed.
+	// then is what the files hold once a line appended during the replace has landed.
 	then map[dayFile]string
 }{
 	{

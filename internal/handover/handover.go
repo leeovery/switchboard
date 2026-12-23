@@ -1,8 +1,6 @@
 // Package handover hands a process's listening sockets to the program it
-// replaces itself with, by exec, and takes them up in that program. The
-// sockets stay open throughout, so a connection made meanwhile waits to be
-// accepted, never refused. It asks that program first whether it could
-// start, so a process holds on rather than hand over to one that couldn't.
+// replaces itself with by exec. They stay open throughout, so a connection
+// made meanwhile waits rather than being refused.
 package handover
 
 import (
@@ -17,28 +15,20 @@ import (
 	"syscall"
 )
 
-// Variable names, in the environment of the program a process replaced
-// itself with, the listening sockets it handed over, each by name and
-// descriptor: "control=9,proxy=8". An upgrade has one version set it and the
-// next read it, so its form changes only in ways the next can still read.
+// Variable's value is like "control=9,proxy=8". An upgrade has one version set
+// it and the next read it, so its form can change only in ways the next can
+// still read.
 const Variable = "SWITCHBOARD_LISTENERS"
 
-// firstFD is the lowest descriptor a listener is handed over as: 0 to 2 are
-// the standard input, output and error.
 const firstFD = 3
 
-// Held are listeners held open, by name, to hand over to the program this
-// process replaces itself with.
 type Held struct {
 	files map[string]*os.File
 }
 
-// Hold holds open the listeners given, by name, for Exec to hand over: each
-// socket is duplicated, so it outlives its listener's closing, and the
-// connections made after that wait for the program handed it. A unix
-// socket's listener no longer removes its path as it closes, as that program
-// listens there. Hold fails, holding none, for a listener it can't
-// duplicate.
+// Hold duplicates each socket, so it outlives its listener's closing. It stops
+// unix listeners removing their paths on Close, as the next program listens
+// there.
 func Hold(listeners map[string]net.Listener) (*Held, error) {
 	h := &Held{files: make(map[string]*os.File, len(listeners))}
 	for name, ln := range listeners {
@@ -57,7 +47,6 @@ func Hold(listeners map[string]net.Listener) (*Held, error) {
 	return h, nil
 }
 
-// duplicate returns a copy of the socket ln listens on, which exec closes.
 func duplicate(ln net.Listener) (*os.File, error) {
 	socket, ok := ln.(interface{ File() (*os.File, error) })
 	if !ok {
@@ -66,15 +55,11 @@ func duplicate(ln net.Listener) (*os.File, error) {
 	return socket.File()
 }
 
-// Exec replaces this process with the program at path, run as argv with env,
-// by exec, handing it the listeners held: they stay open in it, as the
-// descriptors Variable, set in env in place of any value it had, names. It
-// returns what exec does, which a real exec does only when it fails, and
-// then closes what it would have handed over; Close closes the rest.
+// Exec returns only if exec does, closing the copies it made if that failed.
+// Close closes the rest.
 func (h *Held) Exec(exec func(path string, argv, env []string) error, path string, argv, env []string) error {
-	// Descriptors exec leaves open, a program started alongside would inherit
-	// too, holding the listeners open past this process: ForkLock keeps any
-	// from starting meanwhile.
+	// Descriptors that survive exec would also be inherited by a program started
+	// meanwhile. ForkLock keeps any from starting.
 	syscall.ForkLock.RLock()
 	defer syscall.ForkLock.RUnlock()
 	handing, err := h.inheritable()
@@ -88,7 +73,6 @@ func (h *Held) Exec(exec func(path string, argv, env []string) error, path strin
 	return nil
 }
 
-// inheritable duplicates each listener held as a descriptor exec leaves open.
 func (h *Held) inheritable() (handed, error) {
 	handing := make(handed, len(h.files))
 	for name, f := range h.files {
@@ -102,16 +86,13 @@ func (h *Held) inheritable() (handed, error) {
 	return handing, nil
 }
 
-// Close closes the listeners held: those never handed over, or, once they
-// have been, this process's own copies, which exec closes.
 func (h *Held) Close() {
 	for _, f := range h.files {
 		_ = f.Close()
 	}
 }
 
-// Named returns the listeners env names as handed over: Variable's value in
-// it, or "" when it has none.
+// Named returns "" if env hands over no listeners.
 func Named(env []string) string {
 	for _, variable := range env {
 		if value, ok := strings.CutPrefix(variable, Variable+"="); ok {
@@ -121,13 +102,9 @@ func Named(env []string) string {
 	return ""
 }
 
-// Take takes up the listeners value names, Variable's value as the process
-// this one replaced set it, and returns them by name, a unix socket's
-// listener removing its path as it closes, as one listened on afresh does.
-// It fails, taking up none, for a value not in Variable's form; and says of
-// each descriptor it passes over why, one that isn't a listening socket,
-// which it leaves open, as it may be anything, but marks to close on exec,
-// so no program this one starts inherits it.
+// A unix listener taken up removes its path on Close, as a fresh one does. A
+// descriptor that isn't a listener is left open, as it may be anything, but
+// marked to close on exec.
 func Take(value string) (map[string]net.Listener, error) {
 	named, err := parse(value)
 	if err != nil {
@@ -146,8 +123,6 @@ func Take(value string) (map[string]net.Listener, error) {
 	return taken, errors.Join(passed...)
 }
 
-// take takes up the listener on the descriptor fd, once it's found to be
-// one.
 func take(fd int) (net.Listener, error) {
 	if err := listening(fd); err != nil {
 		keepFromExec(fd)
@@ -165,12 +140,8 @@ func take(fd int) (net.Listener, error) {
 	return ln, nil
 }
 
-// handed are the descriptors of listeners handed over, by name.
 type handed map[string]int
 
-// parse reads value in Variable's form: name=descriptor pairs, joined by
-// commas, each name, lower-case letters, and each descriptor, a decimal
-// number past the standard three, given once.
 func parse(value string) (handed, error) {
 	named := make(handed)
 	fds := make(map[int]bool)
@@ -185,7 +156,6 @@ func parse(value string) (handed, error) {
 	return named, nil
 }
 
-// parsePair reads one name=descriptor pair, reporting whether it's one.
 func parsePair(pair string) (name string, fd int, ok bool) {
 	name, digits, found := strings.Cut(pair, "=")
 	fd, err := strconv.Atoi(digits)
@@ -198,7 +168,6 @@ func notLower(r rune) bool {
 	return r < 'a' || r > 'z'
 }
 
-// String is h in Variable's form, its names in order.
 func (h handed) String() string {
 	pairs := make([]string, 0, len(h))
 	for _, name := range slices.Sorted(maps.Keys(h)) {
@@ -207,19 +176,16 @@ func (h handed) String() string {
 	return strings.Join(pairs, ",")
 }
 
-// set returns env with Variable naming h, in place of any value it had.
 func (h handed) set(env []string) []string {
 	return append(without(env), Variable+"="+h.String())
 }
 
-// without returns env less Variable.
 func without(env []string) []string {
 	return slices.DeleteFunc(slices.Clone(env), func(variable string) bool {
 		return strings.HasPrefix(variable, Variable+"=")
 	})
 }
 
-// close closes the descriptors h names.
 func (h handed) close() {
 	for _, fd := range h {
 		closeFD(fd)

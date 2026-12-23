@@ -5,10 +5,8 @@ import (
 	"strings"
 )
 
-// resolve returns path with its symlinks resolved as far as it exists, and
-// the rest as it is: where it leads, or would once made. The rest is never
-// cleaned before what leads to it is resolved, as a .. after a link leaves
-// where the link leads, not where the link is.
+// resolve follows path's symlinks as far as it exists. The rest isn't cleaned
+// first: a ".." after a link leaves where the link leads.
 func resolve(path string) string {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		return resolved
@@ -21,7 +19,6 @@ func resolve(path string) string {
 	return filepath.Join(resolve(parent), name)
 }
 
-// within reports whether path is dir or somewhere under it.
 func within(dir, path string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && filepath.IsLocal(rel)

@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// detailsOf are the details of the last of the lines' requests, as the Log's
-// table gives them, the ledger holding the lines alone.
 func detailsOf(t *testing.T, lines ...ledger.Line) views.RequestDetails {
 	t.Helper()
 	last := lines[len(lines)-1]
@@ -140,10 +138,6 @@ func TestARequestsDetailsAreWhatItsLineGivesBeyondItsRow(t *testing.T) {
 	}
 }
 
-// TestARequestsDetailsAreItsRowAndItsOwnLineAtEachHardMoment holds each
-// row's details, at each hard moment, every kind shown, to its row and, once
-// it has come, its line: a request the stream told of alone has its row's
-// details and no more, and a rule and the oldest day's line none.
 func TestARequestsDetailsAreItsRowAndItsOwnLineAtEachHardMoment(t *testing.T) {
 	lined, told := 0, 0
 	for _, hm := range viewstest.LogMoments() {
@@ -174,8 +168,6 @@ func TestARequestsDetailsAreItsRowAndItsOwnLineAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// lineOf is the line of the request the row is of, among the lines given:
-// false where the row's line hasn't come.
 func lineOf(lines []ledger.Line, row views.RequestRow) (ledger.Line, bool) {
 	for _, l := range lines {
 		if row.Stage == views.RowLined && l.Request == row.Request && l.At.Equal(row.At) {

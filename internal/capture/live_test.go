@@ -16,7 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// idA11C is a session a test starts, beside b3e9.
 const idA11C = "a11c5e08-2d4b-4f1a-8c3e-9b7d6a5f4e21"
 
 func TestTheRouterAnswersAsTheScenarioHasPlayedUpToItsClock(t *testing.T) {
@@ -82,9 +81,6 @@ func TestOrdersAreTakenFromWhenTheyreGiven(t *testing.T) {
 	}
 }
 
-// The card's Pin and Unpin, and a session's own pin and its clearing, are
-// told of as the router tells of them, given from the dashboard; clearing
-// what was never given tells nothing.
 func TestOrdersAreToldOfAsTheRouterTellsOfThem(t *testing.T) {
 	tl, c := timelineOf(testScenario(), time.Second)
 	for _, give := range []func() error{
@@ -177,8 +173,7 @@ func TestAPinThatMovesRunningSessionsMovesEachOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// db8a, put back on side by its own pin after the pin that moved it, stays
-	// there once that's cleared: the router moves a session once a pin.
+	// The router moves a session once a pin, so db8a stays on side.
 	if moves := movesOf(tl, idDB8A); !slices.Equal(moves, []string{"side → personal, moved by pin", "personal → side, pinned"}) {
 		t.Errorf("db8a moved %q, want to personal by the pin, back to side by its own pin, and no more", moves)
 	}
@@ -194,8 +189,7 @@ func TestTheStreamTellsOfTheRequestsInFlightThenOfEachEventAsItsTimeComes(t *tes
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	// Read as the stream opens: its feed moves the clock on from then, as
-	// soon as it runs.
+	// Read as the stream opens, before its feed moves the clock on.
 	start, joinedAt := tl.base.start, c.read()
 	events, err := tl.Stream(ctx)
 	if err != nil {
@@ -282,8 +276,6 @@ func TestTheStreamClosesAsItsContextEnds(t *testing.T) {
 	}
 }
 
-// A scenario's world is built before its clock starts, so its first frame
-// reads its start, however long the world took to build.
 func TestTheClockStartsAtTheScenariosFirstFrame(t *testing.T) {
 	s := testScenario()
 	clock := &testClock{now: time.Date(2026, time.October, 14, 9, 0, 0, 0, time.UTC)}
@@ -392,8 +384,6 @@ func TestKeycapsAreDrawnInTheThemeShown(t *testing.T) {
 	}
 }
 
-// The watch reads the readings history as the scenario has it: its base's,
-// then those its answers have read, each once it's read.
 func TestTheWatchReadsTheReadingsTheScenarioReadsAfterItsBases(t *testing.T) {
 	hundredth := answer{wait: brief.wait, streams: brief.streams, chars: int(0.01 / sessionPerChar)}
 	tl, c := timelineOf(testScenario(asks(4, idDB8A, opus, hundredth)), 0)
@@ -417,10 +407,7 @@ func TestTheWatchReadsTheReadingsTheScenarioReadsAfterItsBases(t *testing.T) {
 	}
 }
 
-// Runway's tail carries in each window's run from before its start, the
-// readings the scenario reads after its base's joining the run they carry on,
-// as readings.TailOf reads them: not the last alone, which would start a
-// hold begun before the tail's start at that reading.
+// The last reading alone would start there a hold begun before the tail.
 func TestTheWatchsTailCarriesInEachWindowsRunTheScenarioReadsOn(t *testing.T) {
 	hundredth := answer{wait: brief.wait, streams: brief.streams, chars: int(0.01 / sessionPerChar)}
 	tl, c := timelineOf(testScenario(asks(4, idDB8A, opus, hundredth), asks(8, idDB8A, opus, hundredth)), 0)
@@ -441,10 +428,6 @@ func TestTheWatchsTailCarriesInEachWindowsRunTheScenarioReadsOn(t *testing.T) {
 	}
 }
 
-// Where the router says where auto would send a session's next request, it
-// says so as its own rule chooses at each listing, the global pin counting:
-// 9c2e kept on personal, then, a pin moving running sessions to side given,
-// sent there.
 func TestWhereAutoWouldSendASessionIsAsTheRouterChoosesIt(t *testing.T) {
 	b := testScenario().based()
 	at := b.start.Add(time.Second)
@@ -467,23 +450,17 @@ func TestWhereAutoWouldSendASessionIsAsTheRouterChoosesIt(t *testing.T) {
 	}
 }
 
-// timelineOf is the router the scenario plays as, its base built, and its
-// clock, at the given time into it, waiting as the clock's wait does.
 func timelineOf(s Scenario, at time.Duration) (*timeline, *testClock) {
 	b := s.based()
 	c := &testClock{now: b.start.Add(at)}
 	return &timeline{base: b, now: c.read, wait: c.wait}, c
 }
 
-// heldStream is the watch's waits on the request stream as a test holds
-// them: none runs, so the stream never blocks a test driving the model.
 func heldStream(tea.Cmd) tea.Cmd {
 	return nil
 }
 
-// testClock is a scenario's clock in a test: a wait moves it on at once, but
-// where held, the first, which waits till held is closed; and it keeps how
-// long each wait was.
+// Where held is set, the first wait waits for it to close.
 type testClock struct {
 	mu     sync.Mutex
 	now    time.Time
@@ -491,21 +468,18 @@ type testClock struct {
 	waited []time.Duration
 }
 
-// read reads the clock.
 func (c *testClock) read() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.now
 }
 
-// advance moves the clock on by d.
 func (c *testClock) advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.now = c.now.Add(d)
 }
 
-// set moves the clock on to t, where it's later.
 func (c *testClock) set(t time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -514,15 +488,11 @@ func (c *testClock) set(t time.Time) {
 	}
 }
 
-// since reads how long the clock has run from start, as a scenario's elapsed
-// does: safe to read as the stream it opens reads it, from a goroutine of its
-// own.
+// Read from the stream's goroutine too.
 func (c *testClock) since(start time.Time) func() time.Duration {
 	return func() time.Duration { return c.read().Sub(start) }
 }
 
-// wait moves the clock on by d, as a stream's wait does, once held is
-// closed where it's the first: reporting false where ctx ends first.
 func (c *testClock) wait(ctx context.Context, d time.Duration) bool {
 	c.mu.Lock()
 	held := c.held
@@ -540,16 +510,12 @@ func (c *testClock) wait(ctx context.Context, d time.Duration) bool {
 	return ctx.Err() == nil
 }
 
-// waits are how long each wait so far was.
 func (c *testClock) waits() []time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return slices.Clone(c.waited)
 }
 
-// movesOf are the moves of the session's requests the timeline's router
-// tells of as its scenario plays to its end, with the orders given it, each
-// as from → to, and why.
 func movesOf(tl *timeline, session string) []string {
 	_, orders := tl.moment()
 	var moves []string
@@ -561,8 +527,6 @@ func movesOf(tl *timeline, session string) []string {
 	return moves
 }
 
-// receive is what the stream tells next, failing the test should it tell
-// nothing for a while.
 func receive(t *testing.T, events <-chan router.StreamEvent) router.StreamEvent {
 	t.Helper()
 	select {
@@ -574,9 +538,6 @@ func receive(t *testing.T, events <-chan router.StreamEvent) router.StreamEvent 
 	}
 }
 
-// drive gives the live model what cmd sends back, then each message, and
-// whatever their commands send back, until none is left, as Bubble Tea would,
-// but at once: its timers held, it reads the router as it stands.
 func drive(l live, cmd tea.Cmd, msgs ...tea.Msg) live {
 	queue := append(run(cmd), msgs...)
 	for len(queue) > 0 {
@@ -587,7 +548,6 @@ func drive(l live, cmd tea.Cmd, msgs ...tea.Msg) live {
 	return l
 }
 
-// lastRow is the live model's last row, as text alone.
 func lastRow(l live) string {
 	rows := strings.Split(ansi.Strip(l.View().Content), "\n")
 	return rows[len(rows)-1]

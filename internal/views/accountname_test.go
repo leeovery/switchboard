@@ -10,14 +10,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// namesOfTeam name work configured, labelled Work, and removedTeam.
 var namesOfTeam = status.NamesOf(config.Accounts{{ID: "work", Label: "Work"}}, status.RemovedAccounts{removedTeam})
 
-// teamNamed is removedTeam as namesOfTeam name it.
 var teamNamed = status.AccountName{Label: "team", Other: true, Removed: removedTeam.Said()}
 
-// A request's line names its account as the names given name it, and the
-// line the router answered itself none.
 func TestARequestsLineNamesItsAccount(t *testing.T) {
 	lines := []ledger.Held{
 		{Request: "r1", Kind: ledger.KindMessage, Account: "work", Status: 200},
@@ -33,8 +29,6 @@ func TestARequestsLineNamesItsAccount(t *testing.T) {
 	}
 }
 
-// The windows' readings, named, name each one's account as the names given
-// name it, leaving the windows named from unchanged.
 func TestTheWindowsNameTheirAccounts(t *testing.T) {
 	windows := views.Windows{Windows: []views.WindowReadings{{Account: "work", Window: "5h"}, {Account: "h7c2", Window: "5h"}}}
 	named := windows.Named(namesOfTeam)
@@ -46,8 +40,6 @@ func TestTheWindowsNameTheirAccounts(t *testing.T) {
 	}
 }
 
-// The List, named, names each account it gives: each session's, each of its
-// models', the account its move left, and those its routing's words name.
 func TestTheListNamesEveryAccountItGives(t *testing.T) {
 	list := views.SessionList{Sessions: []views.ListedSession{{
 		Session: "s1", Account: "h7c2",
@@ -67,9 +59,6 @@ func TestTheListNamesEveryAccountItGives(t *testing.T) {
 	}
 }
 
-// A session's page, named, names each account it gives: the session's, its
-// pin's, its models' and where they go, each it ran on, each move's from and
-// to, and each turn's, in order.
 func TestASessionsPageNamesEveryAccountItGives(t *testing.T) {
 	page := views.SessionPage{
 		Session: "s1", Account: "h7c2", Pin: "work",
@@ -97,8 +86,6 @@ func TestASessionsPageNamesEveryAccountItGives(t *testing.T) {
 	}
 }
 
-// History's blocks label each configured account they give as the config
-// does, and every account's none.
 func TestHistorysBlocksLabelEachAccountTheyGive(t *testing.T) {
 	days := daysFrom("2026-10-05", day("2026-10-05", account("work", sent("claude-opus-5-5", 1, inputUsage))))
 	h := views.NewHistory(withRemoved(days, removedTeam))

@@ -9,63 +9,46 @@ import (
 	"strings"
 )
 
-// worktreeFileMost is the most bytes read of a .git file or a commondir, a
-// path on a line: one longer is none git wrote.
-// configMost is the most read of a common directory's config or
-// config.worktree: one longer can't be read, as a part of it may say
-// otherwise than the whole, its settings' last ones winning.
+// A .git file or a commondir is one path, so git never writes a longer one. A
+// config read in part can't be trusted, as its last settings win.
 const (
 	worktreeFileMost = 4096
 	configMost       = 1 << 20
 )
 
-// Worktree is what FindWorktree finds of the linked worktrees around a
-// directory.
 type Worktree struct {
-	// Around are the linked worktrees around the directory, nearest first.
+	// Nearest first.
 	Around []Linked
-	// Lost is the root of the nearest linked worktree around the directory
-	// that can't be placed, Around then being none: "" where there's none.
-	// NoCheckout says why: it's a submodule's or a separate git directory's
-	// worktree, which can't be placed; else its repository can't be found.
+	// Lost is the root of the nearest linked worktree whose repository can't be
+	// found or, with NoCheckout, that can't be placed. Around is then empty.
 	Lost       string
 	NoCheckout bool
 }
 
-// Linked is a linked worktree around a directory: its root, and the
-// directory's place in its repository, as far below the main checkout as
-// the directory is below the root; or, Bare, the bare repository's own
-// directory, whatever the directory's path below the root.
+// Linked is a linked worktree around a directory. Place is where that directory
+// would be in the repository's main checkout or, if Bare, the bare repository's
+// own directory.
 type Linked struct {
 	Root, Place string
 	Bare        bool
 }
 
-// worktreeKind is what a directory's .git says of a linked worktree there.
 type worktreeKind int
 
 const (
-	// worktreeNone is no .git, or one that isn't a linked worktree's: a
-	// directory, or a file whose git directory has no commondir, as a main
-	// checkout's or a submodule's.
+	// No .git, or a main checkout's or a submodule's.
 	worktreeNone worktreeKind = iota
-	// worktreeLinked is a linked worktree's, whose repository is found.
 	worktreeLinked
-	// worktreeLost is a .git that can't be looked at, or a file leading to
-	// no repository that can be found.
+	// A .git that can't be read, or leads to no repository that can be found.
 	worktreeLost
-	// worktreeNoCheckout is a linked worktree's that can't be placed: its
-	// common directory isn't named .git, and the repository isn't bare, as a
-	// submodule's or a separate git directory's.
+	// A worktree of a submodule, or of a repository with a separate git
+	// directory: neither can be placed.
 	worktreeNoCheckout
 )
 
-// FindWorktree returns what dir is in among linked worktrees, walking up
-// from dir, as it's given, through every directory to the filesystem's
-// root, as worktreeAt reads each one's .git: every linked worktree around
-// it, so a submodule or a clone nested in a worktree is placed by the
-// worktree around it; or, where it meets one that can't be placed, that one
-// alone, as Lost. It runs no git. None for "".
+// FindWorktree finds every linked worktree around dir, not only the nearest, as
+// a clone or submodule inside a worktree is placed by the worktree. It runs no
+// git.
 func FindWorktree(dir string) Worktree {
 	if dir == "" {
 		return Worktree{}
@@ -84,17 +67,7 @@ func FindWorktree(dir string) Worktree {
 	}
 }
 
-// worktreeAt says what the .git in the directory at is, and, where it's a
-// linked worktree's, where a path rest below at is in its repository: below
-// the main checkout, the directory holding the common directory its git
-// directory's commondir names, where that's named .git; else, where the
-// repository is bare, as isBare reads it, the common directory itself.
-// It's lost where the .git can't be looked at, or names no git directory
-// that's there, or the git directory's commondir can't be read, is empty or
-// names no directory; and it can't be placed where the common directory,
-// not named .git, is of a repository that isn't bare, as a submodule's or a
-// separate git directory's. Each path read is read as git reads it, from
-// the real path of where it's written (see gitPath).
+// rest is the path below at to place in the repository.
 func worktreeAt(at, rest string) (Linked, worktreeKind) {
 	info, err := os.Stat(filepath.Join(at, ".git"))
 	switch {
@@ -124,11 +97,7 @@ func worktreeAt(at, rest string) (Linked, worktreeKind) {
 	return Linked{}, worktreeNoCheckout
 }
 
-// gitPath returns the path the file name in the directory dir names, as git
-// writes one: on a line, after prefix, and where it isn't absolute, relative
-// to dir's real path, every link resolved, as git reads it, so a submodule's
-// .git, which git writes relative, reads alike through a link to it. It
-// reports false where the file can't be read, or names none.
+// git reads a relative path from dir's real path, every link resolved.
 func gitPath(dir, name, prefix string) (string, bool) {
 	data, read := readHead(filepath.Join(dir, name), worktreeFileMost)
 	named, ok := strings.CutPrefix(strings.TrimRight(string(data), "\r\n"), prefix)
@@ -144,12 +113,8 @@ func gitPath(dir, name, prefix string) (string, bool) {
 	return filepath.Join(dir, named), true
 }
 
-// isBare reports whether the repository whose common directory is common is
-// bare, as git reads core.bare there: from its config, then, where that
-// turns on extensions.worktreeConfig, from its config.worktree, where git
-// moves core.bare, the later setting winning. It isn't where either can't
-// be read, as readConfig says, config.worktree being read only where it's
-// there, as git dies on one it can't read.
+// With extensions.worktreeConfig on, git keeps core.bare in config.worktree.
+// git dies on a config.worktree it can't read, so that counts as not bare.
 func isBare(common string) bool {
 	config, ok := readConfig(filepath.Join(common, "config"))
 	if !ok {
@@ -171,16 +136,12 @@ func isBare(common string) bool {
 	return bare
 }
 
-// readConfig returns the git config at path, reporting false where it can't
-// be read, or is longer than configMost.
 func readConfig(path string) ([]byte, bool) {
 	data, ok := readHead(path, configMost)
 	return data, ok && len(data) <= configMost
 }
 
-// configBool returns the last setting of key in section of a git config,
-// data, as git reads a boolean: true, yes, on or 1, or key alone; and
-// whether it's set at all.
+// git reads a key with no value as true, and the last setting wins.
 func configBool(data []byte, section, key string) (value, set bool) {
 	at := ""
 	for line := range strings.Lines(string(data)) {
@@ -198,10 +159,8 @@ func configBool(data []byte, section, key string) (value, set bool) {
 	return value, set
 }
 
-// readHead returns the start of the regular file at path: most bytes and
-// one more at the most, so a reader can tell one longer than most. It
-// reports false where it can't be read, or is no regular file, as opening a
-// pipe would wait.
+// readHead reads a byte more than most, so the caller can tell the file is
+// longer. Only regular files are opened, as opening a pipe would wait.
 func readHead(path string, most int64) ([]byte, bool) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
@@ -216,7 +175,6 @@ func readHead(path string, most int64) ([]byte, bool) {
 	return data, err == nil
 }
 
-// isDirectory reports whether path is a directory.
 func isDirectory(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()

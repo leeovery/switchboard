@@ -6,9 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// shownText is outside text as a Log row and a session's page show it, by
-// what it holds: plain ASCII, as nearly all of it is, beyond ASCII, and
-// holding characters drawn as nothing.
 var shownText = []struct {
 	name string
 	text string

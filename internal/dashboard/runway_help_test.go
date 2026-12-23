@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayHelping is Runway's help over the frame given, its view shown as r,
-// open at width columns, tall enough to show it whole, listing keys.
 func runwayHelping(width int, look Look, r RunwayShown, keys ...Key) Card {
 	f := frameOf(width, 400)
 	f.View, f.Look, f.Runway = Runway, look, r
@@ -21,14 +19,10 @@ func runwayHelping(width int, look Look, r RunwayShown, keys ...Key) Card {
 	return f.Card.card(f)
 }
 
-// runwaySaid is what Runway's help says at width columns in the look
-// given, its rows run together.
 func runwaySaid(width int, look Look) string {
 	return strings.Join(plainLines(runwayHelping(width, look, RunwayShown{}).body), " ")
 }
 
-// runwayHelpGlyphs are the glyphs Runway's help explains under the part
-// headed heading, in the look given, its view shown as r.
 func runwayHelpGlyphs(look Look, r RunwayShown, heading string) []glyph {
 	parts := Frame{View: Runway, Look: look, Runway: r}.runwayHelp()
 	if i := slices.IndexFunc(parts, func(p helpPart) bool { return p.heading == heading }); i >= 0 {
@@ -51,9 +45,6 @@ func TestRunwayHelpListsItsKeysThenEachPartInTheDesignsOrder(t *testing.T) {
 	}
 }
 
-// pinnedToOneUnread are Runway's lanes as views builds them over the
-// auto world the frames were drawn of, the global pin naming side, nothing
-// read of it yet: a pool's lane of one.
 func pinnedToOneUnread() *views.Lanes {
 	doc := framesDoc()
 	doc.Accounts = slices.Clone(doc.Accounts)
@@ -68,9 +59,6 @@ func pinnedToOneUnread() *views.Lanes {
 	return &lanes
 }
 
-// Where there's no pool's lane, as with one account, or two lanes no pool's
-// lane is drawn under, help leaves the pool out, as the page does; lanes not
-// built yet are taken as the pool's.
 func TestRunwayHelpLeavesThePoolOutWithNoPoolsLane(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -92,11 +80,6 @@ func TestRunwayHelpLeavesThePoolOutWithNoPoolsLane(t *testing.T) {
 	}
 }
 
-// Each mark of a lane is explained once, drawn as a lane draws it in each
-// look: in colour, room and a run-out alike █, by their colours, and a cap
-// and a hold alike ━; without colour, a run-out ▒ and a hold bold, so each
-// tells from the other by its glyph or its weight; and before a new
-// account's first reading, ┈ in every look.
 func TestRunwayHelpDrawsEachMarkAsALaneDrawsIt(t *testing.T) {
 	room := line{{"█", ink{token: theme.VizRamp1}}}
 	capped := line{{"━", ink{token: theme.AccentAttention}}}
@@ -128,8 +111,6 @@ func TestRunwayHelpDrawsEachMarkAsALaneDrawsIt(t *testing.T) {
 	}
 }
 
-// A refusal and no usable token hold an account back from every request, as
-// a limit does, and a lane draws them alike; nothing known is blank.
 func TestALaneDrawsEveryHoldFromEveryRequestAlike(t *testing.T) {
 	for _, look := range []Look{Screen(builtin(t, "nord")), NoColour()} {
 		limited := look.laneMark(views.CellLimited)
@@ -144,7 +125,6 @@ func TestALaneDrawsEveryHoldFromEveryRequestAlike(t *testing.T) {
 	}
 }
 
-// │ is explained as the week's reset, as the legend keys it.
 func TestRunwayHelpExplainsTheResetOfTheWeek(t *testing.T) {
 	const want = "where its week resets"
 	glyphs := runwayHelpGlyphs(Look{}, RunwayShown{}, "LANES")
@@ -220,8 +200,6 @@ func TestRunwayHelpSaysWhatItsRulesAre(t *testing.T) {
 	}
 }
 
-// Help says the past is dimmed only where the look dims it, as the legend
-// does.
 func TestRunwayHelpSaysThePastIsDimmedWhereTheLookBlends(t *testing.T) {
 	const dimmed = "and everything before it dimmed"
 	for _, tt := range []struct {
@@ -239,9 +217,6 @@ func TestRunwayHelpSaysThePastIsDimmedWhereTheLookBlends(t *testing.T) {
 	}
 }
 
-// How long a column is follows the width, as the lanes keep the week's span:
-// at 160 columns, the lanes' 148 after a label column of 12, ≈ 68 minutes;
-// at 52, the lanes' 40 after the same column, 252 exactly, with no ≈.
 func TestRunwayHelpSaysHowLongAColumnIsAtTheWidth(t *testing.T) {
 	tests := []struct {
 		width int

@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/filestate"
 )
 
-// A file stands the same while it's the same file, unchanged: written
-// again, or another file moved over it, it has moved on; a path that leads
-// nowhere hasn't, and two that lead nowhere stand alike.
 func TestAFileStandsTheSameWhileItsTheSameFileUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	path, other := filepath.Join(dir, "config.toml"), filepath.Join(dir, "saved.toml")
@@ -60,7 +57,6 @@ func TestAFileStandsTheSameWhileItsTheSameFileUnchanged(t *testing.T) {
 	}
 }
 
-// Info is how the file stood as its info was read, as Of has it.
 func TestInfoStandsAsOfDoes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "binary")
 	write(t, path, time.Unix(1_700_000_000, 0))
@@ -73,7 +69,6 @@ func TestInfoStandsAsOfDoes(t *testing.T) {
 	}
 }
 
-// write writes the file at path, modified at modified.
 func write(t *testing.T, path string, modified time.Time) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("[[accounts]]\n"), 0o600); err != nil {
@@ -84,7 +79,6 @@ func write(t *testing.T, path string, modified time.Time) {
 	}
 }
 
-// remove removes the file at path.
 func remove(t *testing.T, path string) {
 	t.Helper()
 	if err := os.Remove(path); err != nil {

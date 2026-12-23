@@ -114,7 +114,7 @@ func TestLoadThePoolsRules(t *testing.T) {
 	tests := []struct {
 		name   string
 		config string
-		// want are the problems, none where it loads.
+		// None where it loads.
 		want []string
 	}{
 		{
@@ -331,7 +331,7 @@ func TestPoolsOfReadsThePoolsWhateverElseIsWrong(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// text is the config file's, or none where there's no file.
+		// nil for no file.
 		text    *string
 		want    config.Pools
 		wantErr string
@@ -374,7 +374,7 @@ func TestPoolsOfReadsThePoolsWhateverElseIsWrong(t *testing.T) {
 func TestFencesOfReadsEveryPoolsDirectoriesWhateverIsWrongWithThem(t *testing.T) {
 	tests := []struct {
 		name string
-		// text is the config file's, or none where there's no file.
+		// nil for no file.
 		text    *string
 		want    config.Pools
 		wantErr string
@@ -457,9 +457,8 @@ func TestPoolPlacedIn(t *testing.T) {
 
 func TestReadPoolsReadsThemAsLoadReadsAConfigsOwn(t *testing.T) {
 	tests := []struct {
-		name  string
-		pools []config.NewPool
-		// file is the same pools as a config file writes them.
+		name    string
+		pools   []config.NewPool
 		file    string
 		wantErr bool
 	}{
@@ -498,15 +497,9 @@ func TestReadPoolsReadsThemAsLoadReadsAConfigsOwn(t *testing.T) {
 	}
 }
 
-// A pool covers each of its directories and everything beneath them,
-// compared a whole folder name at a time, as macOS compares names: ignoring
-// case, fully folded, as ß is SS, taking a name with its accents composed for
-// the same name with them apart, and keeping fullwidth and compatibility
-// forms apart; the unfenced pool covers none.
 func TestPoolCovers(t *testing.T) {
 	acme := config.Pool{ID: "q7mt", Dirs: []string{"/Users/test/Code/acme", "/Volumes/Acme"}}
-	// Café is written with its é composed, as a name is typed, and apart, an
-	// e and its accent, as Finder makes one.
+	// One é composed, as typed; one decomposed, as Finder makes it.
 	composed, apart := config.Pool{ID: "h4w2", Dirs: []string{"/Users/test/Code/caf\u00e9"}}, config.Pool{ID: "h4w2", Dirs: []string{"/Users/test/Code/cafe\u0301"}}
 	tests := []struct {
 		name string
@@ -527,8 +520,8 @@ func TestPoolCovers(t *testing.T) {
 		{name: "a name apart inside one composed, ignoring case", pool: composed, dir: "/Users/test/Code/CAFE\u0301", want: true},
 		{name: "a name without its accent", pool: composed, dir: "/Users/test/Code/cafe"},
 		{name: "a composed name in another case", pool: composed, dir: "/Users/test/Code/CAF\u00c9", want: true},
-		// NFC composes the lower case of these pairs alone, so folding after
-		// it misses them: j and its caron compose to U+01F0, but J's don't.
+		// NFC composes only the lower case of these pairs: j with caron is U+01F0, J's
+		// has no composed form.
 		{name: "J and a caron inside U+01F0", pool: inFolder("\u01f0"), dir: "/Users/test/Code/J\u030c/api", want: true},
 		{name: "U+0130 inside i and a dot above", pool: inFolder("i\u0307"), dir: "/Users/test/Code/\u0130", want: true},
 		{name: "W and a ring inside w and a ring", pool: inFolder("w\u030a"), dir: "/Users/test/Code/W\u030a", want: true},
@@ -550,8 +543,6 @@ func TestPoolCovers(t *testing.T) {
 	}
 }
 
-// inFolder is a pool fenced to the folder named in ~/Code, as /Users/test is
-// the home.
 func inFolder(name string) config.Pool {
 	return config.Pool{ID: "h4w2", Dirs: []string{"/Users/test/Code/" + name}}
 }
@@ -608,8 +599,6 @@ func TestPoolsAsked(t *testing.T) {
 	}
 }
 
-// The first pool is the one the record notes, where it's configured, else
-// the config's first, as once the one noted is removed.
 func TestTheFirstPoolIsTheOneNotedElseTheConfigsFirst(t *testing.T) {
 	pools := config.Pools{{ID: "q7mt"}, {ID: "b2n8"}}
 	tests := []struct {
@@ -725,8 +714,6 @@ func TestPoolsLabelTaken(t *testing.T) {
 	}
 }
 
-// poolTOML returns a [[pool]] table with the given id, fenced to dirs where
-// any are given, which the test's own keys can follow.
 func poolTOML(id string, dirs ...string) string {
 	table := fmt.Sprintf("\n[[pool]]\nid = %q\n", id)
 	if len(dirs) == 0 {
@@ -739,16 +726,10 @@ func poolTOML(id string, dirs ...string) string {
 	return table + "dirs = [" + strings.Join(quoted, ", ") + "]\n"
 }
 
-// accountIn returns an [[account]] table with the given id, in the pool
-// with the given id, which the test's own keys can follow.
 func accountIn(id, pool string) string {
 	return accountTOML(id) + fmt.Sprintf("pool = %q\n", pool)
 }
 
-// A directory the pools' rules refuse is a DirError of the pool's place and
-// the directory's among its own, saying why for a form showing the
-// directory: of two that overlap, the later's, naming the earlier by its
-// pool's label, as a form adding a pool gives its own last.
 func TestADirectoryRefusedSaysWhichAndWhy(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -790,10 +771,6 @@ func TestADirectoryRefusedSaysWhichAndWhy(t *testing.T) {
 	}
 }
 
-// The browser and the Claude apps are signed in to the first pool's primary,
-// the first the one noted, else the config's first: never another pool's
-// marked primary, though Accounts' Primary, across pools, would give it. In
-// a config without pools, it's the primary.
 func TestTheAccountSignedInIsTheFirstPoolsPrimary(t *testing.T) {
 	pooled, err := load(writeConfig(t, accountIn("b6s7", "b2n8")+accountIn("k3f9", "q7mt")+"primary = true\n"+
 		accountIn("m2x7", "b2n8")+poolTOML("b2n8")+poolTOML("q7mt", "~/Code/acme")+poolTOML("h4w2", "~/Code/client")))
@@ -827,9 +804,6 @@ func TestTheAccountSignedInIsTheFirstPoolsPrimary(t *testing.T) {
 	}
 }
 
-// A pool's directories missing from this Mac are those that aren't a
-// directory there, as mistyped, or a file, given as the config writes them;
-// none where the filesystem isn't looked in.
 func TestAPoolsMissingDirectoriesAreThoseNotOnThisMac(t *testing.T) {
 	dir := &fstest.MapFile{Mode: fs.ModeDir}
 	machine := fstest.MapFS{"Users/you/Code/acme": dir, "work/notes.txt": &fstest.MapFile{}}

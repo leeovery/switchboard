@@ -8,18 +8,13 @@ import (
 	"github.com/leeovery/switchboard/internal/sessionhook"
 )
 
-// wantNotice is the notice, exactly, that a session not started through
-// switchboard hears as it starts.
-// It tells the user alone: nothing goes into Claude's context, which every
-// headless run would carry in its prompt.
 const wantNotice = `{"systemMessage":"This session isn't going through switchboard, as the claude that started it isn't switchboard's: ` +
 	`from a terminal, switchboard setup puts that right; an app that runs its own Claude Code isn't routed."}` + "\n"
 
 func TestNotice(t *testing.T) {
 	tests := []struct {
-		name  string
-		input string
-		// speaks is set where an unmarked session hears the notice.
+		name   string
+		input  string
 		speaks bool
 	}{
 		{name: "starting", input: `{"session_id":"abc","hook_event_name":"SessionStart","source":"startup"}`, speaks: true},

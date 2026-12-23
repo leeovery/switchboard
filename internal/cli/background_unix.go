@@ -12,14 +12,12 @@ import (
 	"github.com/charmbracelet/x/term"
 )
 
-// tty is the process's terminal, as askBackground asks it, opened afresh, so
-// reading it without waiting leaves the descriptor stdin shares with the
-// shell as it was.
+// tty is opened afresh, so that O_NONBLOCK doesn't change the descriptor stdin
+// shares with the shell.
 type tty struct {
 	fd int
 }
 
-// openConsole opens the process's terminal, and returns what closes it.
 func openConsole() (console, func(), error) {
 	fd, err := syscall.Open("/dev/tty", syscall.O_RDWR|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
@@ -28,9 +26,7 @@ func openConsole() (console, func(), error) {
 	return tty{fd: fd}, func() { _ = syscall.Close(fd) }, nil
 }
 
-// Foreground reports whether the process is in the terminal's foreground
-// process group: one in the background is stopped as it reads the terminal,
-// or changes its mode.
+// A background process is stopped if it reads the terminal or changes its mode.
 func (t tty) Foreground() bool {
 	var group int32
 	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(t.fd), uintptr(syscall.TIOCGPGRP), uintptr(unsafe.Pointer(&group))); errno != 0 {
@@ -39,7 +35,6 @@ func (t tty) Foreground() bool {
 	return int(group) == syscall.Getpgrp()
 }
 
-// Raw puts the terminal in raw mode, and returns what puts it back.
 func (t tty) Raw() (func(), error) {
 	state, err := term.MakeRaw(uintptr(t.fd))
 	if err != nil {
@@ -56,7 +51,6 @@ func (t tty) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-// ReadNow reads what the terminal has sent, without waiting for it.
 func (t tty) ReadNow(p []byte) (int, error) {
 	n, err := syscall.Read(t.fd, p)
 	switch {

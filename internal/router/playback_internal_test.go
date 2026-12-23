@@ -19,16 +19,11 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// windowAt is the window with the given key read at utilization, resetting
-// at resets.
 func windowAt(key string, utilization float64, resets time.Time) quota.Window {
 	return quota.Window{Key: key, Utilization: utilization, ResetsAt: resets}
 }
 
-// played is what a document gives of an account that a playback is to give
-// as the router does: its windows as last read, but for their labels, which
-// the readings history doesn't keep; when it was last read; the rates of its
-// windows; and the pressure that puts it under.
+// Leaves out the windows' labels, which the readings history doesn't keep.
 type played struct {
 	windows  []quota.Window
 	readAt   time.Time
@@ -36,8 +31,6 @@ type played struct {
 	pressure status.Pressure
 }
 
-// playedOf is what doc gives of each of its accounts, as played has it, by
-// the account's id.
 func playedOf(doc status.Document) map[string]played {
 	of := make(map[string]played, len(doc.Accounts))
 	for _, a := range doc.Accounts {
@@ -51,11 +44,6 @@ func playedOf(doc status.Document) map[string]played {
 }
 
 func TestAPlaybackOfTheReadingsHistoryGivesTheRatesAndDemandTheRouterHad(t *testing.T) {
-	// Work, on Max, keeps a tenth back; personal is on Pro and side on Ultra,
-	// all three with tokens. Work's week reaches its reserve two hours in,
-	// and side's its limit an hour later, which leaves the pool no room till
-	// side's week resets six hours in, unread till seven; work's session
-	// resets by its time, then by hand; personal is read from nine hours in.
 	configured := planned()
 	configured[0].Reserve = 0.1
 	clock := &testClock{now: start}
@@ -131,11 +119,9 @@ func TestAPlaybackPassesOverAWindowRecordedAgainAsItsReserveChanged(t *testing.T
 	}
 }
 
-// thousandIn is an answer's usage of a thousand tokens in, which weighs 1000.
 var thousandIn = json.RawMessage(`{"input_tokens":1000}`)
 
-// answerLine is the line of a message of session, on opus, that arrived at at
-// and was answered on account, its usage given, in total ms.
+// total is in milliseconds.
 func answerLine(at time.Time, session, account string, usage json.RawMessage, totalMS int64) ledger.Line {
 	return ledger.Line{
 		At: at, Request: "r-" + at.Format(time.RFC3339Nano) + session + account, Kind: ledger.KindMessage, Session: session, Model: opus,
@@ -144,10 +130,6 @@ func answerLine(at time.Time, session, account string, usage json.RawMessage, to
 }
 
 func TestAPlaybackWeighsEachAnswerByItsSessionsTimeOnItsAccountAtItsEnd(t *testing.T) {
-	// Session one comes to work, stays there, and moves to side, which a
-	// quota check of it doesn't do, then comes back to side after more than
-	// a week unused; a request without a session, a count of tokens, and an
-	// answer that gave no usage come between.
 	minute := int64(time.Minute / time.Millisecond)
 	lines := []ledger.Line{
 		answerLine(start, "one", "work", thousandIn, minute),
@@ -167,11 +149,9 @@ func TestAPlaybackWeighsEachAnswerByItsSessionsTimeOnItsAccountAtItsEnd(t *testi
 	}
 	p.Document(start.Add(9 * 24 * time.Hour))
 
-	// Each answer weighs a thousand, at its end, from a session on its
-	// account so long: none, then two hours, kept on work; none for the
-	// check, never remembered on side; three and a half hours still on work;
-	// none, as it came to side; six hours there; none without a session; and
-	// none, as it came back to side afresh, a week unused.
+	// In turn: new to work; two hours on it; a quota check, never remembered on
+	// side; three and a half hours still on work; new to side; six hours there;
+	// no session; and new to side again, after a week unused.
 	answers := []struct {
 		after, onAccount time.Duration
 	}{
@@ -194,10 +174,8 @@ func TestAPlaybackWeighsEachAnswerByItsSessionsTimeOnItsAccountAtItsEnd(t *testi
 }
 
 func TestAPlaybackWeighsEachAnswerByItsSessionsTimeOnItsAccountInItsPool(t *testing.T) {
-	// Session one comes to work in Default, and is resumed in Acme an hour
-	// on, on personal there, its requests coming from each pool in turn: each
-	// answer weighs its session's time on its account in its own pool, none,
-	// none, then three hours each, neither moving.
+	// The two pools' requests come in turn, and neither moves the session in
+	// the other.
 	in := func(l ledger.Line, pool string) ledger.Line {
 		return edited(l, func(l *ledger.Line) { l.Pool = pool })
 	}
@@ -224,8 +202,6 @@ func TestAPlaybackWeighsEachAnswerByItsSessionsTimeOnItsAccountInItsPool(t *test
 }
 
 func TestAPlaybackRemembersASessionOnEachAccountItsRequestWentOutOnAndForgetsItAsTheRouterDoes(t *testing.T) {
-	// Session one comes to work at the start, then a request of it arrives
-	// two hours on; or a request of session two, new, arrives then.
 	onWork := answerLine(start, "one", "work", thousandIn, 0)
 	later := start.Add(2 * time.Hour)
 	limit, refused, newToken := ledger.Tried{Account: "work", Why: whyLimit}, ledger.Tried{Account: "side", Why: whyRefused}, ledger.Tried{Account: "work", Why: whyNewToken}
@@ -233,8 +209,7 @@ func TestAPlaybackRemembersASessionOnEachAccountItsRequestWentOutOnAndForgetsItA
 		name    string
 		lines   []ledger.Line
 		session string
-		// on is the account the session is on after, and since when: none
-		// where it's forgotten.
+		// Neither is set if the session is forgotten.
 		on    string
 		since time.Time
 	}{
@@ -296,11 +271,8 @@ func TestAPlaybackRemembersASessionOnEachAccountItsRequestWentOutOnAndForgetsItA
 }
 
 func TestAPlaybackWeighsAnAnswerBeforeItForgetsItsSession(t *testing.T) {
-	// A new session's request arrives at the start on work, and is answered
-	// with a 500 that ends two hours on and gives usage: the proxy counts the
-	// usage any answer gives, whatever its status, and weighs it before it
-	// forgets the new session, its request failed. An upstream's error seldom
-	// gives usage, but the order is the proxy's all the same.
+	// An upstream's 500 seldom gives usage, but if it does, the proxy weighs it
+	// before it forgets the session.
 	p := NewPlayback(testConfigured, testPolicy)
 	p.Line(edited(answerLine(start, "one", "work", thousandIn, int64(2*time.Hour/time.Millisecond)), func(l *ledger.Line) { l.Status = http.StatusInternalServerError }))
 	p.Document(start.Add(3 * time.Hour))
@@ -313,9 +285,6 @@ func TestAPlaybackWeighsAnAnswerBeforeItForgetsItsSession(t *testing.T) {
 	}
 }
 
-// triedLine is the line of a request of session that arrived at at, tried on
-// the accounts tried gives, in order, its client answered status on account,
-// its usage a thousand tokens in.
 func triedLine(at time.Time, session, account string, status int, tried ...ledger.Tried) ledger.Line {
 	return edited(answerLine(at, session, account, thousandIn, 0), func(l *ledger.Line) {
 		l.Status, l.Tried, l.Attempts = status, tried, len(tried)+1
@@ -323,8 +292,6 @@ func triedLine(at time.Time, session, account string, status int, tried ...ledge
 }
 
 func TestAPlaybacksDocumentHoldsTheAnswersEndedByItsTime(t *testing.T) {
-	// Session one's request on work arrives at the start, and its answer ends
-	// two hours on.
 	p := NewPlayback(testConfigured, testPolicy)
 	p.Line(answerLine(start, "one", "work", thousandIn, int64(2*time.Hour/time.Millisecond)))
 
@@ -340,16 +307,6 @@ func TestAPlaybacksDocumentHoldsTheAnswersEndedByItsTime(t *testing.T) {
 
 func TestAPlaybackOfTheLedgerHoldsTheAnswersAsTheRouterDid(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		// Work and side have room, and side's quota needs using sooner. Over a
-		// day and more, two sessions start, one is moved off side at a limit
-		// and chosen afresh later, and a request without a session, a count
-		// of tokens and a quota check come between. Then a third session
-		// starts on work, as side is held back, and is chosen afresh for side
-		// once side's week needs using sooner again, where its request reaches
-		// side's limit and goes out again on work; a fourth starts with a
-		// request the upstream fails, and starts again; and the third's next
-		// request is refused on work, then on side, where it moved the
-		// session, which goes back where it was.
 		clock := &setClock{now: start}
 		r := newTestRouter(t, clock.read, &stubProber{readings: map[string]quota.Probe{
 			workToken: probed(nil, session, laterWeek), sideToken: probed(nil, session, soonWeek),
@@ -430,8 +387,6 @@ func TestAPlaybackOfTheLedgerHoldsTheAnswersAsTheRouterDid(t *testing.T) {
 	})
 }
 
-// assignedIn are the accounts the sessions s holds are on, by session and
-// model, with when each came to its account and was last seen.
 func assignedIn(s *sessions) map[key]assignment {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -442,8 +397,6 @@ func assignedIn(s *sessions) map[key]assignment {
 	return assigned
 }
 
-// lineAt is the line of the request of session that arrived at at, among
-// lines.
 func lineAt(lines []ledger.Line, at time.Time, session string) ledger.Line {
 	i := slices.IndexFunc(lines, func(l ledger.Line) bool { return l.At.Equal(at) && l.Session == session })
 	if i < 0 {
@@ -452,8 +405,6 @@ func lineAt(lines []ledger.Line, at time.Time, session string) ledger.Line {
 	return lines[i]
 }
 
-// answeredOn are the accounts the lines' requests were answered on, each
-// once, in the order first answered.
 func answeredOn(lines []ledger.Line) []string {
 	var accounts []string
 	for _, l := range lines {

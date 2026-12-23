@@ -17,24 +17,17 @@ import (
 	"time"
 )
 
-// eraseLines erases the count lines up from the cursor's, as log-update erases
-// its last frame.
+// As log-update erases its last frame.
 func eraseLines(count int) string {
 	return strings.Repeat("\x1b[2K\x1b[1A", count-1) + "\x1b[2K\x1b[G"
 }
 
-// newTestRun returns a run of no setup-token, as begin makes one, but for
-// stop, which it stops setup-token with, and w, how long it waits, the
-// defaults where 0.
 func newTestRun(t *testing.T, stop func(), w waits) *run {
 	return &run{screen: newScreen(columns, rows), shim: shim{dir: t.TempDir()}, reports: make(chan Event, reportsHeld), stop: stop, waits: w.orDefaults()}
 }
 
-// waitsLong are waits no test waits out.
 var waitsLong = waits{grace: time.Minute, show: time.Minute, handOver: time.Minute, drain: time.Minute}
 
-// conclusion takes what happens next to r till Make has its answer, failing
-// the test where it has none within ten seconds.
 func conclusion(t *testing.T, ctx context.Context, r *run) {
 	t.Helper()
 	over := make(chan struct{})
@@ -51,14 +44,11 @@ func conclusion(t *testing.T, ctx context.Context, r *run) {
 	}
 }
 
-// redrawn is what setup-token draws that shows nothing new, as a frame drawn
-// the same as the last does.
+// Shows nothing new, as a redraw of the same frame does.
 const redrawn = "\x1b[?25l"
 
-// drawsEvery returns what a setup-token draws, and how it exits, which draws
-// pieces, one every interval, then exits 0, or, where drawsOn, draws the last
-// again every interval till it's stopped; and the stop, which has it exit
-// killed.
+// drawsOn draws the last piece again and again till stopped, in place of exiting
+// 0.
 func drawsEvery(t *testing.T, interval time.Duration, drawsOn bool, pieces ...string) (<-chan []byte, <-chan error, func()) {
 	killed := exitAs(t, true, "/bin/sleep", "60")
 	output, exited, stopped := make(chan []byte), make(chan error, 1), make(chan struct{})
@@ -89,8 +79,8 @@ func drawsEvery(t *testing.T, interval time.Duration, drawsOn bool, pieces ...st
 	return output, exited, func() { once.Do(func() { close(stopped) }) }
 }
 
-// The made frame, the end of output and the exit come from goroutines as ctx
-// ends, as they do: each attempt is a race between them.
+// The frame, the end of output and the exit arrive as ctx ends, so each attempt is
+// a race.
 func TestRunReadsTheTokenMadeAsItsContextEnds(t *testing.T) {
 	killed := exitAs(t, true, "/bin/sleep", "60")
 	ctx, cancel := context.WithCancel(t.Context())
@@ -163,7 +153,6 @@ func TestRunAsksTheOpenerNothingOnceItsContextHasEnded(t *testing.T) {
 	}
 }
 
-// askedOpener is an Opener that opens nothing, counting the times it's asked.
 type askedOpener struct{ asked int }
 
 func (o *askedOpener) Open(context.Context, Address) (Opening, error) {
@@ -171,8 +160,7 @@ func (o *askedOpener) Open(context.Context, Address) (Opening, error) {
 	return Opening{}, nil
 }
 
-// The end of ctx comes with what Make judges a failure by, ready in the same
-// moment: each attempt is a draw between them.
+// The cancel and the failure are ready at once, hence the attempts.
 func TestRunNamesTheCancelThatComesWithAFailureItJudges(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -208,8 +196,7 @@ func TestRunNamesTheCancelThatComesWithAFailureItJudges(t *testing.T) {
 	}
 }
 
-// What setup-token does stopped is waited on the waits' drain at most: here
-// it outlives its stop.
+// This setup-token outlives its stop.
 func TestRunWaitsOnSetupTokenOnceItsStoppedForAWhileAtMost(t *testing.T) {
 	ended, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -272,8 +259,6 @@ func TestRunStopsSetupTokenItselfOnlyBeforeItsContextEnds(t *testing.T) {
 	}
 }
 
-// Setup-token draws on, for longer than its grace, between the line saying
-// it has made the token and the token.
 func TestRunGivesSetupTokenItsGraceAfreshAsItDrawsTillItShowsTheToken(t *testing.T) {
 	made := madeRows(" " + madeToken)
 	pieces := slices.Concat([]string{frame(made[:4])}, slices.Repeat([]string{redrawn}, 20), []string{frame(made[4:])})
@@ -288,16 +273,12 @@ func TestRunGivesSetupTokenItsGraceAfreshAsItDrawsTillItShowsTheToken(t *testing
 	}
 }
 
-// Once ctx has ended, or setup-token has shown the token whole, what it draws
-// gives it no more grace: here it draws on and on, more often than its grace,
-// and Make stops it.
 func TestRunGivesSetupTokenThatDrawsOnNoMoreGrace(t *testing.T) {
 	ended, cancel := context.WithCancel(t.Context())
 	cancel()
 	tests := []struct {
-		name string
-		ctx  context.Context
-		// drawn is what setup-token has drawn as ctx lasts.
+		name      string
+		ctx       context.Context
 		drawn     string
 		wantToken bool
 		wantErr   error
@@ -321,8 +302,6 @@ func TestRunGivesSetupTokenThatDrawsOnNoMoreGrace(t *testing.T) {
 	}
 }
 
-// Setup-token says it has made the token, then draws on, more often than its
-// grace, and never shows it.
 func TestRunStopsSetupTokenThatNeverShowsTheTokenItMade(t *testing.T) {
 	output, exited, stop := drawsEvery(t, 100*time.Millisecond, true, frame(madeRows("")[:4]), redrawn)
 	r := newTestRun(t, stop, waits{grace: 500 * time.Millisecond, show: 1500 * time.Millisecond})
@@ -335,8 +314,6 @@ func TestRunStopsSetupTokenThatNeverShowsTheTokenItMade(t *testing.T) {
 	}
 }
 
-// Setup-token has exited 0 by itself, but what it drew is being read yet as
-// the drain ends, the rest of the token unread.
 func TestRunTakesNoTokenCutShortFromADrawingThatHasntEnded(t *testing.T) {
 	made := madeRows(" " + madeToken)
 	r := newTestRun(t, func() {}, waitsLong)
@@ -352,8 +329,6 @@ func TestRunTakesNoTokenCutShortFromADrawingThatHasntEnded(t *testing.T) {
 	}
 }
 
-// What setup-token left running has drawn far more than Make reads as the
-// drain ends, as one does that draws as fast as Make reads.
 func TestRunDrawsAFewReadsAtMostOnceItsDrainIsOver(t *testing.T) {
 	const waiting = 100
 	output := make(chan []byte, waiting)
@@ -370,8 +345,7 @@ func TestRunDrawsAFewReadsAtMostOnceItsDrainIsOver(t *testing.T) {
 	}
 }
 
-// Its drain over, a read of the rest of the token is waiting on Make as well,
-// setup-token having exited 0 by itself: each attempt is a draw between them.
+// select picks at random between the read and the drain, hence the attempts.
 func TestRunDrawsWhatsWaitingBeforeItConcludesOnItsDrain(t *testing.T) {
 	made := madeRows(" " + madeToken)
 	cut := frame(made[:4]) + made[4][:40]
@@ -424,13 +398,12 @@ func TestRunNamesWhatStoppedSetupToken(t *testing.T) {
 	ended, cancel := context.WithCancelCause(t.Context())
 	cancel(cause)
 	tests := []struct {
-		name    string
-		ctx     context.Context
-		stopped bool
-		running bool
-		exit    error
-		want    error
-		// wantCancel is whether it's the cancel that stopped it.
+		name       string
+		ctx        context.Context
+		stopped    bool
+		running    bool
+		exit       error
+		want       error
 		wantCancel bool
 	}{
 		{name: "killed, its context ended", ctx: ended, exit: killed, want: cause, wantCancel: true},
@@ -457,7 +430,6 @@ func TestRunNamesWhatStoppedSetupToken(t *testing.T) {
 	}
 }
 
-// The program leaves a process running, deaf to the hang-up its exit sends.
 func TestExitOfKillsWhatItsProgramLeftRunning(t *testing.T) {
 	master, tty, err := openTerminal(columns, rows)
 	if err != nil {
@@ -487,9 +459,6 @@ func TestExitOfKillsWhatItsProgramLeftRunning(t *testing.T) {
 	}
 }
 
-// Once a program has exited, the end of its context has its Cancel kill what
-// it left running in its group, and Wait has that the cancel, though it
-// exited 0.
 func TestWaitOnTakesAnExitOf0AsItIsThoughItsContextEndsAsItExits(t *testing.T) {
 	master, tty, err := openTerminal(columns, rows)
 	if err != nil {
@@ -509,8 +478,8 @@ func TestWaitOnTakesAnExitOf0AsItIsThoughItsContextEndsAsItExits(t *testing.T) {
 		defer close(cancelled)
 		return kill()
 	}
-	// The terminal's drawing ends as the program, which leads its session,
-	// exits, though what it left running holds it open.
+	// This ends as the session leader exits, though what it left running holds the
+	// terminal open.
 	_, _ = io.Copy(io.Discard, master)
 	cancel()
 	<-cancelled
@@ -520,8 +489,6 @@ func TestWaitOnTakesAnExitOf0AsItIsThoughItsContextEndsAsItExits(t *testing.T) {
 	}
 }
 
-// exitAs returns how the program run as argv, on a terminal of its own,
-// exits, killed as start's cancel kills it, where kill says.
 func exitAs(t *testing.T, kill bool, argv ...string) error {
 	t.Helper()
 	master, tty, err := openTerminal(columns, rows)

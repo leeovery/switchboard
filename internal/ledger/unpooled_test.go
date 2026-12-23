@@ -13,8 +13,7 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// givenFirst is a line of the ledger given the first pool where it names
-// none, as the move to pools gives it one.
+// As the move to pools rewrites a line.
 func givenFirst(t *testing.T) func([]byte) []byte {
 	return func(data []byte) []byte {
 		var l ledger.Line
@@ -33,8 +32,6 @@ func givenFirst(t *testing.T) func([]byte) []byte {
 	}
 }
 
-// summaryHeld is the summary the ledger in dir holds of the tests' day, as it
-// reads.
 func summaryHeld(t *testing.T, dir string) ledger.Summary {
 	t.Helper()
 	var s ledger.Summary
@@ -73,8 +70,6 @@ func TestADaysWorkInNoPoolRenamedIsTheFirstPoolsAndSummarisedAgainAddsUpToTheWho
 	}
 }
 
-// Renaming a summary's work in no pool to a pool gives the summary of its
-// lines given that pool, whichever way they split.
 func TestASummarysWorkInNoPoolRenamedIsItsLinesInThatPool(t *testing.T) {
 	lines, history := busyDay()
 	for _, tt := range splits {
@@ -116,8 +111,6 @@ func TestAnAccountsDayOfNoWorkIsGivenNoPool(t *testing.T) {
 	}
 }
 
-// upstreamByPool is the account's requests upstream in each pool it worked
-// in, by the pool's id.
 func upstreamByPool(a ledger.AccountDay) map[string]int {
 	pools := make(map[string]int)
 	for _, p := range a.Pools {
@@ -129,28 +122,18 @@ func upstreamByPool(a ledger.AccountDay) map[string]int {
 	return pools
 }
 
-// knowsFirst has the ledger know the first pool, as once the move to pools
-// is done; knowsNone, none, as before.
+// knowsFirst is as once the move to pools is done, knowsNone as before.
 var (
 	knowsFirst = ledger.FirstPool(func() string { return first })
 	knowsNone  = ledger.FirstPool(func() string { return "" })
 )
 
-// A day whose summary is of a version before pools, all its work in none
-// whatever its lines named, as a downgrade to a release before pools leaves
-// one, is split by pool as its lines are as it's summarised again, its pools
-// adding up to its whole: where they name the first pool, as the move gave
-// them, its work is the first pool's; where some named none, as a release
-// before pools writes them, that work's in none before the move is done,
-// and the first pool's once it is. Where some of its lines were lost since,
-// which pool they were in can't be told, so the whole is in the summary's
-// one pool, none, which once the move is done is the first.
+// As a downgrade leaves a day: its summary holds all its work in no pool.
 func TestASummaryBeforePoolsIsSplitAsItsLinesAreAddingUpToItsWhole(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []ledger.Line
-		// want is work's requests upstream by pool before the move is done,
-		// and moved once it is.
+		// moved is want once the move to pools is done.
 		want, moved map[string]int
 	}{
 		{
@@ -196,9 +179,7 @@ func TestASummaryBeforePoolsIsSplitAsItsLinesAreAddingUpToItsWhole(t *testing.T)
 	}
 }
 
-// A line filed in no pool once the move to pools is done, as by a router
-// draining as another takes over, appending to a day the move has moved, is
-// the first pool's work as the day is summarised, beside the lines moved.
+// As a router draining while another takes over files one.
 func TestALineInNoPoolFiledOnceTheMoveIsDoneIsTheFirstPools(t *testing.T) {
 	for _, by := range summarisers {
 		t.Run(by, func(t *testing.T) {
@@ -213,11 +194,7 @@ func TestALineInNoPoolFiledOnceTheMoveIsDoneIsTheFirstPools(t *testing.T) {
 	}
 }
 
-// A day whose lines the move to pools rewrote into the first pool, its
-// summary, naming its work in none, not yet renamed with them, as where the
-// move stopped between the two, before it's done, is the first pool's work
-// as it's summarised again, never in none beside it, as its lines count all
-// its summary did: so a summary renamed after counts it once.
+// As if the move stopped between a day's lines and its summary.
 func TestASummaryWhoseLinesWereMovedBeforeItIsTheFirstPoolsSummarisedAgain(t *testing.T) {
 	for _, by := range summarisers {
 		t.Run(by, func(t *testing.T) {
@@ -242,20 +219,15 @@ func TestASummaryWhoseLinesWereMovedBeforeItIsTheFirstPoolsSummarisedAgain(t *te
 	}
 }
 
-// A day whose summary holds five requests in no pool, as made before its
-// lines were given the first pool, and three in Acme, summarised again: once
-// the first pool is known, its work in none is the first pool's, so each pool
-// knows no less than the summary's, never the summary split as its lines
-// are, which would hide Acme's lines lost since behind those filed in the
-// first; before, where its lines count all it did, it's split as they are.
+// Splitting it as its lines are, once the first pool is known, would hide Acme's lost lines behind
+// those filed in the first since.
 func TestASummarysWorkInNoPoolBesideAnothersIsSplitAsItsLinesOnlyWhileTheFirstPoolIsntKnown(t *testing.T) {
 	held := append(linesIn("", 5, 9), linesIn(acme, 3, 10)...)
 	tests := []struct {
 		name  string
 		knows ledger.Option
 		lines []ledger.Line
-		// want are work's requests upstream in every pool together, and in
-		// each.
+		// want is work's requests upstream in every pool.
 		want  int
 		pools map[string]int
 	}{
@@ -288,8 +260,6 @@ func TestASummarysWorkInNoPoolBesideAnothersIsSplitAsItsLinesOnlyWhileTheFirstPo
 	}
 }
 
-// linesIn are n requests asked in the pool given, "" for none, a minute
-// apart from the hour given.
 func linesIn(pool string, n, hour int) []ledger.Line {
 	lines := make([]ledger.Line, n)
 	for i := range lines {
@@ -298,13 +268,8 @@ func linesIn(pool string, n, hour int) []ledger.Line {
 	return lines
 }
 
-// summarisers are what summarise a day: the router's ledger, a follower, and
-// a reader, as againBy has each.
 var summarisers = []string{"the router", "a follower", "a reader"}
 
-// againBy is the tests' day in the ledger in dir, of the state directory
-// state, summarised again by one of summarisers, as by says, opened with the
-// option given.
 func againBy(t *testing.T, by, state, dir string, opt ledger.Option) ledger.Summary {
 	t.Helper()
 	at := func() time.Time { return on(3, 10, 0) }

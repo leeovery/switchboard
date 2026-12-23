@@ -16,16 +16,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// listedToday is the List of the store as the watch holds it at the clock's
-// time.
 func listedToday(h *harness) views.SessionsToday {
 	now := h.clock.Now()
 	return h.model.held.List(h.model.listLive(now, h.model.traffic.stream(now))).Today
 }
 
-// A store first fed by the Log, opened over an empty ledger, prices the
-// session of the line its next reads of the tail find, as the store is
-// priced from the start.
 func TestAStoreTheLogFeedsFirstPricesItsSessions(t *testing.T) {
 	state := t.TempDir()
 	h := newHarness(t, probedWithoutTheRouter())
@@ -41,10 +36,6 @@ func TestAStoreTheLogFeedsFirstPricesItsSessions(t *testing.T) {
 	}
 }
 
-// The Log asked to open while the List's first read is under way opens as
-// it lands, the tail unread: it reads the tail for every reader, so the
-// store is fed the line filed after the List read its session, and the List
-// counts what the ledger holds.
 func TestTheLogOpeningAfterTheListsFirstReadFeedsTheStoreWhatCameBetween(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "work", -4*time.Minute))
@@ -70,9 +61,6 @@ func TestTheLogOpeningAfterTheListsFirstReadFeedsTheStoreWhatCameBetween(t *test
 	}
 }
 
-// The Log opening after the tail was read reads the tail afresh, so the
-// next read of it gives none of the lines it took again: each line without
-// an id is shown once.
 func TestTheLogOpeningAfterTheTailWasReadIsGivenNoLineTwice(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -100,9 +88,6 @@ func TestTheLogOpeningAfterTheTailWasReadIsGivenNoLineTwice(t *testing.T) {
 	}
 }
 
-// The Log, opened then left for another tab, lets go of the day before once
-// today's rows fill the view it last filled, as a read of the tail grows it
-// across midnight: its read holds today's lines alone.
 func TestTheLogLetsGoOfTheDayBeforeWhileAnotherTabShows(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()
@@ -134,9 +119,6 @@ func TestTheLogLetsGoOfTheDayBeforeWhileAnotherTabShows(t *testing.T) {
 	}
 }
 
-// A reader's read joining the store, as heldWith takes it in, makes the
-// Log's Events again at the next build, as their rows are told by the
-// store.
 func TestTheLogsEventsAreMadeAgainAsAReadersReadJoinsTheStore(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -153,9 +135,6 @@ func TestTheLogsEventsAreMadeAgainAsAReadersReadJoinsTheStore(t *testing.T) {
 	}
 }
 
-// An account held or let go, its read refused, makes the Log's Events again
-// at the next build, as a hold's card says it holds only while its account
-// is held now.
 func TestTheLogsEventsAreMadeAgainAsAnAccountIsHeldOrLetGo(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -175,9 +154,7 @@ func TestTheLogsEventsAreMadeAgainAsAnAccountIsHeldOrLetGo(t *testing.T) {
 	}
 }
 
-// daysHeld are the dates before the one given of every day of the Log's
-// lines v reaches, by any path: of its read's days, and of the days its
-// tables were tabled and drawn of, as views holds each, by its LedgerDay.
+// Walks everything v reaches, so a day kept by any path is found.
 func daysHeld(v any, before string) []string {
 	var held []string
 	walked(v, func(v reflect.Value) bool {
@@ -191,8 +168,7 @@ func daysHeld(v any, before string) []string {
 	return held
 }
 
-// walked hands visit every value v reaches, by any path, each pointer and
-// map once, going on into those it reaches where visit says to.
+// Each pointer and map is visited once.
 func walked(v any, visit func(reflect.Value) bool) {
 	seen := make(map[uintptr]bool)
 	var walk func(reflect.Value)
@@ -232,18 +208,11 @@ func walked(v any, visit func(reflect.Value) bool) {
 	walk(reflect.ValueOf(v))
 }
 
-// viewsPkg is the views package's path, and daysOfLines the names of its
-// types each holding a day's lines of the Log's: the read's, the lines
-// tabled, and the table's sections.
 var (
 	viewsPkg    = reflect.TypeFor[views.LogRead]().PkgPath()
 	daysOfLines = []string{"loggedDay", "tableDay", "tableSection"}
 )
 
-// The Log shown again before midnight, after its read changed while another
-// tab showed, then letting go of the day before as today's rows fill its
-// view, holds nothing of that day anywhere: no read kept while it was
-// hidden reaches it.
 func TestTheLogShownAgainHoldsNothingOfADayLetGo(t *testing.T) {
 	state := t.TempDir()
 	midnight := onTheDay(0, 0, 0).AddDate(0, 0, 1)
@@ -283,8 +252,6 @@ func TestTheLogShownAgainHoldsNothingOfADayLetGo(t *testing.T) {
 	}
 }
 
-// eventsOnTheLog is a harness showing the Log over a ledger of one line, the
-// router telling of an event, started, and the Events built of it.
 func eventsOnTheLog(t *testing.T) *harness {
 	t.Helper()
 	state := t.TempDir()
@@ -297,8 +264,6 @@ func eventsOnTheLog(t *testing.T) *harness {
 	return h
 }
 
-// heldTail is the next read of the ledger's tail h asks, held back
-// undelivered, the Log's own read as it was.
 func heldTail(t *testing.T, h *harness) tailedMsg {
 	t.Helper()
 	held := h.deliverHolding(isTailed, h.press("R")...)
@@ -308,10 +273,6 @@ func heldTail(t *testing.T, h *harness) tailedMsg {
 	return held[0].(tailedMsg)
 }
 
-// A read of the tail landing, the Log's own read as it was, makes the Log's
-// Events again where its feed told otherwise of a session the store holds,
-// as Retell has it, and where a reader's read joined the store while it
-// was under way, the store the read fed taking it in; and only there.
 func TestAReadOfTheTailMakesTheEventsAgainAsItChangesTheStore(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -342,8 +303,6 @@ func TestAReadOfTheTailMakesTheEventsAgainAsItChangesTheStore(t *testing.T) {
 	}
 }
 
-// A reader's read joining the store makes the Log's panel's figures again
-// at the next build, as its sessions are told by the store.
 func TestTheLogsPanelIsMadeAgainAsAReadersReadJoinsTheStore(t *testing.T) {
 	h := eventsOnTheLog(t)
 	h.typed("f")

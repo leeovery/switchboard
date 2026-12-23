@@ -10,10 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// sharing is the router's document of work and personal, each half its week
-// used, resetting six days after it was built, the pool's use 1% of a Pro
-// week an hour, as fast as its day's, none of it held on an account: the room
-// they have, an account's worth, runs out 100 hours on, before they reset.
+// Two half weeks are one account's worth, which 1% of a Pro week an hour uses
+// in 100 hours, before the reset in six days.
 func sharing() status.Document {
 	return forecasting(routerDocOf(
 		on(readAt("work", windowIn("7d", 0.5, 6*day)), fastAt("7d", 0.005)),
@@ -21,9 +19,6 @@ func sharing() status.Document {
 	), 0.01, holdingNone...)
 }
 
-// An account whose token alone is refused takes requests in the forecast
-// from when the refusal lifts; one barred by anything else, its token
-// refused among it, takes none all the play.
 func TestTheForecastPoolHasAnAccountTakeRequestsFromWhenItsTokenRefusalLifts(t *testing.T) {
 	lifts := built.Add(9 * time.Minute)
 	refused := status.Refusal{Until: lifts, Status: 401}
@@ -57,9 +52,9 @@ func TestTheForecastPoolHasAnAccountTakeRequestsFromWhenItsTokenRefusalLifts(t *
 	}
 }
 
-// work's token refused for 9 minutes leaves its half week to the pool, which
-// runs out 100 hours on, as without the refusal; its read refused keeps it
-// out all week, and personal's half runs out 50 hours on.
+// A refusal of 9 minutes still leaves work's half week to the pool, for 100
+// hours in all. A refused read never lifts, which leaves personal's half, for
+// 50.
 func TestAPoolMarginCountsTheRoomOfAnAccountWhoseTokenRefusalLifts(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -173,9 +168,8 @@ func TestAPoolMarginWhoseRunOutTheClockHasReachedSaysNothing(t *testing.T) {
 	}
 }
 
-// The pool runs out 100 hours on, and lasts if you use 35% less: its room then
-// runs to 154 hours, past the weeks' reset at 144, which brings a week's
-// room each back for the day that's left.
+// At 35% less, the room of 100 hours lasts 154, past the reset at 144, which
+// brings back a week's room each.
 func TestAPoolMarginIsTheDocumentsForecastPoolPlayed(t *testing.T) {
 	got := sharing().WorkedOut(policy).At(built, policy).PoolMargin()
 

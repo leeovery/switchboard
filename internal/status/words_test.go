@@ -11,9 +11,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// marked runs words together, each account they name in brackets, each
-// duration in braces and each figure in angle brackets, so a test sees both
-// what they say and the kind of each part.
+// Accounts are in brackets, durations in braces and figures in angle brackets.
 func marked(w status.Words) string {
 	var b strings.Builder
 	for _, p := range w {
@@ -31,8 +29,6 @@ func marked(w status.Words) string {
 	return b.String()
 }
 
-// Words are built of plain words, as they are, accounts named, each by its
-// id, cleaned, as it's from elsewhere, figures, and a window's use.
 func TestWordsAreBuiltOfPlainWordsAccountsNamedAndFigures(t *testing.T) {
 	tests := []struct {
 		name string
@@ -430,9 +426,6 @@ func TestReasonWords(t *testing.T) {
 	}
 }
 
-// A move off an account held by its read refused names why the API refused
-// it, as the router gives the why; a cause this build doesn't know names
-// none, as a router from before did.
 func TestWhyHeldByNamesTheCause(t *testing.T) {
 	tests := []struct {
 		cause status.StaleCause
@@ -449,8 +442,6 @@ func TestWhyHeldByNamesTheCause(t *testing.T) {
 	}
 }
 
-// A phone says why a forced move came without the account it left, which
-// it says apart; every other reason as an event reads it.
 func TestShortWordsSayAForcedMovesWhyWithoutItsAccount(t *testing.T) {
 	tests := []struct {
 		reason string
@@ -487,11 +478,6 @@ func TestShortWordsSayAForcedMovesWhyWithoutItsAccount(t *testing.T) {
 	}
 }
 
-// The List's routing says each reason in a word or two, after the account
-// the session moved from, " · " between them, as the List's on column names
-// where it went: why alone where it moved from none; a new session's first
-// as "new session", whether or not the choice passed an account over; and
-// any reason not in the dashboard's words as the router gives it, cleaned.
 func TestBriefWordsSayWhereASessionMovedFromAndWhyInAWordOrTwo(t *testing.T) {
 	from := status.Facts{From: "work", To: "side"}
 	tests := []struct {
@@ -533,11 +519,6 @@ func TestBriefWordsSayWhereASessionMovedFromAndWhyInAWordOrTwo(t *testing.T) {
 	}
 }
 
-// The List's routing says a request sent again after the accounts tried
-// couldn't serve it briefly, as TriedWords says it in full: where it moved
-// its session, always from the account it left, why that account's own
-// where it was tried, else its reason's, in a word or two; where it moved
-// none, the first tried alone.
 func TestBriefTriedWordsSayTheAccountLeftAndWhyInAWordOrTwo(t *testing.T) {
 	limit, refused := status.Tried{Account: "work", Why: status.WhyLimit}, status.Tried{Account: "personal", Why: status.WhyRefused}
 	offWork := func(why string) string { return status.ReasonMovedOff + "work " + why }
@@ -569,9 +550,6 @@ func TestBriefTriedWordsSayTheAccountLeftAndWhyInAWordOrTwo(t *testing.T) {
 	}
 }
 
-// A move off an account names the account it left; a new session's reason,
-// sticky and kept for its thinking move nothing, the last two keeping it
-// where it was; and every other reason names none and moves its session.
 func TestAReasonSaysWhetherItMovedTheSessionAndFromWhere(t *testing.T) {
 	tests := []struct {
 		reason        string
@@ -645,10 +623,8 @@ func TestWordsString(t *testing.T) {
 	}
 }
 
-// rescoredFiled are reasons for sessions rescored after they idled, as the
-// build before Rescored took a duration filed them, which ledgers and events
-// files keep: how long each idled, the reason filed, and the span its words
-// read in it.
+// As the build before Rescored took a duration filed them, which ledgers and
+// event files still hold.
 var rescoredFiled = []struct {
 	name        string
 	idle        time.Duration
@@ -695,9 +671,8 @@ func TestARescoredReasonReadsBackItsIdleSpanFiledBeforeOrSince(t *testing.T) {
 	}
 }
 
-// A session moves at its compaction only where more than 2% of the week it
-// moves to would be left, so the share said, rounded down, is never more than
-// is left, and never less than 2%.
+// A session moves only if more than 2% of the week would be left, so less is
+// never said.
 func TestACompactedReasonSaysTheShareLeftAsAWholePercentageRoundedDown(t *testing.T) {
 	tests := []struct {
 		name    string

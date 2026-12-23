@@ -13,8 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// copiedConfig is a config a copy is made of, its pool fenced to a folder in
-// the home directory.
 const copiedConfig = `[[account]]
 id    = "b6s7"
 label = "Work"
@@ -26,14 +24,10 @@ label = "Default"
 dirs  = ["~/Code"]
 `
 
-// inHome is a home directory a pool's ~/ is found in.
 func inHome() (string, error) {
 	return "/Users/someone", nil
 }
 
-// fullConfig is a config giving a value of every kind a copy writes anew:
-// keys at the top, tables, arrays of tables, an array across lines, a
-// float, an integer, nested tables, an escape, and comments.
 const fullConfig = `# switchboard's config
 listen   = "127.0.0.1:4747"  # where the router listens
 upstream = "https://gw.example.com/anthropic"
@@ -79,7 +73,6 @@ input  = 15
 output = 75.5
 `
 
-// fullCopy is the copy of fullConfig.
 const fullCopy = `listen = "127.0.0.1:4747"
 upstream = "https://gw.example.com/anthropic"
 week_starts = "sunday"
@@ -123,9 +116,6 @@ output = 75.5
 day = "08:00-23:00"
 `
 
-// A copy of a config holds its values alone, written anew: each table's keys
-// in order, then its tables, none of its comments nor its layout; and it
-// loads as the config does.
 func TestACopyOfAConfigHoldsItsValuesAlone(t *testing.T) {
 	got, err := config.Copy("config.toml", []byte(fullConfig), inHome)
 	if err != nil {
@@ -143,9 +133,6 @@ func TestACopyOfAConfigHoldsItsValuesAlone(t *testing.T) {
 	}
 }
 
-// No comment reaches a copy, whatever it holds: a token, an address with
-// credentials and a key, a comment after a value, or a token wrapped across
-// two comments' lines.
 func TestNoCommentReachesACopy(t *testing.T) {
 	tests := []struct {
 		name, data string
@@ -168,8 +155,6 @@ func TestNoCommentReachesACopy(t *testing.T) {
 	}
 }
 
-// A copy laid down on another Mac is edited there as any config is: setup,
-// and every verb that edits a config, makes its change in it, which loads.
 func TestACopyIsEditedAsAnyConfigIs(t *testing.T) {
 	tests := []struct {
 		name string
@@ -226,11 +211,6 @@ func TestACopyIsEditedAsAnyConfigIs(t *testing.T) {
 	}
 }
 
-// A config giving a value that may hold a secret, or that doesn't load,
-// makes no copy: the value is judged as the config is read, decoded, never
-// by its text, so a token written with escapes, or split across lines, is
-// found; hiding a secret would make another config; and a copy that doesn't
-// load is none to lay down.
 func TestNoCopyIsMadeOfAConfigGivingASecretOrThatDoesntLoad(t *testing.T) {
 	tests := []struct {
 		name string
@@ -258,8 +238,6 @@ func TestNoCopyIsMadeOfAConfigGivingASecretOrThatDoesntLoad(t *testing.T) {
 	}
 }
 
-// Members reads each account's id and pool alone, whatever else the config
-// gives, as a newer switchboard's may give keys this one doesn't know.
 func TestMembersReadsEachAccountsIDAndPoolAlone(t *testing.T) {
 	data := []byte(copiedConfig + `
 [[account]]
@@ -277,9 +255,6 @@ sometime = "a key a newer switchboard reads"
 	}
 }
 
-// Laying a config down writes it, its folder made, where nothing is at its
-// path, leaving nothing beside it, each id marked, as switchboard marks
-// those it writes, so none is edited.
 func TestLayingAConfigDownWritesItWhereThereIsNone(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "switchboard")
 	path := filepath.Join(dir, "config.toml")
@@ -308,9 +283,6 @@ dirs  = ["~/Code"]
 	}
 }
 
-// Laying a config down never writes in place of anything at its path: a
-// config, or a link, even one that leads nowhere, as a dotfiles repository's
-// not yet cloned.
 func TestLayingAConfigDownNeverReplacesWhatsThere(t *testing.T) {
 	tests := []struct {
 		name  string

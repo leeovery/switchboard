@@ -9,25 +9,15 @@ import (
 	"os"
 )
 
-// outputKept is how much of an output log TrimOutput keeps: the newest half
-// of the most a log grows to before it's rolled over.
 const outputKept = maxSize / 2
 
-// TrimOutput trims the output log at path, which a service manager writes
-// what the process prints to, as launchd writes launchd.log, and nothing
-// rolls over: where it's the process's output, one of held, and has grown
-// past maxSize, as a log rolls over at, it's cut to its newest outputKept,
-// from the start of a line, where there's one. The service manager holds it
-// open for the process's output, so it's cut in place, and stays the file at
-// path; and each of held that's the file is moved to its end, so what's
-// written to it next follows what's kept, opened to append or not. A log
-// that isn't the process's output, as when it's run by hand, is left alone.
+// TrimOutput cuts an output log nothing rolls over, such as launchd.log, to its newest half once
+// past maxSize. It's cut in place, as the service manager holds it open. It's left alone unless
+// one of held is that file.
 func TrimOutput(path string, held ...io.Writer) error {
 	return trimOutput(path, maxSize, outputKept, held)
 }
 
-// trimOutput trims the output log at path as TrimOutput does, once it has
-// grown past most, to its newest kept.
 func trimOutput(path string, most, kept int64, held []io.Writer) error {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -46,7 +36,6 @@ func trimOutput(path string, most, kept int64, held []io.Writer) error {
 	return toEnd(outputs)
 }
 
-// outputsTo returns those of held that are the file info describes.
 func outputsTo(info fs.FileInfo, held []io.Writer) []*os.File {
 	var outputs []*os.File
 	for _, w := range held {
@@ -59,8 +48,6 @@ func outputsTo(info fs.FileInfo, held []io.Writer) []*os.File {
 	return outputs
 }
 
-// cutBefore cuts what the file at path, size long, holds before the first
-// line that starts at offset or after, moving what follows to its start.
 func cutBefore(path string, offset, size int64) (err error) {
 	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
@@ -77,8 +64,7 @@ func cutBefore(path string, offset, size int64) (err error) {
 	return file.Truncate(size - from)
 }
 
-// lineFrom returns where the first line that starts at offset or after in
-// file starts: offset itself, should no line end after it.
+// lineFrom reads from offset-1, so a line starting at offset counts.
 func lineFrom(file io.ReaderAt, offset int64) (int64, error) {
 	var buf [32 << 10]byte
 	for at := offset - 1; ; at += int64(len(buf)) {
@@ -95,7 +81,7 @@ func lineFrom(file io.ReaderAt, offset int64) (int64, error) {
 	}
 }
 
-// toEnd moves each of outputs to its end.
+// An output not opened to append would otherwise go on writing where it was, leaving a gap.
 func toEnd(outputs []*os.File) error {
 	var errs []error
 	for _, f := range outputs {

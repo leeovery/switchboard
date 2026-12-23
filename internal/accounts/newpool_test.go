@@ -15,7 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// writeConfig writes the world's config file anew, holding config.
 func (w *world) writeConfig(t *testing.T, config string) {
 	t.Helper()
 	if err := os.WriteFile(w.config, []byte(config), 0o600); err != nil {
@@ -23,9 +22,6 @@ func (w *world) writeConfig(t *testing.T, config string) {
 	}
 }
 
-// An accounts record that can't be read has the config's first pool taken
-// for the first, its primary the one signed in, warned of once, however
-// often it's read.
 func TestARecordThatCantBeReadIsWarnedOfOnce(t *testing.T) {
 	w := newWorld(t, pooled(defaultPool, acmePool))
 	if err := os.MkdirAll(w.state, 0o700); err != nil {
@@ -51,8 +47,6 @@ func TestARecordThatCantBeReadIsWarnedOfOnce(t *testing.T) {
 	}
 }
 
-// A pool made with an account, added or moved into it, is logged as AddPool
-// logs one.
 func TestAPoolMadeWithAnAccountIsLogged(t *testing.T) {
 	tests := []struct {
 		name string
@@ -80,14 +74,8 @@ func TestAPoolMadeWithAnAccountIsLogged(t *testing.T) {
 	}
 }
 
-// acmeMade is a new pool, Acme, fenced to /Code/acme, as setup's new pool
-// card gives one.
 var acmeMade = accounts.NewPool{Label: "Acme", Dirs: []string{"/Code/acme"}}
 
-// An account added in a new pool makes the pool in the one edit that adds
-// it, under an id switchboard draws, the account its first, so its primary,
-// marked as it's added; CheckNew checks it before the token's taken, writing
-// nothing, its Primary as given.
 func TestAnAccountAddedInANewPoolMakesThePoolWithIt(t *testing.T) {
 	was := pooled(defaultPool)
 	w := newWorld(t, was)
@@ -115,21 +103,15 @@ func TestAnAccountAddedInANewPoolMakesThePoolWithIt(t *testing.T) {
 	}
 }
 
-// The first account to go in a pool, in a config with pools, is marked its
-// primary as it's added, as the config reads then, whatever it read as the
-// account was checked; one going in a pool with accounts isn't, unless the
-// caller marks it, nor one in a config without pools.
 func TestTheFirstAccountInAPoolIsMarkedItsPrimary(t *testing.T) {
 	empty := "[[pool]]\nid    = \"q7mt\"\nlabel = \"Acme\"\ndirs  = [\"/Code/acme\"]\n"
 	filled := "[[account]]\nid    = \"extra\"\nlabel = \"Extra\"\npool  = \"q7mt\"\n\n"
 	tests := []struct {
 		name, config, pool string
-		// added is the config as the account's added, where it's changed
-		// since the account was checked.
+		// "" where it hasn't changed since the check.
 		added string
-		// own is the caller marking it the primary.
-		own  bool
-		want bool
+		own   bool
+		want  bool
 	}{
 		{name: "a pool with no accounts", config: pooled(defaultPool, empty), pool: "q7mt", want: true},
 		{name: "a pool with accounts", config: pooled(defaultPool, empty), pool: "b2n8"},
@@ -165,18 +147,12 @@ func TestTheFirstAccountInAPoolIsMarkedItsPrimary(t *testing.T) {
 	}
 }
 
-// Whether an account added is the first in its pool is worked out under the
-// record's lock, as the config reads then, never as AddChecked first read
-// it: a pool given an account after that read, before the lock's taken,
-// keeps its primary.
 func TestTheFirstInAPoolIsWorkedOutUnderTheRecordsLock(t *testing.T) {
 	acme := "[[pool]]\nid    = \"q7mt\"\nlabel = \"Acme\"\ndirs  = [\"~/Code/acme\"]\n"
 	filled := "[[account]]\nid    = \"extra\"\nlabel = \"Extra\"\npool  = \"q7mt\"\n\n"
 	w := newWorld(t, pooled(defaultPool, acme))
 	registry := w.unasked(t, &user{})
-	// The home directory's asked for each time the config's read, as Acme's
-	// directory is in it: the first read is AddChecked's own, before the
-	// lock.
+	// The first read of the home directory is AddChecked's own, before the lock.
 	read := make(chan struct{}, 8)
 	registry.HomeDir = func() (string, error) {
 		select {
@@ -219,9 +195,6 @@ func TestTheFirstInAPoolIsWorkedOutUnderTheRecordsLock(t *testing.T) {
 	}
 }
 
-// An account added with a new pool has its id first, drawn where its
-// organization isn't known, then the pool's, apart from it, though the draw
-// would give the pool the same.
 func TestANewPoolsIDIsDrawnAfterItsAccountsApartFromIt(t *testing.T) {
 	w := newWorld(t, pooled(defaultPool))
 	registry := w.unasked(t, &user{})
@@ -248,16 +221,11 @@ func TestANewPoolsIDIsDrawnAfterItsAccountsApartFromIt(t *testing.T) {
 	}
 }
 
-// A new pool the config's rules refuse, its label or its directories, is
-// refused before the token's taken, by CheckNewPool, CheckNew and
-// AddChecked alike, with a NewPoolError of AddPool's refusal, writing
-// nothing.
 func TestANewPoolTheRulesRefuseIsRefusedWritingNothing(t *testing.T) {
 	tests := []struct {
 		name string
 		pool accounts.NewPool
-		// is reports whether the refusal is the one wanted.
-		is func(error) bool
+		is   func(error) bool
 	}{
 		{name: "no label", pool: accounts.NewPool{Dirs: []string{"/Code/acme"}}, is: func(err error) bool { return errors.Is(err, accounts.ErrNoPoolLabel) }},
 		{name: "another pool's label", pool: accounts.NewPool{Label: "default", Dirs: []string{"/Code/acme"}}, is: isA[*accounts.PoolLabelTakenError]},
@@ -291,12 +259,8 @@ func TestANewPoolTheRulesRefuseIsRefusedWritingNothing(t *testing.T) {
 	}
 }
 
-// defaultPoolUnfenced is a second pool, Rest, unfenced, beside fencedPool.
 const defaultPoolUnfenced = "[[pool]]\nid    = \"r2d4\"\nlabel = \"Rest\"\n"
 
-// Editing an account into a new pool makes the pool in the one edit that
-// moves it, the pool it leaves told as Left tells it; a new pool refused
-// moves nothing and writes nothing.
 func TestEditMovesAnAccountIntoANewPool(t *testing.T) {
 	was := pooled(defaultPool) + "\n[[account]]\nid    = \"side\"\nlabel = \"Side\"\npool  = \"b2n8\"\n"
 	w := newWorld(t, was)
@@ -324,17 +288,12 @@ func TestEditMovesAnAccountIntoANewPool(t *testing.T) {
 	}
 }
 
-// An account moved into a pool with no accounts, configured or made with
-// it, is marked its primary as the first in it, though the change doesn't
-// ask; one moved into a pool with accounts isn't, that pool's primary
-// marked where the account would take its place.
 func TestAnAccountMovedIntoAPoolIsMarkedItsPrimaryWhereItsTheFirst(t *testing.T) {
 	was := pooled(defaultPool, acmePool) + "\n[[account]]\nid    = \"side\"\nlabel = \"Side\"\npool  = \"b2n8\"\n"
 	acme := "q7mt"
 	tests := []struct {
-		name   string
-		change accounts.Change
-		// then moves side after work, where it's set.
+		name       string
+		change     accounts.Change
 		then       bool
 		wantMarked bool
 	}{
@@ -366,20 +325,15 @@ func TestAnAccountMovedIntoAPoolIsMarkedItsPrimaryWhereItsTheFirst(t *testing.T)
 	}
 }
 
-// isA reports whether err is, or wraps, an E.
 func isA[E error](err error) bool {
 	_, ok := errors.AsType[E](err)
 	return ok
 }
 
-// second is the error of a call that returns a value and an error.
 func second[V any](_ V, err error) error {
 	return err
 }
 
-// A new pool that passes its check is returned as the config would read it,
-// its directories as it would write them and as it resolves them, written
-// nowhere.
 func TestANewPoolCheckedIsGivenAsTheConfigWouldReadIt(t *testing.T) {
 	was := pooled(defaultPool)
 	w := newWorld(t, was)

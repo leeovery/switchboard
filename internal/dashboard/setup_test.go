@@ -9,12 +9,8 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// installed is what the skill step says of a skill it wrote.
 var installed = setup.Said{Mark: setup.Done, Label: "Installed", Detail: "~/.claude/skills/switchboard/SKILL.md"}
 
-// setupScreen is the screen at the Skill step, the four before it passed
-// through, the router up and the accounts working, as frame 9 has it, with
-// the changes given.
 func setupScreen(changes ...func(*Setup)) Setup {
 	said := installed
 	s := Setup{
@@ -30,19 +26,15 @@ func setupScreen(changes ...func(*Setup)) Setup {
 	return s
 }
 
-// inkAt is the ink of the cell at x along row y.
 func inkAt(c *canvas, x, y int) ink {
 	return c.cells[y][x].ink
 }
 
-// setupDrawn is the screen drawn width cells wide and height tall.
 func setupDrawn(s Setup, width, height int) *canvas {
 	c, _ := s.page(width, height, Look{})
 	return c
 }
 
-// inksFrom says where the n cells from x along row y aren't all in k: "" where
-// they are.
 func inksFrom(c *canvas, x, y, n int, k ink) string {
 	for i := range n {
 		if got := inkAt(c, x+i, y); got != k {
@@ -70,8 +62,8 @@ func TestSetupsTabsTellEachStepsState(t *testing.T) {
 		name   string
 		step   SetupStep
 		passed []SetupStep
-		// at is the tab's first cell, and want its words, then the inks of
-		// its first cell and of its number's.
+		// at is the tab's first cell; want is its words, then the inks of its first cell
+		// and of its number's.
 		at           int
 		want         string
 		ink, numeral ink
@@ -107,7 +99,7 @@ func TestSetupsStatusLineSaysItsPartsApart(t *testing.T) {
 		name   string
 		status []setup.Part
 		want   string
-		// inks are the inks of the cells at their columns.
+		// inks are by column.
 		inks map[int]ink
 	}{
 		{name: "a part that's up, then one told alone, a faint dot between", status: []setup.Part{{Standing: setup.PartUp, Words: "router up, healthy"}, {Words: "3 accounts, 2 working"}},
@@ -225,8 +217,7 @@ func TestSetupsKeyLineHasThePagesKeysLeftAndOnwardRight(t *testing.T) {
 	}
 }
 
-// The least: the title row's name and tabs whole, two cells clear of the
-// edge, 95 columns; and leastSetupBody rows under the chrome, 25.
+// The title row's name and tabs take 95 columns, two cells clear of the edge.
 func TestSetupBelowItsLeastSaysToMakeTheTerminalLarger(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -343,8 +334,7 @@ func TestAPurposeKeepsTheLinesThePageBreaksItInto(t *testing.T) {
 	}
 }
 
-// tallPage is a page of 20 facts, each a row and a blank row after it: 39
-// rows under its heading.
+// 20 facts, each a row and a blank row: 39 rows under the heading.
 func tallPage() setupPage {
 	page := setupPage{name: "TALL", onward: onward("finish")}
 	for i := range 20 {
@@ -353,19 +343,14 @@ func tallPage() setupPage {
 	return page
 }
 
-// A page taller than its rows, at setup's least, 25 rows: its heading on
-// row 4, then 17 rows under it, from row 6 to 22, the last saying what's
-// out of view while it scrolls; the key line on row 24, whatever's
-// scrolled.
 func TestAPageTallerThanItsRowsScrolls(t *testing.T) {
 	tests := []struct {
 		name   string
 		scroll int
-		// first is the first fact shown, on row at, and out what row 22 says.
-		at    int
-		first string
-		out   string
-		want  Scrolling
+		at     int
+		first  string
+		out    string
+		want   Scrolling
 	}{
 		{name: "at the top, saying what's below", scroll: 0, at: 6, first: "fact 1",
 			out: "▼ 23 more below   ·   j/k to scroll", want: Scrolling{Most: 23, Page: 16}},
@@ -399,10 +384,8 @@ func TestAPageTallerThanItsRowsScrolls(t *testing.T) {
 	}
 }
 
-// A Skill page whose fact says 200 words of six cells, at setup's least,
-// 95×25: its purpose wraps onto two rows, then a blank row, then the fact,
-// its detail eleven words a row in its 69 cells, 19 rows; 22 rows under the
-// heading, in 17, so 16 a page over the line saying what's out of view.
+// The fact's 200 words of six cells go eleven to a row of 69 cells: 19 rows, after
+// the purpose's two and a blank, 22 in all, 16 a page at 95×25.
 func TestTheScreenScrollsItsPageAsItSaysItDoes(t *testing.T) {
 	words := make([]string, 200)
 	for i := range words {
@@ -415,8 +398,6 @@ func TestTheScreenScrollsItsPageAsItSaysItDoes(t *testing.T) {
 		t.Fatalf("the page scrolls %+v, want %+v", scrolling, want)
 	}
 	rows := textOf(s.Draw(95, 25, Look{}))
-	// Scrolled 3 rows, past the purpose and the blank row under it: the
-	// fact's first row on row 6, each row of its detail eleven words on.
 	for i := range scrolling.Page {
 		lead := []string{words[i*11]}
 		if i == 0 {

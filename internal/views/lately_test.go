@@ -13,8 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// latelyOf are the events given, newest first, numbered from the oldest, as
-// the router's document gives them.
 func latelyOf(events ...status.Event) status.Document {
 	for i := range events {
 		events[i].ID = len(events) - i
@@ -22,13 +20,10 @@ func latelyOf(events ...status.Event) status.Document {
 	return status.Document{Source: status.SourceRouter, Events: events}
 }
 
-// lately are doc's events as LATELY tells them at now, n at most, as Lately
-// has them of its moment then.
 func lately(doc status.Document, now time.Time, n int) []views.Sentence {
 	return views.Lately(doc.At(now, claude.Policy()), n, views.SessionDirs{})
 }
 
-// sentenceOf is the one sentence LATELY tells of e, told at now.
 func sentenceOf(t *testing.T, e status.Event, now time.Time) views.Sentence {
 	t.Helper()
 	got := lately(latelyOf(e), now, 12)
@@ -46,8 +41,7 @@ func TestLATELYTellsEachKindOfEventInItsSentence(t *testing.T) {
 		event           status.Event
 		full, short     string
 		subject, object string
-		// shortObject is the short sentence's object, where it isn't the
-		// full one's.
+		// Empty where the short sentence's object is the full one's.
 		shortObject string
 	}{
 		{name: "a session starting on the router's best", event: status.Event{Kind: status.EventStarted, Account: "side", Session: "c61b2f8d-04a7", Reason: status.ReasonNew},
@@ -200,11 +194,6 @@ func TestLATELYNamesAccountsApartAndASessionByItsFirstFourCharacters(t *testing.
 	}
 }
 
-// LATELY names a session by its directory's last part, as the Log does: as
-// its event carries it, so a line's name never changes as its session cools;
-// else as the router lists it, else as the lines held last name it; by its
-// short id where none names one. Its subject is a plain part, as the short
-// id's is.
 func TestLATELYNamesASessionByItsDirectory(t *testing.T) {
 	const session = "c61b2f8d-04a7"
 	now := at(16, 0)
@@ -216,7 +205,7 @@ func TestLATELYNamesASessionByItsDirectory(t *testing.T) {
 	held := listHeldOf([]ledger.Line{in("/code/infra", line(session, opus, "work", status.ReasonNew, now.Add(-time.Hour), hourUsage))}, nil, now)
 	tests := []struct {
 		name string
-		// dir is the directory the event carries: none for "".
+		// "" where the event carries no directory.
 		dir  string
 		dirs views.SessionDirs
 		want string
@@ -256,8 +245,6 @@ func TestLATELYNamesASessionByItsDirectory(t *testing.T) {
 	}
 }
 
-// A move whose reason says nothing ends at its accounts, with no colon after
-// them.
 func TestLATELYTellsAMoveOfNoReasonWithoutAColon(t *testing.T) {
 	moved := sentenceOf(t, status.Event{At: at(13, 0), Kind: status.EventMoved, Session: "db8a71e3", From: "personal", To: "work"}, at(16, 0))
 	if got, want := moved.Full.String(), "db8a moved personal → work"; got != want {
@@ -282,12 +269,8 @@ func TestLATELYTellsTheKindsItKnowsNewestFirstNAtMost(t *testing.T) {
 	}
 }
 
-// heldLine is the id of heldBackAt's cap, limit or refusal.
 const heldLine = 24
 
-// movedBy is a session's move off work, counted in the line of the event
-// with the id given: as a router from before forced_by gives a limit's, by
-// the limit's id alone, where old is set.
 func movedBy(id int, session string, line int, old bool) status.Event {
 	e := status.Event{ID: id, At: at(14, 31), Kind: status.EventMoved, Session: session, From: "work", To: "side", Reason: "moved: work is at its reserve", ForcedBy: line}
 	if old {
@@ -296,9 +279,6 @@ func movedBy(id int, session string, line int, old bool) status.Event {
 	return e
 }
 
-// heldBackAt are a cap, a limit or a refusal, of the kind given, that moved
-// three sessions to side, each move counted in its line, as movedBy has
-// them, between two sessions starting.
 func heldBackAt(kind string, old bool) status.Document {
 	return status.Document{Source: status.SourceRouter, Events: []status.Event{
 		{ID: 28, At: at(14, 41), Kind: status.EventStarted, Account: "side", Session: "c61b2f8d", Reason: status.ReasonNew},
@@ -308,9 +288,6 @@ func heldBackAt(kind string, old bool) status.Document {
 	}}
 }
 
-// heldWorkLately is work held at 14:31 as its subscription ended, its two
-// sessions moving to side as their next requests came, and room again at
-// 15:30 as a read came back clean.
 func heldWorkLately() status.Document {
 	lapsed := "subscription lapsed"
 	moved := func(id int, session string) status.Event {

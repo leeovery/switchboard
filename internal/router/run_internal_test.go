@@ -39,15 +39,12 @@ func TestServers(t *testing.T) {
 func TestAStoppingRouterWaitsAWhileForItsRoutedRequestsToUnwind(t *testing.T) {
 	tests := []struct {
 		name string
-		// routed and passed are how long a routed request in flight, and one
-		// passed through, take to finish: zero where there's none.
+		// How long each takes to finish, zero for no such request.
 		routed, passed time.Duration
-		// upgrades is set where the routed request upgrades its connection,
-		// which closing the server leaves open.
+		// Closing the server leaves an upgraded connection open.
 		upgrades bool
 		wantWait time.Duration
-		// wantLeft is how many requests the router warns are still in flight,
-		// once it gives up waiting: none for no warning.
+		// Zero if there's no warning.
 		wantLeft int
 	}{
 		{name: "none in flight"},
@@ -63,10 +60,10 @@ func TestAStoppingRouterWaitsAWhileForItsRoutedRequestsToUnwind(t *testing.T) {
 				log := logstest.Capture(t)
 				r := newTestRouter(t, at(start), &stubProber{})
 				assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "side", reason: reasonNew}, start)
-				// The routed request goes out on side, and the one passed through
+				// The routed request goes out on side, the one passed through
 				// on work's token, which it carries.
 				r.proxy.transport = &scriptedUpstream{answers: map[string][]answer{sideToken: {after(tt.routed, served)}, workToken: {after(tt.passed, served)}}}
-				// The clients of any requests still in flight go as the test ends.
+				// The clients go only as the test ends.
 				clients, gone := context.WithCancel(t.Context())
 				defer gone()
 				if tt.routed > 0 {
@@ -102,7 +99,7 @@ func TestAStoppingRouterWaitsAWhileForItsRoutedRequestsToUnwind(t *testing.T) {
 func TestTheControlAPIAnswersAnAskItAcceptedAsItCloses(t *testing.T) {
 	paths := []struct {
 		name string
-		// close closes the router's control API, as the path it's on does.
+		// One of the two ways the router closes it.
 		close func(ctx context.Context, r *Router, control controlServer, held *handover.Held)
 	}{
 		{
@@ -124,8 +121,7 @@ func TestTheControlAPIAnswersAnAskItAcceptedAsItCloses(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				logstest.Capture(t)
 				r := newTestRouter(t, at(start), &stubProber{})
-				// The ask is accepted, and answered once answer closes, as on a
-				// machine far behind.
+				// It's accepted at once, but answered only once answer closes.
 				asked, answer := make(chan struct{}), make(chan struct{})
 				control := newControlServer(delayed("/health", r.Control(), func(*http.Request) {
 					close(asked)
@@ -163,12 +159,9 @@ func TestTheControlAPIAnswersAnAskItAcceptedAsItCloses(t *testing.T) {
 func TestTheControlAPIHoldsTheStopUpNoLongerThanItsWait(t *testing.T) {
 	tests := []struct {
 		name string
-		// open opens a request to the control API, served on ln, that the
-		// router doesn't answer at once, and returns what's closed as its
-		// client finds it ended.
+		// The channel closes as the client finds the request ended.
 		open func(t *testing.T, ln *pipes) <-chan struct{}
-		// wantWait is how long closing the control API takes, but where
-		// wantShorter is set, when it's less than controlCloseWait.
+		// With wantShorter, anything less than controlCloseWait.
 		wantWait    time.Duration
 		wantShorter bool
 	}{
@@ -229,8 +222,6 @@ func TestAStoppingRouterClosesItsControlAPIWhileItsRequestsDrain(t *testing.T) {
 		logstest.Capture(t)
 		r := newTestRouter(t, at(start), &stubProber{})
 		r.cfg.DrainFor = 10 * time.Second
-		// A request in flight at the proxy runs until it's cut off, as does a
-		// request the control API has accepted.
 		proxy := newProxyServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) { <-req.Context().Done() }))
 		proxied := servePipes(t, proxy.Server)
 		control := newControlServer(delayed("/sessions", r.Control(), func(req *http.Request) { <-req.Context().Done() }))
@@ -271,8 +262,7 @@ func TestWhatARequestTheControlAPIAcceptedChangesIsChangedOnceItCloses(t *testin
 	synctest.Test(t, func(t *testing.T) {
 		logstest.Capture(t)
 		r := newTestRouter(t, at(start), &stubProber{})
-		// The pin is made a moment after the request is cut off, as by a
-		// handler held up, as on a lock.
+		// As by a handler held up on a lock, once its request is cut off.
 		control := newControlServer(delayed("/pin", r.Control(), func(req *http.Request) {
 			<-req.Context().Done()
 			time.Sleep(time.Millisecond)
@@ -292,8 +282,6 @@ func TestWhatARequestTheControlAPIAcceptedChangesIsChangedOnceItCloses(t *testin
 	})
 }
 
-// delayed returns next, but for a request for path, which waits as wait says
-// first.
 func delayed(path string, next http.Handler, wait func(req *http.Request)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == path {
@@ -303,8 +291,6 @@ func delayed(path string, next http.Handler, wait func(req *http.Request)) http.
 	})
 }
 
-// holdAProxy holds a listener, as a router restarting in place holds its
-// proxy's, until the test ends.
 func holdAProxy(t *testing.T) *handover.Held {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -319,8 +305,6 @@ func holdAProxy(t *testing.T) *handover.Held {
 	return held
 }
 
-// servePipes serves srv on a listener of in-memory connections until the
-// test ends, and returns the listener.
 func servePipes(t *testing.T, srv *http.Server) *pipes {
 	t.Helper()
 	ln := &pipes{conns: make(chan net.Conn), closed: make(chan struct{})}
@@ -329,8 +313,8 @@ func servePipes(t *testing.T, srv *http.Server) *pipes {
 	return ln
 }
 
-// pipes is a listener whose connections are in memory, as net.Pipe makes
-// them, so a server and its clients run within a synctest bubble.
+// pipes connects in memory, so a server and its clients can run in a synctest
+// bubble.
 type pipes struct {
 	conns   chan net.Conn
 	closed  chan struct{}
@@ -355,14 +339,10 @@ func (p *pipes) Addr() net.Addr {
 	return pipeAddr{}
 }
 
-// client returns a client of the router whose control API is served on p,
-// which finds nothing listening once p is closed.
 func (p *pipes) client() *Client {
 	return &Client{http: &http.Client{Transport: p.transport()}}
 }
 
-// transport returns a transport whose every connection is to p, which finds
-// nothing listening once p is closed.
 func (p *pipes) transport() *http.Transport {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil

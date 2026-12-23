@@ -8,29 +8,23 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// Prime is the priming schedule, as the document gives it: the day, in local
-// time, the key of the window a prime starts, and each account's daily
-// prime, in the order they fall. It's zero when priming is off.
+// Prime is zero if priming is off.
 type Prime struct {
-	// Day is the part of each day the resets are spread over, such as
-	// "08:00-23:00": an end before the start is past midnight.
-	Day string `json:"day"`
-	// Window is the key of the window a prime starts, such as "5h".
+	// In local time, such as "08:00-23:00". An end before the start is past
+	// midnight.
+	Day    string `json:"day"`
 	Window string `json:"window"`
 	Slots  []Slot `json:"slots"`
 }
 
-// Slot is an account's daily prime.
 type Slot struct {
 	Account string `json:"account"`
-	// At is the local time of day the account is primed, such as "03:50".
+	// A local time of day, such as "03:50".
 	At string `json:"at"`
-	// Next is when the router next primes the account, as its windows stand:
-	// zero in a document that isn't the router's.
+	// Zero unless the router built the document.
 	Next time.Time `json:"next,omitzero"`
 }
 
-// Priming is the schedule as the document gives it.
 func Priming(s prime.Schedule) Prime {
 	p := Prime{Day: s.Day().String(), Window: s.Window()}
 	for _, slot := range s.Slots() {
@@ -39,19 +33,13 @@ func Priming(s prime.Schedule) Prime {
 	return p
 }
 
-// Coming is what comes next of priming on an account, at a time: its window
-// a prime starts resetting, or the router priming it.
 type Coming struct {
-	// What says which, as status and the dashboard show it: "next reset" or
-	// "next prime".
+	// "next reset" or "next prime".
 	What    string
 	Account Account
 	At      time.Time
 }
 
-// coming is what comes next of priming at the moment, as the document gives
-// it: of the windows a prime starts, the next to reset, as they stand then,
-// and the next prime the router has due. It's none when priming is off.
 func (m Moment) coming() []Coming {
 	var coming []Coming
 	if a, at, ok := m.nextReset(); ok {
@@ -63,9 +51,6 @@ func (m Moment) coming() []Coming {
 	return coming
 }
 
-// nextReset returns the account whose window a prime starts resets first
-// after the moment, as it stands then, and when, reporting false when none is
-// running, or priming is off.
 func (m Moment) nextReset() (Account, time.Time, bool) {
 	var first Account
 	var at time.Time
@@ -81,8 +66,6 @@ func (m Moment) nextReset() (Account, time.Time, bool) {
 	return first, at, !at.IsZero()
 }
 
-// nextPrime returns the account the router primes next, and when, reporting
-// false when the document isn't the router's, or priming is off.
 func (d Document) nextPrime() (Account, time.Time, bool) {
 	slots := slices.DeleteFunc(slices.Clone(d.Prime.Slots), func(s Slot) bool { return s.Next.IsZero() })
 	if len(slots) == 0 {
@@ -96,9 +79,6 @@ func (d Document) nextPrime() (Account, time.Time, bool) {
 	return account, first.Next, true
 }
 
-// primeOf is when the router next primes the account with the given id, as
-// its daily prime gives it: zero where the document doesn't say, as one that
-// isn't the router's doesn't, or priming is off.
 func (d Document) primeOf(id string) time.Time {
 	i := slices.IndexFunc(d.Prime.Slots, func(s Slot) bool { return s.Account == id })
 	if i < 0 {
@@ -107,10 +87,6 @@ func (d Document) primeOf(id string) time.Time {
 	return d.Prime.Slots[i].Next
 }
 
-// notStartedNote says what a window that has lapsed on an account reads: that
-// it hasn't started, and when the router next primes the account, next,
-// where it says, as primeOf has it, in now's time zone, such as "not started
-// · next prime Tue 03:50".
 func notStartedNote(next, now time.Time) string {
 	if next.IsZero() {
 		return notStarted

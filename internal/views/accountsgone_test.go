@@ -12,17 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Seen from Default, an Accounts page counts the accounts no longer here
-// that the period's days name, whose work its all accounts' totals count
-// though no row is theirs: work, moved to Acme, and team, removed, each
-// once, however many days name it; an account that did no work in the
-// period, as one moved out before it began, none; one whose day of the
-// period holds its limits alone, as LIMITS counts them; a past period, by
-// its own days; the requests none answered, which are no account's, none;
-// and an account moved back into the pool, or removed and configured
-// again, none, as each has a row of its own again. The accounts removed are
-// those the accounts record keeps that the config doesn't configure, as
-// status.RemovedOf gives them.
 func TestAnAccountsPageCountsTheAccountsNoLongerHereItsDaysName(t *testing.T) {
 	work := func(date string) ledger.Summary {
 		return day(date, account("personal", sent("claude-opus-5-5", 2, inputUsage)), account("work", sent("claude-opus-5-5", 3, inputUsage)))

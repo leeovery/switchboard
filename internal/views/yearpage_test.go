@@ -12,15 +12,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionsOf are a model's requests, its sessions those with the ids given,
-// as a summary of version 4 names them.
 func sessionsOf(m ledger.ModelDay, ids ...string) ledger.ModelDay {
 	m.Sessions, m.SessionIDs = len(ids), ids
 	return m
 }
 
-// usedBy is an account's day of the models given, its sessions theirs, each
-// once.
 func usedBy(id string, models ...ledger.ModelDay) ledger.AccountDay {
 	a := account(id, models...)
 	for _, m := range models {
@@ -32,8 +28,6 @@ func usedBy(id string, models ...ledger.ModelDay) ledger.AccountDay {
 	return a
 }
 
-// withLimits is the account's day, on which it reached the limits of the
-// windows given.
 func withLimits(a ledger.AccountDay, windows ...string) ledger.AccountDay {
 	for _, w := range windows {
 		a.Limits = append(a.Limits, ledger.Limit{Window: w, At: now})
@@ -41,16 +35,6 @@ func withLimits(a ledger.AccountDay, windows ...string) ledger.AccountDay {
 	return a
 }
 
-// overTheYear are the days from Monday 6 October 2025, the grid's first, to
-// today, Wednesday 7 October 2026, the last 12 months from the 8th:
-//   - the 6th, before them, work's 900 requests of Opus 5;
-//   - the 8th, work's Opus 5, in session A, and its 5-hour limit;
-//   - 2 March, of a summary of version 3, which names its accounts' sessions
-//     but not its models': work's Opus 5.5, of sessions B and C, and side's
-//     Sonnet 5.5, of D;
-//   - yesterday, work's Opus 5.5, of B and E, and both its limits, and
-//     side's Haiku 4.5, of D;
-//   - today, work's Opus 5.5, of E, and a request no account answered.
 var overTheYear = daysFrom("2025-10-06",
 	day("2025-10-06", usedBy("work", sessionsOf(sent("claude-opus-5", 900, inputUsage), sessionA))),
 	day("2025-10-08", withLimits(usedBy("work", sessionsOf(sent("claude-opus-5", 10, inputUsage), sessionA)), "5h")),
@@ -66,15 +50,10 @@ var overTheYear = daysFrom("2025-10-06",
 		usedBy("work", sessionsOf(sent("claude-opus-5-5", 2, inputUsage), sessionE))),
 )
 
-// yearOf is the Year's page asked for of the days given, at now, of a ledger
-// that doesn't tell where it began.
 func yearOf(days []ledger.Summary, ask views.YearAsk) views.YearPage {
 	return yearBegun(days, "", ask)
 }
 
-// yearBegun is the Year's page asked for of the days given, at now, of a
-// ledger that tells it began on the day with the date given: of "", one that
-// doesn't tell.
 func yearBegun(days []ledger.Summary, began string, ask views.YearAsk) views.YearPage {
 	in := input(days)
 	if began != "" {
@@ -83,8 +62,6 @@ func yearBegun(days []ledger.Summary, began string, ask views.YearAsk) views.Yea
 	return views.NewPast(in, days).Year(ask)
 }
 
-// gridOf is the grid's weeks, a string each, a day a character: its level,
-// or - where it's left out.
 func gridOf(weeks []views.GridWeek) []string {
 	grid := make([]string, len(weeks))
 	for i, w := range weeks {
@@ -101,10 +78,6 @@ func gridOf(weeks []views.GridWeek) []string {
 	return grid
 }
 
-// The grid is the 53 weeks to this week, from the first day of the week a
-// year back: the days to come this week left out, and those of the first
-// week before the 12 months drawn at their levels, though the cuts are the
-// 12 months' active days' alone. A day of no requests is at level 0.
 func TestTheYearsGridIsTheFiftyThreeWeeksToThisWeek(t *testing.T) {
 	page := yearOf(overTheYear, views.YearAsk{})
 
@@ -112,8 +85,7 @@ func TestTheYearsGridIsTheFiftyThreeWeeksToThisWeek(t *testing.T) {
 	if len(grid) != 53 {
 		t.Fatalf("the grid has %d weeks, want 53", len(grid))
 	}
-	// Of 10, 6, 4 and 3 requests, the cuts are those at 1, 2 and 3: 4, 6
-	// and 10; 900, the 6th's, is beyond them all.
+	// 900, the 6th's, is outside the 12 months, so outside the cuts.
 	if want := []int{4, 6, 10}; !slices.Equal(page.Cuts, want) {
 		t.Errorf("the cuts are %v, want %v, the 12 months' alone", page.Cuts, want)
 	}
@@ -127,10 +99,6 @@ func TestTheYearsGridIsTheFiftyThreeWeeksToThisWeek(t *testing.T) {
 	}
 }
 
-// A month's name sits over the first week holding 4 or more of its days,
-// days still to come among them, today's month the current one: as the
-// frames' Thursday 1 October 2026 has them, Oct at 14 to Oct at 118, two
-// cells a week from 14.
 func TestEachMonthsNameSitsOverTheFirstWeekHoldingFourOfItsDays(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 42, 7, 0, time.Local)
 	days := daysTo("2025-09-29", at)
@@ -155,10 +123,7 @@ func TestEachMonthsNameSitsOverTheFirstWeekHoldingFourOfItsDays(t *testing.T) {
 	}
 }
 
-// Today's month, where no week holds 4 of its days yet, is named over the
-// week holding its 1st: on Saturday 1 August 2026, weeks from Monday, the
-// grid's last week holds two of August's days, and Aug sits over it, at 118,
-// July's name 4 weeks before it.
+// 1 August 2026 is a Saturday, so the grid's last week holds two of August's days.
 func TestTheCurrentMonthIsNamedOverTheWeekOfItsFirstTillAWeekHoldsFourOfItsDays(t *testing.T) {
 	at := time.Date(2026, 8, 1, 10, 0, 0, 0, time.Local)
 	days := daysTo("2025-07-28", at)
@@ -173,10 +138,6 @@ func TestTheCurrentMonthIsNamedOverTheWeekOfItsFirstTillAWeekHoldsFourOfItsDays(
 	}
 }
 
-// The months' names never run into each other, each three cells over weeks
-// two cells apart, and today's month is always named, on each day of a leap
-// year, weeks from Monday or from Sunday: the month the grid begins part-way
-// through, whose name would sit a week before the next's, left out.
 func TestTheMonthsNamesNeverRunIntoEachOther(t *testing.T) {
 	for at := onAt("2028-01-01", "10:00"); at.Year() == 2028; at = at.AddDate(0, 0, 1) {
 		in := input(nil)
@@ -197,10 +158,6 @@ func TestTheMonthsNamesNeverRunIntoEachOther(t *testing.T) {
 	}
 }
 
-// The month the grid begins part-way through is named over its first week
-// where the next month's name is 2 weeks or more on, and left out where it's
-// a week on: on Friday 1 January 2027, weeks from Sunday, the first week
-// holds 28 to 31 December and 1 to 3 January.
 func TestTheMonthTheGridBeginsPartWayThroughIsNamedWhereThereIsRoom(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -224,11 +181,6 @@ func TestTheMonthTheGridBeginsPartWayThroughIsNamedWhereThereIsRoom(t *testing.T
 	}
 }
 
-// A pool's Year counts its numbers from the pool's first work: Acme's read
-// holds work's day of 1 September, from before Acme began, its work
-// Default's and emptied, its 5-hour limit kept, as an account's windows are
-// its own; begun on 6 October, Acme's limits are that day's 7-day one alone,
-// and BY MONTH lists October alone.
 func TestAPoolsYearCountsItsNumbersFromItsFirstWork(t *testing.T) {
 	days := daysFrom("2026-09-01",
 		day("2026-09-01", withLimits(usedBy("work", sessionsOf(sent("claude-opus-5-5", 2, inputUsage), sessionA)), "5h")),
@@ -251,15 +203,11 @@ func TestAPoolsYearCountsItsNumbersFromItsFirstWork(t *testing.T) {
 	}
 }
 
-// pooled is the account's day, its work recorded in the pool with the id
-// given.
 func pooled(a ledger.AccountDay, pool string) ledger.AccountDay {
 	a.Pool = pool
 	return a
 }
 
-// The 12 months' plans cost 12 months, a 29 February in them or not, as
-// their months' do.
 func TestAWholeYearsPlansCostTwelveMonths(t *testing.T) {
 	tests := []struct {
 		name string
@@ -275,7 +223,6 @@ func TestAWholeYearsPlansCostTwelveMonths(t *testing.T) {
 			days := daysTo(from.Format(time.DateOnly), tt.now, day(from.AddDate(0, 0, 7).Format(time.DateOnly), usedBy("work", sessionsOf(sent("claude-opus-5-5", 10, inputUsage), sessionA))))
 			in := input(days)
 			in.From, in.Now = from, tt.now
-			// Work's $200 and side's $20 a month.
 			if got := jsonOf(t, views.NewPast(in, days).Year(ask).Numbers.Cost); got != "2640" {
 				t.Errorf("the year's plans cost %s, want 2640, 12 months'", got)
 			}
@@ -283,10 +230,6 @@ func TestAWholeYearsPlansCostTwelveMonths(t *testing.T) {
 	}
 }
 
-// The numbers count the 12 months alone, every account's: each session once,
-// however many days and accounts it ran on; the limits by window; the worth
-// against the plans of the accounts on one known, priced a year; the
-// busiest day and the longest run.
 func TestTheYearsNumbersCountTheTwelveMonths(t *testing.T) {
 	tests := []struct {
 		name string
@@ -294,23 +237,19 @@ func TestTheYearsNumbersCountTheTwelveMonths(t *testing.T) {
 		want string
 	}{
 		{
-			// $5 + $6 + $5 + $4 of 23 requests, against work's $200 and
-			// side's $20 a month, over the year's 365 days.
+			// $5 + $6 + $5 + $4 over 23 requests, against $220 a month over 365 days.
 			name: "all use",
 			want: `{"Requests":23,"Sessions":5,"Limits":{"5h":2,"7d":1},"worth":20,"cost":2640,"against":0.007575757575757576,"plans":{"known":2,"of":3},` +
 				`"BusiestDay":"2025-10-08","LongestRun":2,"Share":null,"FirstUsed":""}`,
 		},
 		{
-			// Work's own, against its own plan.
 			name: "an account's alone", ask: views.YearAsk{Account: "work"},
 			want: `{"Requests":17,"Sessions":4,"Limits":{"5h":2,"7d":1},"worth":17,"cost":2400,"against":0.007083333333333333,"plans":{"known":1,"of":1},` +
 				`"BusiestDay":"2025-10-08","LongestRun":2,"Share":null,"FirstUsed":""}`,
 		},
 		{
-			// Opus 5.5's: its sessions B and E counted once, and 2 March's
-			// two, of a summary that names no model's, added up, as they
-			// can't be told apart; $12 of the year's $20; no limits, which
-			// are an account's, and no plans.
+			// Sessions B and E count once, plus 2 March's two, which a version 3 summary doesn't
+			// name: $12 of the year's $20.
 			name: "a version's alone", ask: views.YearAsk{Version: "Opus 5.5"},
 			want: `{"Requests":8,"Sessions":4,"Limits":null,"worth":12,"BusiestDay":"2026-10-06","LongestRun":2,"Share":0.6,"FirstUsed":"2026-03-02"}`,
 		},
@@ -324,11 +263,6 @@ func TestTheYearsNumbersCountTheTwelveMonths(t *testing.T) {
 	}
 }
 
-// Filtered to a version, a day's sessions are those it names, each once over
-// the days, and besides them the count of each model's day that names none:
-// side's day of Haiku 4.5 holds one model's day naming session D, and
-// another's of 3 sessions, kept from a summary of version 3, naming none;
-// and the day after, D again.
 func TestAVersionsSessionsAddTheCountOfAModelsDayThatNamesNone(t *testing.T) {
 	days := daysFrom("2026-10-06",
 		day("2026-10-06", ledger.AccountDay{
@@ -345,9 +279,6 @@ func TestAVersionsSessionsAddTheCountOfAModelsDayThatNamesNone(t *testing.T) {
 	}
 }
 
-// Filtered to a version, a model's day that names some of its sessions adds
-// those it doesn't to those it names, as ModelDay.Unnamed counts them: side's
-// day of Haiku 4.5 counts 3 sessions, naming D alone.
 func TestAVersionsSessionsAddThoseAModelsDayCountsButDoesntName(t *testing.T) {
 	someNamed := ledger.ModelDay{Model: "claude-haiku-4-5", Upstream: 3, Sessions: 3, SessionIDs: []string{sessionD}, Usage: []byte(inputUsage)}
 	side := account("side", someNamed)
@@ -359,8 +290,6 @@ func TestAVersionsSessionsAddThoseAModelsDayCountsButDoesntName(t *testing.T) {
 	}
 }
 
-// Filtered, the grid shades what's shown alone, its cuts re-scaled to its
-// active days.
 func TestAFilteredGridShadesWhatsShownAlone(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -387,10 +316,6 @@ func TestAFilteredGridShadesWhatsShownAlone(t *testing.T) {
 	}
 }
 
-// BY MONTH is a row a month, the first of the 12 months priced and marked
-// from their first day, so a part month never reads as a whole one, the
-// month the ledger began recording in from then, as the ledger tells it,
-// never as the first day it holds, and the month so far marked so.
 func TestByMonthMarksTheMonthTheLedgerBeganAndTheMonthSoFar(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -399,15 +324,13 @@ func TestByMonthMarksTheMonthTheLedgerBeganAndTheMonthSoFar(t *testing.T) {
 		want  []string
 	}{
 		{
-			// The 12 months begin on 8 October 2025: its 24 days of the
-			// plans' $220 a month cost 24 × 12/365 of it.
+			// 24 days from 8 October 2025, at $220 × 12/365 a day.
 			name: "a ledger from before the 12 months",
 			days: overTheYear, began: "2025-10-06",
 			want: []string{"2025-10 cost 173.58904109589 from 2025-10-08 so far false", "2026-10 cost 220 from  so far true"},
 		},
 		{
-			// September from the ledger's first day, the 15th, is 16 days at
-			// 12/365 of a month: there's no worth for the days before it.
+			// September from the 15th is 16 days.
 			name: "a ledger begun on 15 September",
 			days: daysFrom("2026-09-15", busy("2026-09-15", 3)), began: "2026-09-15",
 			want: []string{"2026-09 cost 115.72602739726 from 2026-09-15 so far false", "2026-10 cost 220 from  so far true"},
@@ -439,17 +362,11 @@ func TestByMonthMarksTheMonthTheLedgerBeganAndTheMonthSoFar(t *testing.T) {
 	}
 }
 
-// monthRowOf says what a test asks of a BY MONTH row: its month, its
-// plans' cost, from when it's counted and whether it's the month so far.
 func monthRowOf(t *testing.T, row views.MonthRow) string {
 	t.Helper()
 	return fmt.Sprintf("%s cost %s from %s so far %t", row.Month.Month, jsonOf(t, row.Cost), row.From, row.SoFar)
 }
 
-// Filtered to a version, BY MONTH is a row a month it was used in, with its
-// share of the month's worth, the month it was first used in from then; and
-// a row before them for the months before it, naming the version of its
-// family used most then.
 func TestAVersionsMonthsAreThoseItWasUsedIn(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -490,8 +407,6 @@ func TestAVersionsMonthsAreThoseItWasUsedIn(t *testing.T) {
 	}
 }
 
-// The version shown is as the version table names it, its shade with it; or,
-// one the table doesn't name, by its name and its family alone.
 func TestTheVersionShownIsTheTablesWithItsShade(t *testing.T) {
 	days := daysFrom("2026-10-07", day("2026-10-07", account("work", sent("claude-opus-5-5", 1, inputUsage), sent("claude-opus-9", 1, inputUsage))))
 	tests := []struct {
@@ -509,9 +424,6 @@ func TestTheVersionShownIsTheTablesWithItsShade(t *testing.T) {
 	}
 }
 
-// v cycles through the versions used in the 12 months, in the version
-// table's order, those it doesn't name after them, and the configured
-// accounts, in the config's order: none of one alone.
 func TestVCyclesTheVersionsUsedAndTheAccounts(t *testing.T) {
 	days := daysFrom("2026-10-06",
 		day("2026-10-06", account("work", sent("claude-haiku-4-5", 1, inputUsage), sent("claude-opus-9", 1, inputUsage))),
@@ -532,9 +444,6 @@ func TestVCyclesTheVersionsUsedAndTheAccounts(t *testing.T) {
 	}
 }
 
-// The Past's versions are those the last 12 months used, as the Year's page
-// of them lists them: not those of the grid's days before them alone, as
-// Opus 4.5's of 6 October 2025.
 func TestThePastsVersionsAreThoseTheTwelveMonthsUsed(t *testing.T) {
 	days := daysFrom("2025-10-06",
 		day("2025-10-06", account("work", sent("claude-opus-4-5", 1, inputUsage))),
@@ -550,8 +459,6 @@ func TestThePastsVersionsAreThoseTheTwelveMonthsUsed(t *testing.T) {
 	}
 }
 
-// BY MONTH's bars are split by the families whose requests were worth
-// anything in its months, in the version table's order.
 func TestTheBarsFamiliesAreThoseOfAnyWorth(t *testing.T) {
 	days := daysFrom("2026-09-30",
 		day("2026-09-30", account("work", sent("claude-haiku-4-5", 1, inputUsage))),
@@ -562,8 +469,6 @@ func TestTheBarsFamiliesAreThoseOfAnyWorth(t *testing.T) {
 	}
 }
 
-// The key rounds each cut to the nearest 50, but one under 50, which it
-// keeps as it is.
 func TestTheKeyRoundsTheCutsToFifty(t *testing.T) {
 	days := daysFrom("2026-10-01", busy("2026-10-01", 30), busy("2026-10-02", 449), busy("2026-10-03", 475), busy("2026-10-04", 1020))
 	page := yearOf(days, views.YearAsk{})
@@ -579,7 +484,6 @@ func TestTheKeyRoundsTheCutsToFifty(t *testing.T) {
 	}
 }
 
-// An empty ledger draws the grid at level 0, with no cuts and no numbers.
 func TestAnEmptyLedgersYearIsAllLevelZero(t *testing.T) {
 	page := yearOf(daysFrom("2026-10-07"), views.YearAsk{})
 	for _, w := range page.Weeks {
@@ -594,10 +498,6 @@ func TestAnEmptyLedgersYearIsAllLevelZero(t *testing.T) {
 	}
 }
 
-// The Year's days are read from its grid's first day, the first of the week a
-// year back, or of the week of a calendar year's 1 January; or from the 12
-// months' first, where that's before it, as on Monday 6 March 2028, weeks
-// from Monday, the 12 months holding 29 February.
 func TestTheYearIsReadFromItsGridsFirstDay(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -618,9 +518,6 @@ func TestTheYearIsReadFromItsGridsFirstDay(t *testing.T) {
 	}
 }
 
-// The days read for the last 12 months begin the week before the first day
-// of any period counted over them, the 12 months' own, where that's before
-// the Year's grid; a calendar year's begin where the Year reads them.
 func TestTheDaysReadReachTheWeekBeforeEveryPeriod(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -642,12 +539,8 @@ func TestTheDaysReadReachTheWeekBeforeEveryPeriod(t *testing.T) {
 	}
 }
 
-// The 12 months begin the day after today's date a year back, 1 March where
-// today is 29 February, and count from then: their requests, and their plans,
-// priced as 12 months, though 366 days of them hold a 29 February; the month
-// they begin in noted from their first day, the ledger having begun before
-// it, or from no day where that's its 1st. On Monday 6 March 2028, weeks
-// from Monday, they begin a day before the grid, and are read from then.
+// 366 days hold a 29 February but are priced as 12 months. On 6 March 2028 they begin a day before
+// the grid.
 func TestTheTwelveMonthsBeginTheDayAfterTodaysDateAYearBack(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -670,7 +563,7 @@ func TestTheTwelveMonthsBeginTheDayAfterTodaysDateAYearBack(t *testing.T) {
 			if got := page.Numbers.Requests; got != 7 {
 				t.Errorf("the 12 months' requests are %d, want 7, their first day's 5 among them", got)
 			}
-			// 12 months of the plans' $220 a month.
+			// 12 months at $220.
 			if got, want := jsonOf(t, page.Numbers.Cost), "2640"; got != want {
 				t.Errorf("the 12 months' plans cost %s, want %s, 12 months of them", got, want)
 			}

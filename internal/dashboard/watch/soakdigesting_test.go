@@ -18,31 +18,15 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// soakDigesting has the router's digesting of the soak's world timed, as
-// TestTheRoutersDigestingOverASoaksWorld says.
 var soakDigesting = flag.Bool("soak.digesting", false, "time the router's digesting of the soak's world, -soak.days of it: none skips it")
 
-// heapObjects is the runtime's metric of the bytes the heap's objects take,
-// live or not yet swept: what the process holds of them at a moment.
+// Live, or not yet swept.
 const heapObjects = "/memory/classes/heap/objects:bytes"
 
-// TestTheRoutersDigestingOverASoaksWorld times the router's digesting of the
-// soak's world, -soak.days of it, every finished day digested as the router
-// leaves them, at the soak's start, each pass made at once, unpaced, as
-// DigestEnded makes it: the first pass of a ledger opened afresh, as after
-// the router restarts, which reads every digest to judge it; a pass that
-// finds nothing changed, as every kick finds them but the first after a day
-// ends; yesterday's digest built, as after the round that summarises it;
-// yesterday's built with the long session's parts before it damaged in
-// place, so it rests on none, every line of each day it ran handed the
-// day's builder, as a session whose points can't take a day in is read
-// whole again; yesterday's built so with every session's; a backfill of
-// every day, as after the release that brings digests in; yesterday's head
-// and rows built, as after the round that summarises it; and a backfill of
-// every day's head and rows, as after the release that brings rows in. Each
-// is reported with the most the heap took above what it held, collected, as
-// it began, and leaves a digest, a head and a rows file of every day the
-// world's router digested.
+// Times each kind of pass the router makes, unpaced: over a ledger opened afresh,
+// which reads every digest to judge it; with nothing changed, as most kicks find; one
+// day built; one day with the parts before it damaged, so it rests on none and every
+// line is read; and every day, as after a release that brings digests or rows in.
 func TestTheRoutersDigestingOverASoaksWorld(t *testing.T) {
 	if !*soakDigesting {
 		t.Skip("the digesting's timing runs only as -soak.digesting asks")
@@ -100,9 +84,8 @@ func TestTheRoutersDigestingOverASoaksWorld(t *testing.T) {
 	}
 }
 
-// measured runs do, returning how long it took and the most the heap's
-// objects took meanwhile above what they took, collected, as it began, as
-// sampled every millisecond.
+// The most is above what the heap held, collected, as it began, sampled every
+// millisecond.
 func measured(do func()) (time.Duration, uint64) {
 	runtime.GC()
 	base := heapNow()
@@ -128,15 +111,12 @@ func measured(do func()) (time.Duration, uint64) {
 	return took, <-peak
 }
 
-// heapNow is the bytes the heap's objects take now, as heapObjects has it.
 func heapNow() uint64 {
 	sample := []metrics.Sample{{Name: heapObjects}}
 	metrics.Read(sample)
 	return sample[0].Value.Uint64()
 }
 
-// removeDigests deletes the digests, or the other files built of the days'
-// lines, in the ledger's directory dir whose names match pattern.
 func removeDigests(t *testing.T, dir, pattern string) {
 	t.Helper()
 	for _, path := range digestsIn(t, dir, pattern) {
@@ -146,10 +126,8 @@ func removeDigests(t *testing.T, dir, pattern string) {
 	}
 }
 
-// damageParts writes over every parts file in the ledger's directory dir but
-// the one of the day with the given date with as many zeros, so no part in
-// them reads, by its CRC, and no day is due, as the digesting looks at their
-// sizes alone.
+// Zeros of the same length: a part's CRC fails, but no day is due, as the digesting
+// looks only at the files' sizes.
 func damageParts(t *testing.T, dir, but string) {
 	t.Helper()
 	for _, path := range digestsIn(t, dir, "parts-*") {
@@ -166,10 +144,7 @@ func damageParts(t *testing.T, dir, but string) {
 	}
 }
 
-// damagePartsOf writes zeros over the part of the session with the given id
-// in the parts file of every day in the ledger's directory dir but the one
-// with the given date, where the day's digest points at one, so it doesn't
-// read, by its CRC, and no day is due, the files as long.
+// As damageParts, for one session's part.
 func damagePartsOf(t *testing.T, dir, id, but string) {
 	t.Helper()
 	for _, path := range digestsIn(t, dir, "digest-*") {
@@ -206,7 +181,6 @@ func damagePartsOf(t *testing.T, dir, id, but string) {
 	}
 }
 
-// gunzippedFile is the file at path, inflated.
 func gunzippedFile(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -224,7 +198,6 @@ func gunzippedFile(t *testing.T, path string) []byte {
 	return plain
 }
 
-// sizeOf is the bytes the files at paths take.
 func sizeOf(t *testing.T, paths []string) uint64 {
 	t.Helper()
 	var size uint64
@@ -238,8 +211,6 @@ func sizeOf(t *testing.T, paths []string) uint64 {
 	return size
 }
 
-// digestsIn returns the paths of the digests, or the other files built of
-// the days' lines, in the ledger's directory dir whose names match pattern.
 func digestsIn(t *testing.T, dir, pattern string) []string {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, pattern))

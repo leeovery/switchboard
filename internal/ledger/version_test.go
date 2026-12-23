@@ -26,13 +26,9 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// tick is when the summaries' day's compressed file was last modified, to
-// the second, as a file system that keeps whole seconds keeps it, as HFS+
-// does.
+// HFS+ keeps whole seconds.
 var tick = on(1, 0, 30)
 
-// compressedLines lays the summaries' day's two requests, at theTwo's times,
-// out in dir, in its compressed file, last modified at tick.
 func compressedLines(t *testing.T, dir string) {
 	t.Helper()
 	compressed := filepath.Join(dir, "requests-"+date+".jsonl.gz")
@@ -42,19 +38,13 @@ func compressedLines(t *testing.T, dir string) {
 	}
 }
 
-// plainLines lays the summaries' day's two requests, at theTwo's times, out
-// in dir, in its plain file.
 func plainLines(t *testing.T, dir string) {
 	t.Helper()
 	holdLines(t, dir, date, asked("1", theTwo[0]), asked("2", theTwo[1]))
 }
 
-// heldVersionOne is the summary a release of version 1 made of the
-// summaries' day, of its two requests, and its session's highest use.
 var heldVersionOne = versionOne(date, 2, 2, `,"highest":{"5h":0.9}`)
 
-// wholeSeconds has the file at path last modified at the second it was, as
-// a file system that keeps whole seconds keeps it.
 func wholeSeconds(t *testing.T, path string) {
 	t.Helper()
 	info, err := os.Stat(path)
@@ -67,10 +57,6 @@ func wholeSeconds(t *testing.T, path string) {
 }
 
 func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreKept(t *testing.T) {
-	// The day's summary as each older version made it, of its two requests
-	// and its session's highest use: none before version 6 counting its
-	// model's hours, none before version 4 naming its model's sessions, and
-	// none before version 7 naming a pool, as none of its requests did.
 	read := windowsRead{highest: `{"5h":0.9}`}
 	type summaryOfVersion struct {
 		version int
@@ -82,10 +68,8 @@ func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreK
 	}
 	tests := []struct {
 		name string
-		// lay lays the day's lines out in dir.
-		lay func(t *testing.T, dir string)
-		// unread are the patterns of the names of the files a round that
-		// finds the day's summary stands reads none of.
+		lay  func(t *testing.T, dir string)
+		// The files a round that finds the summary stands mustn't read.
 		unread []string
 	}{
 		{name: "its lines plain", lay: plainLines, unread: []string{"requests-*"}},
@@ -100,8 +84,7 @@ func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreK
 				markOfVersion(t, dir, o.held, o.version)
 				l := ledger.Open(dir, 400*24*time.Hour, func() time.Time { return on(3, 10, 0) }, noReadings, caps, logs.For("router"))
 
-				// The readings history holds none of the day's readings any
-				// longer, pruned by a keep shorter than the ledger's.
+				// The history's keep is shorter than the ledger's, so its readings are gone.
 				l.SummariseEnded(on(3, 10, 0))
 				if got, want := heldSummary(t, dir, date), summaryOfTwo(read); got != want {
 					t.Fatalf("the day's summary is\n%s\nwant it summarised again from its lines, as version 7, its model's hours counted and its "+
@@ -121,11 +104,7 @@ func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreK
 	}
 }
 
-// markOfVersion writes held, a summary of the summaries' day of two lines,
-// of the version given, as the ledger in dir holds it, marked with the day's
-// files as they stand, and stamped, where the day has a compressed file, as
-// that release stamped it: a second after the file was last modified for
-// each version past the first.
+// Stamped as that release stamped it.
 func markOfVersion(t *testing.T, dir, held string, version int) {
 	t.Helper()
 	sizes := dayBytes(t, dir, date)
@@ -138,10 +117,6 @@ func markOfVersion(t *testing.T, dir, held string, version int) {
 	}
 }
 
-// ofVersion is summary, one of version 7, as its JSON gives it, as a release
-// of the version given wrote it: of that version, its models' hours never
-// counted before version 6, as uncountedHours gives it, and their sessions
-// never named before version 4, as unnamedModels gives it.
 func ofVersion(summary string, version int) string {
 	summary = strings.Replace(summary, `{"version":7,`, fmt.Sprintf(`{"version":%d,`, version), 1)
 	if version < 6 {
@@ -153,45 +128,33 @@ func ofVersion(summary string, version int) string {
 	return summary
 }
 
-// modelsHours are the hours of a model in a summary's JSON.
+// In a summary's JSON.
 var modelsHours = regexp.MustCompile(`,"hours":\[[^\]]*\]`)
 
-// uncountedHours is summary, as its JSON gives it, its models' hours never
-// counted, as a summary of a version before 6 gave them, or one since kept
-// them as such a summary gave them.
 func uncountedHours(summary string) string {
 	return modelsHours.ReplaceAllString(summary, "")
 }
 
-// modelsIDs are the ids of a model's sessions in a summary's JSON, and what
-// follows them, its usage or its end: an account's are followed by its moves.
+// With what follows them, as an account's are followed by its moves instead.
 var modelsIDs = regexp.MustCompile(`,"session_ids":\[[^\]]*\](,"usage"|\})`)
 
-// unnamedModels is summary, as its JSON gives it, its models' sessions never
-// named, as a summary of a version before 4 gave them, or one since kept
-// them as such a summary gave them.
 func unnamedModels(summary string) string {
 	return modelsIDs.ReplaceAllString(summary, "$1")
 }
 
 func TestADaySummarisedUnderVersionTwoIsSummarisedAgainOnceFromWhatsKept(t *testing.T) {
-	// The day's readings: work's session, read as its requests were answered,
-	// and personal's week, read days before, reset in the day, personal
-	// serving none of its requests.
+	// personal's week was read days before, and reset in the day. It served no request.
 	kept := []readings.Reading{historyBegan, workRead(on(0, 9, 0), "5h", 0.4, on(0, 13, 0), quota.StatusAllowed), personalRead(on(-3, 12, 0), "7d", 0.82, on(0, 10, 0))}
 	personal := quietDayJSON("personal", windowsRead{read: true, highest: `{"7d":0.82}`, rise: `{"7d":0}`, resets: `[` + resetJSON("7d", on(0, 10, 0), 0.82) + `]`,
 		before: `["7d"]`})
 	work := workDayJSON(windowsRead{read: true, highest: `{"5h":0.4}`, rise: `{"5h":0.4}`, resets: `[` + resetJSON("5h", on(0, 13, 0), 0.4) + `]`}, theTwo...)
-	// whole is the day as version 7 summarises it from its lines and its
-	// readings, and blind as version 2 did while the readings history couldn't
-	// be read; read as it did with its readings.
+	// blind is as version 2 made it while the history couldn't be read, read as it did with it.
 	whole := fmt.Sprintf(`{"version":7,"day":"%s","lines":2,"accounts":[%s,%s]}`, date, personal, work)
 	blind, read := ofVersion(summaryOf(date, 2, windowsRead{}, theTwo...), 2), ofVersion(whole, 2)
 	tests := []struct {
 		name string
 		held string
-		// pruned is set where the day's lines are pruned since its summary,
-		// and readings are those the readings history holds now.
+		// pruned is whether the day's lines are gone. readings are those held now.
 		pruned   bool
 		readings []readings.Reading
 		want     string
@@ -230,30 +193,24 @@ func TestADaySummarisedUnderVersionTwoIsSummarisedAgainOnceFromWhatsKept(t *test
 
 func TestADaySummarisedUnderVersionTwoKeepsWhatItCountedOfALateReading(t *testing.T) {
 	week := workRead(on(-3, 12, 0), "7d", 0.41, on(2, 10, 0), quota.StatusAllowed)
-	// Work's session, at its limit from 10:02, a reading of the run before
-	// it, which reset at 15:30, read late between.
+	// The middle reading, of the run that reset at 15:30, came late.
 	session := []readings.Reading{rejected(on(0, 10, 2), "5h", 1, on(0, 15, 40)), rejected(on(0, 10, 5), "5h", 1, on(0, 15, 30)),
 		rejected(on(0, 10, 8), "5h", 1, on(0, 15, 40))}
 	limits := `[` + limitJSON("5h", on(0, 10, 2), on(0, 15, 40)) + `,` + limitJSON("5h", on(0, 10, 5), on(0, 15, 30)) + `,` +
 		limitJSON("5h", on(0, 10, 8), on(0, 15, 40)) + `]`
-	// countedAgain is the day as version 2 summarised it: the late reading
-	// taken for a run of its own, its limit counted again, and again as the
-	// run it broke went on, a reset of that run at 10:08, and the rise from
-	// nothing after it. Version 3 counts its rise 1, its one reset at 15:40,
-	// and its one limit at 10:02, but knows no less than version 2 did.
+	// Version 2 took the late reading for a run of its own, so counted a reset at 10:08 and the
+	// rise and limit twice. Version 3 alone would count one of each, but must know no less.
 	countedAgain := windowsRead{read: true, highest: `{"5h":1}`, rise: `{"5h":2}`,
 		resets: `[` + resetJSON("5h", on(0, 10, 8), 1) + `,` + resetJSON("5h", on(0, 15, 40), 1) + `]`, limits: limits, atLimit: 338}
 	withWeek := countedAgain
 	withWeek.highest, withWeek.rise, withWeek.before = `{"5h":1,"7d":0.41}`, `{"5h":2,"7d":0}`, `["7d"]`
 	whole := append([]readings.Reading{week}, session...)
-	// limitsKept is the day as version 3 counts it, but for the limits version
-	// 1 counted, which it keeps.
+	// Version 3's count, but keeping the limits version 1 counted.
 	limitsKept := windowsRead{read: true, highest: `{"5h":1,"7d":0.41}`, rise: `{"5h":1,"7d":0}`, resets: `[` + resetJSON("5h", on(0, 15, 40), 1) + `]`,
 		limits: limits, atLimit: 338, before: `["7d"]`}
 	tests := []struct {
 		name string
-		// held is the day's summary before, and readings those the readings
-		// history holds now, damaged where damaged is set.
+		// damaged is whether the readings now held are damaged.
 		held     string
 		readings []readings.Reading
 		damaged  bool
@@ -275,7 +232,6 @@ func TestADaySummarisedUnderVersionTwoKeepsWhatItCountedOfALateReading(t *testin
 				holdReadings(t, history, r.At.Local().Format(time.DateOnly), r)
 			}
 			if tt.damaged {
-				// A member of the day's file, after its readings, cut short.
 				compressFile(t, history, "readings-"+date+".jsonl")
 				compressed := filepath.Join(history, "readings-"+date+".jsonl.gz")
 				data, err := os.ReadFile(compressed)
@@ -294,15 +250,13 @@ func TestADaySummarisedUnderVersionTwoKeepsWhatItCountedOfALateReading(t *testin
 }
 
 func TestSessionsASummaryOfVersionOneNeverNamedAreNamedOnlyWhereTheIDsAccountForItsCount(t *testing.T) {
-	// counted is version 1's day of work's two requests, of as many sessions
-	// as it gives, which it never named.
+	// Version 1 never named its sessions.
 	counted := func(sessions int) string {
 		return strings.Replace(heldVersionOne, `"sessions":1,"moved_on"`, fmt.Sprintf(`"sessions":%d,"moved_on"`, sessions), 1)
 	}
 	tests := []struct {
-		name string
-		held string
-		// lines lays the day's lines out in dir, where they're kept.
+		name     string
+		held     string
 		lines    func(t *testing.T, dir string)
 		ids      []string
 		sessions int
@@ -334,10 +288,8 @@ func TestSessionsASummaryOfVersionOneNeverNamedAreNamedOnlyWhereTheIDsAccountFor
 	}
 }
 
-// heldOf is the summaries' day as a release of the version given, older
-// than 4, summarised it: work's two requests of Opus, of as many sessions as
-// it gives, "one" and those lost since, never naming the model's, and naming
-// work's from version 2 on.
+// sessions counts "one" and those lost since. Work's are named from version 2, a model's never
+// before 4.
 func heldOf(t *testing.T, version, sessions int) string {
 	t.Helper()
 	ids := []string{"one"}
@@ -360,8 +312,7 @@ func heldOf(t *testing.T, version, sessions int) string {
 func TestAModelsSessionsASummaryOfAnOlderVersionNeverNamedAreNamedOnlyWhereTheIDsAccountForItsCount(t *testing.T) {
 	tests := []struct {
 		name string
-		// sessions are those the summary before counted of the model, and
-		// lines lays the day's lines out in dir, where they're kept.
+		// sessions is how many the held summary counts of the model.
 		sessions int
 		lines    func(t *testing.T, dir string)
 		ids      []string
@@ -394,13 +345,8 @@ func TestAModelsSessionsASummaryOfAnOlderVersionNeverNamedAreNamedOnlyWhereTheID
 	}
 }
 
-// lockedHistory is the readings history in its files, held by a lock of its
-// own as dayfile.Files holds them: to read, as a read of it hands on its
-// readings, and as it's listed; and to write as it's pruned, which a read
-// starts as it hands on its first reading, as the history's writer prunes
-// on a goroutine of its own. A prune waiting on the lock holds back any read
-// or listing asked for after it, as a sync.RWMutex does; pruned is closed
-// once it's done.
+// As dayfile.Files locks its files: a waiting prune holds back later reads and listings. The prune
+// starts as a read hands on its first reading.
 type lockedHistory struct {
 	ledger.History
 	mu     sync.RWMutex
@@ -427,8 +373,6 @@ func (h *lockedHistory) Dates() ([]string, error) {
 	return h.History.Dates()
 }
 
-// prune starts a prune, returning once it waits on the read that holds the
-// history.
 func (h *lockedHistory) prune() {
 	go func() {
 		h.mu.Lock()
@@ -441,8 +385,6 @@ func (h *lockedHistory) prune() {
 	}
 }
 
-// waitFor waits for done to be closed, failing with failure where it isn't
-// within ten seconds.
 func waitFor(t *testing.T, done <-chan struct{}, failure string) {
 	t.Helper()
 	select {
@@ -456,8 +398,7 @@ func TestARoundFinishesAsAPruneOfTheReadingsWaitsOnItsRead(t *testing.T) {
 	_, dir, history := stateDirs(t)
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)), asked("2", on(0, 10, 0)))
 	markOfVersion(t, dir, ofVersion(summaryOf(date, 2, windowsRead{}, theTwo...), 2), 2)
-	// The day after, its lines not yet summarised, so the read of the two
-	// goes on past the first's end as the first is summarised.
+	// So the read of both days goes on past the first's end as the first is summarised.
 	holdLines(t, dir, "2026-10-06", asked("3", on(1, 9, 0)))
 	holdReadings(t, history, date, workRead(on(0, 9, 0), "5h", 0.2, on(0, 13, 0), quota.StatusAllowed),
 		workRead(on(0, 10, 0), "5h", 0.4, on(0, 13, 0), quota.StatusAllowed))
@@ -480,8 +421,7 @@ func TestARoundFinishesAsAPruneOfTheReadingsWaitsOnItsRead(t *testing.T) {
 func TestAQuotaChecksUsageIsLeftOutOfItsDayButKeptOfADaySummarisedBeforeVersionFive(t *testing.T) {
 	check := asked("2", on(0, 9, 30))
 	check.Kind, check.Session, check.Usage = ledger.KindCheck, "resuming", usage(`{"input_tokens":8,"output_tokens":1}`)
-	// summed is the request's usage and the check's together, as a release
-	// before version 5 summed them.
+	// Before version 5 a check's usage was summed in.
 	const alone, summed = `{"input_tokens":10,"output_tokens":20}`, `{"input_tokens":18,"output_tokens":21}`
 	held, err := json.Marshal(ledger.Summary{Version: 4, Day: date, Lines: 2, Accounts: []ledger.AccountDay{{
 		Account: "work", Sessions: 1, SessionIDs: []string{"one"},
@@ -523,7 +463,6 @@ func TestAQuotaChecksUsageIsLeftOutOfItsDayButKeptOfADaySummarisedBeforeVersionF
 func TestAReaderReadsASummaryOfVersionOneAsItIsOnceItsLinesAreGone(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay lays the day's lines out in dir, where they're kept.
 		lay  func(t *testing.T, dir string)
 		want string
 	}{
@@ -553,10 +492,8 @@ func TestAReaderTakesASummaryOfADayWithNoLinesAsItStandsWhateverItsVersion(t *te
 		t.Run("by "+by, func(t *testing.T) {
 			log := logstest.Capture(t)
 			state, dir, history := stateDirs(t)
-			// The day's lines are pruned, its summary of version 2, and readings
-			// in its reach kept, those of the day before its week, which reach no
-			// day after it, open to no one, so a read of them warns that it
-			// can't.
+			// The only readings kept are of the day before the week, which no summary reads: a read
+			// of them would warn.
 			held := ofVersion(summaryOf(date, 2, windowsRead{}, theTwo...), 2)
 			writeFile(t, dir, "day-"+date+".json", []byte(held+"\n"))
 			holdReadings(t, history, "2026-09-27", workRead(on(-8, 10, 0), "7d", 0.3, on(-2, 10, 0), quota.StatusAllowed))
@@ -589,12 +526,7 @@ func TestASummaryOfVersionOneWhoseLinesAreGoneHoldsNoneOfWhatItNeverRead(t *test
 	}
 }
 
-// A day's digest and head are built against the lines its summary counts,
-// which one of an older version can't be told to stand for: while it's
-// held, the day isn't digested, nor are those after it, nor its head built,
-// and a follower reads it raw. Summarised again under this one, of as many
-// lines, they stand again, none built again, whether the ledger's days are
-// digested first, as DigestEnded may digest them, or summarised first.
+// An older version can't be told against its day's lines, so it holds the digesting back.
 func TestDigestsAndHeadsStandAgainOnceTheirDaysAreSummarisedUnderANewVersion(t *testing.T) {
 	for _, first := range []string{"its round", "its digesting's pass"} {
 		t.Run(first+" first", func(t *testing.T) {
@@ -637,9 +569,7 @@ func TestDigestsAndHeadsStandAgainOnceTheirDaysAreSummarisedUnderANewVersion(t *
 	}
 }
 
-// heldHistory is the readings history in its files, each listing of which
-// waits until listed is closed, as on a slow disk: a round's summarising
-// waits on it.
+// Its listing waits until listed is closed, as on a slow disk.
 type heldHistory struct {
 	ledger.History
 	listed chan struct{}
@@ -650,10 +580,6 @@ func (h heldHistory) Dates() ([]string, error) {
 	return h.History.Dates()
 }
 
-// A router started under a new version digests none of its days until its
-// first round has summarised them again, however long that takes: before,
-// it would find their summaries of the older version, which it can't tell
-// their lines against, and warn of them.
 func TestRunDigestsNoDayBeforeItsFirstRoundHasSummarisedItAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		log := logstest.Capture(t)
@@ -688,10 +614,7 @@ func TestRunDigestsNoDayBeforeItsFirstRoundHasSummarisedItAgain(t *testing.T) {
 	})
 }
 
-// summarisedUnderVersionFive lays out in dir the days from the given number
-// of days after the summaries' day up to the other, not that one itself, each
-// of the request atNine gives, in its plain file, and its summary as a
-// release of version 5 wrote it, marked with the file.
+// to is left out.
 func summarisedUnderVersionFive(t *testing.T, dir string, from, to int) {
 	t.Helper()
 	for n := from; n < to; n++ {
@@ -703,22 +626,15 @@ func summarisedUnderVersionFive(t *testing.T, dir string, from, to int) {
 	}
 }
 
-// atNine is the request asked at 9:00 of the day the given number of days
-// after the summaries' day.
 func atNine(days int) ledger.Line {
 	return asked(fmt.Sprint(days), on(days, 9, 0))
 }
 
-// summarisedAgain reports whether the ledger in dir holds the summary of
-// version 7 of the day the given number of days after the summaries' day, of
-// the request atNine gives.
 func summarisedAgain(t *testing.T, dir string, days int) bool {
 	t.Helper()
 	return heldSummary(t, dir, dayOf(days)) == summaryOf(dayOf(days), 1, windowsRead{}, on(days, 9, 0))+"\n"
 }
 
-// datesUpTo are the dates of the given number of days from the summaries'
-// day on.
 func datesUpTo(days int) []string {
 	dates := make([]string, days)
 	for n := range dates {
@@ -727,27 +643,21 @@ func datesUpTo(days int) []string {
 	return dates
 }
 
-// A new version summarises every kept day again, a part of them at a time,
-// the oldest first, each part a round of its own, the ledger's writer making
-// the next at once: a line noted as the first part is summarised is written
-// before the next part begins, never held back for them all.
 func TestSummarisingTheKeptDaysAgainUnderANewVersionHoldsNoLineBackForThemAll(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
-		// Three parts' days, the last short.
+		// Three rounds' worth, the last short.
 		days := 2*ledger.SummariseAtOnce + 3
 		summarisedUnderVersionFive(t, dir, 0, days)
 		at := on(days+1, 10, 0)
 		l := ledger.Open(dir, 400*24*time.Hour, func() time.Time { return at }, noReadings, caps, logs.For("router"))
 		today := asked("today", at)
-		// looked are the dates of the days the rounds looked at, in turn, and
-		// seen how many of them came before the first that found today's line
-		// written, -1 for none.
+		// seen is how many days came before the first round to find today's line written, -1 for
+		// none.
 		var looked []string
 		seen := -1
 		l.SetLooked(func(date string) {
 			if len(looked) == 0 {
-				// A request ends as the first day is summarised again.
 				l.Note(&today)
 			}
 			if data, _ := os.ReadFile(dayFile(dir, at)); seen < 0 && strings.Contains(string(data), `"request":"today"`) {
@@ -774,15 +684,11 @@ func TestSummarisingTheKeptDaysAgainUnderANewVersionHoldsNoLineBackForThemAll(t 
 	})
 }
 
-// A round summarises again SummariseAtOnce days at most, the oldest first,
-// and reports that it left the rest for a later one; but writes each day's
-// first summary, never leaving one, so no reading it needs is pruned before
-// it's written.
 func TestARoundSummarisesAgainAPartOfTheDaysTheOldestFirstButEveryFirstSummary(t *testing.T) {
 	dir := t.TempDir()
 	again := ledger.SummariseAtOnce + 2
 	summarisedUnderVersionFive(t, dir, 0, again)
-	// The newest day, never yet summarised.
+	// Its first summary, never left for later.
 	holdLines(t, dir, dayOf(again), atNine(again))
 	at := on(again+1, 10, 0)
 	l := ledger.Open(dir, 400*24*time.Hour, func() time.Time { return at }, noReadings, caps, logs.For("router"))
@@ -809,10 +715,6 @@ func TestARoundSummarisesAgainAPartOfTheDaysTheOldestFirstButEveryFirstSummary(t
 	}
 }
 
-// A day that can't be summarised again counts for none of a round's part,
-// so days that keep failing never keep the rest from their turn; and it's
-// tried, and warned of, once a pass of rounds made back to back, as it was
-// once a round while each summarised them all.
 func TestADayThatCantBeSummarisedAgainKeepsNoneFromItsTurnAndIsWarnedOfOnceAPass(t *testing.T) {
 	log := logstest.Capture(t)
 	dir := t.TempDir()
@@ -831,7 +733,6 @@ func TestADayThatCantBeSummarisedAgainKeepsNoneFromItsTurnAndIsWarnedOfOnceAPass
 				ledger.SummariseAtOnce)
 		}
 	}
-	// warned counts the warnings of the day that can't be summarised.
 	warned := func() int { return warnedOf(log, cantSummarise, dayOf(0)) }
 	if n := warned(); n != 1 {
 		t.Errorf("log reads\n%s\nwant the day that can't be summarised warned of once, not %d times", log, n)
@@ -848,19 +749,12 @@ func TestADayThatCantBeSummarisedAgainKeepsNoneFromItsTurnAndIsWarnedOfOnceAPass
 	}
 }
 
-// Before a prune of the readings history, each day due whose summary reads
-// readings the prune takes, of the day itself or of its week before, is
-// summarised again first, whole, with them, however many such days there
-// are, as when the router was off for days, and whatever older days the
-// ledger keeps beyond the history: the rest a part at a time, as ever.
 func TestTheDaysWhoseReadingsAPruneTakesAreSummarisedAgainWithThemBeforeIt(t *testing.T) {
 	_, dir, history := stateDirs(t)
-	// Ten days the ledger keeps of their lines alone, older than any reading
-	// the history holds.
+	// Older than any reading, so the prune takes nothing they read.
 	summarisedUnderVersionFive(t, dir, 0, 10)
-	// Thirteen days beside where the history's files begin, with the 28th's:
-	// a prune on the 40th, keeping a day's readings eight days, takes those of
-	// the 28th to the 31st, as after the router was off for them.
+	// A prune on the 40th day, keeping eight, takes the readings of the 28th to the 31st, which
+	// these thirteen days read.
 	summarisedUnderVersionFive(t, dir, 27, 40)
 	for n := 28; n <= 40; n++ {
 		holdReadings(t, history, dayOf(n), workRead(on(n, 9, 0), "5h", 0.4, on(n, 13, 0), quota.StatusAllowed))
@@ -885,21 +779,13 @@ func TestTheDaysWhoseReadingsAPruneTakesAreSummarisedAgainWithThemBeforeIt(t *te
 	}
 }
 
-// cantSummarise is what the ledger warns of a day it can't summarise.
 const cantSummarise = "can't summarise the request ledger"
 
-// A day that failed earlier in a pass, passed over by the rounds after it, is
-// tried again before a prune of the readings history that takes its
-// readings, so it's summarised with them where it can be by then; where it
-// still can't be, it's warned of again, and its summary left as it is.
 func TestADayThatFailedEarlierInAPassIsTriedAgainBeforeAPruneTakesItsReadings(t *testing.T) {
 	tests := []struct {
 		name string
-		// opened reports whether the day's file of lines can be opened by
-		// the time the prune comes.
-		opened bool
-		// summarised is whether the hook summarises the day again, and
-		// warnings how many times the day is warned of in all.
+		// opened is whether the day's file opens again by the time of the prune.
+		opened     bool
 		summarised bool
 		warnings   int
 	}{
@@ -910,9 +796,7 @@ func TestADayThatFailedEarlierInAPassIsTriedAgainBeforeAPruneTakesItsReadings(t 
 		t.Run(tt.name, func(t *testing.T) {
 			log := logstest.Capture(t)
 			_, dir, history := stateDirs(t)
-			// The first of ten days, of its own readings, which a prune on the
-			// 10th, keeping a day's readings eight days, takes; its file of
-			// lines can't be opened for now.
+			// The prune on the 10th day takes its readings.
 			summarisedUnderVersionFive(t, dir, 0, ledger.SummariseAtOnce+2)
 			holdReadings(t, history, dayOf(0), workRead(on(0, 9, 0), "5h", 0.4, on(0, 13, 0), quota.StatusAllowed))
 			unopenable(t, dir, "requests-"+dayOf(0)+".jsonl")

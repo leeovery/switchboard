@@ -15,12 +15,8 @@ import (
 
 const spareToken = "test-token-spare"
 
-// threeTokens are the tokens of work, side and spare.
 var threeTokens = tokenstest.Files{"work": workToken, "side": sideToken, "spare": spareToken}
 
-// newThreeRouter builds a router of work, side and spare, each with a token,
-// in that order, each keeping back the share of its windows reserves gives
-// it, on clock's time, probing with prober.
 func newThreeRouter(t *testing.T, clock *testClock, prober Prober, reserves map[string]float64) *Router {
 	t.Helper()
 	r, err := New(Config{
@@ -38,8 +34,6 @@ func newThreeRouter(t *testing.T, clock *testClock, prober Prober, reserves map[
 	return r
 }
 
-// threeAccounts are work, side and spare, as configured, each keeping back the
-// share of its windows reserves gives it.
 func threeAccounts(reserves map[string]float64) config.Accounts {
 	return config.Accounts{
 		{ID: "work", Label: "Work", Reserve: reserves["work"]},
@@ -48,9 +42,7 @@ func threeAccounts(reserves map[string]float64) config.Accounts {
 	}
 }
 
-// newSession is the account the router sends a new session's first request
-// of model to: "" where no account has room for it, and it goes out only for
-// the upstream to say why, or on none.
+// "" if no account has room, even if the request goes out to be refused.
 func newSession(t *testing.T, r *Router, model string) string {
 	t.Helper()
 	c := choose(t.Context(), r, Request{ID: "first-" + model, Session: "new-" + model, Model: model, Client: "work"})
@@ -60,28 +52,17 @@ func newSession(t *testing.T, r *Router, model string) string {
 	return c.Account
 }
 
-// sessionWindowIn is a 5-hour window used as given that resets resetsIn after
-// start.
 func sessionWindowIn(utilization float64, resetsIn time.Duration) quota.Window {
 	return quota.Window{Key: "5h", Label: "Session", Utilization: utilization, ResetsAt: start.Add(resetsIn)}
 }
 
-// weekIn is a week every model shares, used as given, that resets resetsIn
-// after start.
 func weekIn(utilization float64, resetsIn time.Duration) quota.Window {
 	return quota.Window{Key: "7d", Label: "Week", Utilization: utilization, ResetsAt: start.Add(resetsIn)}
 }
 
-// The document's best is the router's own choice for a new session's
-// request that only what holds back every model holds back: the windows every
-// model shares count it, and a limit in one of them, or in none named, or a
-// refusal of the account's token, holds it back. Haiku's is one here: no
-// window of its own has been seen, and nothing refuses its family. A request
-// of a model held back on its own, by its own window or its family's
-// refusal, can go elsewhere.
+// Haiku is held back only by what holds back every model: it has no window of
+// its own here, and nothing refuses its family.
 func TestTheBestIsWhereTheRouterSendsANewSession(t *testing.T) {
-	// Spare's week resets first, then side's, then work's: unpinned, spare's
-	// quota most needs using.
 	read := map[string][]quota.Window{
 		"work":  {sessionWindowIn(0.2, 3*time.Hour), weekIn(0.5, 5*day)},
 		"side":  {sessionWindowIn(0.2, 3*time.Hour), weekIn(0.5, 3*day)},
@@ -95,12 +76,9 @@ func TestTheBestIsWhereTheRouterSendsANewSession(t *testing.T) {
 	tests := []struct {
 		name     string
 		reserves map[string]float64
-		// change changes what the router knows of the accounts, as read,
-		// before the best is asked for and a new session is sent.
-		change func(r *Router, clock *testClock)
-		want   string
-		// heldOwn is where a new session of a model held back on its own goes
-		// instead, by model.
+		change   func(r *Router, clock *testClock)
+		want     string
+		// By model, for one held back on its own.
 		heldOwn map[string]string
 	}{
 		{name: "every account open", want: "spare"},
@@ -249,15 +227,11 @@ func TestTheBestIsWhereTheRouterSendsANewSession(t *testing.T) {
 	}
 }
 
-// A document built by probing, with no router, gives as its best where a
-// router that had read the accounts only as the probes did would send a new
-// session: no pin, no limit and no refusal known, and each account judged
-// for pressure at its use since its session started, which is all its
-// reading says of its pace.
+// Probes alone tell of no pin, limit or refusal, and each account's pace is its
+// use since its session started.
 func TestTheBestOfADocumentBuiltByProbingIsWhereANewSessionGoes(t *testing.T) {
-	// Work's week resets first, but its session, three hours in, is 70% used,
-	// and at that pace runs out before it resets in two hours. Side's runs at
-	// a tenth an hour, an hour in.
+	// At 70% in three hours, work's session runs out before its reset. Side's
+	// runs at a tenth an hour.
 	shared := map[string][]string{"5h": {haiku}, "7d": {haiku}}
 	tests := []struct {
 		name  string
@@ -302,8 +276,6 @@ func TestTheBestOfADocumentBuiltByProbingIsWhereANewSessionGoes(t *testing.T) {
 	}
 }
 
-// probingAlone is a prober of the router's probing for status.Collector,
-// which gives it no transport.
 type probingAlone struct {
 	prober Prober
 }

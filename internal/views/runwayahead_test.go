@@ -14,20 +14,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// What a lane draws ahead of now is what it draws of the same columns once a
-// later look has them in the past, the document and the readings unchanged:
-// at every hard moment, and at every moment Runway has to get right,
-// judging either window, of this week, each column after now's that a
-// look later, now in the timeline's last column, has before it; and the
-// stretch holding now's column begins where the later look has it begin,
-// and where a look later still, the timeline gone by with no now in it, has
-// it begin.
-// The readings hold what the document read, as the router keeps them; a
-// moment whose readings read an account later than its document did, so
-// that the two tell it otherwise, is left out. A column a window's run-out
-// projects held is a guess no reading confirms, so has room once past, as
-// one running out does; and a column a hold no event tells covers is left
-// out, as nothing keeps such a hold once it lifts.
+// A moment whose readings are later than its document is left out, as the two tell it differently.
+// A run-out's projected hold has room once past, and a hold no event tells is left out, as nothing
+// keeps it once it lifts.
 func TestALaneDrawsAheadWhatItDrawsOnceThoseColumnsArePast(t *testing.T) {
 	for _, c := range laterCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -59,8 +48,6 @@ func TestALaneDrawsAheadWhatItDrawsOnceThoseColumnsArePast(t *testing.T) {
 	}
 }
 
-// holding is the stretch of those given that holds the column col,
-// reporting false where none does.
 func holding(stretches []views.LaneStretch, col int) (views.LaneStretch, bool) {
 	i := slices.IndexFunc(stretches, func(s views.LaneStretch) bool { return s.First <= col && col <= s.Last })
 	if i < 0 {
@@ -69,20 +56,11 @@ func holding(stretches []views.LaneStretch, col int) (views.LaneStretch, bool) {
 	return stretches[i], true
 }
 
-// laterCase is what the lanes at a moment are built from, named, and what a
-// later look's are: of the same timeline, its now in its last column; and
-// what a look later still's are, of the same timeline, gone by, with no now
-// in it, a day after that; the moment's document and readings unchanged.
 type laterCase struct {
 	name             string
 	now, later, gone views.LanesFrom
 }
 
-// laterCases are the lanes the test builds, now and later: of each hard
-// moment, its readings those its document read; and of each moment Runway
-// has to get right whose readings read no account later than its document,
-// its readings and what its document read; judging either window, of the
-// week its now falls in.
 func laterCases() []laterCase {
 	var cases []laterCase
 	for _, hm := range statustest.HardMoments(claude.Policy()) {
@@ -98,8 +76,6 @@ func laterCases() []laterCase {
 	return cases
 }
 
-// readSince reports whether the readings given read an account later than
-// the document doc last did.
 func readSince(read []readings.Reading, doc status.Document) bool {
 	return slices.ContainsFunc(read, func(r readings.Reading) bool {
 		a, _ := doc.Account(r.Account)
@@ -107,8 +83,6 @@ func readSince(read []readings.Reading, doc status.Document) bool {
 	})
 }
 
-// laterOf are the cases of the document doc read at now, the readings given,
-// judging either window, of now's week, weeks starting on Monday.
 func laterOf(name string, doc status.Document, now time.Time, read []readings.Reading) []laterCase {
 	y, mo, d := now.Date()
 	day := time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)
@@ -124,22 +98,16 @@ func laterOf(name string, doc status.Document, now time.Time, read []readings.Re
 	return cases
 }
 
-// projected reports whether a window of the account a every model shares
-// has run out by t, before it resets, as the moment projects it.
 func projected(a status.AccountNow, t time.Time) bool {
 	return slices.ContainsFunc(a.Windows, func(w status.WindowNow) bool {
 		return w.Shared && w.RunsOutAhead && !w.Out.At.IsZero() && !t.Before(w.Out.At) && (w.Next.IsZero() || t.Before(w.Next))
 	})
 }
 
-// untold reports whether a hold of the account with the given id that no
-// event tells holds at t, as the moment's Told has it, from before anything.
 func untold(m status.Moment, id string, t time.Time) bool {
 	return slices.ContainsFunc(m.Told(id), func(s status.Span) bool { return s.From.IsZero() && t.Before(s.Until) })
 }
 
-// asPast is the cell c drawn ahead as it's drawn once past: running out, with
-// room, as nothing past runs out.
 func asPast(c views.Cell) views.Cell {
 	if c == views.CellRunsOut {
 		return views.CellRoom

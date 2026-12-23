@@ -20,25 +20,17 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The sessions of sessions' tests.
 const (
-	// asking started yesterday, and asks now, on work.
 	asking = "1a2b3c4d-0001-4a00-8000-000000000001"
-	// moving started today on work, and moved to side at 11:00, as work was
-	// at its reserve.
 	moving = "5e6f7a8b-0002-4a00-8000-000000000002"
-	// ended ended at 08:30, its last request of a model the price table
-	// doesn't know.
-	ended = "9c0d1e2f-0003-4a00-8000-000000000003"
+	ended  = "9c0d1e2f-0003-4a00-8000-000000000003"
 )
 
-// hourUsage writes the cache for an hour: worth $0.03804 at Claude Opus
-// 5.5's prices, its prompt of 101,010 tokens $0.80808 to write again, its
-// own write $0.008.
+// Worth $0.03804 at Claude Opus 5.5's prices; its 101,010 token prompt is
+// $0.80808 to write again, its own write $0.008.
 const hourUsage = `{"input_tokens":10,"cache_creation_input_tokens":1000,"cache_read_input_tokens":100000,` +
 	`"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1000},"output_tokens":500}`
 
-// sessionLines are sessions' tests' lines, by the day each arrived on.
 var sessionLines = map[string][]ledger.Line{
 	"2026-10-06": {
 		{At: october(6, 22, 0, 0), Request: "s1", Kind: ledger.KindMessage, Session: asking, Dir: "~/Code/api", Model: "claude-opus-5-5", Account: "work",
@@ -60,7 +52,6 @@ var sessionLines = map[string][]ledger.Line{
 	},
 }
 
-// routedSessions are the sessions the router lists in sessions' tests.
 var routedSessions = []status.Session{
 	{ID: asking, Assignments: []status.Assignment{{Model: "claude-opus-5-5", Family: "opus", Account: "work", InFlight: status.Asking, Reason: "sticky",
 		AssignedAt: october(6, 22, 0, 0).UTC(), LastSeen: october(7, 13, 10, 0).UTC()}}},
@@ -68,17 +59,11 @@ var routedSessions = []status.Session{
 		Reason: "moved: work is at its reserve", AssignedAt: october(7, 11, 0, 0).UTC(), LastSeen: october(7, 12, 50, 0).UTC()}}},
 }
 
-// sessionsDeps are deps whose state directory, short enough to hold the
-// router's control socket, holds sessions' tests' lines, by a clock stopped
-// at ledgerNow, configured as ledgerConfig says.
 func sessionsDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	return sessionsDepsOf(t, sessionLines)
 }
 
-// sessionsDepsOf are deps as sessionsDeps says, their state directory
-// holding days' lines, by the date each arrived on, in place of sessions'
-// tests'.
 func sessionsDepsOf(t *testing.T, days map[string][]ledger.Line) cli.Deps {
 	t.Helper()
 	deps := testDeps(map[string]string{"XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
@@ -100,21 +85,11 @@ func sessionsDepsOf(t *testing.T, days map[string][]ledger.Line) cli.Deps {
 	return deps
 }
 
-// serveSessions answers GET /sessions with sessions on the control socket of
-// the router commands run with deps find, until the test ends, as a router
-// after the move to pools holding the first pool alone, b2n8, asked of it or
-// of none; and GET /health as one reporting that pool.
 func serveSessions(t *testing.T, deps cli.Deps, sessions []status.Session) {
 	t.Helper()
 	servePooledSessions(t, deps, map[string][]status.Session{"": sessions, "b2n8": sessions})
 }
 
-// servePooledSessions answers GET /sessions asking for each pool, by its id,
-// "" for none, with its sessions, on the control socket of the router
-// commands run with deps find, until the test ends; and GET /health as a
-// router reporting those pools, in their ids' order, none where the one
-// pool is "", each but b2n8 fenced to /work/<id>, as one pool alone can be
-// unfenced. A read of a pool not among them is refused for want of a pool.
 func servePooledSessions(t *testing.T, deps cli.Deps, byPool map[string][]status.Session) {
 	t.Helper()
 	health := router.Health{OK: true}
@@ -157,9 +132,6 @@ func servePooledSessions(t *testing.T, deps cli.Deps, byPool map[string][]status
 	t.Cleanup(func() { _ = srv.Close() })
 }
 
-// sessionsText is what sessions prints of its tests' sessions, the router
-// listing those running: asking, then moving, which started after it, then
-// ended.
 const sessionsText = `   session              on    model     state        started          requests  worth   routing
 ↑  1a2b3c4d ~/Code/api  work  opus-5-5  asking       yesterday 22:00  1         $0.04
 ▸  5e6f7a8b ~/Code/cli  side  opus-5-5  idle 22m     10:15            2         $0.08   from work, at its cap  $0.01
@@ -168,9 +140,6 @@ const sessionsText = `   session              on    model     state        start
 today  3 sessions  ·  5 requests  ·  $0.15+ at API prices
 `
 
-// A config naming no pools after the move takes the router's: sessions
-// lists the first pool's alone, never every pool's together, the session the
-// router lists in the other read from the ledger alone.
 func TestSessionsOfAConfigNamingNoPoolsAreTheRoutersFirstPoolsAlone(t *testing.T) {
 	deps := sessionsDepsOf(t, movingIn("q7mt"))
 	servePooledSessions(t, deps, map[string][]status.Session{"b2n8": routedSessions[:1], "q7mt": routedSessions[1:]})
@@ -181,9 +150,6 @@ func TestSessionsOfAConfigNamingNoPoolsAreTheRoutersFirstPoolsAlone(t *testing.T
 	}
 }
 
-// A session's page in a pool named, of one running in another, is refused,
-// as status --session refuses it, never shown as ended or idle there; in its
-// own pool, it's shown running.
 func TestASessionsPageInAnotherPoolThanItRunsInIsRefused(t *testing.T) {
 	deps := sessionsDepsOf(t, movingIn("q7mt"))
 	servePooledSessions(t, deps, map[string][]status.Session{"b2n8": routedSessions[:1], "q7mt": routedSessions[1:]})
@@ -202,8 +168,6 @@ func TestASessionsPageInAnotherPoolThanItRunsInIsRefused(t *testing.T) {
 	}
 }
 
-// movingIn are sessions' tests' lines, moving's routed in the pool with the
-// given id.
 func movingIn(pool string) map[string][]ledger.Line {
 	days := make(map[string][]ledger.Line, len(sessionLines))
 	for date, lines := range sessionLines {
@@ -229,8 +193,6 @@ func TestSessionsListsTodaysSessions(t *testing.T) {
 	}
 }
 
-// A model recorded with stray spaces or control characters is named as the
-// ledger's ShortModelID names it, as every view names a model by its id.
 func TestSessionsNamesAModelAsTheLedgerDoes(t *testing.T) {
 	const recorded = "  claude-opus-9\x1b[2J"
 	deps := sessionsDepsOf(t, map[string][]ledger.Line{"2026-10-07": {
@@ -266,8 +228,6 @@ func TestSessionsSaysAWorthUnderHalfACentAsUnderACent(t *testing.T) {
 	}
 }
 
-// A session idle an hour, as long as the router lists one, says so as the
-// dashboard writes spans.
 func TestSessionsSaysAnIdleOfAnHourAsTheDashboardWritesSpans(t *testing.T) {
 	deps := sessionsDeps(t)
 	idled := status.Session{ID: asking, Assignments: []status.Assignment{{Model: "claude-opus-5-5", Account: "work", Reason: status.ReasonSticky,
@@ -295,7 +255,6 @@ func TestSessionsSaysASessionItsOwnPinPutOnItsAccountIsPinnedThere(t *testing.T)
 func TestSessionsJSONHoldsItsShape(t *testing.T) {
 	deps := sessionsDeps(t)
 	serveSessions(t, deps, routedSessions)
-	// at is t as the JSON gives it.
 	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 	want := `{"schema":1,"source":"router","pool":"b2n8","pool_label":"b2n8","generated_at":"` + at(ledgerNow) + `","prices_as_of":"2026-12-22","sessions":[` +
 		`{"session":"` + asking + `","dir":"~/Code/api","project":"~/Code/api","account":"work","label":"work","model":"claude-opus-5-5","running":true,"last_seen":"` + at(october(7, 13, 10, 0)) + `",` +
@@ -323,10 +282,6 @@ func TestSessionsJSONHoldsItsShape(t *testing.T) {
 	}
 }
 
-// A session's project is the one its lines name, else its directory's, as
-// the dashboard reads it: a session from before projects were recorded, in a
-// worktree Claude Code made, is its repository's; in any other directory,
-// the directory's.
 func TestSessionsGivesEachSessionsProjectAsTheDashboardReadsIt(t *testing.T) {
 	line := func(request, session, dir, project string, minute int) ledger.Line {
 		return ledger.Line{At: october(7, 9, minute, 0), Request: request, Kind: ledger.KindMessage, Session: session, Dir: dir, Project: project,
@@ -368,8 +323,6 @@ func TestSessionsWithoutTheRouterListsTheLedgersAloneNoneRunning(t *testing.T) {
 	}
 }
 
-// sessionsWithoutTheRouter checks sessions, run with deps, the router not
-// running, lists the ledger's sessions alone, none as running, and says so.
 func sessionsWithoutTheRouter(t *testing.T, deps cli.Deps) {
 	t.Helper()
 	const notice = "switchboard: the router isn't running — listing today's sessions from the ledger alone, none as running\n"
@@ -413,8 +366,8 @@ func TestSessionsWithoutTheRouterHasOneWithARequestWithinTheHourIdleNotEnded(t *
 			Reason: "new", Status: 200, Attempts: 1, TotalMS: 60000, Usage: json.RawMessage(hourUsage)},
 	}})
 	got := run(t, deps, "sessions", "--pretty")
-	// Its answer ended at 12:41, 31 minutes ago, within the hour the router
-	// keeps a session for; the other's last came over two hours ago.
+	// Within the hour the router keeps a session for; the other's last came over two
+	// hours ago.
 	for _, want := range []string{"  1a2b3c4d ~/Code/api  work  opus-5-5  idle 31m     12:40    1", "  9c0d1e2f ~/Code/web  work  opus-5-5  ended 11:00  11:00    1"} {
 		if got.code != 0 || !strings.Contains(got.stdout, want) {
 			t.Errorf("switchboard sessions --pretty, the router gone, = %+v, want the row\n%s", got, want)

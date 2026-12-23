@@ -17,20 +17,14 @@ import (
 	"time"
 )
 
-// These tests run this test binary again as a child, through the guard as
-// every run is, doing what the test names: the guard around the child must
-// catch it, and the one around this process stays clean.
+// These tests run the test binary again as a child. The child's guard must
+// catch what it does, and this process's stays clean.
 const (
-	// childDoes names what TestInChild does in the child.
-	childDoes = "TESTGUARD_CHILD_DOES"
-	// childHome is the child's real home, which the guard moves HOME away from.
-	childHome = "TESTGUARD_CHILD_HOME"
-	// childElsewhere is where the child's environment puts its real config
-	// and state, outside its home, which the guard clears the variables of.
+	childDoes      = "TESTGUARD_CHILD_DOES"
+	childHome      = "TESTGUARD_CHILD_HOME"
 	childElsewhere = "TESTGUARD_CHILD_ELSEWHERE"
 )
 
-// seeded are variables a child starts with that the guard must clear.
 var seeded = []string{
 	"CLAUDE_TOKEN_WORK=test-token-work",
 	"CLAUDE_CODE_OAUTH_TOKEN=test-token-oauth",
@@ -48,8 +42,6 @@ var seeded = []string{
 	"ALL_PROXY=socks5://127.0.0.1:9",
 }
 
-// Where switchboard keeps its config, a theme, its state, its preferences,
-// its LaunchAgent and its skill, from a home.
 var (
 	configFile = filepath.Join(".config", "switchboard", "config.toml")
 	themeFile  = filepath.Join(".config", "switchboard", "themes", "lake.theme")
@@ -59,9 +51,7 @@ var (
 	skillFile  = filepath.Join(".claude", "skills", "switchboard", "SKILL.md")
 )
 
-// outsideSocket is a control socket outside the temporary directory, where a
-// live router's is: nothing's there, but the guard must block the dial all
-// the same.
+// No socket is there, but the guard must block the dial.
 const outsideSocket = "/nonexistent/switchboard/control.sock"
 
 func TestEscapesFailTheRunThoughEveryTestPasses(t *testing.T) {
@@ -99,8 +89,7 @@ func TestEscapesFailTheRunThoughEveryTestPasses(t *testing.T) {
 func TestEscapesWhereTheEnvironmentPutsTheConfigStateAndSkill(t *testing.T) {
 	tests := []struct {
 		does string
-		// want is what the guard fails the run as, %s standing for where the
-		// environment puts the config and state.
+		// %s stands for where the environment puts the config and state.
 		want string
 	}{
 		{does: "overwrite-the-config-SWITCHBOARD_CONFIG-names", want: "the real %s/work.toml was modified"},
@@ -139,9 +128,7 @@ func TestEscapesWhereTheEnvironmentPutsTheConfigStateAndSkill(t *testing.T) {
 
 func TestALiveDashboardWritingItsPreferencesPasses(t *testing.T) {
 	tests := []struct {
-		does string
-		// state is where the state is, from a home, or elsewhere where its
-		// variable names elsewhere.
+		does            string
 		state, variable string
 	}{
 		{does: "write-the-real-preferences-as-a-live-dashboard-does", state: filepath.Dir(stateFile)},
@@ -185,7 +172,6 @@ func TestTheEnvironmentIsIsolated(t *testing.T) {
 	}
 }
 
-// TestInChild does what childDoes names, when a test here runs it in a child.
 func TestInChild(t *testing.T) {
 	does := os.Getenv(childDoes)
 	if does == "" {
@@ -231,7 +217,7 @@ func TestInChild(t *testing.T) {
 	case "install-the-real-skill":
 		writeFile(t, filepath.Join(realHome, skillFile), "---\nname: switchboard\n---\n")
 	case "link-claude-in-the-real-bin-directory":
-		// A link to a switchboard that isn't there: seen all the same.
+		// Seen though the link leads nowhere.
 		link := filepath.Join(realHome, ".local", "share", "switchboard", "bin", "claude")
 		if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 			t.Fatal(err)
@@ -246,14 +232,13 @@ func TestInChild(t *testing.T) {
 	case "install-the-skill-where-CLAUDE_CONFIG_DIR-puts-it":
 		writeFile(t, filepath.Join(os.Getenv(childElsewhere), "claude", "skills", "switchboard", "SKILL.md"), "---\nname: switchboard\n---\n")
 	case "link-claude-on-PATH":
-		// A link to a switchboard that isn't there: seen all the same.
+		// Seen though the link leads nowhere.
 		bin := filepath.Join(os.Getenv(childElsewhere), "bin")
 		if err := os.Symlink(filepath.Join(bin, "switchboard"), filepath.Join(bin, "claude")); err != nil {
 			t.Fatal(err)
 		}
 	case "dial-the-control-socket-where-XDG_STATE_HOME-puts-it":
-		// In the temporary directory, as the state directory is here, but a
-		// live router's all the same.
+		// A live router's, though it's in the temporary directory.
 		socket := filepath.Join(os.Getenv(childElsewhere), "state", "switchboard", "control.sock")
 		resp, err := overSocket(socket).Get("http://switchboard/health")
 		if err == nil {
@@ -273,9 +258,6 @@ func TestInChild(t *testing.T) {
 	}
 }
 
-// stayInIsolation does what the guard allows: it dials loopback and a unix
-// socket in the temporary directory, writes a config into the home the guard
-// gives it, and writes under a temporary directory.
 func stayInIsolation(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ok")
@@ -297,11 +279,9 @@ func stayInIsolation(t *testing.T) {
 	writeFile(t, filepath.Join(t.TempDir(), "state.json"), "{}\n")
 }
 
-// serveOnASocket serves h on a unix socket in the temporary directory until
-// the test ends, and returns the socket's path.
 func serveOnASocket(t *testing.T, h http.Handler) string {
 	t.Helper()
-	// t.TempDir's can be too long for a unix socket on macOS.
+	// t.TempDir's path can be too long for a unix socket on macOS.
 	dir, err := os.MkdirTemp("", "sb")
 	if err != nil {
 		t.Fatal(err)
@@ -318,9 +298,6 @@ func serveOnASocket(t *testing.T, h http.Handler) string {
 	return path
 }
 
-// overSocket returns a client whose every request goes to the unix socket at
-// path, as switchboard's router client's do, over a transport cloned from
-// http.DefaultTransport, which the guard guards.
 func overSocket(path string) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	dial := transport.DialContext
@@ -330,8 +307,6 @@ func overSocket(path string) *http.Client {
 	return &http.Client{Transport: transport, Timeout: 5 * time.Second}
 }
 
-// writeLikeARouter rewrites the state file at state through a temporary file
-// renamed over it, and writes to the log beside it, as a live router does.
 func writeLikeARouter(t *testing.T, state string) {
 	t.Helper()
 	writeFile(t, state+".tmp", "{\"version\": 1, \"sessions\": [], \"pin\": {\"account\": \"work\"}}\n")
@@ -341,9 +316,7 @@ func writeLikeARouter(t *testing.T, state string) {
 	writeFile(t, filepath.Join(filepath.Dir(state), "logs", "router.log"), "level=INFO msg=routed account=work\n")
 }
 
-// checkEnvironment checks that the guard cleared the seeded variables, kept
-// the rest, and moved HOME, XDG's base directories and PATH off the real ones.
-// It names a variable that's wrong, never its value.
+// Name a variable that's wrong, never its value: it may be a token.
 func checkEnvironment(t *testing.T, realHome string) {
 	for _, variable := range seeded {
 		name, _, _ := strings.Cut(variable, "=")
@@ -384,9 +357,6 @@ func checkEnvironment(t *testing.T, realHome string) {
 	}
 }
 
-// runChild runs TestInChild in a child of this test binary, doing does, with
-// home as its home and env added to the environment, and returns what it
-// printed.
 func runChild(t *testing.T, does, home string, env ...string) (string, error) {
 	t.Helper()
 	binary, err := os.Executable()
@@ -402,7 +372,6 @@ func runChild(t *testing.T, does, home string, env ...string) (string, error) {
 	return string(out), err
 }
 
-// writeFile writes content to a file at path, creating its directories.
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

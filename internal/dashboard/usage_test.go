@@ -21,20 +21,14 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// printNow is when the printouts are drawn: Thursday 1 October 2026,
-// 14:42:07, an hour east of UTC.
 var printNow = time.Date(2026, 10, 1, 14, 42, 7, 0, time.FixedZone("UTC+1", 60*60))
 
-// printPolicy judges windows as Claude's are judged.
 var printPolicy = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
 
-// on is a time on a day of October 2026, in printNow's zone.
 func on(day, hour, minute int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, 0, 0, printNow.Location())
 }
 
-// printAccount is an account labelled as its id, read as the document was,
-// its 5-hour window, its week and Fable's week used as given.
 func printAccount(id string, session, week, fable float64) status.Account {
 	return status.Account{
 		ID: id, Label: id, TokenSet: true, FetchedAt: printNow.Add(-4 * time.Second).UTC(),
@@ -46,10 +40,6 @@ func printAccount(id string, session, week, fable float64) status.Account {
 	}
 }
 
-// trio is the router's document of three accounts, read 4 seconds before
-// printNow, as change leaves it, with what's worked out of it: work, capped at
-// 95%, at its cap in its 5-hour window; personal, the primary; and side,
-// where new sessions go; six sessions.
 func trio(change ...func(*status.Document)) status.Document {
 	work := printAccount("work", 0.95, 0.34, 0.12)
 	work.Reserve = 0.05
@@ -66,7 +56,6 @@ func trio(change ...func(*status.Document)) status.Document {
 	return doc.WorkedOut(printPolicy)
 }
 
-// account changes doc's account with the given id as change says.
 func account(id string, change func(*status.Account)) func(*status.Document) {
 	return func(d *status.Document) {
 		for i := range d.Accounts {
@@ -77,27 +66,20 @@ func account(id string, change func(*status.Account)) func(*status.Document) {
 	}
 }
 
-// pinnedTo pins doc's new sessions to the accounts with the ids given.
 func pinnedTo(ids ...string) func(*status.Document) {
 	return func(d *status.Document) { d.Pin = status.Pin{Accounts: ids, Since: printNow.UTC()} }
 }
 
-// printNames are the names printName gives Claude's windows.
 var printNames = map[string]string{"5h": "5-hour", "7d": "Week", "7d_oi": "Fable week", "7d_sonnet": "Sonnet week"}
 
-// printName names a window by its key as Claude's are named, or by its key
-// where it isn't one of Claude's.
 func printName(key string) string {
 	return cmp.Or(printNames[key], key)
 }
 
-// printed is doc's printout width columns wide, grouped by, of the windows
-// with the keys given, as text alone, its windows named as Claude's are.
 func printed(doc status.Document, width int, by By, windows ...string) []string {
 	return Printout{Width: width, By: by, Windows: windows, Name: printName}.Draw(doc.At(printNow, printPolicy))
 }
 
-// colAt is the n cells of row from column col: fewer where it ends sooner.
 func colAt(row string, col, n int) string {
 	cells := []rune(row)
 	if col >= len(cells) {
@@ -106,8 +88,6 @@ func colAt(row string, col, n int) string {
 	return string(cells[col:min(col+n, len(cells))])
 }
 
-// blockOn is doc's usage block width cells wide in the theme with the given
-// slug, as usage prints it, drawn from row 0.
 func blockOn(t *testing.T, doc status.Document, width int, slug string) *canvas {
 	t.Helper()
 	th, ok := theme.Builtin(slug)
@@ -119,23 +99,17 @@ func blockOn(t *testing.T, doc status.Document, width int, slug string) *canvas 
 	return c
 }
 
-// printBlock is doc's usage block width cells wide, drawn in look, as usage
-// prints it at printNow, by window, of every window, named as Claude's are.
 func printBlock(doc status.Document, width int, look Look) usageBlock {
 	m := doc.At(printNow, printPolicy)
 	return newUsageBlock(m, width, look, ByWindow, usageWindows(m.Listed(), printName))
 }
 
-// windowNowOf is the window with the given key of doc's account with the
-// given id, as it stands at the moment given, as claudeLike judges it.
 func windowNowOf(doc status.Document, id, key string, at time.Time) status.WindowNow {
 	a, _ := doc.At(at, claudeLike).Account(id)
 	w, _ := a.Window(key)
 	return w
 }
 
-// accountNowOf is doc's account with the given id as it stands at the moment
-// given, as claudeLike judges it.
 func accountNowOf(doc status.Document, id string, at time.Time) status.AccountNow {
 	a, _ := doc.At(at, claudeLike).Account(id)
 	return a
@@ -164,11 +138,6 @@ func TestTheMatrixLaysEachWindowOutAsAGroupFromTheNameColumn(t *testing.T) {
 	}
 }
 
-// A matrix's row is laid out by flex: the name column; each window's bar,
-// at least 12 cells and at most 90, taking what's left; the 7 cells after
-// it; its words, 22 cells, narrowing toward the short form's 14 once the
-// bars are at their least; and 3 cells between windows. Short of every
-// part's least, the windows don't sit side by side.
 func TestTheMatrixsRowIsLaidOutByItsParts(t *testing.T) {
 	tests := []struct {
 		name                  string
@@ -202,12 +171,6 @@ func TestTheMatrixsRowIsLaidOutByItsParts(t *testing.T) {
 	}
 }
 
-// A wider frame never draws a shorter bar in the same arrangement: across 52
-// to 220 columns, by window, stacked and side by side, and by account, its
-// names above its bars and beside them, of one window to four, with short
-// names and long, each arrangement's bars only grow, as its words go from
-// short to full before they do; and once its windows sit side by side, a
-// wider frame keeps them so.
 func TestABarOnlyGrowsWithTheWidth(t *testing.T) {
 	sonnet := func(a *status.Account) {
 		a.Windows = append(a.Windows, quota.Window{Key: "7d_sonnet", Label: "Sonnet week", Utilization: 0.1, ResetsAt: on(4, 21, 0).UTC()})
@@ -246,8 +209,6 @@ func TestABarOnlyGrowsWithTheWidth(t *testing.T) {
 	}
 }
 
-// Whether the windows sit side by side follows the width, the names
-// configured and the windows shown, never what's read of them.
 func TestTheMatrixOrTheStackNeverHangsOnWhatsRead(t *testing.T) {
 	unread := func(a *status.Account) { a.FetchedAt, a.Windows = time.Time{}, nil }
 	reads := map[string]status.Document{
@@ -267,8 +228,6 @@ func TestTheMatrixOrTheStackNeverHangsOnWhatsRead(t *testing.T) {
 	}
 }
 
-// Where four windows' leasts don't fit side by side, each is a section of
-// its own; where they fit, they sit side by side.
 func TestWindowsWhoseMatrixDoesntFitStack(t *testing.T) {
 	sonnet := func(a *status.Account) {
 		a.Windows = append(a.Windows, quota.Window{Key: "7d_sonnet", Label: "Sonnet week", Utilization: 0.1, ResetsAt: on(4, 21, 0).UTC()})
@@ -353,11 +312,8 @@ func TestByAccountEachAccountIsABlockOfItsWindows(t *testing.T) {
 	}
 }
 
-// By account, an account's name sits beside its first window's row wherever
-// the row's parts fit at their leasts beside the name column: the window's
-// label's 10 cells, a bar of 12, the 7 after it, the short words' 14 and the
-// cell at the edge, 60 columns beside the sample's 16; a column short of
-// that, the name has a line of its own.
+// The 10-cell label, a bar of 12, the 7 after it, the short words' 14 and the edge
+// cell are 44: 60 columns beside the sample names' 16.
 func TestByAccountTheNameIsBesideItsFirstWindowWhereTheRowsPartsFit(t *testing.T) {
 	for _, tt := range []struct {
 		width int
@@ -374,23 +330,15 @@ func TestByAccountTheNameIsBesideItsFirstWindowWhereTheRowsPartsFit(t *testing.T
 	}
 }
 
-// startsWindow reports whether a row of USAGE starts a block by window: its
-// window's heading, or the matrix's headings.
 func startsWindow(row string) bool {
 	return strings.TrimSpace(row) != "" && strings.ToUpper(row) == row && !strings.ContainsAny(row, "┃╎─Σ")
 }
 
-// startsAccount reports whether a row of USAGE starts a block by account: its
-// account's name, or the pool's, at column 0.
 func startsAccount(row string) bool {
 	first, _ := utf8.DecodeRuneInString(row)
 	return unicode.IsLetter(first)
 }
 
-// gapsOver are the blank rows over each row of rows that starts a block of
-// USAGE's, as starts says, and over its key line, in their first cells
-// cells, up to the row drawn above them, a rule counted blank: a start on
-// the first row, with nothing drawn above it, has none counted.
 func gapsOver(rows []string, cells int, starts func(string) bool) (blocks []int, key int) {
 	key = -1
 	for y, row := range rows {
@@ -413,9 +361,6 @@ func gapsOver(rows []string, cells int, starts func(string) bool) (blocks []int,
 	return blocks, key
 }
 
-// USAGE's blocks are a blank line apart, by window and by account, at every
-// width, as its key line is from the last of them and the first from the
-// header; the pool's rule takes the blank line over the pool's block.
 func TestTheBlocksAreABlankLineApartAsTheKeyLineIsFromTheLastAndTheFirstFromTheHeader(t *testing.T) {
 	sonnet := func(a *status.Account) {
 		a.Windows = append(a.Windows, quota.Window{Key: "7d_sonnet", Label: "Sonnet week", Utilization: 0.1, ResetsAt: on(4, 21, 0).UTC()})
@@ -497,11 +442,6 @@ func TestALongLabelIsCutKeepingItsMarksAndRoomForTheBestsMark(t *testing.T) {
 	}
 }
 
-// A column of names right-aligns each name's marks to end a cell before
-// what follows the column, whether its names start at its first cell or a
-// cell in, whatever its label's length, both marks as one; its label keeps
-// the cells it has wherever the names start, and a label cut short keeps
-// its marks there.
 func TestAColumnsMarksEndACellBeforeWhatFollows(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -537,12 +477,6 @@ func TestAColumnsMarksEndACellBeforeWhatFollows(t *testing.T) {
 	}
 }
 
-// The helpers Detail's list, turned Compare's rows and a session's stays
-// draw their names with lay them out as a column of names
-// does, their marks right-aligned to end a cell before what follows it,
-// nameGap after the label's room, or turned Compare's turnedApart; the
-// stays' cutting a label to keep its own marks alone, as before. The frames
-// hold the views themselves to it.
 func TestEveryColumnOfNamesRightAlignsItsMarks(t *testing.T) {
 	n := accountName{label: "personal", primary: true}
 	tests := []struct {
@@ -562,8 +496,6 @@ func TestEveryColumnOfNamesRightAlignsItsMarks(t *testing.T) {
 	}
 }
 
-// A name said alone, as a heading or a sentence says it, keeps its marks
-// right after its label: no column holds it to align to.
 func TestANameSaidAloneKeepsItsMarksBesideItsLabel(t *testing.T) {
 	n := accountName{label: "personal", primary: true, best: true}
 	tests := []struct {
@@ -585,17 +517,6 @@ func TestANameSaidAloneKeepsItsMarksBesideItsLabel(t *testing.T) {
 	}
 }
 
-// The Overview's sections that share its name column, USAGE, ROUTING and
-// SESSIONS, start their names at the one column, so their labels stand in
-// one column and their marks in another: a cell in wherever any of them
-// starts its own a cell in, as USAGE's windows stacked under their headings
-// or two rows an account; else column 0. As the frames show it, the phone's
-// included; with the week alone, as an Ultra plan has it, its USAGE stacked
-// beside a ROUTING a row an account; on a tall frame, its big bars stacked
-// so; and by account on a phone, USAGE following ROUTING's two rows a cell
-// in, its names over their windows keeping their marks beside them. A
-// section folded counts as it would draw, so the names hold still as the
-// height folds ROUTING; one hidden doesn't count.
 func TestTheOverviewsNamesStandInOneColumn(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	weekAlone := doc
@@ -612,9 +533,7 @@ func TestTheOverviewsNamesStandInOneColumn(t *testing.T) {
 		by            By
 		sections      []string
 		at, named     int
-		// apart says USAGE says its names on rows of their own, over their
-		// windows, its marks beside its labels, so only the labels share a
-		// column.
+		// apart is USAGE naming on rows of their own, so only the labels share a column.
 		apart bool
 	}{
 		{name: "a phone", doc: doc, width: 52, height: 61, at: 1, named: 6},
@@ -668,8 +587,6 @@ func TestTheOverviewsNamesStandInOneColumn(t *testing.T) {
 	}
 }
 
-// windowUnder reports whether the row is a window's, its label starting at
-// column at, as by account says a name's first window under it.
 func windowUnder(row string, at int) bool {
 	rest, ok := strings.CutPrefix(row, strings.Repeat(" ", at))
 	return ok && rest != "" && rest[0] != ' '
@@ -794,10 +711,6 @@ func TestAStaleReadingShowsAsItWasLastReadFaded(t *testing.T) {
 	}
 }
 
-// USAGE marks a window's even pace as it stands: on the tick after work's
-// session resets, before it's read again, the session has lapsed, and its
-// bar has no pace mark, as once the router's next document has it empty,
-// without a reset, rather than the mark the document worked out at its end.
 func TestOnTheTickASessionLapsesUSAGEMarksNoEvenPaceOnIt(t *testing.T) {
 	doc := threeRouted()
 	session, _ := doc.Accounts[0].Window("5h")
@@ -808,10 +721,6 @@ func TestOnTheTickASessionLapsesUSAGEMarksNoEvenPaceOnIt(t *testing.T) {
 	}
 }
 
-// USAGE words a window's allowance as it stands, as of when the document was
-// read: on the tick after work's week resets, before it's read again, the
-// week counts from empty, its allowance its whole room to its next reset, a
-// week on, not the room it had left before, till a time already past.
 func TestOnTheTickAWeekResetsUSAGEWordsItsAllowanceFromEmpty(t *testing.T) {
 	doc := routerDoc("work", 0, readAccount("work", sessionOf(0.1, 4*time.Hour), weekOf(0.6, 2*time.Hour)))
 	after := now.Add(2*time.Hour + time.Second)
@@ -849,16 +758,10 @@ func TestThePoolIsLastAndCountsTheAccountsNewSessionsCanGoTo(t *testing.T) {
 	}
 }
 
-// noSession has an account's reads carry no 5-hour window, as a verified
-// Ultra account's don't.
 func noSession(a *status.Account) {
 	a.Windows = slices.DeleteFunc(slices.Clone(a.Windows), func(w quota.Window) bool { return w.Key == "5h" })
 }
 
-// Side by side, an account without a 5-hour window says so in text.subtle
-// from where its bar would start, drawing no bar, percentage or rate; the
-// pool, which has no 5-hour window where only side has one, draws nothing
-// there; and every other group keeps its columns.
 func TestAWindowAnAccountLacksSaysSoWhereItsBarWouldStart(t *testing.T) {
 	doc := trio(account("work", noSession), account("personal", noSession))
 	rows, every := printed(doc, 160, ByWindow), printed(trio(), 160, ByWindow)
@@ -893,9 +796,6 @@ func TestAWindowAnAccountLacksSaysSoWhereItsBarWouldStart(t *testing.T) {
 	}
 }
 
-// By account, an account without a 5-hour window keeps its row, labelled,
-// and says so from where its bar would start; the pool's row of it is
-// blank, so every block keeps its height, and ROUTING beside them its place.
 func TestByAccountAWindowAnAccountLacksKeepsItsRow(t *testing.T) {
 	doc := trio(account("work", noSession), account("personal", noSession))
 	rows, every := printed(doc, 160, ByAccount), printed(trio(), 160, ByAccount)
@@ -927,8 +827,6 @@ func TestByAccountAWindowAnAccountLacksKeepsItsRow(t *testing.T) {
 	}
 }
 
-// A pool pinned to work, which lacks the 5-hour, and side, which has it,
-// leaves the 5-hour out, as its accounts lack it: its cell is blank.
 func TestAPinnedPoolsWindowItsAccountsLackIsBlank(t *testing.T) {
 	doc := trio(account("work", noSession), account("personal", noSession), pinnedTo("work", "side"))
 	rows := printed(doc, 160, ByWindow)
@@ -940,9 +838,6 @@ func TestAPinnedPoolsWindowItsAccountsLackIsBlank(t *testing.T) {
 	}
 }
 
-// Before anything is read, the pool lacks no window, as every account may
-// have each: its 5-hour, as every other, reads — over an empty bar, by
-// window, and keeps its label by account.
 func TestAPoolNothingIsReadOfKeepsItsWindows(t *testing.T) {
 	unread := func(a *status.Account) { a.FetchedAt, a.Windows = time.Time{}, nil }
 	doc := trio(account("work", unread), account("personal", unread), account("side", unread))
@@ -958,9 +853,6 @@ func TestAPoolNothingIsReadOfKeepsItsWindows(t *testing.T) {
 	}
 }
 
-// sectionRows are doc's usage block width columns wide, its windows
-// stacked, with its big bars where big is set: each section's rows by its
-// heading, the blank rows after its last left out.
 func sectionRows(t *testing.T, doc status.Document, width int, big bool) map[string][]string {
 	t.Helper()
 	b := printBlock(doc, width, Look{})
@@ -988,8 +880,6 @@ func sectionRows(t *testing.T, doc status.Document, width int, big bool) map[str
 	return sections
 }
 
-// stackedSections are the sections as sectionRows has them, a row as the
-// label it's named by, "rule" for the pool's rule and "" for a blank row.
 func stackedSections(t *testing.T, doc status.Document, width int, big bool) map[string][]string {
 	t.Helper()
 	sections := sectionRows(t, doc, width, big)
@@ -1012,7 +902,6 @@ func stackedSections(t *testing.T, doc status.Document, width int, big bool) map
 	return sections
 }
 
-// The stacked layouts: narrow, and the Overview's big bars.
 var stackedLayouts = []struct {
 	name  string
 	width int
@@ -1022,11 +911,6 @@ var stackedLayouts = []struct {
 	{name: "big bars", width: 160, big: true},
 }
 
-// Stacked, and in the big bars, a section lists only the accounts that have
-// its window, and the pool's rule and row only where status keeps the window
-// in the pool, which takes two accounts having it; an account unread, or
-// without a usable token, may have it, so keeps its row, as does the pool
-// where nothing is read of it. Every other section keeps every account.
 func TestAStackedSectionListsOnlyTheAccountsWithItsWindow(t *testing.T) {
 	unread := func(a *status.Account) { a.FetchedAt, a.Windows = time.Time{}, nil }
 	tokenless := func(a *status.Account) { a.TokenSet = false }
@@ -1035,7 +919,7 @@ func TestAStackedSectionListsOnlyTheAccountsWithItsWindow(t *testing.T) {
 		name string
 		doc  status.Document
 		want []string
-		// pool is what the pool's row says after its name, where it's checked.
+		// pool is what the pool's row says after its name, nil if unchecked.
 		pool []string
 	}{
 		{name: "every account with it", doc: trio(), want: every},
@@ -1066,9 +950,6 @@ func TestAStackedSectionListsOnlyTheAccountsWithItsWindow(t *testing.T) {
 	}
 }
 
-// A stacked section's rows are those it draws: it takes the rows of none it
-// leaves out, and places none of them, so USAGE counts no account shown in
-// it that isn't.
 func TestAStackedSectionTakesTheRowsItDraws(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -1101,9 +982,6 @@ func TestAStackedSectionTakesTheRowsItDraws(t *testing.T) {
 	}
 }
 
-// The pool's room is said of how many of its accounts have the window,
-// however the block is laid out: of 2 in a 5-hour two of three have, of 3 in
-// the weeks every one has.
 func TestThePoolsRoomIsOfTheAccountsWithTheWindow(t *testing.T) {
 	doc := trio(account("work", noSession))
 	tests := []struct {
@@ -1145,11 +1023,6 @@ func TestThePoolSaysItsPinnedOnTheFirstWindowItHasWordsFor(t *testing.T) {
 	}
 }
 
-// Σ pool's figure is its accounts' mean use, as their rows show it, its bar
-// filled to it, and its words their room to their caps: with every account
-// at none, one keeping a reserve, it reads 0%, though their room is 1.9 of 2.
-// Where none of their use is counted, each one's token refused, it reads —,
-// as a row nothing is read of does, its bar empty, its words still the room.
 func TestThePoolsFigureIsItsAccountsMeanUseItsWordsTheirRoom(t *testing.T) {
 	reserved := readAccount("work", sessionOf(0, 4*time.Hour), weekOf(0, 3*quota.Day))
 	reserved.Reserve = 0.1
@@ -1282,10 +1155,6 @@ func TestTheKeyLineSaysWhatTheMarksMean(t *testing.T) {
 	}
 }
 
-// From 52 columns to 220, by window and by account, with the sample's names
-// and with names short enough that the key is one line at narrower widths:
-// a key line one line at a width is one line wider, and its words never step
-// down to a narrower form, as its gaps narrow to three before it steps down.
 func TestAKeyLineNeverStepsDownAsTheWidthGrows(t *testing.T) {
 	short := trio(
 		account("work", func(a *status.Account) { a.Label, a.Reserve = "wk", 0 }),
@@ -1314,10 +1183,6 @@ func TestAKeyLineNeverStepsDownAsTheWidthGrows(t *testing.T) {
 	}
 }
 
-// From 52 columns to 220, the form keyForms has a key line take, the first
-// that fits, never steps down as the width grows: the marks alone, the whole
-// width, as the Switchboard's are, and led by even pace, beside every name
-// column there is.
 func TestAKeyLinesFormNeverStepsDownAsTheWidthGrows(t *testing.T) {
 	pace, _ := keyPartsOf(nil, nil)
 	forms := markable(namesOf(frameOf(160, 60).Moment(trio(), printNow)))
@@ -1339,11 +1204,6 @@ func TestAKeyLinesFormNeverStepsDownAsTheWidthGrows(t *testing.T) {
 	}
 }
 
-// From 40 columns to 220, by window and by account, of one window, two and
-// three, with names of 2 cells, the sample's and long ones: each key line is
-// the first of its forms that fits it, whole; its parts four cells apart
-// wherever they fit so, and three only where they don't; and a key one line
-// at a width is one line wider.
 func TestAKeyLinesPartsAreFourCellsApartWhereverTheyFit(t *testing.T) {
 	named := map[string]func(*status.Document){
 		"names of 2 cells": func(d *status.Document) {
@@ -1392,12 +1252,8 @@ func TestAKeyLinesPartsAreFourCellsApartWhereverTheyFit(t *testing.T) {
 	}
 }
 
-// keyGaps are the runs of blanks between a key line's parts.
 var keyGaps = regexp.MustCompile(` {3,}`)
 
-// keyLineIsFirstFitting fails the test where the key line drawn in room
-// cells, at the place said, isn't the first of forms that fits it, whole, or
-// where its parts are three cells apart though they'd fit four apart.
 func keyLineIsFirstFitting(t *testing.T, at, drawn string, room int, forms []line) {
 	t.Helper()
 	first := slices.IndexFunc(forms, func(l line) bool { return l.width() <= room })
@@ -1438,9 +1294,6 @@ func TestEveryAccountKeepsItsRowsBeforeAnyWindowIsRead(t *testing.T) {
 	}
 }
 
-// The printout and USAGE list the windows in the order of care, as the
-// moment's Listed has them: the week, the 5-hour, then Fable's week, in
-// every layout.
 func TestUsageListsTheWindowsInTheOrderOfCare(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -1514,8 +1367,7 @@ func TestTheWindowsAreNamedAsNameNamesThem(t *testing.T) {
 }
 
 func TestWordsACellTooLongInFullAreShortLeavingTheCellsAfterThemBlank(t *testing.T) {
-	// Work's week at its cap reads "at cap · back Sun 21:00" in full: 23
-	// cells, a cell more than the 22 the words have.
+	// "at cap · back Sun 21:00" is 23 cells, one more than the words have.
 	capped := trio(account("work", func(a *status.Account) { a.Windows[1].Utilization = 0.96 }))
 	tests := []struct {
 		name      string
@@ -1558,10 +1410,6 @@ func TestAProbedPrintoutMarksNoneOfSeveralAccountsAsWhereNewSessionsGo(t *testin
 	}
 }
 
-// USAGE says of each window what the moment has of it, at each of the hard
-// moments: its words say its Kind, in its colour, at its At; its bar is empty,
-// stale, filled and marked as the moment has it; and ▲ marks the account the
-// moment's Next names.
 func TestUSAGEAgreesWithTheMomentAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(claudeLike) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -1581,10 +1429,6 @@ func TestUSAGEAgreesWithTheMomentAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// checkGaugeAgrees checks that the gauge g USAGE draws of account a's window
-// w, as it stands at now, says what w says: its bar empty, nothing on it,
-// where the account has no usable token, nothing is read of the window, or
-// it goes without it.
 func checkGaugeAgrees(t *testing.T, a status.AccountNow, w status.WindowNow, g gauge, now time.Time) {
 	t.Helper()
 	full := g.words.full.plain()
@@ -1609,8 +1453,6 @@ func checkGaugeAgrees(t *testing.T, a status.AccountNow, w status.WindowNow, g g
 	}
 }
 
-// kindSaid is the kind of window USAGE's words, in full, say it is, and the
-// ink they say it in.
 func kindSaid(full string) (status.WindowKind, ink) {
 	for _, said := range []struct {
 		lead string
@@ -1635,8 +1477,6 @@ func kindSaid(full string) (status.WindowKind, ink) {
 	return status.WindowOpen, mutedInk
 }
 
-// staleSaid is why USAGE's words, in full, say a window's reading is stale:
-// zero where they don't.
 func staleSaid(full string) status.StaleCause {
 	switch {
 	case full == "subscription lapsed":
@@ -1649,8 +1489,6 @@ func staleSaid(full string) status.StaleCause {
 	return 0
 }
 
-// timeSaid is when USAGE's words, in full, say what w's Kind says comes, or
-// came, as of now: "" where they say no time.
 func timeSaid(w status.WindowNow, now time.Time) string {
 	switch {
 	case w.At.IsZero(), w.Kind == status.WindowOpen && w.Allowance == (quota.Allowance{}):
@@ -1666,7 +1504,6 @@ func timeSaid(w status.WindowNow, now time.Time) string {
 	return prose.Dated(now, w.At)
 }
 
-// paceAt shows an even pace, "none" where it's nil.
 func paceAt(pace *float64) string {
 	if pace == nil {
 		return "none"

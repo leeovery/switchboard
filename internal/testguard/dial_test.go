@@ -15,9 +15,7 @@ import (
 func TestDialGuardAllows(t *testing.T) {
 	root := t.TempDir()
 	tmp := filepath.Join(root, "tmp")
-	// elsewhere stands for a socket outside the temporary directory, such as
-	// a live router's; link is a link to it from inside, and linkDir one to
-	// its directory.
+	// link and linkDir lead from inside the temporary directory to elsewhere.
 	elsewhere := filepath.Join(root, "elsewhere", "control.sock")
 	link := filepath.Join(tmp, "link.sock")
 	linkDir := filepath.Join(tmp, "state")
@@ -114,8 +112,7 @@ func TestDialGuardHoldsForTransportsClonedAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	// A directory of the test's own short enough to hold a unix socket:
-	// t.TempDir's can be too long on macOS.
+	// t.TempDir's path can be too long for a unix socket on macOS.
 	tmp, err := os.MkdirTemp("", "sb")
 	if err != nil {
 		t.Fatal(err)

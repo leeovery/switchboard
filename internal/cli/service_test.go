@@ -24,11 +24,8 @@ import (
 	"github.com/leeovery/switchboard/internal/service"
 )
 
-// domain is the user's GUI session, as launchctl names it: that of the user
-// the test runs as, who owns the token files it writes.
 var domain = "gui/" + strconv.Itoa(os.Getuid())
 
-// target is the service, as launchctl names it.
 var target = domain + "/io.github.leeovery.switchboard"
 
 func TestServiceInstall(t *testing.T) {
@@ -117,8 +114,7 @@ func TestServiceInstallRefusesAConfigTheRouterCouldntServe(t *testing.T) {
 
 func TestServiceInstallRefusesWhatTheRouterCouldntStartFromPastTheConfig(t *testing.T) {
 	s := newServiceSetup(t)
-	// The config is valid, but the state directory is too deep for the
-	// control socket's path.
+	// The state directory is too deep for the control socket's path.
 	state := filepath.Join(shortTempDir(t), strings.Repeat("d", 100))
 	getenv := s.srv.deps.Getenv
 	s.srv.deps.Getenv = func(key string) string {
@@ -142,12 +138,12 @@ func TestServiceInstallRefusesWhatTheRouterCouldntStartFromPastTheConfig(t *test
 }
 
 func TestServiceInstallWarnsWhenTheRouterWouldHaveNoToken(t *testing.T) {
-	// Set up outside the bubble: the fake API's server waits on the network,
-	// which would keep the bubble's clock from moving.
+	// Outside the bubble: the fake API's server waits on the network, which would
+	// keep the bubble's clock from moving.
 	s := newServiceSetup(t)
 	removeToken(t, s.srv.deps, "work")
 	removeToken(t, s.srv.deps, "side")
-	// Without a token, the router it starts has nothing to route to.
+	// Without a token, the router has nothing to route to.
 	s.launchd.starts = false
 	synctest.Test(t, func(t *testing.T) {
 		got := run(t, s.srv.deps, "service", "install")
@@ -207,8 +203,7 @@ func TestServiceInstallNamesARelativeConfigAbsolute(t *testing.T) {
 }
 
 func TestServiceInstallWhenTheRouterDoesntAnswer(t *testing.T) {
-	// Set up outside the bubble: the fake API's server waits on the network,
-	// which would keep the bubble's clock from moving.
+	// Outside the bubble, as the fake API's server waits on the network.
 	s := newServiceSetup(t)
 	s.launchd.starts = false
 	synctest.Test(t, func(t *testing.T) {
@@ -308,9 +303,6 @@ func TestServiceRestartOfARouterFromBeforeRoutersRestartedWhenAsked(t *testing.T
 	s := newServiceSetup(t)
 	s.launchd.loaded = true
 	s.putKeptPlist(t, filepath.Dir(s.srv.state))
-	// A router from before routers restarted when asked, at pid 100, which
-	// launchd, once it's signalled the router to stop, starts again at pid
-	// 4242.
 	var pid atomic.Int64
 	pid.Store(100)
 	serveRouter(t, s.srv.socket(), &pid, nil)
@@ -433,14 +425,9 @@ func TestServiceIsMacOSOnly(t *testing.T) {
 	}
 }
 
-// serviceSetup is serve's setup with a switchboard binary to install, and
-// launchd faked, so that bootstrapping the service starts the router.
 type serviceSetup struct {
-	srv     *serveSetup
-	launchd *fakeLaunchd
-	// binary is the switchboard installed, its symlinks resolved, plist
-	// where the service's plist goes, and routerCopy where the router's copy
-	// of switchboard goes.
+	srv                       *serveSetup
+	launchd                   *fakeLaunchd
 	binary, plist, routerCopy string
 }
 
@@ -470,10 +457,6 @@ func newServiceSetup(t *testing.T) *serviceSetup {
 	return &serviceSetup{srv: srv, launchd: launchd, binary: binary, plist: plist, routerCopy: own.Path()}
 }
 
-// serveRouter answers health checks on the socket at path until the test
-// ends, as a healthy router does whose process id pid holds, and each
-// pattern of handlers as its handler does: a router from before, which knows
-// nothing else, as one from before routers restarted when asked.
 func serveRouter(t *testing.T, path string, pid *atomic.Int64, handlers map[string]http.HandlerFunc) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -497,14 +480,10 @@ func serveRouter(t *testing.T, path string, pid *atomic.Int64, handlers map[stri
 	t.Cleanup(func() { _ = srv.Close() })
 }
 
-// reportsPools answers a router's health check as one that routes by pools
-// does, so a verb acting on a pool of a config with pools asks it.
 func reportsPools(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(router.Health{OK: true, ReportsPools: true})
 }
 
-// setenv has the command line, and the router launchd starts, see key set
-// to value.
 func (s *serviceSetup) setenv(key, value string) {
 	getenv, environ := s.srv.deps.Getenv, s.srv.deps.Environ
 	s.srv.deps.Getenv = func(k string) string {
@@ -518,7 +497,6 @@ func (s *serviceSetup) setenv(key, value string) {
 	}
 }
 
-// checkPlist checks the service's plist holds each of parts.
 func (s *serviceSetup) checkPlist(t *testing.T, parts ...string) {
 	t.Helper()
 	data, err := os.ReadFile(s.plist)
@@ -532,30 +510,20 @@ func (s *serviceSetup) checkPlist(t *testing.T, parts ...string) {
 	}
 }
 
-// fakeLaunchd stands in for launchctl, and for launchd behind it, noting each
-// run: bootstrapping the service loads it, and starts srv's router when
-// starts is set; kickstarting it starts the router; booting it out forgets
-// it; and printing it succeeds. While it isn't loaded, anything but
-// bootstrapping it exits 113, as printing it does in launchctl. With probed
-// set, a router it starts has probed every account it has a token for before
-// launchctl returns, so what's read of the router next reads those probes,
-// rather than racing them.
+// Bootstrapping loads the service; while it isn't loaded, anything else exits
+// 113, as launchctl print does. With probed, a started router has probed before
+// launchctl returns, so later reads don't race the probes.
 type fakeLaunchd struct {
 	t      *testing.T
 	srv    *serveSetup
 	starts bool
 	probed bool
 	loaded bool
-	// pid is the router's process id, which print names while it's not 0,
-	// as it is once launchd starts one; pidless has print say one runs
-	// without naming its pid, and stateUnread say neither its state nor its
-	// pid, as formats setup can't read wholly might.
+	// pidless and stateUnread stand for print formats setup can't wholly read.
 	pid                  int
 	pidless, stateUnread bool
-	// program is the program the job runs, with its arguments, as launchd
-	// loaded them, which print says where it's set.
-	program []string
-	calls   [][]string
+	program              []string
+	calls                [][]string
 }
 
 func (f *fakeLaunchd) run(_ context.Context, args ...string) ([]byte, error) {
@@ -578,8 +546,6 @@ func (f *fakeLaunchd) run(_ context.Context, args ...string) ([]byte, error) {
 	return nil, nil
 }
 
-// printed is what launchctl print prints of the job target, trimmed to
-// what matters: whether the router runs, and its pid, as the formats set.
 func (f *fakeLaunchd) printed(target string) []byte {
 	state := "\tstate = not running\n"
 	switch {
@@ -596,7 +562,6 @@ func (f *fakeLaunchd) printed(target string) []byte {
 	return []byte(target + " = {\n" + state + "}\n")
 }
 
-// start starts srv's router, and with probed set, waits for its probes.
 func (f *fakeLaunchd) start() {
 	f.pid = os.Getpid()
 	f.srv.start(f.t)
@@ -605,8 +570,6 @@ func (f *fakeLaunchd) start() {
 	}
 }
 
-// exitStatus is a program's exit with a status other than 0, as
-// *exec.ExitError reports it.
 type exitStatus int
 
 func (e exitStatus) Error() string {

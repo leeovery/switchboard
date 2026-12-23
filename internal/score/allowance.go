@@ -6,10 +6,8 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// Current returns w as it runs at now: as read, until its reset; once that
-// has passed since it was read, started afresh from it, empty, its next reset
-// a length on, or as many lengths on as have passed since. A window whose
-// length isn't known stands as read.
+// Current returns w as it runs at now: past its reset, empty, its next reset a whole number of
+// lengths on. A window of unknown length stands as read.
 func Current(w quota.Window, now time.Time) quota.Window {
 	length, ok := quota.Length(w.Key)
 	if !ok || !w.ResetBy(now) {
@@ -19,18 +17,13 @@ func Current(w quota.Window, now time.Time) quota.Window {
 	return quota.Window{Key: w.Key, Label: w.Label, ResetsAt: w.ResetsAt.Add(time.Duration(lengths) * length)}
 }
 
-// EvenPace returns w's even pace at now: where even use across it would have
-// put its use, from 0 to 1, as Elapsed says, as it runs then, as Current has
-// it, so from its last reset once that has passed since it was read. It
-// reports false unless w's length and reset are known.
+// EvenPace is Elapsed of w as it runs now, so counted from its latest reset.
 func EvenPace(w quota.Window, now time.Time) (float64, bool) {
 	return Elapsed(Current(w, now), now)
 }
 
-// Room returns how much of w is left at now before its use reaches floor, a
-// share of it at or short of its limit, such as where a reserve starts, as
-// it runs then, as Current has it: none where it's spent, and never less than
-// none, as its use can pass its limit.
+// Room is what's left of w, as it runs now, before its use reaches floor. It's never negative,
+// though use can pass the limit.
 func Room(w quota.Window, floor float64, now time.Time) float64 {
 	if w = Current(w, now); Spent(w) {
 		return 0
@@ -38,12 +31,8 @@ func Room(w quota.Window, floor float64, now time.Time) float64 {
 	return max(floor-w.Utilization, 0)
 }
 
-// AllowanceOf returns what can be spent of w at now and still last to its
-// reset, its use running to floor, as it runs then, as Current has it: its
-// Room over the hours to its reset, for a window of a day or less, or the
-// days, for a longer one, as quota.MultiDay says; or the room itself, Per left out, where its reset
-// comes within that hour or day. It reports false where no room is left, or
-// w's length or reset isn't known.
+// AllowanceOf is Room per hour left, or per day for a multi-day window. If the reset is nearer
+// than that, it's the room itself, with Per unset.
 func AllowanceOf(w quota.Window, floor float64, now time.Time) (quota.Allowance, bool) {
 	w = Current(w, now)
 	_, ok := quota.Length(w.Key)

@@ -16,16 +16,11 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// The service page's rows at 160×37, under its heading and what it's for:
-// the first fact, or what it says while it's under way, and the facts after
-// it.
 const (
 	serviceFirstRow  = 8
 	serviceSecondRow = 10
 )
 
-// underWayRow is the service page's row while its step is under way, its
-// spinner's dot at the place given, of three.
 func underWayRow(at int) string {
 	dots := []rune("∙∙∙")
 	dots[at] = '●'
@@ -73,8 +68,6 @@ func TestTheServiceStepRunsAsTheScreenOpensOnIt(t *testing.T) {
 	}
 }
 
-// heldOutcomes starts h's model, delivering what its first commands send
-// back but for the service step's outcome, which it returns, undelivered.
 func heldOutcomes(h *harness) []tea.Msg {
 	h.t.Helper()
 	var serviced []tea.Msg
@@ -116,7 +109,6 @@ func TestWhileTheServiceStepRunsItsPageSaysSoAndEnterWaits(t *testing.T) {
 	}
 }
 
-// spins are the spinner's moves h's model has armed.
 func spins(h *harness) []timer {
 	var armed []timer
 	for _, tm := range h.timers {
@@ -156,7 +148,6 @@ func TestTheSpinnerMovesWhileTheServiceStepRuns(t *testing.T) {
 func TestReachingTheServiceStepStartsItsSpinner(t *testing.T) {
 	h := newHarness(t, dashboard.SetupPriming)
 	h.start()
-	// The service step's outcome is held back, so it's still under way.
 	h.press("enter")
 
 	if got, want := h.rows()[serviceFirstRow], underWayRow(0); got != want {
@@ -254,9 +245,6 @@ func TestTheStatusLineIsAskedAgainOnceTheServiceStepFails(t *testing.T) {
 	}
 }
 
-// serviceTillCancelled is setup's steps whose Service holds on until its
-// context is cancelled, saying it's started, then till release is closed,
-// where it's set, else for overlap, and says when it ended.
 type serviceTillCancelled struct {
 	*fakeSteps
 	started, release, ended chan struct{}
@@ -274,8 +262,6 @@ func (s *serviceTillCancelled) Service(ctx context.Context) (setup.Serviced, err
 	return setup.Serviced{}, ctx.Err()
 }
 
-// reviewHeld is setup's steps whose Review holds on till release is closed,
-// saying it's started, as a read taking no context may.
 type reviewHeld struct {
 	*fakeSteps
 	once             sync.Once
@@ -288,15 +274,12 @@ func (s *reviewHeld) Review() (setup.Review, error) {
 	return s.fakeSteps.Review()
 }
 
-// fired is a moment come already.
 func fired(*jobs) <-chan time.Time {
 	c := make(chan time.Time, 1)
 	c <- start
 	return c
 }
 
-// waitedFor is a moment that comes once every job of js has wholly ended,
-// its write's slot given back, as wait has it.
 func waitedFor(js *jobs) <-chan time.Time {
 	c := make(chan time.Time, 1)
 	go func() {

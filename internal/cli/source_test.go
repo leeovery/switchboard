@@ -28,17 +28,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// workAtStatus is work's status, as status prints it from fakeClaudeAPI's
-// probes, its week at its pace since it started; and workRouted, as the
-// router gives it, its week as it forecasts the pool's use, which it has
-// seen none of.
 var (
 	workAtStatus = workWhere("runs out ~14:34")
 	workRouted   = workWhere("on pace for 93%")
 )
 
-// workWhere is work's status, as status prints it from fakeClaudeAPI's
-// readings, its week heading as given.
 func workWhere(weekHeads string) string {
 	return `work · Work (primary)
   Week        93%  resets in 4d 7h · Fri 21:00 · ` + weekHeads + `
@@ -48,16 +42,10 @@ func workWhere(weekHeads string) string {
 `
 }
 
-// poolWhere is how status prints the pool of work, personal and side from
-// fakeClaudeAPI's readings, after them: its room in the week, its margin
-// said as given, none of a document without a forecast.
 func poolWhere(margin string) string {
 	return "\nΣ pool\n  Week        0.0 of 3 left" + margin + "\n"
 }
 
-// othersAtStatus is how status prints personal and side from fakeClaudeAPI's
-// probes, commands run with deps finding personal's token file missing, and
-// side held back, as the API refused its read.
 func othersAtStatus(t *testing.T, deps cli.Deps) string {
 	t.Helper()
 	return `personal · Personal
@@ -69,9 +57,6 @@ side · Side
 `
 }
 
-// Status reads the router's document while it runs, end to end: its pin to
-// side yields, best next work, as the API refused side's read, which holds
-// side back.
 func TestStatusReadsTheRouterWhileItRuns(t *testing.T) {
 	srv := routingSetup(t)
 
@@ -147,13 +132,8 @@ probed directly: the router is unhealthy, no answer within 100ms
 	}
 }
 
-// beforePools is why a router from before pools isn't read as a pool's, nor
-// asked to act on one, where the config has pools.
 const beforePools = "the router doesn't route by pools yet, as it started before them: restart it with switchboard service restart"
 
-// serveRouterBeforePools serves a router from before pools on srv's control
-// socket, its health, serveRouter's own, reporting none, and returns how
-// many times it's asked anything else.
 func serveRouterBeforePools(t *testing.T, srv *serveSetup) *atomic.Int64 {
 	t.Helper()
 	asked := new(atomic.Int64)
@@ -166,10 +146,6 @@ func serveRouterBeforePools(t *testing.T, srv *serveSetup) *atomic.Int64 {
 	return asked
 }
 
-// A router that reports no pools, as one from before them still running till
-// its restart, where the config has pools, has its document read by no verb
-// as a pool's, as it's every account's: status probes the pool's accounts,
-// saying why, the document naming the pool probed.
 func TestStatusProbesPastARouterFromBeforePoolsWhereTheConfigHasThem(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	asked := serveRouterBeforePools(t, srv)
@@ -214,11 +190,6 @@ func TestAVerbActingOnAPoolRefusesARouterFromBeforePools(t *testing.T) {
 	}
 }
 
-// A router from before pools passes --pool over and answers for a session by
-// its id, what it is on any router, so the label status --session prints, as
-// a statusline asks at every refresh, with --pool or without, and its JSON
-// without --pool, are read from such a router without asking its health; its
-// JSON in a pool asks, and is refused.
 func TestStatusSessionsLabelReadsARouterFromBeforePoolsWithoutAskingItsHealth(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	health := new(atomic.Int64)
@@ -282,8 +253,7 @@ func TestSessionsReadARouterFromBeforePoolsAsUnlisted(t *testing.T) {
 }
 
 func TestAConfigWithoutPoolsReadsARouterThatReportsNone(t *testing.T) {
-	// A config from before pools, the move to them not yet made, as a
-	// router from before them runs on.
+	// A config from before pools, as a router from before them runs on.
 	srv := unpooledSetup(t, nil)
 	if err := os.Remove(filepath.Join(srv.state, poolsMark)); err != nil {
 		t.Fatal(err)
@@ -325,21 +295,19 @@ probed directly
 
 func TestUsageReadsTheRouterWhileItRuns(t *testing.T) {
 	api := newClaudeAPI(t)
-	// Side read, as work is, so the router's pin to it holds, and ▲ on it
-	// can only be the router's.
+	// Side is read, so the router's pin to it holds, and ▲ on it can only be the
+	// router's.
 	api.readsToo("test-token-side")
 	srv := newServeSetup(t, api.URL, nil)
 	onATerminal.on(&srv.deps)
-	// A token for personal, as goldenDeps gives it.
 	writeToken(t, srv.deps, "personal", "test-token-personal")
 	routing(t, srv)
 
 	tests := []struct {
 		args   []string
 		probes bool
-		// status is the printout's status line, and next the account new
-		// sessions go to, which carries ▲: none probed, as where they go is
-		// the router's to say, and it's pinned to Side.
+		// next is the account carrying ▲: none when probed, as that's the router's to
+		// say.
 		status, next string
 	}{
 		{status: "● healthy  ·  pinned to Side  ·  1 session  ·  new sessions → ▲ Side", next: "Side"},
@@ -389,8 +357,7 @@ func TestStatusRefreshHasTheRouterReadWhatItHasntInAMinute(t *testing.T) {
 	srv.waitForProbes(t)
 
 	for i, args := range [][]string{nil, {"--refresh"}, {"-r"}} {
-		// Two minutes on each time, every account last read over a minute
-		// ago, and last probed, work's session reads as used a point more.
+		// Each time, every account was last read, and probed, over a minute ago.
 		later.Store(int64(i+1) * int64(2*time.Minute))
 		used := fmt.Sprintf("0.%d", 31+i)
 		api.readSessionAs(used)
@@ -421,8 +388,6 @@ func TestUsageRefreshHasTheRouterReadWhatItHasntInAMinute(t *testing.T) {
 	srv.waitForProbes(t)
 
 	for i, args := range [][]string{{"usage"}, {"usage", "--refresh"}, {"usage", "-r"}} {
-		// Two minutes on each time, every account last read over a minute
-		// ago, and last probed, work's session reads as used a point more.
 		later.Store(int64(i+1) * int64(2*time.Minute))
 		used := fmt.Sprintf("0.%d", 31+i)
 		api.readSessionAs(used)
@@ -457,12 +422,11 @@ func TestUsageRefreshSeesALimitResetByHand(t *testing.T) {
 	if code := srv.ask(t); code != http.StatusTooManyRequests {
 		t.Fatalf("a request on work, at the limit of its week, was answered %d, want 429", code)
 	}
-	// Work's session lapses, and then its week is reset by hand.
 	later.Store(int64(5 * time.Hour))
 	api.limitWeek(false)
 
-	// Work's limit, of its week, holds it back from every request: its Fable
-	// week's, the fake API's, holds back that model's alone.
+	// A week's limit holds work back from every request; the Fable week's, the
+	// fake API's, holds back that model alone.
 	const limited = "limit · back Fri 21:00"
 	got := run(t, srv.deps, "usage")
 	if row := printedRow(got.stdout, "WEEK", "Work"); got.code != 0 || !strings.HasSuffix(row, limited) {
@@ -614,8 +578,8 @@ func TestTheRoutingCardsOrdersReachTheRouter(t *testing.T) {
 	run(t, srv.deps, "dashboard")
 	m := watching(t, *cfg)
 
-	// Personal, the second, has no token, and the API refused side's read,
-	// so space on either picks nothing.
+	// Personal has no token and side's read was refused, so space on either picks
+	// nothing.
 	m = pressed(m, "p", "down", "space", "down", "space", "down", "space", "m", "enter")
 	if got, want := srv.status(t).Pin, (status.Pin{Accounts: []string{"work"}, Since: testNow, Move: true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("once work was ticked on the card, personal and side tried, and m and enter were pressed, the router's pin = %+v, want %+v", got, want)
@@ -624,7 +588,6 @@ func TestTheRoutingCardsOrdersReachTheRouter(t *testing.T) {
 		t.Errorf("once pinned, the router told of %+v, want a pin moving the sessions running, by the dashboard", e)
 	}
 
-	// The card opens on work, the account picked, the row under auto.
 	pressed(m, "p", "up", "space", "enter")
 	if got := srv.status(t).Pin; !got.IsZero() {
 		t.Errorf("once auto was picked on the card and enter pressed, the router's pin = %+v, want none", got)
@@ -634,9 +597,6 @@ func TestTheRoutingCardsOrdersReachTheRouter(t *testing.T) {
 	}
 }
 
-// A session's page, opened by a click on its row in the Overview's SESSIONS,
-// pins the session alone through its card, as p, ↓ to its account, space and
-// enter pick it, the router's pin for new sessions untouched.
 func TestASessionsPageOpenedByAClickPinsItAlone(t *testing.T) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), map[string]string{"NO_COLOR": "1"})
 	srv.start(t)
@@ -646,15 +606,13 @@ func TestASessionsPageOpenedByAClickPinsItAlone(t *testing.T) {
 	run(t, srv.deps, "dashboard")
 	m := delivered(watching(t, *cfg), tea.WindowSizeMsg{Width: 160, Height: 50})
 
-	// SESSIONS shown, COMING UP and LATELY hidden, so it has room.
+	// COMING UP and LATELY hidden, so SESSIONS has room.
 	m = pressed(m, "s", "c", "l")
 	x, y, ok := drawnAt(m, sessionOne[:4])
 	if !ok {
 		t.Fatalf("the screen is\n%s\nwant SESSIONS showing %s", ansi.Strip(m.View().Content), sessionOne[:4])
 	}
 	m = delivered(m, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
-	// The card opens on auto, the session pinned to none: work is the row
-	// under it, side, whose read the API refused, not to be picked.
 	pressed(m, "p", "down", "space", "enter")
 
 	if got := srv.session(t, sessionOne).Pin; got != "work" {
@@ -668,8 +626,6 @@ func TestASessionsPageOpenedByAClickPinsItAlone(t *testing.T) {
 	}
 }
 
-// drawnAt is where the screen m shows has the text given first: its column
-// and row, reporting false where it has none.
 func drawnAt(m watch.Model, text string) (x, y int, ok bool) {
 	for y, row := range strings.Split(ansi.Strip(m.View().Content), "\n") {
 		if before, _, found := strings.Cut(row, text); found {
@@ -679,9 +635,6 @@ func drawnAt(m watch.Model, text string) (x, y int, ok bool) {
 	return 0, 0, false
 }
 
-// watching is the watch dashboard runs, as Watch was given cfg, started and
-// its first read taken: its timers, and its waits on the request stream,
-// held, so nothing it does waits.
 func watching(t *testing.T, cfg watch.Config) watch.Model {
 	t.Helper()
 	cfg.After = func(time.Duration, tea.Msg) tea.Cmd { return nil }
@@ -690,7 +643,6 @@ func watching(t *testing.T, cfg watch.Config) watch.Model {
 	return delivered(m, sent(m.Init())...)
 }
 
-// pressed presses the keys given, in turn, as the terminal sends them.
 func pressed(m watch.Model, keys ...string) watch.Model {
 	named := map[string]tea.KeyPressMsg{
 		"enter": {Code: tea.KeyEnter}, "up": {Code: tea.KeyUp}, "down": {Code: tea.KeyDown}, "space": {Code: tea.KeySpace, Text: " "},
@@ -705,8 +657,6 @@ func pressed(m watch.Model, keys ...string) watch.Model {
 	return m
 }
 
-// delivered gives the model each message, and each that the commands it
-// returns send back, until none is left, as Bubble Tea would, but at once.
 func delivered(m watch.Model, msgs ...tea.Msg) watch.Model {
 	for len(msgs) > 0 {
 		next, cmd := m.Update(msgs[0])
@@ -716,7 +666,6 @@ func delivered(m watch.Model, msgs ...tea.Msg) watch.Model {
 	return m
 }
 
-// sent runs cmd, and every command it batches, returning what they send back.
 func sent(cmd tea.Cmd) []tea.Msg {
 	if cmd == nil {
 		return nil
@@ -767,14 +716,11 @@ func TestDashboardProbingAsAskedAsksAfterTheRouter(t *testing.T) {
 	}
 }
 
-// routingSetup starts a router of statusDeps' accounts, as routing does.
 func routingSetup(t *testing.T) *serveSetup {
 	t.Helper()
 	return routing(t, newServeSetup(t, fakeClaudeAPI(t), nil))
 }
 
-// routing starts srv's router, once it has probed the accounts, with a
-// session on work, and pinned to side, and returns srv.
 func routing(t *testing.T, srv *serveSetup) *serveSetup {
 	t.Helper()
 	srv.start(t)
@@ -786,8 +732,6 @@ func routing(t *testing.T, srv *serveSetup) *serveSetup {
 	return srv
 }
 
-// waitForProbes waits for the router to have probed every account it has a
-// token for: to have read its usage, or why it couldn't.
 func (s *serveSetup) waitForProbes(t *testing.T) {
 	t.Helper()
 	s.waitForStatus(t, func(doc status.Document) bool {
@@ -797,8 +741,6 @@ func (s *serveSetup) waitForProbes(t *testing.T) {
 	})
 }
 
-// ask sends the router a messages request on work's token, of no session,
-// and returns the status it's answered with.
 func (s *serveSetup) ask(t *testing.T) int {
 	t.Helper()
 	body := `{"model":"claude-opus-5-5","max_tokens":1,"messages":[{"role":"user","content":"hello"}]}`
@@ -818,8 +760,6 @@ func (s *serveSetup) ask(t *testing.T) int {
 	return resp.StatusCode
 }
 
-// statusJSON runs status --json with args, and returns the document it
-// prints.
 func statusJSON(t *testing.T, deps cli.Deps, args ...string) status.Document {
 	t.Helper()
 	got := run(t, deps, append([]string{"status", "--json"}, args...)...)
@@ -830,10 +770,6 @@ func statusJSON(t *testing.T, deps cli.Deps, args ...string) status.Document {
 	return doc
 }
 
-// routerStates are the states a router can be found in that read as not
-// running: nothing listening on its socket, and one closing the connection
-// before it answers, as a router stopping does. Each readies the socket at
-// path as it says.
 var routerStates = []struct {
 	name  string
 	ready func(t *testing.T, path string)
@@ -844,9 +780,6 @@ var routerStates = []struct {
 
 func closeUnanswered(t *testing.T, path string) { closesUnanswered(t, path) }
 
-// closesUnanswered listens on the socket at path until the test ends, and
-// closes each connection once it has read the request, answering nothing. It
-// counts the requests it closed so.
 func closesUnanswered(t *testing.T, path string) *atomic.Int64 {
 	t.Helper()
 	var closed atomic.Int64
@@ -872,8 +805,6 @@ func closesUnanswered(t *testing.T, path string) *atomic.Int64 {
 	return &closed
 }
 
-// serveSilently listens on the socket at path until the test ends, and
-// answers nothing it's asked.
 func serveSilently(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

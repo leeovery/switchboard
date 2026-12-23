@@ -10,10 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// A day's digest keeps a scratchpad's session's directory and project as its
-// lines named them, so the session restored from it reads its project as
-// one read whole does, through the rule as it reads now: which is why the
-// rule needs no new version of the digests.
 func TestASessionRestoredFromADigestReadsItsScratchpadsProject(t *testing.T) {
 	pad := "/scratch/tmp/claude-501/-Users-you-Code-api/5c0a0000-0000-4000-8000-000000001000/scratchpad"
 	day, end := digestDay()

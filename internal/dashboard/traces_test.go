@@ -47,8 +47,6 @@ func TestATracesCellsFillEighthsOfItsRowsToItsScale(t *testing.T) {
 
 func TestATraceIsDrawnInTheFramesColours(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
-	// The frames' colours: accent.key at 80%, and the empty lane's
-	// text.faint; and out of the pool, each keeping 35% of that.
 	tests := []struct {
 		name        string
 		faded       bool
@@ -98,14 +96,8 @@ func TestATracesRateIsBoldUnlessNoneOrOutOfThePool(t *testing.T) {
 	}
 }
 
-// tracedWorld is the auto world, the sessions the router lists, and the
-// requests of the 30 minutes to routedAt, as the request stream tells of
-// them: on personal, 4 of personal-0's at 14:30:01 and 2 at 14:41:31; on
-// side, 16 of side-0's at 14:41:31; and on each alike, 12 of side-1's at
-// 14:20:01, and 15 at 14:15:01 of gone's, a session no longer listed. In a
-// trace 60 cells wide, a cell is 30 seconds, and a burst fills the two cells
-// whose four samples, the last at a cell's end, all fall in the minute after
-// it: the newest cell's, taken at routedAt, its rate.
+// In a trace 60 cells wide a cell is 30 seconds, and a burst fills the two cells
+// whose four samples, the last at the cell's end, all fall in the minute after it.
 func tracedWorld() (status.Document, []status.Session, views.Traces) {
 	doc, listed := autoRouting()
 	var sent []views.Told
@@ -125,14 +117,11 @@ func tracedWorld() (status.Document, []status.Session, views.Traces) {
 	return doc, listed, views.Traces{}.Told(sent, routedAt)
 }
 
-// tracedClock is the time given on routedAt's day.
 func tracedClock(hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 1, hour, minute, second, 0, time.UTC)
 }
 
-// tracedCells are the eighths of a trace 60 cells wide, as at 171 columns,
-// filled in the cells given and no others: the cell of the 30 seconds from
-// hh:mm:00 or hh:mm:30 is 59 − (14:42:00 − that) ÷ 30 s, routedAt's the last.
+// The cell of the 30 seconds from t is 59 − (14:42:00 − t) ÷ 30s.
 func tracedCells(filled map[int]int) []int {
 	cells := make([]int, 60)
 	for i, eighths := range filled {
@@ -141,10 +130,6 @@ func tracedCells(filled map[int]int) []int {
 	return cells
 }
 
-// tracedOf are the eighths each column of a trace drawn on c fills, width
-// cells from column x, on the rows given from the bottom up, read back from
-// its cells: one on a colour, or █, counts eight, and the one above it its
-// eighth block in accent.key; the lane, ▁ in text.faint, none.
 func tracedOf(c *canvas, x, width int, rows ...int) []int {
 	filled := make([]int, width)
 	for i := range filled {
@@ -165,8 +150,6 @@ func tracedOf(c *canvas, x, width int, rows ...int) []int {
 	return filled
 }
 
-// routingOf is ROUTING of the sections as they're laid out: the zero planned
-// where it's hidden.
 func routingOf(laid []planned) planned {
 	for _, p := range laid {
 		if p.Section == SectionRouting {
@@ -181,7 +164,7 @@ func TestAFramesTracesDrawItsRequestsAMinuteToItsScale(t *testing.T) {
 	tests := []struct {
 		name  string
 		scale float64
-		// traces are each account's eighths, two rows' 16 to a trace.
+		// Each trace is two rows of eighths.
 		traces map[string][]int
 	}{
 		{
@@ -225,14 +208,6 @@ func TestAFramesTracesDrawItsRequestsAMinuteToItsScale(t *testing.T) {
 	}
 }
 
-// Under a slide-over, as the theme picker covers the page's right, a trace
-// ends as far short of it as it would of the edge, its oldest columns
-// dropped, as many as it covers, its newest kept, and its rate right-aligned
-// at the slide-over's edge: in ROUTING, wide and narrow, beside USAGE's
-// blocks, the pool's among them, and in SESSIONS. The scale is the busiest
-// of the columns that show: side's newest, 16, and the pool's, 18, the
-// older bursts on two accounts at once, 24 a session and 30 the pool,
-// dropped under it.
 func TestATraceUnderASlideOverKeepsNowsEndAndItsRate(t *testing.T) {
 	doc, listed, traces := tracedWorld()
 	tests := []struct {
@@ -275,12 +250,6 @@ func TestATraceUnderASlideOverKeepsNowsEndAndItsRate(t *testing.T) {
 	}
 }
 
-// A trace left no cell beside the slide-over keeps its place under it, and
-// so does its rate, which never moves onto the words before the trace: on
-// every row, what's drawn left of a trace's start, or the whole row where
-// none starts, is as it's drawn without the slide-over, from 100 to 130
-// columns, ROUTING a row an account, and with SESSIONS, at an ordinary
-// height, and ROUTING alone at a tall one.
 func TestARateNeverMovesOntoTheWordsBeforeItsTrace(t *testing.T) {
 	doc, listed, traces := tracedWorld()
 	for _, tc := range []struct {
@@ -309,8 +278,7 @@ func TestARateNeverMovesOntoTheWordsBeforeItsTrace(t *testing.T) {
 					if x, ok := starts[y]; ok {
 						before = x
 					}
-					// Blanks at the end are left off both: a trace's top row can
-					// be blank in its newest cells, those the slide-over leaves.
+					// A trace's top row can be blank in the newest cells, which the slide-over leaves.
 					cut := func(c *canvas) string { return strings.TrimRight(ansi.Truncate(rowOf(c, y), before, ""), " ") }
 					if got, want := cut(under), cut(whole); got != want {
 						t.Errorf("row %d reads %q before column %d under the slide-over, want %q", y, got, before, want)
@@ -321,17 +289,12 @@ func TestARateNeverMovesOntoTheWordsBeforeItsTrace(t *testing.T) {
 	}
 }
 
-// pageScale is the scale the traces share on the Overview of doc at
-// routedAt, as f draws it.
 func pageScale(f Frame, doc status.Document) float64 {
 	return f.traceScale(*f.overviewDrawn(doc, routedAt).traces)
 }
 
-// burst are n requests of the session given on the account given at 14:32:15,
-// 15 seconds into a 40-second slice of the clock's: so a trace 45 cells wide,
-// as beside USAGE's blocks at 160 columns, has no column whose four samples
-// all fall in the minute after it, its busiest ¾ of n, where 60 cells wide,
-// as ROUTING's own at 160 columns, its busiest is n.
+// 14:32:15 is 15 seconds into a 40-second slice, so a trace 45 cells wide tops out
+// at ¾ of n, and one 60 wide at n.
 func burst(session, account string, n int) views.Traces {
 	sent := make([]views.Told, n)
 	for i := range sent {
@@ -398,9 +361,8 @@ func TestABusyAccountScrolledOutOfUSAGEDoesNotSetTheScale(t *testing.T) {
 	doc, listed := autoRouting()
 	doc.Pin = status.Pin{Accounts: []string{"personal", "side"}}
 	doc = doc.WorkedOut(claudeLike)
-	// Work, out of the pool, sends 40 at once, its busiest column 30, 45
-	// cells wide; the pool's trace sums personal's and side's alone. At 20
-	// rows, USAGE scrolls, as far as takes work's block out of view.
+	// Work sends 40 at once, a busiest column of 30 at 45 cells wide. At 20 rows USAGE
+	// scrolls far enough to take work's block out of view.
 	f := frameOf(160, 20)
 	f.By, f.Sessions, f.Traces = ByAccount, listed, burst("work-0", "work", 40)
 	most := f.Scrolling(doc, routedAt).Most
@@ -426,8 +388,7 @@ func TestABusyAccountScrolledOutOfUSAGEDoesNotSetTheScale(t *testing.T) {
 func TestASessionPastSESSIONSMoreRowDoesNotSetTheScale(t *testing.T) {
 	doc, listed, traces := tracedWorld()
 	f := Frame{Width: 160, Height: 40, View: Overview, Sessions: listed, Traces: traces}
-	// Two rows show side's busiest session, side-0, 16 its busiest, and say
-	// five more run, side-1, 24, among them.
+	// Two rows show side-0, 16 at its busiest, and count side-1, 24, among the rest.
 	c := holdingTraces(newCanvas(f.Width, 2))
 	f.sessionsSection(doc, routedAt).draw(c, bounds{width: f.Width, rows: 2})
 	if got := f.traceScale(*c.traces); got != 16 {
@@ -444,8 +405,7 @@ func TestAPinnedScaleStandsAndADirectDrawIsPaintedAtTheLeast(t *testing.T) {
 			t.Errorf("pinned at %v, scaled to %v", pinned, got)
 		}
 	}
-	// A canvas that doesn't hold its traces paints each as it's drawn, at
-	// the least: 16 a minute fills two rows of eight.
+	// 16 a minute fills two rows at the least scale, 8, and is clipped there.
 	c := newCanvas(2, 2)
 	Frame{}.drawCells(c, []float64{16, 4}, bounds{width: 2, rows: 2}, false)
 	if got := tracedOf(c, 0, 2, 1, 0); !slices.Equal(got, []int{16, 8}) {
@@ -453,8 +413,6 @@ func TestAPinnedScaleStandsAndADirectDrawIsPaintedAtTheLeast(t *testing.T) {
 	}
 }
 
-// accountRows are the rows of ROUTING's body the account i of a takes, as
-// drawRouting lays them out: its one row, or its two.
 func (rc routingColumns) accountRows(i, a int, body bounds) []int {
 	if rc.oneRow && !routingSized(a, body) {
 		return []int{body.y + i}

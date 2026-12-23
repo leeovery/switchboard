@@ -25,44 +25,32 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// exportNow is when the tests' exports run, by their clock.
 var exportNow = time.Date(2026, 10, 9, 14, 42, 7, 500, time.UTC)
 
-// The times the tests' files were last modified.
 var (
 	compressedAt = time.Date(2026, 10, 3, 1, 0, 1, 750_000_123, time.UTC)
 	appendedAt   = time.Date(2026, 10, 8, 23, 59, 0, 456, time.UTC)
 	summarisedAt = time.Date(2026, 10, 4, 1, 0, 1, 0, time.UTC)
 )
 
-// kind is one kind of file of lines a day: the directory it's in, in the
-// state directory and in a Mac's folder alike, and the prefix its files'
-// names begin with.
 type kind struct {
 	name, dir, prefix string
 }
 
-// kinds are every kind of file of lines a day an export exports.
 var kinds = []kind{
 	{name: "the request ledger", dir: "ledger", prefix: "requests"},
 	{name: "the router's events", dir: "ledger", prefix: "events"},
 	{name: "the readings history", dir: "history", prefix: "readings"},
 }
 
-// plain is where the plain file of the day with the given date is, of the
-// kind k, in root, a state directory or a Mac's folder.
 func (k kind) plain(root, date string) string {
 	return filepath.Join(root, k.dir, k.prefix+"-"+date+".jsonl")
 }
 
-// compressed is where the compressed file of the day with the given date is,
-// of the kind k, in root.
 func (k kind) compressed(root, date string) string {
 	return k.plain(root, date) + ".gz"
 }
 
-// files are the files of the kind k in root, as the package that keeps them
-// gives them.
 func (k kind) files(root string) *dayfile.Files {
 	logger := slog.New(slog.DiscardHandler)
 	switch k.prefix {
@@ -74,22 +62,16 @@ func (k kind) files(root string) *dayfile.Files {
 	return ledger.Files(ledger.Dir(root), logger)
 }
 
-// requests are the request ledger's files, the kind most tests export.
 var requests = kinds[0]
 
-// summary is where the summary of the day with the given date is in root.
 func summary(root, date string) string {
 	return filepath.Join(root, "ledger", "day-"+date+".json")
 }
 
-// exporter exports the history in the state directory stateDir, by the
-// tests' clock.
 func exporter(stateDir string) export.Exporter {
 	return export.Exporter{StateDir: stateDir, Now: func() time.Time { return exportNow }, Logger: slog.New(slog.DiscardHandler)}
 }
 
-// exportInto exports the history in stateDir into dir, failing t where it
-// can't, and returns what it did.
 func exportInto(t *testing.T, stateDir, dir string) export.Result {
 	t.Helper()
 	r, err := exporter(stateDir).Export(dir)
@@ -99,8 +81,6 @@ func exportInto(t *testing.T, stateDir, dir string) export.Result {
 	return r
 }
 
-// wantResult fails t where got isn't an export into the folder of stateDir's
-// install in dir that wrote the days given and left those given as they were.
 func wantResult(t *testing.T, got export.Result, stateDir, dir string, written, asTheyWere int) {
 	t.Helper()
 	want := export.Result{Folder: folderOf(t, stateDir, dir), Written: written, AsTheyWere: asTheyWere}
@@ -109,7 +89,6 @@ func wantResult(t *testing.T, got export.Result, stateDir, dir string, written, 
 	}
 }
 
-// folderOf is the folder of stateDir's install in dir.
 func folderOf(t *testing.T, stateDir, dir string) string {
 	t.Helper()
 	id, err := export.InstallID(stateDir)
@@ -119,8 +98,6 @@ func folderOf(t *testing.T, stateDir, dir string) string {
 	return export.Folder(dir, id)
 }
 
-// writeFile writes data to the file at path, making its directory, last
-// modified at modified.
 func writeFile(t *testing.T, path string, data []byte, modified time.Time) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -134,8 +111,6 @@ func writeFile(t *testing.T, path string, data []byte, modified time.Time) {
 	}
 }
 
-// appendFile appends data to the file at path, last modified at modified
-// after.
 func appendFile(t *testing.T, path string, data []byte, modified time.Time) {
 	t.Helper()
 	held, err := os.ReadFile(path)
@@ -145,7 +120,6 @@ func appendFile(t *testing.T, path string, data []byte, modified time.Time) {
 	writeFile(t, path, append(held, data...), modified)
 }
 
-// gzipOf is text compressed, as a gzip member.
 func gzipOf(t *testing.T, text string) []byte {
 	t.Helper()
 	var member bytes.Buffer
@@ -159,7 +133,6 @@ func gzipOf(t *testing.T, text string) []byte {
 	return member.Bytes()
 }
 
-// linesOf is lines, each ended.
 func linesOf(lines ...string) string {
 	var text strings.Builder
 	for _, line := range lines {
@@ -168,8 +141,6 @@ func linesOf(lines ...string) string {
 	return text.String()
 }
 
-// linesIn are the lines files hold of the day with the given date, as
-// dayfile reads them back.
 func linesIn(t *testing.T, files *dayfile.Files, date string) []string {
 	t.Helper()
 	var lines []string
@@ -183,7 +154,6 @@ func linesIn(t *testing.T, files *dayfile.Files, date string) []string {
 	return lines
 }
 
-// look returns a look at the file at path, failing t where it can't.
 func look(t *testing.T, path string) fs.FileInfo {
 	t.Helper()
 	info, err := os.Stat(path)
@@ -193,8 +163,6 @@ func look(t *testing.T, path string) fs.FileInfo {
 	return info
 }
 
-// wantCopy fails t where the file at path doesn't hold data, the user's
-// alone, last modified at modified.
 func wantCopy(t *testing.T, path string, data []byte, modified time.Time) {
 	t.Helper()
 	got, err := os.ReadFile(path)
@@ -206,7 +174,6 @@ func wantCopy(t *testing.T, path string, data []byte, modified time.Time) {
 	}
 }
 
-// wantUnwritten fails t where the file at path isn't the file was looked at.
 func wantUnwritten(t *testing.T, path string, was fs.FileInfo) {
 	t.Helper()
 	if now := look(t, path); !dayfile.SameAs(was, now) {
@@ -377,7 +344,6 @@ func TestADayIsCountedOnceWhateverFilesItHas(t *testing.T) {
 	writeFile(t, requests.plain(state, day2), []byte(linesOf(`{"n":2}`)), appendedAt)
 	exportInto(t, state, dir)
 
-	// Of day1, only its summary changes; day2 is as it was.
 	writeFile(t, summary(state, day1), []byte("{}\n"), summarisedAt.Add(time.Hour))
 	wantResult(t, exportInto(t, state, dir), state, dir, 1, 1)
 }
@@ -392,7 +358,6 @@ func TestNothingInTheFolderIsRemoved(t *testing.T) {
 	folder := folderOf(t, state, dir)
 	writeFile(t, filepath.Join(folder, "ledger", "notes.txt"), []byte("mine\n"), appendedAt)
 
-	// day1 goes past keeping, its lines pruned.
 	if err := os.Remove(requests.compressed(state, day1)); err != nil {
 		t.Fatal(err)
 	}
@@ -433,8 +398,6 @@ func TestTwoExportsAtOnceIntoOneFolderLeaveItWhole(t *testing.T) {
 	}
 	writeFile(t, summary(state, day1), []byte(`{"date":"`+day1+`"}`+"\n"), summarisedAt)
 
-	// Each time, two exports, as the router's and one run by hand, race
-	// into a folder of their own.
 	for range 10 {
 		dir := t.TempDir()
 		errs := make(chan error, 2)
@@ -471,8 +434,6 @@ func TestTwoExportsAtOnceIntoOneFolderLeaveItWhole(t *testing.T) {
 	}
 }
 
-// wantNothingHidden fails t where the folder at root holds a hidden file, as
-// a write cut short leaves beside where it goes.
 func wantNothingHidden(t *testing.T, root string) {
 	t.Helper()
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -522,10 +483,6 @@ func TestExportJSONSaysWhoseFolderItIsAndWhenItWasExported(t *testing.T) {
 	}
 }
 
-// An export into a Mac's folder an earlier switchboard exported removes its
-// export.json, of an older version, before it writes a day, so an export
-// cut short leaves no day naming the ids made beside one that version
-// imports; one of this version stays as it was.
 func TestAnExportCutShortLeavesNoExportJSONOfAnOlderVersionBesideItsDays(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -549,8 +506,7 @@ func TestAnExportCutShortLeavesNoExportJSONOfAnOlderVersionBesideItsDays(t *test
 			ledgerDir := filepath.Join(folder, "ledger")
 			t.Cleanup(func() { _ = os.Chmod(ledgerDir, 0o700) })
 			looked := 0
-			// The export is cut short at the second day, its folder no
-			// longer written to.
+			// The folder can no longer be written to from the second day.
 			x := export.WithLooked(exporter(state), func(string) {
 				if looked++; looked == 2 {
 					if err := os.Chmod(ledgerDir, 0o500); err != nil {
@@ -669,10 +625,6 @@ func TestAFolderMissingIsMadeWhereTheFolderItGoesInIsThere(t *testing.T) {
 	}
 }
 
-// An export with NoParents reaches a folder that's there, or a link to one,
-// or one whose folder is there, as it makes it; never one whose folder isn't
-// there, as one under another Mac's home, nor one in a file, nor a link to
-// nothing.
 func TestAFolderIsReachableWhereItOrTheFolderItGoesInIsThere(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "a-file")
@@ -735,7 +687,7 @@ func TestAFolderWhoseFolderIsntThereFailsWithNoParentsWritingNothing(t *testing.
 
 func TestAFolderGoneAsTheMacsFolderIsMadeIsNamedOnceWithNoParents(t *testing.T) {
 	state, root := t.TempDir(), t.TempDir()
-	// A link to a disk not mounted is there to make, and gone to make in.
+	// Making a link to nothing succeeds, as it's there, and making inside it fails.
 	dir := filepath.Join(root, "Backup")
 	if err := os.Symlink(filepath.Join(root, "unmounted"), dir); err != nil {
 		t.Fatal(err)
@@ -749,8 +701,6 @@ func TestAFolderGoneAsTheMacsFolderIsMadeIsNamedOnceWithNoParents(t *testing.T) 
 	}
 }
 
-// readOnly makes the folder at dir one that can't be written, as /Volumes,
-// which only the system writes, is to the user, until the test ends.
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Chmod(dir, 0o500); err != nil {
@@ -808,8 +758,6 @@ func TestAMacsFolderGoneMidExportIsMadeAgainOnlyWithoutNoParents(t *testing.T) {
 			writeFile(t, requests.compressed(state, day1), gzipOf(t, linesOf(`{"n":1}`)), compressedAt)
 			e := exporter(state)
 			e.NoParents = tt.noParents
-			// The folder goes as the first day's looked at, as when its disk is
-			// ejected.
 			ejected := sync.OnceFunc(func() {
 				if err := os.RemoveAll(dir); err != nil {
 					t.Error(err)
@@ -820,8 +768,6 @@ func TestAMacsFolderGoneMidExportIsMadeAgainOnlyWithoutNoParents(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("Export() = %v, want %v", err, tt.wantErr)
 			}
-			// A failure names the folder that went, not the day's file it was
-			// writing.
 			want := "can't export into " + dir + ": export the request ledger of " + day1 + ": " + folderOf(t, state, dir) + ": it isn't there"
 			if err != nil && err.Error() != want {
 				t.Errorf("Export() says %q, want %q", err, want)
@@ -836,8 +782,8 @@ func TestAMacsFolderGoneMidExportIsMadeAgainOnlyWithoutNoParents(t *testing.T) {
 func TestAnExportRemovesWhatWritesCutShortLeftAnHourAgoOrMore(t *testing.T) {
 	files := []struct {
 		name string
-		// path is the file's, in the Mac's folder, last changed ago before
-		// the export.
+		// path is in the Mac's folder, and ago is how long before the export it last
+		// changed.
 		path        string
 		ago         time.Duration
 		wantRemoved bool
@@ -855,9 +801,7 @@ func TestAnExportRemovesWhatWritesCutShortLeftAnHourAgoOrMore(t *testing.T) {
 			state, dir := t.TempDir(), t.TempDir()
 			writeFile(t, requests.compressed(state, day1), gzipOf(t, linesOf(`{"n":1}`)), compressedAt)
 			path := filepath.Join(folderOf(t, state, dir), f.path)
-			// Last modified long before, as a write staging a file sets it
-			// back to its source's: it last changed as it was written, and the
-			// export runs ago after that, by its clock.
+			// The export's clock runs ago after this write, whatever its modification time.
 			writeFile(t, path, []byte("staged\n"), compressedAt)
 			e := exporter(state)
 			written := time.Now()
@@ -883,8 +827,7 @@ func TestAFileAnotherExportStagedIsLeftForItToRenameIntoPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	// Staged by another export just now, last modified as its source was, a
-	// month before, for it to rename into place.
+	// Staged just now, with its source's month-old modification time.
 	staged, err := atomicfile.StageModified(path, 0o600, now.AddDate(0, 0, -30), func(w io.Writer) error {
 		_, err := w.Write([]byte("staged\n"))
 		return err

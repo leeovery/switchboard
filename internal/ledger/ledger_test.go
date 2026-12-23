@@ -18,15 +18,13 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// now is the time by the clock in tests: a Tuesday, 13:12 UTC.
+// A Tuesday.
 var now = time.Date(2026, 10, 6, 13, 12, 0, 0, time.UTC)
 
-// tokenShaped is shaped like a Claude token, though it's none.
 const tokenShaped = "sk-ant-oat01-fake_token-shaped"
 
 func TestALineIsWrittenAsJSON(t *testing.T) {
-	// arrived is when the request arrived, in a time zone of its own, to the
-	// nanosecond.
+	// In another zone, to the nanosecond.
 	arrived := time.Date(2026, 10, 6, 14, 12, 0, 123456789, time.FixedZone("UTC+1", 3600))
 	tests := []struct {
 		name string
@@ -133,7 +131,6 @@ func TestALineIsWrittenAsJSON(t *testing.T) {
 
 func TestTheLedgerFilesALineUnderTheLocalDayItsRequestArrivedOn(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "ledger")
-	// A directory others can read, which the ledger makes private.
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -183,14 +180,12 @@ func TestALineHoldsNothingShapedLikeAToken(t *testing.T) {
 }
 
 func TestATokenIsHiddenBeforeItsTextIsCut(t *testing.T) {
-	// token is shaped like a Claude token, though it's none, its body running
-	// on well past its prefix.
+	// Its body runs well past the prefix.
 	token := "sk-ant-oat01-" + strings.Repeat("fake_", 18)
 	project := strings.Repeat("project-", 15)
 	tests := []struct {
 		name string
 		line ledger.Line
-		// want is the text as the line holds it.
 		want string
 	}{
 		{
@@ -226,7 +221,7 @@ func TestATokenIsHiddenBeforeItsTextIsCut(t *testing.T) {
 func TestALineThatCantBeWrittenIsLoggedOnce(t *testing.T) {
 	log := logstest.Capture(t)
 	dir := t.TempDir()
-	// A time past the year 9999 can't be put as JSON.
+	// JSON can't hold a time past the year 9999.
 	unwritable := now.AddDate(8000, 0, 0)
 
 	write(t, dir, &ledger.Line{At: unwritable, Request: "1"}, &ledger.Line{At: unwritable, Request: "2"}, &ledger.Line{At: now, Request: "3"})
@@ -418,17 +413,11 @@ func TestARequestWasAnsweredByItsAccountWhereItsStatusIsNeither0Nor400OrOver(t *
 	}
 }
 
-// write has a ledger kept in dir, by now's clock, note lines, and returns once
-// it has written every one it can.
 func write(t *testing.T, dir string, lines ...*ledger.Line) {
 	t.Helper()
 	writeAt(t, dir, now, noReadings, lines...)
 }
 
-// writeAt has a ledger kept in dir, by a clock stopped at at, its days
-// summarised with the readings history given, note lines, and returns once
-// it has written every one it can, as a router started at at and stopped at
-// once has it.
 func writeAt(t *testing.T, dir string, at time.Time, history ledger.History, lines ...*ledger.Line) {
 	t.Helper()
 	l := ledger.Open(dir, 90*24*time.Hour, func() time.Time { return at }, history, caps, logs.For("router"))
@@ -439,8 +428,6 @@ func writeAt(t *testing.T, dir string, at time.Time, history ledger.History, lin
 	stop()
 }
 
-// running has l write the lines noted to it, and keep its files, and
-// returns what stops it, once it has written every line noted before.
 func running(t *testing.T, l *ledger.Ledger) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -455,13 +442,10 @@ func running(t *testing.T, l *ledger.Ledger) (stop func()) {
 	}
 }
 
-// dayFile is the ledger's plain file in dir of the local day at falls on.
 func dayFile(dir string, at time.Time) string {
 	return filepath.Join(dir, "requests-"+at.Local().Format(time.DateOnly)+".jsonl")
 }
 
-// readDay returns what the ledger's plain file in dir of the local day at
-// falls on holds.
 func readDay(t *testing.T, dir string, at time.Time) string {
 	t.Helper()
 	data, err := os.ReadFile(dayFile(dir, at))
@@ -471,7 +455,6 @@ func readDay(t *testing.T, dir string, at time.Time) string {
 	return string(data)
 }
 
-// ms is n milliseconds, as a line gives them where they may not be given.
 func ms(n int64) *int64 {
 	return new(n)
 }

@@ -6,14 +6,10 @@ import (
 	"time"
 )
 
-// ratesFrom is when the rates' tests start.
 var ratesFrom = time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 
-// ratesAt is d after ratesFrom.
 func ratesAt(d time.Duration) time.Time { return ratesFrom.Add(d) }
 
-// nearEstimate reports whether got lies within tol of want: never where
-// either isn't a number.
 func nearEstimate(got, want, tol float64) bool { return math.Abs(got-want) <= tol }
 
 func TestFastRate(t *testing.T) {
@@ -206,8 +202,6 @@ func TestDayLeavesTheDayItCameFromAsItWas(t *testing.T) {
 
 func TestDayStaysSmallAcrossAWeek(t *testing.T) {
 	const step = 10 * time.Minute
-	// Room for 6 hours, then none for 6, from ratesFrom, rising a point
-	// every 10 minutes throughout.
 	day := Day{}
 	for at := time.Duration(0); at <= 7*24*time.Hour; at += step {
 		day = day.Open(at/(6*time.Hour)%2 == 0, ratesAt(at))

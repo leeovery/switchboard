@@ -35,7 +35,7 @@ func TestRun(t *testing.T) {
 		sideToken: {err: claudetest.ErrTokenRefused},
 	}}
 	cfg.Prober = prober
-	// A state directory others can read, which the router makes private.
+	// The router must make it private.
 	if err := os.Mkdir(cfg.StateDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -96,10 +96,7 @@ func TestRun(t *testing.T) {
 	}
 }
 
-// The upstream's credentials, query and fragment, any of which can carry a
-// key, reach no log line, error or answer of the router's: its address is
-// shown with them hidden as it starts, and as it fails to parse, and a
-// request to it that fails says nothing of them.
+// The upstream's credentials, query and fragment can each carry a key.
 func TestTheRouterShowsNoSecretOfItsUpstream(t *testing.T) {
 	leaked := func(text string) bool {
 		return strings.Contains(text, "user:") || strings.Contains(text, ":pw") || strings.Contains(text, "key=k") || strings.Contains(text, "#f")
@@ -246,8 +243,7 @@ func TestARestartedRouterKeepsSessionsWhereTheyWere(t *testing.T) {
 		t.Fatalf("state file: %v, %v, want it saved on the way out, readable by its owner alone", info, err)
 	}
 
-	// Side is pinned, and its quota now needs using first, but the session's
-	// cache is on work.
+	// side's quota now needs using first, but the session's cache is on work.
 	prober.answer(workToken, probeResult{usage: quota.Usage{Windows: []quota.Window{session, weekOf(0.5, 5*24*time.Hour)}}})
 	prober.answer(sideToken, probeResult{usage: quota.Usage{Windows: []quota.Window{session, weekOf(0, 24*time.Hour)}}})
 	log := logstest.Capture(t)
@@ -270,7 +266,7 @@ func TestARestartedRouterProbesOnlyTheAccountsItHasNoReadingOf(t *testing.T) {
 	clock := newFakeClock(now)
 	cfg := runConfig(t, "http://127.0.0.1:1")
 	cfg.Now = clock.read
-	// Work's session runs past the restart, and side's resets before it.
+	// work's session runs past the restart, and side's resets before it.
 	sideSession := session
 	sideSession.ResetsAt = now.Add(3 * time.Minute)
 	first := &fakeProber{}
@@ -288,8 +284,7 @@ func TestARestartedRouterProbesOnlyTheAccountsItHasNoReadingOf(t *testing.T) {
 		t.Fatalf("Run() = %v", err)
 	}
 
-	// Four minutes on, with nothing read of either since, too soon for the
-	// router's rounds to probe them, personal has a token too.
+	// Too soon for the rounds to probe work and side again.
 	clock.advance(4 * time.Minute)
 	withPersonalToken(&cfg)
 	second := readingEvery(session, week)
@@ -307,7 +302,7 @@ func TestARestartedRouterProbesOnlyTheAccountsItHasNoReadingOf(t *testing.T) {
 		{ID: "personal", Label: "Personal", TokenSet: true, FetchedAt: clock.read(), Windows: []quota.Window{session, week}},
 		{ID: "side", Label: "Side", TokenSet: true, FetchedAt: now, Windows: []quota.Window{{Key: "5h", Label: "Session"}, week}, Lapsed: []string{"5h"}},
 	}
-	// What each account read is the question here, not how fast it's used.
+	// The test is of what was read, not the rates.
 	for i := range doc.Accounts {
 		doc.Accounts[i].Pressure, doc.Accounts[i].Rates = status.Pressure{}, nil
 		doc.Accounts[i].Windows = asRead(doc.Accounts[i].Windows)
@@ -321,7 +316,7 @@ func TestARestartedRouterProbesOnItsRoundsTheAccountsNothingHasReadInFiveMinutes
 	clock := newFakeClock(now)
 	cfg := runConfig(t, "http://127.0.0.1:1")
 	cfg.Now = clock.read
-	// Work's session runs past the restart, and side's resets before it.
+	// work's session runs past the restart, and side's resets before it.
 	sideSession := session
 	sideSession.ResetsAt = now.Add(2 * time.Minute)
 	first := &fakeProber{}
@@ -339,8 +334,7 @@ func TestARestartedRouterProbesOnItsRoundsTheAccountsNothingHasReadInFiveMinutes
 		t.Fatalf("Run() = %v", err)
 	}
 
-	// Five minutes on, with nothing read of either since: without priming, side's
-	// lapsed session is no bar.
+	// Without priming, side's lapsed session doesn't stop the rounds.
 	clock.advance(5 * time.Minute)
 	second := readingEvery(session, week)
 	cfg.Prober = second
@@ -409,16 +403,13 @@ func TestTheRouterKeepsItsReadingsHistoryInItsStateDirectory(t *testing.T) {
 func TestTheRouterSummarisesItsLedgersDaysWithItsReadingsHistory(t *testing.T) {
 	log := logstest.Capture(t)
 	cfg := runConfig(t, "http://127.0.0.1:1")
-	// The router's clock reads noon, local time, so yesterday ended long
-	// enough before to be summarised, in any time zone.
+	// At noon, yesterday ended long enough ago to be summarised.
 	y, m, d := now.Local().Date()
 	today := time.Date(y, m, d, 12, 0, 0, 0, time.Local)
 	cfg.Now = func() time.Time { return today }
-	// Work keeps 60% of each window in reserve, its cap at 40%.
+	// So its cap is 40%.
 	cfg.Accounts[0].Reserve = 0.6
-	// Yesterday, a request on work, and the reading of work's session its
-	// answer gave, which the router kept as it routed it before it stopped:
-	// at its cap from then until the session reset.
+	// It put work at its cap until the session reset.
 	noon := today.AddDate(0, 0, -1)
 	date := noon.Format(time.DateOnly)
 	lines := filepath.Join("ledger", "requests-"+date+".jsonl")
@@ -441,7 +432,7 @@ func TestTheRouterSummarisesItsLedgersDaysWithItsReadingsHistory(t *testing.T) {
 	summary := filepath.Join(cfg.StateDir, "ledger", "day-"+date+".json")
 
 	runRouter(t, cfg)
-	// The day is noted summarised once its summary is written.
+	// That's only once the summary is written.
 	waitUntil(t, "the router notes it summarised yesterday", func() bool {
 		return log.Has("level=INFO", `msg="summarised a day of the request ledger"`, "component=router", "day="+date, "lines=1")
 	})
@@ -449,7 +440,6 @@ func TestTheRouterSummarisesItsLedgersDaysWithItsReadingsHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The request in noon's hour, the rest none.
 	atNoon := `[` + strings.Repeat("0,", 12) + "1" + strings.Repeat(",0", 11) + `]`
 	want := `{"version":7,"day":"` + date + `","lines":1,"bytes":{"plain":` + strconv.Itoa(len(kept[lines])) + `,"compressed":0},` +
 		`"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` +
@@ -471,8 +461,7 @@ func TestARestartedRouterStillTakesAReplacedTokenForItsAccounts(t *testing.T) {
 	store, files := withTokenFiles(t)
 	cfg := runConfig(t, up.URL)
 	files(&cfg)
-	// Work's token file is read again as the upstream refuses its token,
-	// never before.
+	// Long enough that only a refused token has the file read again.
 	cfg.WatchEvery = time.Hour
 	proxy := "http://" + cfg.Listen
 	stop := runRouter(t, cfg)
@@ -500,14 +489,10 @@ func TestARestartedRouterStillTakesAReplacedTokenForItsAccounts(t *testing.T) {
 	waitForLine(t, log, "msg=routed", "session=before", "account=work", "status=200")
 }
 
-// post posts a messages request to url on work's token, and returns the
-// status and body it's answered with, or what went wrong.
 func post(url string) string {
 	return postAsking(url, messages, claudeCode(workToken))
 }
 
-// postAsking posts a messages request whose body is asked to url, with header,
-// and returns what post does.
 func postAsking(url, asked string, header http.Header) string {
 	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(asked))
 	if err != nil {
@@ -543,7 +528,6 @@ func TestRunStopsProbesInFlight(t *testing.T) {
 	}
 }
 
-// hangingProber's probes run until they're stopped.
 type hangingProber struct {
 	started chan struct{}
 }
@@ -586,10 +570,8 @@ func TestRunRefusesAControlSocketPathTooLong(t *testing.T) {
 
 func TestStartableFailsWhereRunWouldBeforeItListens(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes the config Run would start from.
-		change func(cfg *router.Config)
-		// wantErr is part of what Startable fails with, "" for nil.
+		name    string
+		change  func(cfg *router.Config)
 		wantErr string
 	}{
 		{name: "a config it can start from", change: func(*router.Config) {}},
@@ -627,8 +609,6 @@ func TestStartableFailsWhereRunWouldBeforeItListens(t *testing.T) {
 	}
 }
 
-// runConfig is testConfig with a free address to listen on and a state
-// directory short enough for the control socket.
 func runConfig(t testing.TB, upstream string) router.Config {
 	t.Helper()
 	cfg := testConfig(upstream)
@@ -637,7 +617,6 @@ func runConfig(t testing.TB, upstream string) router.Config {
 	return cfg
 }
 
-// freeAddress returns a loopback address whose port nothing listens on.
 func freeAddress(t testing.TB) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -648,22 +627,16 @@ func freeAddress(t testing.TB) string {
 	return ln.Addr().String()
 }
 
-// runRouter runs a router with cfg, returning once its control socket answers.
-// It runs until the test calls the stop it returns, which returns what Run
-// did, or until the test ends.
 func runRouter(t testing.TB, cfg router.Config) (stop func() error) {
 	t.Helper()
 	return runUntilStopped(t, cfg.StateDir, func(ctx context.Context) error { return router.Run(ctx, cfg) })
 }
 
-// runBuilt runs rt, built with cfg, as runRouter runs a router with cfg.
 func runBuilt(t testing.TB, rt *router.Router, cfg router.Config) (stop func() error) {
 	t.Helper()
 	return runUntilStopped(t, cfg.StateDir, func(ctx context.Context) error { return router.RunRouter(ctx, rt) })
 }
 
-// runUntilStopped has run run the router whose state directory is stateDir,
-// as runRouter says.
 func runUntilStopped(t testing.TB, stateDir string, run func(ctx context.Context) error) (stop func() error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -692,8 +665,6 @@ func runUntilStopped(t testing.TB, stateDir string, run func(ctx context.Context
 	return stop
 }
 
-// waitForStatus waits a few seconds at most for the router whose control
-// socket is at path to report a document that done accepts, and returns it.
 func waitForStatus(t *testing.T, path string, done func(status.Document) bool) status.Document {
 	t.Helper()
 	var doc status.Document
@@ -705,7 +676,6 @@ func waitForStatus(t *testing.T, path string, done func(status.Document) bool) s
 	return doc
 }
 
-// waitUntil waits a few seconds at most for ready to report true.
 func waitUntil(t testing.TB, what string, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

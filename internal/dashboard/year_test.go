@@ -13,16 +13,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// ratioOf is worth over cost, as Against gives it.
 func ratioOf(worth, cost float64) *float64 {
 	r := worth / cost
 	return &r
 }
 
-// framedMonth is a BY MONTH row as a frame writes it: its month, as views
-// names it, its requests and worth, and of all use, its limits, or of a
-// version, its share; the month so far marked so, and From where it's
-// counted from a day part-way through.
 type framedMonth struct {
 	month    string
 	requests int
@@ -33,11 +28,8 @@ type framedMonth struct {
 	from     string
 }
 
-// The frames' world: three accounts on Ultra, $600 a month, the months'
-// names over the first week holding four of their days, two cells a week
-// from the grid's first column, from Monday 29 September 2025; and the
-// frames' day, Thursday 1 October 2026, whose month, October, is the current
-// one, where the frames light September.
+// The months' names are over the first week holding four of their days. The day is
+// Thursday 1 October 2026, but the frames light September.
 var (
 	framesFirstWeek = time.Date(2025, 9, 29, 0, 0, 0, 0, time.UTC)
 	framesLabels    = []views.MonthLabel{
@@ -62,17 +54,12 @@ var (
 	}
 )
 
-// framesNumbers are LAST 12 MONTHS' numbers as the frames give them.
 var framesNumbers = views.YearNumbers{
 	Requests: 236410, Sessions: 1688, Limits: map[string]int{"5h": 402}, Amount: usd(27480),
 	Cost: usd(7200), Ratio: ratioOf(27480, 7200), BusiestDay: "2026-09-22", LongestRun: 58,
 }
 
-// monthOf is the month as BY MONTH's row of it, its worth split by family as
-// the frame's bar along row y from column x is, a family's worth its cells':
-// all Opus where the frame draws no bar there. Of all use, its plans cost
-// $600, and its worth is against that but in the month so far; of a
-// version, it has its share.
+// A month the frame draws no bar for is all Opus.
 func monthOf(m framedMonth, frame [][]seen, families map[shade]string, x, y int) views.MonthRow {
 	cells := make(map[string]int)
 	for col := x; seenAt(frame, col, y).glyph == '▅'; col++ {
@@ -101,9 +88,6 @@ func monthOf(m framedMonth, frame [][]seen, families map[shade]string, x, y int)
 	return views.MonthRow{Month: month, From: m.from, SoFar: m.soFar}
 }
 
-// yearFrame is a frame of Trends, YEAR and BY MONTH shown, in nord, of a
-// terminal the size given, YEAR shown as asked, with the page given, the
-// last 12 months read, its windows named as claude names them.
 func yearFrame(t *testing.T, width, height int, ask views.YearAsk, page views.YearPage) Frame {
 	t.Helper()
 	f := graphsFrame(width, height, GraphsSectionsNamed([]string{"year", "months"}))
@@ -115,8 +99,6 @@ func yearFrame(t *testing.T, width, height int, ask views.YearAsk, page views.Ye
 	return f
 }
 
-// shownYear is the Year the frame's Trends draws, failing the test where it
-// draws none.
 func shownYear(t *testing.T, f Frame) yearDrawn {
 	t.Helper()
 	y, ok := f.graphsYear()
@@ -126,10 +108,6 @@ func shownYear(t *testing.T, f Frame) yearDrawn {
 	return y
 }
 
-// drawnYear draws the frame's YEAR and BY MONTH, as Trends lays them out,
-// on a canvas of their own: YEAR's days from row 0, and BY MONTH's rows and
-// the bars' key under them from the row it returns, a blank row under the
-// days.
 func drawnYear(t *testing.T, f Frame) (*canvas, int) {
 	t.Helper()
 	y := shownYear(t, f)
@@ -141,15 +119,12 @@ func drawnYear(t *testing.T, f Frame) (*canvas, int) {
 	return c, months
 }
 
-// yearText is the frame's Year, as drawnYear draws it, as text.
 func yearText(t *testing.T, f Frame) []string {
 	t.Helper()
 	c, _ := drawnYear(t, f)
 	return textOf(c.rows(Look{}))
 }
 
-// monthsDrawn draws BY MONTH's rows and the bars' key under them from row
-// 0, on a canvas of the Year's height.
 func monthsDrawn(y yearDrawn) *canvas {
 	c := newCanvas(y.Width, y.height())
 	y.months(c, 0)
@@ -157,8 +132,6 @@ func monthsDrawn(y yearDrawn) *canvas {
 	return c
 }
 
-// plainYear is the Year's page of the frames' numbers and months, its grid
-// every day at level 2 but this week's to come, the families the frames'.
 func plainYear() views.YearPage {
 	page := views.YearPage{
 		Weeks: make([]views.GridWeek, 53), Months: framesLabels, KeyCuts: []int{450, 750, 1000}, Numbers: framesNumbers,
@@ -177,8 +150,6 @@ func plainYear() views.YearPage {
 	return page
 }
 
-// opusYear is plainYear filtered to Opus 5.5, its numbers and months the
-// frame's.
 func opusYear() views.YearPage {
 	page := plainYear()
 	page.Version, _ = ledger.Pricing.Version("claude-opus-5-5")
@@ -190,25 +161,17 @@ func opusYear() views.YearPage {
 	return page
 }
 
-// numbersBesideX is the column the numbers are at beside the grid, as the
-// design lays them out: six cells after the 54 weeks a year's span can
-// hold; and besideFrom the width they're beside it from, their labels and
-// limits reckoned at two windows of four figures, "week ×9,999 · 5-hour
-// ×9,999", after it.
+// Beside the grid: six cells after a year's 54 weeks, and from besideFrom, where
+// "week ×9,999 · 5-hour ×9,999" and its label fit after that.
 const (
 	numbersBesideX = 128
 	besideFrom     = numbersBesideX + yearLabelCells + 27
 )
 
-// yearOf is the Year the frame shows, laid out in the form given.
 func yearOf(f Frame, form yearForm) yearDrawn {
 	return yearDrawn{Frame: f, page: *f.Graphs.Year, ask: f.Graphs.Split, alone: f.Graphs.yearShown(), form: form}.laidOut()
 }
 
-// Today's month is the current one, its name over the grid in
-// text.secondary, the rest faint, and its row of BY MONTH bold: wide, the
-// whole year from column 14; in the narrow form, the latest 23 weeks from
-// column 4; and BY MONTH's every month, a row each under its heads.
 func TestTheCurrentMonthIsLitOverTheGridAndBoldInByMonth(t *testing.T) {
 	tests := []struct {
 		width                      int
@@ -239,9 +202,6 @@ func TestTheCurrentMonthIsLitOverTheGridAndBoldInByMonth(t *testing.T) {
 	}
 }
 
-// Where the look draws no shades of its own, as the terminal theme and
-// NO_COLOR don't, a day is the glyph whose density tells its level, in the
-// grid and in the key.
 func TestWithoutShadesADaysLevelIsToldByItsGlyph(t *testing.T) {
 	page := plainYear()
 	for w := range page.Weeks {
@@ -265,10 +225,6 @@ func TestWithoutShadesADaysLevelIsToldByItsGlyph(t *testing.T) {
 	}
 }
 
-// Each figure a look can change is numbered as the Year's, by its label,
-// after the version shown, of the account shown: LAST 12 MONTHS' all but
-// what the plans cost, and BY MONTH's month so far's, but its against,
-// which is a dash until it ends.
 func TestTheYearsFiguresAreNumbered(t *testing.T) {
 	year := func(account, of string) Number { return Number{Kind: NumberYear, Account: account, Of: of} }
 	tests := []struct {
@@ -326,8 +282,6 @@ func TestTheYearsFiguresAreNumbered(t *testing.T) {
 	}
 }
 
-// A period with no requests draws each of its numbers as a faint dash, and
-// its key no shade but level 0's.
 func TestAnEmptyYearsNumbersAreDashes(t *testing.T) {
 	page := plainYear()
 	page.Numbers, page.KeyCuts = views.YearNumbers{Cost: usd(7200)}, nil
@@ -347,8 +301,6 @@ func TestAnEmptyYearsNumbersAreDashes(t *testing.T) {
 	}
 }
 
-// The numbers are headed by their period, the last 12 months, after the use
-// shown alone; and the key's unit names it.
 func TestTheNumbersAndTheKeyNameWhatsShown(t *testing.T) {
 	tests := []struct {
 		ask           views.YearAsk
@@ -370,8 +322,6 @@ func TestTheNumbersAndTheKeyNameWhatsShown(t *testing.T) {
 	}
 }
 
-// An account shown alone is named by its label, not its id, wherever the
-// Year names it: the key line's split, the numbers' heading and the key.
 func TestTheYearNamesAnAccountShownAloneByItsLabel(t *testing.T) {
 	f := yearFrame(t, besideFrom, 37, views.YearAsk{Account: "acct-2"}, plainYear())
 	f.Graphs.Accounts = config.Accounts{{ID: "work", Label: "Work"}, {ID: "acct-2", Label: "Studio"}}
@@ -391,10 +341,6 @@ func TestTheYearNamesAnAccountShownAloneByItsLabel(t *testing.T) {
 	}
 }
 
-// A month's bar is its worth against the largest month's, 1 cell at least
-// and the most at most, a half rounded to the even, as the frames have it;
-// split among its families by their worth, each run ending where its share
-// and those before it round to, so they fill it.
 func TestAMonthsBarIsItsWorthSplitByFamily(t *testing.T) {
 	cells := []struct {
 		worth, largest float64
@@ -421,9 +367,6 @@ func TestAMonthsBarIsItsWorthSplitByFamily(t *testing.T) {
 	}
 }
 
-// After a part month's bar: from the day it's counted from, or so far; and
-// filtered to a version, a faint row before its months for those before it
-// was used, naming the version of its family used then.
 func TestByMonthsNotesAndTheRowBefore(t *testing.T) {
 	notes := []struct {
 		row  views.MonthRow
@@ -463,11 +406,6 @@ func TestByMonthsNotesAndTheRowBefore(t *testing.T) {
 	}
 }
 
-// The Year's height, as it's laid out, is the rows BY MONTH draws: wide, to
-// the bars' key two rows under its last month, or to that month where there
-// are no bars to key, as filtered to a version, with the row before its
-// months and without; and in the narrow form, to the bars' key under every
-// month, on two rows.
 func TestTheYearsHeightIsTheRowsItDraws(t *testing.T) {
 	unpriced := plainYear()
 	unpriced.Families = nil
@@ -499,7 +437,6 @@ func TestTheYearsHeightIsTheRowsItDraws(t *testing.T) {
 	}
 }
 
-// The Year's narrow key writes a thousand as k.
 func TestTheYearsNarrowKeyWritesAThousandAsK(t *testing.T) {
 	for n, want := range map[int]string{450: "450", 1000: "1k", 1250: "1.25k", 12000: "12k"} {
 		if got := keyNarrow.number(n); got != want {
@@ -508,10 +445,6 @@ func TestTheYearsNarrowKeyWritesAThousandAsK(t *testing.T) {
 	}
 }
 
-// A figure in BY MONTH is drawn whole, a cell short of the next column, or
-// of the bars, or where it doesn't fit, as an ellipsis alone, as one cut
-// part-way would read as another, money and counts alike: in the narrow form, a
-// month worth $1,234,567; wide, a month of 1,234,567,890 requests.
 func TestByMonthsFiguresAreDrawnWholeOrAsAnEllipsis(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -541,9 +474,6 @@ func TestByMonthsFiguresAreDrawnWholeOrAsAnEllipsis(t *testing.T) {
 	}
 }
 
-// A figure of the month so far drawn as an ellipsis is no number, so its
-// changing brightens nothing: in the narrow form, a worth of $1,234,567, or one
-// changed to it from $180.
 func TestAMonthSoFarsFigureDrawnAsAnEllipsisBrightensNothing(t *testing.T) {
 	worth := Number{Kind: NumberYear, Of: "2026-10 worth"}
 	tests := []struct {
@@ -563,11 +493,6 @@ func TestAMonthSoFarsFigureDrawnAsAnEllipsisBrightensNothing(t *testing.T) {
 	}
 }
 
-// The grid shows the latest weeks that fit, in either form, the whole year
-// at most: as many as end, with their months' names over them, short of the
-// frame's margin, as 33 do at 73 columns, where 34 would put Oct in it. The
-// weeks it leaves off are the earliest, each week it shows in the column the
-// latest weeks' have at 52 columns, less the weeks left off.
 func TestTheGridShowsTheLatestWeeksThatFit(t *testing.T) {
 	tests := []struct {
 		width, weeks int
@@ -609,9 +534,6 @@ func TestTheGridShowsTheLatestWeeksThatFit(t *testing.T) {
 	}
 }
 
-// yearPages are the Year of each kind of use, with its data at its
-// widest: all use, a version, an account, all use with some plans
-// unknown, and all use that hit limits in three windows.
 func yearPages(t *testing.T) map[string]func(width int) Frame {
 	t.Helper()
 	unknown := plainYear()
@@ -627,12 +549,6 @@ func yearPages(t *testing.T) map[string]func(width int) Frame {
 	}
 }
 
-// The Year takes its wide form where its key fits whole, reckoned at cuts
-// of four figures: from 99 columns; narrower, the narrow form's. Its numbers are
-// beside the grid, at column 128, from one width, whatever's shown:
-// besideFrom, their labels and limits of two windows of four figures fitting
-// after the 54 weeks a span can hold; narrower, and always in the narrow form,
-// they're under the key.
 func TestTheYearsArrangementIsWhereItsPartsFit(t *testing.T) {
 	for name, frame := range yearPages(t) {
 		for _, width := range []int{73, 98, 99, 138, besideFrom - 1, besideFrom, 220} {
@@ -648,9 +564,6 @@ func TestTheYearsArrangementIsWhereItsPartsFit(t *testing.T) {
 	}
 }
 
-// Where the numbers sit never hangs on the data, so v and < > never move BY
-// MONTH: at every width, all use, a version, an account, some plans unknown,
-// three windows hit and a period without use take the one arrangement.
 func TestTheYearsArrangementNeverHangsOnItsData(t *testing.T) {
 	unused := plainYear()
 	unused.Numbers, unused.KeyCuts = views.YearNumbers{}, nil
@@ -669,10 +582,6 @@ func TestTheYearsArrangementNeverHangsOnItsData(t *testing.T) {
 	}
 }
 
-// The Year's form never hangs on its data: the key is reckoned at cuts of
-// four figures and its unit without the use shown, so at every width, a
-// period with use, one without, one of cuts of five figures and an
-// account's with a long label each take the one form.
 func TestTheYearsFormNeverHangsOnItsData(t *testing.T) {
 	unused := plainYear()
 	unused.Numbers, unused.KeyCuts = views.YearNumbers{}, nil
@@ -697,17 +606,6 @@ func TestTheYearsFormNeverHangsOnItsData(t *testing.T) {
 	}
 }
 
-// The numbers under the key are in columns of three, four cells apart at
-// least and spread to end where the grid ends, each as wide as its widest
-// figure whole: wide, with their wide labels, counts,
-// money, then the busiest day and the longest run; in the narrow form, with their
-// short labels. Where the room is short, a figure takes its shorter forms
-// before any whole figure leaves: the second column narrows first, against
-// it over the plans known shortened; then the columns past the second
-// leave; then the first narrows, its limits leaving off their windows
-// whole; then the second leaves; and where even the first's shortest forms
-// don't fit, they're an ellipsis. With this world's figures, the narrow form's
-// third column fits from 76 columns.
 func TestTheNumbersUnderTheKeyAreInColumnsThatFit(t *testing.T) {
 	two := map[string]int{"5h": 412, "7d": 3}
 	tests := []struct {
@@ -796,9 +694,6 @@ func TestTheNumbersUnderTheKeyAreInColumnsThatFit(t *testing.T) {
 	}
 }
 
-// BY MONTH's bars take the room after its columns, the largest month's
-// ending as far short of the edge as a month's name starts in from the
-// left, in either form.
 func TestByMonthsBarsTakeTheRoomAfterTheirColumns(t *testing.T) {
 	for width, want := range map[int]int{40: 6, 60: 26, 73: 39, 98: 64, 99: 37, 100: 38, 160: 98, 220: 158} {
 		y := shownYear(t, yearFrame(t, width, 60, views.YearAsk{}, plainYear()))
@@ -813,9 +708,6 @@ func TestByMonthsBarsTakeTheRoomAfterTheirColumns(t *testing.T) {
 	}
 }
 
-// In the narrow form, BY MONTH shows every month, as wide, the first with its year,
-// the month so far's bar followed by so far, and the families' key two rows
-// under the last month at the bars' column.
 func TestANarrowByMonthShowsEveryMonth(t *testing.T) {
 	y := shownYear(t, yearFrame(t, 73, 61, views.YearAsk{}, plainYear()))
 	at := y.laid.byMonth
@@ -831,9 +723,6 @@ func TestANarrowByMonthShowsEveryMonth(t *testing.T) {
 	}
 }
 
-// Nothing the Year draws is left to the canvas to clip: of all use and of a
-// version with the months before it, at any width, it draws nothing past
-// the frame's width.
 func TestTheYearDrawsNothingPastItsEdge(t *testing.T) {
 	before := opusYear()
 	before.Before = &views.MonthsBefore{From: "2025-10", To: "2026-05", Then: "Opus 5"}
@@ -860,10 +749,6 @@ func TestTheYearDrawsNothingPastItsEdge(t *testing.T) {
 	}
 }
 
-// Beside the grid, a figure longer than reckoned takes its shorter forms,
-// never cut part-way: from besideFrom, limits of two windows read whole, and
-// of three, their last window left off whole; against it over the plans
-// known, short.
 func TestAFigureBesideTheGridTakesItsShorterForms(t *testing.T) {
 	pages := yearPages(t)
 	tests := []struct {
@@ -883,10 +768,6 @@ func TestAFigureBesideTheGridTakesItsShorterForms(t *testing.T) {
 	}
 }
 
-// A part month's bar leaves its note's cells, so a part month never reads as
-// a whole one: where it's the largest month, every bar shrinks with it,
-// each its month's share; in the narrow form at 73 columns, and wide at 99; and of
-// a ledger whose only month is the month so far.
 func TestAPartMonthsBarLeavesItsNoteRoom(t *testing.T) {
 	largest := plainYear()
 	largest.ByMonth[len(largest.ByMonth)-1].Amount = usd(5000)
@@ -918,12 +799,8 @@ func TestAPartMonthsBarLeavesItsNoteRoom(t *testing.T) {
 	}
 }
 
-// A part month's note leaves where it doesn't fit after its bar with the
-// bars at half their most or more, and then the bars keep their most: of
-// Opus 5.5 in the narrow form at 48 columns, the bars shrink to 7 cells, half
-// their 14, for June's note, from the 22nd; at 47, half their 13 won't hold
-// it, so June has no note and September its 13 cells; and a part month that
-// isn't the largest, the month so far, keeps its note beside its bar.
+// At 48 columns the bars may halve to 7 cells, which fits June's note; at 47, half
+// their 13 doesn't.
 func TestAPartMonthsNoteLeavesWhereItDoesntFit(t *testing.T) {
 	for width, tt := range map[int]struct {
 		noted     bool
@@ -942,10 +819,6 @@ func TestAPartMonthsNoteLeavesWhereItDoesntFit(t *testing.T) {
 	}
 }
 
-// A year's span can fall across 54 weeks, as 2028's does with weeks from
-// Sunday; beside the grid, all 54 show, and the gap before the numbers
-// holds: every row's cells from the last week to the numbers' column are
-// blank, and the numbers start there.
 func TestA54WeekYearKeepsTheGapBeforeTheNumbers(t *testing.T) {
 	page := plainYear()
 	week := page.Weeks[0]
@@ -970,12 +843,6 @@ func TestA54WeekYearKeepsTheGapBeforeTheNumbers(t *testing.T) {
 	}
 }
 
-// The numbers' heading cuts the name of the use shown, never its period: an
-// account of a label longer than the column beside the grid has. At every
-// width from 8 columns, the period follows any name before it whole: a use's
-// name down to its ellipsis alone, from 13 columns; LAST whole, from 14.
-// Narrower, the period shows alone, whole where it fits, else as an
-// ellipsis.
 func TestTheNumbersHeadingCutsItsNameNeverItsPeriod(t *testing.T) {
 	long := config.Accounts{{ID: "acct-2", Label: "the-research-team-with-a-label-longer-than-its-column"}}
 	f := yearFrame(t, besideFrom, 60, views.YearAsk{Account: "acct-2"}, plainYear())
@@ -1012,10 +879,6 @@ func TestTheNumbersHeadingCutsItsNameNeverItsPeriod(t *testing.T) {
 	}
 }
 
-// The last column of numbers shown takes the row to the frame's width, so
-// its figures take their longest forms that fit: in the narrow form at 60 columns,
-// some plans unknown, the third column gone, against it reads "3.8× · 2/3",
-// where the second column's own width would leave it "3.8×".
 func TestTheLastColumnOfNumbersShownTakesTheRow(t *testing.T) {
 	page := plainYear()
 	page.Numbers.Limits, page.Numbers.Plans = map[string]int{"5h": 412, "7d": 3}, views.PlansKnown{Known: 2, Of: 3}
@@ -1026,9 +889,6 @@ func TestTheLastColumnOfNumbersShownTakesTheRow(t *testing.T) {
 	}
 }
 
-// Where the families' key doesn't fit on one row from the bars' column, it
-// flows onto the rows it takes, a family never cut: in the narrow form at 52
-// columns, two rows.
 func TestTheFamiliesKeyFlowsOntoTheRowsItTakes(t *testing.T) {
 	y := shownYear(t, yearFrame(t, 52, 60, views.YearAsk{}, plainYear()))
 	rows := textOf(monthsDrawn(y).rows(Look{}))
@@ -1041,11 +901,6 @@ func TestTheFamiliesKeyFlowsOntoTheRowsItTakes(t *testing.T) {
 	}
 }
 
-// Every account's against it, over the plans known where some aren't, says
-// so in the room it has: in full, short, compact, or the ratio alone, never
-// cut; and BY MONTH says it once for the table, after what it shows, wide
-// where it fits, never of a version's months, whose worth is against no
-// plan.
 func TestTheYearsAgainstOverThePlansKnownSaysSoInTheRoomItHas(t *testing.T) {
 	someKnown := views.Against{Ratio: new(3.8), Cost: usd(7200), Plans: views.PlansKnown{Known: 2, Of: 3}}
 	tests := []struct {
@@ -1099,10 +954,6 @@ func TestTheYearsAgainstOverThePlansKnownSaysSoInTheRoomItHas(t *testing.T) {
 	}
 }
 
-// Every figure the Year draws is drawn whole, or where it doesn't fit, as an
-// ellipsis, never cut part-way, and is numbered only where it's drawn whole;
-// its words cut, as the key's, and a version's name in the heading; and BY
-// MONTH's bars shrink to the room there is, each against the largest.
 func TestTheYearsFiguresAreDrawnWholeOrAsAnEllipsis(t *testing.T) {
 	requests := Number{Kind: NumberYear, Of: "requests"}
 	tests := []struct {

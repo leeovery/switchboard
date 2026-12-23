@@ -17,14 +17,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// projectsLedgerOf is h's ledger, as projectsHarness made it.
 func projectsLedgerOf(h *harness) *projectsLedger {
 	return h.model.cfg.Ledger.(*projectsLedger)
 }
 
-// freshPage is Projects' page of h as one read of its days afresh builds it
-// at the clock's time: from the day its days are held from, today's lines
-// read whole, the List as it stands.
 func freshPage(h *harness) views.ProjectsPage {
 	now, m := h.clock.now, h.model
 	l := projectsLedgerOf(h).Ledger
@@ -32,9 +28,7 @@ func freshPage(h *harness) views.ProjectsPage {
 	return days.Projects(m.periodInput(now, m.held.List(m.listLive(now, m.traffic.stream(now)))))
 }
 
-// sameAsFresh fails the test where Projects' page shown isn't the one its
-// days read afresh build, as freshPage builds it, every project's page and
-// sessions alike, as drawnOf has them, counting requests in all.
+// requests is how many the page counts in all.
 func sameAsFresh(t *testing.T, h *harness, requests int, after string) {
 	t.Helper()
 	page := h.model.projects.shown.Page
@@ -46,16 +40,11 @@ func sameAsFresh(t *testing.T, h *harness, requests int, after string) {
 	}
 }
 
-// readToday reports whether Projects' tests' ledger has had today's lines
-// read whole, as Day reads a day.
 func readToday(h *harness) bool {
 	return slices.Contains(projectsLedgerOf(h).days, dayfile.DateOf(h.clock.now))
 }
 
-// The sessions' days Projects is built of take today's from every read of
-// the ledger's tail, from the first, though Projects never shows; shown,
-// Projects reads the days before today alone, never today's whole, and its
-// page counts what the tail gave.
+// Today's lines come only from the tail, never from Projects' own read.
 func TestTodayIsFedFromTheFirstReadOfTheTailThoughProjectsNeverShows(t *testing.T) {
 	h := projectsHarness(t, dashboard.Sessions)
 	h.start()
@@ -82,9 +71,6 @@ func TestTodayIsFedFromTheFirstReadOfTheTailThoughProjectsNeverShows(t *testing.
 	}
 }
 
-// Till the tail is first read, Projects builds no page, its own read and
-// the List's landed, and says it's loading, as today's sessions are the
-// tail's to give; once it's read, the page is built of them.
 func TestProjectsAwaitsTheTailsFirstRead(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	held := holdingBack[tailedMsg](h, h.init()...)
@@ -96,8 +82,6 @@ func TestProjectsAwaitsTheTailsFirstRead(t *testing.T) {
 	sameAsFresh(t, h, 6, "the tail's first read landed")
 }
 
-// A read of the tail that gains a line builds Projects' page afresh while
-// it shows, counting the line; one that gains none builds nothing.
 func TestProjectsIsBuiltAfreshOnlyAsTheTailGainsALine(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()
@@ -118,12 +102,8 @@ func TestProjectsIsBuiltAfreshOnlyAsTheTailGainsALine(t *testing.T) {
 	}
 }
 
-// As the day turns, what the tail folded of the day gone is that day's,
-// and the read of the tail after it reads it whole, and each day slept
-// through, each once, though the store wants the day gone too: the page
-// then counts every line once, those filed on the day gone after its last
-// read among them, as the days read afresh give it, awake through the
-// turn or asleep for days.
+// Lines filed on the day gone after its last read are the ones at risk, awake through
+// the turn or asleep for days.
 func TestProjectsLosesNoLineAndCountsNoneTwiceAsTheDayTurns(t *testing.T) {
 	night := onTheDay(23, 59, 30)
 	tests := []struct {
@@ -166,12 +146,6 @@ func TestProjectsLosesNoLineAndCountsNoneTwiceAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// Till Projects first asks for its own days, the tail's days keep today's
-// alone: as the day turns on the Overview, while the stream awaits the line
-// of a request that ended and no other reader wants the day gone, the read
-// of the tail reads no day for them, and they owe none; Projects, first
-// shown after, reads the day gone itself, counting what was filed on it
-// after the tail's last read.
 func TestTheTurnReadsNoDayForTheTailsDaysTillProjectsAsks(t *testing.T) {
 	night := onTheDay(23, 59, 30)
 	h := projectsHarness(t, dashboard.Overview)
@@ -199,10 +173,6 @@ func TestTheTurnReadsNoDayForTheTailsDaysTillProjectsAsks(t *testing.T) {
 	sameAsFresh(t, h, 7, "Projects first showed after the turn")
 }
 
-// The days the sessions' days owe a read are read again whole by the read of
-// the tail, though no reader that folds it wants them, and the days take
-// them in whole: so they owe none after, and count the day gone's lines
-// after their last read.
 func TestTheDaysTheTailsDaysOweAreReadThoughNoReaderWantsThem(t *testing.T) {
 	night, turned := onTheDay(23, 0, 0), onTheDay(24, 0, 10)
 	gone := dayfile.DateOf(night)
@@ -227,11 +197,8 @@ func TestTheDaysTheTailsDaysOweAreReadThoughNoReaderWantsThem(t *testing.T) {
 	}
 }
 
-// After a night on another tab, Projects first shown builds no page till
-// the tail is read on the new day, though its own read lands first, and
-// asks that read at once, not at the next look: the tail's fold of the day
-// gone never stands for that day, whose lines filed after the tail's last
-// read the page then counts.
+// The tail's fold of the day gone lacks the lines filed after its last read, so it
+// never stands for that day.
 func TestProjectsAwaitsTheTailsFirstReadOfTheDay(t *testing.T) {
 	h := projectsHarness(t, dashboard.Overview)
 	h.clock.now = onTheDay(23, 0, 0)
@@ -248,10 +215,6 @@ func TestProjectsAwaitsTheTailsFirstReadOfTheDay(t *testing.T) {
 	sameAsFresh(t, h, 7, "the tail's first read of the day")
 }
 
-// Open across midnight, Projects keeps its page drawn as it was built, not
-// loading, nor built again of the tail's fold of the day gone, and asks a
-// read of the tail at once, not at the next look; once it lands, the page is
-// today's, the day gone's and today's lines counted.
 func TestProjectsKeepsItsPageAcrossMidnightTillTheTailsReadOfTheDay(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.clock.now = onTheDay(23, 59, 30)
@@ -271,9 +234,6 @@ func TestProjectsKeepsItsPageAcrossMidnightTillTheTailsReadOfTheDay(t *testing.T
 	sameAsFresh(t, h, 7, "the tail's read of the day landed")
 }
 
-// A project chosen while Projects keeps its page past midnight, the tail's
-// read of the day yet to land, is the project its page shows, of the page
-// kept, and stays chosen once the read lands.
 func TestAProjectChosenWhileThePageIsKeptAcrossMidnightIsTheOneShown(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.clock.now = onTheDay(23, 59, 30)
@@ -291,11 +251,8 @@ func TestAProjectChosenWhileThePageIsKeptAcrossMidnightIsTheOneShown(t *testing.
 	}
 }
 
-// A later read of a day gone stands for the tail's copy of it: the day read
-// whole as it turned, a line filed on it after with no reader awaiting it,
-// and a step further back hours later reading it with the line, the page
-// counts the line; and the watch has let go of what Without lets go of,
-// whose drops views' TestTheLaterReadOfADayStands holds.
+// The watch has also let go of what Without lets go of. views'
+// TestTheLaterReadOfADayStands holds what that drops.
 func TestALaterReadOfADayGoneStandsForTheTailsCopy(t *testing.T) {
 	night := onTheDay(23, 59, 30)
 	h := projectsHarness(t, dashboard.Projects)
@@ -312,10 +269,8 @@ func TestALaterReadOfADayGoneStandsForTheTailsCopy(t *testing.T) {
 	}
 }
 
-// A read of the tail under way as Projects first shows, asked before it
-// asked for its days, so feeding them today's alone, still tells its page
-// the line it gained once it lands, though Projects' read landed first and
-// the page was built of the fold before it.
+// The read was asked before Projects asked for its days, so it feeds them today alone,
+// and Projects' own read lands first.
 func TestATailReadUnderWayAsProjectsFirstShowsBuildsItsPageAgain(t *testing.T) {
 	h := projectsHarness(t, dashboard.Sessions)
 	h.start()
@@ -332,10 +287,9 @@ func TestATailReadUnderWayAsProjectsFirstShowsBuildsItsPageAgain(t *testing.T) {
 	sameAsFresh(t, h, 7, "the read under way landed")
 }
 
-// A read of the tail counts as feeding Projects' days only where it changed
-// them: a line of today, or a day they keep read whole again; never lines
-// all of another day, nor a day read whole for another reader before the
-// first Projects' read reads.
+// It counts a line of today, or a day it keeps read whole again. It never counts lines
+// all of another day, nor a day read whole for another reader before Projects' first
+// read.
 func TestProjectsCountsAsFedOnlyWhatChangedItsDays(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()
@@ -365,12 +319,8 @@ func TestProjectsCountsAsFedOnlyWhatChangedItsDays(t *testing.T) {
 	}
 }
 
-// A line filed on the day gone after the turn's read reaches Projects as
-// another reader reads the day again for it: on Sessions, Projects' days
-// read, the store, awaiting the line of a request across midnight the
-// stream told of, reads the day gone again once a read of today's lines
-// hasn't found it, and Projects' days take it in, though they owe it
-// nothing, its page counting it as Projects shows again.
+// The store awaits the line of a request across midnight, and reads the day gone again
+// for it. Projects owes that day nothing.
 func TestALateLineOfTheDayGoneReachesProjectsThroughAnotherReadersRead(t *testing.T) {
 	night := onTheDay(23, 59, 30)
 	h := projectsHarness(t, dashboard.Projects)
@@ -405,8 +355,6 @@ func TestALateLineOfTheDayGoneReachesProjectsThroughAnotherReadersRead(t *testin
 	sameAsFresh(t, h, 7, "the store read the day gone again for its line, then Projects showed")
 }
 
-// A read further back landing after a read of the tail keeps what the tail
-// gained meanwhile: today is the tail's, never the read's.
 func TestAReadFurtherBackKeepsTheLinesTheTailGaveMeanwhile(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()
@@ -420,18 +368,11 @@ func TestAReadFurtherBackKeepsTheLinesTheTailGaveMeanwhile(t *testing.T) {
 	sameAsFresh(t, h, 8, "the read over 30 days landed after the tail gained beta's third")
 }
 
-// heldDates are the dates of the days gone the watch holds of the sessions'
-// days, read and fed by the tail alike, oldest first.
 func heldDates(h *harness) []string {
 	d := h.model.sessionDays
 	return slices.Sorted(slices.Values(slices.Concat(d.days.Dates(), d.tailed.Dates())))
 }
 
-// Left open for days, the watch holds no more of the sessions' days than
-// the dial's period draws, as each day turns: those read over 30 days, then
-// those the tail fed, let go of as this week passes them, each day's page
-// what a read afresh builds, and nothing read again for it. A step further
-// back than the days held reads them again.
 func TestTheDaysHeldAreBoundedToThePeriodAsTheDaysTurn(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()
@@ -459,8 +400,6 @@ func TestTheDaysHeldAreBoundedToThePeriodAsTheDaysTurn(t *testing.T) {
 	}
 }
 
-// While another tab shows, a read of the tail that gains a line leaves
-// Projects' page stale, unbuilt; shown again, it's built once, of the line.
 func TestProjectsHiddenIsBuiltOnShow(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()

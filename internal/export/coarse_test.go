@@ -7,13 +7,9 @@ import (
 	"time"
 )
 
-// stampedAt is when the tests' summaries are stamped, to the nanosecond, as
-// their compressed files' times stamp them.
 var stampedAt = time.Date(2026, 10, 4, 1, 0, 1, 987_654_321, time.UTC)
 
-// keptCoarsely sets the time of the file at path to what a folder whose file
-// system keeps times to the precision given, by truncating them, keeps of
-// it; none keeps it to the nanosecond.
+// A precision of 0 keeps it to the nanosecond.
 func keptCoarsely(t *testing.T, path string, precision time.Duration) {
 	t.Helper()
 	if err := os.Chtimes(path, time.Time{}, look(t, path).ModTime().Truncate(precision)); err != nil {
@@ -21,8 +17,6 @@ func keptCoarsely(t *testing.T, path string, precision time.Duration) {
 	}
 }
 
-// folders are the folders' file systems the tests keep copies on, by how
-// finely each keeps their times.
 var folders = []struct {
 	name      string
 	precision time.Duration
@@ -66,8 +60,7 @@ func TestASummaryOfTheNextVersionIsCopiedAgainHoweverFinelyItsFolderKeepsTimes(t
 			folder := folderOf(t, state, dir)
 			keptCoarsely(t, summary(folder, day1), f.precision)
 
-			// Summarised again in the next version, as long, its stamp a second
-			// later.
+			// As long as before, and stamped a second later.
 			next := []byte(`{"version":7}` + "\n")
 			writeFile(t, summary(state, day1), next, stampedAt.Add(time.Second))
 			wantResult(t, exportInto(t, state, dir), state, dir, 1, 0)
@@ -78,8 +71,7 @@ func TestASummaryOfTheNextVersionIsCopiedAgainHoweverFinelyItsFolderKeepsTimes(t
 
 func TestOnAFATFolderAnUnchangedCopyOfAnOddSecondIsWrittenAgainAtEachExport(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
-	// FAT keeps 01:00:01.98 as 01:00:00, which no truncation of it to a
-	// precision the folder's time shows gives.
+	// FAT keeps times to 2 seconds, coarser than any precision allowed for.
 	writeFile(t, summary(state, day1), []byte(`{"version":6}`+"\n"), stampedAt)
 	exportInto(t, state, dir)
 	keptCoarsely(t, summary(folderOf(t, state, dir), day1), 2*time.Second)
@@ -99,7 +91,7 @@ func TestASnapshotInAFolderKeepingCoarserTimesIsPassedOverUntilThePlainFileChang
 	wantResult(t, exportInto(t, state, dir), state, dir, 0, 1)
 	wantUnwritten(t, copied, was)
 
-	// A line appended within the same tick of the folder's clock.
+	// Within the same tick of the folder's clock.
 	appendFile(t, requests.plain(state, day2), []byte(linesOf(`{"n":2}`)), appendedAt.Add(time.Nanosecond))
 	wantResult(t, exportInto(t, state, dir), state, dir, 1, 0)
 	if got, want := linesIn(t, requests.files(folder), day2), []string{`{"n":1}`, `{"n":2}`}; !slices.Equal(got, want) {

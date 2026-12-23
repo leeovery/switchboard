@@ -97,17 +97,10 @@ switchboard service install (or switchboard serve).
 	return cmd
 }
 
-// momentHeading names the pool the moment is of, as poolHeading heads a
-// verb's text with it: "" where there's one pool or none, as poolsStanding
-// counts them, as where the config can't be loaded, and the router's
-// document is printed in its place.
 func (a *app) momentHeading(ctx context.Context, m status.Moment) string {
 	return poolHeading(poolNamed(a.poolsStanding(ctx), m.PoolLabel, m.PoolID))
 }
 
-// unrouted says, in a paragraph of a line, when the claude a shell runs from
-// PATH isn't switchboard, so the sessions it starts don't go through the
-// router: "" when it is, or when there's no telling.
 func (a *app) unrouted() string {
 	through, err := claude.ThroughSwitchboard(a.Getenv("PATH"), a.Executable)
 	if err != nil {
@@ -120,9 +113,6 @@ func (a *app) unrouted() string {
 	return "claude on PATH isn't switchboard, so the sessions it starts don't go through the router: run switchboard setup\n\n"
 }
 
-// running lists the sessions the router has routed in the last hour in the
-// pool of the document m is a moment of, where it's the router's: none
-// otherwise, nor when the router, gone meanwhile, can't say.
 func (a *app) running(ctx context.Context, m status.Moment) []status.Session {
 	if !m.Routed {
 		return nil
@@ -135,13 +125,8 @@ func (a *app) running(ctx context.Context, m status.Moment) []status.Session {
 	return sessions
 }
 
-// sessionStatus prints the account the router sends a session's requests to,
-// as the verbs' text names it, the session given by as much of its id as is
-// unique, in the pool with the id given, "" for whatever pool it's in. A
-// router from before pools passes the pool over and answers for the session
-// by its id, what it is on any router, so only its JSON asked in a pool is
-// refused by such a router, as routerBeforePools has it: a statusline asking
-// at every refresh, with --pool or without, pays for no health check.
+// Only JSON asked in a pool checks for a router from before pools: a statusline
+// asks at every refresh, and shouldn't pay for a health check.
 func (a *app) sessionStatus(ctx context.Context, out io.Writer, given, pool string, asJSON bool) error {
 	client, err := a.routerClient()
 	if err != nil {
@@ -162,9 +147,6 @@ func (a *app) sessionStatus(ctx context.Context, out io.Writer, given, pool stri
 	return err
 }
 
-// session asks the router where the requests of the session given, by as
-// much of its id as is unique, go, in the pool with the id given, "" for
-// whatever pool it's in, its accounts as names name them.
 func (a *app) session(ctx context.Context, client *router.Client, names status.Names, given, pool string) (status.Session, error) {
 	id, answered, err := a.lookUpSession(ctx, client, names, given, pool)
 	if err != nil {
@@ -176,13 +158,6 @@ func (a *app) session(ctx context.Context, client *router.Client, names status.N
 	return client.InPool(pool).Session(ctx, id)
 }
 
-// withOthers is doc, its moments naming the accounts removed that the
-// accounts record keeps, as removedHere gives them, so its text names a
-// session on one by the label it showed last; and those the config, its
-// pools as they stand, places in another pool than doc's, as status.MovedOf
-// has them, so it names a session still on one moved out by its label and
-// where it is now: doc as it is where the config can't be loaded, as where
-// the router's document is printed in its place.
 func (a *app) withOthers(ctx context.Context, doc status.Document) status.Document {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -192,9 +167,6 @@ func (a *app) withOthers(ctx context.Context, doc status.Document) status.Docume
 	return doc.WithRemoved(a.removedHere(cfg)).WithMovedOf(pooled.Pools, pooled.Accounts)
 }
 
-// sessionError is err, from asking the router after a session, marked
-// expected when it's what a statusline meets as a matter of course: the
-// router isn't running, or hasn't seen the session yet.
 func sessionError(err error) error {
 	err = fromRouter(err)
 	if errors.Is(err, errRouterDown) || errors.Is(err, router.ErrUnknownSession) {

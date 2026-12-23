@@ -15,19 +15,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// trioConfigured are trio's accounts as the config has them, in its order:
-// work, keeping 5%; personal, the primary; and side.
 func trioConfigured() config.Accounts {
 	return config.Accounts{{ID: "work", Label: "work", Reserve: 0.05}, {ID: "personal", Label: "personal", Primary: true}, {ID: "side", Label: "side"}}
 }
 
-// trioWeekStart is when trio's weeks started: a week before they reset.
 var trioWeekStart = on(4, 21, 0).AddDate(0, 0, -7)
 
-// trioTrails are trio's windows' trails: each week read at its start and two
-// days on, work at 10% then 25%, personal at 20% then 45%, side at 30% then
-// 60%; work's 5-hour at 50% as it started and 90% at 13:40, personal's at
-// 10% then 30%; side's 5-hour not read since it started.
 func trioTrails() Trails {
 	week := func(first, then float64) Trail {
 		return Trail{Readings: []score.Reading{{At: trioWeekStart, Utilization: first}, {At: trioWeekStart.Add(48 * time.Hour), Utilization: then}}}
@@ -41,15 +34,10 @@ func trioTrails() Trails {
 	}
 }
 
-// glanceOf is GLANCE of doc at printNow, its trails trioTrails, the pool's
-// room over the week's span across sparkCells built from no readings
-// history, so known from now's column, drawn in look.
 func glanceOf(doc status.Document, look Look) glance {
 	return glanceAcross(doc, look, sparkCells)
 }
 
-// glanceAcross is glanceOf, the pool's room over the week's span built
-// across the columns given.
 func glanceAcross(doc status.Document, look Look, columns int) glance {
 	m := doc.At(printNow, printPolicy)
 	pools := map[views.RunwayWindow]views.PoolSpan{
@@ -58,23 +46,17 @@ func glanceAcross(doc status.Document, look Look, columns int) glance {
 	return glance{m: m, trails: trioTrails(), pools: pools, look: look}
 }
 
-// glanceIn is g drawn as laid out width cells wide, of the accounts given,
-// numbered as its moment numbers them, from the top left of a canvas of its
-// own extra rows taller than it takes.
 func glanceIn(g glance, accounts config.Accounts, width, extra int) (*canvas, glanceLaid) {
 	l := layGlance(accounts, width)
 	return glanceDrawnIn(g, l, width, extra), l
 }
 
-// glanceDrawnIn is g drawn as l lays it out, from the top left of a canvas
-// width cells wide and extra rows taller than it takes.
 func glanceDrawnIn(g glance, l glanceLaid, width, extra int) *canvas {
 	c := newCanvas(width, l.rows()+extra)
 	g.draw(c, l, 0, 0)
 	return c
 }
 
-// glanceRows are the rows drawn on c, as text.
 func glanceRows(c *canvas) []string {
 	rows := make([]string, c.height())
 	for y := range rows {
@@ -83,13 +65,8 @@ func glanceRows(c *canvas) []string {
 	return rows
 }
 
-// GLANCE takes the width: its sparklines grow with it from sparkCells, its
-// names, figures and words keeping what they take whole.
 func TestGlanceGrowsItsSparklinesToTheWidth(t *testing.T) {
-	// The names, personal ◆ with ▲'s cells kept, and their gap, 14; the
-	// sparkline 16 at its least, a cell, its figure and two cells, 7; and
-	// the words at their widest in full, 24. At its least, the names 14, as
-	// personal is no longer than a label's least, and the short words 14.
+	// Names 14, sparkline 16, 7 about the figure and words 24, or 14 short.
 	if got, want := glancePart(trioConfigured()), (flex.Part{Least: 51, Natural: 61, Grows: true}); got != want {
 		t.Errorf("GLANCE's part is %+v, want %+v", got, want)
 	}
@@ -105,12 +82,8 @@ func TestGlanceGrowsItsSparklinesToTheWidth(t *testing.T) {
 	}
 }
 
-// Narrowing from its natural, GLANCE's words take usage's short forms first,
-// then its names narrow toward their least, its sparklines at their least;
-// and where even that doesn't fit, its words take what's left.
 func TestGlanceNarrowsItsWordsThenItsNames(t *testing.T) {
-	// personal-research, the primary, is 17 cells: its name 23 with its
-	// marks and gap, 14 at its least.
+	// personal-research ◆ is 23 cells with its marks and gap, 14 at its least.
 	accounts := config.Accounts{{ID: "work", Label: "work"}, {ID: "personal", Label: "personal-research", Primary: true}, {ID: "side", Label: "side"}}
 	tests := []struct {
 		name                 string
@@ -181,10 +154,6 @@ func TestGlanceDrawsEveryAccountAndThePoolAsItsWidthLaysThemOut(t *testing.T) {
 	}
 }
 
-// Wider than its natural, every row's sparkline, the pool's among them, runs
-// from the name column across the cells the layout gives it, as its gauge
-// draws it that wide; and each row's figure and words follow it, lined up
-// down the rows.
 func TestGlancesSparklinesGrowWithTheWidthTheirWordsLinedUp(t *testing.T) {
 	for _, width := range []int{61, 80, 113, 160, 220} {
 		l := layGlance(trioConfigured(), width)
@@ -213,8 +182,6 @@ func TestGlancesSparklinesGrowWithTheWidthTheirWordsLinedUp(t *testing.T) {
 	}
 }
 
-// GLANCE labels its accounts as Runway's lanes do, as the cards do,
-// unnumbered, in the config's order, those the moment lacks among them.
 func TestGlanceLabelsItsAccountsAsRunwayDoes(t *testing.T) {
 	for _, tt := range disagreements() {
 		t.Run(tt.name, func(t *testing.T) {
@@ -229,8 +196,6 @@ func TestGlanceLabelsItsAccountsAsRunwayDoes(t *testing.T) {
 	}
 }
 
-// Once its words are short, GLANCE's names narrow toward their least, a
-// label cut short with an ellipsis, its marks kept.
 func TestGlancesNamesNarrowOnceItsWordsAreShort(t *testing.T) {
 	long := func(a *status.Account) { a.Label = "personal-research" }
 	accounts := trioConfigured()
@@ -245,11 +210,6 @@ func TestGlancesNamesNarrowOnceItsWordsAreShort(t *testing.T) {
 	}
 }
 
-// GLANCE's inks: the week's name over its sparklines in text.subtle; an
-// account's label bold text.primary, its marks as usage's; its room's figure
-// as usage colours a use; its words as usage inks them; the rule in border;
-// Σ in text.subtle and pool in text.secondary; and the pool's room bold
-// text.secondary.
 func TestGlanceInksItsPartsAsUsageDoes(t *testing.T) {
 	c, l := glanceIn(glanceOf(trio(), Look{}), trioConfigured(), 113, 0)
 	figure := l.column + l.spark + 1
@@ -277,15 +237,9 @@ func TestGlanceInksItsPartsAsUsageDoes(t *testing.T) {
 	}
 }
 
-// A sparkline is the card's model in a row of eighths: before now's column
-// the room each column's middle had, in the window's ink; from now's, the
-// room it has ahead, in that ink mixed with the canvas so 50% of it shows,
-// faint where the look can't fade it; and ✕, bold state.destructive, in the
-// column it runs out in, over what it falls on.
 func TestASparklineIsTheCardsRoomInARowOfEighths(t *testing.T) {
-	// Ten columns of an hour from 08:00; now, 12:40, in column 5; half used
-	// all along, so 4 eighths before now; a quarter ahead, 2 eighths, till
-	// it runs out at 15:30, column 7, then none.
+	// A column an hour, 12:40 in column 5. Half used is 4 eighths, a quarter ahead 2,
+	// and 15:30 is column 7.
 	cd := burnCardAt(clockOn(12, 40), readOn(8, 0, 0.5))
 	cd.ink, cd.out = warningInk, clockOn(15, 30)
 	cd.ahead = func(at time.Time) (float64, bool) {
@@ -307,8 +261,6 @@ func TestASparklineIsTheCardsRoomInARowOfEighths(t *testing.T) {
 	}
 }
 
-// A sparkline's ✕ is where the moment has the week run out, its column of
-// the week's span across the sparkline's cells; none where it doesn't.
 func TestGlancesSparklinesAgreeWithTheMoment(t *testing.T) {
 	g := glanceOf(trio(), Look{})
 	for _, a := range g.m.Accounts {
@@ -330,12 +282,6 @@ func TestGlancesSparklinesAgreeWithTheMoment(t *testing.T) {
 	}
 }
 
-// Each account's row says how it stands as its card does: not read, or
-// without a usable token, or lacking the week, as one whose reads carry the
-// 5-hour alone, its sparkline empty, its figure —, and usage's words for it;
-// stale, its sparkline faded and its figure in text.subtle; out of the pool,
-// faint, its name, figure and words in text.faint, its sparkline faded; and
-// one the config has that the document doesn't hold yet, as one not read.
 func TestGlanceSaysEachAccountsStateAsItsCardDoes(t *testing.T) {
 	unread := trio(account("work", func(a *status.Account) { a.FetchedAt = time.Time{} }))
 	weekless := trio(account("work", func(a *status.Account) {
@@ -392,12 +338,6 @@ func TestGlanceSaysEachAccountsStateAsItsCardDoes(t *testing.T) {
 	}
 }
 
-// The pool's row, under usage's rule, has the sparkline of the pool's room
-// over the week's span, each column its room of all its accounts' in
-// eighths, before now's column in a lasting window's ink, from now's as it
-// heads; and its room, as usage words it, pinned after it. With one account
-// there's no pool, nor a row for it; with two configured that the document
-// doesn't hold yet, its rows are kept, blank.
 func TestGlancesPoolRowIsThePoolsRoomOverTheWeeksSpan(t *testing.T) {
 	start := printNow.Add(-8 * time.Hour)
 	used := []float64{1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.75, 0.75, 1, 1, 1, 1, 1, 1}
@@ -449,10 +389,6 @@ func TestGlancesPoolRowIsThePoolsRoomOverTheWeeksSpan(t *testing.T) {
 	}
 }
 
-// GLANCE's key, under a blank row: a sparkline's cell for the room left, in
-// a lasting window's ink; the cell as it heads; ✕; and a figure, bold
-// text.secondary, each with what it means in text.muted, four spaces apart,
-// flowed onto as many rows as it takes, an item never broken.
 func TestGlancesKeySaysWhatItsMarksMean(t *testing.T) {
 	want := line{
 		{sparkTile, lastingInk}, {" room left, start to reset", mutedInk}, {"    ", ink{}},
@@ -481,10 +417,6 @@ func TestGlancesKeySaysWhatItsMarksMean(t *testing.T) {
 	}
 }
 
-// The rows the planner counts GLANCE taking are what it draws at every
-// width: its key's last row on the last of them, with every row of its key
-// whole, and nothing under them; of a pool, one account, and four with a
-// name at a label's most.
 func TestGlanceTakesTheRowsThePlannerCountsAtEveryWidth(t *testing.T) {
 	four := append(trioConfigured(), config.Account{ID: "lab", Label: "research-lab-and-consult"})
 	for _, accounts := range []config.Accounts{trioConfigured(), trioConfigured()[:1], four} {

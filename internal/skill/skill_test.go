@@ -17,9 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/skill"
 )
 
-// The skill's version, and the SHA-256 of its text at that version: a change
-// to SKILL.md fails TestTheVersionIsBumpedWhenTheTextChanges until its version
-// is bumped, and both are recorded here afresh.
+// The version and the text's SHA-256 at it: after changing SKILL.md, bump the
+// version and record both here.
 const (
 	recordedVersion = 25
 	recordedDigest  = "dc2aef2e049fa1cc59db06d2348b94119fa9cbc3f27a8360061d423294fd5f2c"
@@ -117,9 +116,7 @@ func TestInstall(t *testing.T) {
 	current := string(skillText(t))
 	tests := []struct {
 		name string
-		// lay lays out Claude Code's config directory, at config, before the
-		// skill is installed.
-		lay func(t *testing.T, config string)
+		lay  func(t *testing.T, config string)
 	}{
 		{name: "with no config directory yet", lay: func(*testing.T, string) {}},
 		{name: "with no skills yet", lay: func(t *testing.T, config string) { mkdir(t, config) }},
@@ -146,8 +143,7 @@ func TestRefresh(t *testing.T) {
 	withVersionLine := func(line string) string { return strings.Replace(current, versionLine(version), line, 1) }
 	tests := []struct {
 		name string
-		// installed is what the copy installed holds, and mode its mode,
-		// 0644 when it's zero.
+		// A zero mode means 0644.
 		installed string
 		mode      fs.FileMode
 		want      skill.Refreshed
@@ -225,8 +221,7 @@ func TestRefresh(t *testing.T) {
 func TestRefreshInstallsNoneWhereThereIsNone(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay lays out Claude Code's config directory, at config.
-		lay func(t *testing.T, config string)
+		lay  func(t *testing.T, config string)
 	}{
 		{name: "no config directory", lay: func(*testing.T, string) {}},
 		{name: "no skills", lay: func(t *testing.T, config string) { mkdir(t, config) }},
@@ -278,13 +273,10 @@ func TestADirectoryWhereTheSkillGoes(t *testing.T) {
 
 func TestUninstall(t *testing.T) {
 	tests := []struct {
-		name string
-		// lay lays out Claude Code's config directory, at config, before the
-		// skill is uninstalled.
+		name        string
 		lay         func(t *testing.T, config string)
 		wantRemoved bool
-		// wantDir is whether the skill's directory is left.
-		wantDir bool
+		wantDir     bool
 	}{
 		{name: "never installed", lay: func(*testing.T, string) {}},
 		{name: "installed: it goes, with its directory", lay: installed("the skill"), wantRemoved: true},
@@ -340,16 +332,12 @@ func TestUninstallFailsWhereItCantRemoveTheSkill(t *testing.T) {
 
 var errNoHome = errors.New("no home directory")
 
-// noHome is a home directory that can't be found.
 func noHome() (string, error) { return "", errNoHome }
 
-// envFrom returns a getenv backed by vars, so tests never read the real
-// environment.
 func envFrom(vars map[string]string) func(string) string {
 	return func(key string) string { return vars[key] }
 }
 
-// skillText is the skill switchboard carries: SKILL.md, which it embeds.
 func skillText(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile("SKILL.md")
@@ -359,12 +347,10 @@ func skillText(t *testing.T) []byte {
 	return data
 }
 
-// versionLine is the line of the skill that carries version.
 func versionLine(version int) string {
 	return fmt.Sprintf("<!-- switchboard skill version: %d -->", version)
 }
 
-// asVersion is the skill's text, carrying version in place of its own.
 func asVersion(t *testing.T, version int) string {
 	t.Helper()
 	text, line := string(skillText(t)), versionLine(skill.Version())
@@ -374,19 +360,14 @@ func asVersion(t *testing.T, version int) string {
 	return strings.Replace(text, line, versionLine(version), 1)
 }
 
-// skillIn is where the skill goes in Claude Code's config directory, config.
 func skillIn(config string) string {
 	return filepath.Join(config, "skills", "switchboard", "SKILL.md")
 }
 
-// installed lays out a config directory with a copy of the skill holding
-// content.
 func installed(content string) func(t *testing.T, config string) {
 	return func(t *testing.T, config string) { write(t, skillIn(config), content, 0o644) }
 }
 
-// checkInstalled checks that the skill at path is the one switchboard
-// carries, written whole, readable by all, and alone in its directory.
 func checkInstalled(t *testing.T, path string) {
 	t.Helper()
 	if data, err := os.ReadFile(path); err != nil || string(data) != string(skillText(t)) {
@@ -404,7 +385,6 @@ func checkInstalled(t *testing.T, path string) {
 	}
 }
 
-// tree lists everything under root, links unfollowed.
 func tree(t *testing.T, root string) []string {
 	t.Helper()
 	var paths []string
@@ -418,8 +398,6 @@ func tree(t *testing.T, root string) []string {
 	return paths
 }
 
-// write writes content to a file at path, with the mode given, creating its
-// directories.
 func write(t *testing.T, path, content string, mode fs.FileMode) {
 	t.Helper()
 	mkdir(t, filepath.Dir(path))

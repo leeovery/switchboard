@@ -20,14 +20,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// historyDays is how many days history shows unless --since says otherwise:
-// today and those before it.
 const historyDays = 30
 
-// historyDocument is what history --json prints: the pool it's of, by its id
-// and label, none before the router has made the first pool; the date of the prices the days
-// are priced at, whether the config's prices stand in place of any of them,
-// and History's blocks.
+// Pool is left out before the router has made the first pool.
 type historyDocument struct {
 	Pool             string `json:"pool,omitempty"`
 	PoolLabel        string `json:"pool_label,omitempty"`
@@ -36,8 +31,6 @@ type historyDocument struct {
 	views.History
 }
 
-// windowsDocument is what history --windows --json prints: the pool it's
-// of, as historyDocument names it, and Windows' readings.
 type windowsDocument struct {
 	Pool      string `json:"pool,omitempty"`
 	PoolLabel string `json:"pool_label,omitempty"`
@@ -117,8 +110,6 @@ the JSON, and --pretty the text, wherever stdout is.`,
 	return cmd
 }
 
-// historyAsked is what history reads: the config, the state directory, the
-// pool, and the days asked for, from from's to now's.
 type historyAsked struct {
 	cfg       *config.Config
 	stateDir  string
@@ -126,9 +117,6 @@ type historyAsked struct {
 	from, now time.Time
 }
 
-// askHistory returns what history reads, the days asked for from the one
-// given on, else the last 30, of the pool named, as filedPool has it, of the
-// config as its pools stand.
 func (a *app) askHistory(ctx context.Context, given, pool string) (historyAsked, error) {
 	cfg, dir, err := a.ledgerState()
 	if err != nil {
@@ -146,8 +134,6 @@ func (a *app) askHistory(ctx context.Context, given, pool string) (historyAsked,
 	return historyAsked{cfg: cfg, stateDir: dir, pool: read, from: from, now: now}, nil
 }
 
-// accounts are the accounts configured in the pool asked for now, every
-// account in a config with no pools.
 func (h historyAsked) accounts() config.Accounts {
 	if h.pool.ID == "" {
 		return h.cfg.Accounts
@@ -155,10 +141,8 @@ func (h historyAsked) accounts() config.Accounts {
 	return h.cfg.Accounts.InPool(h.pool.ID)
 }
 
-// verdictWeeks is how many weeks history's verdicts are over, given --since's
-// value: those its days hold, as zero says, where it's given one, else
-// views.VerdictWeeks, as one unusual week can swing the three or four that
-// the default days hold.
+// Zero is the weeks the days asked for hold. Without --since it's
+// views.VerdictWeeks, as one odd week can swing the few the default days hold.
 func verdictWeeks(given string) int {
 	if given == "" {
 		return views.VerdictWeeks
@@ -166,12 +150,6 @@ func verdictWeeks(given string) int {
 	return 0
 }
 
-// history prints the ledger's days of the pool named from the one given on,
-// else the last 30, priced at today's prices, and the blocks over them, the
-// verdicts over the weeks verdictWeeks says. It reads the days once, through
-// a reader, which reads the readings history ahead once for each run of days
-// it summarises, by the time it was asked at, so a run across midnight places
-// every day against one today.
 func (a *app) history(ctx context.Context, out io.Writer, given, pool string, asJSON bool) error {
 	asked, err := a.askHistory(ctx, given, pool)
 	if err != nil {
@@ -194,8 +172,6 @@ func (a *app) history(ctx context.Context, out io.Writer, given, pool string, as
 	return writeHistory(out, history, asked.pool.names(asked.cfg, removed), prices, asked.from, asked.now)
 }
 
-// historyWindows prints the windows' readings of each account in the pool
-// named now over the days from the one given on, else the last 30.
 func (a *app) historyWindows(ctx context.Context, out io.Writer, given, pool string, asJSON bool) error {
 	asked, err := a.askHistory(ctx, given, pool)
 	if err != nil {
@@ -212,12 +188,6 @@ func (a *app) historyWindows(ctx context.Context, out io.Writer, given, pool str
 	return writeWindows(out, windows, asked.from, asked.now)
 }
 
-// writeHistory writes history as its text: a table a day of its days with
-// requests or notes, then the blocks over them, then which prices they're
-// worth at; but where none of its days has requests, that there were none
-// since from, then the tables of those with notes alone, as the blocks and
-// prices tell of nothing, each account its days name named as names name
-// it. Given a day whose date isn't one, it fails, writing nothing.
 func writeHistory(out io.Writer, history views.History, names status.Namer, prices ledger.Table, from, now time.Time) error {
 	tables, err := historyTables(views.DayAccountsOf(history.Days, names), now)
 	if err != nil {
@@ -243,8 +213,6 @@ func writeHistory(out io.Writer, history views.History, names status.Namer, pric
 	return err
 }
 
-// writeTables writes the tables, each after a blank line but the first,
-// where first says it's first.
 func writeTables(out io.Writer, tables []dayTable, now time.Time, first bool) error {
 	for i, table := range tables {
 		if err := table.write(out, now, first && i == 0); err != nil {
@@ -254,9 +222,6 @@ func writeTables(out io.Writer, tables []dayTable, now time.Time, first bool) er
 	return nil
 }
 
-// pricedAt says which prices worth is at, as "at its prices as of" the
-// table's day, and the config's, where any of them stand in place of the
-// table's. It fails for a table whose date isn't one.
 func pricedAt(prices ledger.Table) (string, error) {
 	asOf, ok := dayfile.Civil(prices.AsOf)
 	if !ok {
@@ -269,7 +234,6 @@ func pricedAt(prices ledger.Table) (string, error) {
 	return at, nil
 }
 
-// historyTables are the tables of days, as historyTable makes each.
 func historyTables(days []views.DayAccounts, now time.Time) ([]dayTable, error) {
 	tables := make([]dayTable, len(days))
 	for i, day := range days {
@@ -282,9 +246,6 @@ func historyTables(days []views.DayAccounts, now time.Time) ([]dayTable, error) 
 	return tables, nil
 }
 
-// historyTable is the day's table: each account's rows, as modelRows makes
-// them, and a note of each account's noted, as accountNote says. It fails
-// for a day whose date isn't one, which the ledger's reader never gives.
 func historyTable(day views.DayAccounts, now time.Time) (dayTable, error) {
 	start, _, ok := dayfile.Day(day.Date)
 	if !ok {
@@ -300,8 +261,6 @@ func historyTable(day views.DayAccounts, now time.Time) (dayTable, error) {
 	return table, nil
 }
 
-// modelRows are the rows of an account's day: one for each of its models
-// with requests, the account named on the first.
 func modelRows(a views.DayAccount) [][]string {
 	rows := make([][]string, len(a.Models))
 	for i, m := range a.Models {
@@ -315,8 +274,6 @@ func modelRows(a views.DayAccount) [][]string {
 	return rows
 }
 
-// accountName names the account of a day as its Said says it: views.NoAccount
-// for the requests none answered.
 func accountName(a views.DayAccount) string {
 	if a.Account == "" {
 		return views.NoAccount
@@ -324,9 +281,6 @@ func accountName(a views.DayAccount) string {
 	return a.Said()
 }
 
-// modelName names the model a model's day is of, and the inference geo its
-// requests asked for, where they asked, as "claude-opus-5-5 (us)", cleaned: a
-// dash for the requests whose bodies couldn't be read.
 func modelName(m views.DayModel) string {
 	name := orNone(prose.Clean(m.Model))
 	if m.Geo != "" {
@@ -335,11 +289,6 @@ func modelName(m views.DayModel) string {
 	return name
 }
 
-// accountNote says, of an account's day, its sessions, those moved onto it and
-// off it, the limits it reached, the resets of its weeks, and each window's
-// highest use, each window named as windowInProse names it, times in now's
-// time zone, as "work: 6 sessions  ·  2 moved on, 1 off  ·  limits: 5-hour at
-// 14:37  ·  week reset 10:00  ·  highest: week 41%, 5-hour 100%".
 func accountNote(a views.DayAccount, now time.Time) string {
 	parts := []string{prose.SessionCount(a.Sessions)}
 	for _, part := range []string{moves(a.MovedOn, a.MovedOff), limitsOf(a.Limits, now), weeksResetOf(a.WeeksReset, now), highestOf(a.Highest)} {
@@ -350,15 +299,10 @@ func accountNote(a views.DayAccount, now time.Time) string {
 	return a.Said() + ": " + strings.Join(parts, prose.Separator)
 }
 
-// windowInProse names the window with the given key as a sentence of the
-// verbs' text does, as status names it, in prose: "5-hour", "week" or "Fable
-// week". A heading names it as status.NameOfKey does, as "Week".
 func windowInProse(key string) string {
 	return status.InProse(status.NameOfKey(key))
 }
 
-// limitsOf says the limits an account reached, as "limits: 5-hour at 14:37",
-// times in now's time zone: "" for none.
 func limitsOf(reached []views.WindowAt, now time.Time) string {
 	if len(reached) == 0 {
 		return ""
@@ -370,8 +314,6 @@ func limitsOf(reached []views.WindowAt, now time.Time) string {
 	return "limits: " + prose.List(limits)
 }
 
-// weeksResetOf says when an account's weeks reset, as "week reset 10:00",
-// times in now's time zone: "" for none.
 func weeksResetOf(resets []views.WindowAt, now time.Time) string {
 	said := make([]string, len(resets))
 	for i, r := range resets {
@@ -380,8 +322,6 @@ func weeksResetOf(resets []views.WindowAt, now time.Time) string {
 	return prose.List(said)
 }
 
-// highestOf says each of an account's windows' highest use, as "highest:
-// week 41%, 5-hour 100%": "" for none.
 func highestOf(uses []views.WindowUse) string {
 	if len(uses) == 0 {
 		return ""
@@ -393,8 +333,6 @@ func highestOf(uses []views.WindowUse) string {
 	return "highest: " + strings.Join(highest, ", ")
 }
 
-// moves says how many sessions were moved onto an account and off it, as "2
-// moved on, 1 off", "2 moved on" or "1 moved off": "" for none.
 func moves(on, off int) string {
 	switch {
 	case on > 0 && off > 0:

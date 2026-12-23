@@ -22,13 +22,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayed is a harness of Runway: its readings history, its ledger, and
-// how many times it built Runway's lanes, and what it built them from last;
-// and of Graphs, by the window, how many times it built Graphs' lanes, and
-// what it built them from last; how many times it built POOL's stack,
-// from what and from which stack last, and the stack that built; and, by
-// the window's key, how many times it built the pool's room over GLANCE's
-// spans, from what and from which last, and what that built.
+// Counts how often each of Runway's and Graphs' charts was built, and keeps what the
+// last was built from.
 type runwayed struct {
 	*harness
 	filed        *filedReadings
@@ -47,18 +42,13 @@ type runwayed struct {
 	spanBuilt    map[string]views.PoolSpan
 }
 
-// runwayHarness is the router of three, on the tab given, 160 cells wide and
-// 37 tall, its readings history filed holding the readings given, its ledger
-// holding the days from 2024 on, as pastHarness's does, each of no
-// requests but as the test puts them there, set up as setup has it, where
-// it's given; it counts Runway's lanes and Graphs' as they're built. It's
-// started.
+// The ledger's days from 2024 on have no requests but what the test puts there. setup
+// can be nil.
 func runwayHarness(t *testing.T, view dashboard.View, setup func(*runwayed, *Config), held ...readings.Reading) *runwayed {
 	t.Helper()
 	return runwayHarnessOf(t, routerDocument(three()...), view, setup, held...)
 }
 
-// runwayHarnessOf is runwayHarness of the router's document given.
 func runwayHarnessOf(t *testing.T, doc status.Document, view dashboard.View, setup func(*runwayed, *Config), held ...readings.Reading) *runwayed {
 	t.Helper()
 	h := routedHarness(t, doc)
@@ -81,25 +71,18 @@ func runwayHarnessOf(t *testing.T, doc status.Document, view dashboard.View, set
 	return r
 }
 
-// counted builds Runway's lanes as views.Lanes.Look does, counting each
-// build, and holding what it was built from.
 func (r *runwayed) counted(l views.Lanes, from views.LanesFrom) views.Lanes {
 	r.builds++
 	r.from = from
 	return l.Look(from)
 }
 
-// countedForGraphs builds Graphs' lanes, the week's, as views.Lanes.Look
-// does, counting each build, and holding what it was built from.
 func (r *runwayed) countedForGraphs(l views.Lanes, from views.LanesFrom) views.Lanes {
 	r.graphsBuilds[views.RunwayWeek]++
 	r.graphsFrom[views.RunwayWeek] = from
 	return l.Look(from)
 }
 
-// countedPool builds POOL's stack as views.PoolStack.Look does, counting
-// each build, and holding what and which stack it was built from, and what
-// that built.
 func (r *runwayed) countedPool(p views.PoolStack, from views.PoolStackFrom) views.PoolStack {
 	r.poolBuilds++
 	r.poolFrom, r.poolGiven = from, p
@@ -107,9 +90,6 @@ func (r *runwayed) countedPool(p views.PoolStack, from views.PoolStackFrom) view
 	return r.poolBuilt
 }
 
-// countedSpan builds the pool's room over a window's span as
-// views.PoolSpan.Look does, counting each build of each window's, and holding
-// what and which span it was built from, and what that built.
 func (r *runwayed) countedSpan(p views.PoolSpan, from views.PoolRoomFrom) views.PoolSpan {
 	r.spanBuilds[from.Key]++
 	r.spanFrom[from.Key], r.spanGiven[from.Key] = from, p
@@ -117,18 +97,14 @@ func (r *runwayed) countedSpan(p views.PoolSpan, from views.PoolRoomFrom) views.
 	return r.spanBuilt[from.Key]
 }
 
-// weeksFrom has weeks start on the day given.
 func weeksFrom(day time.Weekday) func(*runwayed, *Config) {
 	return func(_ *runwayed, cfg *Config) { cfg.WeekStarts = day }
 }
 
-// civilDay is the day the clock starts on, moved by the days given, as
-// dayfile.Civil gives one.
 func civilDay(days int) time.Time {
 	return time.Date(start.Year(), start.Month(), start.Day()+days, 0, 0, 0, 0, time.UTC)
 }
 
-// ← and → step back and on, which the preferences never keep.
 func TestAStepBackIsNeverKept(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, nil)
 	prefs := &fakePrefs{}
@@ -144,9 +120,7 @@ func TestAStepBackIsNeverKept(t *testing.T) {
 	}
 }
 
-// A preferences file an earlier build wrote keeping the 5-hour view opens
-// Runway on the week's live view, its lanes built over it, its account column
-// as the file keeps it.
+// An earlier build could keep a 5-hour view, which is gone.
 func TestAKeptFiveHourViewOpensOnTheWeek(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "prefs.json"), []byte(`{"runway": {"window": "5-hour", "collapsed": true}}`), 0o600); err != nil {
@@ -159,10 +133,7 @@ func TestAKeptFiveHourViewOpensOnTheWeek(t *testing.T) {
 	}
 }
 
-// a collapses Runway's account column and expands it again, keeping each,
-// whatever the step shows, its lanes built afresh over the columns
-// its labels give up and given back: 160 at 160 collapsed, the frame whole,
-// 148 expanded.
+// Of 160 columns, the timeline has all 160 collapsed, and 148 expanded.
 func TestACollapsesRunwaysAccountColumnAndKeepsIt(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, nil)
 	prefs := &fakePrefs{}
@@ -195,8 +166,6 @@ func TestACollapsesRunwaysAccountColumnAndKeepsIt(t *testing.T) {
 	}
 }
 
-// Runway opens with its account column as the preferences kept it: expanded,
-// as with nothing kept, or collapsed.
 func TestRunwayOpensWithItsAccountColumnAsKept(t *testing.T) {
 	for _, collapsed := range []bool{false, true} {
 		r := runwayHarness(t, dashboard.Runway, func(_ *runwayed, cfg *Config) {
@@ -209,7 +178,6 @@ func TestRunwayOpensWithItsAccountColumnAsKept(t *testing.T) {
 	}
 }
 
-// With nothing kept, Runway opens on the week's live view.
 func TestRunwayOpensOnTheWeek(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, func(_ *runwayed, cfg *Config) { cfg.RunwayShown = dashboard.RunwayKept(theme.RunwayPrefs{}) })
 	if shown := r.model.runwayTab.shown; !shown.Back.IsZero() {
@@ -232,10 +200,8 @@ func TestRunwaysKeysAreTakenOnRunwayAlone(t *testing.T) {
 	}
 }
 
-// ← steps back as far as the day summaries reach, the ledger's first day, a
-// week at a time, to the week holding it; this week always, as the readings
-// history's live tail draws it, even where the ledger doesn't say where it
-// began.
+// This week is always reached, as the readings history's tail draws it, even if the
+// ledger doesn't say where it began.
 func TestLeftStepsBackNoFurtherThanTheLedgersFirstDay(t *testing.T) {
 	beginning := func(first string) func(*runwayed, *Config) {
 		return func(r *runwayed, _ *Config) { r.ledger.first = first }
@@ -264,9 +230,6 @@ func TestLeftStepsBackNoFurtherThanTheLedgersFirstDay(t *testing.T) {
 	}
 }
 
-// Runway's lanes are built once at each message but a frame, which takes
-// nothing in: over the live view, across the lanes' columns; and a read landing a document builds them as it lands, of that
-// document, for the numbers its look compares to be drawn of them.
 func TestRunwaysLanesAreBuiltOnceAMessageAndNeverAtAFrame(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, nil)
 	if shown := r.model.runwayTab.shown; r.builds == 0 || shown.Lanes == nil || r.from.Timeline != views.LiveTimeline(start, 148) {
@@ -302,9 +265,6 @@ func TestRunwaysLanesAreBuiltOnceAMessageAndNeverAtAFrame(t *testing.T) {
 	}
 }
 
-// The readings history's live tail is made once, read as Runway opens, and
-// read again at each look for what it gained, never at a frame; while
-// another tab shows, it's never read.
 func TestTheReadingsHistorysTailIsReadAtEachLookWhileRunwayShows(t *testing.T) {
 	inSpan := filedOn("work", "five_hour", start.Add(-time.Hour), 0.3)
 	tooOld := filedOn("work", "five_hour", start.AddDate(0, 0, -20), 0.1)
@@ -333,10 +293,6 @@ func TestTheReadingsHistorysTailIsReadAtEachLookWhileRunwayShows(t *testing.T) {
 	}
 }
 
-// The live tail spans from the day a week before today: the live view and
-// this week are read of it alone, today's readings never twice. A week before
-// it is read once, a tail of its own from its first day, and held: stepping
-// back to it again reads nothing.
 func TestAWeekSteppedBackToIsReadOnceAndHeld(t *testing.T) {
 	weekBack, friday, fridayBefore := dayfile.DayStart(start, -7), dayfile.DayStart(start, -10), dayfile.DayStart(start, -17)
 	tests := []struct {
@@ -361,10 +317,8 @@ func TestAWeekSteppedBackToIsReadOnceAndHeld(t *testing.T) {
 	}
 }
 
-// The live view and this week are read of the live tail, whatever the
-// clocks did: the week's live view, from 24 hours before now, starts before
-// yesterday's midnight in the hour after the clocks go forward, and the live
-// tail starts no later.
+// In the hour after the clocks go forward, the live view starts before yesterday's
+// midnight.
 func TestTheLiveViewAndThisWeekAreReadOfTheLiveTail(t *testing.T) {
 	london, err := time.LoadLocation("Europe/London")
 	if err != nil {
@@ -394,13 +348,9 @@ func TestTheLiveViewAndThisWeekAreReadOfTheLiveTail(t *testing.T) {
 	}
 }
 
-// The live tail reaches both a week back from now, where the pool's week
-// chart starts, and the start of the day a week before now's, where the live
-// views do, starting at the latest start of a day that reaches both, whatever
-// the clocks did: in the hour after midnight for a week after they go
-// forward, a week back from now falls on the day before the one a week
-// before now's, and the tail starts there; for a week after they go back, it
-// can fall on the day after, and the tail starts at the day a week before.
+// For a week after the clocks go forward, in the hour after midnight, a week back from
+// now falls on the day before the one a week before today. For a week after they go
+// back, it can fall on the day after.
 func TestTheLiveTailReachesAWeekBackFromNowWhateverTheClocksDid(t *testing.T) {
 	newYork, err := time.LoadLocation("America/New_York")
 	if err != nil {
@@ -429,9 +379,6 @@ func TestTheLiveTailReachesAWeekBackFromNowWhateverTheClocksDid(t *testing.T) {
 	}
 }
 
-// As the day turns, the live tail is made afresh over the span from the day
-// a week before the new today, and holds what it read till its read lands,
-// so the lanes never go blank as it's read.
 func TestTheLiveTailIsMadeAfreshAsTheDayTurns(t *testing.T) {
 	inSpan := filedOn("work", "5h", start.Add(-time.Hour), 0.3)
 	r := runwayHarness(t, dashboard.Runway, nil, inSpan)
@@ -449,11 +396,6 @@ func TestTheLiveTailIsMadeAfreshAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// Stepped back, the lanes are judged by the ledger's days, from a week
-// before the first shown to the last, as the past's reads hold them, the
-// readings history's live tail joining them; and live, by none, but where
-// they reach back before the first day the readings history holds, as its
-// tail last said, which a day before is drawn from its summary.
 func TestTheLanesAreJudgedByTheLedgersDaysSteppedBackOrBeforeTheReadingsKeep(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, nil)
 	if r.from.Days != nil || !r.from.Kept.IsZero() || len(r.ledger.reads) != 0 {
@@ -480,9 +422,7 @@ func TestTheLanesAreJudgedByTheLedgersDaysSteppedBackOrBeforeTheReadingsKeep(t *
 	}
 }
 
-// flakyKept is a readings history's files that fail to say where they
-// begin the first fails times they're asked, as of too many files open,
-// then say it as the files they hold do; asked counts the times.
+// Fails the first fails times it's asked, as with too many files open.
 type flakyKept struct {
 	*filedReadings
 	fails, asked int
@@ -496,9 +436,6 @@ func (f *flakyKept) FirstDay() (time.Time, error) {
 	return f.filedReadings.FirstDay()
 }
 
-// A failure to say where the readings history begins is passing: each look
-// after it asks again, till the history says, the failures logged the once;
-// then no look asks again till the live span moves.
 func TestAReadingsHistoryThatFailsToSayWhereItBeginsIsAskedAgainTillItSays(t *testing.T) {
 	log := logstest.Capture(t)
 	kept := dayfile.DayStart(start, -3)
@@ -523,9 +460,6 @@ func TestAReadingsHistoryThatFailsToSayWhereItBeginsIsAskedAgainTillItSays(t *te
 	}
 }
 
-// A look at this week stepped back to that reads today's summary afresh
-// builds the lanes once as it lands, of it, its numbers drawn before and
-// after.
 func TestALookReadingTodaysSummaryBuildsTheLanesOfIt(t *testing.T) {
 	today := dayfile.DateOf(start)
 	r := runwayHarness(t, dashboard.Runway, nil)
@@ -547,11 +481,6 @@ func TestALookReadingTodaysSummaryBuildsTheLanesOfIt(t *testing.T) {
 	}
 }
 
-// Probing, and while the router doesn't answer, the documents the watch
-// reads join the readings history the lanes are judged by: of each account
-// read since it was last joined, its windows as read; never the router's own,
-// which it files in the history itself. The lanes know they begin at the
-// first look joined, as nothing the watch read tells what came before it.
 func TestTheDocumentsTheWatchProbesJoinTheReadingsTheLanesAreJudgedBy(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, func(r *runwayed, _ *Config) { r.stopRouter() })
 	readAt := func(doc status.Document, at time.Time, ids ...string) status.Document {
@@ -606,9 +535,6 @@ func TestTheDocumentsTheWatchProbesJoinTheReadingsTheLanesAreJudgedBy(t *testing
 	}
 }
 
-// The readings the watch read itself are let go as the live tail is made
-// afresh to start after them, as the day turns: no timeline it draws reaches
-// back to them, and the lanes know of none.
 func TestTheReadingsTheWatchReadItselfAreLetGoOnceTheLiveTailStartsAfterThem(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, func(r *runwayed, _ *Config) { r.stopRouter() })
 	if len(r.from.Readings) == 0 {
@@ -624,10 +550,8 @@ func TestTheReadingsTheWatchReadItselfAreLetGoOnceTheLiveTailStartsAfterThem(t *
 	}
 }
 
-// This week stepped back to stays itself as the clock passes its last
-// midnight, as it's kept by its first day: it's a week gone then, with no
-// now, and drawn of the live tail made afresh, as the day turned, as it
-// reaches back a week, no tail of its own.
+// Kept by its first day, it's a week gone after its last midnight. The live tail still
+// reaches it, so it has no tail of its own.
 func TestAWeekSteppedBackToStaysItselfAcrossItsLastMidnight(t *testing.T) {
 	before := at(23, 59, 30).AddDate(0, 0, 5)
 	r := runwayHarness(t, dashboard.Runway, nil)
@@ -650,10 +574,6 @@ func TestAWeekSteppedBackToStaysItselfAcrossItsLastMidnight(t *testing.T) {
 	}
 }
 
-// A click on the key line does on Runway what its key does: on ←→, it steps
-// on, as → does; on a, it collapses the account column. Nothing else on
-// Runway takes a click, its heading, labels and lanes among it, as nothing
-// on it is chosen.
 func TestAClickOnRunwayDoesWhatItsKeyDoes(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -691,8 +611,6 @@ func TestAClickOnRunwayDoesWhatItsKeyDoes(t *testing.T) {
 	}
 }
 
-// pick is the message of those given that is, failing the test where none
-// is.
 func (r *runwayed) pick(msgs []tea.Msg, is func(tea.Msg) bool) tea.Msg {
 	r.t.Helper()
 	i := slices.IndexFunc(msgs, is)
@@ -702,17 +620,14 @@ func (r *runwayed) pick(msgs []tea.Msg, is func(tea.Msg) bool) tea.Msg {
 	return msgs[i]
 }
 
-// isFetched and isSince report whether a message is a read of the source
-// landing, and of the ledger's days since.
 func isFetched(msg tea.Msg) bool { _, ok := msg.(fetchedMsg); return ok }
 func isSince(msg tea.Msg) bool   { _, ok := msg.(sinceMsg); return ok }
 
-// usedAt is a day of no requests, work's week used at most as given.
+// work's week used at most as given.
 func usedAt(date string, used float64) ledger.Summary {
 	return ledger.Summary{Day: date, Accounts: []ledger.AccountDay{{Account: "work", Highest: map[string]float64{"7d": used}}}}
 }
 
-// summaryDates are the dates of the summaries given.
 func summaryDates(days []ledger.Summary) []string {
 	var dates []string
 	for _, d := range days {
@@ -721,8 +636,6 @@ func summaryDates(days []ledger.Summary) []string {
 	return dates
 }
 
-// datesFrom are the dates of the days from first to last, each as
-// dayfile.Civil gives one.
 func datesFrom(first, last time.Time) []string {
 	var dates []string
 	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
@@ -731,8 +644,6 @@ func datesFrom(first, last time.Time) []string {
 	return dates
 }
 
-// lastReadOf is when the last of the readings given of the account with the
-// given id was read: zero where none is.
 func lastReadOf(read []readings.Reading, id string) time.Time {
 	var last time.Time
 	for _, r := range read {
@@ -743,9 +654,6 @@ func lastReadOf(read []readings.Reading, id string) time.Time {
 	return last
 }
 
-// A look on Runway brightens each number it reads that it changed, as on
-// every page: the use under the name of the account whose week rose,
-// and the pool's room; never another's that stood still.
 func TestALookOnRunwayBrightensTheNumbersItChanged(t *testing.T) {
 	r := runwayHarness(t, dashboard.Runway, nil)
 	work := dashboard.Number{Kind: dashboard.NumberUsed, Account: "work", Of: "7d"}
@@ -763,10 +671,7 @@ func TestALookOnRunwayBrightensTheNumbersItChanged(t *testing.T) {
 	}
 }
 
-// A read of the ledger's days landing on this week stepped back to draws
-// today's highest afresh, and brightens it as it changed, as a number a look reads
-// does: a use stepped back to is numbered as a live one is, and only
-// today's changes.
+// A past day's highest is numbered as a live use is, and only today's changes.
 func TestASinceReadOnRunwayBrightensTodaysHighestAsItChanges(t *testing.T) {
 	today := dayfile.DateOf(start)
 	r := runwayHarness(t, dashboard.Runway, nil)
@@ -787,10 +692,7 @@ func TestASinceReadOnRunwayBrightensTodaysHighestAsItChanges(t *testing.T) {
 	}
 }
 
-// Where Runway's lanes don't all fit, at the last step of its compaction, j
-// and k scroll them an account at a time, PgUp and PgDn a page of them, and a
-// turn of the wheel over them an account, never a wheel's rows: no further
-// than the last lane, nor above the first.
+// Never the three rows a turn of the wheel scrolls elsewhere.
 func TestRunwaysLanesScrollAnAccountAtATimeByTheKeysAndTheWheel(t *testing.T) {
 	h := runwayKeysHarness(t, twelve(), 160, "")
 	h.deliver(h.update(scrolledSize)...)

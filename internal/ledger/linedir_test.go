@@ -9,12 +9,10 @@ import (
 	"github.com/leeovery/switchboard/internal/redact"
 )
 
-// pathMost is how many bytes of a directory or a project a line holds.
 const pathMost = 1024
 
-// scratchpad is a directory as long as those a session's tooling starts
-// claude in, within Claude Code's scratchpad, past the 200 bytes a line holds
-// of any other text.
+// As long as the ones a session's tooling starts claude in, past the 200 bytes a line holds of
+// other text.
 const scratchpad = "/private/tmp/claude-501/-Users-tester-Code-acme-platform--claude-worktrees-agent-0f3a8c21/7c1e9d2a-4b6f-4e1a-9c3d-2f8b7a6e5d4c/scratchpad/29.18-18.7/worlds/b32-1/project/.claude/worktrees/agent-9d86a259/web"
 
 func TestADirectoryIsGivenAsALineGivesIt(t *testing.T) {
@@ -99,10 +97,7 @@ func TestASessionsNameIsGivenAsALineGivesItCleanedAndCut(t *testing.T) {
 	}
 }
 
-// TestASessionsNameHoldsNoTokenACharacterThatDoesntShowSplits holds LineName
-// to hiding a token split by a zero-width space, which prose.Clean drops, so
-// joining the token again: a name it gives holds none, nor does it once it's
-// cleaned again to show.
+// A zero-width space splits the token, and cleaning drops it, which joins the token up again.
 func TestASessionsNameHoldsNoTokenACharacterThatDoesntShowSplits(t *testing.T) {
 	for _, given := range []string{
 		"sk-ant-\u200boat01-fake_name-token-shaped",

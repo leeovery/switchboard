@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// A day summarised again keeps a reset from the higher use before it, under
-// the reserve of the summary that read that use, the higher of the two where
-// both read it, as where the readings that told one have been pruned since.
 func TestAResetSummarisedAgainKeepsTheReserveOfItsHigherUse(t *testing.T) {
 	at := time.Date(2026, 10, 5, 11, 0, 0, 0, time.UTC)
 	tests := []struct {

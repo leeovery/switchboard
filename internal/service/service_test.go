@@ -26,7 +26,6 @@ import (
 	"github.com/leeovery/switchboard/internal/service"
 )
 
-// target is the service, as launchctl names it for the user 501.
 const target = "gui/501/io.github.leeovery.switchboard"
 
 func TestInstall(t *testing.T) {
@@ -98,8 +97,8 @@ func TestInstallCopiesTheVersionTheLinkLedToAsItStarted(t *testing.T) {
 	cfg := s.cfg
 	var upgraded sync.Once
 	cfg.Getenv = func(key string) string {
-		// Install reads TMPDIR as it judges the binary it was run by, once it
-		// has followed its link: an upgrade lands then.
+		// Install reads TMPDIR as it judges its binary, after following the link: an
+		// upgrade lands then.
 		if key == "TMPDIR" {
 			upgraded.Do(func() { relinkTo(t, link, next) })
 		}
@@ -118,8 +117,7 @@ func TestInstallCopiesTheVersionTheLinkLedToAsItStarted(t *testing.T) {
 func TestInstallReplacesTheRoutersCopyOnlyWithAnotherBinary(t *testing.T) {
 	tests := []struct {
 		name string
-		// change changes the binary at path once it's installed, nil leaving
-		// it as it is.
+		// nil leaves the binary as it is.
 		change  func(t *testing.T, path string)
 		replace bool
 	}{
@@ -184,7 +182,6 @@ func TestInstallRemovesWhatCopiesCutShortLeft(t *testing.T) {
 func TestInstallFailsBeforeTouchingTheServiceWhenTheCopyCantBeMade(t *testing.T) {
 	s := newSetup(t, nil, nil)
 	s.launchctl.refuse = true
-	// A file where the copy's directory goes.
 	writeBinary(t, filepath.Dir(s.routerCopy))
 
 	if _, err := s.svc.Install(t.Context(), service.InstallOptions{Executable: s.binary}); err == nil {
@@ -213,8 +210,6 @@ func TestInstallReplacesAPlistThere(t *testing.T) {
 func TestInstallReplacesAPlistWholeNeverCuttingTheOldOneShort(t *testing.T) {
 	s := newSetup(t, nil, upOnceStarted(4242))
 	s.putPlist(t, "<plist/>\n")
-	// A reader that opened the plist before the install, as launchd might
-	// have, goes on reading the old one whole.
 	old, err := os.Open(s.plist)
 	if err != nil {
 		t.Fatal(err)
@@ -277,9 +272,7 @@ func TestInstallFailsWhenLaunchctlDoes(t *testing.T) {
 		loaded  bool
 		exits   map[string]int
 		cantRun error
-		// want returns the error Install fails with, and the runs it makes,
-		// given the plist's path.
-		want func(plist string) (string, [][]string)
+		want    func(plist string) (string, [][]string)
 	}{
 		{
 			name:  "asking whether launchd has the service: nothing written",
@@ -339,8 +332,6 @@ func TestInstallFailsWhenLaunchctlDoes(t *testing.T) {
 	}
 }
 
-// stillLoaded is how bootstrapping the service at plist fails while launchd
-// still has it loaded.
 func stillLoaded(plist string) string {
 	return "launchctl bootstrap gui/501 " + plist + ": Bootstrap failed: 5: Input/output error (exit status 5)"
 }
@@ -348,10 +339,8 @@ func stillLoaded(plist string) string {
 func TestInstallBootstrapsWhateverBootingOutDid(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay sets launchd up, its service loaded, before the install.
-		lay func(s *setup)
-		// wantErr is the error Install fails with, "" for none, the service
-		// loaded.
+		lay  func(s *setup)
+		// "" for none, the service loaded.
 		wantErr func(s *setup) string
 	}{
 		{
@@ -411,12 +400,9 @@ func TestInstallBootstrapsWhateverBootingOutDid(t *testing.T) {
 
 func TestInstallTriesBootstrappingAgain(t *testing.T) {
 	tests := []struct {
-		name string
-		// fails is how many times bootstrapping fails, as launchd refuses to
-		// load the service while it's still booting it out.
+		name  string
 		fails int
-		// wantTries is how many times Install bootstraps the service, half a
-		// second apart.
+		// Half a second apart.
 		wantTries int
 	}{
 		{name: "loaded at once", fails: 0, wantTries: 1},
@@ -526,8 +512,7 @@ func TestInstallGivenUpOnceItHasWrittenRunsThrough(t *testing.T) {
 		s.launchctl.loaded = true
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		// Nothing runs between the write and the bootout: cancelled as the
-		// bootout starts, it runs only where it's run through.
+		// Cancelled as the bootout starts, so it runs only if the swap runs through.
 		s.launchctl.ran = func(args []string) {
 			if args[0] == "bootout" {
 				cancel()
@@ -564,7 +549,7 @@ func TestAnInterruptAsTheServiceIsSwappedWaitsForTheSwap(t *testing.T) {
 			case "bootout":
 				s.interrupts.interrupt()
 			case "bootstrap":
-				// Another, as a second Ctrl-C, held as the first.
+				// A second interrupt, as another Ctrl-C.
 				s.interrupts.interrupt()
 				askedAtBootstrap = asked
 			}
@@ -611,9 +596,7 @@ func TestAnInterruptBeforeTheWriteDoesNothing(t *testing.T) {
 
 func TestInstallStoppedAsLaunchdIsAskedBeforeTheSwapBeginsNone(t *testing.T) {
 	tests := []struct {
-		name string
-		// stop stops Install as the swap asks launchd whether it has the
-		// service loaded, cancelling cancel or interrupting s.
+		name    string
 		stop    func(s *setup, cancel context.CancelFunc)
 		wantErr func(error) bool
 	}{
@@ -657,7 +640,7 @@ func TestInterruptsAreHeldForTheSwapAlone(t *testing.T) {
 		s := newSetup(t, nil, nil)
 		s.router = &fakeRouter{t: t, answer: func(n int) (router.Health, error) {
 			heldWhileAsked = heldWhileAsked || s.interrupts.held()
-			// Not held, it never reaches Install.
+			// Not held, so it never reaches Install.
 			s.interrupts.interrupt()
 			return upAfter(n, 1, 4242)
 		}}
@@ -680,10 +663,7 @@ func TestInterruptsAreHeldForTheSwapAlone(t *testing.T) {
 
 func TestInstallRefusesATemporaryBuild(t *testing.T) {
 	tests := []struct {
-		name string
-		// build places a switchboard binary under root, whose temporary
-		// directory is tmp, and returns the path it's run by, and the path
-		// Install finds it at.
+		name  string
 		build func(t *testing.T, root, tmp string) (exe, found string)
 	}{
 		{
@@ -740,10 +720,9 @@ func TestInstallWarnsWhenTheRouterWouldHaveNoToken(t *testing.T) {
 	accounts := config.Accounts{{ID: "work", Label: "Work"}, {ID: "side", Label: "Side"}}
 	const warning = "no account has a usable token, so the router will have nothing to route to: switchboard accounts says why"
 	tests := []struct {
-		name string
-		// files are the token files, by account id, and their modes.
+		name  string
 		files map[string]os.FileMode
-		// otherUser has the service be another user's than the token files'.
+		// The service's user doesn't own the token files.
 		otherUser bool
 		want      []string
 	}{
@@ -775,7 +754,6 @@ func TestInstallWarnsWhenTheRouterWouldHaveNoToken(t *testing.T) {
 	}
 }
 
-// writeTokenFile writes a token file at path, with mode.
 func writeTokenFile(t *testing.T, path string, mode os.FileMode) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -803,7 +781,6 @@ func TestInstallCarriesTheVariablesNamingAFileOrADirectoryAbsolute(t *testing.T)
 	for _, want := range []string{
 		"<key>SWITCHBOARD_CONFIG</key>\n\t\t<string>" + filepath.Join(s.root, "work.toml") + "</string>",
 		"<key>CLAUDE_CONFIG_DIR</key>\n\t\t<string>" + filepath.Join(s.root, "claude") + "</string>",
-		// switchboard ignores a relative XDG directory, the router as the CLI.
 		"<key>XDG_STATE_HOME</key>\n\t\t<string>state</string>",
 	} {
 		if !strings.Contains(string(plist), want) {
@@ -825,11 +802,8 @@ func TestInstallServesTheConfigGiven(t *testing.T) {
 
 func TestInstallWaitsForTheRouter(t *testing.T) {
 	tests := []struct {
-		name string
-		// answer answers a health check made since after Install began,
-		// when asked checks came before it.
-		answer func(since time.Duration, asked int) (router.Health, error)
-		// wantPID is the answering router's, or 0 for none.
+		name       string
+		answer     func(since time.Duration, asked int) (router.Health, error)
 		wantPID    int
 		wantWaited time.Duration
 	}{
@@ -898,8 +872,7 @@ func TestInstallWaitsForTheRouter(t *testing.T) {
 
 func TestUninstall(t *testing.T) {
 	tests := []struct {
-		name string
-		// installed puts the plist in place first.
+		name        string
 		installed   bool
 		loaded      bool
 		exits       map[string]int
@@ -926,8 +899,7 @@ func TestUninstall(t *testing.T) {
 			if tt.installed {
 				s.putPlist(t, "<plist/>\n")
 			}
-			// Made whether the plist is there or not, as an install cut short
-			// leaves it.
+			// Left whether the plist is there or not, as by an install cut short.
 			writeBinary(t, s.routerCopy)
 
 			removed, err := s.svc.Uninstall(t.Context())
@@ -958,7 +930,6 @@ func TestUninstallRemovesTheCopyWhereThePlistHasTheRouterKeepIt(t *testing.T) {
 	if _, err := os.Stat(installed); err != nil {
 		t.Fatalf("the router's copy: %v, want it made where XDG_DATA_HOME keeps switchboard's data", err)
 	}
-	// Uninstalled from a shell that doesn't set XDG_DATA_HOME.
 	cfg := s.cfg
 	cfg.Getenv = func(key string) string { return map[string]string{"TMPDIR": s.tmp}[key] }
 	svc := newService(t, cfg)
@@ -971,9 +942,7 @@ func TestUninstallRemovesTheCopyWhereThePlistHasTheRouterKeepIt(t *testing.T) {
 	}
 }
 
-// restartWait is how long restarting the service waits for a router that
-// answered to be back: the ExitTimeOut launchd gives the router to stop,
-// then StartWait for the next to start.
+// The ExitTimeOut launchd gives the router to stop, then StartWait.
 const restartWait = 45*time.Second + service.StartWait
 
 func TestRestart(t *testing.T) {
@@ -982,22 +951,15 @@ func TestRestart(t *testing.T) {
 	startedAfresh := [][]string{{"print", target}, {"kickstart", "-k", target}}
 	restartsInPlace := tookRestart(healthOf(up(100)), true)
 	tests := []struct {
-		name string
-		// answer answers a health check made since Restart began, when asked
-		// checks came before it.
+		name   string
 		answer func(since time.Duration, asked int) (router.Health, error)
-		// restart is how the router takes being asked to restart: nil as one
-		// from before routers restarted when asked.
-		restart func() (router.Restart, error)
-		// want is the router found answering: none, for the zero Health.
+		// nil is a router too old to be asked to restart.
+		restart    func() (router.Restart, error)
 		want       router.Health
 		wantWaited time.Duration
 		wantRuns   [][]string
-		// wantAsked is set when the router is asked to restart, and wantSaid
-		// is what Restart says, before it waits, follows the router's
-		// finishing its requests in flight, if anything.
-		wantAsked bool
-		wantSaid  []string
+		wantAsked  bool
+		wantSaid   []string
 	}{
 		{
 			name: "a router answering: asked to restart, and back once it has replaced itself in place",
@@ -1171,9 +1133,7 @@ func TestRestartFails(t *testing.T) {
 	tests := []struct {
 		name   string
 		loaded bool
-		// answering has a router answer, at pid 100, which takes being asked
-		// to restart as restart says: nil as one from before routers
-		// restarted when asked.
+		// nil restart is a router too old to be asked to restart.
 		answering bool
 		restart   func() (router.Restart, error)
 		exits     map[string]int
@@ -1248,15 +1208,11 @@ func TestBootingTheServiceOutWaitsForTheRouterToStop(t *testing.T) {
 		_, err := s.svc.Uninstall(ctx)
 		return err
 	}
-	// The router takes up to its ExitTimeOut, 45 seconds, to stop, which
-	// launchd gives it: launchctl bootout waits for it, or returns at once,
-	// as on macOS 26, and launchd keeps the service as long.
+	// launchctl bootout waits for the router to stop, up to its ExitTimeOut, or
+	// returns at once, as on macOS 26, and launchd keeps the service as long.
 	tests := []struct {
-		name string
-		// bootOut boots the loaded service out, as the method named does.
-		bootOut func(ctx context.Context, s *setup) error
-		// takes is how long launchctl bootout takes, and lingers how long
-		// launchd keeps the service once it returns.
+		name           string
+		bootOut        func(ctx context.Context, s *setup) error
 		takes, lingers time.Duration
 	}{
 		{name: "Install, bootout waiting for the router", bootOut: install, takes: 45 * time.Second},
@@ -1286,18 +1242,14 @@ func TestBootingTheServiceOutWaitsForTheRouterToStop(t *testing.T) {
 
 func TestStatus(t *testing.T) {
 	tests := []struct {
-		name      string
-		installed bool
-		loaded    bool
-		pid       int
-		pidless   bool
-		stateless bool
-		unread    bool
-		waiting   bool
-		// copyGone is the router's copy gone from where the plist has it,
-		// which want's MissingCopy then names, unless the plist is from
-		// before the copy, as beforeCopy has it, running the binary itself,
-		// which want's Direct then names.
+		name                 string
+		installed            bool
+		loaded               bool
+		pid                  int
+		pidless              bool
+		stateless            bool
+		unread               bool
+		waiting              bool
 		copyGone, beforeCopy bool
 		answer               func(asked int) (router.Health, error)
 		want                 service.Status
@@ -1448,7 +1400,6 @@ func TestStatusOfAPlistRunningACopyElsewhereSaysItNeitherMissingNorDirect(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Made where another XDG_DATA_HOME put it, with --from.
 	s.putPlist(t, runningCopyAt(string(plist), writeBinary(t, filepath.Join(s.root, "data", "switchboard", "router", "switchboard"))))
 
 	if st, err := s.svc.Status(t.Context()); err != nil || st.MissingCopy != "" || st.Direct != "" {
@@ -1457,18 +1408,13 @@ func TestStatusOfAPlistRunningACopyElsewhereSaysItNeitherMissingNorDirect(t *tes
 }
 
 func TestStatusSaysWhereLaunchdsJobRunsSwitchboardItselfThoughThePlistRunsTheCopy(t *testing.T) {
-	// A path holding a space, which print gives as it is.
+	// print gives a path holding a space as it is.
 	const spaced = "/opt/home brew/bin/switchboard"
 	tests := []struct {
-		name string
-		// beforeCopy has the plist written before the router's copy, running
-		// the binary itself, which Direct then names.
+		name       string
 		beforeCopy bool
-		// printed is what print says of the job's program, given the binary
-		// and the router's copy.
-		printed func(binary, own string) string
-		// want is what LoadedDirect names, given the binary: nil for nothing.
-		want func(binary string) string
+		printed    func(binary, own string) string
+		want       func(binary string) string
 	}{
 		{
 			name:    "loaded from the plist before the copy, as launchd keeps it for a router moved over",
@@ -1545,11 +1491,9 @@ func TestStatusSaysWhereLaunchdsJobRunsSwitchboardItselfThoughThePlistRunsTheCop
 }
 
 func TestOptionsReadsTheBinaryThePlistWasInstalledFromAsItNamesIt(t *testing.T) {
-	// A path holding what XML escapes.
 	const binary = "/Users/tester/it's <mine> & co/bin/switchboard"
 	tests := []struct {
 		name string
-		// edit changes the plist install writes, nil leaving it as it is.
 		edit func(plist string) string
 	}{
 		{name: "as install writes it, naming it --from"},
@@ -1576,23 +1520,18 @@ func TestOptionsReadsTheBinaryThePlistWasInstalledFromAsItNamesIt(t *testing.T) 
 	}
 }
 
-// beforeTheCopy is a plist install wrote, as install wrote it before the
-// router's copy: running the binary --from names, with no --from.
 func beforeTheCopy(plist string) string {
 	lines, i := programLines(plist)
 	lines[i] = lines[i+3]
 	return strings.Join(slices.Delete(lines, i+2, i+4), "\n")
 }
 
-// runningCopyAt is a plist install wrote, running the copy at path.
 func runningCopyAt(plist, path string) string {
 	lines, i := programLines(plist)
 	lines[i] = "\t\t<string>" + path + "</string>"
 	return strings.Join(lines, "\n")
 }
 
-// programLines are the lines of a plist install wrote, with the index of the
-// line naming its program: the copy, then serve, --from and its value.
 func programLines(plist string) ([]string, int) {
 	lines := strings.Split(plist, "\n")
 	// The first array is ProgramArguments.
@@ -1707,41 +1646,30 @@ func TestNewOffMacOS(t *testing.T) {
 	}
 }
 
-// errNotRunning is how the router's client fails without a router to ask.
 var errNotRunning = fmt.Errorf("%w: dial unix /tmp/sb/control.sock: connect: no such file or directory", router.ErrNotRunning)
 
-// up is a healthy router's answer, running as pid.
 func up(pid int) (router.Health, error) {
 	return router.Health{OK: true, Version: "1.2.3", PID: pid}, nil
 }
 
-// upAgain is the answer of a healthy router running as pid, once it has
-// restarted in place, keeping its process.
 func upAgain(pid int) (router.Health, error) {
 	return upSince(pid, 0)
 }
 
-// upSince is the answer of a healthy router running as pid, once it has
-// restarted in place, started later than upAgain's by after.
 func upSince(pid int, after time.Duration) (router.Health, error) {
 	h, err := up(pid)
 	h.StartedAt = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC).Add(after)
 	return h, err
 }
 
-// healthOf is the answer of a router that answers.
 func healthOf(h router.Health, _ error) router.Health {
 	return h
 }
 
-// tookRestart has the router take being asked to restart as the router h,
-// meaning to restart in place or not.
 func tookRestart(h router.Health, inPlace bool) func() (router.Restart, error) {
 	return func() (router.Restart, error) { return router.Restart{Health: h, InPlace: inPlace}, nil }
 }
 
-// upAfter answers as a router running as pid, once checks have been asked
-// before, and as no router until then.
 func upAfter(asked, checks, pid int) (router.Health, error) {
 	if asked < checks {
 		return router.Health{}, errNotRunning
@@ -1749,33 +1677,22 @@ func upAfter(asked, checks, pid int) (router.Health, error) {
 	return up(pid)
 }
 
-// upOnceStarted answers as no router, before the service is installed, and
-// then as one running as pid.
 func upOnceStarted(pid int) func(asked int) (router.Health, error) {
 	return func(asked int) (router.Health, error) { return upAfter(asked, 1, pid) }
 }
 
-// setup is a service with a home, a temporary directory and a switchboard
-// binary of its own, all under root, with fakes for launchctl and the
-// router.
 type setup struct {
-	svc *service.Service
-	// cfg is what svc was made with.
-	cfg service.Config
-	// root holds the rest, its symlinks resolved.
-	root, tmp string
-	// binary is the switchboard to install, plist where its plist goes, and
-	// routerCopy where the router's copy of switchboard goes.
+	svc                       *service.Service
+	cfg                       service.Config
+	root, tmp                 string
 	binary, plist, routerCopy string
 	launchctl                 *fakeLaunchctl
 	router                    *fakeRouter
 	interrupts                *fakeInterrupts
 }
 
-// fakeInterrupts stands in for the process's interrupts, held as Install
-// holds them: one sent reaches Install only while they're held, and none is
-// ever a real signal. atHold, where it's set, is sent as they're held, and
-// atRelease as they're released.
+// A signal reaches Install only while it holds interrupts, and none is real.
+// atHold and atRelease, if set, are sent as they're held and released.
 type fakeInterrupts struct {
 	atHold, atRelease os.Signal
 	caught            chan<- os.Signal
@@ -1796,13 +1713,10 @@ func (f *fakeInterrupts) hold(caught chan<- os.Signal) func() {
 	}
 }
 
-// interrupt sends an interrupt, which reaches Install only while it holds
-// them.
 func (f *fakeInterrupts) interrupt() {
 	f.send(os.Interrupt)
 }
 
-// send sends sig, which reaches Install only while it holds them.
 func (f *fakeInterrupts) send(sig os.Signal) {
 	if f.caught == nil {
 		return
@@ -1813,14 +1727,11 @@ func (f *fakeInterrupts) send(sig os.Signal) {
 	}
 }
 
-// held reports whether Install holds the interrupts now.
 func (f *fakeInterrupts) held() bool {
 	return f.caught != nil
 }
 
-// newSetup sets the service up for the user 501, with env added to its
-// environment, and a router that answers as answer does, or refuses to be
-// asked for nil.
+// A nil answer is a router that refuses to be asked.
 func newSetup(t *testing.T, env map[string]string, answer func(asked int) (router.Health, error)) *setup {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -1838,7 +1749,6 @@ func newSetup(t *testing.T, env map[string]string, answer func(asked int) (route
 	}
 	home := filepath.Join(root, "home")
 	getenv := func(key string) string { return vars[key] }
-	// The state directory the CLI finds.
 	stateDir, err := config.StateDir(getenv, func() (string, error) { return home, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -1866,15 +1776,12 @@ func newSetup(t *testing.T, env map[string]string, answer func(asked int) (route
 	return s
 }
 
-// as has the service be the user whose id is uid's.
 func (s *setup) as(t *testing.T, uid int) {
 	t.Helper()
 	s.cfg.UID = uid
 	s.svc = newService(t, s.cfg)
 }
 
-// checkPlist checks the plist in place is the one serving config with the
-// switchboard at binary, readable by all.
 func (s *setup) checkPlist(t *testing.T, binary, config string) {
 	t.Helper()
 	want, err := s.svc.PlistOf(service.InstallOptions{Executable: binary, Config: config})
@@ -1890,7 +1797,6 @@ func (s *setup) checkPlist(t *testing.T, binary, config string) {
 	}
 }
 
-// putPlist puts a plist holding content where the service's goes.
 func (s *setup) putPlist(t *testing.T, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(s.plist), 0o755); err != nil {
@@ -1901,7 +1807,6 @@ func (s *setup) putPlist(t *testing.T, content string) {
 	}
 }
 
-// writeBinary writes a program at path, and returns path.
 func writeBinary(t *testing.T, path string) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -1913,45 +1818,29 @@ func writeBinary(t *testing.T, path string) string {
 	return path
 }
 
-// fakeLaunchctl stands in for launchctl, and launchd behind it, noting each
-// run. Printing the service succeeds while it's loaded, and exits 113 when
-// it isn't, as launchctl does; bootstrapping loads it, failing while it's
-// loaded; and booting it out has launchd let it go once bootout's takes and
-// lingers have passed, whatever launchctl answers, as the request reaches
-// launchd as it starts. A subcommand takes as long as takes gives it, killed
-// as exec.CommandContext kills it when its context has ended or ends first,
-// and exits with the status exits gives it, saying why as launchctl does:
-// its first runs alone, as many as fails gives, when fails gives it any.
-// cantRun fails every run, as when there's no launchctl to run, and refuse
-// fails the test on any. ran, where it's set, is told of each run as it
-// starts.
+// Exits 113 printing a service that isn't loaded, as launchctl does, and fails a
+// bootstrap while loaded. A bootout is let go takes and lingers after it starts,
+// whatever launchctl answers. fails, if set, limits exits to the first runs.
 type fakeLaunchctl struct {
 	t       *testing.T
 	ran     func(args []string)
 	refuse  bool
 	loaded  bool
 	lingers time.Duration
-	// gone is when launchd lets the service go, once it's booted out.
 	gone    time.Time
 	takes   map[string]time.Duration
 	exits   map[string]int
 	fails   map[string]int
 	cantRun error
-	// pid is the router's process id, which print names while it's not 0;
-	// pidless has print say a router runs without naming its pid, and
-	// stateless name its pid without saying it runs, and stateUnread say
-	// neither, as formats setup can't read wholly might; waiting has it say
-	// the job waits.
+	// pid 0 is none running. pidless, stateless and stateUnread leave out of print the
+	// pid, the state or both, as a format not read wholly might.
 	pid                                      int
 	pidless, stateless, stateUnread, waiting bool
-	// program is what print says of the program the job runs and its
-	// arguments, its lines as they're printed: none where it's "".
+	// "" for none.
 	program string
 	calls   [][]string
 }
 
-// exit is the status this run of subcommand exits with, as exits and fails
-// give it.
 func (f *fakeLaunchctl) exit(subcommand string) int {
 	fails, some := f.fails[subcommand]
 	runs := 0
@@ -2007,8 +1896,6 @@ func (f *fakeLaunchctl) run(ctx context.Context, args ...string) ([]byte, error)
 	return nil, nil
 }
 
-// printed is what launchctl print prints of the job target, trimmed to
-// what matters.
 func (f *fakeLaunchctl) printed(target string) []byte {
 	state := "\tstate = not running\n"
 	switch {
@@ -2027,19 +1914,14 @@ func (f *fakeLaunchctl) printed(target string) []byte {
 		"\tspawn = {\n\t\tpid = 1\n\t}\n\tlast exit code = (never exited)\n}\n")
 }
 
-// printedProgram is what launchctl print says of a job loaded to run
-// program, its path first, as macOS prints it.
 func printedProgram(program ...string) string {
 	return "\n\tprogram = " + program[0] + "\n\targuments = {\n\t\t" + strings.Join(program, "\n\t\t") + "\n\t}\n\n"
 }
 
-// has reports whether launchd has the service loaded now.
 func (f *fakeLaunchctl) has() bool {
 	return f.loaded && (f.gone.IsZero() || time.Now().Before(f.gone))
 }
 
-// exitStatus is a program's exit with a status other than 0, as
-// *exec.ExitError reports it.
 type exitStatus int
 
 func (e exitStatus) Error() string {
@@ -2050,17 +1932,13 @@ func (e exitStatus) ExitCode() int {
 	return int(e)
 }
 
-// fakeRouter answers health checks as answer says, given how many came
-// before, and being asked to restart, as restart says, or as a router from
-// before routers restarted when asked does, for nil; or fails the test when
-// it's asked while refuse is set.
+// A nil restart is a router too old to be asked to restart.
 type fakeRouter struct {
-	t       *testing.T
-	refuse  bool
-	answer  func(asked int) (router.Health, error)
-	restart func() (router.Restart, error)
-	asked   int
-	// restarts is how many times it was asked to restart.
+	t        *testing.T
+	refuse   bool
+	answer   func(asked int) (router.Health, error)
+	restart  func() (router.Restart, error)
+	asked    int
 	restarts int
 }
 
@@ -2085,8 +1963,6 @@ func (r *fakeRouter) Restart(context.Context) (router.Restart, error) {
 	return r.restart()
 }
 
-// errOldRouter is what asking a router from before routers restarted when
-// asked to restart fails with.
 var errOldRouter = fmt.Errorf("%w: the router answered POST /restart with 404 Not Found", router.ErrNoRestart)
 
 func TestAFailedAskWhetherLaunchdHasLetTheServiceGoIsAskedAgainTillItMustHave(t *testing.T) {
@@ -2101,7 +1977,6 @@ func TestAFailedAskWhetherLaunchdHasLetTheServiceGoIsAskedAgainTillItMustHave(t 
 	tests := []struct {
 		name    string
 		bootOut func(ctx context.Context, s *setup) error
-		// wantErr is the error it fails with, "" for none.
 		wantErr string
 	}{
 		{name: "Install: then loaded", bootOut: install},

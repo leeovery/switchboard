@@ -13,15 +13,11 @@ func fableOf(used float64, resetsIn time.Duration) quota.Window {
 	return windowOf("7d_oi", "Fable week", used, resetsIn)
 }
 
-// using is the account a whose window with the given key it's seen used
-// lately, at rate a share of it an hour.
 func using(a status.Account, key string, rate float64) status.Account {
 	a.Rates = append(a.Rates, status.Rate{Window: key, Rate: rate, Since: now.Add(-30 * time.Minute).UTC()})
 	return a
 }
 
-// The windows listed are those every model shares, always, and a model's own
-// where some account has used it, as Listed has them, whatever its pace.
 func TestTheWindowsListed(t *testing.T) {
 	tests := []struct {
 		name     string

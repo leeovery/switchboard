@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The sessions the moments' events are of beyond the Log's, and the
-// directory each of theirs runs in.
 const (
 	s7F3A = "7f3a9c21-5d0e-4b8a-a6f1-2c9e8d4b7a30"
 	sDB8A = "db8a71e3-0c4f-4e2d-9b1a-6f5c3e8d2a47"
@@ -18,46 +16,36 @@ const (
 
 var eventDirs = map[string]string{D28C: "~/Code/switchboard", C61B: "~/Code/mobile", s7F3A: "~/Code/api", sDB8A: "~/Code/infra"}
 
-// refusedOff is the reason for a move off work as it refused the request.
 const refusedOff = status.ReasonMovedOff + work + " " + status.WhyRefused
 
-// capped is the reason for a move off the account given at its cap.
 func capped(account string) string {
 	return status.ReasonMovedOff + account + " " + status.WhyReserve
 }
 
-// localOn is the local time on the given day of October 2026 at the clock
-// given: the moments whose events the ledger's lines tell of are in
-// time.Local, as the ledger files its lines under local days.
+// The ledger files lines under local days, so moments with lines are in
+// time.Local.
 func localOn(day, hour, minute int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, 0, 0, time.Local)
 }
 
-// asked is a request of the session's own conversation, of Claude Opus 5.5,
-// with the id given, routed to account for reason, arriving at at, in the
-// directory its session runs in, as requested has it.
 func asked(id, session, account, reason string, at time.Time) ledger.Line {
 	l := requested(id, session, Opus, account, reason, at)
 	l.Dir = eventDirs[session]
 	return l
 }
 
-// writing returns l, its answer writing the tokens given to the cache for an
-// hour, as a request writing its session's context again does: a million
-// worth $8 of Claude Opus 5.5, as rewriteCost is.
+// A million tokens cost $8 on Opus 5.5.
 func writing(tokens int, l ledger.Line) ledger.Line {
 	l.Usage = fmt.Appendf(nil, `{"input_tokens":3,"cache_creation_input_tokens":%d,"cache_creation":{"ephemeral_1h_input_tokens":%d},"output_tokens":1200}`, tokens, tokens)
 	return l
 }
 
-// writeCost is what writing the tokens given to the cache for an hour costs
-// of Claude Opus 5.5, as writing has them: exact for a multiple of 125,000.
+// writeCost is exact for a multiple of 125,000 tokens.
 func writeCost(tokens int) ledger.Picodollars {
 	return rewriteCost * ledger.Picodollars(tokens) / 1_000_000
 }
 
-// reading returns l, its answer reading the windows given, each a key and
-// its share used, all resetting at resets.
+// windows are pairs of a key and a share used.
 func reading(resets time.Time, l ledger.Line, windows ...any) ledger.Line {
 	l.Limits = make(map[string]string)
 	for i := 0; i+1 < len(windows); i += 2 {
@@ -69,8 +57,6 @@ func reading(resets time.Time, l ledger.Line, windows ...any) ledger.Line {
 	return l
 }
 
-// tried returns l, a request sent again after the accounts given couldn't
-// serve it, each as why says.
 func tried(why string, l ledger.Line, accounts ...string) ledger.Line {
 	for _, a := range accounts {
 		l.Tried = append(l.Tried, ledger.Tried{Account: a, Why: why})
@@ -79,23 +65,18 @@ func tried(why string, l ledger.Line, accounts ...string) ledger.Line {
 	return l
 }
 
-// movedAfter is the move of the session's Claude Opus 5.5 from one account
-// to another for reason, with the id given, told a moment after its request
-// l arrived, as the router tells of a move once it's routed the request.
+// movedAfter is told a moment after l: the router routes before it tells.
 func movedAfter(id int, l ledger.Line, from, reason string) status.Event {
 	return status.Event{ID: id, At: l.At.Add(300 * time.Millisecond), Kind: status.EventMoved, Session: l.Session, Model: l.Model, From: from, To: l.Account, Reason: reason}
 }
 
-// counted returns the move m, counted in the event e, which forced it.
 func counted(m, e status.Event) status.Event {
 	m.ForcedBy = e.ID
 	return m
 }
 
-// toldAll is a moment of the events given, told by the router whose run
-// began at run, each filed as it happened and the document giving every one,
-// each once as it stands, read at now from the day since falls on: the
-// events wanted those from since on.
+// toldAll has each event filed as it happened, and all of them still in the
+// document.
 func toldAll(name string, run, since, now time.Time, told ...status.Event) EventMoment {
 	m := EventMoment{Name: name, Run: run, Now: now, Since: since, From: since}
 	for _, e := range told {
@@ -108,17 +89,12 @@ func toldAll(name string, run, since, now time.Time, told ...status.Event) Event
 	return m
 }
 
-// keyOf is the key of the event e told by the router whose run began at
-// run.
 func keyOf(run time.Time, e status.Event) Key {
 	return Key{Run: run.UnixNano(), ID: e.ID}
 }
 
-// PressureTheDayBefore is a move off work at its cap 20 minutes after
-// midnight, its choice passing personal over, whose pressure was told at
-// 22:50 the day before, to run out at 01:10: the Log's Events, and the
-// events command, show the day of the move alone, read from five hours
-// before it, saying why it moved, then the pressure.
+// PressureTheDayBefore reads from before its day, for the pressure that says
+// why the move passed personal over.
 func PressureTheDayBefore() EventMoment {
 	run := localOn(6, 9, 0)
 	pressure := status.Event{ID: 1, At: localOn(6, 22, 50), Kind: status.EventPressure, Account: personal, Windows: []string{fiveHour}, Until: localOn(7, 1, 10)}
@@ -141,11 +117,8 @@ func PressureTheDayBefore() EventMoment {
 	return m
 }
 
-// movedTwiceAlike is c61b moved off work at its cap twice in a day, back
-// onto work between, its cache warm each time, its haiku's title moving
-// alike a moment after the second, before the router told of it: each move
-// event is of the request that made it, not the like move before or after
-// it, nor another model's.
+// Each move event is of the request that made it: not a like move before or
+// after it, nor another model's, as haiku's is.
 func movedTwiceAlike() EventMoment {
 	run := localOn(7, 8, 0)
 	c0 := asked("c0", C61B, work, status.ReasonNew, localOn(7, 10, 0))
@@ -168,18 +141,15 @@ func movedTwiceAlike() EventMoment {
 	return m
 }
 
-// capMovingOneTwice is work's cap moving c61b off to side, side's cap
-// moving it back, and work's cap moving it off again, the request moving it
-// in flight, its line yet to come: the cap's second move is of no request
-// yet, never the like move before it, so the cap's card counts the first
-// move's cost once in all.
+// The cap's second move has no line yet, and must not take the like move before
+// it, or the first's cost counts twice.
 func capMovingOneTwice() EventMoment {
 	run := localOn(7, 8, 0)
 	cap := status.Event{ID: 1, At: localOn(7, 10, 29), Kind: status.EventCap, Account: work, Windows: []string{fiveHour}, Until: localOn(7, 13, 0), Reserve: 0.05}
 	c0 := asked("c0", C61B, work, status.ReasonNew, localOn(7, 10, 0))
 	c1 := writing(500_000, movedOff(work, asked("c1", C61B, side, capped(work), localOn(7, 10, 30))))
 	c2 := writing(250_000, movedOff(side, asked("c2", C61B, work, capped(side), localOn(7, 11, 0))))
-	// c3 moves c61b off work again, told at 11:20:00.3, its line yet to come.
+	// c3 is in flight, its line yet to come.
 	c3 := asked("c3", C61B, side, capped(work), localOn(7, 11, 20))
 	first, back, again := counted(movedAfter(2, c1, work, capped(work)), cap), movedAfter(3, c2, side, capped(side)), counted(movedAfter(4, c3, work, capped(work)), cap)
 	m := toldAll("work's cap moving one session off it twice, back between, its second move's request in flight", run, localOn(7, 0, 0), localOn(7, 11, 20).Add(5*time.Second),
@@ -199,9 +169,8 @@ func capMovingOneTwice() EventMoment {
 	return m
 }
 
-// sideMoveSettled is a side request moving d28c off work at its cap, its
-// conversation's next request writing its context again on side a minute
-// later: the move is the side request's, what it came to the next one's.
+// The side request makes the move; the conversation's next request is what
+// writes the context again.
 func sideMoveSettled() EventMoment {
 	run := localOn(7, 8, 0)
 	d0 := asked("d0", D28C, work, status.ReasonNew, localOn(7, 14, 0))
@@ -219,10 +188,7 @@ func sideMoveSettled() EventMoment {
 	return m
 }
 
-// unpricedMove is work's cap moving d28c, on a model the price table doesn't
-// know, off to side, its cache warm: writing its context again on side is
-// unpriced, and said so, never left unsaid, of the move and in all on the
-// cap's card.
+// An unpriced cost is said, never left out.
 func unpricedMove() EventMoment {
 	run := localOn(7, 8, 0)
 	cap := status.Event{ID: 1, At: localOn(7, 14, 29), Kind: status.EventCap, Account: work, Windows: []string{fiveHour}, Until: localOn(7, 17, 0), Reserve: 0.05}
@@ -249,15 +215,13 @@ func unpricedMove() EventMoment {
 	return m
 }
 
-// unpriced returns l, asking for a model the price table doesn't know.
 func unpriced(l ledger.Line) ledger.Line {
 	l.Model = "claude-opus-9"
 	return l
 }
 
-// coldMove is c61b moved off work two hours after its last request, its
-// cache run out an hour since: writing its context again cost nothing
-// staying wouldn't have.
+// The cache ran out an hour before the move, so writing it again cost nothing
+// that staying wouldn't have.
 func coldMove() EventMoment {
 	run := localOn(7, 8, 0)
 	c0 := asked("c0", C61B, work, status.ReasonNew, localOn(7, 12, 0))
@@ -274,13 +238,8 @@ func coldMove() EventMoment {
 	return m
 }
 
-// capWorld is work reaching its cap at 14:31:03 on 7 October, 95% of its
-// 5-hour window, resetting at 17:10, with d28c, 7f3a and db8a on it in the
-// hour before, each reading the window as it rose, 7f3a's request at
-// 14:30:51 the first to read it at its cap since db8a's read it there
-// before the window last reset, and c61b on it before that hour; then each
-// of the three moved to side as its next request came, the cap filed again
-// as each counts. The lines and versions are those by the time given.
+// capWorld is as of the time by. f1 is the first request to read work at its
+// cap since the window reset; b9 read it there before the reset.
 func capWorld(by time.Time) (run time.Time, cap status.Event, moves []status.Event, lines []ledger.Line, versions []Filing) {
 	run = localOn(7, 8, 0)
 	resets := localOn(7, 17, 10)
@@ -318,9 +277,7 @@ func capWorld(by time.Time) (run time.Time, cap status.Event, moves []status.Eve
 	return run, cap, moves, all, versions
 }
 
-// capCounting is capWorld read at 14:31:30, as its second move counts: the
-// files hold the cap as its first move counted, the document as its second
-// has, and the third session yet to move.
+// The files hold the cap as of its first move, the document as of its second.
 func capCounting() EventMoment {
 	now := localOn(7, 14, 31).Add(30 * time.Second)
 	run, cap, moves, lines, versions := capWorld(now)
@@ -341,8 +298,6 @@ func capCounting() EventMoment {
 	}
 }
 
-// capSaid is what's wanted of capWorld's cap's details card, its moves and
-// what followed them as given.
 func capSaid(followed ...string) Details {
 	return Details{
 		Headline:  "work reached its cap",
@@ -353,8 +308,7 @@ func capSaid(followed ...string) Details {
 	}
 }
 
-// capDetails is capWorld read at 14:42:07, each of its three moves counted,
-// and c61b moved off work since by a choice the cap didn't force.
+// rescored is a move the cap didn't force.
 func capDetails() EventMoment {
 	now := localOn(7, 14, 42).Add(7 * time.Second)
 	run, cap, moves, lines, versions := capWorld(now)
@@ -381,10 +335,8 @@ func capDetails() EventMoment {
 	}
 }
 
-// familyRefused is work refusing c61b's opus requests alone, with a 403,
-// till 13:40: its opus moves to side as the request refused goes out again
-// there, its haiku staying on work, answered there a moment later, before
-// the router told of the refusal.
+// Only opus is refused: haiku stays on work, answered before the router told of
+// the refusal.
 func familyRefused() EventMoment {
 	run := localOn(7, 8, 0)
 	c0 := asked("c0", C61B, work, status.ReasonNew, localOn(7, 12, 0))
@@ -410,10 +362,7 @@ func familyRefused() EventMoment {
 	return m
 }
 
-// heldAndLifted is work held at 12:00 as its read was refused its
-// organization's login, its subscription ended: c61b's next request, at
-// 12:10, moves it to side, counted in the hold, which no time lifts; and room
-// again at 13:00 as a read came back clean, naming the cause that lifted.
+// A hold for an ended subscription lifts at no set time.
 func heldAndLifted() EventMoment {
 	run := localOn(7, 8, 0)
 	lapsedOff := status.ReasonMovedOff + work + " " + status.WhySubscriptionEnded
@@ -443,8 +392,6 @@ func heldAndLifted() EventMoment {
 	return m
 }
 
-// pins is the global pin set to three accounts from the command line, a
-// session's own pin set from the dashboard, and the global pin cleared.
 func pins() EventMoment {
 	run := localOn(7, 8, 0)
 	global := status.Event{ID: 1, At: localOn(7, 9, 0), Kind: status.EventPin, Account: work, Accounts: []string{work, side, personal}, By: "cli"}
@@ -470,10 +417,8 @@ func pins() EventMoment {
 	return m
 }
 
-// startedRead is c61b starting on work, its first answer reading work's week
-// to reset before its 5-hour: the card lists the week first, but says the
-// 5-hour's reset, the shortest window it read, as an event that names no
-// window and no end of its own says.
+// The card lists the week first, but its reset is the 5-hour's: the shortest
+// window read, as the event names neither window nor end.
 func startedRead() EventMoment {
 	run := localOn(7, 8, 0)
 	c0 := reading(localOn(7, 14, 0), asked("c0", C61B, work, status.ReasonNew, localOn(7, 10, 0)), fiveHour, 0.2, week, 0.5)
@@ -488,9 +433,6 @@ func startedRead() EventMoment {
 	return m
 }
 
-// filledFromYesterday is a router that's told of nothing today, the Log's
-// Events showing yesterday's: side primed, a session started, work open
-// again, and a limit reached that lifts today.
 func filledFromYesterday() EventMoment {
 	run := localOn(6, 9, 0)
 	primed := status.Event{ID: 1, At: localOn(6, 9, 30), Kind: status.EventPrimed, Account: side, Windows: []string{fiveHour}, Until: localOn(6, 14, 30)}
@@ -518,8 +460,6 @@ func filledFromYesterday() EventMoment {
 	return m
 }
 
-// healthTurning is the router turning unhealthy, then well again, and a
-// restart falling due as its config changed.
 func healthTurning() EventMoment {
 	run := localOn(7, 8, 0)
 	unhealthy := status.Event{ID: 1, At: localOn(7, 10, 0), Kind: status.EventHealth, Reason: "most requests failing"}

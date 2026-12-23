@@ -13,16 +13,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayLatelyOf are the events of the document m is a moment of, held as
-// one router told them, as Runway's LATELY tells them.
 func runwayLatelyOf(m status.Moment) []views.Sentence {
 	return views.RunwayLately(m, views.EventsSince(time.Time{}, m, time.Time{}, nil))
 }
 
-// LATELY goes beside COMING UP where both columns hold a whole line, COMING
-// UP its natural 72 in the Overview's COMING UP column and LATELY its least,
-// 46, in the Overview's LATELY column: from 159 columns. Else it goes under
-// COMING UP where one column holds its least, from 46; else nowhere.
+// Beside takes COMING UP's 72 cells and LATELY's 46 in the Overview's columns,
+// which 159 columns first hold.
 func TestLatelyGoesBesideComingUpFrom159ColumnsElseUnderItElseNowhere(t *testing.T) {
 	if got := runwayLatelyLeast(); got != 46 {
 		t.Fatalf("LATELY's least is %d cells, want 46: a time of 12, two blanks, a name of 8, ` open again` and two blanks before `23h 59m ago`", got)
@@ -49,13 +45,6 @@ func TestLatelyGoesBesideComingUpFrom159ColumnsElseUnderItElseNowhere(t *testing
 	}
 }
 
-// Side by side, LATELY takes the Overview's LATELY column's width from column
-// 0, w − ⌊w/2⌋ − 2, and COMING UP the Overview's COMING UP column's,
-// round(w × 0.45), ending at the frame's edge; stacked, COMING UP keeps the
-// columns it takes alone, LATELY under them across the frame, and where
-// COMING UP takes one column, both take the frame's width, as the
-// Overview's stacked sections do, however short or long their lines; and
-// alone, COMING UP takes comingColumns' columns.
 func TestLatelysColumnIsTheOverviewsBesideComingUpElseTheFramesWidth(t *testing.T) {
 	m := latelyMoment(slices.Clone(runwayEvents)...)
 	tests := []struct {
@@ -86,19 +75,12 @@ func TestLatelysColumnIsTheOverviewsBesideComingUpElseTheFramesWidth(t *testing.
 	}
 }
 
-// latelyFrame is a frame showing Runway's live view at routedAt, of the
-// size given, its lanes of three accounts, COMING UP's lines as many as
-// given and LATELY's as many as given.
 func latelyFrame(width, height, coming, lately int) Frame {
 	shown := RunwayShown{Lanes: lanesOf(3), Coming: thingsComing(coming), Lately: make([]views.Sentence, lately)}
 	shown.Timeline = shown.TimelineAt(routedAt, time.Monday, width)
 	return Frame{Width: width, Height: height, View: Runway, Policy: claudeLike, Runway: shown}
 }
 
-// Side by side, from 159 columns, LATELY's heading is on COMING UP's row, and
-// both run down to the blank row over the legend; at 158, LATELY is stacked
-// under COMING UP's every line, in the two columns it takes alone, a blank
-// row between, down to the same row.
 func TestLatelyRunsFromItsHeadingToTheBlankRowOverTheLegend(t *testing.T) {
 	tests := []struct {
 		width int
@@ -128,10 +110,6 @@ func TestLatelyRunsFromItsHeadingToTheBlankRowOverTheLegend(t *testing.T) {
 	}
 }
 
-// Stacked, LATELY shows where its heading and two lines fit in the rows the
-// lanes and COMING UP leave, COMING UP's every line in its column over it; a
-// row short of that, it goes first, before any part compacts, and COMING UP
-// is alone, as it was before LATELY.
 func TestStackedLatelyShowsWhereItsHeadingAndTwoLinesFitElseGoesFirst(t *testing.T) {
 	const least = 34
 	fits := latelyFrame(108, least, 4, 9)
@@ -146,13 +124,6 @@ func TestStackedLatelyShowsWhereItsHeadingAndTwoLinesFitElseGoesFirst(t *testing
 	}
 }
 
-// LATELY never costs the lanes or COMING UP a step, nor COMING UP its
-// columns: Runway takes the step and COMING UP's columns it takes without
-// it, and LATELY goes in the rows left. Four accounts and twelve lines at 37
-// rows keep the roomiest step, COMING UP in two columns, at 150, 158 and 160
-// alike, with no rows left for LATELY beside or under it; given rows enough,
-// at 150 and 158 it's under COMING UP's two columns, and at 160 beside it,
-// every line in one column, the step the same.
 func TestLatelyNeverCostsTheLanesOrComingUpAStep(t *testing.T) {
 	for _, width := range []int{150, 158, 160} {
 		f := latelyFrame(width, 37, 12, 9)
@@ -176,15 +147,10 @@ func TestLatelyNeverCostsTheLanesOrComingUpAStep(t *testing.T) {
 	}
 }
 
-// latelyMoment is the frames' moment at routedAt, Thursday 14:42:07, with the
-// router's events given, as latelyMomentOf has it.
 func latelyMoment(events ...status.Event) status.Moment {
 	return latelyMomentOf(func(*status.Document) {}, events...)
 }
 
-// latelyMomentOf is the frames' moment at routedAt, Thursday 14:42:07, its
-// windows labelled as Claude labels them, its document changed as change
-// has it, with the router's events given, the newest first.
 func latelyMomentOf(change func(*status.Document), events ...status.Event) status.Moment {
 	doc := framesDoc()
 	change(&doc)
@@ -201,11 +167,6 @@ func latelyMomentOf(change func(*status.Document), events ...status.Event) statu
 	return doc.At(routedAt, claudeLike)
 }
 
-// runwayEvents are events of the frames' world, as Runway's signed-off frames
-// tell them: work's cap at 14:31, three sessions moved to side; personal
-// under pressure at 13:04, its 5-hour running out ~13:50; a session started
-// at 12:47, which LATELY never tells; and personal open again at Wednesday
-// 23:58.
 var runwayEvents = []status.Event{
 	{Kind: status.EventCap, At: routedClock(1, 14, 31), Account: "work", Windows: []string{"5h"}, Count: 3, To: "side", Reserve: 0.05},
 	{Kind: status.EventPressure, At: routedClock(1, 13, 4), Account: "personal", Windows: []string{"5h"}, Until: routedClock(1, 13, 50)},
@@ -213,10 +174,6 @@ var runwayEvents = []status.Event{
 	{Kind: status.EventRoom, At: time.Date(2026, 9, 30, 23, 58, 0, 0, time.UTC), Account: "personal", Windows: []string{"5h"}},
 }
 
-// LATELY's lines are the account events alone, newest first, no session's
-// start among them: each its time, padded to the longest shown, two blanks,
-// its words in full where they fit whole beside how long ago it was, else
-// short, and how long ago, right-aligned at the column's end.
 func TestLatelysLinesAreItsAccountEventsWholeOrShortTheirAgoAtTheEnd(t *testing.T) {
 	m := latelyMoment(slices.Clone(runwayEvents)...)
 	tests := []struct {
@@ -251,9 +208,6 @@ func TestLatelysLinesAreItsAccountEventsWholeOrShortTheirAgoAtTheEnd(t *testing.
 	}
 }
 
-// A LATELY line from a week back, on today's weekday, says its date in place
-// of its weekday, as that alone would read as today's; the times' column as
-// wide as the widest shown.
 func TestLatelysLineFromAWeekBackSaysItsDate(t *testing.T) {
 	weekBack := status.Event{Kind: status.EventLimit, At: time.Date(2026, 9, 24, 15, 0, 0, 0, time.UTC), Account: "side", Windows: []string{"5h"}}
 	m := latelyMoment(slices.Concat(runwayEvents[:1], runwayEvents[3:], []status.Event{weekBack})...)
@@ -271,9 +225,6 @@ func TestLatelysLineFromAWeekBackSaysItsDate(t *testing.T) {
 	}
 }
 
-// A LATELY line's time is in text.secondary, its account bold text.primary,
-// what befell it text.muted, its object bold text.secondary, and how long
-// ago text.subtle, with no mark before its words.
 func TestLatelysLinesAreInkedAsTheDesignSays(t *testing.T) {
 	m := latelyMoment(slices.Clone(runwayEvents[:1])...)
 	c := newCanvas(72, 1)
@@ -295,8 +246,6 @@ func TestLatelysLinesAreInkedAsTheDesignSays(t *testing.T) {
 	}
 }
 
-// Drawn, LATELY's heading is in text.subtle over its lines, in its column;
-// with no events, it says why, as the Overview's LATELY does.
 func TestRunwayDrawsLatelyInItsColumnOrWhyItHasNone(t *testing.T) {
 	m := latelyMoment(slices.Clone(runwayEvents)...)
 	for _, tt := range []struct {

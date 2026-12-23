@@ -119,17 +119,14 @@ func TestReaches(t *testing.T) {
 }
 
 func TestARunOutCountsOnlyBeforeTheReset(t *testing.T) {
-	// Half used, at a quarter of the window an hour from now on: its limit in
-	// two hours, and three quarters of it, a reserve's floor, in one.
 	const rate = 0.25
 	tests := []struct {
 		name     string
 		resetsIn time.Duration
 		floor    float64
 		want     score.Projection
-		// wantAt is when it reaches the floor, as Reaches has it.
-		wantAt time.Time
-		wantOK bool
+		wantAt   time.Time
+		wantOK   bool
 	}{
 		{name: "its limit a minute before the reset", resetsIn: 121 * time.Minute, floor: 1, want: score.Projection{Kind: score.RunsOut, At: now.Add(2 * time.Hour)}, wantAt: now.Add(2 * time.Hour), wantOK: true},
 		{name: "its limit just as it resets", resetsIn: 2 * time.Hour, floor: 1, want: score.Projection{Kind: score.OnPace, AtReset: 1}},
@@ -153,8 +150,7 @@ func TestARunOutCountsOnlyBeforeTheReset(t *testing.T) {
 }
 
 func TestAFloorReachedJustAsTheWindowResetsIsntReachedThoughItsShareRoundsPast(t *testing.T) {
-	// At the rate that ends it at 90% as it resets in 22 minutes, 1% used
-	// heads a few ulps past 90%, as an experiment found.
+	// At the rate ending it at 90% as it resets in 22 minutes, 1% used heads a few ulps past 90%.
 	w := window("5h", 0.01, 22*time.Minute)
 	p := score.ProjectAt(w, (0.9-0.01)/(22*time.Minute).Hours(), now)
 	if p.Kind != score.OnPace || p.AtReset <= 0.9 {
@@ -166,7 +162,6 @@ func TestAFloorReachedJustAsTheWindowResetsIsntReachedThoughItsShareRoundsPast(t
 }
 
 func TestAWindowStartedAgainRunsFromThen(t *testing.T) {
-	// The week began three days ago and resets in four, 4% used.
 	startedAgain := func(ago time.Duration) quota.Window {
 		w := week(0.04, 3*24*time.Hour)
 		w.RestartedAt = now.Add(-ago)
@@ -221,8 +216,6 @@ func TestAWindowStartedAgainRunsFromThen(t *testing.T) {
 	}
 }
 
-// sameProjection reports whether two projections match, their utilizations
-// to within rounding.
 func sameProjection(a, b score.Projection) bool {
 	return a.Kind == b.Kind && math.Abs(a.AtReset-b.AtReset) < 1e-9 && a.At.Equal(b.At)
 }
@@ -249,11 +242,6 @@ func TestResetByHand(t *testing.T) {
 	}
 }
 
-// A window resets between two readings of it where the later shows it reset
-// by hand, at the later's reading; where the earlier's reset had passed by
-// then, at that reset; and where the later's reset is later than the
-// earlier's, which hadn't come, at the later's reading. A reading after none,
-// or a window running on, tells of none.
 func TestWhenAWindowResetBetweenTwoReadings(t *testing.T) {
 	held := session(0.3, time.Hour)
 	later := now.Add(10 * time.Minute)
@@ -280,9 +268,6 @@ func TestWhenAWindowResetBetweenTwoReadings(t *testing.T) {
 	}
 }
 
-// A reading holds its account back at its cap from the use its reserve
-// leaves, allowing for rounding, short of its limit; and at its limit used
-// up or refused, whatever its use. Without a reserve, it has no cap.
 func TestHowFarAReadingHoldsItsAccountBack(t *testing.T) {
 	tests := []struct {
 		name    string

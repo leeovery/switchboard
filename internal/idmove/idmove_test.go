@@ -25,13 +25,8 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// movedTokens are what the fixture's tokens directory holds moved: each
-// account's token file and record by its new id alone.
 var movedTokens = []string{workID, workID + ".taken", personalID, personalID + ".taken"}
 
-// movedConfig is the fixture's config moved: each account's id the one its
-// organization derives, and personal, which had no label, labelled by the id
-// it had.
 const movedConfig = `[[account]]
 id      = "b6s7"  # do not edit: links the account to its history
 label   = "Work"
@@ -266,8 +261,6 @@ func TestAnOldIDAnOrganizationWouldDeriveLengthensTheIDItDerives(t *testing.T) {
 	}
 }
 
-// A fresh install's move is done at once, beside the router serve starts on
-// its ids too, so the router holds its history's rounds no longer.
 func TestAFreshInstallIsMarkedMovedChangingNothing(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -384,10 +377,6 @@ func TestARouterRestartingOntoTheNewIDsFinishesTheMove(t *testing.T) {
 	}
 }
 
-// A router starting on the old ids, the move stopped once it had decided the
-// new ones and before it moved the config, settles nothing the config still
-// names: the history's files keep the old ids, and the state file renames
-// only the account the history alone names.
 func TestSettlingARouterStartingOnTheOldIDsRenamesNothingTheConfigNames(t *testing.T) {
 	f := newFixture(t)
 	stopped := f.mover(answering())
@@ -424,10 +413,7 @@ func TestSettlingARouterStartingOnTheOldIDsRenamesNothingTheConfigNames(t *testi
 	}
 }
 
-// A router keeps appending to today's files as the move rewrites them: here,
-// lines under the old id, so each run of the move has lines to rewrite, while
-// they're appended. However the two fall, each line appended is kept, and
-// the last run renames every one.
+// Lines under the old id give every run something to rewrite while more are appended.
 func TestLinesAppendedAsTheMoveRunsAreKept(t *testing.T) {
 	f := newFixture(t)
 	h := idmove.History{
@@ -476,7 +462,6 @@ func TestLinesAppendedAsTheMoveRunsAreKept(t *testing.T) {
 	}
 }
 
-// appendLine appends line to files, as their writer appends one.
 func appendLine(t *testing.T, files *dayfile.Files, line string) {
 	lines := make(dayfile.Lines)
 	lines.Add(at(today), []byte(line))
@@ -485,8 +470,6 @@ func appendLine(t *testing.T, files *dayfile.Files, line string) {
 	}
 }
 
-// unmark takes away the fixture's mark that the move is done, for it to be
-// run again.
 func (f fixture) unmark(t *testing.T) {
 	t.Helper()
 	if err := os.Remove(filepath.Join(f.state, "accounts.moved")); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -494,8 +477,6 @@ func (f fixture) unmark(t *testing.T) {
 	}
 }
 
-// tokenNames are the names of what the fixture's tokens directory holds, in
-// order.
 func tokenNames(t *testing.T, f fixture) []string {
 	t.Helper()
 	entries, err := os.ReadDir(f.tokens.Dir())
@@ -509,8 +490,6 @@ func tokenNames(t *testing.T, f fixture) []string {
 	return names
 }
 
-// snapshotOf is the fixture's snapshot of the paths under the state
-// directory that begin as given.
 func (f fixture) snapshotOf(t *testing.T, prefixes ...string) map[string]string {
 	t.Helper()
 	of := make(map[string]string)
@@ -522,7 +501,6 @@ func (f fixture) snapshotOf(t *testing.T, prefixes ...string) map[string]string 
 	return of
 }
 
-// differences says how two snapshots differ, path by path.
 func differences(want, got map[string]string) string {
 	var said []string
 	for _, path := range slices.Sorted(maps.Keys(want)) {
@@ -540,16 +518,8 @@ func differences(want, got map[string]string) string {
 	return strings.Join(said, "\n")
 }
 
-// tallies counts what the fixture's history holds, by kind, day and account,
-// as "kind|date|account": each day's lines of the readings history, the
-// request ledger and the router's events, by each field that names an
-// account, as "requests.from" and "events.accounts[]"; the readings' use, in
-// thousandths, by account; and each day's requests upstream, input tokens,
-// each window's highest use and rise, in thousandths, and its limits, by
-// account, as its summary has them, and its requests upstream added up over
-// the pools it names, each pool's as InPool gives it, so a day whose pools
-// don't add up to its whole tallies other than its whole. A day whose compressed file isn't
-// gzip at all holds no lines to count.
+// Use is in thousandths. A day's requests are also added up over its pools, so pools that don't
+// add up to the whole show.
 func (f fixture) tallies(t *testing.T) map[string]int {
 	t.Helper()
 	counts := make(map[string]int)
@@ -625,8 +595,6 @@ func (f fixture) tallies(t *testing.T) map[string]int {
 	return counts
 }
 
-// poolsOf are the pools an account's day has work in: each its Pools list,
-// else its one Pool, "" where it names none.
 func poolsOf(a ledger.AccountDay) []string {
 	if a.Pools == nil {
 		return []string{a.Pool}
@@ -638,8 +606,6 @@ func poolsOf(a ledger.AccountDay) []string {
 	return pools
 }
 
-// lineCount counts the lines of the readings history and the request ledger,
-// as each names an account, or none.
 func (f fixture) lineCount(t *testing.T) int {
 	t.Helper()
 	n := 0
@@ -651,10 +617,8 @@ func (f fixture) lineCount(t *testing.T) int {
 	return n
 }
 
-// namedIn are the accounts a line of JSON names in each of the fields given,
-// by field: a field by its name, which names one, "" for none; "name[]" for
-// each string of the array it holds; and "name[].key" for each string the
-// objects of the array it holds hold by key.
+// Keys are a field's name, "name[]" for the strings of an array, and "name[].key" for a key of
+// its objects.
 func namedIn(t *testing.T, line []byte, fields ...string) map[string][]string {
 	t.Helper()
 	var values map[string]any
@@ -683,7 +647,6 @@ func namedIn(t *testing.T, line []byte, fields ...string) map[string][]string {
 	return named
 }
 
-// splitKey splits a tally's key into its kind, date and account.
 func splitKey(key string) (kind, date, account string) {
 	parts := strings.SplitN(key, "|", 3)
 	return parts[0], parts[1], parts[2]

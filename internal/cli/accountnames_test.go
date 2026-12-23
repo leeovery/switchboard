@@ -18,17 +18,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The accounts the naming tests' history is of: work, configured under an id
-// switchboard made, and an account removed on 5 October, kept labelled team.
 const (
 	labelledID        = "c4rf"
 	removedLabelledID = "h7c2"
-	// removedSaid is how the verbs' text names the account removed.
-	removedSaid = "team (removed 5 Oct)"
+	removedSaid       = "team (removed 5 Oct)"
 )
 
-// namedLines are today's lines of the naming tests: a session started on
-// work, then moved onto the account removed as work hit its limit.
 var namedLines = []ledger.Line{
 	{At: october(7, 9, 0, 0), Request: "n1", Kind: ledger.KindMessage, Session: sessionA, Prompt: "first", Class: ledger.ClassMain, Model: "claude-opus-5-5", Account: labelledID, Reason: "new",
 		Status: 200, Attempts: 1, TotalMS: 900, Usage: json.RawMessage(cachedUsage)},
@@ -36,10 +31,6 @@ var namedLines = []ledger.Line{
 		Reason: "moved: " + labelledID + " hit its limit", From: labelledID, Status: 200, Attempts: 1, TotalMS: 900, Usage: json.RawMessage(cachedUsage)},
 }
 
-// namedDeps are deps, by a clock stopped at ledgerNow, whose config
-// configures work alone, and whose state directory holds namedLines, a
-// reading of each account's 5-hour window, an event of each, and the
-// accounts record keeping the account removed.
 func namedDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	deps := testDeps(nil, t.TempDir())
@@ -73,9 +64,6 @@ func namedDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// Each verb's text names a configured account by its label, and one removed
-// by the label the accounts record kept, saying when it was removed: never
-// by an id.
 func TestTheVerbsTextNamesAccountsByTheirLabels(t *testing.T) {
 	tests := []struct {
 		name string
@@ -109,8 +97,6 @@ func TestTheVerbsTextNamesAccountsByTheirLabels(t *testing.T) {
 	}
 }
 
-// Each verb's JSON that gives an account by its id gives its label beside
-// it.
 func TestTheVerbsJSONGivesEachAccountsLabelBesideItsID(t *testing.T) {
 	work, team := `"account":"`+labelledID+`","label":"work"`, `"account":"`+removedLabelledID+`","label":"team"`
 	tests := []struct {
@@ -140,7 +126,6 @@ func TestTheVerbsJSONGivesEachAccountsLabelBesideItsID(t *testing.T) {
 	}
 }
 
-// Weeks' account to drop is named by its label in history's text.
 func TestHistoryNamesTheAccountToDropByItsLabel(t *testing.T) {
 	history := views.History{Days: aDayOfARequest, Capacity: views.Capacity{
 		Weeks: 7, Verdict: views.OneMoreThanYouNeed, DropName: status.AccountName{Label: "side"},
@@ -155,10 +140,6 @@ func TestHistoryNamesTheAccountToDropByItsLabel(t *testing.T) {
 	}
 }
 
-// requests --account takes an account's id, in any case. A label of an
-// account configured or kept in the accounts record, in any case, it refuses,
-// naming the id of every account labelled so; any other it takes as an id,
-// one nothing knows giving no requests.
 func TestRequestsTakesAnAccountByItsIDAlone(t *testing.T) {
 	for _, given := range []string{labelledID, strings.ToUpper(removedLabelledID)} {
 		if got := run(t, namedDeps(t), "requests", "--pretty", "--account", given); got.code != 0 || strings.Count(got.stdout, " 200 ") != 1 {
@@ -188,11 +169,6 @@ func TestRequestsTakesAnAccountByItsIDAlone(t *testing.T) {
 	}
 }
 
-// requests reads the accounts record's accounts only where it names one: its
-// JSON, without --account, prints its lines, warning of no damaged record
-// for want of them. It reads the record's first pool, warning where it
-// can't, as every pool's read does, of a config naming its pools, as the
-// router has it write them, its lines routed in its pool.
 func TestRequestsJSONReadsNoAccountsRecord(t *testing.T) {
 	deps := namedDeps(t)
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -221,8 +197,6 @@ func TestRequestsJSONReadsNoAccountsRecord(t *testing.T) {
 	}
 }
 
-// events whose config can't be loaded names each account by its id, warning
-// why, and prints all the same.
 func TestEventsNameAccountsByTheirIDsWhereTheConfigCantBeLoaded(t *testing.T) {
 	deps := namedDeps(t)
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -239,9 +213,6 @@ func TestEventsNameAccountsByTheirIDsWhereTheConfigCantBeLoaded(t *testing.T) {
 	}
 }
 
-// Every command that takes an account by its id refuses a label, in any
-// case, configured or kept in the accounts record, naming the id of each
-// account it labels, as requests --account does.
 func TestEveryCommandTakingAnAccountsIDRefusesALabel(t *testing.T) {
 	work, team := "work is a label: give its id, "+labelledID, "TEAM is a label: give its id, "+removedLabelledID
 	tests := []struct {

@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// clickable is a frame of a terminal the size given, showing the view given,
-// its key line listing tab views, a key of the page's, p pin, ? help and q
-// quit.
 func clickable(width, height int, v View) Frame {
 	f := frameOf(width, height)
 	f.View = v
@@ -18,17 +15,11 @@ func clickable(width, height int, v View) Frame {
 	return f
 }
 
-// under is what the rows drawn have under the target: the glyphs of its
-// cells.
 func under(rows []string, t Target) string {
 	row := []rune(rows[t.Y] + strings.Repeat(" ", t.X+t.Width))
 	return string(row[t.X : t.X+t.Width])
 }
 
-// pressedOver reports whether what's drawn under a target a click on which
-// presses the key given is what stands for it: a Graphs section's heading,
-// from its name to its key; the Log's ▼ N new, which end follows; or the
-// period's readout's - or +, the sign itself.
 func pressedOver(drawn, key string) bool {
 	if section, ok := GraphsSectionKeyed(key); ok {
 		return strings.HasPrefix(drawn, section.heading()+" ") && strings.HasSuffix(drawn, "─ "+key)
@@ -109,8 +100,7 @@ func TestEachTargetSitsOverWhatItsDrawingPutThere(t *testing.T) {
 func TestAPhonesTabsAreTargetsOnTheRowsTheyreDrawnOn(t *testing.T) {
 	tests := []struct {
 		width int
-		// rows are the rows each tab is on, in the tabs' order.
-		rows []int
+		rows  []int
 	}{
 		{width: 61, rows: []int{2, 2, 2, 2, 2, 2, 2}},
 		{width: 60, rows: []int{2, 2, 2, 3, 3, 3, 3}},

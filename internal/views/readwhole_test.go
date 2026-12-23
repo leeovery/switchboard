@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// restNoted is a ledger as fakeLedger reads it that notes, of each session
-// it gives, by its id, what the read asked it to rest on.
 type restNoted struct {
 	fakeLedger
 	asked map[string]ledger.Rest
@@ -27,8 +25,6 @@ func (l restNoted) SessionsOf(in ledger.RoutedIn, ids []string, rest func(string
 	return l.noted(l.fakeLedger.SessionsOf(in, ids, rest, take), rest)
 }
 
-// noted is read, each of its sessions noted as rest says of it, by its id:
-// on its state where rest is nil, as a ledger.Follower rests it.
 func (l restNoted) noted(read map[string]ledger.SessionFrom, rest func(string) ledger.Rest) map[string]ledger.SessionFrom {
 	for id := range read {
 		l.asked[id] = restOf(rest, id)
@@ -36,8 +32,6 @@ func (l restNoted) noted(read map[string]ledger.SessionFrom, rest func(string) l
 	return read
 }
 
-// restOf is what rest says the session with the given id rests on: on its
-// state where rest is nil, as a ledger.Follower rests it.
 func restOf(rest func(string) ledger.Rest, id string) ledger.Rest {
 	if rest == nil {
 		return ledger.RestOnState
@@ -45,13 +39,6 @@ func restOf(rest func(string) ledger.Rest, id string) ledger.Rest {
 	return rest(id)
 }
 
-// The store reads each session resting on the state a digest holds of it,
-// but the session whose page is open on its page, the newest state whose
-// chain of parts reads, as its tally and its points are restored from them,
-// and one it can't place a line of whole, which the same state would leave
-// unplaced again; a page reads on its page each session the id given names,
-// by its whole id or as much of it as is unique, as it shows one of them,
-// and every other on its state.
 func TestReadsOfSessionsRestThePageOnItsBaseAndReadWholeThoseTheStoreCantPlace(t *testing.T) {
 	lines := []ledger.Line{sessionAsked("o1", older, "work", "new", october(4, 22, 0)), sessionAsked("e1", early, "work", "new", local(12, 0, 0))}
 	behind := sessionAsked("e2", early, "work", "sticky", now.Add(-2*time.Hour))
@@ -92,9 +79,6 @@ func TestReadsOfSessionsRestThePageOnItsBaseAndReadWholeThoseTheStoreCantPlace(t
 	}
 }
 
-// unrestorable is a ledger as restNoted reads it whose sessions, but those
-// asked for whole, rest on a state that won't restore, as one a hand-edited
-// digest holds, none of their lines after it.
 type unrestorable struct {
 	restNoted
 }
@@ -107,8 +91,6 @@ func (l unrestorable) SessionsOf(in ledger.RoutedIn, ids []string, rest func(str
 	return unrestorableUnless(l.restNoted.SessionsOf(in, ids, rest, take), rest)
 }
 
-// unrestorableUnless is read, each of its sessions rest doesn't ask to be
-// read whole resting on a state that won't restore, afresh.
 func unrestorableUnless(read map[string]ledger.SessionFrom, rest func(string) ledger.Rest) map[string]ledger.SessionFrom {
 	based := maps.Clone(read)
 	for id := range based {
@@ -119,10 +101,6 @@ func unrestorableUnless(read map[string]ledger.SessionFrom, rest func(string) le
 	return based
 }
 
-// The store reads again whole a session resting on a state that won't
-// restore, holding it as it holds one read whole from the first: the List
-// it holds is the List of every line, each session asked for whole once its
-// state wouldn't restore.
 func TestTheStoreReadsWholeASessionWhoseStateWontRestore(t *testing.T) {
 	lines := []ledger.Line{
 		sessionAsked("o1", older, "work", "new", october(6, 22, 0)), sessionAsked("o2", older, "work", "sticky", local(9, 0, 0)),

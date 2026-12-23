@@ -10,9 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Acme, q7mt, holds work; Default, b2n8, the first pool, holds side; the
-// accounts record keeps lapsed, removed from Acme, and spare, removed from no
-// pool, as before pools.
+// Acme, q7mt, holds work, and Default, b2n8, the first pool, holds side. The
+// record keeps lapsed, removed from Acme, and spare, removed before pools.
 const (
 	acme      = "q7mt"
 	firstPool = "b2n8"
@@ -32,8 +31,7 @@ func TestAnEventIsOfThePoolItRecordedElseOfItsAccountsElseOfEvery(t *testing.T) 
 		name  string
 		event status.Event
 		first string
-		// in are the pools, of Acme and Default, the event is of.
-		in []string
+		in    []string
 	}{
 		{name: "a start in the pool it recorded, on an account in another", event: status.Event{Kind: status.EventStarted, Account: "side", Pool: "Q7MT"}, first: firstPool, in: []string{acme}},
 		{name: "a move in the pool it recorded", event: status.Event{Kind: status.EventMoved, From: "work", To: "side", Pool: acme}, first: firstPool, in: []string{acme}},
@@ -89,9 +87,6 @@ func TestAnAccountsPoolIsTheConfigsElseTheRecordsKeptForItOnceRemoved(t *testing
 	}
 }
 
-// What's of an account is of the pool it's placed in, or of every pool where
-// none places it, as an account removed before pools; it's placed in the
-// pool it's placed in alone, and in none where none places it.
 func TestWhatsOfAnAccountIsOfItsPoolElseOfEvery(t *testing.T) {
 	poolOf := status.AccountPools(pooledAccounts, func() identity.Record { return keptRecord })
 	tests := []struct {
@@ -134,16 +129,14 @@ func TestAnEventBefallsTheAccountItNamesElseItsPinsElseWhereItsSessionWent(t *te
 	}
 }
 
-// A pool is labelled as the config labels it, else as the accounts record
-// keeps it, of one removed, else by its id; the record is read for a pool
-// the config doesn't configure alone.
 func TestAPoolIsLabelledByTheConfigElseTheRecordElseItsID(t *testing.T) {
 	read := 0
 	label := status.PoolLabels(config.Pools{{ID: acme, Label: "Acme"}}, func() identity.Record {
 		read++
 		return identity.Record{Pools: []identity.PoolEntry{
 			{ID: "x9z9", Label: "Client"}, {ID: "k3f9"},
-			// Default, as this Mac's config last wrote it, now naming no pools.
+			// Default as this Mac's config last wrote it, though it now names
+			// no pools.
 			{ID: firstPool, First: true, Here: true, Written: identity.PoolWritten{Label: "Default"}},
 		}}
 	})
@@ -164,22 +157,18 @@ func TestAPoolIsLabelledByTheConfigElseTheRecordElseItsID(t *testing.T) {
 	}
 }
 
-// A pool the accounts record keeps that the config doesn't configure is
-// kept, labelled as PoolLabels labels it, and named marked: when it was
-// removed, else that it isn't configured here. A configured pool, or one the
-// record doesn't keep, isn't.
 func TestAPoolTheRecordKeepsButTheConfigDoesntIsKept(t *testing.T) {
 	removed := time.Date(2026, 10, 6, 18, 0, 0, 0, time.Local)
-	// Each pool removed here is as KeepUp leaves it, no longer Here, but
-	// as this Mac's config last wrote it.
+	// A pool removed here is as KeepUp leaves it: no longer Here, but as this
+	// Mac's config last wrote it.
 	written := func(label string) identity.PoolWritten { return identity.PoolWritten{Label: label, PrimaryKnown: true} }
 	record := identity.Record{Pools: []identity.PoolEntry{
 		{ID: acme, Here: true, Written: written("Acme")},
 		{ID: "x9z9", Label: "Acme old", Removed: removed, Written: written("Acme old")},
 		{ID: "f4xk", Label: "Client"},
 		{ID: firstPool, First: true, Label: "Default", Removed: removed, Written: written("Default")},
-		// This Mac's, still Here, its config changed while no router kept
-		// the record up with it, so the record notes no removal.
+		// Still Here, as its config changed while no router kept the record up,
+		// so no removal is noted.
 		{ID: "m3pq", Here: true, Written: written("Side")},
 		// Another Mac's, removed there, as an import carries it in.
 		{ID: "r7vb", Label: "Studio", Removed: removed},

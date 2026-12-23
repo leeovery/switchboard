@@ -12,17 +12,12 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// today is the date of the day the worth's tests price at.
 const today = "2026-10-07"
 
-// dollars is an amount of dollars, as picodollars.
 func dollars(d float64) ledger.Picodollars {
 	return ledger.Picodollars(math.Round(d * 1e12))
 }
 
-// worthOf returns what usage, of a request for model that asked for the geo
-// given, is worth at table's prices on the day with the given date, failing
-// the test where it's unpriced.
 func worthOf(t *testing.T, table ledger.Table, model, geo, usage, date string) ledger.Worth {
 	t.Helper()
 	w, ok := table.Worth(model, geo, json.RawMessage(usage), date)
@@ -69,10 +64,9 @@ func TestEachKindOfCountIsWorthItsPrice(t *testing.T) {
 }
 
 func TestEachModelIsPricedAsAnthropicsPricingPageGivesIt(t *testing.T) {
-	// The prices Anthropic's pricing page gave on 22 December 2026, as dollars
-	// a million tokens: of input, writing the cache for five minutes and for
-	// an hour, reading it, and output; Claude Haiku 5.5's for a prompt up to
-	// 100,000 tokens.
+	// Anthropic's pricing page on 22 December 2026, in dollars a million tokens: input, cache
+	// writes for five minutes and an hour, cache reads, output. Claude Haiku 5.5's are for a prompt
+	// up to 100,000 tokens.
 	page := []struct {
 		ids                                   []string
 		input, write5m, write1h, read, output float64
@@ -95,8 +89,7 @@ func TestEachModelIsPricedAsAnthropicsPricingPageGivesIt(t *testing.T) {
 		{ids: []string{"claude-haiku-5-5"}, input: 0.10, write5m: 0.125, write1h: 0.20, read: 0.01, output: 0.50},
 		{ids: []string{"claude-haiku-4-5-20251001", "claude-haiku-4-5"}, input: 1, write5m: 1.25, write1h: 2, read: 0.10, output: 5},
 	}
-	// cacheWrite is a usage of a million tokens written to the cache to last
-	// as long as ttl says.
+	// ttl is 5m or 1h.
 	cacheWrite := func(ttl string) string {
 		return fmt.Sprintf(`{"cache_creation_input_tokens":1000000,"cache_creation":{"ephemeral_%s_input_tokens":1000000}}`, ttl)
 	}
@@ -147,8 +140,7 @@ func TestClaudeSonnet55sCacheReadsCostLessFromTheDayTheirPriceFell(t *testing.T)
 }
 
 func TestEachModelLaunchedSinceNovemberIsPricedFromTheDayItLaunched(t *testing.T) {
-	// A million tokens of each kind: of input, written to the cache for five
-	// minutes and for an hour, read from it, and of output.
+	// A million tokens of each kind.
 	tokens := `{"input_tokens":1000000,"cache_creation_input_tokens":2000000,` +
 		`"cache_creation":{"ephemeral_5m_input_tokens":1000000,"ephemeral_1h_input_tokens":1000000},` +
 		`"cache_read_input_tokens":1000000,"output_tokens":1000000}`
@@ -162,8 +154,8 @@ func TestEachModelLaunchedSinceNovemberIsPricedFromTheDayItLaunched(t *testing.T
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
-			// A day before a model's first prices is priced at those, so its
-			// worth alone doesn't say which day they're from.
+			// A day before a model's first prices takes them, so the worth alone doesn't say which
+			// day they're from.
 			i := slices.IndexFunc(ledger.Pricing.Models, func(m ledger.Model) bool { return slices.Contains(m.IDs, tt.id) })
 			if i < 0 {
 				t.Fatalf("the price table has no %s", tt.id)
@@ -184,7 +176,7 @@ func TestEachModelLaunchedSinceNovemberIsPricedFromTheDayItLaunched(t *testing.T
 }
 
 func TestARequestIsPricedAtTheDayAskedFor(t *testing.T) {
-	// A model whose output price fell the day after the request.
+	// Its output price falls the day after the request.
 	changed := ledger.Table{AsOf: today, Models: []ledger.Model{{IDs: []string{"claude-test-1"}, Prices: []ledger.Prices{
 		{From: "2026-09-01", Output: dollars(20e-6)},
 		{From: "2026-10-06", Output: dollars(15e-6)},
@@ -212,8 +204,7 @@ func TestARequestIsPricedAtTheDayAskedFor(t *testing.T) {
 func TestUSOnlyInferenceCostsATenthMoreOnTheModelsThatOfferIt(t *testing.T) {
 	tokens := `{"input_tokens":1000,"cache_creation_input_tokens":2000,"cache_creation":{"ephemeral_5m_input_tokens":1000,"ephemeral_1h_input_tokens":1000},` +
 		`"cache_read_input_tokens":10000,"output_tokens":500,"server_tool_use":{"web_search_requests":2}}`
-	// Claude Opus 5.5's and Claude Haiku 5.5's prices of these tokens, and of
-	// the web searches.
+	// For the usage's tokens, without the web searches.
 	opusTokens := 1000*4e-6 + 1000*5e-6 + 1000*8e-6 + 10000*0.2e-6 + 500*20e-6
 	haikuTokens := 1000*0.1e-6 + 1000*0.125e-6 + 1000*0.2e-6 + 10000*0.01e-6 + 500*0.5e-6
 	searches := 0.02
@@ -245,11 +236,8 @@ func TestUSOnlyInferenceCostsATenthMoreOnTheModelsThatOfferIt(t *testing.T) {
 }
 
 func TestALongRequestIsPricedAtTheStandardRates(t *testing.T) {
-	// 900,000 tokens of input, asking for the 1M-token context window's beta,
-	// which charged more on Claude Sonnet 4.5 until it was retired, before the
-	// ledger began recording; and on Claude Haiku 5.5, which charges more for
-	// a prompt over 100,000 tokens, though the table keeps only its rate for
-	// one up to them.
+	// 900,000 tokens of input. Neither rate for a long prompt is in the table: the 1M-token beta's
+	// on Claude Sonnet 4.5, retired before the ledger began, nor Claude Haiku 5.5's.
 	for _, model := range []string{"claude-sonnet-4-5", "claude-sonnet-4-6", "claude-opus-5-5", "claude-haiku-5-5"} {
 		t.Run(model, func(t *testing.T) {
 			long := ledger.Line{At: on(0, 9, 0), Model: model, Betas: []string{"context-1m-2025-08-07"},
@@ -435,8 +423,7 @@ func TestTheMostPicodollarsHoldIsShownToTheCentWithoutWrappingRound(t *testing.T
 }
 
 func TestAWorthPastWhatPicodollarsHoldIsUnpricedNeverWrapped(t *testing.T) {
-	// Opus 5.5's output, $20 a million tokens: 500 billion tokens of it are
-	// worth $10 million, past the some $9.2 million Picodollars hold.
+	// 500 billion tokens at $20 a million are $10 million, past the $9.2 million Picodollars hold.
 	const past = `{"input_tokens":10,"output_tokens":500000000000}`
 	line := asked("1", on(0, 9, 0))
 	line.Usage = usage(past)
@@ -617,9 +604,7 @@ func TestAQuotaCheckIsWorthNothingWhateverItSpent(t *testing.T) {
 }
 
 func TestAMovesCostIsItsRequestsCacheWriteAlone(t *testing.T) {
-	// The rest of a request's usage, which its move's cost leaves out: input,
-	// reads from the cache, output, a web search, and a count the table
-	// doesn't know.
+	// What a move's cost leaves out.
 	const rest = `"input_tokens":12,"cache_read_input_tokens":182340,"output_tokens":845,"server_tool_use":{"web_search_requests":1,"code_execution_requests":1}`
 	tests := []struct {
 		name  string
@@ -720,11 +705,11 @@ func TestACachesWritesLastFiveMinutesOnlyWhereEachDoes(t *testing.T) {
 		{usage: `{"cache_creation_input_tokens":3120,"cache_creation":{"ephemeral_5m_input_tokens":3120,"ephemeral_1h_input_tokens":0}}`, want: 5 * time.Minute},
 		{usage: `{"cache_creation_input_tokens":3120,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":3120}}`, want: time.Hour},
 		{usage: `{"cache_creation_input_tokens":3120,"cache_creation":{"ephemeral_5m_input_tokens":120,"ephemeral_1h_input_tokens":3000}}`, want: time.Hour},
-		// Those it doesn't break down count as an hour's.
+		// Writes not broken down count as an hour's.
 		{usage: `{"cache_creation_input_tokens":3120,"cache_creation":{"ephemeral_5m_input_tokens":120}}`, want: time.Hour},
 		{usage: `{"cache_creation":{"ephemeral_5m_input_tokens":120}}`, want: 5 * time.Minute},
 		{usage: `{"cache_creation_input_tokens":3120}`, want: time.Hour},
-		// Of these, which wrote nothing, nothing is said.
+		// These wrote nothing, so nothing is said of them.
 		{usage: `{"cache_read_input_tokens":3120,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0}}`},
 		{usage: `{"cache_read_input_tokens":3120,"cache_creation_input_tokens":0}`},
 		{usage: ``},
@@ -737,8 +722,8 @@ func TestACachesWritesLastFiveMinutesOnlyWhereEachDoes(t *testing.T) {
 }
 
 func TestAMoveWouldWriteTheWholePromptAgainAtTheCachesOwnPrice(t *testing.T) {
-	// The prompt: 12 input, 182,340 read from the cache and 3,120 written to
-	// it; the output and a web search are left out.
+	// The prompt is 12 input, 182,340 read and 3,120 written. The output and the search are left
+	// out.
 	const prompt = `"input_tokens":12,"cache_read_input_tokens":182340,"output_tokens":845,"server_tool_use":{"web_search_requests":1},` +
 		`"cache_creation_input_tokens":3120`
 	const tokens = 12 + 182340 + 3120

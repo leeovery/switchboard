@@ -7,19 +7,13 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// PageKeys are the keys a page takes, as its help lists them: the page, and
-// its keys, each worded as the key line words it.
 type PageKeys struct {
 	Page string
 	Keys []dashboard.Key
 }
 
-// EveryPagesKeys are the dashboard's keys as its help lists them, for what
-// tells of them outside it, as the dashboard command's help, to read here,
-// so the two never drift: those every page takes first; then each tab's own,
-// in the title row's order, then a session's page's. A page lists every key
-// it takes in any state, whatever is chosen, shown or set, each by its key
-// and what it does alone, once.
+// The dashboard command's help reads its keys here, so it can't drift from the
+// dashboard's own help. Each page lists every key it takes in any state.
 func EveryPagesKeys() []PageKeys {
 	pages := []PageKeys{{Page: "every page", Keys: slices.Concat([]dashboard.Key{tabViews, pinWord, poolKey, themesKey, refreshKey, helpKey, dashboard.Quit}, scrollKeys)}}
 	for _, v := range dashboard.Views() {
@@ -28,9 +22,8 @@ func EveryPagesKeys() []PageKeys {
 	return append(pages, PageKeys{Page: "a session's page", Keys: toldOnce(Model{}.sessionListings(false), Model{}.sessionListings(true))})
 }
 
-// tabListings are the tab's own keys, as the model lists them showing it, in
-// each state that words one of them otherwise: the Log's ↑↓ on Requests and
-// on Events.
+// In each state that words a key differently, such as ↑↓ on the Log's Requests and
+// on its Events.
 func tabListings(v dashboard.View) [][]keyListing {
 	m := Model{view: v}
 	switch v {
@@ -56,10 +49,7 @@ func tabListings(v dashboard.View) [][]keyListing {
 	return nil
 }
 
-// toldOnce are the keys a page lists in each of its states, each by its key
-// and what it does alone, once, in their order: each state's in turn at each
-// place, so a key a state words otherwise follows the word it takes in the
-// others, as ↑↓ request, ↑↓ event.
+// The states are taken together, place by place, so ↑↓ event follows ↑↓ request.
 func toldOnce(states ...[]keyListing) []dashboard.Key {
 	longest := 0
 	for _, listed := range states {

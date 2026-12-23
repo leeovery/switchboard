@@ -15,8 +15,8 @@ func TestAutoProbesNoAccountWhereAChoiceWould(t *testing.T) {
 	r.state.record("work", []quota.Window{session, soonWeek}, r.state.mark())
 	r.state.record("side", []quota.Window{session, laterWeek}, r.state.mark())
 	assign(r.sessions, key{session: "one", model: opus}, "", decision{account: "work", reason: reasonNew}, start)
-	// The session's cache has gone cold, so it's chosen afresh, and every
-	// account's usage has gone stale.
+	// The cache has gone cold and the usage stale, so a choice would probe
+	// first.
 	clock.now = start.Add(2 * time.Hour)
 
 	if got := r.scheduler.auto(sessionIn{session: "one"}, opus, clock.now); got != "work" {
@@ -73,10 +73,8 @@ func TestAutoNamesNoAccountForAnAssignmentTheRouterHasNone(t *testing.T) {
 	}
 }
 
-// The router's listing of its sessions glances at the accounts once for each
-// model they run, however many run it, each glance taking the lock every
-// request's choice takes; and says where each session's next request would
-// go as auto alone says it.
+// A glance takes the lock every request's choice takes, so there must be only
+// one a model.
 func TestTheListingGlancesAtTheAccountsOnceForEachModel(t *testing.T) {
 	r := newTestRouter(t, at(start), &stubProber{})
 	r.state.record("work", []quota.Window{session, soonWeek}, r.state.mark())

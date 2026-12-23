@@ -175,15 +175,10 @@ func TestTheOverviewDrawsTheSectionsShownInTheirOrder(t *testing.T) {
 	}
 }
 
-// planOf lays the sections out afresh in rows rows from row top, as the
-// frame's planner lays the Overview's out where it keeps no layout.
 func planOf(f Frame, sections []section, top, rows int) []planned {
 	return f.place(allot(f.unitsOf(sections), rows), top)
 }
 
-// sized is a section of the kind given that takes least rows to most, its
-// body drawing nothing: one that lists lines, holding a line each row of its
-// most but its heading's, with its short form.
 func sized(s Section, least, most int) section {
 	sized := section{Section: s, least: least, most: most, readIn: readIn(s), draw: func(*canvas, bounds) {}}
 	if s.lists() {
@@ -193,9 +188,6 @@ func sized(s Section, least, most int) section {
 	return sized
 }
 
-// readIn is the fewest cells the section s is read in beside the other that
-// lists lines, its names' least 8 cells, as the frames' are: none where it
-// lists none.
 func readIn(s Section) int {
 	switch s {
 	case SectionComing:
@@ -206,16 +198,12 @@ func readIn(s Section) int {
 	return 0
 }
 
-// sessionsSized is SESSIONS of n sessions running, rows rows a session, its
-// body drawing nothing, sized as sessionsRows has it.
 func sessionsSized(n, rows int) section {
 	s := sized(SectionSessions, 0, 0)
 	s.least, s.most, s.between = sessionsRows(n, rows)
 	return s
 }
 
-// lastRow is the last row the section takes as it's laid out, counted from 0:
-// its heading's where it folds.
 func (p planned) lastRow() int {
 	if p.fold {
 		return p.head.y
@@ -223,14 +211,10 @@ func (p planned) lastRow() int {
 	return p.body.y + p.body.rows - 1
 }
 
-// planWorld is a frame's world as the planner sees it: its accounts and windows,
-// the sessions running, and the lines COMING UP and LATELY have.
 type planWorld struct {
 	accounts, windows, running, coming, lately int
 }
 
-// The frames' worlds: auto's, three accounts, as the pinned, bad-hour and
-// limit worlds have too; and the many worlds'.
 var (
 	autoWorld  = planWorld{accounts: 3, windows: 3, running: 6, coming: 7, lately: 12}
 	sixWorld   = planWorld{accounts: 6, windows: 3, coming: 3, lately: 3}
@@ -238,16 +222,8 @@ var (
 	tenWorld   = planWorld{accounts: 10, windows: 3, coming: 3, lately: 3}
 )
 
-// sections are the sections shown of a frame of the world, width columns
-// wide, grouped by by, sized as the design counts their rows: USAGE from its
-// compact matrix, 2a + 7, to its big bars, 2 + w(2a + 5); by account, a block
-// an account and the pool's, ROUTING beside them from column 107; on a phone,
-// stacked, its key on two lines; USAGE giving way, as leanerBy has it, a
-// blank row between each two accounts in each window, its headings' blank
-// rows, and its key; ROUTING a + 3 to 3a + 2, and on a phone 3a + 1; SESSIONS from a session and how many
-// more to a row a session, two on a phone, as sessionsRows has it; and
-// COMING UP and LATELY a row a line, from 3 to 12, or two in their short
-// form; each with its heading's two rows, or one in their short form.
+// Rows for a accounts and w windows: USAGE takes 2a + 7 as a compact matrix and 2 + w(2a + 5) with
+// big bars, and ROUTING a + 3 to 3a + 2.
 func (w planWorld) sections(width int, by By, shown Sections) []section {
 	a, k := w.accounts, w.windows
 	usage := sized(SectionUsage, 2*a+7, 2+k*(2*a+5))
@@ -272,24 +248,17 @@ func (w planWorld) sections(width int, by By, shown Sections) []section {
 	return slices.DeleteFunc(all, func(s section) bool { return !shown.Has(s.Section) })
 }
 
-// leanerBy are USAGE's steps short of its least rows, as it gives way: apart
-// rows fewer, the blank rows between its accounts gone; heads fewer, the
-// blank rows under USAGE's heading and its windows'; then key fewer, its key
-// and the blank row over it.
 func leanerBy(least, apart, heads, key int) []int {
 	closed := least - apart
 	return []int{closed, closed - heads, closed - heads - key}
 }
 
-// rowsOf is where a section is laid out, counted from 1 as the frames count
-// rows: its first row, its heading's, and its last; and whether it folds.
 type rowsOf struct {
 	section  Section
 	from, to int
 	fold     bool
 }
 
-// The Overview's frames' sections, toggled with the keys pressed.
 var (
 	withSessions = Sections{}.Toggled(SectionSessions)
 	every        = SectionsNamed([]string{"usage", "routing", "sessions", "coming", "lately"})
@@ -363,7 +332,6 @@ func TestThePlannerLaysEachOverviewFrameOutOnItsRows(t *testing.T) {
 	}
 }
 
-// folds are the sections of those laid out that fold.
 func folds(laid []planned) []Section {
 	var folded []Section
 	for _, p := range laid {
@@ -374,8 +342,6 @@ func folds(laid []planned) []Section {
 	return folded
 }
 
-// shortened are the sections of those laid out in their short form: COMING
-// UP and LATELY open, their lines straight under their heading.
 func shortened(laid []planned) []Section {
 	var short []Section
 	for _, p := range laid {
@@ -386,8 +352,6 @@ func shortened(laid []planned) []Section {
 	return short
 }
 
-// rowsGiven are the rows each section of those laid out takes, its
-// heading's among them, by its kind: its heading's alone where it folds.
 func rowsGiven(laid []planned) map[Section]int {
 	given := make(map[Section]int)
 	for _, p := range laid {
@@ -396,9 +360,7 @@ func rowsGiven(laid []planned) map[Section]int {
 	return given
 }
 
-// shortOfRows are sections at 160 columns whose leasts, a blank row between
-// each two, take 35 rows: USAGE 13, ROUTING 6, SESSIONS 8, and COMING UP and
-// LATELY side by side, 5.
+// 13 + 6 + 8 + 5 rows and 3 blank ones: 35.
 func shortOfRows() []section {
 	return []section{
 		sized(SectionUsage, 13, 35), sized(SectionRouting, 6, 11),
@@ -416,16 +378,12 @@ func TestRowsShortSectionsFoldInTurnThenWhatFitsUnfoldsTheLastFoldedFirstAndUSAG
 		{rows: 35, usage: 13},
 		{rows: 34, folds: []Section{SectionSessions}, usage: 13},
 		{rows: 28, folds: []Section{SectionSessions}, usage: 13},
-		// SESSIONS, then COMING UP and LATELY fold, neither fitting again;
-		// as the last step, they open short in the rows left blank, where
-		// their short form and the blank row before it fit.
+		// Neither fits again once folded, so they open short in the rows left blank.
 		{rows: 27, folds: []Section{SectionSessions}, short: lists, usage: 13},
 		{rows: 26, folds: []Section{SectionSessions}, short: lists, usage: 13},
 		{rows: 25, folds: []Section{SectionSessions, SectionComing, SectionLately}, usage: 13},
 		{rows: 23, folds: []Section{SectionSessions, SectionComing, SectionLately}, usage: 13},
-		// ROUTING folds too; it doesn't fit again, but COMING UP and LATELY,
-		// folded before it, do, where SESSIONS doesn't; then, folded, they
-		// open short in the rows left blank.
+		// ROUTING doesn't fit again, but the lists, folded before it, do where SESSIONS doesn't.
 		{rows: 22, folds: []Section{SectionRouting, SectionSessions}, usage: 13},
 		{rows: 21, folds: []Section{SectionRouting, SectionSessions}, short: lists, usage: 13},
 		{rows: 20, folds: []Section{SectionRouting, SectionSessions}, short: lists, usage: 13},
@@ -451,12 +409,6 @@ func TestRowsShortSectionsFoldInTurnThenWhatFitsUnfoldsTheLastFoldedFirstAndUSAG
 	}
 }
 
-// Two groups folded early, each fitting again alone but not together, tell
-// the group folded last from the first: with SESSIONS at 3 rows, in 22,
-// SESSIONS, COMING UP and LATELY, then ROUTING fold; COMING UP and LATELY,
-// folded after SESSIONS, unfold before it, and leave it no room. With every
-// section shown, at 73x43, SESSIONS, COMING UP and LATELY fold, and at
-// 108x32, SESSIONS alone.
 func TestTheGroupFoldedLastUnfoldsFirst(t *testing.T) {
 	sections := shortOfRows()
 	sections[2] = sized(SectionSessions, 3, 3)
@@ -539,11 +491,6 @@ func TestNoBlankRowLiesBetweenTwoFoldedHeadingsAndOneLiesBesideEachUnfolded(t *t
 	}
 }
 
-// The rows to spare switch on USAGE's big bars and ROUTING's two rows of
-// trace, each where it fits beside what's on, the big bars first where both
-// do; once on, a form stays on as the rows grow, so the big bars come in
-// only where they fit beside ROUTING's trace. COMING UP and LATELY take
-// what's left, a line at a time, the rest empty at the foot.
 func TestRowsToSpareSwitchOnTheBigBarsAndROUTINGEachWhereItFitsBesideWhatsOn(t *testing.T) {
 	sections := []section{
 		sized(SectionUsage, 13, 35), sized(SectionRouting, 6, 11),
@@ -627,8 +574,6 @@ func TestOnAPhoneCOMINGUPAndLATELYEachGrowALineAtATimeInTurnAndCOMINGUPUnfoldsAl
 		{rows: 30, coming: 9, lately: 14},
 		{rows: 10, coming: 8, lately: 1, latelyFold: true},
 		{rows: 7, coming: 5, lately: 1, latelyFold: true},
-		// Both folded, the rows left blank holding COMING UP's short form,
-		// which never grows, over LATELY's folded heading.
 		{rows: 6, coming: 3, lately: 1, latelyFold: true},
 		{rows: 5, coming: 3, lately: 1, latelyFold: true},
 		{rows: 4, coming: 1, lately: 1, comingFold: true, latelyFold: true},
@@ -722,10 +667,8 @@ func TestTheLayoutChangesOnlyOnAKeyOrAResizeNeverOnItsOwn(t *testing.T) {
 		t.Errorf("off the Overview, LayoutOf gives a layout, want none")
 	}
 
-	// At 160x36, with six running, USAGE gives way its blank rows between
-	// accounts so SESSIONS keeps a session and how many more; with none,
-	// it keeps them. The step stays as kept as the sessions stop, and a
-	// resize makes it afresh.
+	// With six running USAGE gives way so SESSIONS keeps a session; with none it wouldn't. The
+	// layout kept holds the step till a resize.
 	leaned := frameOf(160, 36)
 	leaned.Sections, leaned.Sessions = f.Sections, flippingSessions()
 	leaned.Layout = leaned.LayoutOf(doc, now)
@@ -772,8 +715,6 @@ func TestTheLayoutChangesOnlyOnAKeyOrAResizeNeverOnItsOwn(t *testing.T) {
 	}
 }
 
-// A session's page over the Overview hides it: LayoutOf builds none of its
-// sections to lay out, giving the zero Layout, as off the Overview.
 func TestUnderASessionsPageTheOverviewIsLaidOutNotAtAll(t *testing.T) {
 	doc := threeRouted()
 	f := frameOf(160, 40)
@@ -788,8 +729,6 @@ func TestUnderASessionsPageTheOverviewIsLaidOutNotAtAll(t *testing.T) {
 	}
 }
 
-// unreadOf is doc with nothing read yet of its accounts, as the router
-// lists them before its first read: no windows.
 func unreadOf(doc status.Document) status.Document {
 	doc.Accounts = slices.Clone(doc.Accounts)
 	for i, a := range doc.Accounts {
@@ -856,10 +795,6 @@ func TestTheLayoutIsMadeAfreshAsASectionsShapeMovesNeverAsSessionsStartOrLinesCo
 	}
 }
 
-// A frame built builds its sections once, and each look it takes after
-// shares them: a copy of it changed after it was built, here with sessions
-// started, which SESSIONS lists and ROUTING counts, draws them, lays them out
-// and numbers them as they were built.
 func TestAFrameBuiltLooksAtTheSectionsItBuilt(t *testing.T) {
 	doc := threeRouted()
 	f := frameOf(160, 50)
@@ -880,9 +815,6 @@ func TestAFrameBuiltLooksAtTheSectionsItBuilt(t *testing.T) {
 	}
 }
 
-// The watch sets a frame's Layout, KeyLine and Brightened as it stands
-// since the frame was built, and a card opens over it: the sections draw
-// none of them, so a frame built draws as one built afresh with them.
 func TestAFrameBuiltDrawsAsOneAfreshWhatItsSectionsDrawNoneOf(t *testing.T) {
 	doc := threeRouted()
 	f := frameOf(160, 40)
@@ -1043,9 +975,6 @@ func TestTheBodyOfASectionNotFoldedHasItsTargetsWhereItsLaidOut(t *testing.T) {
 	}
 }
 
-// The Overview has no focus, GRAPHS gone, so no account's row is a click's
-// target, in USAGE or ROUTING, however USAGE groups its windows, scrolled
-// or not.
 func TestNoAccountsRowOnTheOverviewIsATarget(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -1088,9 +1017,6 @@ func TestAFrameBuiltBuildsItsSectionsAfreshOfAnotherDocument(t *testing.T) {
 	}
 }
 
-// sameLayout reports whether two layouts are one: made for the same, each
-// section given the same rows and fold, and SESSIONS' rows kept in the same
-// order.
 func sameLayout(a, b Layout) bool {
 	return reflect.DeepEqual(a, b)
 }

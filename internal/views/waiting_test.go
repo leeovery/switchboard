@@ -6,9 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A session waits for its answer while a request of it asks, is throttled,
-// to go out again, or is refused, before it goes out again elsewhere; never
-// while it answers, is idle, or has ended.
 func TestASessionWaitsWhileARequestOfItHasNoAnswer(t *testing.T) {
 	waits := map[views.Doing]bool{
 		views.Idle: false, views.Asking: true, views.Answering: false,

@@ -11,51 +11,33 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// roomAt is the room a window is to have at a time from the moment's Now,
-// and whether it's known to draw.
 type roomAt struct {
 	after time.Duration
 	room  float64
 	known bool
 }
 
-// A window's room ahead falls straight from the room now to where it runs
-// out, its floor its cap where its reserve holds, else empty, then keeps
-// that floor to its reset; or, where it lasts, straight to the room it
-// leaves at its reset. A limit holding it leaves none till it lifts, its cap
-// the room the cap leaves till its reset. Past its reset it has all of it.
-// Nothing is drawn before now, nor of a window with nothing to go by.
 func TestTheRoomAWindowHasAheadByItsProjection(t *testing.T) {
-	// The week, 60% used three days in, runs out two days on at its pace;
-	// keeping a tenth back, it reaches its cap a day and a half on.
+	// Three days in, 60% used runs out in two days, or reaches a tenth's
+	// reserve in a day and a half.
 	runningOut := readAt("work", windowIn("5h", 0.1, 4*time.Hour), windowIn("7d", 0.6, 4*day))
 	reserved := with(runningOut, reserving)
-	// The week, 30% used three days in, heads for 70% by its reset.
+	// Three days in, 30% used heads for 70% by its reset.
 	lasting := readAt("work", windowIn("5h", 0.1, 4*time.Hour), windowIn("7d", 0.3, 4*day))
-	// A limit naming no window holds every window for an hour.
 	holding := func(a *status.Account) { a.Limit = status.Limit{Until: built.Add(time.Hour)} }
-	// Its last read failed, so it's stale.
 	failed := func(a *status.Account) { a.Error = "HTTP 529 · Overloaded" }
-	// The session, read spent, back at its reset in two hours.
 	spent := readAt("work", spentIn("5h", 1, 2*time.Hour), windowIn("7d", 0.3, 4*day))
-	// The session, at a 10% reserve's cap, resets in two hours.
 	capped := with(readAt("work", windowIn("5h", 0.92, 2*time.Hour), windowIn("7d", 0.3, 4*day)), reserving)
-	// The session, read at 0.95, past a 10% reserve's cap, held by a limit
-	// naming it for an hour, resets in two.
-	// The session read spent, and at a 10% reserve's cap, each with no
-	// reset known.
 	spentNoReset := readAt("work", quota.Window{Key: "5h", Label: "Session", Utilization: 1, Status: quota.StatusRejected}, windowIn("7d", 0.3, 4*day))
 	cappedNoReset := with(readAt("work", quota.Window{Key: "5h", Label: "Session", Utilization: 0.92}, windowIn("7d", 0.3, 4*day)), reserving)
 	heldAtCap := with(readAt("work", windowIn("5h", 0.95, 2*time.Hour), windowIn("7d", 0.3, 4*day)), func(a *status.Account) {
 		a.Reserve = 0.1
 		a.Limit = status.Limit{Windows: []string{"5h"}, Until: built.Add(time.Hour)}
 	})
-	// The session, at 1.2 an hour lately, 85% used, runs out 7m30s after it
-	// was read.
+	// From 85%, at 1.2 an hour, it runs out 7m30s after it was read.
 	pressed := statustest.Routed{Account: readAt("work", windowIn("5h", 0.85, 2*time.Hour)), Rate: 1.2}
-	// The session reset an hour ago, so lapsed till a request starts it.
 	lapsed := readAt("work", windowIn("5h", 0.3, -time.Hour), windowIn("7d", 0.3, 4*day))
-	// The session, five minutes in, too new to say where it's heading.
+	// Five minutes in, too new to say where it's heading.
 	fresh := readAt("work", windowIn("5h", 0.01, 4*time.Hour+55*time.Minute), windowIn("7d", 0.3, 4*day))
 	nothing := []roomAt{{after: -time.Minute}, {}, {after: time.Hour}, {after: 5 * day}}
 	tests := []struct {
@@ -217,14 +199,6 @@ func TestTheRoomAWindowHasAheadByItsProjection(t *testing.T) {
 	}
 }
 
-// At every hard moment, the room ahead agrees with the moment's own
-// projection: the room now at Now, its floor where it runs out, at Out.At,
-// and the room its heading leaves at its reset where it lasts; at its cap, the
-// room its cap leaves; held by a limit, none till it has room again, at Back,
-// and held with its account by its cap, the room its use leaves till its
-// account is back, At, then as the course of the kind it's once that lifts,
-// and so for ever where that isn't known; all of it past its reset, but for
-// that; and something to draw just where the window has a course ahead.
 func TestTheRoomAheadAgreesWithTheMomentsProjection(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -238,8 +212,6 @@ func TestTheRoomAheadAgreesWithTheMomentsProjection(t *testing.T) {
 	}
 }
 
-// checkRoomAhead checks the room ahead of account a's window w, at moment m,
-// against the moment's projection of it.
 func checkRoomAhead(t *testing.T, m status.Moment, a status.AccountNow, w status.WindowNow) {
 	t.Helper()
 	runs, lasts := w.Kind == status.WindowRunsOut, w.Kind == status.WindowOpen && w.Out.Kind == score.OnPace
@@ -280,10 +252,6 @@ func checkRoomAhead(t *testing.T, m status.Moment, a status.AccountNow, w status
 	}
 }
 
-// checkHeldAhead checks the room ahead of account a's window w, which a limit
-// or its account's hold holds at moment m, as expect checks a room: the room
-// held given till it's back, At; then, before its reset, as the course of the
-// kind it's once that lifts goes, as an unheld window of that kind's does.
 func checkHeldAhead(t *testing.T, m status.Moment, a status.AccountNow, w status.WindowNow, held float64, expect func(time.Time, float64, string)) {
 	t.Helper()
 	expect(m.Now, held, "now, held")

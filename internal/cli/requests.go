@@ -19,14 +19,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// requestsOptions are the requests command's flags.
 type requestsOptions struct {
 	session, account, since, pool string
 	form                          formFlags
 }
 
-// idFlags are the flags that take an id, and what each is the id of, for the
-// error that says so when one is given none.
 var idFlags = []struct{ flag, of string }{{flag: "session", of: "a session"}, {flag: "account", of: "an account"}}
 
 func newRequestsCommand(a *app) *cobra.Command {
@@ -70,9 +67,6 @@ prints the JSON, and --pretty the text, wherever stdout is.`,
 	return cmd
 }
 
-// ledgerArgs checks the command line of a command that reads the ledger: it
-// fails for a flag that takes an id given none, a --since it can't read, and
-// any argument.
 func (a *app) ledgerArgs(cmd *cobra.Command, args []string) error {
 	for _, id := range idFlags {
 		if f := cmd.Flags().Lookup(id.flag); f != nil && f.Changed && f.Value.String() == "" {
@@ -87,10 +81,6 @@ func (a *app) ledgerArgs(cmd *cobra.Command, args []string) error {
 	return noArgs(cmd, args)
 }
 
-// ledgerState returns the config and the state directory, which the request
-// ledger and the readings history are in. It fails without a config, as
-// every command that reads one does, where the state directory can't be
-// found, or while the history waits on its move onto the accounts' ids.
 func (a *app) ledgerState() (*config.Config, string, error) {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -106,9 +96,6 @@ func (a *app) ledgerState() (*config.Config, string, error) {
 	return cfg, dir, nil
 }
 
-// pricing is the price table, cfg's prices in place of its own, warning of
-// each model cfg prices that the table doesn't know but whose every price it
-// doesn't give, which is left unpriced.
 func pricing(cfg *config.Config) ledger.Table {
 	table, passed := ledger.Pricing.With(cfg.Prices)
 	for _, id := range passed {
@@ -118,21 +105,13 @@ func pricing(cfg *config.Config) ledger.Table {
 	return table
 }
 
-// requestsRead is what requests reads as its options ask: the pool whose
-// lines it reads, the config as its pools stand, and whether the pool is
-// still to be told by the lines read, as linesIn tells it.
 type requestsRead struct {
-	pool   filedPool
-	cfg    *config.Config
+	pool filedPool
+	cfg  *config.Config
+	// The pool is still to be told by the lines read.
 	untold bool
 }
 
-// requestsPool returns what requests reads as opts ask, of the files in the
-// state directory dir: the pool named, else the one the verbs act on, as
-// filedPool has it of cfg. A verb given a session or an account, and no
-// pool, reads the pool it's in now, cfg as pooledConfig has it, failing
-// where the pools can't be told: a session's, told by its lines; an
-// account's, as accountIn places it, else told by its lines.
 func (a *app) requestsPool(ctx context.Context, cfg *config.Config, dir string, opts requestsOptions) (requestsRead, error) {
 	if opts.pool != "" || opts.session == "" && opts.account == "" {
 		pool, pooled, err := a.filedPool(ctx, cfg, dir, opts.pool)
@@ -149,7 +128,6 @@ func (a *app) requestsPool(ctx context.Context, cfg *config.Config, dir string, 
 	return requestsRead{pool: pool, cfg: pooled, untold: !placed}, err
 }
 
-// requests prints the ledger's lines as opts ask.
 func (a *app) requests(ctx context.Context, out io.Writer, opts requestsOptions) error {
 	cfg, dir, err := a.ledgerState()
 	if err != nil {
@@ -183,12 +161,6 @@ func (a *app) requests(ctx context.Context, out io.Writer, opts requestsOptions)
 	return writeRequests(out, views.RequestLines(lines, names().WithMoved(pool.moved(read.cfg))), from, now)
 }
 
-// requested are the lines of the files in the state directory dir that
-// requests prints, read as read has them, arrived from from on, kept as
-// opts ask, and the pool they're of: of a pool still to be told, every
-// pool's lines, those of the pool the lines telling it tell, as linesIn has
-// them. It fails where a session is named by the start of several
-// sessions' ids, and where the pool told can't be read.
 func (a *app) requested(read requestsRead, dir string, opts requestsOptions, from time.Time) (iter.Seq[ledger.Held], filedPool, error) {
 	pool := read.pool
 	lines := a.requestLines(pool, dir, read.cfg, from)
@@ -209,10 +181,8 @@ func (a *app) requested(read requestsRead, dir string, opts requestsOptions, fro
 	return views.OnAccount(lines, opts.account), pool, nil
 }
 
-// telling are those of lines that tell the pool a verb given a session or
-// an account, and no pool, reads: all of them, a session's, where one is
-// given, as a session's pool now is its own, whatever account is given
-// beside it; else the account's.
+// With a session given, its lines alone tell the pool, whatever account is
+// given beside it.
 func telling(lines iter.Seq[ledger.Held], opts requestsOptions) iter.Seq[ledger.Held] {
 	if opts.session != "" {
 		return lines
@@ -220,8 +190,6 @@ func telling(lines iter.Seq[ledger.Held], opts requestsOptions) iter.Seq[ledger.
 	return views.OnAccount(lines, opts.account)
 }
 
-// writeLines writes each of lines as the ledger holds it, its schema first, a
-// line each, the label of the pool it names after it, as label labels it.
 func writeLines(out io.Writer, lines iter.Seq[ledger.Held], label func(pool string) string) error {
 	for h := range lines {
 		var poolLabel string
@@ -235,8 +203,6 @@ func writeLines(out io.Writer, lines iter.Seq[ledger.Held], label func(pool stri
 	return nil
 }
 
-// writeRequests writes rows as requests' text, a table a day, a row each,
-// times in now's time zone, or says there were none since from.
 func writeRequests(out io.Writer, rows iter.Seq[views.RequestLine], from, now time.Time) error {
 	at := func(r views.RequestLine) time.Time { return r.At }
 	row := func(r views.RequestLine) []string { return requestRow(r, now) }
@@ -244,17 +210,11 @@ func writeRequests(out io.Writer, rows iter.Seq[views.RequestLine], from, now ti
 	return err
 }
 
-// requestRow is the row of the request r, at now: when it arrived, to the
-// second in now's time zone, its session's id cut short, the model it asked
-// for, the account that answered it, as its Said names it, its status, its
-// tokens in and out, and how long it took.
 func requestRow(r views.RequestLine, now time.Time) []string {
 	return []string{prose.ToTheSecond(now, r.At), orNone(status.ShortID(prose.Clean(r.Session))), orNone(prose.Clean(r.Model)),
 		orNone(r.Said()), r.Outcome(), tokensInOut(r), took(r.Took)}
 }
 
-// tokensInOut says how many tokens a request's answer's usage counts in and
-// out, as "185k in, 845 out": "" for one that gave none.
 func tokensInOut(r views.RequestLine) string {
 	if !r.Metered {
 		return ""
@@ -262,8 +222,6 @@ func tokensInOut(r views.RequestLine) string {
 	return prose.Tokens(r.In) + " in, " + prose.Tokens(r.Out) + " out"
 }
 
-// took says how long a request took, as prose.Seconds says it: a dash where
-// it isn't known.
 func took(d *time.Duration) string {
 	if d == nil {
 		return dash
@@ -271,11 +229,8 @@ func took(d *time.Duration) string {
 	return prose.Seconds(*d)
 }
 
-// dash stands, in the data verbs' text, for what there's none of, or isn't
-// known.
 const dash = "-"
 
-// orNone is text, or a dash standing for none.
 func orNone(text string) string {
 	if text == "" {
 		return dash

@@ -14,16 +14,12 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// shaped is what an id is at its shortest: four characters, lowercase
-// letters and digits, a letter first.
 var shaped = regexp.MustCompile(`^[a-z][a-z0-9]{3}$`)
 
-// reservedOrganization derives, at its shortest, the word pin takes for
-// routing: found by searching, as one organization in about a million does.
+// Found by searching: it derives the word pin takes for routing.
 const reservedOrganization = "test-org-131599"
 
-// The id an organization derives is the same on every Mac and every build:
-// these are pinned, as a change would give every account a new id.
+// Pinned: a change would give every account a new id.
 func TestDeriveIsTheSameEverywhere(t *testing.T) {
 	tests := []struct {
 		organization, want string
@@ -41,8 +37,6 @@ func TestDeriveIsTheSameEverywhere(t *testing.T) {
 	}
 }
 
-// An organization spells the id it derives, at its shortest and lengthened,
-// in any case, and none other.
 func TestAnOrganizationSpellsTheIDsItDerives(t *testing.T) {
 	lengthened := identity.Record{}.Derive("test-org-work", []string{"b6s7"})
 	for _, tt := range []struct {
@@ -61,9 +55,6 @@ func TestAnOrganizationSpellsTheIDsItDerives(t *testing.T) {
 	}
 }
 
-// Every id derived is four characters, lowercase letters and digits, a
-// letter first, any letter, and any of the 36 after it; and the same derived
-// again.
 func TestDerivedIDsAreShapedAsIDsAre(t *testing.T) {
 	var ids []string
 	for n := range 2000 {
@@ -77,10 +68,6 @@ func TestDerivedIDsAreShapedAsIDsAre(t *testing.T) {
 	checkShaped(t, ids)
 }
 
-// An id the record holds for another account, or a configured account has,
-// lengthens the one derived by a character, spelled on from the same hash, as
-// many times as it takes; the one the record has for the organization itself
-// is its own, whatever it is.
 func TestDeriveLengthensAnIDHeldByAnother(t *testing.T) {
 	const work = "test-org-work"
 	tests := []struct {
@@ -191,7 +178,6 @@ func TestDeriveLengthensAnIDHeldByAnother(t *testing.T) {
 	}
 }
 
-// Every random id is shaped as a derived one is.
 func TestRandomIDsAreShapedAsIDsAre(t *testing.T) {
 	seeded := rand.NewChaCha8([32]byte{})
 	ids := make([]string, 2000)
@@ -201,9 +187,6 @@ func TestRandomIDsAreShapedAsIDsAre(t *testing.T) {
 	checkShaped(t, ids)
 }
 
-// A random id is never one the record holds, as an id or as one an account
-// had before switchboard made ids, nor one a configured account has, in any
-// case, nor the word pin takes for routing: it's drawn again.
 func TestRandomIDsAreNeverOnesHeld(t *testing.T) {
 	reserved := sha256.Sum256([]byte(reservedOrganization))
 	first, second, third := draw(1), draw(2), draw(3)
@@ -241,9 +224,6 @@ func TestRandomIDsAreNeverOnesHeld(t *testing.T) {
 	}
 }
 
-// Random fails where what it draws from does, as when it runs out before
-// drawing an id that isn't held, and where it draws only held ones, giving up
-// rather than drawing for good.
 func TestRandomFailsWhereItsDrawDoes(t *testing.T) {
 	first := draw(1)
 	held := identity.Record{Accounts: []identity.Entry{{ID: random(t, identity.Record{}, nil, bytes.NewReader(first))}}}
@@ -267,13 +247,10 @@ func TestRandomFailsWhereItsDrawDoes(t *testing.T) {
 	}
 }
 
-// draw is a draw of random bytes, as many as Random takes for an id, each
-// the byte given.
 func draw(b byte) []byte {
 	return bytes.Repeat([]byte{b}, sha256.Size)
 }
 
-// endless draws the byte it is, for good.
 type endless byte
 
 func (e endless) Read(p []byte) (int, error) {
@@ -283,8 +260,6 @@ func (e endless) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// random returns the random id the record gives, drawn from rand, the
-// configured accounts' ids being configured.
 func random(t *testing.T, record identity.Record, configured []string, rand io.Reader) string {
 	t.Helper()
 	id, err := record.Random(rand, configured)
@@ -294,8 +269,6 @@ func random(t *testing.T, record identity.Record, configured []string, rand io.R
 	return id
 }
 
-// checkShaped fails the test unless every id is shaped as an id is, and,
-// between them, every letter starts one, and every character follows.
 func checkShaped(t *testing.T, ids []string) {
 	t.Helper()
 	firsts, rests := map[rune]bool{}, map[rune]bool{}

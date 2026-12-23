@@ -13,10 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// stackAt is when the pool's stack is built in its tests: 14:20 on
-// Wednesday 14 October 2026, charted across 168 columns, an hour each, from
-// 14:20 the day before, so now's is the 25th, column 24, and each column
-// after it stands for its middle, column 24 + k for k hours and a half on.
+// 168 columns of an hour from 14:20 the day before, so now's is column 24 and
+// column 24+k stands for k and a half hours on.
 var stackAt = time.Date(2026, 10, 14, 14, 20, 0, 0, time.UTC)
 
 const (
@@ -24,18 +22,12 @@ const (
 	stackNow     = 24
 )
 
-// stackReset is when the week resets in the stack's tests: four days on, so
-// it's three days in.
 var stackReset = stackAt.Add(4 * quota.Day)
 
-// stackRead is a reading of the week of the account with the given id, at the
-// use given, resetting at stackReset, read at at.
 func stackRead(id string, at time.Time, used float64) readings.Reading {
 	return readings.Reading{At: at, Account: id, Key: claude.WeekWindow, Utilization: used, ResetsAt: stackReset, Source: readings.FromAnswer}
 }
 
-// weekAccount is the account with the given id, read at now, its week used
-// as given, resetting at reset, each change made to it.
 func weekAccount(id string, now time.Time, used float64, reset time.Time, changes ...func(*status.Account)) status.Account {
 	a := status.Account{
 		ID: id, Label: id, TokenSet: true, FetchedAt: now,
@@ -47,24 +39,17 @@ func weekAccount(id string, now time.Time, used float64, reset time.Time, change
 	return a
 }
 
-// endedSubscription is how a read of an account whose subscription has ended
-// fails: its organization's login refused.
 const endedSubscription = "HTTP 403 · OAuth authentication is currently not allowed for this organ"
 
-// keeping has the account keep back the reserve given.
 func keeping(reserve float64) func(*status.Account) {
 	return func(a *status.Account) { a.Reserve = reserve }
 }
 
-// stackFrom is what the pool's stack is built from at now, of the router's
-// document of the accounts given then and the readings given, read through
-// now, across stackColumns.
 func stackFrom(now time.Time, read []readings.Reading, accounts ...status.Account) views.PoolStackFrom {
 	doc := status.Document{GeneratedAt: now, Source: status.SourceRouter, Router: status.Health{Healthy: true}, Accounts: accounts}
 	return views.PoolStackFrom{Moment: doc.At(now, claude.Policy()), Readings: read, ReadThrough: now, Columns: stackColumns}
 }
 
-// pinnedStack is from, the global pin naming the accounts with the given ids.
 func pinnedStack(from views.PoolStackFrom, accounts []status.Account, ids ...string) views.PoolStackFrom {
 	doc := status.Document{GeneratedAt: stackAt, Source: status.SourceRouter, Router: status.Health{Healthy: true}, Accounts: accounts}
 	doc.Pin = status.Pin{Accounts: ids, Since: stackAt.Add(-time.Hour)}
@@ -72,8 +57,6 @@ func pinnedStack(from views.PoolStackFrom, accounts []status.Account, ids ...str
 	return from
 }
 
-// stackedOf is the room of the account with the given id in the stack, by
-// column: nil where the stack hasn't it.
 func stackedOf(s views.PoolStack, id string) []views.AccountRoom {
 	for _, a := range s.Accounts {
 		if a.ID == id {
@@ -83,13 +66,10 @@ func stackedOf(s views.PoolStack, id string) []views.AccountRoom {
 	return nil
 }
 
-// near reports whether got is want, to within a rounding.
 func near(got, want float64) bool {
 	return math.Abs(got-want) < 1e-9
 }
 
-// The pool's stack is charted over Runway's week view, its timeline the live
-// week's at the width given, keyed by the week view's window.
 func TestThePoolsStackIsChartedOverRunwaysWeek(t *testing.T) {
 	from := stackFrom(stackAt, nil, weekAccount("work", stackAt, 0.3, stackReset), weekAccount("personal", stackAt, 0.3, stackReset))
 	got := views.PoolStack{}.Look(from)
@@ -106,10 +86,6 @@ func TestThePoolsStackIsChartedOverRunwaysWeek(t *testing.T) {
 	}
 }
 
-// Before now's column, each account's room is its room then, as RoomThen
-// judges it at the column's moment, its middle: none known before the first
-// reading of it, then its floor less its use as last read, so an account
-// keeping a reserve counts its room to its cap. Now's is its room now.
 func TestThePoolsStackBeforeNowIsEachAccountsRoomThen(t *testing.T) {
 	read := []readings.Reading{
 		stackRead("personal", stackAt.Add(-28*time.Hour), 0.2),
@@ -120,8 +96,8 @@ func TestThePoolsStackBeforeNowIsEachAccountsRoomThen(t *testing.T) {
 	}
 	from := stackFrom(stackAt, read, weekAccount("work", stackAt, 0.6, stackReset, keeping(0.2)), weekAccount("personal", stackAt, 0.3, stackReset))
 	got := views.PoolStack{}.Look(from)
-	// work's first reading, at 20:00, falls in column 5, after its middle;
-	// its second, at 08:00, in column 17, after its middle too.
+	// work is first read at 20:00, after column 5's middle, and again at 08:00,
+	// after column 17's.
 	work := func(c int) views.AccountRoom {
 		switch {
 		case c <= 5:
@@ -147,13 +123,8 @@ func TestThePoolsStackBeforeNowIsEachAccountsRoomThen(t *testing.T) {
 	}
 }
 
-// Before now's column, each account's room then is counted to the floor the
-// reserve its reading recorded gives, holding till its window's next line, a
-// pin's 0 among them, and to today's only where a line recorded none: so a
-// reserve changed since leaves the pool's past room as it was.
 func TestThePoolsStackBeforeNowCountsToTheReserveEachReadingRecorded(t *testing.T) {
-	// work's week at a half from 20:00 yesterday, column 5's end, and
-	// recorded again at 08:00, column 17's end.
+	// work's week at a half, recorded at column 5's end and again at column 17's.
 	first, second := stackAt.Add(-18*time.Hour-20*time.Minute), stackAt.Add(-6*time.Hour-20*time.Minute)
 	under := func(r readings.Reading, reserve float64) readings.Reading {
 		r.Reserve = new(reserve)
@@ -167,8 +138,7 @@ func TestThePoolsStackBeforeNowCountsToTheReserveEachReadingRecorded(t *testing.
 	tests := []struct {
 		name          string
 		first, second readings.Reading
-		// before and after are work's room in the columns before and after
-		// its second line; today's reserve is a tenth.
+		// work's room either side of its second reading.
 		before, after float64
 	}{
 		{name: "a fifth, then a tenth", first: under(stackRead("work", first, 0.5), 0.2), second: restated(0.1), before: 0.3, after: 0.4},
@@ -190,24 +160,19 @@ func TestThePoolsStackBeforeNowCountsToTheReserveEachReadingRecorded(t *testing.
 	}
 }
 
-// From now on, each account's room is its room by its projection at each
-// column's moment, as RoomAhead has it, counted as the room left to use
-// before its floor: falling to where it runs out, then none to its reset,
-// then all of it, its floor; held by its limit, none till it lifts; at its
-// cap, none to its reset; and where nothing's projected, its room now, held.
 func TestThePoolsStackAheadIsEachAccountsRoomByItsProjection(t *testing.T) {
 	type at struct {
 		k    int
 		room float64
 	}
-	// The hours on from now column stackNow + k stands for.
+	// Hours on from now that column stackNow+k stands for.
 	on := func(k int) float64 { return float64(k) + 0.5 }
 	tests := []struct {
 		name    string
 		account status.Account
 		want    []at
 	}{
-		// 60% used three days in, it runs out two days on, at 48 hours.
+		// 60% used 3 days in, it runs out at 48 hours.
 		{name: "running out", account: weekAccount("work", stackAt, 0.6, stackReset), want: []at{
 			{k: 0, room: 0.4},
 			{k: 1, room: 0.4 - 0.2*on(1)/24},
@@ -225,7 +190,7 @@ func TestThePoolsStackAheadIsEachAccountsRoomByItsProjection(t *testing.T) {
 			{k: 95, room: 0},
 			{k: 96, room: 0.8},
 		}},
-		// 30% used three days in, it heads for 70% by its reset.
+		// 30% used 3 days in, it heads for 70% by its reset.
 		{name: "lasting", account: weekAccount("work", stackAt, 0.3, stackReset), want: []at{
 			{k: 0, room: 0.7},
 			{k: 1, room: 0.7 - 0.1*on(1)/24},
@@ -239,7 +204,7 @@ func TestThePoolsStackAheadIsEachAccountsRoomByItsProjection(t *testing.T) {
 			{k: 1, room: 0},
 			{k: 96, room: 1},
 		}},
-		// Keeping a tenth, at 92% it's past its cap, 0.9.
+		// Keeping a tenth, 92% is past its cap of 0.9.
 		{name: "at its cap", account: weekAccount("work", stackAt, 0.92, stackReset, keeping(0.1)), want: []at{
 			{k: 0, room: 0},
 			{k: 1, room: 0},
@@ -288,26 +253,18 @@ func TestThePoolsStackAheadIsEachAccountsRoomByItsProjection(t *testing.T) {
 	}
 }
 
-// An account keeping a reserve has the room then and the room ahead counted
-// alike, to its cap, so its room meets at now without a step: the last
-// column before now's as read, now's, and the first after, a column's fall
-// on.
 func TestThePoolsStackMeetsAtNowForAnAccountKeepingAReserve(t *testing.T) {
 	read := []readings.Reading{stackRead("work", stackAt.Add(-2*time.Hour), 0.6), stackRead("personal", stackAt.Add(-2*time.Hour), 0.3)}
 	from := stackFrom(stackAt, read, weekAccount("work", stackAt, 0.6, stackReset, keeping(0.2)), weekAccount("personal", stackAt, 0.3, stackReset))
 	rooms := stackedOf(views.PoolStack{}.Look(from), "work")
 	before, now, after := rooms[stackNow-1].Room, rooms[stackNow].Room, rooms[stackNow+1].Room
-	// A day's fall, 0.2, an hour and a half of it.
+	// A day's fall is 0.2, and this is 1.5 hours of it.
 	fall := 0.2 * 1.5 / 24
 	if !near(before, 0.2) || !near(now, 0.2) || !near(after, now-fall) {
 		t.Errorf("work's room is %v, %v at now, then %v; want 0.2, 0.2, then %v", before, now, after, now-fall)
 	}
 }
 
-// The stack holds the pool's accounts alone, as the pool counts them, in the
-// config's order: none the global pin leaves out, one where it names one,
-// and none where there's no pool, as of one account, nor where the pool has
-// no week, nor where there are no columns.
 func TestThePoolsStackHoldsThePoolsAccountsAlone(t *testing.T) {
 	accounts := []status.Account{
 		weekAccount("work", stackAt, 0.3, stackReset), weekAccount("personal", stackAt, 0.4, stackReset), weekAccount("side", stackAt, 0.5, stackReset),
@@ -348,11 +305,6 @@ func TestThePoolsStackHoldsThePoolsAccountsAlone(t *testing.T) {
 	}
 }
 
-// A look judges the stack's past once, an account a column, and holds each
-// column while what it's judged from by its moment stands: the next look a
-// second on, or with a reading gained at now, judges none; ten minutes on,
-// when the timeline moves to its next ten minutes and every column's moment
-// with it, judges them all again. Each builds the stack a first look would.
 func TestALookJudgesThePoolsStackOnceWhileWhatItsJudgedFromStands(t *testing.T) {
 	read := []readings.Reading{stackRead("work", stackAt.Add(-30*time.Hour), 0.5), stackRead("personal", stackAt.Add(-30*time.Hour), 0.2)}
 	at := func(d time.Duration, read []readings.Reading) views.PoolStackFrom {
@@ -388,15 +340,10 @@ func TestALookJudgesThePoolsStackOnceWhileWhatItsJudgedFromStands(t *testing.T) 
 	}
 }
 
-// sameStacked reports whether a and b are the one account's room alike.
 func sameStacked(a, b views.PoolStackAccount) bool {
 	return a.ID == b.ID && a.Label == b.Label && slices.Equal(a.Rooms, b.Rooms)
 }
 
-// Across the clocks going back, Runway's week is still a week of columns an
-// hour each by the clock that doesn't change: the past judged once a column
-// at its middle, and the room ahead falling evenly across the change, at 2:00
-// on Sunday 25 October 2026 in London, six hours after now.
 func TestThePoolsStackAcrossTheClocksGoingBack(t *testing.T) {
 	london, err := time.LoadLocation("Europe/London")
 	if err != nil {
@@ -419,7 +366,7 @@ func TestThePoolsStackAcrossTheClocksGoingBack(t *testing.T) {
 		t.Errorf("the past was judged at %v, want each column's middle once an account, %v", judged, want)
 	}
 	work := stackedOf(got, "work")
-	// 60% used three days in, it falls 0.2 a day, so a column's 0.2 / 24.
+	// 60% used 3 days in, it falls 0.2 a day.
 	for c := stackNow + 1; c < stackNow+12; c++ {
 		if fall := work[c].Room - work[c+1].Room; !near(fall, 0.2/24) {
 			t.Errorf("work's room falls %v from column %d to %d, want %v, an hour's", fall, c, c+1, 0.2/24)

@@ -2,33 +2,21 @@ package status
 
 import "github.com/leeovery/switchboard/internal/prose"
 
-// AccountState is an account's state in a word, as Accounts says it and
-// counts its accounts in: how it stands with the router, in fewer words than
-// ROUTING's.
 type AccountState int
 
-// The states, in the order an account's are counted in.
+// Counted and shown in this order.
 const (
-	// StateOpen is an account new sessions can go to: with room, idle, or
-	// held back from some models' requests alone, which is open to the rest.
+	// With room, idle, or held back from some models' requests only.
 	StateOpen AccountState = iota + 1
-	// StatePressure is an account under pressure.
 	StatePressure
-	// StateAtCap is an account at its cap, which holds it back, or the global
-	// pin spends.
+	// Set even if a pin spends the cap.
 	StateAtCap
-	// StateLimit is an account a limit holds back from every request.
 	StateLimit
-	// StateRefused is an account whose token was refused.
 	StateRefused
-	// StateLapsed is an account whose subscription has ended.
 	StateLapsed
-	// StateNotRead is an account whose usage isn't read: without a usable
-	// token, not read yet, or unreadable.
 	StateNotRead
 )
 
-// Word is the state in a word, as in "at cap".
 func (s AccountState) Word() string {
 	switch s {
 	case StateOpen:
@@ -49,8 +37,6 @@ func (s AccountState) Word() string {
 	return ""
 }
 
-// Means is what the state in a word means, as help keys it, of every kind
-// State puts in it.
 func (s AccountState) Means() string {
 	switch s {
 	case StateOpen:
@@ -71,9 +57,6 @@ func (s AccountState) Means() string {
 	return ""
 }
 
-// Glyph is the glyph the state's word leads with: ■ held back from every
-// request by a limit, a refusal or its subscription ended; ○ not read; and ●
-// otherwise.
 func (s AccountState) Glyph() string {
 	switch s {
 	case StateLimit, StateRefused, StateLapsed:
@@ -84,11 +67,6 @@ func (s AccountState) Glyph() string {
 	return "●"
 }
 
-// State is the state in a word of an account that stands as k with the
-// router: held back from some models' requests alone, by a limit, a refusal
-// or its cap in a model's own window, it's open, as it is to the rest, and
-// idle, open; its cap, the pool's pin spending it or not, at cap; and
-// without a usable token, or nothing read of it, not read.
 func (k RoutingKind) State() AccountState {
 	switch k {
 	case RoutingOpen, RoutingNext, RoutingIdle, RoutingModelLimited, RoutingModelRefused, RoutingModelCapped:
@@ -109,18 +87,13 @@ func (k RoutingKind) State() AccountState {
 	return 0
 }
 
-// StateCount is how many accounts are in a state.
 type StateCount struct {
 	State AccountState
 	N     int
 }
 
-// StateCounts are accounts' states counted, as in "2 open · 1 at cap".
 type StateCounts []StateCount
 
-// CountStates are the accounts' states counted, each as its RoutingKind's
-// State has it, in AccountState's order, the states none of them is in left
-// out.
 func CountStates(accounts []AccountNow) StateCounts {
 	states := make([]AccountState, len(accounts))
 	for i, a := range accounts {
@@ -129,9 +102,6 @@ func CountStates(accounts []AccountNow) StateCounts {
 	return counted(states)
 }
 
-// StateInAWord is the state in a word of the account at the moment with the
-// given id, as its RoutingKind's State has it: not read where the moment
-// doesn't have it, as an account the config has just gained.
 func (m Moment) StateInAWord(id string) AccountState {
 	if a, ok := m.Account(id); ok {
 		return a.Routing.Kind.State()
@@ -139,9 +109,6 @@ func (m Moment) StateInAWord(id string) AccountState {
 	return StateNotRead
 }
 
-// CountStatesOf are the states of the accounts with the ids given counted,
-// as CountStates counts them, each as StateInAWord has it: those the config
-// has, say, whatever the moment holds.
 func (m Moment) CountStatesOf(ids []string) StateCounts {
 	states := make([]AccountState, len(ids))
 	for i, id := range ids {
@@ -150,8 +117,6 @@ func (m Moment) CountStatesOf(ids []string) StateCounts {
 	return counted(states)
 }
 
-// counted are the states given counted, in AccountState's order, the states
-// none is in left out.
 func counted(states []AccountState) StateCounts {
 	var n [StateNotRead + 1]int
 	for _, s := range states {
@@ -166,9 +131,6 @@ func counted(states []AccountState) StateCounts {
 	return counts
 }
 
-// OpenOf is how many of the accounts counted are open, pressure counting as
-// open, as their states counted too wide for their room say it, as in "8 of
-// 10 open", and how many were counted.
 func (c StateCounts) OpenOf() (open, of int) {
 	for _, sc := range c {
 		if sc.State == StateOpen || sc.State == StatePressure {

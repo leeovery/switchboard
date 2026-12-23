@@ -18,22 +18,15 @@ import (
 	"github.com/leeovery/switchboard/internal/skill"
 )
 
-// uninstallWorld is a home with everything setup puts in place laid out in
-// it, as commands run with deps find it, launchd faked as never having
-// loaded the service, and bash the login shell, which uninstall needn't ask
-// where it reads its startup file.
+// bash is the login shell, which uninstall needn't ask where it reads its
+// startup file.
 type uninstallWorld struct {
-	deps cli.Deps
-	home string
-	// The places setup puts things, as the commands find them.
+	deps                                                                             cli.Deps
+	home                                                                             string
 	plist, routerCopy, settings, skill, link, shellDir, dataDir, configDir, stateDir string
-	// startupFiles are the shells' startup files, each holding switchboard's
-	// line after theirs.
-	startupFiles []string
+	startupFiles                                                                     []string
 }
 
-// theirs is what each startup file and Claude Code's settings hold of the
-// user's own.
 const (
 	theirs         = "export EDITOR=vi\n"
 	theirSettings  = "{\n  \"model\": \"opus\"\n}\n"
@@ -80,7 +73,6 @@ func routerCopyPath(t *testing.T, deps cli.Deps) string {
 	return own.Path()
 }
 
-// lay puts in place what setup does, and the config and the state.
 func (w *uninstallWorld) lay(t *testing.T) {
 	t.Helper()
 	writeAt(t, w.plist, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n")
@@ -111,7 +103,6 @@ func (w *uninstallWorld) lay(t *testing.T) {
 	writeAt(t, filepath.Join(w.stateDir, "ledger", "day-2026-11-08.json"), "{}\n")
 }
 
-// writeAt writes text to a file at path, making its directory.
 func writeAt(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -122,26 +113,19 @@ func writeAt(t *testing.T, path, text string) {
 	}
 }
 
-// uninstallRow is a line of uninstall's, as it prints it.
 func uninstallRow(mark, label, detail string) string {
 	return fmt.Sprintf("%s  %-12s  %s\n", mark, label, detail)
 }
 
-// uninstallEnd is what uninstall says after its pieces' lines.
 const uninstallEnd = "\nThe accounts' setup tokens stay valid on Anthropic's side until their year is out, their files removed here or not.\n" +
 	"Last, brew uninstall switchboard removes switchboard itself.\n"
 
-// keptRow is the line uninstall without --all says of what it keeps.
 var keptRow = uninstallRow("✓", "Kept", "the config, the accounts' token files and the history: switchboard uninstall --all removes them too")
 
-// removedRows are uninstall's lines for w's pieces, each removed.
 func (w *uninstallWorld) removedRows() string {
 	return w.rowsBut(nil)
 }
 
-// rowsBut are uninstall's lines for w's pieces, each removed but those
-// instead names, by their labels, which say what it gives in place of all
-// that label's lines.
 func (w *uninstallWorld) rowsBut(instead map[string]string) string {
 	var rows strings.Builder
 	said := make(map[string]bool)
@@ -168,7 +152,6 @@ func (w *uninstallWorld) rowsBut(instead map[string]string) string {
 	return rows.String()
 }
 
-// absentRows are uninstall's lines for pieces none of which is there.
 var absentRows = uninstallRow("✓", "Service", "not there") +
 	uninstallRow("✓", "Startup line", "not there") +
 	uninstallRow("✓", "Shell files", "not there") +
@@ -176,9 +159,6 @@ var absentRows = uninstallRow("✓", "Service", "not there") +
 	uninstallRow("✓", "Skill", "not there") +
 	uninstallRow("✓", "claude link", "not there")
 
-// checkPiecesGone checks nothing setup put in place is left, the user's
-// own lines and settings kept, and the notifications' app removed each time
-// uninstall ran.
 func (w *uninstallWorld) checkPiecesGone(t *testing.T, runs int) {
 	t.Helper()
 	for _, path := range []string{w.plist, w.routerCopy, w.dataDir, filepath.Dir(w.skill)} {
@@ -195,7 +175,6 @@ func (w *uninstallWorld) checkPiecesGone(t *testing.T, runs int) {
 	}
 }
 
-// checkText checks the file at path reads want.
 func checkText(t *testing.T, path, want string) {
 	t.Helper()
 	if got, err := os.ReadFile(path); err != nil || string(got) != want {
@@ -203,7 +182,6 @@ func checkText(t *testing.T, path, want string) {
 	}
 }
 
-// checkThere checks there's something at each of paths.
 func checkThere(t *testing.T, paths ...string) {
 	t.Helper()
 	for _, path := range paths {
@@ -257,7 +235,6 @@ func TestUninstallAllHonoursTheEnvironmentsPlaces(t *testing.T) {
 	state := filepath.Join(elsewhere, "state")
 	writeAt(t, configFile, "[[account]]\nid = \"work\"\n")
 	writeAt(t, filepath.Join(themes, "lake.theme"), "")
-	// Another tool's file, beside the themes.
 	writeAt(t, filepath.Join(themes, "starship.toml"), "")
 	writeAt(t, filepath.Join(state, "switchboard", "tokens", "work"), "test-token-work\n")
 	writeAt(t, filepath.Join(elsewhere, "kept"), "the user's")
@@ -281,8 +258,7 @@ func TestUninstallAllHonoursTheEnvironmentsPlaces(t *testing.T) {
 	if left := entries(t, themes); !slices.Equal(left, []string{"starship.toml"}) {
 		t.Errorf("the themes directory holds %q, want the other tool's file alone", left)
 	}
-	// The state directory XDG_STATE_HOME names is the one removed: the
-	// home's is left.
+	// The home's is left.
 	checkThere(t, filepath.Join(w.stateDir, "tokens", "work"))
 }
 
@@ -338,14 +314,10 @@ func TestUninstallAllKeepsTheConfigAndStateWhereItCantTellWhereTheExportGoes(t *
 
 func TestUninstallGoesOnPastAPieceThatFails(t *testing.T) {
 	tests := []struct {
-		name string
-		// breaks breaks a piece of w's.
-		breaks func(t *testing.T, w *uninstallWorld)
-		// instead are the lines uninstall says in place of the removed ones,
-		// by their labels, as rowsBut has them.
+		name    string
+		breaks  func(t *testing.T, w *uninstallWorld)
 		instead func(w *uninstallWorld) map[string]string
-		// kept is what's left of the piece.
-		kept func(w *uninstallWorld) []string
+		kept    func(w *uninstallWorld) []string
 	}{
 		{
 			name: "the service, as launchd can't be asked: the data directory kept for the router's copy",
@@ -466,7 +438,6 @@ func TestUninstallOffMacOSHasNoService(t *testing.T) {
 	}
 }
 
-// entries are the names of what's in dir.
 func entries(t *testing.T, dir string) []string {
 	t.Helper()
 	des, err := os.ReadDir(dir)
@@ -480,10 +451,6 @@ func entries(t *testing.T, dir string) []string {
 	return names
 }
 
-// zshIsTheLoginShell has uninstall's environment name zsh as the user's
-// login shell, which run runs, and moves zsh's startup file, switchboard's
-// line in it, into zdotdir, where only the login shell, not uninstall's
-// environment, says zsh reads it.
 func (w *uninstallWorld) zshIsTheLoginShell(t *testing.T, zdotdir string, run shell.Runner) {
 	t.Helper()
 	moved := filepath.Join(zdotdir, ".zshrc")

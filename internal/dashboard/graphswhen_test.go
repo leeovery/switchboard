@@ -11,19 +11,13 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// hoursWeekdayNames are a week's names from Monday, as the grid's rows name
-// them.
 var hoursWeekdayNames = []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
 
-// hoursLevelOf is the level the sample page shades the hour of the weekday
-// at row day at: every level in turn along each row, from the row's own.
 func hoursLevelOf(day, hour int) int {
 	return (day + hour) % shadeLevels
 }
 
-// hoursSample is a page of a week from Monday, each hour at its level as
-// hoursLevelOf has it, keyed by the cuts given, worded as the page words
-// them; Sunday known on no day, its hours at none.
+// Sunday is known on no day, so its hours are all at none.
 func hoursSample(keyCuts ...string) views.HoursPage {
 	p := views.HoursPage{Days: make([]views.HoursDay, len(hoursWeekdayNames)), KeyCuts: keyCuts, Weeks: 4, Description: "the 4 weeks to Wed 30 Sep"}
 	if len(keyCuts) > 0 {
@@ -44,8 +38,6 @@ func hoursSample(keyCuts ...string) views.HoursPage {
 	return p
 }
 
-// hoursIn is the page drawn in look, width cells wide, from the top left of
-// a canvas of its own as tall as it takes.
 func hoursIn(p views.HoursPage, look Look, width int) *canvas {
 	g := hoursGrid{page: p, look: look}
 	c := newCanvas(width, g.rows(width))
@@ -53,8 +45,6 @@ func hoursIn(p views.HoursPage, look Look, width int) *canvas {
 	return c
 }
 
-// sameHours are the cells of each of the grid's hours, from midnight's:
-// each cells, every hour alike.
 func sameHours(each int) []int {
 	cells := make([]int, hoursADay)
 	for h := range cells {
@@ -63,10 +53,6 @@ func sameHours(each int) []int {
 	return cells
 }
 
-// hoursRow is a weekday's row of tiles as it reads, each hour the cells
-// given: the tile, every cell of an hour but its last, then a gap, where an
-// hour has more than one cell; each tile at its level's glyph, as glyph
-// gives it.
 func hoursRow(cells []int, glyph func(level int) string, levelOf func(hour int) int) string {
 	var b strings.Builder
 	for h, n := range cells {
@@ -77,9 +63,6 @@ func hoursRow(cells []int, glyph func(level int) string, levelOf func(hour int) 
 	return strings.TrimRight(b.String(), " ")
 }
 
-// hoursLabels are the hours over the grid as they read, each hour the cells
-// given: every third from 00, from the 4th column, each over its hour's
-// first cell.
 func hoursLabels(cells []int) string {
 	row := []rune(strings.Repeat(" ", hoursGridX+slices.Max(cells)*hoursADay))
 	at := hoursGridX
@@ -92,11 +75,6 @@ func hoursLabels(cells []int) string {
 	return strings.TrimRight(string(row), " ")
 }
 
-// WHEN YOU WORK is a weekday's name and its hours: a tile alone an hour at
-// its least, 28; two cells an hour at its natural, 52; and growing with the
-// width it's given past that. Under its natural an hour is a cell; from it,
-// every hour is as wide as the others, ⌊(w − 4) / 24⌋ cells, a tile and a
-// gap, so the grid is of squares, the odd cells left at the row's end.
 func TestWhenYouWorksHoursShareItsWidth(t *testing.T) {
 	if got, want := hoursPart(), (flex.Part{Least: 28, Natural: 52, Grows: true}); got != want {
 		t.Errorf("WHEN YOU WORK's part is %+v, want %+v: 4 + 24 at its least, two cells an hour its natural, growing past it", got, want)
@@ -131,11 +109,6 @@ func TestWhenYouWorksHoursShareItsWidth(t *testing.T) {
 	}
 }
 
-// The grid: every third hour from 00 over its column, in text.faint; under
-// it a row a weekday in the page's order, its name in text.subtle, then from
-// the 4th column its 24 hours, each a tile ▆ in its level's viz.day ink, as
-// wide as its hour's cells but its last, a gap; a tile alone under its
-// natural. A weekday known on no day has every hour at none.
 func TestWhenYouWorkDrawsAWeekdayARowAndEveryThirdHourOverIt(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	p := hoursSample("20", "50", "90")
@@ -190,8 +163,6 @@ func TestWhenYouWorkDrawsAWeekdayARowAndEveryThirdHourOverIt(t *testing.T) {
 	}
 }
 
-// In a look that draws no shades of its own, each tile is its level's
-// glyph, by its density, as YEAR's shades are: the grid's and the key's.
 func TestWhenYouWorksTilesAreTheirLevelsGlyphsWhereTheLookDrawsNoShades(t *testing.T) {
 	p := hoursSample("20", "50", "90")
 	for _, look := range []Look{Screen(builtin(t, "terminal")), NoColour()} {
@@ -208,9 +179,6 @@ func TestWhenYouWorksTilesAreTheirLevelsGlyphsWhereTheLookDrawsNoShades(t *testi
 	}
 }
 
-// The key, under a blank row, from the grid's column: each shade's tile and
-// its bounds, in text.subtle, then requests an hour, in text.faint, flowed
-// onto as many rows as the width needs, an item never broken.
 func TestWhenYouWorksKeyFlowsOntoTheRowsItsWidthNeeds(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	p := hoursSample("20", "50", "90")
@@ -253,10 +221,6 @@ func TestWhenYouWorksKeyFlowsOntoTheRowsItsWidthNeeds(t *testing.T) {
 	}
 }
 
-// Cuts wider than those the key's rows are reckoned at, as a thousand
-// requests an hour and more are written, take no more rows than the section
-// keeps for its key: whole items give way from its end, what they count
-// first, so every bound shown is whole; where they fit, nothing gives way.
 func TestWhenYouWorksKeyWiderThanReckonedGivesWayFromItsEndWhole(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	tests := []struct {
@@ -290,8 +254,6 @@ func TestWhenYouWorksKeyWiderThanReckonedGivesWayFromItsEndWhole(t *testing.T) {
 	}
 }
 
-// Each shade's tile in the key is in its level's ink, a cell wide whatever
-// an hour's cells.
 func TestWhenYouWorksKeyTilesAreEachShadesACellWide(t *testing.T) {
 	c := hoursIn(hoursSample("20", "50", "90"), Screen(builtin(t, "nord")), 100)
 	row := rowOf(c, 9)
@@ -306,15 +268,10 @@ func TestWhenYouWorksKeyTilesAreEachShadesACellWide(t *testing.T) {
 	}
 }
 
-// runeColumn is the column of the byte offset at in row, a cell a rune.
 func runeColumn(row string, at int) int {
 	return len([]rune(row[:at]))
 }
 
-// Days known, but no hour active, the grid shows every hour at none and no
-// key; no day known, no grid, but that nothing is recorded, in
-// text.subtle. Either way, the section takes the rows it would with its
-// key, so the page holds still as the reads come.
 func TestWhenYouWorkWithNothingActiveHasNoKeyAndWithNothingKnownSaysSo(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	quiet := hoursSample()
@@ -356,9 +313,6 @@ func TestWhenYouWorkWithNothingActiveHasNoKeyAndWithNothingKnownSaysSo(t *testin
 	}
 }
 
-// Graphs' planner gives WHEN YOU WORK the rows its grid counts at the width
-// it's laid at: 10 at its most, the key a row; 11 on a phone of 73, the key
-// two.
 func TestGraphsPlannerGivesWhenYouWorkItsGridsRows(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	for width, want := range map[int]int{173: 10, 100: 10, 73: 11, 52: 11} {
@@ -368,7 +322,6 @@ func TestGraphsPlannerGivesWhenYouWorkItsGridsRows(t *testing.T) {
 	}
 }
 
-// The section draws nothing outside the rows and columns it's given.
 func TestWhenYouWorkDrawsWithinItsBounds(t *testing.T) {
 	g := hoursGrid{page: hoursSample("20", "50", "90"), look: Screen(builtin(t, "nord"))}
 	for _, width := range []int{20, 28, 52} {
@@ -386,8 +339,6 @@ func TestWhenYouWorkDrawsWithinItsBounds(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK's heading says its page's weeks; with no page, as while the
-// ledger's days are unread, nothing.
 func TestWhenYouWorksHeadingSaysItsPagesWeeksOnceItHasOne(t *testing.T) {
 	p := hoursSample("20", "50", "90")
 	for _, tt := range []struct {

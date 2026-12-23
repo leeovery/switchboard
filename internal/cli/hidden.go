@@ -11,11 +11,7 @@ import (
 	"github.com/leeovery/switchboard/internal/accounts"
 )
 
-// HiddenInput returns what reads a line typed at the terminal stdin is,
-// without showing it, as a password is typed, or false when stdin isn't a
-// terminal: Deps.Hidden, for the process's own stdin. An interrupt while it
-// reads puts the terminal back as it was, showing what's typed again, and
-// fails the read with accounts.ErrInterrupted, which Execute exits 130 for.
+// HiddenInput is Deps.Hidden for the process's own stdin.
 func HiddenInput(stdin io.Reader) (func() ([]byte, error), bool) {
 	f, ok := stdin.(term.File)
 	if !ok || !term.IsTerminal(f.Fd()) {
@@ -34,11 +30,8 @@ func HiddenInput(stdin io.Reader) (func() ([]byte, error), bool) {
 	}, true
 }
 
-// readUnseen reads a line with read, which has the terminal show nothing
-// typed while it reads, unless an interrupt comes first: then restore puts
-// the terminal back as it was, as read would have once it finished, and the
-// read fails with accounts.ErrInterrupted. A read an interrupt cuts short is
-// left to end with the process.
+// An interrupt leaves read to end with the process, so restore puts the
+// terminal back, as read would have once it finished.
 func readUnseen(read func() ([]byte, error), restore func() error, interrupts <-chan os.Signal) ([]byte, error) {
 	type result struct {
 		line []byte

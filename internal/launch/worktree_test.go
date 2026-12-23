@@ -15,43 +15,30 @@ import (
 	"github.com/leeovery/switchboard/internal/launch"
 )
 
-// gitFile is a worktree's .git file as git writes it by default, naming its
-// git directory, gitDir, by its absolute path, gitDir being its path from
-// the fixture's root. A submodule's, and a worktree's made with relative
-// paths, name it relative to the .git file instead, written out as they are.
+// git names the git directory by its absolute path, but for a submodule or a
+// worktree made with relative paths. Those are written out where they're used.
 func gitFile(gitDir string) string {
 	return "gitdir: <root>/" + gitDir + "\n"
 }
 
-// toMain is a worktree's commondir as git writes it, leading back from its
-// git directory to the repository's common directory, two directories up.
 const toMain = "../..\n"
 
-// A common directory's config as git writes it: of a bare repository; of
-// one that isn't, as a separate git directory's; and of a submodule's, which
-// names its checkout.
+// As git writes them. notBareConfig is a separate git directory's.
 const (
 	bareConfig      = "[core]\n\trepositoryformatversion = 0\n\tbare = true\n"
 	notBareConfig   = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
 	submoduleConfig = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = ../../../lib\n"
 )
 
-// perWorktree is a common directory's config turning on
-// extensions.worktreeConfig, as git's sparse-checkout does, moving a bare
-// repository's core.bare to its config.worktree; more is written after its
-// [core] section's first line, before its remote.
+// What git's sparse-checkout leaves in a bare repository, whose core.bare it
+// moves to config.worktree.
 func perWorktree(more string) string {
 	return "[core]\n\trepositoryformatversion = 1\n" + more + "[remote \"origin\"]\n\turl = x\n[extensions]\n\tworktreeConfig = true\n"
 }
 
-// movedBare is a bare repository's config.worktree once core.bare has been
-// moved there.
 const movedBare = "[core]\n\tbare = true\n"
 
-// planted lays out a fixture at root: its directories, dirs; its files,
-// files, each holding its text, "<root>" in it standing for root, the
-// directories they're in made too; and its links, each to the path it names,
-// written as given. Each is by its path from root.
+// "<root>" in a file's text is root. Links are written as given.
 func planted(t *testing.T, root string, dirs []string, files, links map[string]string) {
 	t.Helper()
 	for _, dir := range dirs {
@@ -75,8 +62,7 @@ func planted(t *testing.T, root string, dirs []string, files, links map[string]s
 	}
 }
 
-// resolvedTempDir returns a directory of the test's own, by its real path,
-// every link resolved, as git writes one.
+// git writes paths with every link resolved.
 func resolvedTempDir(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -87,25 +73,19 @@ func resolvedTempDir(t *testing.T) string {
 }
 
 func TestFindWorktreeFindsEveryLinkedWorktreeAroundADirectory(t *testing.T) {
-	// fix is a worktree beside api, its git directory fixGit.
 	const fixGit = "api/.git/worktrees/fix"
 	fix := map[string]string{"fix/.git": gitFile(fixGit), fixGit + "/commondir": toMain}
-	// withFix is fix's files and more, more's in place of fix's.
 	withFix := func(more map[string]string) map[string]string {
 		all := maps.Clone(fix)
 		maps.Copy(all, more)
 		return all
 	}
 	tests := []struct {
-		name  string
-		dirs  []string
-		files map[string]string
-		links map[string]string
-		pipes []string
-		// start is where the session starts; wantAround the linked
-		// worktrees around it, nearest first; and wantLost the root of one
-		// that can't be placed, wantNoCheckout saying its repository has no
-		// checkout: each path by its path from the root.
+		name           string
+		dirs           []string
+		files          map[string]string
+		links          map[string]string
+		pipes          []string
 		start          string
 		wantAround     []launch.Linked
 		wantLost       string
@@ -257,26 +237,23 @@ func TestFindWorktreeFindsEveryLinkedWorktreeAroundADirectory(t *testing.T) {
 	}
 }
 
-// sameWorktree reports whether a and b found the same.
 func sameWorktree(a, b launch.Worktree) bool {
 	return slices.Equal(a.Around, b.Around) && a.Lost == b.Lost && a.NoCheckout == b.NoCheckout
 }
 
 func TestFindWorktreeReadsWhetherARepositoryIsBare(t *testing.T) {
-	// branches are the sections of a bare clone's many tracked branches,
-	// which git writes before the [extensions] section it appends: past 64
-	// KiB, and within configMost.
+	// git appends [extensions] after the branches a bare clone tracks, so it
+	// can be past 64 KiB.
 	var branches strings.Builder
 	for i := range 1500 {
 		fmt.Fprintf(&branches, "[branch \"feature-%04d\"]\n\tremote = origin\n\tmerge = refs/heads/feature-%04d\n", i, i)
 	}
-	// overLong is a comment taking a config past configMost.
+	// Longer than configMost.
 	overLong := "# " + strings.Repeat("x", 1<<20) + "\n"
 	tests := []struct {
 		name   string
 		config string
-		// worktree is the common directory's config.worktree, none where "";
-		// unreadable makes it unreadable.
+		// "" writes no config.worktree.
 		worktree   string
 		unreadable bool
 		bare       bool
@@ -353,40 +330,10 @@ func TestFindWorktreeOfNoDirectoryIsNone(t *testing.T) {
 	}
 }
 
-// worktreeTree lays out, under a directory of the test's own, which it
-// returns, links resolved, the repositories the worktree tests start in, as
-// git writes them, each in Code but where it says:
-//   - acme, in Acme's fence, with a submodule, lib, a link, clientward, into
-//     Client's fence, and a worktree of lib, lib-wt; its worktrees
-//     acme-feature, beside it, with lib checked out, a clone nested at
-//     vendor/dep, a worktree of web nested at web-wt, holding a worktree of
-//     mono, mono-in, a worktree of repos/tools.git nested at tools, a plain
-//     folder clientward, and links shared, out to elsewhere-data, and
-//     gone-link, into gone-wt; one Claude Code made within it;
-//     client/acme-wt, in Client's fence; via-wt, whose .git names acme
-//     through links/acme; viagit-wt, whose .git names its git directory
-//     through a link to it, links/viagit; and rel-wt, made with relative
-//     paths, holding a link, webby, to web's worktree web-wt2, and reached
-//     through shortcuts/rel-wt too;
-//   - web, in no fence, with a submodule, lib, and worktrees inside Acme's
-//     fence, acme/web-wt, and beside it, web-wt2;
-//   - mono, whose api subfolder is Client's, with a worktree beside it,
-//     mono-wt, holding a link, to-acme, to acme-feature/api;
-//   - other/app, in no fence, with a submodule, lib;
-//   - bare repositories: acme/api.git, with worktrees beside acme, bare-wt,
-//     and in Client's fence, client/api-wt; client/svc/.bare, with worktrees
-//     client/svc/main and svc-hot; client/sparse/.bare, its core.bare moved
-//     to its config.worktree, with a worktree client/sparse/main;
-//     tools/.bare, in no fence, with a worktree tools/main; and, beside Code,
-//     in no fence, repos/app.git, with a worktree in Client's fence,
-//     client/app, and repos/tools.git;
-//   - gitdirs/proj.git, beside Code, the separate git directory of
-//     client/proj, with a worktree beside it, proj-wt;
-//   - gone-wt, a worktree whose git directory isn't there, holding a link,
-//     into-feature, to acme-feature/api;
-//   - and the links link-wt, to acme-feature, link-api, to mono-wt's api,
-//     to-gone, to gone-wt/sub, and, beside Code, alib and wlib, to acme's and
-//     web's lib.
+// Laid out as git writes them; worktreeConfig says which folders are fenced.
+// The odd ones: rel-wt was made with relative paths, gone-wt's git directory
+// doesn't exist, proj has a separate git directory, and sparse keeps core.bare
+// in config.worktree.
 func worktreeTree(t *testing.T) string {
 	t.Helper()
 	root := resolvedTempDir(t)
@@ -474,9 +421,6 @@ func worktreeTree(t *testing.T) string {
 	return root
 }
 
-// worktreeConfig is pooledConfig with Client too, side its account, the
-// pools fenced in worktreeTree, made under root: Acme to Code/acme, and
-// Client to Code/client and Code/mono/api.
 func worktreeConfig(root string) *config.Config {
 	cfg := pooledConfig()
 	client := config.Pool{ID: clientPool.ID, Label: clientPool.Label, Dirs: []string{filepath.Join(root, "Code", "client"), filepath.Join(root, "Code", "mono", "api")}}
@@ -486,8 +430,6 @@ func worktreeConfig(root string) *config.Config {
 	return cfg
 }
 
-// worktreeHarness is a harness whose launches start in dir, by its path from
-// root, home, every link resolved and every worktree found.
 func worktreeHarness(t *testing.T, root, dir string) *harness {
 	t.Helper()
 	h := newHarness(t)
@@ -498,15 +440,10 @@ func worktreeHarness(t *testing.T, root, dir string) *harness {
 	return h
 }
 
-// goneWhy is why claude doesn't start in dir, inside gone-wt, whose
-// repository can't be found, by their paths from home.
 func goneWhy(dir string) string {
 	return "can't tell which pool ~/" + dir + " is in: its .git file at ~/Code/gone-wt leads to no repository that can be found"
 }
 
-// noCheckoutWhy is why claude doesn't start in dir, in a submodule's or a
-// separate git directory's worktree, rooted at root, by their paths from
-// home.
 func noCheckoutWhy(dir, root string) string {
 	return "can't tell which pool ~/" + dir + " is in: its worktree at ~/" + root + " is a submodule's or a separate git directory's, which can't be placed"
 }
@@ -516,13 +453,11 @@ func TestRunPlacesAWorktreeInItsRepositorysPool(t *testing.T) {
 	tests := []struct {
 		name string
 		dir  string
-		// folded has dir spelled in another case from the fixture's.
+		// Starts in dir spelled in another case.
 		folded bool
-		// only are the ids of the pools configured, every one of
-		// worktreeConfig's where nil.
-		only []string
-		// wantPool is the pool the session starts in, "" where it's refused,
-		// stderr hearing wantWhy.
+		// The ids of the pools configured. nil means every one of
+		// worktreeConfig's.
+		only     []string
 		wantPool string
 		wantWhy  string
 	}{
@@ -648,9 +583,7 @@ func TestRunPlacesAWorktreeInItsRepositorysPool(t *testing.T) {
 func TestOnItsOwnLoginClaudeNeverStartsInAFencedRepositorysWorktree(t *testing.T) {
 	root := worktreeTree(t)
 	modes := []struct {
-		name string
-		// start starts claude on its own login, in the pools given; and
-		// said is what stderr hears before why it refuses.
+		name  string
 		start func(l launch.Launcher, pools config.Pools) error
 		said  string
 	}{
@@ -663,16 +596,12 @@ func TestOnItsOwnLoginClaudeNeverStartsInAFencedRepositorysWorktree(t *testing.T
 			said: "couldn't read the config (invalid config) — ",
 		},
 	}
-	// inAcme is why claude doesn't start on its own login in dir, by its
-	// path from home, at the same place in acme.
 	inAcme := func(dir string) string {
 		return "in its repository, ~/Code/acme-feature" + dir + " is at ~/Code/acme" + dir + ", in pool Acme, where claude never starts on its own login"
 	}
 	tests := []struct {
-		name string
-		dir  string
-		// wantWhy is why stderr hears claude doesn't start, "" where it
-		// starts.
+		name    string
+		dir     string
 		wantWhy string
 	}{
 		{name: "a worktree outside every fence, of a fenced repository", dir: "Code/acme-feature", wantWhy: inAcme("")},

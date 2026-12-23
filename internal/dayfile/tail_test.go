@@ -13,27 +13,20 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// tailed is what a reader of a day's lines holds as it reads them with a
-// Tail: the lines taken since it last read them afresh, and how many times it
-// has.
 type tailed struct {
 	tail   *Tail[string]
 	held   []string
 	afresh int
 }
 
-// tailOf returns a reader of the lines of f's files of the local day with the
-// given date that are JSON, as a line written whole is, read with a Tail.
 func tailOf(f *Files, date string) *tailed {
 	return &tailed{tail: NewTail(f, date, asJSONLine)}
 }
 
-// asJSONLine is a line as the text it holds, where it's JSON.
 func asJSONLine(line []byte) (string, bool) {
 	return string(line), json.Valid(line)
 }
 
-// read reads the lines the day's files gained, as Read does.
 func (r *tailed) read() bool {
 	return r.tail.Read(func() {
 		r.held = nil
@@ -41,8 +34,6 @@ func (r *tailed) read() bool {
 	}, func(line string) { r.held = append(r.held, line) })
 }
 
-// lines returns the lines held, and the line cut short after them, where
-// there's one that's JSON.
 func (r *tailed) lines() []string {
 	if cut, ok := r.tail.Cut(); ok {
 		return append(slices.Clone(r.held), cut)
@@ -50,9 +41,6 @@ func (r *tailed) lines() []string {
 	return r.held
 }
 
-// wholeDay returns the lines of f's files of the local day with the given
-// date that are JSON, as ReadDay reads them whole, and how many lines they
-// hold, and how many of those aren't JSON.
 func wholeDay(f *Files, date string) (read []string, lines, unread int) {
 	lines, unread, _ = ReadDay(f, date, asJSONLine, func(line string) bool {
 		read = append(read, line)
@@ -61,7 +49,6 @@ func wholeDay(f *Files, date string) (read []string, lines, unread int) {
 	return read, lines, unread
 }
 
-// appendTo appends text to the file of f, making it where it isn't there.
 func appendTo(t *testing.T, f *Files, file dayFile, text string) {
 	t.Helper()
 	out, err := os.OpenFile(f.path(file), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
@@ -76,8 +63,6 @@ func appendTo(t *testing.T, f *Files, file dayFile, text string) {
 	}
 }
 
-// replace replaces the file of f with another holding text, as a restore
-// does.
 func replace(t *testing.T, f *Files, file dayFile, text string) {
 	t.Helper()
 	other := filepath.Join(t.TempDir(), "other")
@@ -93,9 +78,8 @@ func TestATailGivesWhatAWholeReadGivesAsTheDayGrowsAndChanges(t *testing.T) {
 	const date = "2026-09-25"
 	plain := plainFile(date)
 	steps := []struct {
-		name string
-		do   func(t *testing.T, f *Files)
-		// afresh is set where the step has the day's files read afresh.
+		name   string
+		do     func(t *testing.T, f *Files)
 		afresh bool
 	}{
 		{name: "the first lines written", do: func(t *testing.T, f *Files) { appendTo(t, f, plain, linesOf(`{"n":1}`, `{"n":2}`)) }, afresh: true},
@@ -148,8 +132,6 @@ func TestATailGivesWhatAWholeReadGivesAsTheDayGrowsAndChanges(t *testing.T) {
 	}
 }
 
-// compressing returns what compresses the files of f of the local day with
-// the given date, as a prune does once its day ended two days before.
 func compressing(date string) func(t *testing.T, f *Files) {
 	return func(t *testing.T, f *Files) {
 		t.Helper()
@@ -159,7 +141,6 @@ func compressing(date string) func(t *testing.T, f *Files) {
 	}
 }
 
-// removeFile removes the file of f, as a prune does.
 func removeFile(t *testing.T, f *Files, file dayFile) {
 	t.Helper()
 	if err := os.Remove(f.path(file)); err != nil {
@@ -167,7 +148,6 @@ func removeFile(t *testing.T, f *Files, file dayFile) {
 	}
 }
 
-// shrink cuts the file of f to its first size bytes.
 func shrink(t *testing.T, f *Files, file dayFile, size int64) {
 	t.Helper()
 	if err := os.Truncate(f.path(file), size); err != nil {
@@ -181,8 +161,7 @@ func TestATailReadsOnlyWhatThePlainFileGained(t *testing.T) {
 	appendTo(t, f, plainFile(date), linesOf(`{"n":1}`, `{"n":2}`))
 	tail := tailOf(f, date)
 	tail.read()
-	// The lines read rewritten in place, as no writer does, and a line
-	// appended after them: a tail never reads them again to see.
+	// Rewritten in place, as no writer does, so the tail never reads the old lines again to see.
 	if err := os.WriteFile(f.path(plainFile(date)), []byte(linesOf(`{"n":8}`, `{"n":9}`)+linesOf(`{"n":3}`)), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -246,11 +225,8 @@ func TestATailOfAFileThatCantBeOpenedIsWarnedOfOnceAndReadAfreshOnceItCanBe(t *t
 	}
 }
 
-// errBadSector is the error of a read of a part of a disk that can't be read.
 var errBadSector = errors.New("bad sector")
 
-// badSector reads data as a file holding it reads, but for any part of it
-// from from up to to, which fails.
 type badSector struct {
 	data     []byte
 	from, to int64
@@ -263,7 +239,6 @@ func (b badSector) ReadAt(p []byte, off int64) (int, error) {
 	return bytes.NewReader(b.data).ReadAt(p, off)
 }
 
-// numbered returns lines of JSON numbered from from up to to.
 func numbered(from, to int) string {
 	var texts []string
 	for n := from; n < to; n++ {
@@ -280,7 +255,7 @@ func TestATailThatReadsShortReadsAfreshNextTime(t *testing.T) {
 	tail := tailOf(f, date)
 	tail.read()
 	ended := tail.tail.end
-	// Lines enough that the end of the last is far past the part that fails.
+	// Enough that the last line ends far past the part that fails.
 	appendTo(t, f, plainFile(date), numbered(10, 4000))
 	data, err := os.ReadFile(f.path(plainFile(date)))
 	if err != nil {
@@ -291,8 +266,6 @@ func TestATailThatReadsShortReadsAfreshNextTime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Reading on fails partway through what the file gained, as at a bad
-	// sector of a disk.
 	failing := badSector{data: data, from: ended + 2*lookBack, to: ended + 2*lookBack + 1}
 	if tail.tail.follow(failing, info, func(line string) { tail.held = append(tail.held, line) }) {
 		t.Fatal("follow() = true, want false: it read short")

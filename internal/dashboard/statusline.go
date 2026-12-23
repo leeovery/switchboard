@@ -8,34 +8,22 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The spans that set the status line's parts apart: in full, and as a phone
-// spaces them.
 var (
 	statusApart = span{"  ·  ", mutedInk}
 	phoneApart  = span{" · ", mutedInk}
 )
 
-// The words that lead where new sessions go: in full, and as a phone says
-// them.
 const (
 	destinationLead      = "new sessions → "
 	phoneDestinationLead = "new → "
 )
 
-// statusLine is how the router stands, as the status line says it, in its
-// parts: the router's state, since when, where it's a state that has a
-// since, and what a line short of room shortens the two to; a restart it has
-// due; the mode, or of a pool with no accounts, that it has none; the
-// sessions it has routed in the last hour; and where new sessions go. Each part but the state is nil where the line leaves it out: a
-// document probed has no mode, sessions or new sessions.
+// Each part but state is nil if the line leaves it out.
 type statusLine struct {
 	state, since, short                  line
 	restart, mode, sessions, destination line
 }
 
-// routerStatus draws the page's status line of doc at now, as pageStatus
-// has it, on its row, from the first column, where that's over the key
-// line's. On a phone, it's always as a phone spaces it.
 func (f Frame) routerStatus(c *canvas, doc status.Document, now time.Time) {
 	y := f.statusRow()
 	if y >= f.Height-1 {
@@ -48,28 +36,18 @@ func (f Frame) routerStatus(c *canvas, doc status.Document, now time.Time) {
 	c.line(0, y, firstFit(f.Width, forms...))
 }
 
-// pageStatus is the page's status line of doc at now, as statusOf has it;
-// but of a pool with no accounts, as accountless has it, the router's state
-// as it answered where it refuses to read the pool, not knowing it, as of a
-// pool it knows.
 func (f Frame) pageStatus(doc status.Document, now time.Time) statusLine {
 	switch {
 	case !f.Pool.Empty():
 		return f.statusOf(doc, now)
+	// A router that refuses to read the pool hasn't said it doesn't know it, so its
+	// state is told as it answered.
 	case f.Pool.Refusing != nil:
 		return newStatusLine(f.Pool.Refusing.Moment()).accountless(f.Pool.Waiting())
 	}
 	return f.statusOf(doc, now).accountless(f.Pool.Waiting())
 }
 
-// statusOf is the status line of doc at now: the router's, as
-// newStatusLine has it, auto said where it has no global pin, and the
-// sessions it has routed numbered as such, where it has routed any; or
-// probed, as probedLine has it. While the router doesn't answer, from when
-// the frame lost it, its state says so, the rest as its last document had
-// them, or before any document, that alone. A read that failed otherwise
-// says why in the state's place, as failing has it. Before any document, and
-// before either, it's blank.
 func (f Frame) statusOf(doc status.Document, now time.Time) statusLine {
 	m := f.Moment(doc, now)
 	var s statusLine
@@ -94,14 +72,11 @@ func (f Frame) statusOf(doc status.Document, now time.Time) statusLine {
 	return s
 }
 
-// Failure is why a read failed, and when the next is due.
 type Failure struct {
 	Reason string
 	Next   time.Time
 }
 
-// failing is s with the frame's failed read, where it has one, in its
-// state's place: why, and when the next read is due, at now.
 func (f Frame) failing(s statusLine, now time.Time) statusLine {
 	if f.Failed.Reason == "" {
 		return s
@@ -113,11 +88,6 @@ func (f Frame) failing(s statusLine, now time.Time) statusLine {
 	return s
 }
 
-// accountless is s of a pool with no accounts to route: its state, since
-// when, short and the restart due, which takes up any the config gives it,
-// and in the place of the rest, as nothing routes in the pool, that it has
-// no accounts, or none routed yet where waiting says the config gives it
-// some the router hasn't taken up.
 func (s statusLine) accountless(waiting bool) statusLine {
 	said := prose.NoAccounts
 	if waiting {
@@ -126,8 +96,6 @@ func (s statusLine) accountless(waiting bool) statusLine {
 	return statusLine{state: s.state, since: s.since, short: s.short, restart: s.restart, mode: line{{said, secondaryInk}}}
 }
 
-// newStatusLine is the status line of the moment m, its mode shown only while
-// the router has a global pin.
 func newStatusLine(m status.Moment) statusLine {
 	if !m.Routed {
 		return probedLine(m)
@@ -147,9 +115,6 @@ func newStatusLine(m status.Moment) statusLine {
 	return s
 }
 
-// probedLine is the status line of the moment m, probed rather than the
-// router's: why the router's document wasn't read, or that probing was asked
-// for.
 func probedLine(m status.Moment) statusLine {
 	why := ", as asked"
 	switch m.Fallback.Router {
@@ -163,13 +128,10 @@ func probedLine(m status.Moment) statusLine {
 	return statusLine{state: line{{"○ probed" + why, dimInk}}, short: line{{"○ probed", dimInk}}}
 }
 
-// destination says where the router sends new sessions, as m's Next has it:
-// ▲ and the account, or, where none has room, that none has, or before
-// anything has been read of any, that nothing has; a lone account it names
-// regardless, as its row carries ▲ regardless.
 func destination(m status.Moment) line {
 	read := slices.ContainsFunc(m.Accounts, func(a status.AccountNow) bool { return a.Read })
 	switch {
+	// A lone account is named even before a read, as its row carries ▲ regardless.
 	case len(m.Accounts) != 1 && !read:
 		return line{{"nothing read yet", dimInk}}
 	case m.Next == "":
@@ -179,16 +141,10 @@ func destination(m status.Moment) line {
 	}
 }
 
-// fit is the line in width cells at most: in full where it fits; else as a
-// phone spaces it; then without the sessions, then without where new
-// sessions go, then without a restart due, so the state and the mode show,
-// then with its state shortened; and where even that doesn't fit, cut short.
 func (s statusLine) fit(width int) line {
 	return firstFit(width, s.forms()...)
 }
 
-// forms are the line's forms, as fit tries them, each shorter than the one
-// before.
 func (s statusLine) forms() []line {
 	going := led(phoneDestinationLead, s.destination)
 	return []line{
@@ -201,7 +157,6 @@ func (s statusLine) forms() []line {
 	}
 }
 
-// led is l after the muted words lead: nil where l is.
 func led(lead string, l line) line {
 	if l == nil {
 		return nil
@@ -209,7 +164,6 @@ func led(lead string, l line) line {
 	return slices.Concat(line{{lead, mutedInk}}, l)
 }
 
-// joined runs the parts that aren't nil together, apart between each.
 func joined(apart span, parts ...line) line {
 	var l line
 	for _, p := range parts {

@@ -29,9 +29,7 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// The fixture's accounts: two configured, by their old ids, each with its
-// token and its token's organization, and one the history alone tells of,
-// removed before ids were made.
+// gone is an account only the history names, removed before ids were made.
 const (
 	work     = "work"
 	personal = "personal"
@@ -43,32 +41,23 @@ const (
 	workOrganization     = "test-org-work"
 	personalOrganization = "test-org-personal"
 
-	// workID and personalID are the ids the two organizations derive, as
-	// identity's tests pin them.
+	// The ids the two organizations derive, as identity's tests pin them.
 	workID     = "b6s7"
 	personalID = "qgr2"
 )
 
-// The fixture's days: one long done, compressed, and yesterday and today,
-// plain.
 const (
 	longAgo   = "2026-11-03"
 	yesterday = "2026-11-07"
 	today     = "2026-11-08"
 )
 
-// fixtureCaps are the windows the fixture's request ledger summarises as
-// every model's.
 var fixtureCaps = ledger.Caps{Shared: []string{"five_hour"}}
 
-// now is when the fixture's move is made, by the local clock.
 var now = time.Date(2026, 11, 8, 12, 0, 0, 0, time.Local)
 
-// clock reads now.
 func clock() time.Time { return now }
 
-// fixtureConfig is the fixture's config: work labelled and the primary,
-// personal without a label.
 const fixtureConfig = `[[account]]
 id      = "work"
 label   = "Work"
@@ -78,16 +67,11 @@ primary = true
 id = "personal"
 `
 
-// fixture is a switchboard install to move: its config file, its state
-// directory and its token files.
 type fixture struct {
 	config, state string
 	tokens        tokens.Store
 }
 
-// newFixture returns an install of the fixture's config, its accounts'
-// tokens, several days of their history, every kind of it, and a state
-// file naming them.
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	f := fixture{config: filepath.Join(t.TempDir(), "config.toml"), state: t.TempDir()}
@@ -99,7 +83,6 @@ func newFixture(t *testing.T) fixture {
 	return f
 }
 
-// token writes the account's token, and its record.
 func (f fixture) token(t *testing.T, id, token string) {
 	t.Helper()
 	parsed, err := tokens.Parse(token)
@@ -111,11 +94,6 @@ func (f fixture) token(t *testing.T, id, token string) {
 	}
 }
 
-// history writes the fixture's history: the readings history's lines, the
-// request ledger's and the router's events', on the long-done day,
-// compressed, and on yesterday and today, plain; the ledger's summaries of
-// the days that have ended; a file the ledger built of a day's lines; and
-// the router's state file.
 func (f fixture) history(t *testing.T) {
 	t.Helper()
 	read := readingsFiles(f.state)
@@ -159,25 +137,19 @@ func (f fixture) history(t *testing.T) {
 `)
 }
 
-// readingsFiles are the readings history's files in the state directory.
 func readingsFiles(state string) *dayfile.Files {
 	return readings.Files(readings.Dir(state), logs.For("test"))
 }
 
-// at is noon on the local day with the given date.
 func at(date string) time.Time {
 	start, _, _ := dayfile.Day(date)
 	return start.Add(12 * time.Hour)
 }
 
-// reading is a line of the readings history of the account's 5-hour window
-// on the day with the given date.
 func reading(date, account string, use float64) string {
 	return jsonOf(readings.Reading{At: at(date), Account: account, Key: "five_hour", Utilization: use, Source: readings.FromAnswer})
 }
 
-// line is a line of the request ledger of a request answered on the day with
-// the given date: one an account answered, of its usage.
 func line(date, request, account, reason, from string, tried []ledger.Tried) string {
 	status, usage := 200, json.RawMessage(`{"input_tokens":10,"output_tokens":20}`)
 	if account == "" {
@@ -187,8 +159,6 @@ func line(date, request, account, reason, from string, tried []ledger.Tried) str
 		Account: account, Reason: reason, From: from, Tried: tried, Status: status, Attempts: 1, Usage: usage})
 }
 
-// event is a line of the router's events, told on the day with the given
-// date.
 func event(date string, id int, e status.Event) string {
 	e.ID, e.At = id, at(date)
 	data, err := events.Marshal(events.Line{Event: e, Run: at(date)})
@@ -198,7 +168,6 @@ func event(date string, id int, e status.Event) string {
 	return string(data)
 }
 
-// jsonOf is v as JSON.
 func jsonOf(v any) string {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -207,8 +176,6 @@ func jsonOf(v any) string {
 	return string(data)
 }
 
-// putDay writes the lines given as the files of the day with the given date:
-// compressed, or plain.
 func putDay(t *testing.T, files *dayfile.Files, date string, compressed bool, lines ...string) {
 	t.Helper()
 	text := strings.Join(lines, "\n") + "\n"
@@ -227,8 +194,6 @@ func putDay(t *testing.T, files *dayfile.Files, date string, compressed bool, li
 	writeFile(t, files.CompressedPath(date), data.String())
 }
 
-// writeFile writes content to a file at path, the user's alone, making its
-// directory.
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -239,13 +204,8 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// organizations answers each token's organization, as the API does, unless
-// told otherwise: it fails as though the API didn't answer as many times as
-// unanswered says, whatever the token, and always for a token silent holds;
-// for one it's to refuse, it fails as the API refusing it does, as many
-// times as refused says; for one failing holds, it fails so; and one it has
-// no organization of, it answers naming none. It counts the times it's
-// asked, by token too.
+// unanswered and refused count the calls to fail, whatever the token, and silent holds tokens
+// never answered. A token it has no organization for is answered naming none.
 type organizations struct {
 	mu         sync.Mutex
 	of         map[string]string
@@ -257,10 +217,8 @@ type organizations struct {
 	askedFor   map[string]int
 }
 
-// always is as many times as a test could ask.
 const always = 1 << 30
 
-// answering are the organizations of the fixture's tokens, answered.
 func answering() *organizations {
 	return &organizations{of: map[string]string{workToken: workOrganization, personalToken: personalOrganization}}
 }
@@ -288,14 +246,11 @@ func (o *organizations) Organization(ctx context.Context, token tokens.Token) (s
 	return o.of[token.Reveal()], nil
 }
 
-// refusedError is the API refusing a token, as a probe's failure says.
 type refusedError struct{}
 
 func (refusedError) Error() string  { return "401: invalid token" }
 func (refusedError) APIStatus() int { return http.StatusUnauthorized }
 
-// answeredError is the API answering a token with a status, naming no
-// organization, as a probe's failure says: 0 for no answer of the API's own.
 type answeredError struct {
 	status int
 }
@@ -303,13 +258,8 @@ type answeredError struct {
 func (e answeredError) Error() string  { return fmt.Sprintf("HTTP %d: no window read", e.status) }
 func (e answeredError) APIStatus() int { return e.status }
 
-// mover is the move of the fixture's install, asking o for its tokens'
-// organizations, by the fixture's clock, drawing random ids from a source
-// that draws the same each time, and asking again, and looking again at a
-// token, at once; an answer naming no organization counting once two looks
-// agree, timed by a clock that ticks past Lasts each time it's read, so it
-// has lasted by then. Lasts is twice Retry, so the waits to ask again never
-// grow.
+// Its clock ticks past Lasts at every read, so two looks that agree count. Lasts is twice
+// Retry, so the waits to ask again never grow.
 func (f fixture) mover(o idmove.Organizations) *idmove.Mover {
 	m := &idmove.Mover{ConfigPath: f.config, StateDir: f.state, Tokens: f.tokens, Organizations: o,
 		Now: clock, Random: rand.NewChaCha8([32]byte{7}), Retry: time.Millisecond, Again: time.Millisecond, Lasts: 2 * time.Millisecond}
@@ -317,7 +267,6 @@ func (f fixture) mover(o idmove.Organizations) *idmove.Mover {
 	return m
 }
 
-// ticking is a clock that reads a second later each time it's read, from now.
 func ticking() func() time.Time {
 	at := now
 	return func() time.Time {
@@ -326,8 +275,6 @@ func ticking() func() time.Time {
 	}
 }
 
-// moved runs the move of the fixture's install to its end, failing the test
-// where it fails.
 func (f fixture) moved(t *testing.T, o idmove.Organizations) {
 	t.Helper()
 	if err := f.mover(o).Run(t.Context()); err != nil {
@@ -335,7 +282,6 @@ func (f fixture) moved(t *testing.T, o idmove.Organizations) {
 	}
 }
 
-// record is the fixture's accounts record.
 func (f fixture) record(t *testing.T) identity.Record {
 	t.Helper()
 	r, err := identity.NewFile(f.state).Read()
@@ -345,7 +291,6 @@ func (f fixture) record(t *testing.T) identity.Record {
 	return r
 }
 
-// renamer renames ids as the fixture's accounts record has moved them.
 func (f fixture) renamer(t *testing.T) func(string) string {
 	t.Helper()
 	record := f.record(t)
@@ -357,9 +302,6 @@ func (f fixture) renamer(t *testing.T) func(string) string {
 	}
 }
 
-// snapshot is every file of the fixture's install, by its path, as it holds
-// it: a compressed file's lines, a link where it leads; but for the
-// accounts record's lock, which holds nothing.
 func (f fixture) snapshot(t *testing.T) map[string]string {
 	t.Helper()
 	files := map[string]string{"config": readFile(t, f.config)}
@@ -382,8 +324,6 @@ func (f fixture) snapshot(t *testing.T) map[string]string {
 	return files
 }
 
-// readFile returns what the file at path holds: through gzip, where it's
-// compressed.
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)

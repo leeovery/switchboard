@@ -16,37 +16,27 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// byKind are tokens by kind, their total the four.
 func byKind(input, output, cacheWrite, cacheRead int) views.Tokens {
 	return views.Tokens{Input: input, Output: output, CacheWrite: cacheWrite, CacheRead: cacheRead, Total: input + output + cacheWrite + cacheRead}
 }
 
-// worthIn is worth of the dollars given, what it names unpriced left out.
 func worthIn(n float64, unpriced ...string) views.Worth {
 	return views.Worth{Amount: usd(n), Unpriced: unpriced}
 }
 
-// againstAt is worth ratio times what the plans cost, cost dollars.
 func againstAt(ratio, cost float64) views.Against {
 	return views.Against{Cost: usd(cost), Ratio: &ratio}
 }
 
-// knownOf is a, every account's, over the plans of known accounts of the
-// accounts there are.
 func knownOf(a views.Against, known, accounts int) views.Against {
 	a.Plans = views.PlansKnown{Known: known, Of: accounts}
 	return a
 }
 
-// versionTokens is a model version's tokens and worth, by its id, on the accounts
-// given.
 func versionTokens(id string, t views.Tokens, w views.Worth, on ...string) views.ModelTokens {
 	return views.ModelTokens{Model: id, On: on, Tokens: t, Worth: w}
 }
 
-// pastTokens is Tokens' page as the views give it of three accounts by week:
-// this week, so far, its worth part unpriced, and the two before it, the
-// last under its price.
 func pastTokens() *views.TokensPage {
 	opus, sonnet := "claude-opus-5-5", "claude-sonnet-5-5"
 	return &views.TokensPage{PricesAsOf: "2026-10-01", PeriodCost: usd(138), Periods: []views.TokenPeriod{
@@ -96,9 +86,6 @@ func pastTokens() *views.TokensPage {
 	}}
 }
 
-// tokensFrame is a frame the size given showing Accounts' Tokens of
-// pastTokens, its rows by week over the last 12 weeks, without the period's
-// total, split as given.
 func tokensFrame(width, height int, split TokensSplit) Frame {
 	f := frameOf(width, height)
 	f.View = Accounts
@@ -107,8 +94,6 @@ func tokensFrame(width, height int, split TokensSplit) Frame {
 	return f
 }
 
-// tokensPastTheWidth fails the test named where Tokens, drawn on a canvas
-// wider than the frame, draws anything past the frame's width.
 func tokensPastTheWidth(t *testing.T, name string, f Frame) {
 	t.Helper()
 	c := newCanvas(f.Width+80, f.Height)
@@ -121,17 +106,11 @@ func tokensPastTheWidth(t *testing.T, name string, f Frame) {
 	}
 }
 
-// tokensRowsOf are the rows of Tokens the frame draws, from its heads to the
-// view's last row.
 func tokensRowsOf(f Frame) []string {
 	rows := f.Draw(threeRouted(), now)
 	return rows[f.top() : f.top()+f.viewRows()]
 }
 
-// Tokens draws its heads, then each period, newest first, a blank row
-// between them, its rows as split, and its footnote on the view's last row,
-// as the frames lay them out; narrower, as its columns leave, one
-// at a time.
 func TestTokensDrawsEachPeriodAsSplit(t *testing.T) {
 	const (
 		heads = "week          models                 input      output cache write    cache read         total  worth     against its price"
@@ -241,9 +220,6 @@ func TestTokensDrawsEachPeriodAsSplit(t *testing.T) {
 	}
 }
 
-// The footnote, in text.faint on the view's last rows, says what worth is
-// and the price table's date; split by model, or by account and model, that
-// each version is at its own price. A phone wraps it.
 func TestTokensFootnoteSaysWhatWorthIsAndAsOfWhen(t *testing.T) {
 	const note = "worth: what the same tokens would cost through the API, at its prices as of 1 Oct 2026"
 	tests := []struct {
@@ -276,9 +252,6 @@ func TestTokensFootnoteSaysWhatWorthIsAndAsOfWhen(t *testing.T) {
 	}
 }
 
-// Tokens names its periods by their first day by week, their day by day, and
-// their month by month, heading the column so, and prices each against its
-// plans for the period it is.
 func TestTokensNamesEachPeriodAsItIs(t *testing.T) {
 	tests := []struct {
 		period      views.Period
@@ -305,8 +278,6 @@ func TestTokensNamesEachPeriodAsItIs(t *testing.T) {
 	}
 }
 
-// Tokens names each account by its label, else its id: its row, split by account, and among those a version ran on, split
-// by model; and the requests none answered, no account.
 func TestTokensNamesTheAccountsByTheirLabels(t *testing.T) {
 	tests := []struct {
 		split TokensSplit
@@ -330,12 +301,6 @@ func TestTokensNamesTheAccountsByTheirLabels(t *testing.T) {
 	}
 }
 
-// Tokens' inks, as the frames draw them: the heads in text.subtle;
-// a period bold text.primary, its versions' count text.muted, and against
-// its price bold, state.positive at 1× or more and accent.attention under,
-// then the price in text.subtle; under it, └ faint, an account
-// text.secondary, its versions' count text.subtle, and its counts text.muted;
-// a worth's unpriced + faint.
 func TestTokensInks(t *testing.T) {
 	period, muted, subtle, faint := ink{token: theme.TextPrimary, bold: true}, ink{token: theme.TextMuted}, ink{token: theme.TextSubtle}, ink{token: theme.TextFaint}
 	f := tokensFrame(160, 37, TokensByAccount)
@@ -371,10 +336,6 @@ func TestTokensInks(t *testing.T) {
 	}
 }
 
-// Every figure of the period still running brightens as a look changes it,
-// each as the number it is, the period's own and each row it's split into,
-// its figures alone, never its words: a count's noun, against its price's
-// words, or the accounts a version ran on; a period over has none.
 func TestTokensPeriodSoFarBrightensItsFigures(t *testing.T) {
 	split := func(account, of string) Number { return Number{Kind: NumberTokensSplit, Account: account, Of: of} }
 	tests := []struct {
@@ -422,11 +383,6 @@ func TestTokensPeriodSoFarBrightensItsFigures(t *testing.T) {
 	}
 }
 
-// Where its periods don't fit, Tokens shows them a row at a time under its
-// heads, over its footnote: the row after the page says how many rows are
-// out of view, above and below, so a period cut short is never counted as
-// shown; a period's row, or an account's, never ends a page without the
-// first row under it; and scrolled to the end, the last row shows.
 func TestTokensScrollsARowAtATime(t *testing.T) {
 	f := tokensFrame(160, 20, TokensByAccountAndModel)
 	tests := []struct {
@@ -475,10 +431,7 @@ func TestTokensScrollsARowAtATime(t *testing.T) {
 	}
 }
 
-// Of a short period before a tall one, 14 Sep's then 28 Sep's of seven
-// accounts and seven versions, by account and by model, from 14 rows, where
-// the footnote shows, to 37: Tokens never shows fewer of its periods' rows a
-// row taller.
+// A short period before a tall one, from the 14 rows that show the footnote.
 func TestTokensNeverShowsFewerRowsAsTheTerminalGrows(t *testing.T) {
 	page := pastTokens()
 	short, tall := page.Periods[2], page.Periods[0]
@@ -507,8 +460,6 @@ func TestTokensNeverShowsFewerRowsAsTheTerminalGrows(t *testing.T) {
 	}
 }
 
-// periodRowsShown are how many of Tokens' rows, under its heads, show a
-// period's: neither blank, nor saying what's out of view, nor the footnote.
 func periodRowsShown(rows []string) int {
 	n := 0
 	for _, row := range rows[min(2, len(rows)):] {
@@ -519,7 +470,6 @@ func periodRowsShown(rows []string) int {
 	return n
 }
 
-// With nothing recorded, Tokens says so, in text.subtle, at the view's top.
 func TestTokensOfNothingRecordedSaysSo(t *testing.T) {
 	for _, page := range []*views.TokensPage{{PricesAsOf: "2026-10-01"}} {
 		f := tokensFrame(160, 37, TokensByAccount)
@@ -537,14 +487,6 @@ func TestTokensOfNothingRecordedSaysSo(t *testing.T) {
 	}
 }
 
-// A row's worth, and in against its price the ratio and the price, are drawn
-// whole or as an ellipsis, never cut part-way, as $12,3… would read as a
-// smaller sum, while words may cut, unpriced among them: a worth, to the
-// frame's width where against its price has left; else a worth a cell short
-// of against its price, and against its price, which ends at the frame's
-// width, its words filling it, and a cell narrower, gone. Only a figure drawn
-// whole is numbered, never
-// an ellipsis or the words.
 func TestTokensFiguresAreDrawnWholeOrAsAnEllipsis(t *testing.T) {
 	unpriced := views.Worth{Unpriced: []string{"claude-opus-9"}}
 	tests := []struct {
@@ -587,9 +529,6 @@ func TestTokensFiguresAreDrawnWholeOrAsAnEllipsis(t *testing.T) {
 	}
 }
 
-// Against its price is the ratio as the figures write it, then the price, to
-// the dollar, its thousands set apart, the period named, the ratio and the
-// price its figures; a faint dash where no plan is known.
 func TestAgainstItsPriceAsTokensWritesIt(t *testing.T) {
 	said := func(ratio span, price, unit string) []part {
 		return []part{
@@ -628,11 +567,6 @@ func TestAgainstItsPriceAsTokensWritesIt(t *testing.T) {
 	}
 }
 
-// Narrower than the parts that stay at their leasts, Tokens cuts each column
-// at the frame's width: a period's name and its counts are figures, drawn
-// whole or as an ellipsis, numbered only where drawn whole, a count's
-// ellipsis at the edge; the heads are words, cut; and the footnote's date, a
-// figure, is never broken across its rows.
 func TestTokensCutsEachColumnAtTheWidth(t *testing.T) {
 	total := Number{Kind: NumberTokens, Of: "total"}
 	tests := []struct {
@@ -664,21 +598,14 @@ func TestTokensCutsEachColumnAtTheWidth(t *testing.T) {
 	}
 }
 
-// tokensLeaving are the parts of Tokens that leave, in the order they leave
-// as the frame narrows.
 var tokensLeaving = []int{tokensOf, tokensCacheWrite, tokensInput, tokensOutput, tokensAgainst, tokensCacheRead}
 
-// tokensSplits are every way Tokens splits its periods.
 var tokensSplits = []TokensSplit{TokensByAccount, TokensByModel, TokensByAccountAndModel, TokensUnsplit}
 
-// longTokensAccounts are accounts configured with long labels: 14, 17 and 22
-// cells.
 var longTokensAccounts = config.Accounts{
 	{ID: "work", Label: "work-team-plan"}, {ID: "personal", Label: "personal-research"}, {ID: "side", Label: "side-hustle-consulting"},
 }
 
-// tokensLeft is how many of tokensLeaving have left at the columns, and
-// whether they left in that order, each only after those before it.
 func tokensLeft(cols tokensColumns) (int, bool) {
 	left := 0
 	for _, part := range tokensLeaving {
@@ -695,12 +622,6 @@ func tokensLeft(cols tokensColumns) (int, bool) {
 	return left, true
 }
 
-// Tokens' columns leave one at a time as the frame narrows, never all at
-// once: models first, then cache write, input, output, against its price and
-// cache read, total and worth staying. The names hold their natural while any
-// of those shows, and narrow only after: a wider frame never shows fewer
-// columns, nor a shorter name. So it holds from 220 columns to 40, of short
-// names and long, in every split.
 func TestTokensColumnsLeaveOneAtATime(t *testing.T) {
 	for _, split := range tokensSplits {
 		for names, accounts := range map[string]config.Accounts{"short": nil, "long": longTokensAccounts} {
@@ -731,11 +652,6 @@ func TestTokensColumnsLeaveOneAtATime(t *testing.T) {
 	}
 }
 
-// Tokens' columns at the owner's widths, of the labels configured: every
-// column at 160; models gone at 120 and 108, of short names, and cache write
-// too at 108 of long; at 73, cache read and against its price beside total
-// and worth, of short names, and cache read alone of long; and at 52, cache
-// read alone.
 func TestTokensShowsTheColumnsThatFit(t *testing.T) {
 	tests := []struct {
 		width    int
@@ -760,13 +676,6 @@ func TestTokensShowsTheColumnsThatFit(t *testing.T) {
 	}
 }
 
-// The names' natural is of what the split names and what's configured, never
-// of the rows shown, so the columns never move with the data: at least
-// tokensNamesCells, which holds the periods' names and the versions'; by
-// account, the widest label configured, else its id, after its branch, at
-// labelMost at the most; by model, or unsplit, no account's, as no row names
-// one; and by account and model, both, a version's nested id among them. A
-// label the rows carry that isn't configured changes nothing.
 func TestTokensNamesNaturalIsOfWhatTheSplitNames(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -799,8 +708,6 @@ func TestTokensNamesNaturalIsOfWhatTheSplitNames(t *testing.T) {
 	}
 }
 
-// A label configured long reads whole in its column, at every width the
-// owner uses, as the names come before the detail columns.
 func TestTokensDrawsALongLabelWhole(t *testing.T) {
 	for _, width := range []int{73, 108, 109, 138, 173} {
 		f := tokensFrame(width, 37, TokensByAccount)
@@ -813,10 +720,6 @@ func TestTokensDrawsALongLabelWhole(t *testing.T) {
 	}
 }
 
-// Split by model, the version's accounts read whole where there's room: on
-// takes its natural at 200 columns, every account configured a space apart,
-// before against its price grows; and narrows to its least, 18, before any
-// column leaves.
 func TestTokensOnTakesTheAccountsConfigured(t *testing.T) {
 	accounts := append(slices.Clone(longTokensAccounts), config.Account{ID: "lab"})
 	f := tokensFrame(200, 37, TokensByModel)
@@ -843,10 +746,6 @@ func TestTokensOnTakesTheAccountsConfigured(t *testing.T) {
 	}
 }
 
-// Where every count but total has left, total sits a cell after the names,
-// the cells cache read kept between them leaving with it, so the names have
-// all but total's and worth's: from 30 columns to 60, of short names and
-// long, they take their natural or every cell but those.
 func TestTokensTotalSitsACellAfterTheNamesAlone(t *testing.T) {
 	beside := tokensTotalGap + 10 + tokensWorthGap + tokensWorthCells
 	for _, accounts := range []config.Accounts{nil, longTokensAccounts} {
@@ -866,12 +765,6 @@ func TestTokensTotalSitsACellAfterTheNamesAlone(t *testing.T) {
 	}
 }
 
-// Against its price is never cut: its least is its words at their widest
-// for what the plans configured cost over a whole period, the ratio at
-// 99.9×, so where they don't fit, it leaves. From 220 columns to 40, by week
-// and by month, each period's reads whole, its unit last, or not at all; and
-// at the narrowest frame it shows in, the widest it's reckoned at would end
-// at the frame's edge.
 func TestTokensAgainstItsPriceIsNeverCut(t *testing.T) {
 	tests := []struct {
 		period views.Period
@@ -906,9 +799,6 @@ func TestTokensAgainstItsPriceIsNeverCut(t *testing.T) {
 	}
 }
 
-// A name in on is at labelMost cells at the most, as a column of names has
-// it, so at on's natural every name reads as the natural reckons it: a label
-// past labelMost cut to it with an ellipsis, the names after it whole.
 func TestTokensOnCutsEachNameAtLabelMost(t *testing.T) {
 	long := strings.Repeat("r", 30)
 	f := tokensFrame(220, 37, TokensByModel)
@@ -925,9 +815,6 @@ func TestTokensOnCutsEachNameAtLabelMost(t *testing.T) {
 	}
 }
 
-// Where the split's column doesn't name accounts, by account, by account and
-// model, or unsplit, many accounts configured never widen it: it's
-// tokensOfCells at every width it shows.
 func TestTokensOfIsItsLeastWhereItNamesNoAccounts(t *testing.T) {
 	for _, split := range []TokensSplit{TokensByAccount, TokensByAccountAndModel, TokensUnsplit} {
 		f := tokensFrame(220, 37, split)
@@ -938,12 +825,6 @@ func TestTokensOfIsItsLeastWhereItNamesNoAccounts(t *testing.T) {
 	}
 }
 
-// A ratio of 100× or more, as a day's worth often is against what its plans
-// cost a day, is written whole, so against its price still fits its least
-// and is never cut: by day, unsplit and by model on ten accounts, from 220
-// columns to 40, the newest day's reads whole, or not at all.
-// Against its price's least is reckoned at tokensRatioMost, so no ratio short
-// of 10000× is written wider than it.
 func TestTokensRatioMostIsTheWidestARatioIsWritten(t *testing.T) {
 	most := ansi.StringWidth(prose.Ratio(tokensRatioMost))
 	for tenths := range 99995 {
@@ -983,8 +864,6 @@ func TestTokensAgainstItsPriceOfAHundredfoldIsNeverCut(t *testing.T) {
 	}
 }
 
-// Nothing Tokens draws is left to the canvas to clip: in every split, at
-// any width, scrolled, it draws nothing past the frame's width.
 func TestTokensDrawsNothingPastTheWidth(t *testing.T) {
 	for _, split := range tokensSplits {
 		for width := 1; width <= 160; width++ {
@@ -995,8 +874,6 @@ func TestTokensDrawsNothingPastTheWidth(t *testing.T) {
 	}
 }
 
-// Tokens names an account removed by the label it showed last in
-// text.faint, on its row and among the accounts a version ran on.
 func TestTokensNamesAnAccountRemovedInTextFaint(t *testing.T) {
 	removed := views.AccountTokens{Account: "h7c2", Label: "team", Other: true}
 	row := tokensRow{}.ofAccount(removed)

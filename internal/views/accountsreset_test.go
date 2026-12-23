@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// The moments of a week at its limit reset before the router reads it again,
-// as AccountsMoments names them.
 const (
 	aSecondBefore  = "a week at its limit at 20:59:59, a second before it resets"
 	beforeTheRead  = "a week reset at 21:00, at 21:00:01, before the router reads it again"
@@ -25,7 +23,6 @@ const (
 	rereadUnfiled  = "a week reset at 21:00, reread at 21:00:30, the days read before it"
 )
 
-// accountsMoment is the moment of AccountsMoments with the given name.
 func accountsMoment(t *testing.T, name string) viewstest.AccountsMoment {
 	t.Helper()
 	for _, am := range viewstest.AccountsMoments() {
@@ -37,9 +34,6 @@ func accountsMoment(t *testing.T, name string) viewstest.AccountsMoment {
 	return viewstest.AccountsMoment{}
 }
 
-// weeksSaid says every figure of the page's weeks, each row's and every
-// account's: its left at its last reset and the day its week ran out, its
-// peaks and Weeks' facts on the weeks Weeks judges.
 func weeksSaid(page views.AccountsPage) string {
 	var said []string
 	for _, row := range append(page.Rows, page.All) {
@@ -49,11 +43,6 @@ func weeksSaid(page views.AccountsPage) string {
 	return strings.Join(said, "\n")
 }
 
-// A week reset since it was read, before the router reads it again, changes
-// every figure of Accounts' weeks on the second WEEK USED reads none, as
-// though the days held the reset, and once they do, they're the same again:
-// at 21:00:01, and reread over days read before it, as once it's reread and
-// filed, all other than at 20:59:59.
 func TestAWeekResetBeforeTheRereadChangesItsWeeksAsFiled(t *testing.T) {
 	before, _ := accountsAt(accountsMoment(t, aSecondBefore))
 	unread, _ := accountsAt(accountsMoment(t, beforeTheRead))
@@ -71,9 +60,6 @@ func TestAWeekResetBeforeTheRereadChangesItsWeeksAsFiled(t *testing.T) {
 	}
 }
 
-// Once the days hold the reset, a moment still reading the week as it was
-// before it, its document not yet read again, doesn't count it twice: not
-// even where it read less of the week than the days filed as it reset.
 func TestAWeekResetTheDaysHoldIsntCountedTwice(t *testing.T) {
 	filed := accountsMoment(t, onceItsReFiled)
 	want, _ := accountsAt(filed)
@@ -87,10 +73,8 @@ func TestAWeekResetTheDaysHoldIsntCountedTwice(t *testing.T) {
 	}
 }
 
-// Reread, the document gives the run it reads a start a little off the
-// reset the days file, as Claude gives a reset to the second or so: over the
-// filed days it isn't counted again, and over days read before it, it's
-// folded in at that start, the weeks as once it's filed either way.
+// Claude gives a reset to the second or so, so the run it reads starts a little
+// off the one filed.
 func TestARereadWeekStartingOffTheFiledResetIsCountedOnce(t *testing.T) {
 	want, _ := accountsAt(accountsMoment(t, onceItsReFiled))
 	for _, name := range []string{onceItsReFiled, rereadUnfiled} {
@@ -103,11 +87,6 @@ func TestARereadWeekStartingOffTheFiledResetIsCountedOnce(t *testing.T) {
 	}
 }
 
-// Days that hold the filed reset and use read since it, the document giving
-// the run it reads a start after they were read, as Claude gives a reset to
-// the second or so, don't have that reset counted again: the run they read
-// since it is the document's, and the week had 0% left as it reset, never
-// the use since taken as a week ended at that start.
 func TestAFiledResetWithUseReadSinceIsntCountedAgainAtARunStartingAfterTheRead(t *testing.T) {
 	am := weekRisenToday(weekReadAs(weekResetsOff(accountsMoment(t, onceItsReFiled), "work", 90*time.Second), "work", 0.02), "work", 0.02)
 	page, _ := accountsAt(am)
@@ -116,8 +95,6 @@ func TestAFiledResetWithUseReadSinceIsntCountedAgainAtARunStartingAfterTheRead(t
 	}
 }
 
-// weekRisenToday is the moment am, today's day of its days holding the week
-// of the account with the given id risen the more given.
 func weekRisenToday(am viewstest.AccountsMoment, id string, more float64) viewstest.AccountsMoment {
 	days := slices.Clone(am.Days)
 	today := &days[len(days)-1]
@@ -132,11 +109,6 @@ func weekRisenToday(am viewstest.AccountsMoment, id string, more float64) viewst
 	return am
 }
 
-// A page built after its days were read, stamped at its build, as the watch
-// builds one where the period steps, the day turns, or Accounts first shows
-// after History read them, folds a reset of a run begun since they were read
-// as one built as they landed does: the days are read when they were, not
-// when the page is built.
 func TestAPageBuiltAfterItsDaysWereReadFoldsAResetSinceAsOneBuiltAsTheyLanded(t *testing.T) {
 	am := accountsMoment(t, rereadUnfiled)
 	want, _ := accountsAt(accountsMoment(t, onceItsReFiled))
@@ -147,8 +119,6 @@ func TestAPageBuiltAfterItsDaysWereReadFoldsAResetSinceAsOneBuiltAsTheyLanded(t 
 	}
 }
 
-// weekResetsOff is the moment am, its document reading the week of the
-// account with the given id to reset off as given.
 func weekResetsOff(am viewstest.AccountsMoment, id string, off time.Duration) viewstest.AccountsMoment {
 	am.Doc.Accounts = slices.Clone(am.Doc.Accounts)
 	for i, a := range am.Doc.Accounts {
@@ -166,11 +136,6 @@ func weekResetsOff(am viewstest.AccountsMoment, id string, off time.Duration) vi
 	return am
 }
 
-// A week reset before the reread closes at the most read of it, the days'
-// highest or the document's of the week it read before it reset: where the
-// document read less than the days did, or the days less than the document,
-// it had 0% left all the same. A document read again since reads the next
-// week, so the days' highest alone closes the week before it.
 func TestAWeekResetBeforeTheRereadClosesAtTheMostReadOfIt(t *testing.T) {
 	tests := []struct {
 		name string
@@ -192,9 +157,6 @@ func TestAWeekResetBeforeTheRereadClosesAtTheMostReadOfIt(t *testing.T) {
 	}
 }
 
-// Where the days hold no reset of the week that began it, it closes at the
-// most read of it in the days after the one it began on, a week before it
-// reset: not at a higher week's weeks before, nor since an older reset.
 func TestAWeekResetBeforeTheRereadClosesAtTheMostReadInTheWeekItEnded(t *testing.T) {
 	for _, from := range []string{"2026-08-10", "2026-09-14"} {
 		am := weekReadAs(accountsMoment(t, beforeTheRead), "work", 0.4)
@@ -206,8 +168,6 @@ func TestAWeekResetBeforeTheRereadClosesAtTheMostReadInTheWeekItEnded(t *testing
 	}
 }
 
-// withoutWeekResets is the moment am, its days from the one with the date
-// from on holding no reset of the week of the account with the given id.
 func withoutWeekResets(am viewstest.AccountsMoment, id, from string) viewstest.AccountsMoment {
 	days := slices.Clone(am.Days)
 	for i := range days {
@@ -225,9 +185,6 @@ func withoutWeekResets(am viewstest.AccountsMoment, id, from string) viewstest.A
 	return am
 }
 
-// A week reset before the reread with nothing read of it, the days' highest
-// none and the document's, isn't folded in, as the ledger never files a
-// reset of nothing: the page stands as it was built.
 func TestAWeekResetBeforeTheRereadOfNothingReadIsntFoldedIn(t *testing.T) {
 	am := weekHighestAtMost(weekReadAs(accountsMoment(t, beforeTheRead), "work", 0), "work", "2026-09-29", 0)
 	built := views.NewPast(accountsIn(am), am.Days).Accounts(am.Period)
@@ -236,12 +193,6 @@ func TestAWeekResetBeforeTheRereadOfNothingReadIsntFoldedIn(t *testing.T) {
 	}
 }
 
-// The week the router reads began with no reset the days hold, as the ledger
-// files none of a week it never read, of one of no use, or of one that
-// lapsed but at its own reset: on a fresh install, an account added
-// part-way through its week, a week that lapsed and one of no use before
-// it. That week ends none before it, so standing the page at its moment
-// leaves its weeks as built: no week closes at its start at its own use.
 func TestAWeekBegunWithNoResetTheDaysHoldEndsNoneBeforeIt(t *testing.T) {
 	for _, name := range []string{
 		"a fresh install", "an account added part-way through the period",
@@ -257,8 +208,6 @@ func TestAWeekBegunWithNoResetTheDaysHoldEndsNoneBeforeIt(t *testing.T) {
 	}
 }
 
-// weekReadAs is the moment am, its document reading the week of the
-// account with the given id used as given.
 func weekReadAs(am viewstest.AccountsMoment, id string, used float64) viewstest.AccountsMoment {
 	am.Doc.Accounts = slices.Clone(am.Doc.Accounts)
 	for i, a := range am.Doc.Accounts {
@@ -276,9 +225,6 @@ func weekReadAs(am viewstest.AccountsMoment, id string, used float64) viewstest.
 	return am
 }
 
-// weekHighestAtMost is the moment am, the days from the one with the date
-// from on holding the week of the account with the given id at most as
-// high as given.
 func weekHighestAtMost(am viewstest.AccountsMoment, id, from string, most float64) viewstest.AccountsMoment {
 	days := slices.Clone(am.Days)
 	for i := range days {
@@ -297,9 +243,6 @@ func weekHighestAtMost(am viewstest.AccountsMoment, id, from string, most float6
 	return am
 }
 
-// Standing the page at a moment changes its weeks alone, and leaves the page
-// it stood as it was built: its totals, its plans and its days are the
-// period's, which a reset doesn't change.
 func TestStandingThePageAtAResetLeavesTheBuiltPageAndThePeriodAsTheyWere(t *testing.T) {
 	am := accountsMoment(t, beforeTheRead)
 	built := views.NewPast(accountsIn(am), am.Days).Accounts(am.Period)
@@ -320,13 +263,6 @@ func TestStandingThePageAtAResetLeavesTheBuiltPageAndThePeriodAsTheyWere(t *test
 	}
 }
 
-// Standing the page a day on stands all it tells of its weeks from the one
-// count of the weeks it holds, whether the moment has a reset to file or
-// not: at 12 months, where the day drops them from 53 to 52, how many Detail
-// reaches over, the weeks, BY DAY's days and how many are to come, and each
-// row's peaks, are as a page built that day has them, so ‹ N more never
-// counts a week the page no longer holds. With a reset to file, the peaks
-// are the reset's, so the rest alone is held to the page built that day.
 func TestStandingThePageADayOnStandsItsWeeksFromOneCount(t *testing.T) {
 	for _, tt := range []struct {
 		moment string
@@ -365,10 +301,6 @@ func TestStandingThePageADayOnStandsItsWeeksFromOneCount(t *testing.T) {
 	}
 }
 
-// A window a week long of a model's own, as Fable's week, reset since it was
-// read, files nothing among the page's days, and leaves its weeks as they
-// were built: Accounts' weeks are of the accounts' own week alone. The
-// account's own week, reset since it was read, is filed, the one reset.
 func TestAResetOfAWindowButTheAccountsWeekLeavesThePageAsBuilt(t *testing.T) {
 	am := accountsMoment(t, aSecondBefore)
 	fable := quota.Window{Key: "7d_oi", Label: "Fable week", Utilization: 0.5, ResetsAt: am.Now.Add(-15 * time.Second)}
@@ -389,8 +321,6 @@ func TestAResetOfAWindowButTheAccountsWeekLeavesThePageAsBuilt(t *testing.T) {
 	}
 }
 
-// withWindow is the moment am, its document reading the window given of the
-// account with the given id, beside those it reads.
 func withWindow(am viewstest.AccountsMoment, id string, w quota.Window) viewstest.AccountsMoment {
 	am.Doc.Accounts = slices.Clone(am.Doc.Accounts)
 	for i, a := range am.Doc.Accounts {
@@ -401,10 +331,6 @@ func withWindow(am viewstest.AccountsMoment, id string, w quota.Window) viewstes
 	return am
 }
 
-// Accounts' page stands alike at every moment of a document from the one
-// it's stood at till Until, at each of Accounts' hard moments: a second
-// before work's week resets, till the reset, after which it stands
-// otherwise, the week closed.
 func TestAPageStandsAlikeTillUntil(t *testing.T) {
 	for _, am := range viewstest.AccountsMoments() {
 		t.Run(am.Name, func(t *testing.T) {

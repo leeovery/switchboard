@@ -17,8 +17,7 @@ func TestASummaryThatCantBeStampedIsWarnedOf(t *testing.T) {
 	logger := logs.For("router")
 	d := days{files: Files(t.TempDir(), logger), logger: logger}
 
-	// There's no summary of the day to stamp, as when it was removed once
-	// written.
+	// There's no summary to stamp, as if it was removed once written.
 	d.stamp("2026-10-05", dayfile.DayStat{CompressedSize: 120, CompressedModified: time.Date(2026, 10, 5, 23, 59, 0, 0, time.Local)}, summaryVersion)
 	want := []string{"level=WARN", `msg="can't stamp the request ledger's summary of a day; it's read again at the next round"`, "day=2026-10-05"}
 	if !log.Has(want...) {
@@ -26,8 +25,6 @@ func TestASummaryThatCantBeStampedIsWarnedOf(t *testing.T) {
 	}
 }
 
-// hourly are readings of work's session, one at the start of each hour from
-// start for as many hours as given.
 func hourly(start time.Time, hours int) []readings.Reading {
 	held := make([]readings.Reading, hours)
 	for hour := range hours {
@@ -36,13 +33,10 @@ func hourly(start time.Time, hours int) []readings.Reading {
 	return held
 }
 
-// between returns those of held of times from from up to to.
 func between(held []readings.Reading, from, to time.Time) []readings.Reading {
 	return slices.DeleteFunc(slices.Clone(held), func(r readings.Reading) bool { return r.At.Before(from) || !r.At.Before(to) })
 }
 
-// asking is a readings history of held that notes each time it's asked, and
-// counts the readings it gives.
 type asking struct {
 	held  []readings.Reading
 	asked [][2]time.Time
@@ -70,8 +64,7 @@ func TestReadingsReadAheadGiveThoseOfEachDayAndTheWeekBeforeOnceForEachRunOfDays
 	day := func(n int) time.Time { return dayfile.DayStart(start, n) }
 	history := &asking{held: hourly(start.Add(-time.Hour), 61*24)}
 	var due []dueDay
-	// Days 10 to 14, then day 30, well after them; and day 20, which the
-	// history doesn't reach.
+	// Day 30 is well after the run of 10 to 14, and the history doesn't reach day 20.
 	for _, n := range []int{10, 11, 12, 13, 14, 20, 30} {
 		due = append(due, dueDay{date: day(n).Format(time.DateOnly), reach: reach{reached: n != 20}})
 	}
@@ -120,9 +113,7 @@ func TestADaysReachTellsWhetherItsSummaryReadsTheReadingsHistory(t *testing.T) {
 	const date = "2026-10-05"
 	tests := []struct {
 		name string
-		// held are the days the history holds readings of, and want how far
-		// they reach the 5th: a day of lines reads them where they're
-		// reached, and one of none, where they're covered.
+		// want is how far held reaches the 5th.
 		held readingsHeld
 		want reach
 	}{

@@ -13,7 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// probing is a prober that answers every token as given.
 type probing struct {
 	probe quota.Probe
 	err   error
@@ -102,8 +101,6 @@ func TestTheHealAsServeStartsWritesNoPoolsWhereItCantWriteTheIDsBack(t *testing.
 			t.Fatal(err)
 		}
 	}
-	// Put back from before both moves, old-work's id under a key written so
-	// the config's edit can't write its new id back.
 	const unwritable = "[[account]]\n\"i\\u0064\" = \"old-work\"\nlabel = \"old-work\"\n\n" +
 		"[[account]]\nid = \"old-side\"\nlabel = \"old-side\"\n"
 	path := filepath.Join(t.TempDir(), "config.toml")

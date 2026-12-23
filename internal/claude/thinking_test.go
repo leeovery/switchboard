@@ -7,8 +7,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// pricedBound is whether the thinking of each model switchboard prices is
-// bound to its account. A model newly priced needs a row here.
+// A newly priced model needs a row here.
 var pricedBound = map[string]bool{
 	"claude-fable-5-2":           true,
 	"claude-fable-5-1":           false,

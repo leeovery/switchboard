@@ -24,19 +24,13 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// The installs of the folder tests: this Mac's, and another's.
 const (
 	thisInstall  = "0123456789abcdef"
 	otherInstall = "fedcba9876543210"
 )
 
-// goneID is the id this Mac's move made for the account removed before ids
-// were made.
 const goneID = "h7c2"
 
-// thisMac is this Mac's accounts record, as its move made it: the fixture's
-// two configured accounts and the one removed before, each with the id it
-// had before.
 func thisMac() identity.Record {
 	return identity.Record{Accounts: []identity.Entry{
 		{ID: workID, Organization: workOrganization, Added: now, Was: work},
@@ -45,19 +39,14 @@ func thisMac() identity.Record {
 	}}
 }
 
-// here is this Mac, as a folder is joined to it.
 var here = idmove.Here{Install: func() (string, error) { return thisInstall, nil }}
 
-// The export.json of the folders of the tests: this Mac's from before ids,
-// another's then, and another's from this build, holding its record.
 var (
 	thisBefore  = export.Manifest{Install: thisInstall}
 	otherBefore = export.Manifest{Install: otherInstall}
 	otherWithID = export.Manifest{Install: otherInstall, IDs: true, Accounts: true}
 )
 
-// newFolder is the fixture's install, its state directory laid out as a
-// folder staged to import, as asFolder lays it out.
 func newFolder(t *testing.T, m export.Manifest) fixture {
 	t.Helper()
 	f := newFixture(t)
@@ -65,9 +54,6 @@ func newFolder(t *testing.T, m export.Manifest) fixture {
 	return f
 }
 
-// asFolder lays the state directory state out as a folder staged to import,
-// its export.json as m says, of this switchboard's version where it gives
-// none: every day's files compressed, as export writes them.
 func asFolder(t *testing.T, state string, m export.Manifest) {
 	t.Helper()
 	kinds := []*dayfile.Files{readingsFiles(state), ledgerFiles(state), events.Files(ledger.Dir(state), logs.For("test"))}
@@ -95,13 +81,10 @@ func asFolder(t *testing.T, state string, m export.Manifest) {
 	writeFile(t, filepath.Join(state, "export.json"), string(data)+"\n")
 }
 
-// ledgerFiles are the request ledger's files in the state directory.
 func ledgerFiles(state string) *dayfile.Files {
 	return ledger.Files(ledger.Dir(state), logs.For("test"))
 }
 
-// joined joins the fixture's state directory, as a folder staged to import,
-// into record, and renames it, failing the test where either fails.
 func (f fixture) joined(t *testing.T, record *identity.Record) {
 	t.Helper()
 	rename, err := idmove.JoinFolder(f.state, record, here)
@@ -113,8 +96,6 @@ func (f fixture) joined(t *testing.T, record *identity.Record) {
 	}
 }
 
-// wantTallies fails the test where the fixture's days' totals by account
-// aren't before's, each account renamed as rename has it.
 func (f fixture) wantTallies(t *testing.T, before map[string]int, rename map[string]string) {
 	t.Helper()
 	want := make(map[string]int, len(before))
@@ -127,10 +108,6 @@ func (f fixture) wantTallies(t *testing.T, before map[string]int, rename map[str
 	}
 }
 
-// A folder this Mac exported before switchboard made ids, holding no
-// accounts record, names its accounts by the ids they had before, which this
-// Mac's record knows: it's renamed by them, the record as it was. Joined
-// again, the folder reads as it is.
 func TestThisMacsFolderFromBeforeIDsIsRenamedByItsRecord(t *testing.T) {
 	f := newFolder(t, thisBefore)
 	before := f.tallies(t)
@@ -148,8 +125,6 @@ func TestThisMacsFolderFromBeforeIDsIsRenamedByItsRecord(t *testing.T) {
 	}
 }
 
-// A folder this build exported from a Mac with no accounts record joins
-// nothing and has nothing renamed.
 func TestAFolderExportedWithIDsWithoutARecordJoinsNothing(t *testing.T) {
 	f := newFolder(t, export.Manifest{Install: otherInstall, IDs: true})
 	before := f.snapshotOf(t, "ledger", "history")
@@ -164,11 +139,6 @@ func TestAFolderExportedWithIDsWithoutARecordJoinsNothing(t *testing.T) {
 	}
 }
 
-// A folder that can't be renamed exactly is refused, saying which folder,
-// the record as it was, as Refusal says it is: one another Mac exported
-// before switchboard made ids, whose ids are that Mac's own names, and one
-// whose export.json says it holds an accounts record it doesn't, as one a
-// sync hasn't carried whole.
 func TestAFolderThatCantBeRenamedExactlyIsRefused(t *testing.T) {
 	tests := []struct {
 		name string
@@ -197,9 +167,6 @@ func TestAFolderThatCantBeRenamedExactlyIsRefused(t *testing.T) {
 	}
 }
 
-// This Mac's install is asked for only where a folder needs it, so one that
-// can't be had refuses only this Mac's folder from before ids, and another
-// Mac's is joined all the same, taking no label.
 func TestThisMacsInstallIsAskedForOnlyWhereAFolderNeedsIt(t *testing.T) {
 	broken := idmove.Here{Install: func() (string, error) { return "", fs.ErrPermission }}
 	f := newFolder(t, otherWithID)
@@ -219,12 +186,6 @@ func TestThisMacsInstallIsAskedForOnlyWhereAFolderNeedsIt(t *testing.T) {
 	}
 }
 
-// A folder holding the record of the Mac it was exported from has each id
-// renamed by that record's former ids onto its own, then onto this Mac's id
-// for the account, by id or organization, never by the id it had before:
-// work by its id, personal, under another id there, by its organization;
-// and the account removed there before ids were made, its organization
-// unknown, taken in under its id there, apart from the one removed here.
 func TestAFolderIsMovedOntoThisMacsIDsByTheRecordItCarries(t *testing.T) {
 	f := newFolder(t, otherWithID)
 	before := f.tallies(t)
@@ -246,8 +207,6 @@ func TestAFolderIsMovedOntoThisMacsIDsByTheRecordItCarries(t *testing.T) {
 	}
 }
 
-// An account only another Mac configures takes the label that Mac's folder
-// gives it, but never one this Mac's own folder gives, which may be older.
 func TestALabelIsTakenFromAnotherMacsFolderAlone(t *testing.T) {
 	home := identity.Entry{ID: "p4m2", Organization: "test-org-home", Label: "home", Added: now}
 	for _, tt := range []struct {
@@ -270,10 +229,6 @@ func TestALabelIsTakenFromAnotherMacsFolderAlone(t *testing.T) {
 	}
 }
 
-// In this Mac's own folder, carrying its record, an account of an id this
-// Mac configures is that account, though the folder gives it another
-// organization: none of its lines is renamed, and the record is as it was.
-// In another Mac's, it's another, taken in under another id.
 func TestThisMacsOwnFolderIsJoinedByItsIDs(t *testing.T) {
 	configured := idmove.Here{Install: here.Install, Accounts: config.Accounts{{ID: "k3f9"}}}
 	for _, tt := range []struct {
@@ -300,9 +255,6 @@ func TestThisMacsOwnFolderIsJoinedByItsIDs(t *testing.T) {
 	}
 }
 
-// A folder whose export.json says it holds its accounts record, its record a
-// link to nothing, as a sync that hasn't carried the file yet leaves it, is
-// refused as one whose record hasn't synced.
 func TestAFolderWhoseRecordLinksToNothingIsUnsynced(t *testing.T) {
 	f := newFolder(t, otherWithID)
 	if err := os.Symlink(filepath.Join(t.TempDir(), "gone.json"), identity.NewFile(f.state).Path()); err != nil {
@@ -320,8 +272,6 @@ func TestAFolderWhoseRecordLinksToNothingIsUnsynced(t *testing.T) {
 	}
 }
 
-// A folder whose record doesn't read is refused, saying which folder, the
-// record as it was, as Refusal says it is.
 func TestAFolderWhoseRecordDoesntReadIsRefused(t *testing.T) {
 	f := newFolder(t, otherWithID)
 	writeFile(t, identity.NewFile(f.state).Path(), "not a record\n")
@@ -337,7 +287,6 @@ func TestAFolderWhoseRecordDoesntReadIsRefused(t *testing.T) {
 	}
 }
 
-// A day none of whose files names an account renamed is left as it is.
 func TestADayNamingNoAccountRenamedIsLeftAsItIs(t *testing.T) {
 	f := newFolder(t, thisBefore)
 	date := "2026-11-01"
@@ -355,7 +304,6 @@ func TestADayNamingNoAccountRenamedIsLeftAsItIs(t *testing.T) {
 	}
 }
 
-// gzipOf is lines, each ended, as one gzip member.
 func gzipOf(t *testing.T, lines ...string) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -371,9 +319,6 @@ func gzipOf(t *testing.T, lines ...string) []byte {
 	return b.Bytes()
 }
 
-// A day's file cut short, as one synced part of the way, is renamed of every
-// line that reads before the damage, and none after it, the rest of the
-// folder moved, rather than failing the import.
 func TestADayCutShortIsRenamedUpToTheDamage(t *testing.T) {
 	f := newFolder(t, thisBefore)
 	date := "2026-11-01"
@@ -397,10 +342,6 @@ func TestADayCutShortIsRenamedUpToTheDamage(t *testing.T) {
 	}
 }
 
-// A request ledger's day whose file reads none of its lines, its start
-// damaged, is left as it is, for the import to pass over as any it can't
-// read; but its summary, which names an account renamed, is renamed alone,
-// so what the import copies in of it counts the account under its new id.
 func TestADayThatReadsNoLineHasItsSummaryRenamedAlone(t *testing.T) {
 	f := newFolder(t, thisBefore)
 	date := "2026-11-01"
@@ -419,7 +360,6 @@ func TestADayThatReadsNoLineHasItsSummaryRenamedAlone(t *testing.T) {
 	}
 }
 
-// putRecord writes, in dir, an accounts record of the accounts given.
 func putRecord(t *testing.T, dir string, accounts []identity.Entry) {
 	t.Helper()
 	data, err := identity.Record{Accounts: accounts}.Encode()

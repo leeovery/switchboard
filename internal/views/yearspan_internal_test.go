@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// Every span the Year shows holds MostYearWeeks at most, and some reach it:
-// the last 12 months, on every day of a year, and every calendar year from
-// 2024 to 2035, leap years among them, with weeks starting on each day.
 func TestEverySpanOfTheYearHoldsMostYearWeeksAtMost(t *testing.T) {
 	today := time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC)
 	most := 0

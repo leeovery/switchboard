@@ -14,18 +14,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The page's part: the long session's page open across midnight, its
-// newest turn opened before it and closed at the end, the store fed for it
-// at every read of the ledger's tail. The page's session is read once, as
-// it opens, resting on its state at the end of the day before, and its
-// turn's lines once, as it opens, never again; a read of sessions reads no
-// day behind the digests' states the sessions it gives rest on; a day
-// before today is read again only as the day turns; and the page holds its
-// session as the store holds it, no more of its requests open than the
-// store's rule keeps open, the lines of no request but its turn open's,
-// while one is, and its points the answers of today and yesterday alone.
-// Just after midnight, a few minutes on and at the end, the page and its
-// turn open are those of a page read whole at the same moment.
+// Guards that an open page reads its session once, as it opens, resting on its state
+// at the end of the day before, and its open turn once. It holds its session as the
+// store does, no lines but its open turn's, and points of today and yesterday alone.
 func TestThePageHoldsOnlyItsTurns(t *testing.T) {
 	t.Parallel()
 	midnight := dayfile.DayStart(guardStart, 1)
@@ -61,17 +52,9 @@ func TestThePageHoldsOnlyItsTurns(t *testing.T) {
 	}
 }
 
-// pageGuard holds the page to what it reads and holds, read by read: s is
-// the soak; id the page's session's; unjudged the reads of the ledger's
-// lines since a read last landed; want what the read of the tail under way
-// wants of the store; checks the moments still to compare the page with
-// one read whole at, the earliest first; wholes how many times the page's
-// session was read alone, turns how many times a turn's lines were, rested
-// how many of the reads of it alone gave it resting on its state at the end
-// of the day before then, fed how many reads of the tail fed the store, late
-// how many times the day before was read again; opened whether the page was
-// compared with a turn open; and answers at how many reads its points held
-// answers.
+// unjudged are the reads since one last landed. want is what the read of the tail
+// under way wants of the store. rested counts the reads of the session alone that gave
+// it resting on the day before's state.
 type pageGuard struct {
 	t        *testing.T
 	s        *soak
@@ -93,10 +76,6 @@ func (g *pageGuard) reads(s *soak, l views.Ledger) views.Ledger {
 	return &countingLedger{Ledger: l, read: g.counted}
 }
 
-// counted counts a read of the ledger's lines as it's made, and holds it to
-// judge once the read it's made for lands; of a read of the tail, what it
-// wants of the store; and of a read of the page's session alone, whether it
-// gave it resting on its state at the end of the day before then.
 func (g *pageGuard) counted(r ledgerRead) {
 	m := g.s.h.model
 	switch r.method {
@@ -123,9 +102,6 @@ func (g *pageGuard) took(msg tea.Msg, _ Model) {
 	}
 }
 
-// tailed judges a read of the tail that landed: the reads it made, as
-// judged has them; what the page holds, as holds has it; and at the moments
-// due, the page against one read whole.
 func (g *pageGuard) tailed(msg tailedMsg) {
 	g.t.Helper()
 	g.judged()
@@ -141,10 +117,7 @@ func (g *pageGuard) tailed(msg tailedMsg) {
 	}
 }
 
-// judged judges the reads of the ledger's lines since a read last landed: a
-// day before today read only as the day turns; and a read of sessions
-// reading no day behind the states the sessions it gave rest on, as
-// readNoneBehind has it. None are left to judge.
+// A day before today is read only as the day turns.
 func (g *pageGuard) judged() {
 	g.t.Helper()
 	now := g.s.h.model.now()
@@ -163,11 +136,6 @@ func (g *pageGuard) judged() {
 	g.unjudged = nil
 }
 
-// holds judges what the page holds at now: its session as the store holds
-// it, not a copy of its own; no more of its requests open than the world
-// filed at or past the horizon the store's rule gives it; the lines of no
-// turn while none is open, nor of any request else, by any path; and its
-// points' answers of today and yesterday alone, as pageHolds finds them.
 func (g *pageGuard) holds(now time.Time) {
 	g.t.Helper()
 	m := g.s.h.model
@@ -205,9 +173,7 @@ func (g *pageGuard) holds(now time.Time) {
 	}
 }
 
-// pageHolds walks what the page h holds, by any path, as daysHeld walks the
-// Log: how many answers its points hold, by the date of the day each
-// arrived on, and how many lines of requests it holds.
+// Answers are by the date they arrived on.
 func pageHolds(h views.HeldPage) (map[string]int, int) {
 	answers, lines := make(map[string]int), 0
 	walked(h, func(v reflect.Value) bool {
@@ -223,9 +189,6 @@ func pageHolds(h views.HeldPage) (map[string]int, int) {
 	return answers, lines
 }
 
-// sameAsOneRead judges the page at now, and its turn open, those of a page
-// read whole at now, its turn open read whole as it opens; and none of the
-// readers holding what they decode once, as heldRaw has it.
 func (g *pageGuard) sameAsOneRead(now time.Time) {
 	g.t.Helper()
 	m := g.s.h.model

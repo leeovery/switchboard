@@ -12,7 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// settledOnSessions is sessionsOnHarness, its bars eased, no frame armed.
 func settledOnSessions(t *testing.T) *harness {
 	t.Helper()
 	h, _ := sessionsOnHarness(t)
@@ -20,13 +19,11 @@ func settledOnSessions(t *testing.T) *harness {
 	return h
 }
 
-// sinceStart is how long past when the clock started it now reads, for the
-// stream to tell of what happens now.
+// For the stream to tell of what happens now.
 func (h *harness) sinceStart() time.Duration {
 	return h.clock.now.Sub(start)
 }
 
-// frameDue is when the frame armed is due, failing the test where none is.
 func (h *harness) frameDue(why string) time.Time {
 	h.t.Helper()
 	tm, ok := h.pendingFrame()
@@ -36,7 +33,6 @@ func (h *harness) frameDue(why string) time.Time {
 	return tm.due
 }
 
-// noFrame fails the test where a frame is armed.
 func (h *harness) noFrame(why string) {
 	h.t.Helper()
 	if tm, ok := h.pendingFrame(); ok {
@@ -44,9 +40,6 @@ func (h *harness) noFrame(why string) {
 	}
 }
 
-// While a pulse runs along a cord Sessions draws, a frame is drawn every
-// frameEvery, until the pulse is home; and none while it runs on the Log,
-// which reads the stream, or under a session's page.
 func TestAPulseAlongACordDrawsFramesOnSessionsAlone(t *testing.T) {
 	h := settledOnSessions(t)
 	sent := h.sinceStart()
@@ -80,8 +73,6 @@ func TestAPulseAlongACordDrawsFramesOnSessionsAlone(t *testing.T) {
 	}
 }
 
-// While an answer streams back, a frame is drawn a step at a time, as the
-// clock passes each whole shimmerStep, just past it, and not frameEvery.
 func TestAShimmerDrawsAFrameAStepAtATime(t *testing.T) {
 	h := settledOnSessions(t)
 	sent := h.sinceStart()
@@ -100,9 +91,7 @@ func TestAShimmerDrawsAFrameAStepAtATime(t *testing.T) {
 	}
 }
 
-// A cord a move no limit forced lets go hangs loose, drawing frames as it
-// fades over looseFor, and none once it's gone: in a look that can't fade
-// it, gone halfway.
+// A look that can't fade the cord has it gone halfway.
 func TestALooseCordDrawsFramesWhileItFades(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -131,8 +120,6 @@ func TestALooseCordDrawsFramesWhileItFades(t *testing.T) {
 	}
 }
 
-// No frame is drawn under help, though a pulse runs along a cord behind it;
-// help closed, the frames go on.
 func TestNoFrameIsDrawnUnderHelp(t *testing.T) {
 	h := settledOnSessions(t)
 	h.keyed("?")
@@ -146,10 +133,7 @@ func TestNoFrameIsDrawnUnderHelp(t *testing.T) {
 	h.frameDue("help closed, d28c's pulse running")
 }
 
-// boardOfTwelve is a model of the router of twelve, a session on each, d28c
-// on a, the first, and 7f3a on l, the last, on Sessions' Switchboard in a
-// terminal 160 columns wide and 18 tall, where it takes step 5, scrolling an
-// account at a time, each with its calls, at its top.
+// At 18 rows the Switchboard takes step 5, and scrolls an account at a time.
 func boardOfTwelve(t *testing.T) *harness {
 	t.Helper()
 	accounts := twelve().Accounts
@@ -171,14 +155,11 @@ func boardOfTwelve(t *testing.T) *harness {
 	return h
 }
 
-// most is as far as the page on screen scrolls.
 func (h *harness) most() int {
 	f, doc, at := h.model.screen(h.clock.now)
 	return f.Scrolling(doc, at).Most
 }
 
-// A cord scrolled out of view draws no frame while a pulse runs along it;
-// scrolled into view, it does.
 func TestACordScrolledOutOfViewDrawsNoFrames(t *testing.T) {
 	h := boardOfTwelve(t)
 	if h.most() == 0 {
@@ -194,8 +175,6 @@ func TestACordScrolledOutOfViewDrawsNoFrames(t *testing.T) {
 	h.frameDue("scrolled to l's line, 7f3a's pulse running")
 }
 
-// ↑ with nothing chosen chooses the last row, and the view scrolls as far as
-// it goes to show it: on the Switchboard at step 5, and on a long List.
 func TestUpFromNoneScrollsToTheLastRow(t *testing.T) {
 	tests := []struct {
 		name string
@@ -230,9 +209,6 @@ func TestUpFromNoneScrollsToTheLastRow(t *testing.T) {
 	}
 }
 
-// A click on the key line's `[ ] view` shows the next sub-tab, as ] does;
-// and on its `enter its page`, the page of the session chosen, as enter
-// does, or, with none chosen, says so, as enter does.
 func TestAClickOnSessionsKeysActsAsTheKey(t *testing.T) {
 	h := settledOnSessions(t)
 	onKey := func(key string) func(dashboard.Target) bool {

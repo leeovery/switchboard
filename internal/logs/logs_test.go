@@ -18,8 +18,7 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// cached and derived are taken before any test starts logging, as a
-// package's logger is.
+// Taken before any test starts logging, as a package's logger is.
 var (
 	cached  = logs.For("cached")
 	derived = cached.With("account", "work")
@@ -176,7 +175,7 @@ func TestStartAndExit(t *testing.T) {
 		name  string
 		role  logs.Role
 		level slog.Level
-		// wantAt is the level they're logged at, or empty when they aren't.
+		// wantAt is empty when they aren't logged.
 		wantAt string
 	}{
 		{name: "the router's at info", role: logs.RoleRouter, level: slog.LevelInfo, wantAt: "INFO"},
@@ -364,10 +363,6 @@ func TestInitAgainReplacesTheFirst(t *testing.T) {
 	}
 }
 
-// Reopened after a Close, the log says why before it notes the start, as at
-// the start and exit, so it reads as one process carrying on: its exit
-// counts how long it ran from the first start, and what the first start
-// warned of isn't warned of again.
 func TestReopenSaysWhyBeforeTheStart(t *testing.T) {
 	opts := logs.Options{Dir: t.TempDir(), Role: logs.RoleRouter, Getenv: envFrom(map[string]string{"SWITCHBOARD_LOG_LEVEL": "loud"})}
 	path := start(t, opts)
@@ -409,8 +404,6 @@ func TestStdLogger(t *testing.T) {
 	}
 }
 
-// start starts logging with opts, in a directory of the test's own unless
-// opts names one, until the test ends. It returns the log's path.
 func start(t *testing.T, opts logs.Options) string {
 	t.Helper()
 	if opts.Dir == "" {
@@ -421,7 +414,6 @@ func start(t *testing.T, opts logs.Options) string {
 	return cmp.Or(opts.Role, logs.RoleCLI).Path(opts.Dir)
 }
 
-// readLog returns what the log at path holds: nothing when there's no log.
 func readLog(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -431,7 +423,6 @@ func readLog(t *testing.T, path string) string {
 	return string(data)
 }
 
-// hasLine reports whether a line of log contains every one of parts.
 func hasLine(log string, parts ...string) bool {
 	for line := range strings.Lines(log) {
 		if !slices.ContainsFunc(parts, func(part string) bool { return !strings.Contains(line, part) }) {
@@ -441,7 +432,6 @@ func hasLine(log string, parts ...string) bool {
 	return false
 }
 
-// logEveryLevel logs a record at each level, saying which.
 func logEveryLevel(logger *slog.Logger) {
 	logger.Debug("at DEBUG")
 	logger.Info("at INFO")
@@ -449,7 +439,6 @@ func logEveryLevel(logger *slog.Logger) {
 	logger.Error("at ERROR")
 }
 
-// levelsLogged lists the levels of logEveryLevel's records in log.
 func levelsLogged(log string) []string {
 	var levels []string
 	for _, level := range []string{"DEBUG", "INFO", "WARN", "ERROR"} {
@@ -460,13 +449,11 @@ func levelsLogged(log string) []string {
 	return levels
 }
 
-// zoneOffset is the local zone's offset from UTC at t, in seconds.
 func zoneOffset(t time.Time) int {
 	_, offset := t.Local().Zone()
 	return offset
 }
 
-// envFrom returns a getenv backed by vars, so tests never read the real environment.
 func envFrom(vars map[string]string) func(string) string {
 	return func(key string) string { return vars[key] }
 }

@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// accountsKeysHarness is a model of the router of the accounts given, d28c
-// running on work where sessions run, showing Accounts as given, in a
-// terminal width cells wide, or 160, and 37 tall. It has started.
 func accountsKeysHarness(t *testing.T, doc status.Document, sessions bool, shown dashboard.AccountsShown, width int) *harness {
 	t.Helper()
 	h := routedHarness(t, doc)
@@ -30,8 +27,6 @@ func accountsKeysHarness(t *testing.T, doc status.Document, sessions bool, shown
 	return h
 }
 
-// offKeys are the keys of the model's key line drawn faint, as they can't
-// act now.
 func (h *harness) offKeys() []string {
 	var off []string
 	for _, group := range h.model.live(h.clock.now).KeyLine.Groups {
@@ -44,12 +39,6 @@ func (h *harness) offKeys() []string {
 	return off
 }
 
-// Accounts' key lines are the design's: Compare's ←→ and enter, faint till
-// a column is focused, and esc while one is; Detail's list's ↑↓ and enter, faint where no session
-// runs on the account chosen; its SESSIONS' ↑↓, ← and enter; Tokens' v and
-// its split; with one account, ↑↓ and enter joining on Detail while sessions
-// run on it, and p pin where a pin set from the command line stands; and a
-// phone's keeping [ ] view alone.
 func TestAccountsKeyLinesAreTheDesigns(t *testing.T) {
 	const (
 		head    = "tab views   [ ] view    "
@@ -138,10 +127,7 @@ func TestAccountsKeyLinesAreTheDesigns(t *testing.T) {
 	}
 }
 
-// The page shown lists Accounts' keys as it was drawn, at its moment, never
-// the clock's as it's viewed: d28c, the one session on work, crossing the
-// idle hour after the page was drawn, is still the one enter opens, as the
-// page's SESSIONS still list it.
+// d28c, the one session on work, crosses the idle hour after the page is drawn.
 func TestTheKeyLineListsAccountsKeysAtThePagesMoment(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	h.source.sessions = []status.Session{sessionOn(idD28C, opus, "work", views.IdleHour-time.Second)}
@@ -163,9 +149,6 @@ func TestTheKeyLineListsAccountsKeysAtThePagesMoment(t *testing.T) {
 	}
 }
 
-// Help over Detail's list lists → into the chosen account's SESSIONS, which
-// the key line leaves to help, while a session is selected there; not where
-// none runs, nor from SESSIONS, where ← is on the line.
 func TestAccountsHelpListsTheWayIntoSessionsWhereTheKeyLineDoesnt(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -188,9 +171,6 @@ func TestAccountsHelpListsTheWayIntoSessionsWhereTheKeyLineDoesnt(t *testing.T) 
 	}
 }
 
-// Compare's focus keys, ←→, enter and esc, are listed where its focus is
-// drawn, wide; and where it's turned, drawing none, or with no accounts,
-// whose Compare draws no columns, neither in help nor on the line.
 func TestAccountsListsCompareFocusKeysOnlyWhereTheFocusIsDrawn(t *testing.T) {
 	focus := []string{"←→", "enter", "esc"}
 	for _, tt := range []struct {
@@ -221,11 +201,6 @@ func TestAccountsListsCompareFocusKeysOnlyWhereTheFocusIsDrawn(t *testing.T) {
 	}
 }
 
-// enter is drawn faint on the key line exactly where pressing it opens
-// nothing, both as Opens says: on Compare, with no column focused and with
-// one; on Detail, of all accounts, of an account none runs on, and of one
-// sessions run on, from its list and from its SESSIONS; and with one
-// account, sessions running on it.
 func TestEnterIsFaintExactlyWhereItOpensNothing(t *testing.T) {
 	tests := []struct {
 		name  string

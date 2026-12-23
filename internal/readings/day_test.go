@@ -19,17 +19,11 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// read is a's window with the given key read at at, at u of its use.
 func read(account, key string, at time.Time, u float64) readings.Reading {
 	return readings.Reading{At: at.UTC(), Account: account, Key: key, Utilization: u, ResetsAt: at.Add(5 * time.Hour).UTC(), Status: quota.StatusAllowed,
 		Source: readings.FromAnswer}
 }
 
-// wholeDay returns what a summary of the local day that starts at start and
-// ends at end reads of the history in files, as a whole read of it from from
-// up to the day's end gives it: the last reading of each window before the
-// day, ordered by when they were read, then the account's and window's, and
-// the day's, in the order they were read.
 func wholeDay(files *dayfile.Files, from, start, end time.Time) []readings.Reading {
 	type window struct{ account, key string }
 	last := make(map[window]readings.Reading)
@@ -47,7 +41,6 @@ func wholeDay(files *dayfile.Files, from, start, end time.Time) []readings.Readi
 	return append(before, day...)
 }
 
-// appendDay appends lines to the plain file with the given name in dir.
 func appendDay(t *testing.T, dir, name, lines string) {
 	t.Helper()
 	out, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
@@ -62,9 +55,6 @@ func appendDay(t *testing.T, dir, name, lines string) {
 	}
 }
 
-// compressDay compresses the history's plain file in dir of the local day
-// with the given date, as a prune does: its lines added to the day's
-// compressed file, as a gzip member of their own, and the plain file gone.
 func compressDay(t *testing.T, dir, date string) {
 	t.Helper()
 	plain, compressed := filepath.Join(dir, "readings-"+date+".jsonl"), filepath.Join(dir, "readings-"+date+".jsonl.gz")
@@ -84,10 +74,6 @@ func compressDay(t *testing.T, dir, date string) {
 	}
 }
 
-// A Day's readings read as they grow are those a whole read of the history
-// gives its summary, each window's last before the day; and Runway's tail,
-// read as it grows, is what a whole read carries in of each window's run,
-// whatever its files go through.
 func TestADaysReadingsReadAsTheyGrowAreThoseAWholeReadGives(t *testing.T) {
 	start := time.Date(2026, 9, 27, 0, 0, 0, 0, time.Local)
 	end, from := dayfile.DayStart(start, 1), start.Add(-7*24*time.Hour)

@@ -12,15 +12,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// october8 is the local time on 8 October, the day after the views' tests'
-// own, at hour:minute:second.
 func october8(hour, minute, second int) time.Time {
 	return time.Date(2026, 10, 8, hour, minute, second, 0, time.Local)
 }
 
-// minutely are requests of paged's own conversation, of Claude Opus 5.5, on
-// the account given, one a minute from from to to, both included, each with
-// an id of its own.
 func minutely(account string, from, to time.Time) []ledger.Line {
 	var lines []ledger.Line
 	for at := from; !at.After(to); at = at.Add(time.Minute) {
@@ -29,21 +24,14 @@ func minutely(account string, from, to time.Time) []ledger.Line {
 	return lines
 }
 
-// asked is a request of paged's own conversation, of Claude Opus 5.5, on the
-// account given, routed for the reason given, at at, with an id of its own.
 func asked(account, reason string, at time.Time) ledger.Line {
 	return filedAs("r"+strconv.FormatInt(at.UnixMilli(), 10), serving(p1, ledger.ClassMain, line(paged, opus, account, reason, at, hourUsage)))
 }
 
-// movedTo is a request of paged's own conversation that moved it from one
-// account to another for the reason given, at at.
 func movedTo(from, to, reason string, at time.Time) ledger.Line {
 	return movedFrom(from, asked(to, reason, at))
 }
 
-// storied is paged's page and story of lines, oldest first, at the time
-// given, no router listing the sessions, so it runs while its last request
-// came within the hour.
 func storied(t *testing.T, at time.Time, lines []ledger.Line) (views.SessionPage, views.Story) {
 	t.Helper()
 	l := summarisedLedger(lines)
@@ -57,7 +45,6 @@ func storied(t *testing.T, at time.Time, lines []ledger.Line) (views.SessionPage
 	return page, held.Story(page, live)
 }
 
-// laid is what a story's tests hold of it laid across a width.
 type laid struct {
 	columns   int
 	axis      []views.AxisLabel
@@ -66,7 +53,6 @@ type laid struct {
 	stretches []views.StoryStretch
 }
 
-// laidOf is what a story's tests hold of c.
 func laidOf(c views.StoryColumns) laid {
 	l := laid{columns: len(c.Rates), axis: c.Axis, folds: c.Folds, stretches: c.Stretches}
 	for _, m := range c.Moves {
@@ -75,20 +61,10 @@ func laidOf(c views.StoryColumns) laid {
 	return l
 }
 
-// clock is an axis's label of a time at the column given.
 func clock(column int, text string) views.AxisLabel {
 	return views.AxisLabel{Column: column, Text: text}
 }
 
-// A story is laid across its width as the frames draw it: its first minute
-// at column 0, its newest at the last, a column standing for an exact share
-// of the minutes but never more than one; a time on the axis each half hour,
-// or hour past four, at its own column, but none in its first 8 minutes or
-// last 10, within 20 minutes of a fold, under 8 columns after the one before,
-// or starting past 10 columns from the end; a fold of five columns, its hours
-// at its first and the time it came back after it; a move's marker where the
-// stretch it opens starts; a stretch running to the column before the next,
-// or to its fold, and left out under three columns.
 func TestAStoryIsLaidAcrossItsWidth(t *testing.T) {
 	moved := slices.Concat(minutely("work", local(12, 2, 0), local(14, 30, 0)),
 		[]ledger.Line{movedTo("work", "side", "moved: work is at its reserve", local(14, 31, 0))}, minutely("side", local(14, 32, 0), local(14, 41, 0)))
@@ -201,9 +177,7 @@ func TestAStoryIsLaidAcrossItsWidth(t *testing.T) {
 	}
 }
 
-// A story 160 minutes old is a minute a column, each column its minute's
-// requests, its last its newest two minutes' mean; a time's column is the
-// minute it falls in, now's the last.
+// The last column is the mean of its newest two minutes.
 func TestAStory160MinutesOldIsAMinuteAColumn(t *testing.T) {
 	var lines []ledger.Line
 	for m := range 161 {
@@ -229,11 +203,6 @@ func TestAStory160MinutesOldIsAMinuteAColumn(t *testing.T) {
 	}
 }
 
-// Wherever a story's come-back minute falls on a column's edge, at every
-// width from a phone's to 200, of every total from a little over a minute a
-// column to two, the column after its fold is the come-back's: every column
-// stands for some of its minutes, so each rate is a number, and the time it
-// came back is labelled over its requests.
 func TestAStorysComeBackIsTheColumnAfterItsFoldAtEveryWidth(t *testing.T) {
 	start := local(9, 0, 0)
 	for width := 52; width <= 200; width++ {
@@ -263,10 +232,6 @@ func TestAStorysComeBackIsTheColumnAfterItsFoldAtEveryWidth(t *testing.T) {
 	}
 }
 
-// A column standing for a minute and a half shares the minutes its edges cut
-// by their overlap, its rate the mean over its span; its last stands for its
-// newest minute too. A request the router answered itself, which never went
-// upstream, counts in none, as the traces count.
 func TestAColumnsRateIsTheMeanOverTheMinutesItSpans(t *testing.T) {
 	lines := []ledger.Line{asked("work", "sticky", local(12, 0, 0))}
 	for i := range 3 {
@@ -288,10 +253,7 @@ func TestAColumnsRateIsTheMeanOverTheMinutesItSpans(t *testing.T) {
 	}
 }
 
-// Past half the width in folds, the oldest merge into one, from the start of
-// the first to the end of the last merged, what came between hidden: 16
-// folds at 160, five at 52, each stretch of requests between keeping its
-// columns.
+// 16 folds at 160 columns, five at 52.
 func TestAStorysOldestFoldsMergeOnceTheyWouldTakeHalfItsWidth(t *testing.T) {
 	var lines []ledger.Line
 	for b := range 33 {
@@ -329,8 +291,6 @@ func TestAStorysOldestFoldsMergeOnceTheyWouldTakeHalfItsWidth(t *testing.T) {
 	}
 }
 
-// A story starts at the oldest line its ledger keeps, the day before gone,
-// and is kept until a [ledger] keep after that day.
 func TestAStoryStartsAtItsOldestLineKept(t *testing.T) {
 	page, story := storied(t, october8(14, 0, 0), minutely("work", october8(9, 0, 0), october8(13, 30, 0)))
 	if !story.Start.Equal(october8(9, 0, 0)) || page.KeptUntil != "2027-01-06" {

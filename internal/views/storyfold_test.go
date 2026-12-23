@@ -15,20 +15,12 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// The models of the generated sessions: Claude Opus 5.5, whose writes to
-// the cache cost more from their second day, as changingPrices has it;
-// Claude Haiku 4.5, which the table prices in no geo but the global one; and
-// Claude Sonnet 5.5.
 const (
 	foldOpus   = "claude-opus-5-5"
 	foldHaiku  = "claude-haiku-4-5"
 	foldSonnet = "claude-sonnet-5-5"
 )
 
-// foldUsages are the usages of the generated sessions' answers: none, of an
-// answer cut short; null; writes to the cache for an hour, for five minutes,
-// and for each; writes it doesn't break down; reads alone; and none of the
-// cache's.
 var foldUsages = []string{
 	"",
 	`null`,
@@ -42,15 +34,11 @@ var foldUsages = []string{
 	`{"input_tokens":100,"output_tokens":10}`,
 }
 
-// changingPrices are ledger.Pricing, but Claude Opus 5.5's writes to the
-// cache costing twice as much from 8 October, the generated sessions' second
-// day, as changingPricesFrom has them.
+// Opus 5.5's cache writes cost twice as much from the second day.
 func changingPrices() ledger.Table {
 	return changingPricesFrom("2026-10-08")
 }
 
-// changingPricesFrom are ledger.Pricing, but Claude Opus 5.5's writes to the
-// cache costing twice as much from the day with the given date.
 func changingPricesFrom(date string) ledger.Table {
 	t := ledger.Pricing
 	t.Models = slices.Clone(t.Models)
@@ -64,15 +52,6 @@ func changingPricesFrom(date string) ledger.Table {
 	return t
 }
 
-// generatedSession is a session's lines as the seed given makes them, in
-// the order the ledger files them, as each request ends: starting on the
-// evening of 7 October, some running past midnight; its requests coming
-// moments apart, at times to the millisecond together, at times after its
-// cache has run out; of its own conversation, unclassed, a subagent's, a
-// compaction or a side request; some moving their model to another account,
-// some of those after one couldn't serve them; some running long, so their
-// lines come after those of requests that arrived after them; and a quota
-// check or a count of tokens among them.
 func generatedSession(seed uint64) []ledger.Line {
 	r := rand.New(rand.NewPCG(seed, 0x5e551011))
 	at := time.Date(2026, 10, 7, 20, 0, 0, 0, time.Local).Add(time.Duration(r.IntN(240)) * time.Minute)
@@ -90,9 +69,6 @@ func generatedSession(seed uint64) []ledger.Line {
 	return lines
 }
 
-// foldStep is when a generated session's next request comes after one at
-// at: at the same millisecond; after its cache has run out, of five minutes
-// or of an hour; or moments after.
 func foldStep(r *rand.Rand, at time.Time) time.Time {
 	switch p := r.IntN(100); {
 	case p < 15:
@@ -103,8 +79,6 @@ func foldStep(r *rand.Rand, at time.Time) time.Time {
 	return at.Add(time.Duration(r.IntN(90_000)) * time.Millisecond)
 }
 
-// foldLine is a generated session's request that arrived at at, its model
-// going where goes has it, which a move changes.
 func foldLine(r *rand.Rand, at time.Time, goes map[string]string) ledger.Line {
 	model := []string{foldOpus, foldOpus, foldOpus, foldHaiku, foldSonnet}[r.IntN(5)]
 	l := ledger.Line{
@@ -149,8 +123,6 @@ func foldLine(r *rand.Rand, at time.Time, goes map[string]string) ledger.Line {
 	return l
 }
 
-// linesInOrder are lines in the order every story takes them in: by when
-// each arrived, then when it ended, then by its id, afresh.
 func linesInOrder(lines []ledger.Line) []ledger.Line {
 	ordered := slices.Clone(lines)
 	slices.SortStableFunc(ordered, func(a, b ledger.Line) int {
@@ -159,21 +131,12 @@ func linesInOrder(lines []ledger.Line) []ledger.Line {
 	return ordered
 }
 
-// sameStory reports whether two stories hold the same, told by the same
-// prices: so whatever is asked of one, the other tells alike.
 func sameStory(a, b *story) bool {
 	x, y := *a, *b
 	x.prices, y.prices = ledger.Table{}, ledger.Table{}
 	return reflect.DeepEqual(x, y)
 }
 
-// storyTold is what a story tells, as the views read it, for one told over
-// held requests to be held to one told over lines: its first and last
-// request, what names it, its directory, its last requests that gave usage,
-// whether it's classed, its requests on the day and their worth, its moves,
-// when each thread last ended and how long its writes last; and what it says
-// of each line, of moving it at moments after its last request, and of the
-// moves that brought each model onto each account.
 type storyTold struct {
 	First, Last, Main, Latest, Dir, Used, UsedMain string
 	Classed                                        bool
@@ -185,7 +148,6 @@ type storyTold struct {
 	Told, Costs, Onto                              []string
 }
 
-// moveTold is what a story tells of a move, as storyTold has it.
 type moveTold struct {
 	By, Model, From, To, Reason, Rewrote string
 	At                                   int64
@@ -195,17 +157,12 @@ type moveTold struct {
 	Routing                              RoutingSaid
 }
 
-// foldQuery is what a storyTold asks of a story beyond what it holds: of
-// each line, what the story tells of it; of moving it, at each moment, with
-// a request of the model in flight or not; and of each model and account,
-// the move that brought the model there.
 type foldQuery struct {
 	lines           []ledger.Line
 	nows            []time.Time
 	models, holders []string
 }
 
-// queryOf is what to ask of the story of lines, as foldQuery has it.
 func queryOf(lines []ledger.Line) foldQuery {
 	last := slices.MaxFunc(lines, func(a, b ledger.Line) int { return ended(&a).Compare(ended(&b)) })
 	end := ended(&last)
@@ -215,11 +172,6 @@ func queryOf(lines []ledger.Line) foldQuery {
 	}
 }
 
-// asked is a story as a foldQuery asks it, told over lines or over held
-// requests: what it tells of a line, as toldOf has it; what moving it costs
-// at now; how long its prompt's writes last and when its cache runs out, as
-// moving has them; and the requests that made a model's latest move, and the
-// move that brought it onto an account, each named as lineSaid names one.
 type asked interface {
 	toldSaid(l *ledger.Line) string
 	moveCost(now time.Time, flying func(model string) bool) (ledger.Picodollars, bool)
@@ -228,7 +180,6 @@ type asked interface {
 	ontoSaid(model, account string) string
 }
 
-// ask has told hold what s tells of what q asks.
 func (q foldQuery) ask(s asked, told *storyTold) {
 	for i := range q.lines {
 		told.Told = append(told.Told, s.toldSaid(&q.lines[i]))
@@ -249,8 +200,6 @@ func (q foldQuery) ask(s asked, told *storyTold) {
 	}
 }
 
-// lineSaid names the request of a line, nil for none, by its id, arrival
-// and end, as the stories' tellings are held alike.
 func lineSaid(l *ledger.Line) string {
 	if l == nil {
 		return ""
@@ -258,17 +207,14 @@ func lineSaid(l *ledger.Line) string {
 	return fmt.Sprintf("%s@%d+%d", l.Request, l.At.UnixNano(), ended(l).UnixNano())
 }
 
-// flightSaid names the request of a flight, as lineSaid names a line's.
 func flightSaid(f flight) string {
 	return fmt.Sprintf("%s@%d+%d", f.request, f.arrived().UnixNano(), f.ended().UnixNano())
 }
 
-// sightingSaid names a sighting, as the stories' namings are held alike.
 func sightingSaid(s sighting) string {
 	return fmt.Sprintf("%s on %s at %d", s.model, s.account, s.at.UnixNano())
 }
 
-// endsSaid are when each thread last ended, as the stories' are held alike.
 func endsSaid(ends map[string]time.Time) map[string]int64 {
 	said := make(map[string]int64, len(ends))
 	for thread, end := range ends {
@@ -277,13 +223,10 @@ func endsSaid(ends map[string]time.Time) map[string]int64 {
 	return said
 }
 
-// toldSaid says what the story tells of a line, as toldOf has it, the move
-// it made by its place among the story's moves, -1 for none.
 func toldSaid[M any](first bool, moves []M, made func(M) bool, rewrote bool) string {
 	return fmt.Sprintf("first %t, moved %d, rewrote %t", first, slices.IndexFunc(moves, made), rewrote)
 }
 
-// lineTelling is a story told over lines, as a foldQuery asks it.
 type lineTelling struct{ *lineStory }
 
 func (s lineTelling) toldSaid(l *ledger.Line) string {
@@ -302,7 +245,6 @@ func (s lineTelling) ontoSaid(model, account string) string {
 	return lineMoveSaid(s.moveOnto(model, account))
 }
 
-// lineMoveSaid names the request that made m, "" for none.
 func lineMoveSaid(m *lineMove) string {
 	if m == nil {
 		return ""
@@ -310,7 +252,6 @@ func lineMoveSaid(m *lineMove) string {
 	return lineSaid(m.by)
 }
 
-// heldTelling is a story told over held requests, as a foldQuery asks it.
 type heldTelling struct{ *story }
 
 func (s heldTelling) toldSaid(l *ledger.Line) string {
@@ -329,7 +270,6 @@ func (s heldTelling) ontoSaid(model, account string) string {
 	return moveSaid(s.moveOnto(model, account))
 }
 
-// moveSaid names the request that made m, "" for none.
 func moveSaid(m *move) string {
 	if m == nil {
 		return ""
@@ -337,7 +277,6 @@ func moveSaid(m *move) string {
 	return flightSaid(m.by)
 }
 
-// toldOfLines is what the story s, told over lines, tells, asked q.
 func toldOfLines(s *lineStory, q foldQuery) storyTold {
 	told := storyTold{
 		First: lineSaid(s.first), Last: lineSaid(s.last), Main: sightingSaid(s.naming.main), Latest: sightingSaid(s.naming.latest),
@@ -357,7 +296,6 @@ func toldOfLines(s *lineStory, q foldQuery) storyTold {
 	return told
 }
 
-// toldOfHeld is what the story s, told over held requests, tells, asked q.
 func toldOfHeld(s *story, q foldQuery) storyTold {
 	begun := func(f flight) string {
 		if !s.begun {
@@ -390,19 +328,8 @@ func toldOfHeld(s *story, q foldQuery) storyTold {
 	return told
 }
 
-// foldDays are the days the generated sessions' stories are told on: the
-// day each starts, and the next, on whose prices Claude Opus 5.5's writes
-// cost more, as changingPrices has them.
 var foldDays = []time.Time{time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local), time.Date(2026, 10, 8, 12, 0, 0, 0, time.Local)}
 
-// The story told over held requests tells what the story over lines told,
-// of the same requests, in the same order: of generated sessions whose
-// requests end out of the order they came in, come to the millisecond
-// together, move with their caches warm and cold, of five minutes and of an
-// hour, as subagents, side requests, compactions and lines without a class,
-// across midnight, told on each day, a model's prices changing on the
-// second; priced, as the List and a session's page tell it, and unpriced, as
-// the Log does.
 func TestAStoryOfHeldRequestsTellsWhatTheStoryOfLinesTold(t *testing.T) {
 	t.Parallel()
 	prices := changingPrices()
@@ -431,8 +358,6 @@ func TestAStoryOfHeldRequestsTellsWhatTheStoryOfLinesTold(t *testing.T) {
 	}
 }
 
-// The generated sessions hold what the story's hard moments are made of, so
-// a fold that passes over one fails the test above.
 func TestTheGeneratedSessionsHoldTheStorysHardMoments(t *testing.T) {
 	prices, day := changingPrices(), Today(foldDays[1])
 	tied := func(filed []ledger.Line, i int, also func(a, b *ledger.Line) bool) bool {
@@ -483,8 +408,6 @@ func TestTheGeneratedSessionsHoldTheStorysHardMoments(t *testing.T) {
 	}
 }
 
-// A session's story is told alike however its lines were read, whichever
-// order they came in, as every story takes its requests in the one order.
 func TestAStoryIsToldAlikeHoweverItsLinesWereRead(t *testing.T) {
 	prices := changingPrices()
 	day := Today(foldDays[1])
@@ -503,9 +426,6 @@ func TestAStoryIsToldAlikeHoweverItsLinesWereRead(t *testing.T) {
 	}
 }
 
-// Requests that arrived at the same millisecond are taken in by when they
-// ended, then by their ids, whichever order their lines came in: so the
-// later to end names the session, as the latest taken in does.
 func TestRequestsTiedToTheMillisecondAreTakenInByTheirEndsThenTheirIDs(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	asked := func(id, account string, ms int64) ledger.Line {

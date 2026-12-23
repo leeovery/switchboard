@@ -172,11 +172,6 @@ func TestTheTokenCardSaysHowAMakingSavedNothing(t *testing.T) {
 	}
 }
 
-// Once setup's screen has gone, a making that saved nothing is printed as
-// the token card tells it, a line each, made safe to show, what setup-token
-// showed set in by two spaces, but for what to do now: there's no card to
-// try again or paste on, so setup is run again. Every other end prints
-// nothing.
 func TestAMakingThatSavedNothingIsPrintedOnceTheScreenHasGone(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -283,9 +278,6 @@ func TestAMakingThatSavedNothingIsPrintedOnceTheScreenHasGone(t *testing.T) {
 	}
 }
 
-// The paste card says why it refuses a paste in setup's words: what's
-// pasted no token, the API refusing it, and not answering, as each is told;
-// another account's subscription, named. Every other end is no refusal.
 func TestThePasteCardSaysWhyItRefusesAPaste(t *testing.T) {
 	const why = "what's pasted holds more than the token"
 	tests := []struct {
@@ -323,9 +315,6 @@ func TestTheReviewsOrganizationsAreThoseKnown(t *testing.T) {
 	}
 }
 
-// A command that made the token prints its end as setup's screen does once
-// it has gone, but what to do now is to run that command again, or the one
-// taking a pasted token.
 func TestAMakingThatSavedNothingIsPrintedForTheCommandThatMadeIt(t *testing.T) {
 	const (
 		again = "switchboard accounts token personal"

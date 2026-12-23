@@ -18,24 +18,18 @@ import (
 
 const workToken = "test-token-work"
 
-// taken is when a token is written, as its record says.
 var taken = time.Date(2026, 10, 27, 9, 30, 0, 0, time.UTC)
 
 func TestRead(t *testing.T) {
 	tests := []struct {
 		name string
-		// content is what the token file holds, and mode its mode, when put
-		// doesn't put something else in its place; zero leaves no file.
-		content string
-		mode    fs.FileMode
-		// put puts something at the token file's path, where it's given.
-		put func(t *testing.T, path string)
-		// otherUser has the file be another user's than the store's.
+		// content and mode are the token file's, unless put is given. A zero mode leaves no file.
+		content   string
+		mode      fs.FileMode
+		put       func(t *testing.T, path string)
 		otherUser bool
 		want      string
-		// wantErr is the error Read fails with, %s standing for the token
-		// file's path, wantMissing whether it's ErrMissing, and wantEmpty
-		// whether it's ErrEmpty.
+		// %s in wantErr stands for the token file's path.
 		wantErr                string
 		wantMissing, wantEmpty bool
 	}{
@@ -116,7 +110,7 @@ func TestReadIsTheStateDirectorys(t *testing.T) {
 func TestTheStandInFailsAsTheStoreDoes(t *testing.T) {
 	tests := []struct {
 		name string
-		// content is what the token file holds; nil leaves no file.
+		// A nil content leaves no file.
 		content *string
 	}{
 		{name: "missing"},
@@ -146,9 +140,7 @@ func TestTheStandInFailsAsTheStoreDoes(t *testing.T) {
 
 func TestWrite(t *testing.T) {
 	tests := []struct {
-		name string
-		// before puts what's there before the token is written, under the
-		// state directory, where it's given.
+		name   string
 		before func(t *testing.T, state string)
 	}{
 		{name: "with no tokens directory yet", before: func(*testing.T, string) {}},
@@ -199,7 +191,6 @@ func TestWrite(t *testing.T) {
 
 func TestWriteLeavesNothingBehindWhenItFails(t *testing.T) {
 	store := tokens.NewStore(t.TempDir(), os.Getuid())
-	// A directory, with something in it, where the token file goes.
 	writeFile(t, filepath.Join(store.Path("work"), "kept"), "kept", 0o600)
 
 	err := store.Write("work", parse(t, workToken), taken)
@@ -217,8 +208,7 @@ func TestWriteLeavesNothingBehindWhenItFails(t *testing.T) {
 
 func TestWriteThroughALink(t *testing.T) {
 	tests := []struct {
-		name string
-		// before is what the file the link leads to holds, when it's there.
+		name   string
 		before *string
 	}{
 		{name: "to a file holding another token", before: new("test-token-stale\n")},
@@ -227,8 +217,6 @@ func TestWriteThroughALink(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := tokens.NewStore(t.TempDir(), os.Getuid())
-			// The token file, a link to a file kept elsewhere, as by a dotfiles
-			// step.
 			target := filepath.Join(t.TempDir(), "secrets", "work")
 			mkdirPrivate(t, filepath.Dir(target))
 			if tt.before != nil {
@@ -261,10 +249,8 @@ func TestWriteThroughALink(t *testing.T) {
 
 func TestRemove(t *testing.T) {
 	tests := []struct {
-		name string
-		// put puts what's at the token file's path, when it's given.
-		put func(t *testing.T, path string)
-		// wantFile is whether there's a token file to remove.
+		name     string
+		put      func(t *testing.T, path string)
 		wantFile bool
 	}{
 		{name: "no token file"},
@@ -282,8 +268,6 @@ func TestRemove(t *testing.T) {
 				tt.put(t, path)
 			}
 			writeFile(t, path+".taken", "taken 2026-10-27T09:30:00Z\nsha256 0\n", 0o600)
-			// Where the token file leads, and what it holds there, when it's a
-			// link.
 			target, _ := os.Readlink(path)
 			held, heldErr := os.ReadFile(target)
 
@@ -308,7 +292,6 @@ func TestRemove(t *testing.T) {
 
 func TestRemoveFails(t *testing.T) {
 	store := tokens.NewStore(t.TempDir(), os.Getuid())
-	// A directory, with something in it, where the token file goes.
 	writeFile(t, filepath.Join(store.Path("work"), "kept"), "kept", 0o600)
 
 	removed, err := store.Remove("work")
@@ -320,7 +303,7 @@ func TestRemoveFails(t *testing.T) {
 func TestTighten(t *testing.T) {
 	tests := []struct {
 		name string
-		// mode is the tokens directory's, or 0 when there's none.
+		// mode is 0 where there's no tokens directory.
 		mode          fs.FileMode
 		wantTightened bool
 	}{
@@ -371,7 +354,6 @@ func TestTightenRefusesATokensDirectoryThatIsntOne(t *testing.T) {
 	checkMode(t, filepath.Join(state, "tokens"), 0o644)
 }
 
-// parse returns the token text holds.
 func parse(t *testing.T, text string) tokens.Token {
 	t.Helper()
 	token, err := tokens.Parse(text)
@@ -381,8 +363,6 @@ func parse(t *testing.T, text string) tokens.Token {
 	return token
 }
 
-// writeFile writes content to a file at path with mode, making its directory
-// first.
 func writeFile(t *testing.T, path, content string, mode fs.FileMode) {
 	t.Helper()
 	mkdirPrivate(t, filepath.Dir(path))
@@ -401,14 +381,11 @@ func mkdirPrivate(t *testing.T, dir string) {
 	}
 }
 
-// mkdir puts a directory at path.
 func mkdir(t *testing.T, path string) {
 	t.Helper()
 	mkdirPrivate(t, path)
 }
 
-// linkTo puts a link at path to a file elsewhere, holding the token, with
-// mode.
 func linkTo(mode fs.FileMode) func(t *testing.T, path string) {
 	return func(t *testing.T, path string) {
 		t.Helper()
@@ -420,7 +397,6 @@ func linkTo(mode fs.FileMode) func(t *testing.T, path string) {
 	}
 }
 
-// tokenFile puts a token file at path, holding the token, with mode.
 func tokenFile(mode fs.FileMode) func(t *testing.T, path string) {
 	return func(t *testing.T, path string) {
 		t.Helper()
@@ -428,7 +404,6 @@ func tokenFile(mode fs.FileMode) func(t *testing.T, path string) {
 	}
 }
 
-// linkToNothing puts a link at path leading to a file that isn't there.
 func linkToNothing(t *testing.T, path string) {
 	t.Helper()
 	if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), path); err != nil {
@@ -436,7 +411,6 @@ func linkToNothing(t *testing.T, path string) {
 	}
 }
 
-// namesIn returns the names of what dir holds, in order.
 func namesIn(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -450,8 +424,7 @@ func namesIn(t *testing.T, dir string) []string {
 	return names
 }
 
-// realPath is path with the links in its directory followed, as where a link
-// leads is said: "" for "".
+// realPath is "" for "".
 func realPath(t *testing.T, path string) string {
 	t.Helper()
 	if path == "" {
@@ -464,7 +437,6 @@ func realPath(t *testing.T, path string) string {
 	return filepath.Join(dir, filepath.Base(path))
 }
 
-// checkMode checks what's at path has mode.
 func checkMode(t *testing.T, path string, mode fs.FileMode) {
 	t.Helper()
 	info, err := os.Stat(path)

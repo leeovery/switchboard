@@ -21,30 +21,22 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// framedAccounts are the accounts Detail's frames configure: work, personal
-// and side.
 var framedAccounts = config.Accounts{{ID: "work"}, {ID: "personal"}, {ID: "side"}}
 
-// wholeRows are rows enough to draw Detail's panel whole in its frames.
 const wholeRows = 72
 
-// framedLayout is Detail's wide layout as its frames draw it, with its list.
 func framedLayout() detailLayout {
 	return laidIn(detailFrame(Look{}, framedAccounts, "", "", nil, nil), usageWorld(extraOff))
 }
 
-// detailFramed is a row of Detail's frames, as compareFramed has it, with
-// its six weeks' days, each day's use a digit, a week a word, and those to
-// come "-", and the days it hit a 5-hour limit, "x", and its six weeks'
-// peaks, as whole percentages. The uses are chosen so views.ShadedDays,
-// shading the six weeks, puts each day at the level its digit reads.
+// Each day's use is a digit, the level ShadedDays puts it at, "-" a day to come
+// and "x" one that hit a 5-hour limit.
 type detailFramed struct {
 	compareFramed
 	days, limits string
 	peaks        []int
 }
 
-// row is the row as the views give it.
 func (f detailFramed) row() views.AccountsRow {
 	row := f.compareFramed.row()
 	levels, limits := strings.ReplaceAll(f.days, " ", ""), strings.ReplaceAll(f.limits, " ", "")
@@ -61,10 +53,6 @@ func (f detailFramed) row() views.AccountsRow {
 	return row
 }
 
-// detailPage is Detail's page of its frames, this week, of the rows given,
-// the last all accounts', using each of the versions Compare's frames list:
-// its weeks as many as the rows' peaks, to this one, from Monday 28
-// September.
 func detailPage(t *testing.T, rows ...detailFramed) *views.AccountsPage {
 	page := &views.AccountsPage{Period: views.LengthThisWeek.Now(), Recorded: true, ToCome: 3, ThisWeek: true, Versions: comparedVersions(t)}
 	thisWeek := time.Date(2026, time.September, 28, 0, 0, 0, 0, time.UTC)
@@ -79,26 +67,18 @@ func detailPage(t *testing.T, rows ...detailFramed) *views.AccountsPage {
 	return page
 }
 
-// detailsPage is the page of Detail's frames of three accounts.
 func detailsPage(t *testing.T) *views.AccountsPage {
 	return detailPage(t, detailWork, detailPersonal, detailSide, detailAll)
 }
 
-// yearWeeks are the weeks the views hold of 12 months, to this one, where
-// they start on a Monday.
 const yearWeeks = 53
 
-// yearPage is the page of Detail's frames of three accounts as the views
-// hold it, over the period given, reaching over the weeks given: its weeks
-// the 12 months', as heldYear has each row's.
 func yearPage(t *testing.T, period views.Period, reaches int) *views.AccountsPage {
 	page := detailPage(t, heldYear(detailWork), heldYear(detailPersonal), heldYear(detailSide), heldYear(detailAll))
 	page.Period, page.Reaches = period, reaches
 	return page
 }
 
-// heldYear is the row over yearWeeks weeks: its six last, and before them its
-// first five, whole, over and over, the last of them the fifth.
 func heldYear(f detailFramed) detailFramed {
 	days, limits := strings.Fields(f.days), strings.Fields(f.limits)
 	whole, before := len(f.peaks)-1, yearWeeks-len(f.peaks)
@@ -113,22 +93,17 @@ func heldYear(f detailFramed) detailFramed {
 	return f
 }
 
-// alonePage is the page of Detail's frame of one account: work's row, its
-// shares as the frame has them, using no Fable, and all accounts'.
 func alonePage(t *testing.T) *views.AccountsPage {
 	work := detailWork
 	work.shares = []int{60, 7, 28, 3, -1, 2}
 	return detailPage(t, work, detailAll)
 }
 
-// limitedOnce is the row, its 5-hour limit hit once.
 func limitedOnce(f compareFramed) compareFramed {
 	f.limits = map[string]int{"5h": 1}
 	return f
 }
 
-// The rows of Detail's frames, of Thursday 1 October, Compare's with their
-// last six weeks.
 var (
 	detailWork = detailFramed{
 		compareFramed: compareWork,
@@ -152,15 +127,10 @@ var (
 	}
 )
 
-// happened gives the document the events given.
 func happened(events ...status.Event) func(*status.Document) {
 	return func(d *status.Document) { d.Events = events }
 }
 
-// aloneDoc is the world of Detail's frame of one account: work, where new
-// sessions go, under pressure, its 5-hour window running out at 16:05 at its
-// pace; and what befell it, its pressure at 14:38, 7f3a starting at 14:12
-// and its prime at 12:10.
 func aloneDoc() status.Document {
 	work := usageAccount("work", 0.58, routedClock(1, 17, 10), 0.34, 0, routedClock(4, 21, 0))
 	work.Reserve = 0.05
@@ -180,11 +150,6 @@ func aloneDoc() status.Document {
 	}.WorkedOut(claudeLike)
 }
 
-// detailFrame is a frame of Detail at routedAt, 160 by wholeRows, in the look
-// given, each model's own window shown where used, of the accounts
-// configured, the one chosen, the session selected,
-// and the page given, the router listing the sessions given, the request
-// stream telling what it told in the Overview's world.
 func detailFrame(look Look, configured config.Accounts, chosen, selected string, page *views.AccountsPage, sessions []status.Session) Frame {
 	_, _, stream := overviewWorld()
 	return Frame{
@@ -193,14 +158,10 @@ func detailFrame(look Look, configured config.Accounts, chosen, selected string,
 	}.over(views.LengthThisWeek.Now())
 }
 
-// rowWith is the first of the rows holding the text given, -1 where none
-// does.
 func rowWith(rows []string, text string) int {
 	return slices.IndexFunc(rows, func(r string) bool { return strings.Contains(r, text) })
 }
 
-// sixOnSide are the Overview's sessions, and two more on side, idle, six
-// running there in all.
 func sixOnSide() []status.Session {
 	sessions := overviewSessions()
 	for _, id := range []string{"e04f2a71-6b3c-4d85-9e10-a2b3c4d5e6f7", "f19b3c82-7c4d-4e96-8f21-b3c4d5e6f7a8"} {
@@ -210,13 +171,6 @@ func sixOnSide() []status.Session {
 	return sessions
 }
 
-// While SESSIONS holds the focus, the view scrolls as far as shows them, and
-// no further: its heading, the session selected and what enter opens, wide
-// at 160x37 and stacked at 73 and 52 columns, from the view's top, the enter
-// line coming to rest on the view's last row, as from its foot, the heading
-// on its first, or not at all where the foot shows them, whichever session
-// is selected; where they lie is Detail's own with a session's page open
-// over it; and while the list holds it, the view stays where it is.
 func TestDetailScrollsToSESSIONSWhileTheyHoldTheFocus(t *testing.T) {
 	wide := detailFrame(Look{}, framedAccounts, "side", "", detailsPage(t), sixOnSide())
 	wide.Height = 37
@@ -290,10 +244,6 @@ func TestDetailScrollsToSESSIONSWhileTheyHoldTheFocus(t *testing.T) {
 	}
 }
 
-// SESSIONS shows as many sessions as its four rows hold: past four, they
-// scroll with the one selected, no further than it takes to show it, the
-// fourth row saying how many more are below while any are; ▸ marks the one
-// selected; and enter opens it, its line held where it is with four.
 func TestDetailsSESSIONSScrollWithTheSessionSelected(t *testing.T) {
 	doc := usageWorld(extraOff)
 	running := views.RunningOn(detailFrame(Look{}, framedAccounts, "side", "", nil, sixOnSide()).running(doc, routedAt), "side")
@@ -336,10 +286,6 @@ func TestDetailsSESSIONSScrollWithTheSessionSelected(t *testing.T) {
 	}
 }
 
-// Beside SESSIONS, LATELY's lines start latelyBeside cells into the panel,
-// under its heading, on SESSIONS' row; with no sessions, LATELY's lines start
-// at cx, on its heading's row. Either way, their words are cut short of the
-// frame's edge alone.
 func TestDetailsLATELYBesideSESSIONSCutsItsWords(t *testing.T) {
 	long := strings.Repeat("w", 45)
 	doc := usageWorld(extraOff, happened(onAuto()...), func(d *status.Document) { d.Accounts[0].Label = long })
@@ -374,8 +320,6 @@ func TestDetailsLATELYBesideSESSIONSCutsItsWords(t *testing.T) {
 	}
 }
 
-// One session on the account is always selected: the first, where none is,
-// or the one selected no longer runs there.
 func TestDetailsSESSIONSAlwaysHasOneSelected(t *testing.T) {
 	_, sessions, _ := overviewWorld()
 	doc := usageWorld(extraOff)
@@ -395,11 +339,6 @@ func TestDetailsSESSIONSAlwaysHasOneSelected(t *testing.T) {
 	}
 }
 
-// Detail shows where the focus is: the chosen row is lit on bg.selection in
-// the part that holds it alone, the list or SESSIONS, the other's chosen row
-// bold, unlit, its colours kept; and SESSIONS is headed in bold
-// text.primary while it holds it, else text.subtle. With one account, which
-// has no list, SESSIONS holds it.
 func TestDetailLightsTheChosenRowWhereTheFocusIs(t *testing.T) {
 	_, sessions, _ := overviewWorld()
 	doc := usageWorld(extraOff)
@@ -463,8 +402,6 @@ func TestDetailLightsTheChosenRowWhereTheFocusIs(t *testing.T) {
 	}
 }
 
-// tenAccounts is the auto world of ten accounts, each read, the third where
-// new sessions go.
 func tenAccounts() (status.Document, config.Accounts) {
 	ids := []string{"work", "personal", "side", "lab", "client", "oss", "team", "home", "study", "spare"}
 	var accounts []status.Account
@@ -476,10 +413,6 @@ func tenAccounts() (status.Document, config.Accounts) {
 	return routerDoc("side", 0, accounts...), configured
 }
 
-// Detail's list holds all accounts at its top, and past the rows it has,
-// scrolls its accounts with the one chosen, no further than it takes to
-// show it, ↑↓ choose three rows under the last shown; all accounts chosen,
-// it stands where it was.
 func TestDetailsListScrollsWithTheChoice(t *testing.T) {
 	doc, configured := tenAccounts()
 	tests := []struct {
@@ -520,10 +453,6 @@ func TestDetailsListScrollsWithTheChoice(t *testing.T) {
 	}
 }
 
-// Detail's list holds the configured accounts, one the document lacks yet,
-// as one the config has just gained, named as the config names it, ○ not
-// read; chosen, its head says it's not read, and USAGE draws its windows
-// empty; and all accounts' head counts it, not read.
 func TestDetailListsAnAccountTheDocumentLacksAsNotRead(t *testing.T) {
 	doc := usageWorld(extraOff)
 	configured := append(slices.Clone(framedAccounts), config.Account{ID: "added", Label: "lab"})
@@ -552,14 +481,11 @@ func TestDetailListsAnAccountTheDocumentLacksAsNotRead(t *testing.T) {
 	}
 }
 
-// listCells are the list's cells of a row, trimmed.
 func listCells(row string) string {
 	cells := []rune(row)
 	return strings.TrimSpace(string(cells[:min(len(cells), framedLayout().ruleAt())]))
 }
 
-// Detail's panel scrolls by rows past the view's foot, the list held beside
-// it: all accounts on its top row, and its │ down the rows.
 func TestDetailsPanelScrollsTheListHeld(t *testing.T) {
 	doc := usageWorld(extraOff, happened(onAuto()...))
 	_, sessions, _ := overviewWorld()
@@ -592,12 +518,6 @@ func TestDetailsPanelScrollsTheListHeld(t *testing.T) {
 	}
 }
 
-// While Detail's panel scrolls, the row over the key line says, from the
-// panel's column, how many of its rows are out of view, above and below, and
-// how to scroll to them, as Compare's line says it, a heading the page
-// leaves out at its foot, with its first row, counted below; where it all
-// shows, it's blank. With one account, there's no list, and it says so from
-// column 0.
 func TestDetailSaysWhatOfItsPanelIsOutOfView(t *testing.T) {
 	doc := usageWorld(extraOff, happened(onAuto()...))
 	_, sessions, _ := overviewWorld()
@@ -654,9 +574,6 @@ func TestDetailSaysWhatOfItsPanelIsOutOfView(t *testing.T) {
 	})
 }
 
-// While Detail's list scrolls with the choice, the row over the key line
-// says under it how many accounts are out of view, above and below, as
-// briefly as its cells need: none where they all show.
 func TestDetailSaysWhatOfItsListIsOutOfView(t *testing.T) {
 	doc, configured := tenAccounts()
 	tests := []struct {
@@ -678,11 +595,6 @@ func TestDetailSaysWhatOfItsListIsOutOfView(t *testing.T) {
 	}
 }
 
-// With one account and sessions running on it, there's no list: SESSIONS
-// stands at the panel's left, column 0, on LATELY's row, LATELY beside it
-// latelyBeside columns in; the session selected is lit from a cell before
-// its ▸, which the frame's edge cuts to column 0, to sessionLit cells on; and
-// the enter line is two cells in, enterUnder rows under SESSIONS.
 func TestDetailOfOneAccountWithSessionsDrawsThemFromTheFramesLeft(t *testing.T) {
 	var sessions []status.Session
 	for i, id := range []string{"e04f2a71-6b3c-4d85-9e10-a2b3c4d5e6f7", "f19b3c82-7c4d-4e96-8f21-b3c4d5e6f7a8"} {
@@ -713,8 +625,6 @@ func TestDetailOfOneAccountWithSessionsDrawsThemFromTheFramesLeft(t *testing.T) 
 	}
 }
 
-// Detail's USAGE cues a window's words as they turn to out ~, as the
-// Overview's do, while the frame's TurnedOut says, and no other window's.
 func TestDetailsUSAGECuesAWindowsWordsAsTheyTurnOut(t *testing.T) {
 	doc := threeRouted()
 	f := detailFrame(Screen(builtin(t, "nord")), framedAccounts, "work", "", nil, nil)
@@ -738,17 +648,11 @@ func TestDetailsUSAGECuesAWindowsWordsAsTheyTurnOut(t *testing.T) {
 	}
 }
 
-// panelCells are the panel's cells of a row, trimmed.
 func panelCells(row string) string {
 	cells := []rune(row)
 	return strings.TrimRight(string(cells[min(len(cells), framedLayout().panel):]), " ")
 }
 
-// A click on a row of Detail's list chooses its account, all accounts' by
-// "", across the cells it's lit across; on a session in SESSIONS, selects
-// it, across its row as lit, where the panel's scroll shows it: unscrolled
-// at 29 rows, none; scrolled to the panel's foot, each; three rows short of
-// it, those above the view's foot.
 func TestDetailsTargetsAreItsListsRowsAndItsSessions(t *testing.T) {
 	doc := usageWorld(extraOff)
 	_, sessions, _ := overviewWorld()
@@ -788,9 +692,6 @@ func TestDetailsTargetsAreItsListsRowsAndItsSessions(t *testing.T) {
 	}
 }
 
-// Detail in a past period draws no SESSIONS, nor a target on any session,
-// though sessions run on the account at now: none runs in the past, as
-// views.RunningIn has it.
 func TestDetailInAPastPeriodDrawsNoSessions(t *testing.T) {
 	doc := usageWorld(extraOff)
 	thisWeek := views.LengthThisWeek.Now()
@@ -816,8 +717,6 @@ func TestDetailInAPastPeriodDrawsNoSessions(t *testing.T) {
 	}
 }
 
-// sessionsFrom are the targets of SESSIONS' rows of the sessions given, from
-// row y.
 func sessionsFrom(running []views.Running, y, first int) []Target {
 	var targets []Target
 	for i, r := range running[first:min(len(running), first+sessionRows)] {
@@ -826,8 +725,6 @@ func sessionsFrom(running []views.Running, y, first int) []Target {
 	return targets
 }
 
-// Probing, nothing runs on an account as the router would say, nor tells
-// what befell it: Detail draws no SESSIONS, and LATELY says why it's quiet.
 func TestDetailWhileProbingHasNoSESSIONSAndAQuietLATELY(t *testing.T) {
 	hm := hardMoment(t, "probed, of several accounts")
 	configured := config.Accounts{{ID: hm.Doc.Accounts[0].ID}, {ID: hm.Doc.Accounts[1].ID}}
@@ -848,11 +745,6 @@ func TestDetailWhileProbingHasNoSESSIONSAndAQuietLATELY(t *testing.T) {
 	}
 }
 
-// Until the period's page is read, Detail draws the moment's parts alone:
-// its head, USAGE and LATELY, where each stands once it's read. Read on a
-// fresh install, or a week's first morning, recording nothing, each of the
-// period's figures in THIS WEEK is a dash; its plan, from the config, and
-// extra use, live, say what they are.
 func TestDetailDrawsWhatItHasOfThePeriod(t *testing.T) {
 	doc := usageWorld(extraOff, happened(onAuto()...))
 	fresh := detailsPage(t)
@@ -882,8 +774,6 @@ func TestDetailDrawsWhatItHasOfThePeriod(t *testing.T) {
 	}
 }
 
-// THIS WEEK's title names the period as the dial says it, on USAGE's row, a
-// past period's by its own words, on BY MODEL's, as it has no USAGE.
 func TestDetailsTHISWEEKNamesThePeriod(t *testing.T) {
 	doc := usageWorld(extraOff)
 	last, _ := views.LengthThisWeek.Now().Back(now, time.Monday, time.Time{})
@@ -904,19 +794,8 @@ func TestDetailsTHISWEEKNamesThePeriod(t *testing.T) {
 	}
 }
 
-// Detail draws wide where flex finds its wide form's leasts fit the frame:
-// the list's name column at its least, 14 cells whatever its names; the
-// headings' column; and the weeks at the fewest cells that end where USAGE's
-// row at its leasts and THIS WEEK beside it reach, with days of either
-// width, so the form holds as the dial turns. With up to nine accounts THIS
-// WEEK is 23 cells and that's 68 cells of weeks: four of two-cell days at a
-// gap of 4 reach it, but those of one-cell days, seven at a gap of 3, end at
-// 67, and it takes eight at a gap of 2, 70 cells, so from 107 columns; with
-// ten, "on for 9 of 10" makes it 24, four weeks no longer reach, five at a
-// gap of 2 take 78, and it's from 115; and a window named past 8 cells, as
-// "Sonnet wk", whole, a cell more of USAGE's row, takes it to 115 too.
-// Narrower, as the stacked body draws it. Drawn wide, its widest row ends
-// at the weeks' edge.
+// 68 cells of weeks fit beside a 23-cell THIS WEEK from 107 columns. 24 cells,
+// of ten accounts, or a window named past 8, take it to 115.
 func TestDetailDrawsWideFromWhereItsLeastsFit(t *testing.T) {
 	long := config.Accounts{{ID: "work", Label: "work-team-plan"}, {ID: "side", Label: "side-hustle-consulting"}}
 	ten := make(config.Accounts, 10)
@@ -964,10 +843,6 @@ func TestDetailDrawsWideFromWhereItsLeastsFit(t *testing.T) {
 	}
 }
 
-// With one account, which has no list, the wide form's leasts fit from 81
-// columns, under the phone's chrome as under the wide, and Detail is drawn
-// wide from there, stacked narrower: the chrome's breakpoint chooses nothing
-// of it.
 func TestOneAccountsDetailIsWideFromWhereItsLeastsFit(t *testing.T) {
 	doc := aloneDoc()
 	f := detailFrame(Look{}, framedAccounts[:1], "work", "", alonePage(t), nil)
@@ -987,30 +862,18 @@ func TestOneAccountsDetailIsWideFromWhereItsLeastsFit(t *testing.T) {
 	}
 }
 
-// withoutFable takes Fable's week from every account, so the moment lists
-// it for none.
 func withoutFable(d *status.Document) {
 	for i, a := range d.Accounts {
 		d.Accounts[i].Windows = slices.DeleteFunc(slices.Clone(a.Windows), func(w quota.Window) bool { return w.Key == "7d_oi" })
 	}
 }
 
-// sonnetWeek gives work a Sonnet week window, named past 8 cells.
 func sonnetWeek(d *status.Document) {
 	w := d.Accounts[0].Windows[len(d.Accounts[0].Windows)-1]
 	w.Key, w.Label = "7d_sonnet", "Sonnet week"
 	d.Accounts[0].Windows = append(slices.Clone(d.Accounts[0].Windows), w)
 }
 
-// Wide, Detail's weeks are as many as fit from cx to the weeks' room at a
-// gap of 2, their gap the widest from 4 they still fit at; their days two
-// cells where the period's own weeks, this week's six, fit so, else one,
-// as up to 120 columns beside the list, where eight and nine weeks of
-// one-cell days show. The rule names the weeks shown and ends at their
-// edge, as BY DAY's last week does, and THIS WEEK ends there too, 23 cells
-// with three accounts, its figures cut there. USAGE's bar takes what's left
-// before THIS WEEK, at least 16, its words' column, at their widest, ending
-// a cell short of it.
 func TestDetailsWideFormFitsItsWeeksToTheWidth(t *testing.T) {
 	doc := usageWorld(extraOff, happened(onAuto()...))
 	tests := []struct {
@@ -1066,9 +929,6 @@ func TestDetailsWideFormFitsItsWeeksToTheWidth(t *testing.T) {
 	}
 }
 
-// Wide at any width, Detail's labels and words beside its bars and its weeks
-// read whole: USAGE's windows' names and words, THIS WEEK's items, and each
-// of WEEKS' peaks, its days of either width.
 func TestDetailsWideFormKeepsItsWordsWhole(t *testing.T) {
 	doc := usageWorld(extraOff, happened(onAuto()...))
 	whole := []string{
@@ -1098,11 +958,6 @@ func TestDetailsWideFormKeepsItsWordsWhole(t *testing.T) {
 	}
 }
 
-// THIS WEEK is as wide as its labels and the widest bounded part of its
-// figures, at least 20 cells: a limit hit of any window listed, by its short
-// name, counted as often as its window can be hit in 12 months, "Fable wk
-// ×54", "5h ×1,758"; and all accounts' extra use on for one fewer than every
-// account. Alike whichever account is chosen, or all of them.
 func TestDetailsTHISWEEKIsAsWideAsItsWidestBoundedPart(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -1129,10 +984,6 @@ func TestDetailsTHISWEEKIsAsWideAsItsWidestBoundedPart(t *testing.T) {
 	}
 }
 
-// THIS WEEK never cuts a bounded part of a figure, nor drops one: where an
-// item's figure doesn't fit its row, its parts go over the rows they need,
-// each in full where it fits, else short, and BY MODEL moves down with them.
-// Its width is the same at every width, so are its rows.
 func TestDetailsTHISWEEKReadsEveryBoundedPartWhole(t *testing.T) {
 	doc := usageWorld(extraOff)
 	limited := func(limits map[string]int) *views.AccountsPage {
@@ -1183,10 +1034,6 @@ func TestDetailsTHISWEEKReadsEveryBoundedPartWhole(t *testing.T) {
 	}
 }
 
-// THIS WEEK's width bounds the limits the page records as well as the
-// windows the moment lists: one account's limit of a window it no longer
-// lists, Fable's week twelve times, reads whole, "Fable wk ×12", where the
-// listed windows alone would bound it at 10 cells.
 func TestDetailsTHISWEEKBoundsTheLimitsThePageRecords(t *testing.T) {
 	doc := usageWorld(extraOff, withoutFable)
 	work := detailWork
@@ -1205,8 +1052,6 @@ func TestDetailsTHISWEEKBoundsTheLimitsThePageRecords(t *testing.T) {
 	}
 }
 
-// momentPage is Accounts' page over the period given at the moment am, as
-// the watch builds it of the moment's days and stands it at its moment.
 func momentPage(am viewstest.AccountsMoment, period views.Period) *views.AccountsPage {
 	from, err := time.ParseInLocation(time.DateOnly, am.Days[0].Day, time.Local)
 	if err != nil {
@@ -1220,9 +1065,6 @@ func momentPage(am viewstest.AccountsMoment, period views.Period) *views.Account
 	return &page
 }
 
-// rereadMoment is the moment of a week reset at 21:00 on Monday 5 October,
-// reread and filed, work's weeks from 17 August peaking at 100%, 70%, 55%,
-// 100%, 66% and 74%, and side's never at its limit.
 func rereadMoment(t *testing.T) viewstest.AccountsMoment {
 	for _, am := range viewstest.AccountsMoments() {
 		if am.Name == "a week reset at 21:00, reread at 21:00:30, the reset filed" {
@@ -1233,12 +1075,6 @@ func rereadMoment(t *testing.T) viewstest.AccountsMoment {
 	return viewstest.AccountsMoment{}
 }
 
-// Under WEEKS, one account's line says Weeks' facts alone, as the views
-// give them, never the verdict's words: how many weeks it hit its limit in
-// and what they left at a reset, on average, of the whole weeks among those
-// it reaches over, the period's or those shown, whichever are more; in full
-// where it fits from the panel's left to the weeks' edge, else shorter, as
-// stacked on a phone.
 func TestDetailsFactsLineSaysTheFactsAlone(t *testing.T) {
 	am := rereadMoment(t)
 	tests := []struct {
@@ -1286,11 +1122,6 @@ func TestDetailsFactsLineSaysTheFactsAlone(t *testing.T) {
 	}
 }
 
-// Detail's list fits its name column to the names by the rule USAGE fits
-// its own by, nameColumn: the widest, label and ◆, and a gap, at
-// least 14 cells and at most 24, its dots, its light, its │ and the panel
-// moving over with it. A long label is cut with … to what the panel leaves
-// the list, as the list gives way first.
 func TestDetailsListFitsItsNameColumnToTheNames(t *testing.T) {
 	const long, longest = "personal-account", "personal-account-of-many-letters"
 	tests := []struct {
@@ -1336,11 +1167,6 @@ func TestDetailsListFitsItsNameColumnToTheNames(t *testing.T) {
 	}
 }
 
-// The list gives way first (the owner's call, 15 October 2026): the names
-// narrow to 14 before the weeks narrow, and past the weeks' natural, six at
-// a gap of 4, the names take up to their most, 24, before the weeks take
-// more; the weeks take what the names leave too, so with 8-cell names they
-// reach further than with long ones.
 func TestDetailsListGivesWayBeforeThePanel(t *testing.T) {
 	long := config.Accounts{
 		{ID: "work", Label: "work-team-plan"}, {ID: "personal", Label: "personal-research", Primary: true},
@@ -1379,16 +1205,12 @@ func TestDetailsListGivesWayBeforeThePanel(t *testing.T) {
 	}
 }
 
-// accountsDrawn are the rows Accounts draws of doc at routedAt in the frame
-// given, from the view's top, as text alone.
 func accountsDrawn(f Frame, doc status.Document) []string {
 	c := newCanvas(f.Width, f.Height)
 	f.accounts(c, doc, routedAt, f.top())
 	return textOf(c.rows(Look{}))
 }
 
-// formDrawn are the rows the form given draws in the frame given, from the
-// view's top, as text alone.
 func formDrawn(f Frame, form accountsForm) []string {
 	c := newCanvas(f.Width, f.Height)
 	if form.draw != nil {
@@ -1397,10 +1219,6 @@ func formDrawn(f Frame, form accountsForm) []string {
 	return textOf(c.rows(Look{}))
 }
 
-// Detail names each look-read figure it draws by what it is, all accounts'
-// use and room their own, never the pool's, and THIS WEEK's and BY MODEL's,
-// the period's, of the account shown, or all accounts, "", by their rows, a
-// version's share by its name.
 func TestDetailNamesTheNumbersItDraws(t *testing.T) {
 	doc := usageWorld(extraOff)
 	page := detailsPage(t)
@@ -1444,9 +1262,6 @@ func TestDetailNamesTheNumbersItDraws(t *testing.T) {
 	}
 }
 
-// Detail fills every account's bars, whichever is chosen, so one chosen
-// next eases from where it stood, and all accounts', by their windows' keys
-// alone: none an account goes without, as personal's unused Fable week.
 func TestDetailFillsEveryAccountsBarsAndAllAccounts(t *testing.T) {
 	doc := usageWorld(extraOff, func(d *status.Document) { d.Accounts[2].TokenSet = false })
 	filled := detailFrame(Look{}, framedAccounts, "work", "", nil, nil).Filled(doc, routedAt)
@@ -1465,9 +1280,6 @@ func TestDetailFillsEveryAccountsBarsAndAllAccounts(t *testing.T) {
 	}
 }
 
-// Detail of an account with no 5-hour window keeps its 5-hour row, labelled,
-// and says so from where its bar would start, in text.subtle, usage's short
-// words, as its label names the window: no bar, no percentage.
 func TestDetailOfAnAccountWithNoFiveHourLimitSaysSo(t *testing.T) {
 	doc := usageWorld(extraOff, usageLacking("work"))
 	c := detailFrame(Look{}, framedAccounts, "work", "", nil, nil).page(doc, routedAt)
@@ -1485,8 +1297,6 @@ func TestDetailOfAnAccountWithNoFiveHourLimitSaysSo(t *testing.T) {
 	}
 }
 
-// Detail's USAGE draws each bar as far as it has eased, as the Overview's:
-// an account's by its window, all accounts' by its window's key alone.
 func TestDetailsUSAGEEasesItsBars(t *testing.T) {
 	doc := usageWorld(extraOff)
 	for _, tt := range []struct {
@@ -1506,8 +1316,6 @@ func TestDetailsUSAGEEasesItsBars(t *testing.T) {
 	}
 }
 
-// All accounts' bar of a window fades where every account it counts is
-// stale, its token refused or its last read failed; not while any is read.
 func TestAllAccountsBarFadesWhereEveryAccountsIsStale(t *testing.T) {
 	failed := func(ids ...string) func(*status.Document) {
 		return func(d *status.Document) {
@@ -1534,9 +1342,6 @@ func TestAllAccountsBarFadesWhereEveryAccountsIsStale(t *testing.T) {
 	}
 }
 
-// BY MODEL stands two rows under the lower of USAGE's last window and THIS
-// WEEK's last item: under THIS WEEK's while USAGE has three windows or
-// fewer, and under USAGE's past them.
 func TestDetailsBYMODELStandsUnderUSAGEAndTHISWEEK(t *testing.T) {
 	oi := func(used float64) quota.Window { return windowOf("7d_oi", "Fable week", used, 3*quota.Day) }
 	opus := func(used float64) quota.Window { return windowOf("7d_opus", "Opus week", used, 3*quota.Day) }
@@ -1560,11 +1365,6 @@ func TestDetailsBYMODELStandsUnderUSAGEAndTHISWEEK(t *testing.T) {
 	}
 }
 
-// Detail's head picks out how the account stands while its state in a word
-// is newly changed, and the list its state's glyph, over the chosen row's
-// light, as Compare's heads do, never for a change ROUTING alone sees; and
-// LATELY a line while what it tells is fresh: on bg.attention, as far faded
-// back as each has gone.
 func TestDetailCuesAStateNewlyChangedAndAFreshLine(t *testing.T) {
 	doc := usageWorld(extraOff, happened(onAuto()...))
 	f := detailFrame(Screen(builtin(t, "nord")), framedAccounts, "work", "", nil, nil)
@@ -1612,10 +1412,6 @@ func TestDetailCuesAStateNewlyChangedAndAFreshLine(t *testing.T) {
 	}
 }
 
-// Detail's SESSIONS names a session by its id, then a space and its
-// directory's last part in text.muted, as the List names one, in a column of
-// their own, so its family lines up down the rows; by its id alone where it
-// has no directory.
 func TestDetailsSESSIONSNamesASessionByItsIDAndItsDirectory(t *testing.T) {
 	const familyAt = 4 + idDirCells + 2
 	tests := []struct {
@@ -1640,8 +1436,6 @@ func TestDetailsSESSIONSNamesASessionByItsIDAndItsDirectory(t *testing.T) {
 	}
 }
 
-// A session in flight as last known, the router not answering, is said in
-// SESSIONS as it was, in text.subtle and not bold, its ○ at rest.
 func TestDetailsSESSIONSSaysWhatsInFlightAsLastKnownAsItWas(t *testing.T) {
 	const doingAt = 4 + idDirCells + 2 + 8
 	draw := func(a views.Activity) *canvas {
@@ -1667,13 +1461,10 @@ func TestDetailsSESSIONSSaysWhatsInFlightAsLastKnownAsItWas(t *testing.T) {
 	}
 }
 
-// laidOf is Detail's wide layout in the frame of doc at routedAt, as
-// detailLaid lays it, and whether its leasts fit.
 func laidOf(f Frame, doc status.Document) (detailLayout, bool) {
 	return f.detailLaid(f.Moment(doc, routedAt))
 }
 
-// laidIn is Detail's wide layout in the frame of doc at routedAt.
 func laidIn(f Frame, doc status.Document) detailLayout {
 	l, _ := laidOf(f, doc)
 	return l

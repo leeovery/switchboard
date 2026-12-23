@@ -10,16 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runningSaid is a session the router lists, as Sessions says of it: the
-// account its conversation goes to, its model, what it's doing, and how long
-// since the router last saw it, to the second.
 type runningSaid struct {
 	account, model, state string
 	seen                  time.Duration
 }
 
-// runningOf is what the List says of the sessions running at now, the router
-// listing those given, the ledger holding the lines given.
 func runningOf(sessions []status.Session, lines []ledger.Line, now time.Time) map[string]runningSaid {
 	l, _, _ := (&records{lines: filedOf(heldAsWritten(lines))}).readers(func() time.Time { return now })
 	list := views.ListSessions(views.SessionSources{Running: sessions, Ledger: l, Prices: drawnPrices, Now: now})
@@ -33,8 +28,6 @@ func runningOf(sessions []status.Session, lines []ledger.Line, now time.Time) ma
 	return said
 }
 
-// todaysPlanned are the lines of today's sessions whose pages the frames
-// draw, d28c and 9c2e.
 func todaysPlanned(now time.Time) []ledger.Line {
 	return append(d28cPlan(now).lines(), quietPlan(now).lines()...)
 }
@@ -79,10 +72,6 @@ func TestTheRoutersSessionsAtTheLimitAreTheSessionsFrames(t *testing.T) {
 	}
 }
 
-// f41a's world's router lists six sessions, as its status line counts them:
-// the Overview's, f41a, answering on personal, in 9c2e's place; and its
-// ledger holds f41a's lines, of yesterday and today, among the sessions'
-// world's.
 func TestF41AsWorldListsItInPlaceOf9C2EAndHoldsItsLines(t *testing.T) {
 	worlds := worldsNow()
 	w := worlds.resumed()

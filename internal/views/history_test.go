@@ -54,9 +54,6 @@ func TestHistorysDaysAreTheSummariesPricedWithTheirWorthByFamily(t *testing.T) {
 	}
 }
 
-// A day gives every field its type and the summary's have, one added since
-// among them, but for what the summary keeps to know when to summarise the
-// day again; and so does each account's day.
 func TestHistorysDaysGiveEveryFieldButWhatTheSummaryKeepsForItself(t *testing.T) {
 	work := account("work", sent("claude-opus-5-5", 1, inputUsage))
 	work.Pool, work.Sessions, work.SessionIDs, work.MovedOn, work.MovedOff = "b2n8", 1, []string{"s1"}, 1, 1
@@ -82,9 +79,6 @@ func TestHistorysDaysGiveEveryFieldButWhatTheSummaryKeepsForItself(t *testing.T)
 	checkFields(t, "work's day", accounts[0], reflect.TypeFor[ledger.PricedAccount](), "read_before")
 }
 
-// checkFields checks object, a value of type of as JSON gives it, gives
-// every field of's fields are given as, those of the structs it embeds
-// among them, but those left out, and none of those.
 func checkFields(t *testing.T, what string, object map[string]json.RawMessage, of reflect.Type, leftOut ...string) {
 	t.Helper()
 	for _, f := range reflect.VisibleFields(of) {

@@ -17,31 +17,20 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// assigned names a session's assignment for one model.
 type assigned struct {
 	session, model string
 }
 
-// Auto, as the router names it for each of a session's models, is where the
-// session's next request of the model goes once its own pin is cleared, as
-// picking auto on its routing card clears it: the router's own rule for a
-// session of no pin of its own, which keeps it where it runs while that
-// account has room and a move would cost it something, the pool's pin
-// counting. Each moment ends with the router reading every account afresh,
-// as a refresh has it do, so the next requests' choices know what the
-// listing knew.
 func TestAutoIsWhereASessionsNextRequestGoesOnceItsPinIsCleared(t *testing.T) {
-	// Of two weeks used alike, the one resetting sooner needs using first.
+	// With use alike, the week that resets sooner needs using first.
 	sooner, later := weekOf(0.5, 24*time.Hour), weekOf(0.5, 5*24*time.Hour)
 	allButSpent := weekOf(0.99, 24*time.Hour)
 	tests := []struct {
 		name      string
 		configure []func(*router.Config)
-		// arrange routes the moment's sessions, leaving the accounts to be
-		// read as they're to stand.
+		// It leaves the accounts to be read as they should stand.
 		arrange func(t *testing.T, r *routed, client *router.Client)
-		// launched is the pin each session was launched with, by its id,
-		// which its requests go on carrying.
+		// By session id. Its requests go on carrying it.
 		launched map[string]string
 		want     map[assigned]string
 	}{
@@ -177,15 +166,11 @@ func TestAutoIsWhereASessionsNextRequestGoesOnceItsPinIsCleared(t *testing.T) {
 	}
 }
 
-// Where no account has room for a session's next request, the router would
-// probe them again before it sent it on any, and then only for the upstream
-// to refuse it, or on none: it can't say where auto sends it, and leaves it
-// out.
+// The router would probe the accounts again first, and then send the request
+// only to be refused, so it can't say.
 func TestAutoIsLeftOutWhereNoAccountHasRoom(t *testing.T) {
 	tests := []struct {
-		name string
-		// reserve is the share each account keeps back, and read the session
-		// each reads, once the session is routed.
+		name    string
 		reserve float64
 		read    quota.Window
 	}{
@@ -275,9 +260,7 @@ func TestTheSessionsAreListedWithAutoSafelyBesideRequests(t *testing.T) {
 	wg.Wait()
 }
 
-// readAfresh has the router read every account afresh a minute on, as a
-// refresh has it do: a minute after the probes before it, as the router
-// probes an account no sooner.
+// A minute on, as the router probes an account no sooner.
 func readAfresh(t *testing.T, r *routed, client *router.Client) {
 	t.Helper()
 	r.clock.advance(time.Minute)
@@ -286,10 +269,7 @@ func readAfresh(t *testing.T, r *routed, client *router.Client) {
 	}
 }
 
-// autosNamed returns the account auto sends each assignment of the sessions
-// with the ids given to, as GET /sessions/{id} names it, "" where it names
-// none, and fails the test where GET /sessions, listing one of them, names it
-// otherwise.
+// It fails if GET /sessions names one otherwise.
 func autosNamed(t *testing.T, client *router.Client, ids []string) map[assigned]string {
 	t.Helper()
 	listed, err := client.Sessions(t.Context())
@@ -316,8 +296,6 @@ func autosNamed(t *testing.T, client *router.Client, ids []string) map[assigned]
 	return named
 }
 
-// sessionsOf returns the ids of the sessions of the assignments given, in
-// order.
 func sessionsOf(of map[assigned]string) []string {
 	var ids []string
 	for a := range of {
@@ -329,8 +307,6 @@ func sessionsOf(of map[assigned]string) []string {
 	return ids
 }
 
-// modelsOf returns the models of the assignments given of the session with
-// the given id, in order.
 func modelsOf(of map[assigned]string, id string) []string {
 	var models []string
 	for a := range of {
@@ -342,8 +318,6 @@ func modelsOf(of map[assigned]string, id string) []string {
 	return models
 }
 
-// checkAutos fails the test where what, giving s, names auto any account but
-// one a request can go out on, or none.
 func checkAutos(t *testing.T, what string, s status.Session) {
 	t.Helper()
 	for _, a := range s.Assignments {

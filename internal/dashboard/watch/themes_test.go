@@ -19,8 +19,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// lightBackground and darkBackground are what a terminal says its
-// background is.
 var (
 	lightBackground = color.RGBA{R: 0xFA, G: 0xFA, B: 0xFA, A: 0xff}
 	darkBackground  = color.RGBA{R: 0x1A, G: 0x1B, B: 0x26, A: 0xff}
@@ -47,8 +45,7 @@ func TestTheThemeIsChosenByTheTerminalsBackground(t *testing.T) {
 	tests := []struct {
 		name   string
 		choice theme.Choice
-		// answer is what the terminal says its background is, or nil for it
-		// to say nothing in time.
+		// nil for a terminal that says nothing in time.
 		answer color.Color
 		want   string
 	}{
@@ -292,8 +289,6 @@ func TestTOpensThePickerOverTheView(t *testing.T) {
 	}
 }
 
-// While the picker is open, the page under it is told the cells it covers,
-// so its traces keep now's end and their rates beside it; closed, none.
 func TestThePageIsToldWhatThePickerCovers(t *testing.T) {
 	h, _ := settledThemedHarness(t, theme.Choice{})
 	if got := h.model.frame(h.model.now()).Covered; got != 0 {
@@ -454,11 +449,10 @@ func TestAChoiceThatIsntKeptStandsAsItWas(t *testing.T) {
 func TestAPickIsSetInTheChoiceAsItStandsNow(t *testing.T) {
 	tests := []struct {
 		name string
-		// was is the choice the dashboard started with, and now what another
-		// dashboard kept since.
+		// now is what another dashboard kept since.
 		was, now theme.Choice
 		keys     []string
-		// asks is set where setting the half asks first to clear one theme.
+		// Set if the picker asks first, to clear one theme.
 		asks bool
 		want []theme.Choice
 	}{
@@ -594,9 +588,6 @@ func TestThePickerWaitsForTheTerminalsBackground(t *testing.T) {
 	}
 }
 
-// themedHarness is a model drawn in colour, in the themes choice draws in,
-// of the built-ins and a broken theme, in a terminal 150 cells wide and 50
-// lines tall, reading calm. It hasn't started.
 func themedHarness(t *testing.T, choice theme.Choice) (*harness, *fakeThemes) {
 	t.Helper()
 	themes := &fakeThemes{listing: listing(), prefs: theme.Prefs{Choice: choice}}
@@ -609,8 +600,6 @@ func themedHarness(t *testing.T, choice theme.Choice) (*harness, *fakeThemes) {
 	return h, themes
 }
 
-// settledThemedHarness is a themedHarness started, its terminal's background
-// dark.
 func settledThemedHarness(t *testing.T, choice theme.Choice) (*harness, *fakeThemes) {
 	t.Helper()
 	h, themes := themedHarness(t, choice)
@@ -619,8 +608,7 @@ func settledThemedHarness(t *testing.T, choice theme.Choice) (*harness, *fakeThe
 	return h, themes
 }
 
-// answer has the terminal say its background is background, or with nil,
-// say nothing in time.
+// nil has it say nothing in time.
 func (h *harness) answer(background color.Color) {
 	h.t.Helper()
 	if background != nil {
@@ -634,13 +622,11 @@ func (h *harness) answer(background color.Color) {
 	h.fire(tm)
 }
 
-// drawnIn is the slug of the theme the screen is drawn in.
 func (h *harness) drawnIn() string {
 	return h.model.showing.Slug
 }
 
-// typed presses each key in turn, as press does, delivering what each sends
-// back: the themes listed, a question asked, or a choice kept.
+// Delivers what each key sends back.
 func (h *harness) typed(keys ...string) {
 	h.t.Helper()
 	for _, key := range keys {
@@ -648,8 +634,7 @@ func (h *harness) typed(keys ...string) {
 	}
 }
 
-// lakeTheme is a theme of the user's: Nord's colours, but its canvas,
-// #102030.
+// Nord, but for its canvas, #102030.
 func lakeTheme(t *testing.T) theme.Theme {
 	t.Helper()
 	nord, _ := theme.Builtin("nord")
@@ -668,7 +653,6 @@ func lakeTheme(t *testing.T) theme.Theme {
 	return lake
 }
 
-// listing lists the built-ins and a broken theme, as the picker finds them.
 func listing() theme.Listing {
 	var l theme.Listing
 	for _, b := range theme.Builtins() {
@@ -679,10 +663,7 @@ func listing() theme.Listing {
 	return l
 }
 
-// fakeThemes lists its listing, counting each time, and keeps the
-// preferences, its choice among them, which another dashboard may change,
-// changed as each update it's given says, noting each choice an update
-// changed, or fails to with err.
+// Another dashboard may change prefs. err fails an update.
 type fakeThemes struct {
 	listing theme.Listing
 	lists   int
@@ -712,12 +693,10 @@ func (f *fakeThemes) Update(change func(*theme.Prefs)) error {
 	return nil
 }
 
-// quits reports whether msgs hold Bubble Tea's quit.
 func quits(msgs []tea.Msg) bool {
 	return slices.Contains(msgs, tea.Msg(tea.QuitMsg{}))
 }
 
-// hexOf is c written #RRGGBB, or "none".
 func hexOf(c color.Color) string {
 	if c == nil {
 		return "none"

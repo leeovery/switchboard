@@ -17,13 +17,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// enterKey is enter, as the keyboard sends it.
 var enterKey = tea.KeyPressMsg{Code: tea.KeyEnter}
 
-// turnsOfRequests are idD28C's lines of a turn each count given, on work,
-// the first turn's first request coming at from and each request ten
-// seconds after the one before: its own conversation's, each calling a tool
-// but the last, which ends the turn.
+// Each request calls a tool but the turn's last, and they're ten seconds apart.
 func turnsOfRequests(from time.Time, counts ...int) []ledger.Line {
 	var lines []ledger.Line
 	for turn, n := range counts {
@@ -42,8 +38,6 @@ func turnsOfRequests(from time.Time, counts ...int) []ledger.Line {
 	return lines
 }
 
-// openTurnOne is a harness of idD28C's page, its first turn of eight
-// requests, its second of one, at 160×40, its first turn chosen and opened.
 func openTurnOne(t *testing.T) (*harness, []ledger.Line) {
 	t.Helper()
 	lines := turnsOfRequests(start.Add(-30*time.Minute), 8, 1)
@@ -53,12 +47,7 @@ func openTurnOne(t *testing.T) (*harness, []ledger.Line) {
 	return h, lines
 }
 
-// enter opens the turn chosen into its requests, in place, its first
-// chosen; ↑ and ↓ move through them, no further than the first and the
-// last, and j, k, PgDn and PgUp scroll them, five shown at a time, as the
-// rows under its two turns hold at 160×35, the request chosen kept in view;
-// esc closes the turn, then goes back. The key line says so, open and
-// closed.
+// At 160×35 the rows under the two turns hold five requests.
 func TestATurnOpensIntoItsRequestsAndItsKeysMoveThroughThem(t *testing.T) {
 	h, _ := openTurnOne(t)
 	h.deliver(h.update(tea.WindowSizeMsg{Width: 160, Height: 35})...)
@@ -105,9 +94,7 @@ func TestATurnOpensIntoItsRequestsAndItsKeysMoveThroughThem(t *testing.T) {
 	}
 }
 
-// openingTurn opens the turn chosen, as enter does, and returns its read,
-// held back undelivered as one still under way, and the timer armed for it
-// to say it's loading.
+// The read is held back undelivered.
 func (h *harness) openingTurn() ([]tea.Msg, *timer) {
 	h.t.Helper()
 	read := holdingBack[turnReadMsg](h, h.update(enterKey)...)
@@ -118,12 +105,6 @@ func (h *harness) openingTurn() ([]tea.Msg, *timer) {
 	return read, tm
 }
 
-// A turn opened reads its requests' lines from the ledger, no row of them
-// shown till they're read: its foot saying nothing of it short of
-// LoadingAfter, then saying it's loading till they're read; then shows
-// them. A read for a turn closed since, or opened again since, opens
-// nothing, the turn open the later's; and closed, the page holds none of
-// its lines.
 func TestATurnOpenedShowsItsLoadingTillItsLinesAreRead(t *testing.T) {
 	lines := turnsOfRequests(start.Add(-30*time.Minute), 8, 1)
 	h, _ := pageHarness(t, lines)
@@ -167,9 +148,6 @@ func TestATurnOpenedShowsItsLoadingTillItsLinesAreRead(t *testing.T) {
 	}
 }
 
-// A turn opened while a read of the ledger's tail is under way, the read
-// growing a copy of the page from before it opened, stays open as the read
-// lands, its requests shown.
 func TestATurnOpenedWhileTheTailIsReadStaysOpenAsTheReadLands(t *testing.T) {
 	h, _ := pageHarness(t, turnsOfRequests(start.Add(-30*time.Minute), 8, 1))
 	h.openPage(idD28C)
@@ -189,17 +167,13 @@ func TestATurnOpenedWhileTheTailIsReadStaysOpenAsTheReadLands(t *testing.T) {
 	}
 }
 
-// footSays reports whether the foot of the turn open the view draws says
-// what's given.
 func footSays(view, said string) bool {
 	return slices.ContainsFunc(strings.Split(view, "\n"), func(row string) bool {
 		return strings.HasPrefix(strings.TrimSpace(row), "└") && strings.Contains(row, said)
 	})
 }
 
-// A turn open's request in flight counts on as it's drawn, as the Log's row
-// of it does: a frame, which builds the page afresh not at all, draws its
-// took to the moment, and its characters as the stream last told them.
+// Drawn on by a frame, which builds nothing of the page.
 func TestATurnOpensRequestInFlightCountsOnAsItsDrawn(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.openPage(idD28C)
@@ -230,10 +204,7 @@ func TestATurnOpensRequestInFlightCountsOnAsItsDrawn(t *testing.T) {
 	}
 }
 
-// The Log's card of a turn open's request in flight counts its characters
-// as the stream tells them as it's drawn, as the Log's card does, whatever
-// the page last built the request's row of; the page behind it standing
-// still as the card opened.
+// Not as the page last built its row.
 func TestATurnOpensCardInFlightCountsItsCharactersAsTheStreamTellsThem(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.openPage(idD28C)
@@ -275,11 +246,6 @@ func TestATurnOpensCardInFlightCountsItsCharactersAsTheStreamTellsThem(t *testin
 	}
 }
 
-// enter on a request of the turn open opens the Log's details card of it
-// over the page, the turn open behind, with no s, as its session's page is
-// the one it's over; ↑ and ↓ step the card through the turn's requests, the
-// request chosen following; and esc closes it, the turn left open at the
-// request chosen.
 func TestEnterOnARequestOfATurnOpenOpensTheLogsCardOfIt(t *testing.T) {
 	h, lines := openTurnOne(t)
 	h.keys(downKey, enterKey)
@@ -306,9 +272,6 @@ func TestEnterOnARequestOfATurnOpenOpensTheLogsCardOfIt(t *testing.T) {
 	}
 }
 
-// A click on a request of the turn open chooses it, and on the one chosen
-// opens its details, as enter does; a click on another turn's row closes
-// the turn open and chooses that one.
 func TestAClickOnATurnOpensRequestsChoosesOrOpensIt(t *testing.T) {
 	h, _ := openTurnOne(t)
 	target := func(on dashboard.Clicked, turn, row int) dashboard.Target {
@@ -336,10 +299,6 @@ func TestAClickOnATurnOpensRequestsChoosesOrOpensIt(t *testing.T) {
 	}
 }
 
-// A turn opened keeps itself whole in view as the turns scroll: its row,
-// its heads, its requests shown and its foot; at the least height, its row,
-// its heads, one request and its foot. A turn chosen, none open, keeps its
-// own row alone.
 func TestATurnOpenedKeepsItselfWholeInView(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -368,19 +327,14 @@ func TestATurnOpenedKeepsItselfWholeInView(t *testing.T) {
 	}
 }
 
-// openedAt is a model of a page of thirteen turns at the size given, its
-// twelfth open, its 37 requests read, as many shown at a time as fit there,
-// as enter opens it, and its requests' tenth chosen, or the last shown where
-// fewer show.
+// The twelfth of thirteen turns is open, with 37 requests, its tenth chosen or the
+// last shown.
 func openedAt(size Size) Model {
 	m := openedOf(13, 1, 37, size)
 	return m.moveRequest(min(10, m.session.shown.RequestsRows-1))
 }
 
-// openedOf is a model of a page of the turns given, run on the accounts
-// given, at the size given, its second newest open, or its one where it has
-// one, the requests given read, as many shown at a time as fit there, as
-// enter opens it, its first chosen.
+// The second newest turn is open, or the only one.
 func openedOf(turns, accounts, requests int, size Size) Model {
 	m := turnsModel(turns)
 	m.size = size
@@ -393,9 +347,7 @@ func openedOf(turns, accounts, requests int, size Size) Model {
 	return m
 }
 
-// openWhole reports why the page shown, at the size m draws at, doesn't show
-// its turn open whole, its request chosen among its requests shown and its
-// foot in view, as many shown at a time as it holds: "" where it does.
+// "" if it's whole.
 func (m Model) openWhole(shown dashboard.SessionShown) string {
 	if rows := m.pageFrame(shown).RequestsScrolling().Page; rows != shown.RequestsRows {
 		return fmt.Sprintf("it shows %d requests at a time, want the %d it holds", rows, shown.RequestsRows)
@@ -403,9 +355,7 @@ func (m Model) openWhole(shown dashboard.SessionShown) string {
 	return m.openInView(shown)
 }
 
-// openInView reports why the page shown, at the size m draws at, doesn't
-// show its turn open in view, its request chosen among its requests shown
-// and its foot: "" where it does.
+// "" if it's in view.
 func (m Model) openInView(shown dashboard.SessionShown) string {
 	f := m.pageFrame(shown)
 	turns, requests := f.TurnsScrolling(), f.RequestsScrolling()
@@ -419,9 +369,6 @@ func (m Model) openInView(shown dashboard.SessionShown) string {
 	return ""
 }
 
-// A turn open holds as many requests at a time as it opened with as turns
-// come, its request chosen and its foot kept in view, the turns scrolling to
-// keep it whole: at 73×61, 160×37 and 173×53.
 func TestATurnOpenHoldsItsRequestsWholeInViewAsTurnsCome(t *testing.T) {
 	for _, size := range []Size{{Width: 73, Height: 61}, {Width: 160, Height: 37}, {Width: 173, Height: 53}} {
 		m := openedAt(size)
@@ -444,13 +391,8 @@ func TestATurnOpenHoldsItsRequestsWholeInViewAsTurnsCome(t *testing.T) {
 	}
 }
 
-// An account joining while a turn is open may take a row from the turns,
-// and the page built afresh keeps the turn open, its request chosen, the
-// first shown, the middle or the last, and its foot in view: of one turn
-// and of thirteen, its one or its twelfth open, on one account or two, at a
-// phone's widths and the wide chrome's, from the least a turn open is drawn
-// in, 14 rows, or 15 on a phone, or 16 where its tabs take two, to 40, and
-// at 73×62 and 160×37.
+// An account joining may take a row from the turns. The least a turn open is drawn in
+// is 14 rows, 15 on a phone, and 16 where its tabs take two.
 func TestATurnOpenKeepsItsRequestChosenInViewAsAnAccountJoins(t *testing.T) {
 	var sizes []Size
 	for _, at := range []Size{{Width: 52, Height: 16}, {Width: 73, Height: 15}, {Width: 138, Height: 14}, {Width: 173, Height: 14}} {
@@ -481,9 +423,6 @@ func TestATurnOpenKeepsItsRequestChosenInViewAsAnAccountJoins(t *testing.T) {
 	}
 }
 
-// A resize lays a turn open out afresh: as many requests at a time as fit at
-// the new size, its request chosen and its foot kept in view, the turns
-// scrolling to keep it whole.
 func TestATurnOpenIsLaidOutAfreshOnAResize(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -510,11 +449,8 @@ func TestATurnOpenIsLaidOutAfreshOnAResize(t *testing.T) {
 	}
 }
 
-// With a turn open, the turns scroll as far as they must to keep it whole in
-// view, and ↑ and ↓ keep the request chosen in view: of twenty turns in
-// eleven rows, the tenth at their foot, opened, its five requests shown and
-// its foot come up into view, its second request chosen among them, and
-// enter places its card by its row, over it, a row between.
+// The tenth of twenty turns is at the foot of eleven rows, so its five requests and
+// its foot have to come up into view.
 func TestATurnOpenKeepsItsRequestChosenInViewAsTheTurnsScroll(t *testing.T) {
 	counts := slices.Repeat([]int{1}, 20)
 	counts[9] = 6
@@ -547,11 +483,8 @@ func TestATurnOpenKeepsItsRequestChosenInViewAsTheTurnsScroll(t *testing.T) {
 	}
 }
 
-// With a turn open whose requests have scrolled, the turns keep it whole in
-// view, no further: of twenty turns in eleven rows, the tenth of eight
-// requests at their foot, opened, its seventh request chosen has its
-// requests scrolled 2 and the turns 7, its row at their top and its foot at
-// their last.
+// Its seventh of eight requests chosen scrolls its requests 2 and the turns 7, which
+// puts its row at the top and its foot at the last.
 func TestATurnOpenScrollsItsTurnsNoFurtherThanKeepsItWhole(t *testing.T) {
 	counts := slices.Repeat([]int{1}, 20)
 	counts[9] = 8
@@ -568,10 +501,6 @@ func TestATurnOpenScrollsItsTurnsNoFurtherThanKeepsItWhole(t *testing.T) {
 	}
 }
 
-// How a page scrolls, which each key, look and stream event on the page
-// asks, is laid out once for it, of the page alone at the size drawn at, as
-// PageScrolling has it, with no turn open and with one: nothing more of the
-// frame is built for it.
 func TestHowFarAPagesTurnsScrollIsLaidOutOfThePageAlone(t *testing.T) {
 	h, _ := pageHarness(t, turnsOfRequests(start.Add(-30*time.Minute), slices.Repeat([]int{3}, 20)...))
 	h.deliver(h.update(tea.WindowSizeMsg{Width: 160, Height: 37})...)
@@ -596,8 +525,7 @@ func TestHowFarAPagesTurnsScrollIsLaidOutOfThePageAlone(t *testing.T) {
 	}
 }
 
-// The read of a turn opened on a page closed before it landed opens nothing
-// on the page opened again since, its same turn open: that waits on its own.
+// The turn open on the page opened again is the same one, and waits on its own read.
 func TestATurnsReadForAPageClosedSinceOpensNothingOnItOpenedAgain(t *testing.T) {
 	h, _ := pageHarness(t, turnsOfRequests(start.Add(-30*time.Minute), 8, 1))
 	h.openPage(idD28C)

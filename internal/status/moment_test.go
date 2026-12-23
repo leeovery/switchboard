@@ -24,8 +24,7 @@ func TestEveryFactAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// checkWanted checks the moment m against what's wanted of it, which lists
-// every account and every window.
+// want lists every account and every window.
 func checkWanted(t *testing.T, want statustest.Facts, m status.Moment) {
 	t.Helper()
 	got := statustest.FactsOf(m)
@@ -51,14 +50,11 @@ func checkWanted(t *testing.T, want statustest.Facts, m status.Moment) {
 	}
 }
 
-// withoutWindows is how the account a stands, but for its windows.
 func withoutWindows(a statustest.AccountFacts) statustest.AccountFacts {
 	a.Windows = nil
 	return a
 }
 
-// checkMomentAgainstStatus checks each fact of the moment m of doc against the
-// function of status, or of the dashboard, it takes the place of.
 func checkMomentAgainstStatus(t *testing.T, doc status.Document, m status.Moment) {
 	t.Helper()
 	now := m.Now
@@ -90,8 +86,6 @@ func checkMomentAgainstStatus(t *testing.T, doc status.Document, m status.Moment
 	}
 }
 
-// checkAccountAgainstStatus checks each fact of doc's account a, in the place
-// given, of the moment m, against the function it takes the place of.
 func checkAccountAgainstStatus(t *testing.T, doc status.Document, a status.Account, place int, m status.Moment) {
 	t.Helper()
 	now := m.Now
@@ -153,8 +147,6 @@ func checkAccountAgainstStatus(t *testing.T, doc status.Document, a status.Accou
 	}
 }
 
-// withoutUnreported is the account a as it stands, as its exported fields
-// alone have it.
 func withoutUnreported(a status.AccountNow) status.AccountNow {
 	return status.AccountNow{
 		ID: a.ID, Label: a.Label, Place: a.Place, Primary: a.Primary,
@@ -168,13 +160,8 @@ func withoutUnreported(a status.AccountNow) status.AccountNow {
 	}
 }
 
-// checkWindowAgainstStatus checks each fact of doc's account a's window w,
-// read, standing at now as got, against the function it takes the place of:
-// all but its kind, why it's stale, when what that says comes, its even pace
-// and its allowance, which the window tests hold through the moment, and each
-// fact here is read against; but that it has no allowance where its account,
-// out of quota as given, is held back till at least its next reset: back, as
-// given, no earlier, or not known.
+// Leaves out what the window tests hold through the moment: its kind, when that
+// comes, why it's stale, its pace and its allowance.
 func checkWindowAgainstStatus(t *testing.T, doc status.Document, a status.Account, w quota.Window, got status.WindowNow, outOfQuota bool, back, now time.Time) {
 	t.Helper()
 	want := status.WindowNow{
@@ -216,10 +203,6 @@ func checkWindowAgainstStatus(t *testing.T, doc status.Document, a status.Accoun
 	}
 }
 
-// unheldKindOf is the kind of account a's window, standing at now as w has
-// it, running out where runsOut says it does, once the limit holding it, or
-// its account's hold, lifts: stale where its token is refused, not started where it has lapsed,
-// stale where its last read failed, at its cap, running out, else open.
 func unheldKindOf(a status.Account, w status.WindowNow, runsOut bool, now time.Time) status.WindowKind {
 	switch {
 	case a.TokenRefused(now):
@@ -236,8 +219,6 @@ func unheldKindOf(a status.Account, w status.WindowNow, runsOut bool, now time.T
 	return status.WindowOpen
 }
 
-// lastOf is the latest of the times given: zero where there are none, or one
-// is zero, as not known.
 func lastOf(times []time.Time) time.Time {
 	var last time.Time
 	for _, t := range times {
@@ -251,8 +232,6 @@ func lastOf(times []time.Time) time.Time {
 	return last
 }
 
-// primeOf is when doc says the router next primes the account with the given
-// id, as its daily prime has it.
 func primeOf(doc status.Document, id string) time.Time {
 	i := slices.IndexFunc(doc.Prime.Slots, func(s status.Slot) bool { return s.Account == id })
 	if i < 0 {
@@ -261,8 +240,6 @@ func primeOf(doc status.Document, id string) time.Time {
 	return doc.Prime.Slots[i].Next
 }
 
-// windowKeysOf are the keys of doc's accounts' windows, and those a probe
-// of one expected but couldn't read, once each, in quota's order.
 func windowKeysOf(doc status.Document) []string {
 	var keys []string
 	for _, a := range doc.Accounts {
@@ -276,9 +253,6 @@ func windowKeysOf(doc status.Document) []string {
 	return slices.Compact(slices.SortedFunc(slices.Values(keys), quota.CompareKeys))
 }
 
-// dashboardBestOf is the account ▲ marks, as the dashboard's bestOf has it:
-// with one account, that one; of several, the router's best, and none in a
-// document built by probing.
 func dashboardBestOf(doc status.Document) string {
 	switch {
 	case len(doc.Accounts) == 1:
@@ -289,7 +263,6 @@ func dashboardBestOf(doc status.Document) string {
 	return doc.Best
 }
 
-// keysOf are the keys of the windows named.
 func keysOf(names []status.WindowName) []string {
 	var keys []string
 	for _, n := range names {
@@ -415,11 +388,6 @@ func TestTheMomentsWindowsAreNamed(t *testing.T) {
 	}
 }
 
-// A window an account hasn't reported stands unread, or without a usable
-// token; but one every model shares stands as none, of no such limit, where
-// the account lacks it: read, with a usable token, reporting another such
-// window, and its probe not failing to read it. A model's own window is
-// never lacking, as only that model's answers report it.
 func TestAWindowAnAccountHasntReportedStandsUnreadUnlessItLacksIt(t *testing.T) {
 	week, session := windowIn("7d", 0.3, 3*day), windowIn("5h", 0.2, 3*time.Hour)
 	failed := readAt("failed", week)
@@ -501,8 +469,8 @@ func TestWhenALimitHoldingAWindowBegan(t *testing.T) {
 	reached := func(at time.Duration, limit int, windows ...string) status.Event {
 		return status.Event{At: built.Add(at), Kind: status.EventLimit, Account: "work", Windows: windows, Limit: limit}
 	}
-	// joined is the limit with the given identity of work's Fable week,
-	// reached two days before, the 5-hour joining it at at.
+	// The Fable week reached the limit two days before, and the 5-hour joined
+	// it at at.
 	joined := func(at time.Duration, limit int) status.Event {
 		e := reached(-2*day, limit, "7d_oi", "5h")
 		e.Joined = map[string]time.Time{"5h": built.Add(at)}
@@ -514,9 +482,7 @@ func TestWhenALimitHoldingAWindowBegan(t *testing.T) {
 		name    string
 		account status.Account
 		events  []status.Event
-		// since is when the session reached its limit, and limitSince when
-		// the account reached the limit holding it back from every request,
-		// as the earliest window every model shares that it holds tells.
+		// limitSince is the earliest of the shared windows held.
 		since, limitSince time.Time
 	}{
 		{
@@ -603,8 +569,8 @@ func TestHowManySessionsALimitMovedWhileItHolds(t *testing.T) {
 	reached := func(limit, count int) status.Event {
 		return status.Event{ID: 9, At: built.Add(-time.Minute), Kind: status.EventLimit, Account: "work", Windows: []string{"5h"}, Limit: limit, Count: count}
 	}
-	// newer are the router's newest 50 events, each newer than the limit's,
-	// which has aged out of them.
+	// Fifty, as many as the router keeps, so the limit's own event has aged
+	// out.
 	newer := make([]status.Event, 50)
 	for i := range newer {
 		newer[i] = status.Event{ID: 60 - i, At: built.Add(-time.Duration(i) * time.Second), Kind: status.EventMoved, Session: "c61b0e4f", From: "side", To: "personal"}
@@ -640,12 +606,9 @@ func TestWhenTheCapHoldingAnAccountBegan(t *testing.T) {
 	}
 	untilUntold := reached(-10*time.Minute, 0)
 	untilUntold.Until = time.Time{}
-	// fableCapped has work's Fable week at its reserve too, and both, its
-	// week too.
 	fableCapped := routerDocOf(with(readAt("work", windowIn("5h", 0.95, 3*time.Hour), windowIn("7d", 0.4, 3*day), windowIn("7d_oi", 0.95, 3*day)), reserving))
 	bothCapped := routerDocOf(with(readAt("work", windowIn("5h", 0.95, 3*time.Hour), windowIn("7d", 0.95, 3*day), windowIn("7d_oi", 0.95, 3*day)), reserving))
-	// joined is work's cap of the windows given, begun as the first reached
-	// its reserve, at at, those after joining it as joined says.
+	// at is when the first reached its reserve. The rest join as joined says.
 	joined := func(at time.Duration, windows []string, joined map[string]time.Time) status.Event {
 		e := reached(at, 3*day)
 		e.Windows, e.Joined = windows, joined
@@ -718,8 +681,7 @@ func TestWhenTheRefusalHoldingAnAccountBegan(t *testing.T) {
 	refused := func(at, until time.Duration, code int, family string) status.Event {
 		return status.Event{At: built.Add(at), Kind: status.EventRefused, Account: "work", Until: built.Add(until), Status: code, Family: family}
 	}
-	// liftedEarly is a refusal of work's token, its until brought forward to
-	// when it was lifted, as the token was replaced.
+	// Its Until was brought forward to when the token was replaced.
 	liftedEarly := refused(-50*time.Minute, -35*time.Minute, 401, "")
 	tests := []struct {
 		name    string
@@ -751,10 +713,8 @@ func TestWhenTheRefusalHoldingAnAccountBegan(t *testing.T) {
 	}
 }
 
-// A window reset by hand runs from then till its reset, kept, and its even
-// pace goes by that: at its hard moment, work's session, restarted an hour
-// before its document was built, runs four hours, a quarter of them gone as
-// it was read.
+// Restarted an hour before the document was built, it runs four hours, so a
+// quarter is gone as it was read.
 func TestAWindowRestartedByHandRunsFromItsRestart(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		if hm.Name != "a 5-hour window restarted by hand" {
@@ -794,14 +754,8 @@ func TestAMomentsPoolIsWorkedOutOnceForEveryCopy(t *testing.T) {
 	}
 }
 
-// A window runs out where a view says so only where nothing before running
-// out holds, the first of the kinds that holds winning: a limit, a refused
-// token or a failed read says more than its projection, which it keeps in
-// Out. It runs out ahead, as a timeline draws it, where
-// it runs out once a limit holding it lifts, judged by the same kinds, as
-// its Unheld kind says: a stale window runs out nowhere ahead either.
 func TestAWindowRunsOutWhereNothingBeforeItHolds(t *testing.T) {
-	// The week, 60% used three days in, runs out two days on at its pace.
+	// Three days in, 60% used runs out in two days.
 	running := readAt("work", windowIn("5h", 0.1, 4*time.Hour), windowIn("7d", 0.6, 4*day))
 	out := built.Add(2 * day)
 	failed := func(a *status.Account) { a.Error = "HTTP 529 · Overloaded" }
@@ -814,8 +768,7 @@ func TestAWindowRunsOutWhereNothingBeforeItHolds(t *testing.T) {
 		account        status.Account
 		kind, unheld   status.WindowKind
 		runsOut, ahead bool
-		// unknown is set where nothing is known of the window, which then
-		// has no projection.
+		// Nothing is known of the window, so it has no projection.
 		unknown bool
 	}{
 		{name: "with nothing before it", account: running, kind: status.WindowRunsOut, unheld: status.WindowRunsOut, runsOut: true, ahead: true},
@@ -847,14 +800,9 @@ func TestAWindowRunsOutWhereNothingBeforeItHolds(t *testing.T) {
 	}
 }
 
-// A document stays on screen while the router doesn't answer, its
-// projections put from when it was read. Once the clock reaches where one has
-// a window run out, that's past, not to come: the window runs out nowhere, in
-// USAGE's kind, the pressure clause and COMING UP alike, and heads nowhere.
 func TestARunOutTheClockHasReachedIsNone(t *testing.T) {
-	// Side's session, used at 1.2 an hour lately: 85% used, it runs out 7m30s
-	// after it was read; 70% used, a fifth kept back, it reaches its reserve
-	// 5 minutes after, and its limit 15.
+	// At 1.2 an hour: from 85%, it runs out in 7m30s. From 70% with a fifth
+	// kept back, it reaches its reserve in 5 minutes and its limit in 15.
 	running := statustest.Routed{Account: readAt("side", windowIn("5h", 0.85, 2*time.Hour)), Rate: 1.2}
 	reserved := statustest.Routed{Account: with(readAt("side", windowIn("5h", 0.7, 2*time.Hour)), func(a *status.Account) { a.Reserve = 0.2 }), Rate: 1.2}
 	open := statustest.Routed{Account: readAt("work", windowIn("5h", 0.2, 2*time.Hour))}
@@ -862,7 +810,7 @@ func TestARunOutTheClockHasReachedIsNone(t *testing.T) {
 		name string
 		side statustest.Routed
 		now  time.Time
-		// out is where side's session runs out at now, zero where it doesn't.
+		// Zero if it doesn't run out.
 		out time.Time
 	}{
 		{name: "a minute before its run-out", side: running, now: built.Add(6*time.Minute + 30*time.Second), out: built.Add(7*time.Minute + 30*time.Second)},
@@ -901,12 +849,8 @@ func TestARunOutTheClockHasReachedIsNone(t *testing.T) {
 	}
 }
 
-// The pressure line's time comes from where the pressure window runs out,
-// as RunsOut has it, not from the time the router gave: for any document
-// the router builds, they're one time, as the router's pressure goes by the
-// same projection (design, how the numbers are worked out). One time to the
-// nanosecond's rounding: the router goes to where the account runs out at
-// once, and RunsOut to the window's limit, then back to it, rounding twice.
+// Within a nanosecond, as RunsOut goes to the window's limit and back to the
+// reserve, rounding twice, and the router goes there at once.
 func TestThePressureLinesTimeIsTheRoutersForAnyDocumentItBuilds(t *testing.T) {
 	const rounding = time.Nanosecond
 	r := rand.New(rand.NewPCG(1, 2))
@@ -947,10 +891,6 @@ func TestThePressureLinesTimeIsTheRoutersForAnyDocumentItBuilds(t *testing.T) {
 	}
 }
 
-// One rule says which account new sessions go to, which ▲ marks, and the
-// words that say so follow it: a probed document of several accounts marks
-// none, as where new sessions go is the router's to say; a lone account
-// always carries it, whatever its room.
 func TestNewSessionsGoWhereTheRouterSendsThem(t *testing.T) {
 	work := with(readNow(0.58, 0.34, 0.12), pressing)
 	side := status.Account{ID: "side", Label: "side", TokenSet: true, FetchedAt: stateNow.UTC()}
@@ -959,10 +899,9 @@ func TestNewSessionsGoWhereTheRouterSendsThem(t *testing.T) {
 		source string
 		best   string
 		others []status.Account
-		// account is the account whose words are said, the document's first.
+		// The document's first.
 		account status.Account
 		next    string
-		// routing is what ROUTING says of the account.
 		routing string
 	}{
 		{
@@ -1055,10 +994,6 @@ func TestAnAccountIsInThePoolWhereThePoolTakesItIn(t *testing.T) {
 	}
 }
 
-// An account is out of quota where a limit or its cap holds it back from
-// every request; and it can take a request, its use rising, where it has a
-// usable token, its usage was read, its quota hasn't run out and its token
-// isn't refused.
 func TestAnAccountIsOutOfQuotaWhereALimitOrItsCapHoldsItBackFromEveryRequest(t *testing.T) {
 	limit := func(windows ...string) func(*status.Account) {
 		return func(a *status.Account) {
@@ -1071,11 +1006,9 @@ func TestAnAccountIsOutOfQuotaWhereALimitOrItsCapHoldsItBackFromEveryRequest(t *
 	session, week, fableWeek := windowIn("5h", 0.3, 3*time.Hour), windowIn("7d", 0.5, 2*day), windowIn("7d_oi", 0.2, 4*day)
 	atItsReserve := with(readAt("work", session, windowIn("7d", 0.92, 2*day)), reserving)
 	tests := []struct {
-		name    string
-		account status.Account
-		pinned  bool
-		// outOfQuota is whether its quota has run out a minute after the
-		// document was built, and canRise whether it can take a request then.
+		name                string
+		account             status.Account
+		pinned              bool
 		outOfQuota, canRise bool
 	}{
 		{name: "nothing holding it back", account: readAt("work", session, week), canRise: true},
@@ -1108,10 +1041,6 @@ func TestAnAccountIsOutOfQuotaWhereALimitOrItsCapHoldsItBackFromEveryRequest(t *
 	}
 }
 
-// An account whose token the router found another subscription's takes no
-// requests: it stands as one without a usable token, saying its token is
-// another's and what puts it right, its windows saying so too, and new
-// sessions go elsewhere. One without a token says nothing of another's.
 func TestAnAccountWhoseTokenIsAnotherSubscriptionsTakesNoRequests(t *testing.T) {
 	foreign := status.Account{ID: "work", Label: "work", TokenForeign: true, Error: "its token is another subscription's"}
 	tokenless := status.Account{ID: "personal", Label: "personal", Error: "no token"}
@@ -1158,9 +1087,6 @@ func TestAMomentAtAnotherNowIsItsDocumentAtThatNow(t *testing.T) {
 	}
 }
 
-// A held moment is its document's at its now, as its policy judges it,
-// worked out once, and of that document at that now by that policy alone:
-// another document, another now, or another policy is another moment's.
 func TestAHeldMomentIsItsDocumentsAtItsNow(t *testing.T) {
 	doc, at := fullDocument(), built.Add(time.Hour)
 	held := doc.HoldAt(at, policy)
@@ -1194,10 +1120,6 @@ func TestAHeldMomentIsItsDocumentsAtItsNow(t *testing.T) {
 	}
 }
 
-// A held moment knows which windows every model shares each account has or
-// may have as the moment does, held before the moment is worked out or
-// after; an account the document doesn't hold yet, and any of none held,
-// may have every one.
 func TestAHeldMomentKnowsTheWindowsEachAccountHasAsTheMomentDoes(t *testing.T) {
 	week := windowIn("7d", 0.3, 3*day)
 	doc := routerDocOf(
@@ -1230,11 +1152,6 @@ func TestAHeldMomentKnowsTheWindowsEachAccountHasAsTheMomentDoes(t *testing.T) {
 	}
 }
 
-// A held moment says some account it holds has, or may have, a window every
-// model shares, as the moment's SharedWindows keep it, held before the
-// moment is worked out or after: false only where it holds accounts and
-// every one lacks it, as a verified Ultra account lacks the 5-hour; one not
-// read yet may have it, as may any of none held, or of a moment not held.
 func TestAHeldMomentSaysWhetherAnyAccountHasAWindowAsTheMomentKeepsIt(t *testing.T) {
 	week := windowIn("7d", 0.3, 3*day)
 	ultra := func(id string) status.Account { return readAt(id, week) }
@@ -1267,7 +1184,6 @@ func TestAHeldMomentSaysWhetherAnyAccountHasAWindowAsTheMomentKeepsIt(t *testing
 	}
 }
 
-// factsOf is the moment m as its fields alone have it.
 func factsOf(m status.Moment) status.Moment {
 	return status.Moment{
 		Now: m.Now, ReadAt: m.ReadAt, Routed: m.Routed, Probed: m.Probed, Fallback: m.Fallback, Health: m.Health, Restart: m.Restart, Pin: m.Pin,

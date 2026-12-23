@@ -12,12 +12,9 @@ import (
 
 func TestRemovingTheClaudeLink(t *testing.T) {
 	tests := []struct {
-		name string
-		// lay puts what's named claude in bin, where there's anything.
-		lay  func(t *testing.T, bin string)
-		want setup.LinkRemoval
-		// wantClaude is whether what's named claude is left, and wantBin
-		// whether the bin directory is.
+		name                string
+		lay                 func(t *testing.T, bin string)
+		want                setup.LinkRemoval
 		wantClaude, wantBin bool
 	}{
 		{name: "no bin directory", lay: func(*testing.T, string) {}, want: setup.NoLink},

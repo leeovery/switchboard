@@ -18,21 +18,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// phoneDays are the days of each row's last three weeks on the phone's
-// Detail, of which its stack shows as many weeks as fit, two to six: each
-// day's use, the level it's shaded at where the three weeks show, and the
-// limits reached on it.
 var phoneDays = []views.DayUsed{
 	{Used: 3, Limits: 1}, {Used: 3, Limits: 1}, {Used: 4, Limits: 1}, {Used: 4}, {Used: 2, Limits: 1}, {Used: 1}, {Used: 1},
 	{Used: 4, Limits: 1}, {Used: 3, Limits: 1}, {Used: 3, Limits: 1}, {Used: 4, Limits: 1}, {Used: 4, Limits: 1}, {Used: 1}, {Used: 1},
 	{Used: 2}, {Used: 2, Limits: 1}, {Used: 2}, {Used: 2, Limits: 1}, {}, {}, {},
 }
 
-// phonePage is Accounts' page of the phone's frames, as Compare's frames have
-// it, this week, reaching over six weeks, its six to the frames' week;
-// each row's last three
-// weeks of days phoneDays, the weeks before them of no use, and its last
-// three days to come; and each row's peaks, work's.
 func phonePage(t *testing.T) *views.AccountsPage {
 	t.Helper()
 	page := comparedPage(views.LengthThisWeek.Now(), comparedVersions(t), compareWork, comparePersonal, compareSide, compareAll)
@@ -50,9 +41,6 @@ func phonePage(t *testing.T) *views.AccountsPage {
 	return &page
 }
 
-// phoneFrame is a frame of Accounts at routedAt, 52 columns by the rows
-// given, in nord, of work, personal and side, their week 7d, the sub-tab
-// shown, the account chosen and the page given.
 func phoneFrame(t *testing.T, height int, shown AccountsView, chosen string, page *views.AccountsPage) Frame {
 	f := frameOf(52, height)
 	f.View, f.Look, f.WeekWindow, f.VersionNameCells = Accounts, Screen(builtin(t, "nord")), "7d", views.VersionNameCells(ledger.Pricing)
@@ -60,33 +48,22 @@ func phoneFrame(t *testing.T, height int, shown AccountsView, chosen string, pag
 	return f
 }
 
-// phoneDoc is the world of the phone's frames: the Overview's, on auto,
-// every account's extra usage read off.
 func phoneDoc() status.Document {
 	return usageWorld(extraOff, func(d *status.Document) { d.Events = onAuto() })
 }
 
-// phoneText is a frame of Accounts at routedAt, as text alone, as
-// phoneFrame has it, of a terminal width by height, the router listing the
-// sessions given.
 func phoneText(t *testing.T, width, height int, shown AccountsView, chosen string, page *views.AccountsPage, sessions []status.Session) Frame {
 	f := phoneFrame(t, height, shown, chosen, page)
 	f.Width, f.Look, f.Sessions = width, Look{}, sessions
 	return f
 }
 
-// turnedRows are rows enough to draw turned Compare whole on the phone.
 const turnedRows = 110
 
-// rowsFrom are the rows drawn, from the first given, each trimmed at its
-// right.
 func rowsFrom(rows []string, first int) []string {
 	return trimmed(rows, first, len(rows)-1)
 }
 
-// Turned Compare taller than the screen scrolls a row at a time, saying
-// over the key line how many rows are out of view, and how to scroll to
-// them, as far as its last row and no further.
 func TestTurnedCompareScrollsByRows(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -123,9 +100,6 @@ func TestTurnedCompareScrollsByRows(t *testing.T) {
 	}
 }
 
-// Before the period's days are read, turned Compare draws what's live
-// alone, WEEK USED; over another period than this week, WEEK USED says it's
-// now.
 func TestTurnedCompareDrawsWEEKUSEDAloneTillItsDaysAreRead(t *testing.T) {
 	f := phoneText(t, 52, 49, AccountsCompare, "", nil, nil)
 	f = f.over(views.LengthThirtyDays.Now())
@@ -141,8 +115,6 @@ func TestTurnedCompareDrawsWEEKUSEDAloneTillItsDaysAreRead(t *testing.T) {
 	}
 }
 
-// Turned Compare's WEEK USED shows the week the frame names the accounts' own, as
-// Compare's does: of every account, then of all accounts.
 func TestTurnedComparesWEEKUSEDShowsTheWeekTheFrameNames(t *testing.T) {
 	tests := []struct {
 		name, week string
@@ -164,10 +136,6 @@ func TestTurnedComparesWEEKUSEDShowsTheWeekTheFrameNames(t *testing.T) {
 	}
 }
 
-// A period with nothing recorded, as on a fresh install or a week's first
-// morning, says a dash in each of its own figures turned and stacked too, Compare's
-// and Detail's THIS WEEK's; left at its last reset, the plan and extra
-// usage, no figures of the period, say what they are.
 func TestTurnedCompareAndStackedDetailSayADashForEachFigureOfAPeriodWithNothingRecorded(t *testing.T) {
 	page := phonePage(t)
 	page.Recorded = false
@@ -198,13 +166,6 @@ func TestTurnedCompareAndStackedDetailSayADashForEachFigureOfAPeriodWithNothingR
 	}
 }
 
-// Stacked Detail of all accounts picks all accounts out between ◂ and ▸,
-// counts its accounts' states under it, and words each window's room, to
-// each account's limit, of how many accounts it counts; its THIS WEEK says
-// how many limits, the plans summed, and extra usage taken together; and
-// its weeks are Weeks' table, as many weeks as fit, none at 52 columns, so
-// saying all six of the period's are more, its facts' columns headed, with
-// no BY DAY and no verdict.
 func TestStackedDetailOfAllAccounts(t *testing.T) {
 	rows := textOf(phoneText(t, 52, 61, AccountsDetail, "", phonePage(t), nil).Draw(phoneDoc(), routedAt))
 	for y, want := range map[int]string{
@@ -232,10 +193,6 @@ func TestStackedDetailOfAllAccounts(t *testing.T) {
 	}
 }
 
-// Stacked Detail pages WORTH's heading with its chart down to its axis: a
-// chart's top rows can hold nothing but the tops of bars drawn as ground,
-// which read as blank, so a page showing the heading under its first row
-// shows the axis under it.
 func TestStackedDetailPagesWORTHWithItsChart(t *testing.T) {
 	page := phonePage(t)
 	page.All.WorthBy = views.WorthCharts{weekByDay([]float64{90, 140, 212, 30})}
@@ -258,11 +215,6 @@ func TestStackedDetailPagesWORTHWithItsChart(t *testing.T) {
 	}
 }
 
-// Where an account's plan isn't known, the compact against it, on Compare, 12
-// cells from column 39 at 52 columns, and against, on Detail, 15 cells from
-// column 36, say every account's ratio over the plans known, compact, the
-// plans known over the accounts: "4.6× · 2/3"; with every plan known, the
-// ratio alone (the owner's call, 15 October 2026).
 func TestAgainstCompactSaysTheRatioOverThePlansKnown(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -287,9 +239,6 @@ func TestAgainstCompactSaysTheRatioOverThePlansKnown(t *testing.T) {
 	}
 }
 
-// All accounts' Detail stacked counts the configured accounts' states:
-// one the document lacks yet as not read, and one the document holds and the
-// config doesn't, not at all.
 func TestStackedDetailCountsTheConfiguredAccountsStates(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -310,8 +259,6 @@ func TestStackedDetailCountsTheConfiguredAccountsStates(t *testing.T) {
 	}
 }
 
-// An account the config has and the document lacks yet is picked on
-// Stacked Detail as the config names it, and stands not read.
 func TestStackedDetailOfAnAccountNotReadYet(t *testing.T) {
 	f := phoneText(t, 52, 42, AccountsDetail, "added", nil, nil)
 	f.Accounts.Accounts = append(slices.Clone(threeFramed), config.Account{ID: "added"})
@@ -321,8 +268,6 @@ func TestStackedDetailOfAnAccountNotReadYet(t *testing.T) {
 	}
 }
 
-// With one account, stacked Detail has no other to pick: its name stands
-// alone, with neither ◂ and ▸ nor the keys that pick.
 func TestStackedDetailOfOneAccountNamesItAlone(t *testing.T) {
 	f := phoneText(t, 52, 41, AccountsDetail, "", nil, nil)
 	f.Accounts.Accounts = threeFramed[:1]
@@ -331,8 +276,6 @@ func TestStackedDetailOfOneAccountNamesItAlone(t *testing.T) {
 	}
 }
 
-// The picker's keys stand at the right where they fit beside it, as far
-// right as the frame is wide, and go where they don't.
 func TestStackedDetailsPickerSaysItsKeysWhereTheyFit(t *testing.T) {
 	tests := []struct {
 		width int
@@ -351,8 +294,6 @@ func TestStackedDetailsPickerSaysItsKeysWhereTheyFit(t *testing.T) {
 	}
 }
 
-// The picker is a heading: it names the account whole wherever it fits,
-// never at a label's most, as a column of names would cut it.
 func TestStackedDetailsPickerNamesALabelPastALabelsMostWhole(t *testing.T) {
 	long := "personal-account-of-thirty-cells"
 	f := phoneText(t, 52, 41, AccountsDetail, "personal", nil, nil)
@@ -364,8 +305,6 @@ func TestStackedDetailsPickerNamesALabelPastALabelsMostWhole(t *testing.T) {
 	}
 }
 
-// moreOnSide are the Overview's sessions, and two more on side, idle, six
-// running there in all.
 func moreOnSide() []status.Session {
 	sessions := overviewSessions()
 	for _, id := range []string{"e04f2a71-6b3c-4d85-9e10-a2b3c4d5e6f7", "f19b3c82-7c4d-4e96-8f21-b3c4d5e6f7a8"} {
@@ -375,12 +314,6 @@ func moreOnSide() []status.Session {
 	return sessions
 }
 
-// With sessions running on the account, stacked Detail stacks SESSIONS
-// before LATELY (C18): ▸ before the one selected, the first where none is;
-// as many as four rows show, scrolled with the one selected, the last saying
-// how many more are below; and two rows under them, what enter opens. A
-// click on a session's row selects it, where the stack has it scrolled, as
-// to its foot.
 func TestStackedDetailStacksSESSIONSBeforeLATELY(t *testing.T) {
 	_, _, stream := overviewWorld()
 	f := phoneText(t, 52, 60, AccountsDetail, "side", phonePage(t), overviewSessions())
@@ -429,9 +362,6 @@ func TestStackedDetailStacksSESSIONSBeforeLATELY(t *testing.T) {
 	}
 }
 
-// Where the frame is too narrow for Detail's wide form, its body is the
-// stack under the wide chrome, its right-aligned parts at the
-// frame's width.
 func TestDetailsStackedBodyFollowsTheWidth(t *testing.T) {
 	f := phoneText(t, 120, 50, AccountsDetail, "work", phonePage(t), nil).At(phoneDoc(), routedAt)
 	c := newCanvas(f.Width, f.Height)
@@ -446,16 +376,6 @@ func TestDetailsStackedBodyFollowsTheWidth(t *testing.T) {
 	}
 }
 
-// Stacked Detail lays its parts across the width, at every width it's
-// drawn at: USAGE's bars from a cell after the windows' names, growing past
-// their least of 18 once their words have the cells of their form at its
-// widest, to every cell left, their names and words whole beside them, the
-// words' column ending at the frame's edge, so every bar ends alike; BY MODEL's
-// bar from column 10 to the frame's edge, as it's no bar beside words; the
-// latest of BY DAY's weeks that fit, from column 10, their days two cells
-// where the period's six weeks fit so, else one, and where they don't all
-// show, how many more there are from column 0; and WEEKS' peaks, one under
-// each of BY DAY's weeks, this week's last.
 func TestStackedDetailLaysItsPartsAcrossTheWidth(t *testing.T) {
 	tests := []struct {
 		width, bar, byModel int
@@ -509,10 +429,6 @@ func TestStackedDetailLaysItsPartsAcrossTheWidth(t *testing.T) {
 	}
 }
 
-// WEEKS takes BY DAY's weeks: a peak under each, right-aligned in
-// stackPeakCells from its first day, this week's … a cell past, so BY DAY's
-// ‹ 1 more holds for both: five weeks and ‹ 1 more at 52 columns, six at 73,
-// and five again at 12 months, more of them out of view.
 func TestStackedDetailsWEEKSTakesBYDAYsWeeks(t *testing.T) {
 	year := phonePage(t)
 	year.Period, year.Reaches = views.LengthTwelveMonths.Now(), yearWeeks
@@ -548,9 +464,6 @@ func TestStackedDetailsWEEKSTakesBYDAYsWeeks(t *testing.T) {
 	}
 }
 
-// The stack's stretch, BY MODEL's bar and the room of BY DAY and WEEKS,
-// runs from column 10 to the frame's edge, with no cells where the frame is
-// narrower, and the stack draws there all the same.
 func TestTheStacksStretchHasNoCellsPastTheEdge(t *testing.T) {
 	for width := 1; width <= stackAt+3; width++ {
 		f, _ := stackRows(t, width)
@@ -560,10 +473,6 @@ func TestTheStacksStretchHasNoCellsPastTheEdge(t *testing.T) {
 	}
 }
 
-// USAGE's names column is as wide as the widest of every window it may
-// list, used or not, so the bars hold still as a model's window comes and
-// goes: with Sonnet's week named long, Week's bar starts after its name
-// whether that window shows or not, as some account has used it or none has.
 func TestStackedDetailsUSAGEHoldsStillAsWindowsComeAndGo(t *testing.T) {
 	names := map[string]string{"7d": "Week", "5h": "5-hour", "7d_oi": "Sonnet long week"}
 	want := "Week           ████████▉"
@@ -587,8 +496,6 @@ func TestStackedDetailsUSAGEHoldsStillAsWindowsComeAndGo(t *testing.T) {
 	}
 }
 
-// stackRows are work's Detail stacked at the width given, as text, each row
-// trimmed at its right, and the frame it's drawn in.
 func stackRows(t *testing.T, width int) (Frame, []string) {
 	t.Helper()
 	f := phoneText(t, width, 60, AccountsDetail, "work", phonePage(t), nil).At(phoneDoc(), routedAt)
@@ -597,8 +504,6 @@ func stackRows(t *testing.T, width int) (Frame, []string) {
 	return f, textOf(c.rows(Look{}))
 }
 
-// rowStarting is the first of the rows that starts as given, failing the
-// test where none does.
 func rowStarting(t *testing.T, rows []string, prefix string) string {
 	t.Helper()
 	at := slices.IndexFunc(rows, func(r string) bool { return strings.HasPrefix(r, prefix) })
@@ -608,12 +513,6 @@ func rowStarting(t *testing.T, rows []string, prefix string) string {
 	return rows[at]
 }
 
-// Detail's USAGE row, stacked or wide, lays its bars at their least, the
-// stack's 18 or the wide form's 16, then its windows' names toward their
-// widest whole, at least 8, or wide, the widest name's shortest whole form,
-// and at most 24, the bars a cell after them, then its percentage and words
-// in their cells; the bars take every cell left, so the words end the row
-// wherever it fits. Where even their leasts don't fit, it says so.
 func TestDetailsUSAGERowIsLaidByFlex(t *testing.T) {
 	const full = 24
 	tests := []struct {
@@ -650,11 +549,6 @@ func TestDetailsUSAGERowIsLaidByFlex(t *testing.T) {
 	}
 }
 
-// A stack's bars ease after a read as the wide forms' do, each account's by
-// its id and its window's key, and all accounts' by the key alone; and what
-// a look reads brightens as it changes: each account's week's percentage,
-// all accounts' and their room each a figure of its own, and their states
-// counted; and the period's figures, each by its row.
 func TestAStacksBarsEaseAndItsLookReadNumbersBrighten(t *testing.T) {
 	compare := phoneText(t, 52, turnedRows, AccountsCompare, "", phonePage(t), nil)
 	all := compare.Moment(phoneDoc(), routedAt).All().Windows
@@ -697,8 +591,6 @@ func TestAStacksBarsEaseAndItsLookReadNumbersBrighten(t *testing.T) {
 	}
 }
 
-// The account's state is cued on stacked Detail as its word changes, as
-// Detail's head is, and not at a change ROUTING alone sees.
 func TestStackedDetailCuesTheStateAsItsWordChanges(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -723,9 +615,6 @@ func TestStackedDetailCuesTheStateAsItsWordChanges(t *testing.T) {
 	}
 }
 
-// Stacked Detail's BY MODEL names the versions over two rows: as many as fit on the
-// first, in the table's order; the rest on the second, the smallest left
-// out where they don't all fit, and how many more there are.
 func TestStackedDetailsBYMODELNamesTheVersionsOverTwoRows(t *testing.T) {
 	versions := comparedVersions(t)
 	tests := []struct {
@@ -762,9 +651,6 @@ func TestStackedDetailsBYMODELNamesTheVersionsOverTwoRows(t *testing.T) {
 	}
 }
 
-// The version a row used most is its largest share's, the first in the
-// table's order of those alike; none where it used none, or none's share is
-// known.
 func TestTheVersionARowUsedMostIsItsLargestShares(t *testing.T) {
 	versions := comparedVersions(t)
 	unknown := compareWork.row()
@@ -781,13 +667,6 @@ func TestTheVersionARowUsedMostIsItsLargestShares(t *testing.T) {
 	}
 }
 
-// Turned Compare lays its parts across the width: its names at their
-// widest whole, at most 24 cells, the bars turnedApart after them; WEEK
-// USED's and BY MODEL's bars one width, from 20 growing with the room to 40
-// at most; their figures in one column, WEEK USED's percentage right-aligned
-// in the 4 cells after its bar and BY MODEL's largest version two cells
-// after it; and each group's columns a third of the room from the bars to
-// the frame's edge, every group alike.
 func TestTurnedCompareLaysItsPartsAcrossTheWidth(t *testing.T) {
 	long := map[string]string{"work": "work-team-plan", "personal": "personal-research", "side": "side-hustle-consulting"}
 	tests := []struct {
@@ -859,10 +738,6 @@ func TestTurnedCompareLaysItsPartsAcrossTheWidth(t *testing.T) {
 	}
 }
 
-// Turned Compare holds every column still as the period's page is read:
-// its figures' column is sized for the widest largest version any version
-// can show, not those the page names, so WEEK USED's names, bars and
-// percentages are where they were before it.
 func TestTurnedCompareHoldsStillAsItsPageIsRead(t *testing.T) {
 	long := map[string]string{"work": "work-team-plan", "personal": "personal-research", "side": "side-hustle-consulting"}
 	for _, width := range []int{52, 60, 66, 73} {
@@ -888,9 +763,6 @@ func TestTurnedCompareHoldsStillAsItsPageIsRead(t *testing.T) {
 	}
 }
 
-// A largest version that doesn't fit its cells cuts its name, never its
-// share: a share of 100%, and a model the version table doesn't name, by its
-// id.
 func TestALargestVersionThatDoesntFitCutsItsNameNeverItsShare(t *testing.T) {
 	sonnet, ok := ledger.Pricing.Version("claude-sonnet-5-5")
 	if !ok {
@@ -921,13 +793,6 @@ func TestALargestVersionThatDoesntFitCutsItsNameNeverItsShare(t *testing.T) {
 	}
 }
 
-// At 52 columns, turned Compare keeps a largest version's share whole,
-// cutting its name to make room, and numbers the share by the name whole, so
-// a change of share brightens however the name is cut: a 100% share of the
-// widest version, and a model the config prices that the version table
-// doesn't name, by its id, which sizes the figures' column from the table
-// the pages are built with. There the names keep their least, the bars
-// theirs, and the figures narrow to what's left.
 func TestTurnedCompareCutsALargestVersionsNameNeverItsShare(t *testing.T) {
 	const unnamed = "claude-sonnet-4-20250514"
 	configured := ledger.Pricing
@@ -982,8 +847,6 @@ func TestTurnedCompareCutsALargestVersionsNameNeverItsShare(t *testing.T) {
 	}
 }
 
-// Turned Compare cuts each figure a cell short of the next column, and
-// the last at the frame's edge.
 func TestTurnedCompareCutsEachFigureACellShortOfTheNext(t *testing.T) {
 	page := phonePage(t)
 	page.Rows[0].Totals.Requests = 1234567890
@@ -993,10 +856,6 @@ func TestTurnedCompareCutsEachFigureACellShortOfTheNext(t *testing.T) {
 	}
 }
 
-// Stacked, Detail's LATELY tells an account's events in their full words,
-// never the short words the Overview's LATELY tells there, whole where they
-// fit and cut at the frame's edge where they don't: work's cap that moved its
-// sessions to other accounts, 51 cells in full.
 func TestStackedDetailTellsLATELYInFullToTheEdge(t *testing.T) {
 	doc := eventsOf(
 		status.Event{At: now.Add(-time.Minute).UTC(), Kind: status.EventMoved, Session: "d28c0b1e", From: "work", To: "side", Reason: "moved: work is at its reserve", ForcedBy: 1},
@@ -1019,7 +878,6 @@ func TestStackedDetailTellsLATELYInFullToTheEdge(t *testing.T) {
 	}
 }
 
-// Stacked Detail picks out each event of LATELY while it's fresh.
 func TestStackedDetailPicksOutAFreshEvent(t *testing.T) {
 	f := phoneFrame(t, 60, AccountsDetail, "work", phonePage(t))
 	newest := views.AccountLately(f.Moment(phoneDoc(), routedAt), "work", 1, f.sessionDirs())[0]

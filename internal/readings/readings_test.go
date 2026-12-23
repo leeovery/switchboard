@@ -18,10 +18,8 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// resets is when the session the tests read resets.
 var resets = time.Date(2026, 9, 28, 18, 10, 0, 0, time.UTC)
 
-// workRead is work's session as an answer read it at at, at u of its use.
 func workRead(at time.Time, u float64) readings.Reading {
 	return readings.Reading{At: at.UTC(), Account: "work", Key: "5h", Utilization: u, ResetsAt: resets, Status: quota.StatusAllowed, Source: readings.FromAnswer}
 }
@@ -118,8 +116,6 @@ func TestALineReadsAsAReadingWhereItCanBeTakenUp(t *testing.T) {
 	}
 }
 
-// A reserve no account can have reads as none recorded, the reading kept,
-// so a summary judges it by its own caps.
 func TestALineReadsUnderTheReserveItRecordsWhereAnAccountCanHaveIt(t *testing.T) {
 	head := `{"at":"2026-09-28T13:12:00Z","account":"work","window":"5h","utilization":0.23,"reserve":`
 	tests := []struct {
@@ -143,8 +139,6 @@ func TestALineReadsUnderTheReserveItRecordsWhereAnAccountCanHaveIt(t *testing.T)
 	}
 }
 
-// A past cap is judged by the reserve its reading recorded, a pin's 0 among
-// them, and by today's only where the line recorded none.
 func TestAReadingIsJudgedByTheReserveItRecordedElseTodays(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -174,9 +168,8 @@ func TestBetweenGivesTheReadingsOfATimeWhateverDaysFileTheyreIn(t *testing.T) {
 	from := time.Date(2026, 9, 27, 0, 0, 0, 0, time.Local)
 	to := from.AddDate(0, 0, 1)
 	dir := t.TempDir()
-	// The day's readings, and those either side of it, the first of the day
-	// filed under the day before, as after a change of time zone, and one
-	// compressed with the days before.
+	// The day's first reading is filed under the day before, as after a change of
+	// time zone, and one is compressed with earlier days.
 	before, first, middle, last, after := workRead(from.Add(-time.Minute), 0.1), workRead(from, 0.2), workRead(from.Add(time.Hour), 0.25),
 		workRead(to.Add(-time.Minute), 0.3), workRead(to, 0.4)
 	writeDay(t, dir, "readings-2026-09-26.jsonl.gz", gzipOf(t, linesOf(t, before, first)))
@@ -193,8 +186,7 @@ func TestBetweenGivesTheReadingsInTheOrderTheyWereReadAcrossTheDaysFiles(t *test
 	from := time.Date(2026, 9, 27, 0, 0, 0, 0, time.Local)
 	to := from.AddDate(0, 0, 1)
 	dir := t.TempDir()
-	// A change of time zone files readings under the date beside their own:
-	// two of the 27th's under the 28th, each day's file in the order written.
+	// A change of time zone files the 27th's readings under the 28th.
 	at := func(hour, minute int) time.Time { return time.Date(2026, 9, 27, hour, minute, 0, 0, time.Local) }
 	first, second, third, fourth := workRead(at(10, 0), 0.2), workRead(at(12, 0), 0.3), workRead(at(14, 0), 0.4), workRead(at(15, 30), 0.5)
 	writeDay(t, dir, "readings-2026-09-27.jsonl", []byte(linesOf(t, first, third)))
@@ -254,19 +246,14 @@ func TestTheHistorysFilesPassOverALineTooLongToHold(t *testing.T) {
 	}
 }
 
-// sameReading reports whether a and b are the same reading, recorded under
-// the same reserve.
 func sameReading(a, b readings.Reading) bool {
 	return a.At.Equal(b.At) && a.Account == b.Account && a.Window() == b.Window() && a.Source == b.Source && sameReserve(a.Reserve, b.Reserve)
 }
 
-// sameReserve reports whether a and b are the same reserve, as a reading
-// records it: both unrecorded, or both the same.
 func sameReserve(a, b *float64) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-// reserveOf is reserve, or "unrecorded" where it's nil.
 func reserveOf(reserve *float64) any {
 	if reserve == nil {
 		return "unrecorded"
@@ -274,7 +261,6 @@ func reserveOf(reserve *float64) any {
 	return *reserve
 }
 
-// linesOf returns read as the history's lines.
 func linesOf(t *testing.T, read ...readings.Reading) string {
 	t.Helper()
 	var lines strings.Builder
@@ -289,7 +275,6 @@ func linesOf(t *testing.T, read ...readings.Reading) string {
 	return lines.String()
 }
 
-// gzipOf returns text compressed, as a gzip member.
 func gzipOf(t *testing.T, text string) []byte {
 	t.Helper()
 	var data bytes.Buffer
@@ -303,7 +288,6 @@ func gzipOf(t *testing.T, text string) []byte {
 	return data.Bytes()
 }
 
-// writeDay writes the file with the given name in dir, holding data.
 func writeDay(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {

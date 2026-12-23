@@ -17,15 +17,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// toldOf is what the traffic tells the views of the request with the given
-// id, reporting false where it tells of none, whenever they read it.
 func toldOf(tr traffic, request string) (views.Told, bool) {
 	r, ok := tr.stream(start).Requests[request]
 	return r, ok
 }
 
-// d28cAsked is what the stream tells of d28c's request r1 as it goes out on
-// work, as the request names its directory, prompt, class and agent.
 func d28cAsked() views.Told {
 	return views.Told{
 		Request: "r1", Session: idD28C, Dir: "~/Code/switchboard", Model: opus, Account: "work",
@@ -33,8 +29,6 @@ func d28cAsked() views.Told {
 	}
 }
 
-// named is e naming d28cAsked's directory, prompt, class and agent, as
-// every event of the stream's does.
 func named(e router.StreamEvent) router.StreamEvent {
 	e.Dir, e.Prompt, e.Class, e.AgentID = "~/Code/switchboard", "p1", "main", "a1"
 	return e
@@ -150,11 +144,6 @@ func TestEachEventFillsInWhatTheStreamToldOfItsRequest(t *testing.T) {
 	}
 }
 
-// A router gives each of its requests an id of its own while it runs, so the
-// stream tells nothing of a request once it has ended; and of one lost, only
-// that it's in flight still, as it opens again. Any other event under the id
-// of one held is another request, as another run's is: it never takes on
-// what the stream told of the one before.
 func TestARequestIsItsIdAndWhenSoAnotherNeverTakesOnWhatTheOneBeforeWasTold(t *testing.T) {
 	first := alter(told(router.StreamSent, "r1", "work", 0), func(e *router.StreamEvent) { e.Dir, e.Prompt = "~/Code/switchboard", "p1" })
 	flying := traffic{live: true}.took([]router.StreamEvent{first}, heldNowhere, past(0))
@@ -243,20 +232,13 @@ func TestTheRequestsNoLongerInFlightGoSeenForAfterTheStreamLastToldOfThem(t *tes
 	}
 }
 
-// keptNone is what keeps a request whose line is read for no reader.
 func keptNone(views.Told) bool {
 	return false
 }
 
-// A request the stream told of goes as soon as a read of the ledger's tail
-// reads its line, which tells of it from then on, however soon after it
-// ended, its seat seen as late as the stream last told of it, so its
-// session's idle counts from its end still: but not one in flight, nor one
-// whose id a line of another request has, as a router gives an id again
-// once its run has ended, nor one a reader keeps for its line, till seenFor
-// after the stream last told of it, as no ended one outlives. Where it
-// reads none of them, the traffic is as it was; where it does, its
-// requests are another map.
+// It stays if it's in flight, if the line is another request's under the same id, or
+// if a reader keeps it, and then no longer than seenFor. The requests are a new map
+// only if one goes.
 func TestARequestGoesOnceAReadOfTheTailReadsItsLine(t *testing.T) {
 	tr := traffic{live: true}.took([]router.StreamEvent{
 		told(router.StreamSent, "done", "work", 0),
@@ -299,9 +281,6 @@ func TestARequestGoesOnceAReadOfTheTailReadsItsLine(t *testing.T) {
 	}
 }
 
-// The views read each move from as soon as it's told of, and once a listing
-// shows it done, read it still, listed, for what it says of where its model
-// came from.
 func TestTheViewsReadEachMoveListedOrNot(t *testing.T) {
 	moved := alter(told(router.StreamMoved, "r1", "side", time.Second), func(e *router.StreamEvent) {
 		e.From, e.To, e.Reason = "work", "side", status.ReasonMovedOff+"work "+status.WhyLimit
@@ -317,8 +296,6 @@ func TestTheViewsReadEachMoveListedOrNot(t *testing.T) {
 	}
 }
 
-// A frame never contradicts itself: the views see a move from when the cords
-// show it, once the refusal that moved it has bounced back along its cord.
 func TestTheViewsSeeAMoveFromWhenTheCordsShowIt(t *testing.T) {
 	h := streamingHarness(t)
 	h.keys(toSessions...)
@@ -419,10 +396,8 @@ func TestARequestTheStreamOpenedAgainTellsOfLateInItsFirstLookIsNeverLost(t *tes
 	}
 }
 
-// The views hear the stream as the watch reads it once as what it told
-// changes, not at each frame: a look at the sessions running, of a frame
-// of an hour's requests, costs less than one of the same stream heard
-// afresh.
+// Costs are compared, not timed: a look at an hour's requests must be cheaper than one
+// that hears the stream afresh.
 func TestEachFrameReadsTheStreamAsTheViewsLastHeardIt(t *testing.T) {
 	h := streamingHarness(t)
 	h.keys(toSessions...)
@@ -444,13 +419,6 @@ func TestEachFrameReadsTheStreamAsTheViewsLastHeardIt(t *testing.T) {
 	}
 }
 
-// The views hear each change to the requests the traffic holds through its
-// one Hearing, by whichever path it comes: taken in from the stream, let go
-// at a tick, lost as the stream is forgotten, or lost as it opens again
-// without telling of them; and a tick that lets go of none of them has them
-// heard again by none. The Hearing reads a change by the requests being
-// another map, so they're another once anything in them changes, the map
-// before left as it was, and the very same map where nothing does.
 func TestTheViewsHearEachChangeToTheRequestsAndNoTickThatChangesNone(t *testing.T) {
 	main := func(e router.StreamEvent) router.StreamEvent {
 		return ofHaiku(alter(e, func(e *router.StreamEvent) { e.Class = ledger.ClassMain }))
@@ -506,9 +474,7 @@ func TestTheViewsHearEachChangeToTheRequestsAndNoTickThatChangesNone(t *testing.
 	}
 }
 
-// runningOnWorkHeard is what the views run at at, of the stream s as it's
-// heard, of d28c as the router lists it on work: its opus seen a minute
-// before, and its haiku two.
+// Its opus seen a minute before, and its haiku two.
 func runningOnWorkHeard(s views.Stream, at time.Time) []views.Running {
 	seen := func(model string, ago time.Duration) status.Assignment {
 		return status.Assignment{Model: model, Family: strings.Split(model, "-")[1], Account: "work", Reason: "new", AssignedAt: at.Add(-2 * time.Hour), LastSeen: at.Add(-ago)}
@@ -517,13 +483,11 @@ func runningOnWorkHeard(s views.Stream, at time.Time) []views.Running {
 	return views.RunningOf(routerDocument(three()...).At(at, policy), views.ListLive{Running: listed, Stream: s}, views.HeldSessions{})
 }
 
-// sameMap reports whether a and b are the very same map, not alike ones.
+// The very same map, not one that's equal.
 func sameMap[K comparable, V any](a, b map[K]V) bool {
 	return reflect.ValueOf(a).UnsafePointer() == reflect.ValueOf(b).UnsafePointer()
 }
 
-// d28cRunning is d28c, as the views have it run on work in the frame of the
-// model h drives, at now.
 func d28cRunning(t *testing.T, h *harness, now time.Time) views.Running {
 	t.Helper()
 	f := h.model.frame(now)

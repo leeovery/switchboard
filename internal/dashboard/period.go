@@ -7,9 +7,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// LengthKept is the period's length the preferences kept: where they keep
-// none, the one a build from before the dial was shared kept under Accounts.
-// One that isn't a length, as a later build's, reads as this week.
+// LengthKept falls back to Accounts' own kept period, which builds from before the dial was shared
+// wrote. A length it doesn't know, as a later build's, reads as this week.
 func LengthKept(kept theme.Prefs) views.Length {
 	if length := views.Length(cmp.Or(kept.Period, kept.Accounts.Period)); length.Known() {
 		return length
@@ -17,20 +16,11 @@ func LengthKept(kept theme.Prefs) views.Length {
 	return views.LengthThisWeek
 }
 
-// KeepLength has prefs keep the period's length given, as LengthKept reads
-// it back, in place of the one a build from before the dial was shared kept
-// under Accounts.
 func KeepLength(prefs *theme.Prefs, length views.Length) {
 	prefs.Period, prefs.Accounts.Period = string(length), ""
 }
 
-// dialed is the dial's period as a heading's readout draws it at its right:
-// its range, which - and + change, and when it is, which < and > change;
-// the range and when of the widest readout it keeps room for, so no step
-// moves the heading; whether it's gone, when then in accent.attention,
-// never read as now; and whether - or + does nothing, at the shortest
-// range or the longest, and < or >, at the ledger's first day or at now,
-// each then faint.
+// widestRanged and widestWhen are what the heading keeps room for, so no step moves it.
 type dialed struct {
 	ranged, when             string
 	widestRanged, widestWhen string
@@ -39,8 +29,6 @@ type dialed struct {
 	backOff, onOff           bool
 }
 
-// periodDial is the dial's period given as a heading draws it, as dialed
-// has it.
 func periodDial(d views.Dial) dialed {
 	widestRanged, widestWhen := d.Widest()
 	return dialed{
@@ -49,13 +37,10 @@ func periodDial(d views.Dial) dialed {
 	}
 }
 
-// shown reports whether the heading has a dial to draw.
 func (d dialed) shown() bool {
 	return d.when != ""
 }
 
-// atWidest is the readout at the widest it keeps room for, as the heading
-// keeps room for it.
 func (d dialed) atWidest() dialed {
 	d.ranged, d.when = d.widestRanged, d.widestWhen
 	return d

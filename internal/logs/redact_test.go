@@ -13,7 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// tokenShaped is shaped like a Claude token, though it's none.
 const tokenShaped = "sk-ant-oat01-fake_token-shaped"
 
 func TestRedaction(t *testing.T) {
@@ -157,8 +156,7 @@ func TestTheStandardLogGoesToTheLogRedacted(t *testing.T) {
 	keepStandardLog(t)
 	log.SetOutput(&printed)
 	path := start(t, logs.Options{})
-	// As Go's HTTP/2 client prints every header it sends under
-	// GODEBUG=http2debug=1.
+	// What Go's HTTP/2 client prints of each header under GODEBUG=http2debug=1.
 	log.Printf("http2: Transport encoding header %q = %q", "authorization", "Bearer "+tokenShaped)
 	logs.Close(0)
 
@@ -174,8 +172,6 @@ func TestTheStandardLogGoesToTheLogRedacted(t *testing.T) {
 	}
 }
 
-// keepStandardLog puts the standard library's logging back as it was once the
-// test ends.
 func keepStandardLog(t *testing.T) {
 	t.Helper()
 	w, flags, def := log.Writer(), log.Flags(), slog.Default()
@@ -216,7 +212,6 @@ type marshaler string
 
 func (m marshaler) MarshalText() ([]byte, error) { return []byte(m), nil }
 
-// marshalerPtr panics when MarshalText is called on a nil one.
 type marshalerPtr struct{ text string }
 
 func (m *marshalerPtr) MarshalText() ([]byte, error) { return []byte(m.text), nil }

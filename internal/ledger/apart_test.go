@@ -12,11 +12,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// apartDays files the lines of three sessions over four days, the first
-// pool known as first, as once the move to pools is done: one in Acme's
-// alone; two in the first's, then in Acme's, then in both, as one resumed
-// in Acme's once its directory's fence changes, then back; and three
-// naming none, as before pools, then the first's, then Acme's.
+// one runs in Acme's alone; two in the first pool, then Acme's, then both, then back; three names
+// none, as before pools, then the first pool, then Acme's.
 func apartDays(t *testing.T) *lookupWorld {
 	t.Helper()
 	w := newLookupWorld(t)
@@ -30,20 +27,13 @@ func apartDays(t *testing.T) *lookupWorld {
 	return w
 }
 
-// apartState is a state apart as a test reads it of a digest's entry: the
-// pools of its lines, the requests its state holds, the date its part was
-// folded on, "" for none, and the requests of the lines its part was folded
-// of.
+// The date its part was folded on, "" for none, and the requests of the lines it was folded of.
 type apartState struct {
 	pools, requests []string
 	on              string
 	part            []string
 }
 
-// apartIn returns the states apart each session's entry holds in the digest
-// of the local day days after the summaries' day, as apartState reads them,
-// by its id, failing the test where a part doesn't read: none of an entry
-// that holds none.
 func (w *lookupWorld) apartIn(days int) map[string][]apartState {
 	w.t.Helper()
 	apart := make(map[string][]apartState)
@@ -70,17 +60,6 @@ func (w *lookupWorld) apartIn(days int) map[string][]apartState {
 	return apart
 }
 
-// A digest's entry of a session whose lines were routed in more than one
-// pool holds its state in each apart, in the order of their pools, as the
-// first pool, known, tells them: each folded from that pool's lines alone,
-// on its state in the pool before them, its part chained to that state's;
-// on the state of its entry of one pool before, that state being the
-// pool's; and on none, in a pool new to it. Its own state holds every
-// line's, as ever. One whose lines were all one pool's, though some named
-// none and the rest the first pool, holds its own alone, in the form it had
-// before pools. The builder is handed the sessions of each pool once a day,
-// In telling the pool's lines; and built again, as a late line has a day's,
-// each state apart is folded afresh on the day's.
 func TestADigestsEntryOfASessionSplitBetweenPoolsHoldsItsStateInEach(t *testing.T) {
 	w := apartDays(t)
 
@@ -136,18 +115,11 @@ func TestADigestsEntryOfASessionSplitBetweenPoolsHoldsItsStateInEach(t *testing.
 	}
 }
 
-// inPoolOf is what reports whether a request was routed in the pool with
-// the given id, as RecordedIn has it of the first pool first, as a reader
-// in the pool reads.
 func inPoolOf(pool, first string) ledger.RoutedIn {
 	return func(recorded string) bool { return ledger.RecordedIn(recorded, pool, first) }
 }
 
-// restedIn is a session as a read of it in a pool gave it, as a test reads
-// it: the date of the state it rests on, "" for none, the pools of its
-// lines, the requests the state holds, the dates of the parts of its chain,
-// oldest first, and the requests of the lines each was folded of, and the
-// requests of its lines after it.
+// base is the date of the state it rests on, "" for none.
 type restedIn struct {
 	base         string
 	pools        []string
@@ -156,8 +128,6 @@ type restedIn struct {
 	parts, lines [][]string
 }
 
-// restedOf is each of sessions, as restedIn reads it, by its id, failing
-// the test where a state or a part doesn't read.
 func restedOf(t *testing.T, sessions map[string]ledger.SessionFrom) map[string]restedIn {
 	t.Helper()
 	rested := make(map[string]restedIn, len(sessions))
@@ -182,18 +152,6 @@ func restedOf(t *testing.T, sessions map[string]ledger.SessionFrom) map[string]r
 	return rested
 }
 
-// A reader in a pool rests each session on its state in the pool, resting
-// on its page on that state's chain of parts, through its states in the
-// pool before it, its lines after it every pool's: Acme's two and three on
-// their states in Acme's, and one, all Acme's, on its own; Default's, the
-// first pool's, two on its state there, its chain through its state of one
-// pool before it split, and three on its state of its lines naming none
-// and the first pool's, one alone of none of Default's work not given. A
-// reader whose first pool tells lines naming none apart from the first's,
-// as the builder didn't, finds no state of its pool's alone in three's
-// entries since they were the first pool's too, and rests it on its last of
-// none's alone, its lines after it read. Every pool's reader rests each on
-// its own state, as ever.
 func TestAReaderInAPoolRestsEachSessionOnItsStateThere(t *testing.T) {
 	w := apartDays(t)
 	at := func(days int) string { return dayOf(days) }
@@ -232,18 +190,13 @@ func TestAReaderInAPoolRestsEachSessionOnItsStateThere(t *testing.T) {
 	}
 }
 
-// handedIn is a session as the tests' Digester was handed it of a day: the
-// pool, first or acme, as the day's In tells it, "" where it was handed of
-// every pool's; the date of the state it rested on, "" for none; and the
-// requests of its lines.
+// pool is "" if it was handed of every pool's. base is the date of the state it rested on, "" for
+// none.
 type handedIn struct {
 	pool, base string
 	requests   []string
 }
 
-// sessionHanded returns how the session with the given id was handed of
-// the local day days after the summaries' day, among the days handed, in
-// the order handed, as handedIn tells it.
 func sessionHanded(handed []handedDay, id string, days int) []handedIn {
 	var of []handedIn
 	for _, h := range handed {
@@ -254,8 +207,6 @@ func sessionHanded(handed []handedDay, id string, days int) []handedIn {
 	return of
 }
 
-// poolHanded is the pool a day was handed in, as its In tells it, first or
-// acme: "" of every pool's.
 func poolHanded(in ledger.RoutedIn) string {
 	switch {
 	case in == nil:
@@ -267,11 +218,8 @@ func poolHanded(in ledger.RoutedIn) string {
 	}
 }
 
-// A split session whose state in the pool sorting first can't be rested on,
-// as of a day's digest built before entries held states apart, is handed
-// again read whole, once its own state is folded, and its entry holds its
-// state in each pool, folded from every line of it there: two's of the
-// digest of the day before, its states apart gone, built again.
+// Its state in the other pool can be rested on, and its own is folded, so only the failure in one
+// pool sends it back.
 func TestASplitSessionWhoseStateInThePoolSortingFirstCantBeRestedOnIsReadWhole(t *testing.T) {
 	w := apartDays(t)
 	w.rewritten(-2, func(d *ledger.Digest, _ map[string]string) {
@@ -300,13 +248,8 @@ func TestASplitSessionWhoseStateInThePoolSortingFirstCantBeRestedOnIsReadWhole(t
 	}
 }
 
-// A split session some of whose lines named none, once the first pool is
-// known where it wasn't, is folded apart as the first pool tells its lines:
-// four, which named none, then the first pool and Acme while none was
-// known, holds no state of the first's lines and none's together, so it's
-// handed again read whole and folded in each pool afresh; three, which
-// named none, then the first pool, rests in the first's on its own state,
-// all of whose lines are the first's now, and is never read whole.
+// four's state holds the first pool's lines apart from those naming none, so has no state of the
+// two together. three's lines are all the first pool's now, so its own state will do.
 func TestASplitSessionOnceTheFirstPoolIsKnownIsFoldedApartAsItTellsItsLines(t *testing.T) {
 	w := newLookupWorld(t)
 	var noted string
@@ -359,10 +302,6 @@ func TestASplitSessionOnceTheFirstPoolIsKnownIsFoldedApartAsItTellsItsLines(t *t
 	}
 }
 
-// A day's build asks the first pool of a session split between pools only
-// where some of its lines named none, as FirstPool says: never of two while
-// its lines named the first pool and Acme, and of it once one named none,
-// its states apart then grouped by it, its lines naming none the first's.
 func TestADaysBuildAsksTheFirstPoolOfASplitSessionNamingNoneAlone(t *testing.T) {
 	w := newLookupWorld(t)
 	var asked atomic.Int32
@@ -390,10 +329,6 @@ func TestADaysBuildAsksTheFirstPoolOfASplitSessionNamingNoneAlone(t *testing.T) 
 	}
 }
 
-// A split session the builder gives none of in one of its pools is handed
-// again read whole, and given none of in that pool again, has no entry, so
-// its day stays due, built again by a ledger opened afresh: two, refused in
-// Acme's.
 func TestASplitSessionTheBuilderGivesNoneOfInAPoolHasNoEntry(t *testing.T) {
 	w := apartDays(t)
 	w.fold.refuseIn("two", acme)
@@ -422,14 +357,8 @@ func TestASplitSessionTheBuilderGivesNoneOfInAPoolHasNoEntry(t *testing.T) {
 	}
 }
 
-// A day built again for one of its sessions has a session split between
-// pools that rests on the day's own digest still keep its states apart, in
-// the order of their pools, each with its part, as they were: none handed
-// to be folded again. one's line filed late under the day before, a day of
-// no lines till then, has one's entry rest on another day, so the day is
-// built again; two and three ran on no such day. A parts file of another
-// length wouldn't do: its digest is then built again as one gone, none
-// rested on its own.
+// one's late line has the day built again; two and three rest on its digest still. A parts file of
+// another length would have every session folded afresh.
 func TestASplitSessionOnItsDaysOwnDigestKeepsItsStatesApart(t *testing.T) {
 	w := apartDays(t)
 	was := w.apartIn(0)

@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// An account there's none of, pinned in a pool, is refused naming the
-// accounts that can be pinned in that pool alone, as run --account names a
-// launch's pool's: a pin of Acme's, named or by the accounts beside it, or
-// a session's own pin in Acme, never offers Default's. A pin whose pool
-// isn't known, as of no account the router has, names every pool's.
 func TestAnAccountThereIsNoneOfIsRefusedNamingThePinsPoolsAccounts(t *testing.T) {
 	r := newPoolsRouter(t, func() time.Time { return start }, true)
 	if w := routeIn(t, r, personalToken, "one", acmePool, nil); w.Code != http.StatusOK {

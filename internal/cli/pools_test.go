@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// fencedAccounts are threeAccounts in two pools, each fenced: personal and
-// side in Default, work in Acme.
 const fencedAccounts = `
 [[account]]
 id    = "work"
@@ -38,16 +36,11 @@ label = "Acme"
 dirs  = ["/work/acme"]
 `
 
-// routeInAcme sends a messages request of the session given through the
-// router, as one started in Acme does, on work's token.
 func (s *serveSetup) routeInAcme(t *testing.T, session string) {
 	t.Helper()
 	s.routeInPool(t, session, "q7mt", "test-token-work")
 }
 
-// routeInPool sends a messages request of the session given through the
-// router, as one started in the pool with the given id does, on the token
-// given.
 func (s *serveSetup) routeInPool(t *testing.T, session, pool, token string) {
 	t.Helper()
 	req := s.messages(t, session, "claude-haiku-4-5-20251001", "")

@@ -7,8 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// A row's BY MODEL bar is split by what its use of each version the period
-// used was worth, in the period's order: nothing of one it didn't use.
 func TestBYMODELsBarIsSplitByEachVersionsWorth(t *testing.T) {
 	got := shareAmounts(comparePersonal.row(), comparedVersions(t))
 	want := []ledger.Picodollars{*usd(29), 0, *usd(60), *usd(7), 0, *usd(4)}
@@ -23,11 +21,6 @@ func TestBYMODELsBarIsSplitByEachVersionsWorth(t *testing.T) {
 	}
 }
 
-// Detail's BY MODEL names each version the row used, in the period's order,
-// as "● Opus 5.5 55%", a share too small for a whole percent "<1%", one not
-// known a dash; where they don't all fit, the smallest are left out, one not
-// known first, as many as it takes for the rest and how many more there are
-// to fit.
 func TestDetailsBYMODELNamesTheVersionsThatFit(t *testing.T) {
 	unpriced := compareWork
 	unpriced.shares = []int{90, 0, 10, -1, -1, -1}

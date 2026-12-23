@@ -61,8 +61,6 @@ func TestTheProbedDocumentGivesEachAccountsExtraUsageAsItsProbeLeftIt(t *testing
 	}
 }
 
-// The moment gives each account's extra usage as its document gives it,
-// probed or routed, and says how it stands for it.
 func TestTheMomentGivesEachAccountsExtraUsageAsItsDocumentDoes(t *testing.T) {
 	on := quota.ExtraUsage{Status: quota.StatusAllowed, Utilization: new(0.4), ResetsAt: built.Add(3 * day)}
 	off := quota.ExtraUsage{Status: quota.StatusRejected}
@@ -95,8 +93,6 @@ func TestTheMomentGivesEachAccountsExtraUsageAsItsDocumentDoes(t *testing.T) {
 	}
 }
 
-// An account's extra usage is on while its status isn't rejected, off where
-// it is, and not read where nothing has given it.
 func TestAnAccountsExtraUsageIsOnWhileItsStatusIsntRejected(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -119,9 +115,6 @@ func TestAnAccountsExtraUsageIsOnWhileItsStatusIsntRejected(t *testing.T) {
 	}
 }
 
-// Every account's extra usage, taken together, counts those read on, of
-// every account: on where any is, off where every one is read off, and not
-// read otherwise, as off claims every account is, and one not read may be on.
 func TestEveryAccountsExtraUsageTakenTogether(t *testing.T) {
 	on, off, unread := quota.ExtraUsage{Status: quota.StatusAllowed}, quota.ExtraUsage{Status: quota.StatusRejected}, quota.ExtraUsage{}
 	tests := []struct {
@@ -149,9 +142,6 @@ func TestEveryAccountsExtraUsageTakenTogether(t *testing.T) {
 	}
 }
 
-// The extra usage of the accounts asked for, taken together, counts those
-// the config has, whatever the moment holds: one it lacks yet as not read,
-// counted in Of, and one it holds that isn't asked for, not at all.
 func TestTheExtraUsageOfTheAccountsAskedForCountsThoseTheMomentLacksNotRead(t *testing.T) {
 	on, off := quota.ExtraUsage{Status: quota.StatusAllowed}, quota.ExtraUsage{Status: quota.StatusRejected}
 	m := status.Moment{Accounts: []status.AccountNow{{ID: "work", Extra: on}, {ID: "personal", Extra: off}, {ID: "side", Extra: off}}}

@@ -24,31 +24,23 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// frameClock is frame 3's clock, Tue 27 Oct 17:42, in a zone where it's 28
-// Oct already in UTC, so days left counted in UTC come out a day short.
+// In this zone it's already 28 Oct in UTC, so days left counted in UTC come out a day short.
 var frameClock = time.Date(2026, 10, 27, 17, 42, 0, 0, time.FixedZone("test", -8*60*60))
 
-// personalUntil is when personal's token's year is up: 17 Nov in the clock's
-// zone as in UTC, 21 days on from the clock's date, 20 from UTC's.
+// 17 Nov in the clock's zone and in UTC: 21 days on from the clock's date, 20 from UTC's.
 var personalUntil = time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 
-// The tokens the fake API answers for each way.
 const (
 	workToken     = "test-token-work"
 	personalToken = "test-token-personal"
 	sideToken     = refusedToken
-	// downToken is answered with a 5xx, and slowToken not within the
-	// prober's own time limit.
+	// downToken gets a 5xx, and slowToken no answer within the prober's time limit.
 	downToken = "test-token-down"
 	slowToken = "test-token-slow"
 )
 
-// allTokens are every token the review's tests give, none of which may show
-// in what it returns or logs.
 var allTokens = []string{workToken, personalToken, sideToken, downToken, slowToken}
 
-// frameConfig is frame 3's accounts: work, the primary, with a 5% reserve;
-// personal, its plan not set; and side.
 const frameConfig = `[[account]]
 id      = "work"
 label   = "Work"
@@ -66,9 +58,7 @@ label = "Side"
 plan  = "pro"
 `
 
-// checkingAPI answers for each token as the review's tests have it, safely
-// asked from several goroutines at once, quoting the token in each failure,
-// as a careless one might.
+// checkingAPI quotes the token in each failure, as a careless API might.
 type checkingAPI struct {
 	mu    sync.Mutex
 	asked []string
@@ -99,7 +89,6 @@ func (a *checkingAPI) askedOf() []string {
 	return slices.Clone(a.asked)
 }
 
-// reviewing is setup in the world, its clock frame 3's, its API checkingAPI.
 func (w *world) reviewing(t *testing.T, api *checkingAPI) *setup.Setup {
 	t.Helper()
 	s := w.setup(t)
@@ -108,8 +97,7 @@ func (w *world) reviewing(t *testing.T, api *checkingAPI) *setup.Setup {
 	return s
 }
 
-// frame3 is the world as frame 3 has it: work's token of a date not
-// recorded, personal's in its last 30 days, and side's one the API refuses.
+// work's token has no date recorded, personal's is in its last 30 days, and side's is refused.
 func frame3(t *testing.T) *world {
 	t.Helper()
 	w := newWorld(t)
@@ -120,8 +108,6 @@ func frame3(t *testing.T) *world {
 	return w
 }
 
-// writeTokenTaken writes the account's token, with the record that it was
-// taken at taken.
 func (w *world) writeTokenTaken(t *testing.T, id, secret string, taken time.Time) {
 	t.Helper()
 	token, err := tokens.Parse(secret)
@@ -133,11 +119,8 @@ func (w *world) writeTokenTaken(t *testing.T, id, secret string, taken time.Time
 	}
 }
 
-// personalYear is personal's token's year, as its record gives it.
 var personalYear = status.TokenYearFrom(personalUntil.Add(-claude.SetupTokenLifetime))
 
-// An account the config puts on a plan by its old name is reviewed on it by
-// its new, so its edit card opens with that plan chosen, never not set.
 func TestReviewGivesAPlanByItsOldNameByItsNew(t *testing.T) {
 	w := frame3(t)
 	w.writeConfig(t, strings.Replace(frameConfig, `plan    = "ultra"`, `plan    = "max20x"`, 1))
@@ -208,7 +191,6 @@ func TestReviewOfFrame3(t *testing.T) {
 	checkLine(t, healthy, review, setup.Part{Standing: setup.PartUp, Words: "router up, healthy"}, setup.Part{Standing: setup.PartTold, Words: "3 accounts, 2 working"})
 }
 
-// checkLine checks the status line of the router and the review is want.
 func checkLine(t *testing.T, rt setup.RouterStanding, review setup.Review, want ...setup.Part) {
 	t.Helper()
 	if got := setup.StatusLine(rt, &review); !slices.Equal(got, want) {
@@ -223,8 +205,6 @@ func checkRows(t *testing.T, what string, got, want []setup.Reviewed) {
 	}
 }
 
-// sameRow reports whether two rows are alike, their tokens' years to the
-// instant, whichever tokens they were read from.
 func sameRow(a, b setup.Reviewed) bool {
 	at, bt := a.Token, b.Token
 	a.Token, b.Token = setup.TokenStanding{}, setup.TokenStanding{}
@@ -255,7 +235,7 @@ func TestReviewOfAFirstRun(t *testing.T) {
 }
 
 func TestReviewsNotes(t *testing.T) {
-	// lastDay is a token's year that's up on the clock's date, later in it.
+	// Up later on the clock's date.
 	lastDay := status.TokenYear{GoodUntil: frameClock.Add(5 * time.Hour)}
 	gone := status.TokenYear{GoodUntil: frameClock.Add(-time.Hour)}
 	ample := status.TokenYear{GoodUntil: frameClock.AddDate(0, 0, 31)}
@@ -319,7 +299,6 @@ func TestReviewOfAnUnreadableToken(t *testing.T) {
 	tests := []struct {
 		name  string
 		place func(w *world)
-		// state is how the token stands, and why says, in part, why.
 		state setup.TokenState
 		why   string
 	}{
@@ -408,9 +387,6 @@ func TestReviewsTheOnlyAccountAsThePrimary(t *testing.T) {
 	}
 }
 
-// ReviewOf reads the account's primary as Review does: one alone, unmarked,
-// is the primary, for want of a mark; of two, the second marked, it is, and
-// the first isn't.
 func TestReviewOfReadsThePrimaryAsReviewDoes(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -444,8 +420,7 @@ func TestReviewOfChecksTheToken(t *testing.T) {
 		name  string
 		token string
 		want  setup.TokenState
-		// why is what the API not answering says.
-		why string
+		why   string
 	}{
 		{"working", workToken, setup.TokenWorking, ""},
 		{"refused", sideToken, setup.TokenNotTaken, ""},
@@ -607,8 +582,7 @@ func TestStanding(t *testing.T) {
 	healthy := setup.RouterStanding{State: setup.RouterHealthy}
 	down := setup.RouterStanding{State: setup.RouterDown}
 	tests := []struct {
-		name string
-		// arrange sets the world up before setup is made in it.
+		name    string
 		arrange func(t *testing.T, w *world)
 		want    setup.RouterStanding
 	}{
@@ -661,8 +635,6 @@ func TestStanding(t *testing.T) {
 	}
 }
 
-// byHandHere has a router run by hand answer where this shell keeps its
-// state, as no plist puts it.
 func byHandHere(w *world) {
 	w.launchd.byHand = 4300
 	w.launchd.byHandAt = w.state
@@ -689,7 +661,6 @@ func TestStandingOnceItsContextIsDone(t *testing.T) {
 	}
 }
 
-// lockedBuffer is a buffer written from several goroutines at once.
 type lockedBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -714,8 +685,7 @@ func TestReviewTellsNoToken(t *testing.T) {
 
 	w := frame3(t)
 	w.writeConfig(t, frameConfig+"\n[[account]]\nid = \"down\"\n\n[[account]]\nid = \"slow\"\n\n[[account]]\nid = \"loose\"\n")
-	// down's token is unchecked, in its last 30 days, so its note tells its
-	// year; loose's, others can read, so its note tells why it can't be read.
+	// down's token is in its last 30 days, so its note would tell its year if it were working.
 	w.writeTokenTaken(t, "down", downToken, personalUntil.Add(-claude.SetupTokenLifetime))
 	w.writeToken(t, "slow", slowToken)
 	writeFile(t, w.tokens().Path("loose"), slowToken+"\n", 0o644)
@@ -761,9 +731,6 @@ func TestReviewTellsNoToken(t *testing.T) {
 	}
 }
 
-// Resolved reads each account's Primary as the config's mark of it: the one
-// marked is the primary; one alone is, for want of a mark; and of two or
-// more, none marked, none is, the review Unmarked.
 func TestResolvedReadsThePrimaryFromTheMarks(t *testing.T) {
 	tests := []struct {
 		name     string

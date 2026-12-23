@@ -22,21 +22,15 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// The version the tests' dashboards run, an upgrade's, and one older than
-// both.
 const (
 	ownVersion   = "1.3.1"
 	newVersion   = "1.4.0"
 	olderVersion = "1.2.0"
 )
 
-// upgradeRig is an Upgrade of a binary in a directory of the test's own, its
-// other seams faked: the router answers Health with health; the binary
-// answers its version with answer, or fails with refusal, once hold, where
-// it's set, closes, each ask counted, with how long it was given; and the
-// process is replaced in vain, each restart noting what it carries, and
-// calling atExec, where it's set, then failing with execErr. Holding has a
-// harness hold each restart, for held to run.
+// The binary answers once hold closes, if it's set. A restart always fails, with
+// execErr, after calling atExec if it's set. holding has the harness hold each
+// restart, for held to run.
 type upgradeRig struct {
 	mu      sync.Mutex
 	path    string
@@ -54,8 +48,6 @@ type upgradeRig struct {
 	held    []func() tea.Msg
 }
 
-// newUpgradeRig is a rig of a binary as the dashboard was started as,
-// answering the new version, its router answering none.
 func newUpgradeRig(t *testing.T) *upgradeRig {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "switchboard")
@@ -63,7 +55,7 @@ func newUpgradeRig(t *testing.T) *upgradeRig {
 	return &upgradeRig{path: path, watched: router.Watch(path), answer: newVersion, execErr: errors.New("exec format error")}
 }
 
-// writeBinary writes a binary at path: another file than any there before.
+// Another file than any there before, as brew leaves.
 func writeBinary(t *testing.T, path string) {
 	t.Helper()
 	next := path + ".next"
@@ -75,15 +67,12 @@ func writeBinary(t *testing.T, path string) {
 	}
 }
 
-// upgrade has the binary's path lead to another file, as brew upgrade
-// moves its link on to a new version's.
 func (r *upgradeRig) upgrade(t *testing.T) {
 	t.Helper()
 	writeBinary(t, r.path)
 }
 
-// vanish has the binary's path lead nowhere, as for a moment while brew
-// upgrade moves its link on.
+// As for a moment while brew upgrade moves its link on.
 func (r *upgradeRig) vanish(t *testing.T) {
 	t.Helper()
 	if err := os.Remove(r.path); err != nil {
@@ -91,7 +80,6 @@ func (r *upgradeRig) vanish(t *testing.T) {
 	}
 }
 
-// routerOn has the router run version, as both a read and Health find it.
 func (r *upgradeRig) routerOn(h *harness, version string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -99,8 +87,7 @@ func (r *upgradeRig) routerOn(h *harness, version string) {
 	h.source.health = r.health
 }
 
-// routerGone has the router answer neither a read nor Health, as one under
-// load whose health check times out.
+// As a router under load, its health check timing out.
 func (r *upgradeRig) routerGone(h *harness) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -108,7 +95,6 @@ func (r *upgradeRig) routerGone(h *harness) {
 	h.stopRouter()
 }
 
-// config is the Upgrade the rig fakes, of a dashboard of ownVersion.
 func (r *upgradeRig) config() Upgrade {
 	return Upgrade{
 		Version: ownVersion,
@@ -144,17 +130,12 @@ func (r *upgradeRig) config() Upgrade {
 	}
 }
 
-// counts are how many times the binary was asked its version, and the
-// process replaced.
 func (r *upgradeRig) counts() (asks, execs int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.asks, len(r.execs)
 }
 
-// upgradedBy has h's model restart onto an upgrade as rig fakes it, the
-// terminal handed over in place, at once, or where rig is holding, once the
-// test runs the restart held.
 func (h *harness) upgradedBy(rig *upgradeRig) {
 	h.model.cfg.Upgrade = rig.config()
 	h.model.cfg.handOver = func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd {
@@ -168,28 +149,20 @@ func (h *harness) upgradedBy(rig *upgradeRig) {
 	}
 }
 
-// reread has h's model read its source again, as R does, and delivers all
-// it sends back.
 func (h *harness) reread() {
 	h.t.Helper()
 	h.deliver(h.press("R")...)
 }
 
-// A dashboard restarts onto an upgrade of its binary once a read finds the
-// binary changed, and a router answering that runs another version than its
-// own, at the first read, a probing one's among them, and the binary says
-// its version, another than its own. With no router answering, it stays.
 func TestADashboardRestartsOntoAnUpgradeOnceTheRouterHasMovedOver(t *testing.T) {
 	tests := []struct {
 		name     string
 		upgraded bool
-		// router is the version the router runs, "" for none answering;
-		// probing has the dashboard probe as asked, as --probe does, the
-		// router answering only when asked after.
+		// router is "" if none answers. probing is --probe, and the router then answers only
+		// when asked after.
 		router  string
 		probing bool
-		// answer is the version the binary says, and refusal how it fails
-		// to say one.
+		// answer is the version the binary says, and refusal why it can't.
 		answer              string
 		refusal             error
 		wantAsks, wantExecs int
@@ -230,15 +203,10 @@ func TestADashboardRestartsOntoAnUpgradeOnceTheRouterHasMovedOver(t *testing.T) 
 	}
 }
 
-// With no router answering, a dashboard upgraded stays on its version,
-// however many reads it makes, a router last seen on its own version
-// missing them among it, as one whose health check times out; once a router
-// answers on the upgrade, as one started since, it moves over at that read.
 func TestWithNoRouterADashboardStaysTillOneRunsTheUpgrade(t *testing.T) {
 	tests := []struct {
 		name string
-		// seen is the version the router runs as the dashboard opens, ""
-		// for none answering.
+		// "" if none answers.
 		seen string
 	}{
 		{name: "no router ever answering"},
@@ -273,16 +241,12 @@ func TestWithNoRouterADashboardStaysTillOneRunsTheUpgrade(t *testing.T) {
 	}
 }
 
-// A dashboard that stays on its own version, as the binary doesn't say
-// another or can't be run, asks again only once the binary changes again,
-// never at every read: no loop.
 func TestADashboardThatStaysAsksAgainOnlyOnceTheBinaryChangesAgain(t *testing.T) {
 	tests := []struct {
 		name    string
 		answer  string
 		refusal error
-		// execs is how many times a restart replaces the process in vain at
-		// each ask.
+		// Restarts that fail at each ask.
 		execs int
 		want  string
 	}{
@@ -319,8 +283,6 @@ func TestADashboardThatStaysAsksAgainOnlyOnceTheBinaryChangesAgain(t *testing.T)
 	}
 }
 
-// A path leading nowhere for a moment, as while brew upgrade moves the link
-// on, isn't an upgrade: the dashboard waits for a read that finds it there.
 func TestABinaryGoneForAMomentIsNoUpgrade(t *testing.T) {
 	rig := newUpgradeRig(t)
 	h := routedHarness(t, routerDocument(three()...))
@@ -340,9 +302,6 @@ func TestABinaryGoneForAMomentIsNoUpgrade(t *testing.T) {
 	}
 }
 
-// Upgraded while the router still runs the dashboard's own version, the
-// dashboard waits for the router to hand over, saying so once, then
-// restarts at the first read that finds it running another.
 func TestADashboardWaitsForTheRouterToHandOver(t *testing.T) {
 	log := logstest.Capture(t)
 	rig := newUpgradeRig(t)
@@ -367,7 +326,6 @@ func TestADashboardWaitsForTheRouterToHandOver(t *testing.T) {
 	}
 }
 
-// The binary is given 10 seconds to say its version.
 func TestTheBinaryIsGivenTenSecondsToAnswer(t *testing.T) {
 	rig := newUpgradeRig(t)
 	h := routedHarness(t, routerDocument(three()...))
@@ -381,8 +339,6 @@ func TestTheBinaryIsGivenTenSecondsToAnswer(t *testing.T) {
 	}
 }
 
-// The binary is asked about one ask at a time: a read landing while one is
-// under way asks nothing more.
 func TestTheBinaryIsAskedOneAskAtATime(t *testing.T) {
 	rig := newUpgradeRig(t)
 	h := routedHarness(t, routerDocument(three()...))
@@ -401,9 +357,6 @@ func TestTheBinaryIsAskedOneAskAtATime(t *testing.T) {
 	}
 }
 
-// No restart begins while the pool shown is being read, as P turns: a read
-// asks nothing, and an answer landing meanwhile restarts nothing, the
-// dashboard asking again once the turn is done.
 func TestNoRestartBeginsWhileThePoolShownIsRead(t *testing.T) {
 	rig := newUpgradeRig(t)
 	h, acme, _ := pooledHarness(t, acmeAccounts)
@@ -431,10 +384,6 @@ func TestNoRestartBeginsWhileThePoolShownIsRead(t *testing.T) {
 	}
 }
 
-// A restart carries what this dashboard shows, the pool P turned to among
-// it, whatever another dashboard has kept in the preferences meanwhile, and
-// keeps the changes it hadn't, a write under way's among them, before the
-// process is replaced.
 func TestARestartCarriesWhatTheDashboardShowsAndKeepsWhatItHadnt(t *testing.T) {
 	rig := newUpgradeRig(t)
 	h, acme, _ := pooledHarness(t, acmeAccounts)
@@ -467,8 +416,6 @@ func TestARestartCarriesWhatTheDashboardShowsAndKeepsWhatItHadnt(t *testing.T) {
 	}
 }
 
-// What a restart carries is the preferences the watch opened with, each
-// change it made since made in them, drawn in the theme chosen.
 func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
 	h, _ := settledThemedHarness(t, theme.Choice{})
 	opened := theme.Prefs{By: "account", Log: theme.LogPrefs{Columns: []string{"model"}}}
@@ -489,8 +436,6 @@ func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
 	}
 }
 
-// A theme picked and not yet kept is carried as chosen, as the restart keeps
-// it, though the watch draws in it only once it's kept.
 func TestARestartCarriesAThemePickedAndNotYetKept(t *testing.T) {
 	h, _ := settledThemedHarness(t, theme.Choice{})
 	h.model.cfg.Prefs = newCountedPrefs(t)
@@ -506,8 +451,7 @@ func TestARestartCarriesAThemePickedAndNotYetKept(t *testing.T) {
 	}
 }
 
-// Once a restart is decided on, P turns to no pool, so the pool it carries
-// is the one shown; where the process isn't replaced, P turns again.
+// The pool a restart carries has to be the one shown.
 func TestPTurnsToNoPoolOnceARestartIsDecidedOn(t *testing.T) {
 	rig := newUpgradeRig(t)
 	rig.holding = true
@@ -535,9 +479,6 @@ func TestPTurnsToNoPoolOnceARestartIsDecidedOn(t *testing.T) {
 	}
 }
 
-// Once a restart is decided on, a change to the config found by a read
-// reads no pool, the stamp it found left untaken; where the process isn't
-// replaced, the next read asks for it.
 func TestAConfigChangeFoundOnceARestartIsDecidedOnIsAskedForOnceItFails(t *testing.T) {
 	rig := newUpgradeRig(t)
 	rig.holding = true
@@ -564,8 +505,7 @@ func TestAConfigChangeFoundOnceARestartIsDecidedOnIsAskedForOnceItFails(t *testi
 	}
 }
 
-// A restart takes what the watch shows as it runs, not as it was decided
-// on: a key taken in between is carried, and kept.
+// A key taken between the decision and the restart is carried.
 func TestARestartTakesWhatTheWatchShowsAsItRuns(t *testing.T) {
 	rig := newUpgradeRig(t)
 	rig.holding = true
@@ -590,8 +530,6 @@ func TestARestartTakesWhatTheWatchShowsAsItRuns(t *testing.T) {
 	}
 }
 
-// An ask, or a restart, under way as P turns to another pool lands all the
-// same, so the watch asks again once the binary moves on.
 func TestAnUpgradeAskedAboutLandsAfterATurn(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -613,10 +551,6 @@ func TestAnUpgradeAskedAboutLandsAfterATurn(t *testing.T) {
 	}
 }
 
-// A restart gives the terminal back as a quit would: out of the alternate
-// screen and the mouse's modes, the background put back, and what was typed
-// unread thrown away, before the process is replaced. Where it isn't, the
-// terminal is taken back.
 func TestARestartGivesTheTerminalBackAsAQuitWouldAndTakesItBackInVain(t *testing.T) {
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
@@ -629,8 +563,8 @@ func TestARestartGivesTheTerminalBackAsAQuitWouldAndTakesItBackInVain(t *testing
 	var unread []string
 	var atExec string
 	rig.atExec = func() { atExec = out.String() }
-	// The binary answers once the screen is drawn in the terminal's
-	// background, which it then has to put back.
+	// The binary answers once the screen is drawn in the terminal's background, which it
+	// then has to put back.
 	rig.hold = make(chan struct{})
 	var settle sync.Once
 	filter := func(_ tea.Model, msg tea.Msg) tea.Msg {
@@ -672,8 +606,6 @@ func TestARestartGivesTheTerminalBackAsAQuitWouldAndTakesItBackInVain(t *testing
 	}
 }
 
-// The zero Upgrade, as the capture harness's fixtures have it, never asks
-// about a binary, whatever a read finds.
 func TestTheZeroUpgradeNeverRestarts(t *testing.T) {
 	rig := newUpgradeRig(t)
 	rig.upgrade(t)

@@ -16,8 +16,7 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// The words a refusal of a read is given by, in the status document and the
-// state file, are fixed: a refusal reworded fails here.
+// A refusal reworded must fail here: the state file holds these words.
 func TestTheRefusalsOfAReadKeepTheirWords(t *testing.T) {
 	for refused, want := range map[quota.ReadRefusal]string{quota.SubscriptionEnded: "subscription_ended", quota.TokenRefused: "token_refused"} {
 		if string(refused) != want {
@@ -26,14 +25,11 @@ func TestTheRefusalsOfAReadKeepTheirWords(t *testing.T) {
 	}
 }
 
-// refusedProbe is a probe's failure that says the API refused the read.
 type refusedProbe struct{ refused quota.ReadRefusal }
 
 func (e refusedProbe) Error() string                  { return "HTTP 403" }
 func (e refusedProbe) RefusedRead() quota.ReadRefusal { return e.refused }
 
-// A failure says why the API refused the read by its RefusedRead, wrapped or
-// not; one that has none says nothing of a refusal, whatever its text.
 func TestRefusalOf(t *testing.T) {
 	tests := []struct {
 		name string
@@ -55,14 +51,11 @@ func TestRefusalOf(t *testing.T) {
 	}
 }
 
-// answeredProbe is a probe's failure that says the status the API answered.
 type answeredProbe struct{ status int }
 
 func (e answeredProbe) Error() string  { return "HTTP 403" }
 func (e answeredProbe) APIStatus() int { return e.status }
 
-// A failure says the status the API answered by its APIStatus, wrapped or
-// not; one that has none says no status, whatever its text.
 func TestAPIStatusOf(t *testing.T) {
 	tests := []struct {
 		name string
@@ -165,12 +158,8 @@ func TestLength(t *testing.T) {
 	}
 }
 
-// lengthKey is the shape of a key Length reads a length from, as a pattern:
-// n with no leading zero, then h or d, then the key's end or an underscore.
 var lengthKey = regexp.MustCompile(`^([1-9][0-9]*)([hd])(?:_|$)`)
 
-// Length reads a length from a key of lengthKey's shape, n of whose unit
-// fits a time.Duration, and from no other.
 func FuzzLengthReadsAKeyOfItsShapeAlone(f *testing.F) {
 	for _, key := range []string{"5h", "7d_oi", "12h_burst", "0h", "05h", "+5h", "5h30m", "_7d", "9999999999999999999999d", "3000000h", "5é", ""} {
 		f.Add(key)
@@ -254,7 +243,6 @@ func TestSort(t *testing.T) {
 func TestCompare(t *testing.T) {
 	tests := []struct {
 		a, b string
-		// want is the sign of the result.
 		want int
 	}{
 		{a: "5h", b: "7d", want: -1},

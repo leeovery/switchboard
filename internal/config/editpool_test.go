@@ -10,9 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// pooled is a config with pools, laid out as commented is: a comment heading
-// it, comments on the keys and above the tables, and a table left commented
-// out at its end.
 const pooled = `# One [[account]] per Claude subscription.
 
 [[account]]
@@ -52,8 +49,6 @@ dirs = ["/Volumes/Client"]
 # day = "08:00-23:00"
 `
 
-// pooledWith is pooled with each pair of swaps, a piece of its text, found
-// in it once, and what goes in its place, swapped in turn.
 func pooledWith(t *testing.T, swaps ...string) string {
 	t.Helper()
 	text := pooled
@@ -295,11 +290,6 @@ label = "Default"
 	}
 }
 
-// A pool not configured is told apart from an account not configured, which
-// it matches too.
-// A verb writes a directory in the home from ~/, as a shell gives it whole;
-// any other as it's given; and every one as given where the home is the
-// root, which every directory is inside.
 func TestFromHome(t *testing.T) {
 	tests := []struct {
 		name, home string
@@ -340,7 +330,7 @@ func TestPoolEditsRefuse(t *testing.T) {
 		name   string
 		config string
 		edit   func(*config.Draft) error
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{

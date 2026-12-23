@@ -18,24 +18,18 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions the find's tests find: api and api-docs, which "api" finds,
-// and web, which it doesn't.
 const (
 	apiSession  = "a9100000-0000-4000-8000-000000000001"
 	docsSession = "d0c50000-0000-4000-8000-000000000002"
 	webSession  = "0eb00000-0000-4000-8000-000000000003"
 )
 
-// ranIn is the ledger's line of a message of the session given, run in the
-// directory given, arrived d past when the clock starts.
 func ranIn(request, session, dir string, d time.Duration) ledger.Held {
 	l := arrived(request, "work", d)
 	l.Session, l.Dir = session, dir
 	return l
 }
 
-// foundIDs are the ids of the sessions the Log's find finds, in order, each
-// with its directory where it's known.
 func foundIDs(h *harness) []string {
 	var ids []string
 	for _, s := range h.model.log.page.Finding.Found.Sessions {
@@ -44,17 +38,11 @@ func foundIDs(h *harness) []string {
 	return ids
 }
 
-// Escape and Enter, as the keyboard sends them.
 var (
 	escape = tea.KeyPressMsg{Code: tea.KeyEscape}
 	enter  = tea.KeyPressMsg{Code: tea.KeyEnter}
 )
 
-// The find walks back a day at a time, newest first, reading only the days
-// whose summaries name a session, and only while it's open, a read under
-// way as it closes landing without another; each day once a run, so it
-// finds again what it found without reading. While it's open, the key line
-// lists its keys alone.
 func TestTheFindWalksBackADayAtATimeWhileOpenOnceARun(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state,
@@ -102,9 +90,6 @@ func TestTheFindWalksBackADayAtATimeWhileOpenOnceARun(t *testing.T) {
 	}
 }
 
-// The find holds the days' summaries while it's open alone: esc lets them
-// go, as enter's pick does, and a read of them landing once it has closed
-// is dropped; opened again, it reads them afresh, finding as before.
 func TestTheFindHoldsTheDaysSummariesWhileOpenAlone(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", apiSession, "~/Code/api", -3*day), ranIn("0a000002", webSession, "~/Code/web", -time.Minute))
@@ -137,9 +122,6 @@ func TestTheFindHoldsTheDaysSummariesWhileOpenAlone(t *testing.T) {
 	}
 }
 
-// The find reads the days' summaries afresh each time it opens: a session
-// of a day that has turned since it was last open, whose summary then named
-// none, is found.
 func TestTheFindReadsTheDaysSummariesAfreshAsItOpens(t *testing.T) {
 	state := t.TempDir()
 	h := newHarness(t, probedWithoutTheRouter())
@@ -158,10 +140,6 @@ func TestTheFindReadsTheDaysSummariesAfreshAsItOpens(t *testing.T) {
 	}
 }
 
-// A read of the days' summaries under way as the find closes, landing once
-// it has opened again, is of the find as it last opened: it's dropped, and
-// they're read afresh, so a session of a day that has turned between is
-// found.
 func TestTheFindDropsASummariesReadOfAnEarlierOpening(t *testing.T) {
 	state := t.TempDir()
 	h := newHarness(t, probedWithoutTheRouter())
@@ -181,12 +159,6 @@ func TestTheFindDropsASummariesReadOfAnEarlierOpening(t *testing.T) {
 	}
 }
 
-// enter on a session of an earlier day filters both tables to it, the
-// tables reading back to its day, how far its lines reach read from the
-// days' summaries first, then pauses at its newest line, chosen, the panel
-// listing it among today's sessions, ticked; but with the filter let go on
-// the way, they read back no further, and nothing pauses: the day the read
-// under way read let go again, as today's rows fill the view.
 func TestEnterOnAnEarlierDaysSessionShowsItsLinesAlonePausedAtItsNewest(t *testing.T) {
 	state := t.TempDir()
 	var today []ledger.Held
@@ -238,9 +210,6 @@ func TestEnterOnAnEarlierDaysSessionShowsItsLinesAlonePausedAtItsNewest(t *testi
 	}
 }
 
-// enter on a session running today that also worked yesterday filters the
-// tables to its few lines, which read back as on opening to fill the view,
-// yesterday's among them, though the table filled its view before.
 func TestEnterOnARunningSessionReadsBackItsEarlierLinesToFillTheView(t *testing.T) {
 	state := t.TempDir()
 	var today []ledger.Held
@@ -269,12 +238,6 @@ func TestEnterOnARunningSessionReadsBackItsEarlierLinesToFillTheView(t *testing.
 	}
 }
 
-// A session found, its lines fewer than the view, reads back no further
-// than the days' summaries say its lines reach: to its first day, not to
-// the oldest day the ledger keeps. The tables span every day from it, but
-// read the lines of those days alone whose summaries, their own or a
-// neighbour's, may hold one of its lines, as a day's lines are read of its
-// neighbours' files too: the rest go unread.
 func TestAFoundSessionReadsBackNoFurtherThanItsFirstDay(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -326,17 +289,8 @@ func TestAFoundSessionReadsBackNoFurtherThanItsFirstDay(t *testing.T) {
 	}
 }
 
-// A table refiltered reads back no further than the days' summaries say the
-// lines of its page's Reach reach, though the ledger and the router's files
-// go back thirty days: the Requests through quota checks alone, or an
-// account, no day holding a line of either, read back no day; through
-// checks alone, the first a week back, to that day, where they stand filled,
-// short of their view, so the failed after them, which no summary bounds,
-// read back no further; and the Events, shown after a find, to the found
-// session's first day. Shown after the Requests through that account, the
-// Events read back by their own reach, not the Requests': every kind, no
-// summary bounds them, so they read back till a pin a day fills their view.
-// Each day read back is read whole, so the days read are counted.
+// Each day read back is read whole, so the days read can be counted. No summary
+// bounds the failed, nor the Events of every kind.
 func TestARefilteredTableReadsBackNoFurtherThanTheDaysSummariesSayItsLinesReach(t *testing.T) {
 	applied := func(tick func(*views.LogFilter)) func(h *harness) {
 		return func(h *harness) {
@@ -427,13 +381,6 @@ func TestARefilteredTableReadsBackNoFurtherThanTheDaysSummariesSayItsLinesReach(
 	}
 }
 
-// The Events refiltered to some kinds read back no further than the
-// earliest event of them the router filed, its files read for it, though
-// the ledger and the files go back thirty days: shown through every kind, a
-// pin a day fills their view twenty days back; then through limits alone,
-// the first filed 25 days back, they read back to that day, where they stand
-// filled, short of their view; and through a kind none was filed of, no day
-// at all. Each day read back is read whole, so the days read are counted.
 func TestTheEventsRefilteredToAKindReadBackNoFurtherThanItsFirstEventFiled(t *testing.T) {
 	settled := func(h *harness) {
 		for range 40 {
@@ -492,10 +439,8 @@ func TestTheEventsRefilteredToAKindReadBackNoFurtherThanItsFirstEventFiled(t *te
 	}
 }
 
-// The Events through a session, paused at their top, read back past the
-// first day of its lines, which bounds only their filling: its first
-// request, two days back, lost as the router went away, the router filed
-// that it started but wrote no line, so its lines begin today.
+// The session's first request, two days back, was lost as the router went away:
+// the router filed that it started but wrote no line, so its lines begin today.
 func TestTheEventsOfASessionPausedAtTheirTopReadBackPastItsFirstLine(t *testing.T) {
 	state := t.TempDir()
 	var lines []ledger.Held
@@ -532,8 +477,6 @@ func TestTheEventsOfASessionPausedAtTheirTopReadBackPastItsFirstLine(t *testing.
 	}
 }
 
-// esc on the Log, the newest first: closes the find; follows again where
-// the table is paused; then lets the filter go, as the find set it.
 func TestEscOnTheLogClosesTheFindThenFollowsThenLetsTheFilterGo(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state,
@@ -569,9 +512,6 @@ func TestEscOnTheLogClosesTheFindThenFollowsThenLetsTheFilterGo(t *testing.T) {
 	}
 }
 
-// On a terminal too short for the Log's table, as on any, / opens the find,
-// its line drawn in the state line's row, what's typed shown, q among it:
-// the page otherwise its title row, its status line and its key line alone.
 func TestTheFindOnACrampedTerminalDrawsItsLine(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", apiSession, "~/Code/api", -time.Minute))
@@ -596,9 +536,6 @@ func TestTheFindOnACrampedTerminalDrawsItsLine(t *testing.T) {
 	}
 }
 
-// / opens no find where its line has no row, under the status line, as on a
-// terminal 4 rows tall, or 6 on a phone: there it works not, and isn't
-// listed. A row taller, it opens.
 func TestSlashOpensNoFindWhereItsLineHasNoRow(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
@@ -626,10 +563,6 @@ func TestSlashOpensNoFindWhereItsLineHasNoRow(t *testing.T) {
 	}
 }
 
-// / before the Log's first read lands opens the find, its line drawn in the
-// state line's row as the design has / open it, what's typed shown as it's
-// typed, finding none of today's sessions till the read counts them; and it
-// stays open as the read lands, finding the session it reads.
 func TestTheFindDrawsItsLineBeforeTheLogsFirstReadLands(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", idD28C, "~/Code/web", -time.Minute))
@@ -654,7 +587,6 @@ func TestTheFindDrawsItsLineBeforeTheLogsFirstReadLands(t *testing.T) {
 	}
 }
 
-// The panel's /, as it offers, closes it and opens the find.
 func TestThePanelsSlashOpensTheFind(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	onTheLog(h, t.TempDir())
@@ -665,15 +597,10 @@ func TestThePanelsSlashOpensTheFind(t *testing.T) {
 	}
 }
 
-// typingKey is the key that types r, as a terminal sends it.
 func typingKey(r rune) tea.KeyPressMsg {
 	return tea.KeyPressMsg{Code: r, Text: string(r)}
 }
 
-// The find types as setup's fields do, through textfield: at its cursor,
-// which ←, →, home and end move; backspace and delete take out the glyph
-// before it and after it, a glyph of several runes whole; and a paste puts
-// what's pasted in at it, but for what would disturb the line.
 func TestTheFindTypesAtItsCursor(t *testing.T) {
 	a, p, i, x := typingKey('a'), typingKey('p'), typingKey('i'), typingKey('x')
 	e, acute, thumb := typingKey('e'), typingKey('\u0301'), typingKey('👍')
@@ -720,8 +647,6 @@ func TestTheFindTypesAtItsCursor(t *testing.T) {
 	}
 }
 
-// The find opens with nothing typed, its cursor at the start, however it
-// last closed: cancelled with esc, or filtering with enter.
 func TestTheFindOpensEmptyHoweverItClosed(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -749,8 +674,6 @@ func TestTheFindOpensEmptyHoweverItClosed(t *testing.T) {
 	}
 }
 
-// A paste with the find closed types nothing, nor opens it; with it open,
-// what's pasted finds what it matches.
 func TestAPasteTypesInTheFindAloneWhileItsOpen(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", apiSession, "~/Code/api", -time.Minute), ranIn("0a000002", webSession, "~/Code/web", -time.Minute))
@@ -768,8 +691,6 @@ func TestAPasteTypesInTheFindAloneWhileItsOpen(t *testing.T) {
 	}
 }
 
-// A change to what's typed sends the pick back to the first found; the
-// cursor moved alone keeps it.
 func TestTheFindsPickStaysAsTheCursorMovesAndGoesBackAsWhatsTypedChanges(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", docsSession, "~/Code/api-docs", -2*time.Minute), ranIn("0a000002", apiSession, "~/Code/api", -time.Minute))
@@ -790,8 +711,6 @@ func TestTheFindsPickStaysAsTheCursorMovesAndGoesBackAsWhatsTypedChanges(t *test
 	}
 }
 
-// The find's line draws its cursor where it stands: after ←, before the
-// last glyph typed.
 func TestTheFindsLineDrawsItsCursorMidText(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", apiSession, "~/Code/api", -time.Minute))
@@ -806,8 +725,6 @@ func TestTheFindsLineDrawsItsCursorMidText(t *testing.T) {
 	}
 }
 
-// What's typed wider than the find's line scrolls to keep the cursor in
-// view, the view holding still while the cursor moves within it.
 func TestTheFindsViewHoldsStillAsItsCursorMovesWithinIt(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	onTheLog(h, t.TempDir())
@@ -831,9 +748,6 @@ func TestTheFindsViewHoldsStillAsItsCursorMovesWithinIt(t *testing.T) {
 	}
 }
 
-// A paste lands in the find only where a key would: not in a card opened
-// over it, as by a click on the line lit, nor in a session's page open over
-// it, which take their own keys.
 func TestAPasteLandsInTheFindAloneWhereItTakesTheKeys(t *testing.T) {
 	t.Run("a card over it", func(t *testing.T) {
 		state := t.TempDir()

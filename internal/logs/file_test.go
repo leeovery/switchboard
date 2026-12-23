@@ -22,8 +22,7 @@ func TestRollsOverBeforeAWriteWouldPassTheCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each record is 30 bytes, so a file holds three: a fourth would take it
-	// to 120.
+	// Each record is 30 bytes, so a file holds three: a fourth would take it to 120.
 	for i := range 20 {
 		if _, err := fmt.Fprintf(log, "record %02d %s\n", i, strings.Repeat("x", 19)); err != nil {
 			t.Fatal(err)
@@ -141,8 +140,8 @@ func TestMovesOnWhenAnotherProcessRollsTheLogOver(t *testing.T) {
 	second := mustOpenLog(t, path, 30)
 
 	write(t, first, "first 1", "first 2", "first 3")
-	write(t, second, "second 1") // It would take the log past 30 bytes, so rolls it over.
-	write(t, first, "first 4")   // Its file is now cli.log.1: it moves on.
+	write(t, second, "second 1")
+	write(t, first, "first 4")
 
 	for name, want := range map[string]string{
 		"cli.log":   "second 1\nfirst 4\n",
@@ -203,7 +202,6 @@ func TestProcessesSharingALogLoseNoRecord(t *testing.T) {
 	const writers, records = 4, 100
 	var wg sync.WaitGroup
 	for w := range writers {
-		// Enough rolled-over files that none is dropped.
 		log, err := openLog(path, 500, 100)
 		if err != nil {
 			t.Fatal(err)
@@ -277,7 +275,6 @@ func mustOpenLog(t *testing.T, path string, maxSize int64) *logFile {
 	return log
 }
 
-// write writes each record to log as a line.
 func write(t *testing.T, log *logFile, records ...string) {
 	t.Helper()
 	for _, record := range records {
@@ -296,7 +293,6 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// fileNames lists the files in dir, sorted.
 func fileNames(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -310,7 +306,6 @@ func fileNames(t *testing.T, dir string) []string {
 	return names
 }
 
-// recordNumbers reads the numbers of the records in the file at path.
 func recordNumbers(t *testing.T, path string) []int {
 	t.Helper()
 	var numbers []int

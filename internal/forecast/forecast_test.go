@@ -12,21 +12,16 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// now is the time by the clock in every test: a Sunday, 09:00 UTC.
 var now = time.Date(2026, 11, 8, 9, 0, 0, 0, time.UTC)
 
 var policy = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
 
-// ultra is an Ultra week's size, in Pro weeks.
 const ultra = 10
 
-// week is a shared week used so far, resetting so long after now.
 func week(used float64, resetsIn time.Duration) quota.Window {
 	return quota.Window{Key: "7d", Utilization: used, ResetsAt: now.Add(resetsIn)}
 }
 
-// account is a Pro account that takes new sessions, without a reserve, its
-// room ending at its limit, as each option given changes it.
 func account(id string, w quota.Window, options ...func(*Account)) Account {
 	a := Account{ID: id, Week: w, Floor: 1, Size: 1, Takes: true}
 	for _, option := range options {
@@ -43,34 +38,24 @@ func sized(size float64) func(*Account) {
 	return func(a *Account) { a.Size = size }
 }
 
-// reserved gives the account a reserve that holds it back, its room ending
-// there.
 func reserved(reserve float64) func(*Account) {
 	return func(a *Account) { a.Reserve, a.Floor = reserve, 1-reserve }
 }
 
-// spendable gives the account a reserve its room runs past, as a pin spends
-// it.
 func spendable(reserve float64) func(*Account) {
 	return func(a *Account) { a.Reserve = reserve }
 }
 
-// refused has the account take no requests, as with its token refused.
 func refused(a *Account) { a.Takes = false }
 
-// holding returns a Held that keeps share of an account's fast rate on it,
-// however long.
 func holding(share float64) func(time.Duration) float64 {
 	return func(time.Duration) float64 { return share }
 }
 
-// hours is a count of hours as a duration.
 func hours(h float64) time.Duration {
 	return time.Duration(h * float64(time.Hour))
 }
 
-// hoursUntil returns the hours from now, within a week, at which used, rising
-// with the hours, reaches room.
 func hoursUntil(used func(h float64) float64, room float64) float64 {
 	lo, hi := 0.0, playSpan.Hours()
 	for range 100 {
@@ -83,15 +68,10 @@ func hoursUntil(used func(h float64) float64, room float64) float64 {
 	return lo
 }
 
-// fading is the pool's use over the first h hours, in Pro weeks, at the day's
-// rate plus how far its fast rate stands from it, fading with a time constant
-// of 3 hours.
 func fading(fast, day, h float64) float64 {
 	return day*h + (fast-day)*3*(1-math.Exp(-h/3))
 }
 
-// outOf returns the account's Out among those given, failing where it has
-// none.
 func outOf(t *testing.T, outs map[string]Out, id string) Out {
 	t.Helper()
 	out, ok := outs[id]
@@ -101,8 +81,6 @@ func outOf(t *testing.T, outs map[string]Out, id string) Out {
 	return out
 }
 
-// checkRunsOut fails unless out runs out within tolerance of want, or, with
-// want zero, doesn't run out.
 func checkRunsOut(t *testing.T, id string, out Out, want time.Time, tolerance time.Duration) {
 	t.Helper()
 	if out.RunsOut.IsZero() != want.IsZero() || out.RunsOut.Sub(want).Abs() > tolerance {
@@ -110,8 +88,6 @@ func checkRunsOut(t *testing.T, id string, out Out, want time.Time, tolerance ti
 	}
 }
 
-// checkAtReset fails unless out's use at its reset is within tolerance of
-// want.
 func checkAtReset(t *testing.T, id string, out Out, want, tolerance float64) {
 	t.Helper()
 	if math.Abs(out.AtReset-want) > tolerance {
@@ -127,7 +103,7 @@ func TestASteadyWeekRunsOutWhereItsRoomIsSpentAtItsRate(t *testing.T) {
 		reserve  float64
 		rate     float64
 		resetsIn time.Duration
-		// wantRunsOut is how long until it runs out: zero where it doesn't.
+		// Zero if it doesn't run out.
 		wantRunsOut time.Duration
 		wantAtReset float64
 	}{
@@ -214,16 +190,12 @@ func TestABurstOrALullRunsOutWhereItsFadingUseReachesItsRoom(t *testing.T) {
 	}
 }
 
-// leaving is a hold curve whose sessions leave their account within hours,
-// e^(−h/6h).
 func leaving(after time.Duration) float64 {
 	return math.Exp(-after.Hours() / 6)
 }
 
-// ownersPool is four equal Ultra accounts as the owner's stood: account 2
-// carrying the pool's use at 6% of its week an hour, account 1 at its
-// reserve, and 3 and 4 at their limits, 3 resetting in 17 hours; their
-// sessions leaving within hours, as leaving holds them.
+// The owner's four Ultra accounts as they stood: the use on account 2, 1 at its
+// reserve, 3 and 4 at their limits.
 func ownersPool() Pool {
 	return Pool{
 		Now:    now,
@@ -242,8 +214,6 @@ func ownersPool() Pool {
 func TestAWeekCarryingThePoolLastsAsTheOtherWeeksComeBack(t *testing.T) {
 	out := outOf(t, Forecast(ownersPool()), "2")
 
-	// Its fast rate alone runs it out 13.5 hours on; each of the others,
-	// coming back, takes the new sessions while it scores higher.
 	checkRunsOut(t, "2", out, time.Time{}, 0)
 	checkAtReset(t, "2", out, 0.9908, 0.005)
 }
@@ -254,8 +224,6 @@ func TestOnTheDefaultCurveAWeekCarryingLongSessionsRunsOutThoughTheOtherWeeksCom
 
 	out := outOf(t, Forecast(p), "2")
 
-	// Its sessions stay on it, holding more than the pool's use for days, so
-	// the others coming back take none of it.
 	alone := hoursUntil(func(h float64) float64 { return fading(0.06*ultra, 0.013*ultra, h) }, 0.81*ultra)
 	checkRunsOut(t, "2", out, now.Add(hours(alone)), playStep)
 }
@@ -264,10 +232,8 @@ func TestAWeekCarryingThePoolRunsOutWithoutTheResetsThatSaveIt(t *testing.T) {
 	alone := hoursUntil(func(h float64) float64 { return fading(0.06*ultra, 0.013*ultra, h) }, 0.81*ultra)
 	tests := []struct {
 		name string
-		// away are the accounts whose weeks don't come back within the
-		// forecast, resetting a week on.
-		away []string
-		// want is when account 2 runs out, within tolerance.
+		// away's weeks don't come back within the forecast.
+		away            []string
 		want, tolerance time.Duration
 	}{
 		{
@@ -301,9 +267,7 @@ func TestAWeekBackFromItsResetTakesTheNewSessionsWhileItScoresHigher(t *testing.
 	carrying := run.weeks[1].Utilization
 	run.playTo(now.Add(28 * time.Hour))
 
-	// Until account 1 resets at 28 hours, account 3 scores higher than 2, so
-	// 2 gains only what it holds, its fast rate fading as Held does, and 3
-	// takes the rest of the pool's use.
+	// 3 resets at 17 hours and 1 at 28: between them 2 gains only what it holds.
 	held := 0.06 * 6 * (math.Exp(-17.0/6) - math.Exp(-28.0/6))
 	use := 0.013*ultra*11 + (0.06-0.013)*ultra*3*(math.Exp(-17.0/3)-math.Exp(-28.0/3))
 	if got := run.weeks[1].Utilization - carrying; math.Abs(got-held) > 1e-5 {
@@ -329,8 +293,6 @@ func TestHeldUseStaysOnItsAccountAfterAnotherResets(t *testing.T) {
 
 	out := outOf(t, Forecast(p), "work")
 
-	// work takes the pool's use until personal resets an hour on, then holds
-	// alone what Held keeps of its fast rate, none after 4 hours.
 	h := hoursUntil(func(h float64) float64 {
 		if h <= 1 {
 			return 0.06 * h
@@ -356,8 +318,7 @@ func TestAWeekThatResetsHoldsNothingMore(t *testing.T) {
 
 	out := outOf(t, Forecast(p), "personal")
 
-	// personal, where the global pin sends new sessions, takes what work
-	// doesn't hold, then, once work's week resets, all of it.
+	// personal takes 3% an hour till work resets 2 hours on, then 6%.
 	checkRunsOut(t, "personal", out, now.Add(2*time.Hour+hours((0.5025-0.03*2)/0.06)), time.Second)
 }
 
@@ -382,17 +343,13 @@ func TestTheGlobalPinSendsNewUseToItsAccountsAloneTheirReservesSpent(t *testing.
 	checkAtReset(t, "personal", personal, 0.03*(24-4.75), 1e-9)
 }
 
-// An account that can't take requests, as with its token refused, holds none
-// of its use: the pool's, 2% of a week an hour, work's alone, goes where a
-// new session would. Taking requests, work holds it all till its week runs
-// out 25 hours on, and side, 10% used, takes it then, running out 45 hours
-// after; refused, side takes it from now.
 func TestAnAccountThatCantTakeRequestsHoldsNoneOfItsUse(t *testing.T) {
 	tests := []struct {
 		name string
 		work []func(*Account)
 		want time.Duration
 	}{
+		// work holds it all for 25 hours, then side takes 45 more.
 		{name: "work taking requests", want: 70 * time.Hour},
 		{name: "work refused", work: []func(*Account){refused}, want: 45 * time.Hour},
 	}
@@ -464,7 +421,7 @@ func TestHoldsBeyondThePoolsUseAreScaledDownToIt(t *testing.T) {
 
 	outs := Forecast(p)
 
-	// Each holds as much of the pool's use, in Pro weeks: half of it.
+	// Each account takes half of the pool's use, in Pro weeks.
 	use := fading(0.12, 0.02, 24)
 	checkAtReset(t, "work", outOf(t, outs, "work"), 0.1+use/2, 1e-4)
 	checkAtReset(t, "personal", outOf(t, outs, "personal"), 0.1+use/2/5, 1e-4)
@@ -490,8 +447,7 @@ func TestAnAccountWithoutAKnownResetHasNoOutButTakesWhatAPinSendsIt(t *testing.T
 	tests := []struct {
 		name   string
 		pinned []string
-		// want is how long until personal runs out.
-		want time.Duration
+		want   time.Duration
 	}{
 		{
 			name: "unpinned, it holds its use, and personal takes the rest",
@@ -567,9 +523,7 @@ func TestASizeThatIsntAPositiveNumberCountsAsOne(t *testing.T) {
 
 			outs := Forecast(p)
 
-			// work holds half its fast rate, a Pro's, and personal, where the
-			// global pin sends new sessions, takes the rest, then all of it once
-			// work runs out.
+			// work's 50.25% goes at 3% an hour, 16h45; personal's last 9.75% then at 6%.
 			checkRunsOut(t, "work", outOf(t, outs, "work"), now.Add(16*time.Hour+45*time.Minute), time.Second)
 			checkRunsOut(t, "personal", outOf(t, outs, "personal"), now.Add(18*time.Hour+22*time.Minute+30*time.Second), time.Second)
 		})
@@ -594,8 +548,6 @@ func TestAccountsSharingAnIDAreForecastToTheEnd(t *testing.T) {
 }
 
 func TestWithoutAHoldCurveHeldUseStaysForTwoDaysThenFallsStraightToNoneAtFour(t *testing.T) {
-	// The global pin sends what work doesn't hold to personal, an Ultra week
-	// with room for all of it.
 	p := Pool{
 		Now:    now,
 		Policy: policy,
@@ -648,8 +600,6 @@ func BenchmarkForecast(b *testing.B) {
 	}
 }
 
-// benchPool is a pool of n Ultra accounts, their weeks resetting 15 hours
-// apart, lasting the week MarginReach busier: the most paces a margin plays.
 func benchPool(n int) Pool {
 	p := Pool{Now: now, Policy: policy, Day: 0.013 * ultra * float64(n) / 4}
 	for i := range n {

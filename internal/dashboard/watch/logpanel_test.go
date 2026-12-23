@@ -16,10 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// f opens the panel over the Log: what it would show follows each tick, the
-// page behind it unchanged; esc closes it, changing nothing; enter applies
-// what it picks, and the preferences keep the columns it shows, not the
-// filter.
 func TestTheLogsPanelPicksWhatItShowsAndEnterAppliesIt(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "side", -4*time.Minute))
@@ -58,10 +54,6 @@ func TestTheLogsPanelPicksWhatItShowsAndEnterAppliesIt(t *testing.T) {
 	}
 }
 
-// The panel's preview through a filter wider than the one the day before
-// is held through tables today alone, which is held whole: none of the day
-// before's rows, which it holds through the narrower filter, and today's
-// lines counted as a whole read counts them.
 func TestThePanelsPreviewTablesTodayAlone(t *testing.T) {
 	state := t.TempDir()
 	var lines []ledger.Held
@@ -92,7 +84,6 @@ func TestThePanelsPreviewTablesTodayAlone(t *testing.T) {
 	}
 }
 
-// A click on one of the panel's ticks ticks it.
 func TestAClickOnTheLogsPanelTicksATick(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -114,9 +105,6 @@ func TestAClickOnTheLogsPanelTicksATick(t *testing.T) {
 	}
 }
 
-// A session and a model the filter ticks before midnight, of which no line
-// comes after it, are listed on the panel past midnight, ticked, the
-// session as the Log's read holds its lines, so either can be let go.
 func TestThePanelListsWhatItsFilterTicksPastMidnight(t *testing.T) {
 	const sonnet = "claude-sonnet-4-5"
 	state := t.TempDir()

@@ -12,67 +12,45 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// LogMoment is the request ledger and the request stream at a moment the
-// Log's rows have to get right, and the table wanted of them then.
+// LogMoment is the ledger and request stream at a moment, and the Log's table
+// wanted then.
 type LogMoment struct {
 	Name string
-	// Lines are the ledger's lines, every day's, oldest first, each filed
-	// under the local day its request arrived on: those of the days the table
-	// spans are its own, and every one of a session's tells its story.
-	Lines []ledger.Line
-	// Sessions are those the router lists, as GET /sessions gives them: none
-	// where none does.
+	// Lines are oldest first, each filed under the local day its request arrived
+	// on.
+	Lines    []ledger.Line
 	Sessions []status.Session
-	// Stream is what the request stream told, as the watch heard it.
-	Stream views.Stream
-	// Totals are the days' figures, as TotalsOn gives them.
-	Totals []views.DayTotals
-	// Filter is what the table shows: the zero Filter every line.
+	Stream   views.Stream
+	Totals   []views.DayTotals
+	// A zero Filter shows every line.
 	Filter views.LogFilter
-	// Oldest is the oldest day the Log reads back to: none known for the
-	// zero OldestDay, which reads no day back, so a table spanning a day
-	// before Now's says one.
-	Oldest views.OldestDay
-	// The table spans the local days from From's to Now's, read at Now.
+	// A zero Oldest reads no day back, so a table that spans a day before Now's
+	// needs one.
+	Oldest    views.OldestDay
 	From, Now time.Time
-	// Want are the table's lines wanted, oldest first, and Counts what each
-	// day's lines count, by the day's date: a day not named counts none.
+	// A day Counts doesn't name counts none.
 	Want   []LogLine
 	Counts map[string]Count
-	// Then, where it's set, is the ledger and the stream as they were as the
-	// table paused, the line at Chosen among its table's chosen: the line
-	// chosen is at ChosenNow among the table's lines wanted, and New of its
-	// rows have come since.
+	// Then, where set, is the moment the table paused at, its line at Chosen
+	// chosen; that line is then at ChosenNow in Want, and New rows have come.
 	Then              *LogMoment
 	Chosen, ChosenNow int
 	New               int
 }
 
-// Count is what a day's lines count at a moment, of what the Log's rules
-// decide: those the table shows; the day's lines of each kind, and those
-// that failed; and the kinds the heading names as hiding those hidden.
 type Count struct {
 	Shown, Requests, Checks, Counts, Failed int
 	HiddenBy                                []views.RowKind
 }
 
-// LogLine is a line of the Log's table as a moment wants it: a request's
-// row; where Rule is set, a day's rule, as "2026-09-30 → 2026-10-01", the
-// dates of the days it falls between; or, where Oldest is set, the oldest
-// day's line, as "2025-08-27, 400 days", its date and how long the ledger
-// keeps its lines, or "2026-09-29, for good".
+// LogLine is a request's Row; or a day's Rule, "2026-09-30 → 2026-10-01"; or
+// the Oldest day's line, "2025-08-27, 400 days" or "2026-09-29, for good".
 type LogLine struct {
 	Row          Row
 	Rule, Oldest string
 }
 
-// Row is what a request's row says at a moment of what the Log's rules
-// decide: its id; its session's id and directory; its time, to the second,
-// as the Log shows it; its mark; how far it has come; whether it failed, and
-// whether it wrote its session's context again; its first and took, as
-// prose.Seconds says them, "" where they aren't known; its stopped, wide
-// and brief, and its routing, each run together; and its move's cost,
-// none for 0.
+// Row's First and Took are "" where unknown, and its Cost 0 for none.
 type Row struct {
 	Request, Session, Dir   string
 	At                      string
@@ -84,29 +62,6 @@ type Row struct {
 	Cost                    ledger.Picodollars
 }
 
-// LogMoments are the moments the Log's rows have to get right, on and
-// around Thursday 1 October 2026, and as London's clocks go back an hour on
-// Sunday 25 October: a request across midnight, in flight and once its line
-// came, the next day's first line since; the stream ending with requests in
-// flight, joined again with none; a reader dropped 256 events behind; a line
-// arriving for a request shown in flight, its arrival earlier than its
-// sending, beside one the router answered itself; a request sent again after
-// a limit, a 429 every account refused, one cut off and one given up, and
-// several tools; no session, and no directory; a session's first request,
-// and its second model's; a side request's move, then its conversation's
-// next request, and a move its cache would have run out before anyway; no
-// lines today; a day with none between two that have them; the table
-// reaching back past the oldest day kept; the router not answering while
-// its ledger grows; two requests at 01:30 as the clocks go back; checks and
-// counts, hidden and shown; a request answering as the stream closed, drawn
-// while it stays closed, its line come meanwhile, and the stream open again;
-// one session's lines alone, across midnight; failed requests alone, broken
-// off or cut off as they were answered among them; checks shown and counts
-// hidden; a request answering, its details open, then its line come,
-// paused; the ledger keeping its lines for good, and 400 days;
-// paused through a filter, across midnight, at the second 01:30 as the
-// clocks go back, and as its top reads the day before back; and the router
-// gone, its ledger last written by a check.
 func LogMoments() []LogMoment {
 	return []LogMoment{
 		inFlightAtMidnight(), acrossMidnightLined(), streamEndedInFlight(), droppedBehind(), linedAfterSent(), sentAgainAndFailed(),
@@ -119,31 +74,20 @@ func LogMoments() []LogMoment {
 	}
 }
 
-// The directories the Log's sessions run in, by their ids.
 var dirs = map[string]string{D28C: "~/Code/switchboard", C61B: "~/Code/mobile"}
 
-// Usages the Log's requests' answers give: a turn's, reading its context
-// from the cache, worth a little; and rewriteUsage, writing a million
-// tokens to it for an hour, worth $8 of Claude Opus 5.5, as a move's cost
-// is where its request wrote it.
+// rewriteUsage writes a million tokens to the cache for an hour, $8 on Opus 5.5.
 const (
 	turnUsage    = `{"input_tokens":3,"cache_read_input_tokens":180000,"cache_creation_input_tokens":2000,"cache_creation":{"ephemeral_1h_input_tokens":2000},"output_tokens":900}`
 	rewriteUsage = `{"input_tokens":3,"cache_creation_input_tokens":1000000,"cache_creation":{"ephemeral_1h_input_tokens":1000000},"output_tokens":1200}`
 	rewriteCost  = 8 * ledger.Dollar
 )
 
-// onDay is the local time on the given day of October 2026, the day before
-// the first the 30th of September, at the clock given.
+// onDay is in October 2026, so day 0 is 30 September.
 func onDay(day, hour, minute, second int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, second, 0, time.Local)
 }
 
-// requested is a request of the session's own conversation, of the model
-// given, as its line gives it: its id given; in the directory its session
-// runs in; Claude Code's, asking for two betas, in a turn's shape; routed to
-// account for reason; arriving at at, its answer's first byte passing on
-// 0.8s later and its end 10s after it arrived; its answer, msg_ and its id,
-// thinking and ending its turn, giving turnUsage, and reading no windows.
 func requested(id, session, model, account, reason string, at time.Time) ledger.Line {
 	return ledger.Line{
 		At: at, Request: id, Kind: ledger.KindMessage, Session: session, Dir: dirs[session], Model: model, Account: account, Reason: reason,
@@ -158,9 +102,6 @@ func requested(id, session, model, account, reason string, at time.Time) ledger.
 	}
 }
 
-// windowsRead returns l, its answer's usage headers reading its account's
-// 5-hour window at the use given, resetting at 17:10, and its week at 18%,
-// allowed; its 5-hour window's status, and the answer's, as said.
 func windowsRead(l ledger.Line, fiveHour, said string) ledger.Line {
 	l.Limits = map[string]string{
 		"5h-utilization": fiveHour, "5h-reset": strconv.FormatInt(At(17, 10, 0).Unix(), 10), "5h-status": said,
@@ -170,57 +111,45 @@ func windowsRead(l ledger.Line, fiveHour, said string) ledger.Line {
 	return l
 }
 
-// sentAgain returns l, its request sent again after each account tried
-// couldn't serve it.
 func sentAgain(l ledger.Line, tried ...ledger.Tried) ledger.Line {
 	l.Tried, l.Attempts = tried, len(tried)+1
 	return l
 }
 
-// failing returns l, its request answered with the status given, its
-// answer telling nothing of itself, nor giving usage or windows.
 func failing(status int, l ledger.Line) ledger.Line {
 	l.Status, l.Answer, l.Usage, l.Limits = status, ledger.Answer{}, nil, nil
 	return l
 }
 
-// calling returns l, its answer stopping to call the tools given.
 func calling(l ledger.Line, tools ...string) ledger.Line {
 	l.Answer.Stop, l.Answer.Tools = "tool_use", tools
 	return l
 }
 
-// rewriting returns l, its answer giving rewriteUsage.
 func rewriting(l ledger.Line) ledger.Line {
 	l.Usage = json.RawMessage(rewriteUsage)
 	return l
 }
 
-// classed returns l, a request of the class given.
 func classed(class string, l ledger.Line) ledger.Line {
 	l.Class = class
 	return l
 }
 
-// kinded returns l, a request of the kind given.
 func kinded(kind string, l ledger.Line) ledger.Line {
 	l.Kind = kind
 	return l
 }
 
-// clock is t as the Log shows a time, to the second, in its own time zone.
 func clock(t time.Time) string {
 	return prose.ToTheSecond(t, t)
 }
 
-// seconds is n milliseconds as prose.Seconds says them.
 func seconds(n int64) string {
 	return prose.Seconds(time.Duration(n) * time.Millisecond)
 }
 
-// rowOf is the row wanted of the request l, as its line alone tells it: no
-// mark, nothing moved, its stopped its answer's, or, where its answer gave
-// none, how it ended early.
+// rowOf is the row as the line alone tells it: no mark, nothing moved.
 func rowOf(l ledger.Line) Row {
 	stopped := l.Answer.Stop
 	if stopped == "" && len(l.Answer.Tools) == 0 && l.Kind == ledger.KindMessage {
@@ -233,8 +162,6 @@ func rowOf(l ledger.Line) Row {
 	return r
 }
 
-// endedEarly is how the request l ended early, as the Log's stopped says it
-// where its answer gave no stop reason: "" where it ran to its end.
 func endedEarly(l ledger.Line) string {
 	switch {
 	case l.Canceled:
@@ -247,14 +174,12 @@ func endedEarly(l ledger.Line) string {
 	return ""
 }
 
-// first is the row wanted of a session's first request, l: ▲, new session.
 func first(l ledger.Line) Row {
 	r := rowOf(l)
 	r.Mark, r.Brief, r.Routing = views.MarkNew, "new session", "new session"
 	return r
 }
 
-// rows are the table's lines wanted of rows.
 func rows(r ...Row) []LogLine {
 	lines := make([]LogLine, len(r))
 	for i, row := range r {
@@ -263,25 +188,18 @@ func rows(r ...Row) []LogLine {
 	return lines
 }
 
-// rule is the rule wanted between the days with the given dates.
 func rule(ended, began string) LogLine {
 	return LogLine{Rule: ended + " → " + began}
 }
 
-// shown counts a day's n requests, every one shown, none failed.
 func shown(n int) Count {
 	return Count{Shown: n, Requests: n}
 }
 
-// shownFailed counts a day's n requests, every one shown, those given
-// failed.
 func shownFailed(n, failed int) Count {
 	return Count{Shown: n, Requests: n, Failed: failed}
 }
 
-// listed is the session with the given id as the router lists it, its
-// Claude Opus 5.5 on side, last seen at seen, doing what its request in
-// flight does.
 func listed(id string, seen time.Time, inFlight string) status.Session {
 	return session(id, status.Assignment{Model: Opus, Account: side, Reason: status.ReasonSticky, LastSeen: seen, InFlight: inFlight})
 }
@@ -354,9 +272,8 @@ func droppedBehind() LogMoment {
 	// r2 and r3 came and went while the reader was dropped, untold.
 	r2 := requested("r2", C61B, Opus, side, status.ReasonNew, At(14, 40, 20))
 	r3 := requested("r3", D28C, Opus, side, status.ReasonSticky, At(14, 40, 30))
-	// r5 was in flight as the reader was dropped, and ended before it joined
-	// again: lost, as the stream's in flight no longer listed it, its line
-	// filling it in.
+	// r5 ended while the reader was dropped: the stream no longer lists it in
+	// flight, so it's lost until its line fills it in.
 	r5 := requested("r5", C61B, Opus, side, status.ReasonSticky, At(14, 40, 40).Add(-100*time.Millisecond))
 	toldR5 := told("r5", C61B, Opus, side, At(14, 40, 40), At(14, 40, 41))
 	toldR5.Lost = true
@@ -379,8 +296,7 @@ func linedAfterSent() LogMoment {
 	r1 := requested("r1", D28C, Opus, side, status.ReasonSticky, sent.Add(-200*time.Millisecond))
 	toldR1 := told("r1", D28C, Opus, side, sent, At(14, 42, 5))
 	toldR1.Ended, toldR1.Status = At(14, 42, 5), 200
-	// The router answered r2 itself, no account having room: never on the
-	// stream, and with no first byte.
+	// The router answered r2 itself: never on the stream, with no first byte.
 	r2 := failing(429, requested("r2", D28C, Opus, "", "no account has room", At(14, 42, 0)))
 	r2.Attempts, r2.FirstMS, r2.TotalMS = 0, nil, 2
 	unsent := rowOf(r2)
@@ -441,8 +357,7 @@ func unnamed() LogMoment {
 
 func firstRequests() LogMoment {
 	c0 := calling(requested("c0", C61B, Opus, side, status.ReasonNew, At(14, 41, 11)), "Bash")
-	// The router routes a session's models apart, so its haiku's first is
-	// new to it, but no session's first.
+	// Haiku's first is new to the router, but not the session's first.
 	c1 := classed("auxiliary", requested("c1", C61B, Haiku, side, status.ReasonNew, At(14, 41, 38)))
 	opening := first(c0)
 	opening.Stopped = "tool_use · Bash"
@@ -457,13 +372,11 @@ func firstRequests() LogMoment {
 
 func movesAndTheirCost() LogMoment {
 	d0 := requested("d0", D28C, Opus, work, status.ReasonNew, At(14, 0, 0))
-	// A side request of the conversation's model moves it; the
-	// conversation's next request, writing its context again on side,
-	// settles what that cost.
+	// d1, a side request, moves the conversation's model; d2 writes its context
+	// again, settling the cost.
 	d1 := classed("auxiliary", movedOff(work, requested("d1", D28C, Opus, side, status.ReasonMovedOff+"work "+status.WhyReserve, At(14, 30, 0))))
 	d2 := rewriting(requested("d2", D28C, Opus, side, status.ReasonSticky, At(14, 31, 0)))
-	// c61b moves two hours after its last request, its cache cold an hour
-	// since.
+	// c61b moves an hour after its cache ran out.
 	c0 := requested("c0", C61B, Opus, work, status.ReasonNew, At(12, 0, 0))
 	c1 := rewriting(movedOff(work, requested("c1", C61B, Opus, side, status.ReasonMovedOff+"work "+status.WhyReserve, At(14, 0, 0))))
 	sideMove, rewrote, coldMove := rowOf(d1), rowOf(d2), rowOf(c1)
@@ -546,8 +459,8 @@ func fallingBackRows() LogMoment {
 	}
 }
 
-// checking is the session of a quota check, as Claude Code sends one as it
-// resumes a session, under an id it never uses again.
+// Claude Code checks its quota as it resumes a session, under an id it never
+// uses again.
 const checking = "9c4e0b7a-1f2d-4e3c-8b5a-6d7e8f9a0b1c"
 
 func checksAndCounts(show bool) LogMoment {
@@ -571,8 +484,6 @@ func checksAndCounts(show bool) LogMoment {
 	return m
 }
 
-// hiddenKind is the row wanted of l, a check or a count, shown: ·, stopped
-// blank.
 func hiddenKind(l ledger.Line) Row {
 	r := rowOf(l)
 	r.Mark, r.Stopped, r.Brief = views.MarkHidden, "", ""
@@ -637,7 +548,6 @@ func failedOnly() LogMoment {
 	}
 }
 
-// lostWords say a request was lost, as its row's stopped says it.
 const lostWords = "no answer: the router went away"
 
 func checksShownCountsHidden() LogMoment {
@@ -657,25 +567,16 @@ func checksShownCountsHidden() LogMoment {
 	}
 }
 
-// closing is how far a request answering as the stream closed has come.
 type closing int
 
 const (
-	// closedInFlight is the stream closed still, the request's line to come.
 	closedInFlight closing = iota
-	// closedLined is the stream closed still, the request's line come.
 	closedLined
-	// reopenedInFlight is the stream open again, telling of the request in
-	// flight still.
 	reopenedInFlight
 )
 
-// streamClosed is a request of d28c's answering as the stream closed, as
-// the watch closes it while no page it moves shows, keeping what it told,
-// and the Log drawn as far as c has come. While the stream's closed, what of
-// the request is in flight is unknown: the table holds nothing in flight, as
-// it does without the router, and the request's line, come, sits where it
-// was sent. Open again, the stream tells of it in flight still.
+// The watch closes the stream while no page it moves shows, keeping what it
+// told. What's in flight is then unknown, so the table holds nothing in flight.
 func streamClosed(c closing) LogMoment {
 	r0 := requested("r0", D28C, Opus, side, status.ReasonNew, At(14, 30, 0))
 	sent := At(14, 41, 30)
@@ -713,9 +614,6 @@ func streamClosed(c closing) LogMoment {
 	return m
 }
 
-// inFlightDetails is a request of d28c's answering, its details open, and,
-// where lined, its line come while the stream's open: in flight, its details
-// hold what the stream told alone; lined, the rest, its row where it sat.
 func inFlightDetails(lined bool) LogMoment {
 	r0 := requested("r0", D28C, Opus, side, status.ReasonNew, At(14, 30, 0))
 	sent := At(14, 41, 50)
@@ -745,16 +643,12 @@ func inFlightDetails(lined bool) LogMoment {
 	return m
 }
 
-// readingBack is the oldest day the Log reads back to at now, of a ledger
-// begun a month before, keeping its lines as long as the router does: a day
-// before any a moment's table spans, which so reads back to its first day,
-// with no oldest day's line atop.
+// readingBack puts the oldest day before any a table spans, so none gets the
+// oldest day's line.
 func readingBack(now time.Time) views.OldestDay {
 	return views.OldestKept(now.AddDate(0, -1, 0), 0, now)
 }
 
-// oldest is the oldest day's line wanted, of the day with the given date,
-// the ledger keeping its lines as kept says.
 func oldest(date, kept string) LogLine {
 	return LogLine{Oldest: date + ", " + kept}
 }
@@ -773,8 +667,8 @@ func keptForGood() LogMoment {
 }
 
 func keptFourHundredDays() LogMoment {
-	// The ledger began before the oldest day it keeps, and the day before
-	// that is yet to be pruned.
+	// The ledger began before the oldest day it keeps, and the day before that
+	// is yet to be pruned.
 	began := time.Date(2025, 3, 1, 9, 0, 0, 0, time.Local)
 	unkept := requested("r1", D28C, Opus, work, status.ReasonNew, time.Date(2025, 8, 26, 23, 0, 0, 0, time.Local))
 	r2 := requested("r2", C61B, Opus, work, status.ReasonNew, time.Date(2025, 8, 27, 9, 0, 0, 0, time.Local))
@@ -830,7 +724,7 @@ func pausedAcrossMidnight() LogMoment {
 func pausedAtTheSecondOneThirty() LogMoment {
 	early := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC).Local()
 	late := early.Add(time.Hour)
-	// The router started again between them, its ids starting again with it.
+	// The router started again between them, and gave the same id again.
 	r1 := requested("r1", D28C, Opus, side, status.ReasonNew, early)
 	again := requested("r1", C61B, Opus, side, status.ReasonNew, late)
 	then := LogMoment{Lines: []ledger.Line{r1, again}, From: early, Now: late.Add(30 * time.Second)}

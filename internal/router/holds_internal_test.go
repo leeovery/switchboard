@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// sessionEnds is when work's session ends in these tests, and nextSession
-// when the one after it does.
 var (
 	sessionEnds = start.Add(2 * time.Hour)
 	nextSession = sessionEnds.Add(5 * time.Hour)
@@ -54,18 +52,12 @@ func TestACapReachedAgainInAnotherWindowJoinsItWhileItHolds(t *testing.T) {
 	}
 	k.expect(reached)
 
-	// The session resets, and the next reaches its reserve, while the week
-	// holds work back.
 	k.clock.now = sessionEnds
 	k.look()
 	k.readsUntil(0.95, nextSession, 0.95)
 	k.expect(reached)
 }
 
-// A cap first reached in a model's own window, Fable's week, which holds
-// back Fable's requests alone, keeps its event while that week stays at its
-// reserve, and the 5-hour, reaching its reserve later, which holds back
-// every request from then, joins it then, so its cap is dated from then.
 func TestACapOfEveryRequestJoiningACapOfAModelsOwnWindowJoinsItThen(t *testing.T) {
 	k := newTelling(t)
 	read := func(session, fable float64) {
@@ -107,7 +99,6 @@ func TestAnAccountThePoolsPinNamesIsntCapped(t *testing.T) {
 	k.reads(0.5, 0.95)
 	k.expect()
 
-	// Unpinned, its reserve holds it back.
 	k.after(time.Minute)
 	k.r.sessions.unpin(beforePools(), false)
 	k.look()
@@ -117,13 +108,11 @@ func TestAnAccountThePoolsPinNamesIsntCapped(t *testing.T) {
 func TestACapCountsTheSessionsItMoved(t *testing.T) {
 	tests := []struct {
 		name string
-		// before are the moves heard as work reaches its reserve, before the
-		// look that finds it; after, those heard after it.
+		// before are heard before the look that finds work at its reserve.
 		before, after []Moved
 		wantCount     int
 		wantTo        string
-		// counted are the moves the cap counts, by their place, before's
-		// first.
+		// Places in before then after.
 		counted []int
 	}{
 		{
@@ -178,9 +167,8 @@ func TestACapCountsTheSessionsItMoved(t *testing.T) {
 
 func TestAMoveWaitsForItsCapNoLongerThanTheLookAfterIt(t *testing.T) {
 	k := newTelling(t)
-	// Work is at its reserve as it's first read, which is no news, so a
-	// session's move off it is counted in no cap: not in the one told once
-	// work's next session reaches its reserve.
+	// Work is first read already at its reserve, which isn't news, so no cap
+	// counts the move.
 	k.reads(0.95, 0.5)
 	k.hear(cappedOff("one", opus, "side"))
 	k.look()
@@ -198,17 +186,12 @@ func TestARefusalRenewedWhileItHoldsJoinsItsEvent(t *testing.T) {
 	first := Refused{Account: "work", Status: http.StatusForbidden, Family: "opus", Request: someRequest}
 	eightDays := events.ChangesFor * 24 * time.Hour
 	tests := []struct {
-		name string
-		// holds is how long the first refusal holds from start, as renewals
-		// since would have it; lifted is set where it lifts early. after is
-		// how long after start the second comes, refusing another request
-		// as again has it.
+		name   string
 		holds  time.Duration
 		lifted bool
 		after  time.Duration
 		again  func(r Refused) Refused
-		// joins is set where the second joins the first's event.
-		joins bool
+		joins  bool
 	}{
 		{name: "of the same account, status and family, while it holds", holds: refusedFor, after: time.Minute, again: same, joins: true},
 		{name: "eight days after its event began", holds: eightDays + refusedFor, after: eightDays, again: same, joins: true},
@@ -248,15 +231,10 @@ func TestARefusalRenewedWhileItHoldsJoinsItsEvent(t *testing.T) {
 	}
 }
 
-// A limit lifting early, as a reading shows it, ends its event at the lift,
-// filed again as it then stands, whatever else holds the account back; one
-// that had ended, or another limit's lifting, changes nothing.
 func TestALimitLiftedEarlyEndsItsEventThen(t *testing.T) {
 	until := start.Add(time.Hour)
 	tests := []struct {
-		name string
-		// after is how long after start the lifting comes, of the limit
-		// with the identity limit.
+		name  string
 		after time.Duration
 		limit int
 		want  time.Time
@@ -276,8 +254,6 @@ func TestALimitLiftedEarlyEndsItsEventThen(t *testing.T) {
 	}
 }
 
-// A limit's event says when it lifts off each window it lifts off before its
-// end, as the latest it's told of, and as it's lifted early.
 func TestALimitsEventSaysWhenItLiftsOffEachWindow(t *testing.T) {
 	reached := func(until time.Time, resets map[string]time.Time, windows ...string) LimitReached {
 		return LimitReached{Account: "work", Windows: windows, Until: until, Resets: resets, Limit: 1}
@@ -286,7 +262,6 @@ func TestALimitsEventSaysWhenItLiftsOffEachWindow(t *testing.T) {
 	early := start.Add(time.Hour)
 	tests := []struct {
 		name string
-		// news is what's heard, each an hour after the last.
 		news []Event
 		want status.Event
 	}{
@@ -350,12 +325,8 @@ func TestALimitsEventSaysWhenItLiftsOffEachWindow(t *testing.T) {
 	}
 }
 
-// The news of a limit reached heard after its lift, as emits from different
-// goroutines aren't ordered, is from before it, as a lifted limit's identity
-// is never reached again: reached again, its windows join the event as of
-// the lift, its until not widened past it; reached first, its event is kept
-// lifted, ending as it begins, not before. A limit reached after the lift is
-// another, held as its news says.
+// Emits from different goroutines aren't ordered, so the news of a limit
+// reached can be heard after its lift.
 func TestALimitsNewsHeardAfterItsLiftKeepsItLifted(t *testing.T) {
 	until := start.Add(time.Hour)
 	reached := LimitReached{Account: "work", Windows: []string{"5h"}, Until: until, Limit: 1}
@@ -402,9 +373,7 @@ func TestARefusalCountsTheSessionsItMoved(t *testing.T) {
 	tests := []struct {
 		name  string
 		heard []Event
-		// forcedBy is the id of the refusal's event each move heard is
-		// counted in, 0 for none, which counts them as wantCount and wantTo
-		// say.
+		// 0 if it's counted in none.
 		forcedBy  int
 		wantCount int
 		wantTo    string
@@ -469,8 +438,6 @@ func TestAMoveNudgesTheLookThatFindsItsCap(t *testing.T) {
 		h.state.record("work", []quota.Window{h.session(0.5, 2*time.Hour), h.week(0.5)}, h.state.mark())
 		h.start()
 
-		// Work's answer to a session's request reads its session at its
-		// reserve, so the session's next request moves it to side.
 		h.state.record("work", []quota.Window{h.session(0.95, 2*time.Hour), h.week(0.5)}, h.state.mark())
 		h.r.hear(cappedOff("one", opus, "side"))
 		synctest.Wait()
@@ -484,12 +451,10 @@ func TestAMoveNudgesTheLookThatFindsItsCap(t *testing.T) {
 func TestAMoveNamesTheEventItsCountedIn(t *testing.T) {
 	limit := LimitReached{Account: "work", Windows: []string{"5h"}, Until: sessionEnds, Limit: 1}
 	tests := []struct {
-		name string
-		// force forces work's sessions off it, and moved is one's move.
+		name  string
 		force func(k *telling)
 		moved Moved
-		// wantBy is the id of the event the move is counted in, 0 for none;
-		// wantLimit is set where it names it as its limit too.
+		// 0 if it's counted in none.
 		wantBy    int
 		wantLimit bool
 	}{
@@ -536,9 +501,7 @@ func TestAMoveNamesTheEventItsCountedIn(t *testing.T) {
 
 func TestRoomAgainSaysWhatHeldTheAccountBack(t *testing.T) {
 	tests := []struct {
-		name string
-		// hold holds work back, as it's looked at, and free has it room
-		// again, as it's looked at once more.
+		name        string
 		hold, free  func(k *telling)
 		wantWindows []string
 	}{
@@ -583,7 +546,6 @@ func TestRoomAgainSaysWhatHeldTheAccountBack(t *testing.T) {
 				k.look()
 				k.record(1, sessionEnds, 0.95)
 				k.look()
-				// The limit lifts, and the cap holds work back.
 				k.clock.now = sessionEnds
 			},
 			free:        func(k *telling) { k.clock.now = weekEnds },
@@ -608,7 +570,6 @@ func TestRoomAgainSaysWhatHeldTheAccountBack(t *testing.T) {
 	}
 }
 
-// forcedByIf is id when counted is set, else 0.
 func forcedByIf(counted bool, id int) int {
 	if counted {
 		return id
@@ -616,29 +577,20 @@ func forcedByIf(counted bool, id int) int {
 	return 0
 }
 
-// same is r, as it comes again.
 func same(r Refused) Refused {
 	return r
 }
 
-// cappedOff is a session's requests of model moving off work, at its
-// reserve, to the account with the id to.
 func cappedOff(session, model, to string) Moved {
 	return Moved{Session: session, Model: model, From: "work", To: to, Reason: "moved: work is at its reserve", Held: HeldByReserve}
 }
 
-// refusedOff is a session's requests of model moving off work, which refused
-// them, to the account with the id to.
 func refusedOff(session, model, to string) Moved {
 	return Moved{Session: session, Model: model, From: "work", To: to, Reason: "moved: work was refused", Held: HeldByRefusal}
 }
 
-// weekEnds is when work's week ends in these tests.
 var weekEnds = start.Add(3 * day)
 
-// telling is the store of a router's events over testAccounts, work keeping a
-// tenth of every window back as its reserve, on a clock of the test's, which
-// starts at start, filing the events.
 type telling struct {
 	t     *testing.T
 	clock *testClock
@@ -646,8 +598,6 @@ type telling struct {
 	files *eventFiles
 }
 
-// newTelling returns a store of the test's, which checks as the test ends
-// that the files read back the events as they were last kept.
 func newTelling(t *testing.T) *telling {
 	t.Helper()
 	clock := &testClock{now: start}
@@ -664,21 +614,15 @@ func newTelling(t *testing.T) *telling {
 	return k
 }
 
-// reads has work read with its session and its week used as given, the
-// session ending at sessionEnds, and looks at the accounts.
 func (k *telling) reads(session, week float64) {
 	k.readsUntil(session, sessionEnds, week)
 }
 
-// readsUntil has work read with its session used as given, ending at ends,
-// and its week used as given, and looks at the accounts.
 func (k *telling) readsUntil(session float64, ends time.Time, week float64) {
 	k.record(session, ends, week)
 	k.look()
 }
 
-// record has work read with its session used as given, ending at ends, and
-// its week used as given.
 func (k *telling) record(session float64, ends time.Time, week float64) {
 	k.r.state.record("work", []quota.Window{
 		{Key: "5h", Label: "Session", Utilization: session, ResetsAt: ends, Status: quota.StatusAllowed},
@@ -686,31 +630,26 @@ func (k *telling) record(session float64, ends time.Time, week float64) {
 	}, k.r.state.mark())
 }
 
-// look has the store look at the accounts.
 func (k *telling) look() {
 	k.r.look()
 }
 
-// after lets d pass.
 func (k *telling) after(d time.Duration) {
 	k.clock.now = k.clock.now.Add(d)
 }
 
-// hear has the store hear each event.
 func (k *telling) hear(heard ...Event) {
 	for _, e := range heard {
 		k.r.hear(e)
 	}
 }
 
-// moved has the store hear each move.
 func (k *telling) moved(moves ...Moved) {
 	for _, m := range moves {
 		k.r.hear(m)
 	}
 }
 
-// expect checks the events kept, the newest first.
 func (k *telling) expect(want ...status.Event) {
 	k.t.Helper()
 	if got := k.r.events(); !reflect.DeepEqual(got, want) {
@@ -718,7 +657,6 @@ func (k *telling) expect(want ...status.Event) {
 	}
 }
 
-// move returns the event of the move m, the newest of its session and model.
 func (k *telling) move(m Moved) status.Event {
 	k.t.Helper()
 	for _, e := range k.r.events() {

@@ -12,24 +12,17 @@ import (
 	"strings"
 )
 
-// Names names what the module's internal packages declare, by the package's
-// path under the module's internal directory, as "status" or
+// Names names declarations by their package's path under internal/, such as "status" or
 // "dashboard/watch".
 type Names struct {
-	// internal is the import path of the module's internal directory, which
-	// the names go by.
 	internal string
 }
 
-// NamesIn names what the internal packages of the module with the given path
-// declare.
 func NamesIn(module string) Names {
 	return Names{internal: module + "/internal/"}
 }
 
-// Func is the function's name, by its package's, then, of a method, its
-// receiver's type's, as "status.Document.RoutingOf": "" of one of no package
-// under the internal directory.
+// Func gives "status.Document.RoutingOf", or "" outside the internal directory.
 func (n Names) Func(fn *types.Func) string {
 	if fn.Pkg() == nil || !strings.HasPrefix(fn.Pkg().Path(), n.internal) {
 		return ""
@@ -45,8 +38,6 @@ func (n Names) Func(fn *types.Func) string {
 	return name + fn.Name()
 }
 
-// Type is the named type's name, by its package's, as "status.Account": ""
-// of a type of no package under the internal directory.
 func (n Names) Type(named *types.Named) string {
 	if named == nil {
 		return ""
@@ -58,9 +49,7 @@ func (n Names) Type(named *types.Named) string {
 	return strings.TrimPrefix(obj.Pkg().Path(), n.internal) + "." + obj.Name()
 }
 
-// Declared is the name of obj, declared at its package's level, by its
-// package's, as "status.Account": "" of one of no package under the
-// internal directory, or declared within a function or a type.
+// Declared names a package-level object, "" for any other.
 func (n Names) Declared(obj types.Object) string {
 	pkg := obj.Pkg()
 	if pkg == nil || obj.Parent() != pkg.Scope() || !strings.HasPrefix(pkg.Path(), n.internal) {
@@ -69,8 +58,8 @@ func (n Names) Declared(obj types.Object) string {
 	return strings.TrimPrefix(pkg.Path(), n.internal) + "." + obj.Name()
 }
 
-// StructOf is the struct t is, or points to, and the type it's named by,
-// where it is: nil where it's no struct.
+// StructOf sees through a pointer. The named type is nil for an unnamed struct, and the struct nil
+// for what isn't one.
 func StructOf(t types.Type) (*types.Named, *types.Struct) {
 	if p, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = p.Elem()
@@ -80,76 +69,49 @@ func StructOf(t types.Type) (*types.Named, *types.Struct) {
 	return named, s
 }
 
-// Rule is what breaks a guard's rule, each named as Names names it.
 type Rule struct {
 	Names
-	// Fields are the types, as "status.Account", none of whose fields may be
-	// read, through any field they're embedded in; Read says how a read of
-	// the field named, as "status.Account.ID", breaks the rule.
+	// Fields are types, as "status.Account", none of whose fields may be read.
 	Fields []string
 	Read   func(field string) string
-	// Used are the functions none of which may be used, called or not; the
-	// types, constants and package-level variables, as "status.Account",
-	// none of which may be named; and the fields, as "status.Account.ID",
-	// none of which may be read, each with how using it breaks the rule, and
-	// where. A type of Fields or Used is named, and its fields read, through
-	// an alias of it, and through a type defined as it, as
-	// "type Over status.Account" is, wherever they're declared.
+	// Used are functions, types, constants, variables and fields ("status.Account.ID") not to be
+	// used or named. A type of Fields or Used is caught through an alias, or a type defined as it.
 	Used map[string]Ban
-	// Calls are the functions whose calls may break the rule, by what they're
-	// given, each with how and where, by its full name, as
-	// (*types.Func).FullName has it, the standard library's included, as
-	// "(time.Time).Format" or "fmt.Sprintf": of a package the loader stubs,
-	// by its path and the function's name, as "example.org/cells.Cut".
+	// Calls are keyed by full name as (*types.Func).FullName has it, such as "(time.Time).Format".
+	// A stubbed package's function is its path and name.
 	Calls map[string]CallBan
-	// Owners are the packages, as "status", whose functions and methods that
-	// take one of Fields, as their receiver or a parameter, may be called
-	// only where Allowed names them; Takes says how calling one, as
-	// "status.Sorted", taking the type named, breaks the rule.
-	Owners []string
-	Takes  func(fn, field string) string
-	// Allowed are the calls allowed all the same.
+	// Functions of the Owners packages that take one of Fields may be called only if Allowed names
+	// them.
+	Owners  []string
+	Takes   func(fn, field string) string
 	Allowed []string
-	// Node says how a node of a file's declarations breaks the rule, judged
-	// by the node and what the type checker knows of it, as a guard might
-	// judge a comparison by its operands' types: "" where it doesn't. Nil
-	// judges none.
+	// Node, if set, says how a node breaks the rule, "" where it doesn't.
 	Node func(n ast.Node, info *types.Info) string
 }
 
-// Ban is how using a function breaks a rule, and where it does: in the
-// packages In names, by directory from the module's root, or, where it names
-// none, in every package.
+// Ban's In are directories from the module's root. None means every package.
 type Ban struct {
 	Says string
 	In   []string
 }
 
-// holdsIn reports whether the ban holds in the package in dir.
 func (b Ban) holdsIn(dir string) bool {
 	return len(b.In) == 0 || slices.Contains(b.In, dir)
 }
 
-// Breach is where a file breaks a rule: in which of its declarations, as
-// NameAt names it, and how.
 type Breach struct {
 	At   token.Pos
 	In   string
 	Says string
 }
 
-// Use is where a file uses a function, by its name, as Names.Func has it: in
-// which of its declarations, as NameAt names it.
 type Use struct {
 	At   token.Pos
 	In   string
 	Name string
 }
 
-// Breaches are where the type-checked file f breaks the rule, in the order
-// they come in it, and the calls it makes that the rule allows. What the
-// rule would judge but can't, as the type checker lost its type to a
-// package the loader stubs, breaks it too.
+// Breaches counts what the rule can't judge, its type lost to a stub, as a breach too.
 func (r Rule) Breaches(f File) (found []Breach, allowed []Use) {
 	dir := path.Dir(f.Path)
 	unseen := r.unseenIn(f.Pkg, dir)
@@ -169,9 +131,6 @@ func (r Rule) Breaches(f File) (found []Breach, allowed []Use) {
 	return found, allowed
 }
 
-// walk is a walk of one of a file's declarations, decl, of the package in
-// dir, for where it breaks the rule r and the calls it makes that r allows,
-// the structs of the types r bans as structsBanned gives them.
 type walk struct {
 	r       Rule
 	info    *types.Info
@@ -180,12 +139,10 @@ type walk struct {
 	banned  map[*types.Struct]string
 	found   []Breach
 	allowed []Use
-	// judged are the identifiers naming a function of Calls judged already:
-	// a call's callee, by its arguments, or one used as a value.
+	// judged holds the callees already judged, so they aren't judged again as values.
 	judged map[*ast.Ident]bool
 }
 
-// visit finds where n breaks the rule, and walks on into it.
 func (w *walk) visit(n ast.Node) bool {
 	if n != nil && w.r.Node != nil {
 		if says := w.r.Node(n, w.info); says != "" {
@@ -209,8 +166,6 @@ func (w *walk) breach(at token.Pos, says string) {
 	w.found = append(w.found, Breach{At: at, In: NameAt(w.decl, at), Says: says})
 }
 
-// field finds sel reading a field of one of Fields, or a field of Used
-// banned here.
 func (w *walk) field(sel *ast.SelectorExpr) {
 	s, ok := w.info.Selections[sel]
 	if !ok || s.Kind() != types.FieldVal {
@@ -224,10 +179,6 @@ func (w *walk) field(sel *ast.SelectorExpr) {
 	}
 }
 
-// used finds id using a function of Used, or one of Owners' that takes one
-// of Fields, or one the rule allows; or a type, a constant or a
-// package-level variable of Used, a type by its own name, or that of the
-// type it's an alias of, or defined as, as typeOf names it.
 func (w *walk) used(id *ast.Ident) {
 	switch obj := w.info.Uses[id].(type) {
 	case *types.Func:
@@ -240,7 +191,6 @@ func (w *walk) used(id *ast.Ident) {
 	}
 }
 
-// usedNamed finds id naming, by one of names, what Used bans here.
 func (w *walk) usedNamed(id *ast.Ident, names ...string) {
 	for _, name := range names {
 		if ban, ok := w.r.Used[name]; ok && ban.holdsIn(w.dir) {
@@ -250,8 +200,6 @@ func (w *walk) usedNamed(id *ast.Ident, names ...string) {
 	}
 }
 
-// usedFunc finds id using fn, where it's of Used, or one of Owners' that
-// takes one of Fields, or one the rule allows.
 func (w *walk) usedFunc(id *ast.Ident, fn *types.Func) {
 	switch name, says := w.r.called(fn, w.dir); {
 	case says != "":
@@ -261,8 +209,6 @@ func (w *walk) usedFunc(id *ast.Ident, fn *types.Func) {
 	}
 }
 
-// call finds the call of a function of Calls that breaks the rule here, by
-// its arguments, or that can't be judged by them.
 func (w *walk) call(call *ast.CallExpr) {
 	name, id, ban, ok := w.callBan(call.Fun)
 	if !ok {
@@ -277,9 +223,6 @@ func (w *walk) call(call *ast.CallExpr) {
 	}
 }
 
-// value finds e naming a function of Calls banned here as a value, not the
-// callee of a call: what it's given where it's called can't be judged, so it
-// breaks the rule.
 func (w *walk) value(e ast.Expr) {
 	_, id, ban, ok := w.callBan(e)
 	if !ok || w.judged[id] {
@@ -289,18 +232,12 @@ func (w *walk) value(e ast.Expr) {
 	w.breach(id.Pos(), cmp.Or(ban.AsValue, ban.Says))
 }
 
-// callBan is the full name of the function e names, the identifier naming
-// it, and its ban, where it's one of Calls, banned here.
 func (w *walk) callBan(e ast.Expr) (string, *ast.Ident, CallBan, bool) {
 	name, id := funcNamed(e, w.info)
 	ban, ok := w.r.Calls[name]
 	return name, id, ban, ok && ban.holdsIn(w.dir)
 }
 
-// called names the function fn, as Names.Func has it, and says how using it
-// in the package in dir breaks the rule, "" where it doesn't: it's one of
-// Used, banned there; or it's of Owners and takes one of Fields, and the rule
-// doesn't allow it.
 func (r Rule) called(fn *types.Func, dir string) (name, says string) {
 	name = r.Func(fn)
 	pkg, _, _ := strings.Cut(name, ".")
@@ -316,8 +253,6 @@ func (r Rule) called(fn *types.Func, dir string) (name, says string) {
 	return name, ""
 }
 
-// takes names the first of Fields the function fn takes, as its receiver or
-// a parameter, as held finds it: "" where it takes none.
 func (r Rule) takes(fn *types.Func) string {
 	sig := fn.Signature()
 	h := holding{r: r, seen: make(map[string]bool)}
@@ -329,19 +264,13 @@ func (r Rule) takes(fn *types.Func) string {
 	return h.heldIn(typesOf(sig.Params()))
 }
 
-// holding is a look for the one of a rule's Fields a type holds, and the
-// named types it has looked into, by their names in full, so a recursive one
-// ends it.
 type holding struct {
 	r    Rule
 	seen map[string]bool
 }
 
-// held names the one of Fields t is, or holds through pointers, slices,
-// arrays, maps, channels, a func's parameters and results, a generic named
-// type's type arguments, and a named type, declared where one of Fields is,
-// as the type it's defined as, as "status.Account": "" where it's none. Any
-// other named type, as the read surface's own, is judged by its name alone.
+// held looks through anything that holds a type. A named type not declared beside one of Fields
+// is judged by its name and type arguments alone.
 func (h holding) held(t types.Type) string {
 	switch t := types.Unalias(t).(type) {
 	case *types.Pointer:
@@ -362,9 +291,6 @@ func (h holding) held(t types.Type) string {
 	return ""
 }
 
-// named names the one of Fields the named type t is, or holds through its
-// type arguments, or, declared where one of Fields is, the type it's defined
-// as, looked into once.
 func (h holding) named(t *types.Named) string {
 	if name := h.r.Type(t); slices.Contains(h.r.Fields, name) {
 		return name
@@ -380,8 +306,6 @@ func (h holding) named(t *types.Named) string {
 	return h.held(t.Underlying())
 }
 
-// heldIn names the first of Fields one of ts holds, as held finds it: ""
-// where none does.
 func (h holding) heldIn(ts iter.Seq[types.Type]) string {
 	for t := range ts {
 		if held := h.held(t); held != "" {
@@ -391,8 +315,6 @@ func (h holding) heldIn(ts iter.Seq[types.Type]) string {
 	return ""
 }
 
-// declaresFields reports whether the package that declares named declares
-// one of Fields.
 func (r Rule) declaresFields(named *types.Named) bool {
 	pkg := named.Obj().Pkg()
 	if pkg == nil || !strings.HasPrefix(pkg.Path(), r.internal) {
@@ -402,7 +324,6 @@ func (r Rule) declaresFields(named *types.Named) bool {
 	return slices.ContainsFunc(r.Fields, func(field string) bool { return strings.HasPrefix(field, declared) })
 }
 
-// typesOf are the types of the tuple's variables, in order.
 func typesOf(tuple *types.Tuple) iter.Seq[types.Type] {
 	return func(yield func(types.Type) bool) {
 		for v := range tuple.Variables() {
@@ -413,11 +334,6 @@ func typesOf(tuple *types.Tuple) iter.Seq[types.Type] {
 	}
 }
 
-// fieldRead names the field of one of Fields sel reads, as
-// "status.Account.ID": the field it selects, of the first of Fields the
-// selection passes through, from the type it selects from through each field
-// embedded on the way, each named as typeOf names it; "" where it passes
-// through none.
 func (w *walk) fieldRead(sel *types.Selection) string {
 	t := sel.Recv()
 	for _, index := range sel.Index() {
@@ -433,10 +349,6 @@ func (w *walk) fieldRead(sel *types.Selection) string {
 	return ""
 }
 
-// fieldNamed names the field sel reads by the type that declares it, as
-// "status.Account.ID", through each field embedded on the way, named as
-// typeOf names it: "" where that type is no named struct of the module's
-// internal packages.
 func (w *walk) fieldNamed(sel *types.Selection) string {
 	t, path := sel.Recv(), sel.Index()
 	for _, index := range path[:len(path)-1] {
@@ -453,9 +365,6 @@ func (w *walk) fieldNamed(sel *types.Selection) string {
 	return ""
 }
 
-// typeOf names the named type t as Names.Type does, but one defined as a
-// type of Fields or Used, directly or through others, by that type's name:
-// it's that type's struct, as structsBanned has it, under another name.
 func (w *walk) typeOf(t *types.Named) string {
 	if t != nil {
 		if s, ok := t.Underlying().(*types.Struct); ok && w.banned[s] != "" {
@@ -465,10 +374,7 @@ func (w *walk) typeOf(t *types.Named) string {
 	return w.r.Type(t)
 }
 
-// structsBanned are the structs of the types of Fields and Used that pkgs
-// declare, each by its type's name, the first of Fields, then of Used in
-// order, that names it. A type defined as another, as
-// "type Over status.Account" is, has the same struct, as go/types gives it.
+// A type defined as another shares its *types.Struct, which is how it's caught.
 func (r Rule) structsBanned(pkgs map[string]*types.Package) map[*types.Struct]string {
 	banned := make(map[*types.Struct]string)
 	for _, name := range slices.Concat(r.Fields, slices.Sorted(maps.Keys(r.Used))) {
@@ -483,9 +389,7 @@ func (r Rule) structsBanned(pkgs map[string]*types.Package) map[*types.Struct]st
 	return banned
 }
 
-// DeclName names the function decl declares, by its name, and of a method,
-// its receiver's type's name first, as "eventsText.row": "" of any other
-// declaration.
+// DeclName is "row", or "eventsText.row" for a method, and "" for what's no function.
 func DeclName(decl ast.Decl) string {
 	fd, ok := decl.(*ast.FuncDecl)
 	if !ok {
@@ -497,11 +401,6 @@ func DeclName(decl ast.Decl) string {
 	return receiverName(fd.Recv.List[0].Type) + "." + fd.Name.Name
 }
 
-// NameAt names what of decl is at the position: the function decl declares,
-// as DeclName names it; or the package-level variable or constant whose
-// declaration it's in, by its name, as "routingColumn", where the
-// declaration names one alone or it's in the value given that one: "" of
-// anything else.
 func NameAt(decl ast.Decl, at token.Pos) string {
 	gen, ok := decl.(*ast.GenDecl)
 	if !ok {
@@ -524,8 +423,6 @@ func NameAt(decl ast.Decl, at token.Pos) string {
 	return ""
 }
 
-// DeclNames name what decl declares, each as NameAt names it: the function,
-// or each package-level variable and constant.
 func DeclNames(decl ast.Decl) []string {
 	gen, ok := decl.(*ast.GenDecl)
 	if !ok {
@@ -542,8 +439,6 @@ func DeclNames(decl ast.Decl) []string {
 	return names
 }
 
-// receiverName is the name of a method's receiver's type, as its declaration
-// writes it, less a pointer and type parameters.
 func receiverName(e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.StarExpr:

@@ -10,21 +10,16 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// zone is where the events' tests read their times: an hour east of UTC.
 var zone = time.FixedZone("UTC+1", 60*60)
 
-// at is the time in zone on 7 October 2026 at hour:minute.
 func at(hour, minute int) time.Time {
 	return time.Date(2026, 10, 7, hour, minute, 0, 0, zone)
 }
 
-// rowLine is the line telling tells of e, a line of the router's files, as
-// its Row has it, at now.
 func rowLine(telling *views.Telling, e status.Event, now time.Time) views.EventLine {
 	return telling.Row(events.Held{Event: e}, now).EventLine
 }
 
-// windowNames name the tests' windows, as Claude names its own.
 func windowNames(key string) string {
 	return map[string]string{"5h": "5-hour", "7d": "Week", "7d_oi": "Fable week", "1d_odd": "Odd\x1bday"}[key]
 }
@@ -156,9 +151,6 @@ func TestEachKindOfEventIsToldInTheLogsWords(t *testing.T) {
 	}
 }
 
-// A pool's pin set or cleared with force cleared the own pins of that pool's
-// sessions alone: where there are several pools, the Log names it; where
-// there are one or none, it cleared every session's.
 func TestAForcedPinNamesThePoolWhoseOwnPinsItClearedWhereThereAreSeveral(t *testing.T) {
 	acme := func(id string) string { return map[string]string{"q7mt": "Acme"}[id] }
 	pin := status.Event{At: at(13, 0), Kind: status.EventPin, Account: "side", Accounts: []string{"side"}, Pool: "q7mt", Force: true, By: "cli"}

@@ -11,10 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// firstRun takes each step of a first run as setup's screen does, from
-// nothing: work and side added with their tokens pasted, priming over
-// 08:00-23:00, the service, the claude link, switchboard's line added to
-// .zshrc, the session hook, and the skill.
 func firstRun(t *testing.T, s *setup.Setup) {
 	t.Helper()
 	for _, a := range []config.NewAccount{{Label: "Work"}, {Label: "Side"}} {
@@ -71,8 +67,6 @@ func TestTheStepsLogWhatTheyChangeButNoToken(t *testing.T) {
 	}
 }
 
-// Each step taken again on what setup has set up changes nothing, and asks
-// launchd only whether the service is loaded.
 func TestTakingEachStepAgainChangesNothing(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)

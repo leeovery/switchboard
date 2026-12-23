@@ -16,12 +16,8 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// unreadBinary is why a binary plist plutil can't read can't be read back.
 const unreadBinary = "read the service's plist, <root>/home/Library/LaunchAgents/io.github.leeovery.switchboard.plist, through plutil: plutil: not a binary plist the world knows"
 
-// leftRunning and errLeft are what the service step says, and fails with,
-// of launchd running a router, pid 4242 as fmt puts it in, that doesn't
-// answer.
 const (
 	leftRunning = "✗ Router: launchd runs it, %s, but it doesn't answer here: it may be starting, or stopping, which can take over half a minute after a bootout, " +
 		"or keeping its state somewhere setup doesn't look; setup leaves it as it is: if it doesn't answer soon, as switchboard service status shows, " +
@@ -29,28 +25,20 @@ const (
 	errLeft = "launchd's router, %s, doesn't answer: if it doesn't soon, run switchboard service install"
 )
 
-// restarted are the launchctl subcommands a service step runs that
-// restarts the router: it asks whether the service is loaded, then restarts
-// it.
 var restarted = []string{"print", "print", "kickstart"}
 
-// What the service step says of the service installed afresh, and why, of
-// a router that takes up setup's changes on its own, and of the router left
-// with no account's token to serve with.
 const (
 	updatedRow = "! Updated: reinstalled: "
 	takesUp    = "✓ Router: healthy · 127.0.0.1:4747 · takes up setup's changes on its own\n"
 	tokenless  = "! Warning: no account has a usable token, so the router will have nothing to route to: switchboard accounts says why\n"
 )
 
-// dayless is doneConfig without priming, as a config from before setup.
 var dayless = strings.TrimSuffix(doneConfig, "\n[prime]\nday = \"08:00-23:00\"\n")
 
 func TestTheServiceStep(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, before the step; change is
-		// what setup changes before it, where anything.
+		// lay changes a world that's done, and change is what setup changes first.
 		lay     func(t *testing.T, w *world)
 		change  func(t *testing.T, s *setup.Setup)
 		want    string
@@ -195,7 +183,7 @@ func TestTheServiceStep(t *testing.T) {
 func TestTheServiceStepInstallsTheServiceToRunThisSwitchboard(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, before the step.
+		// lay changes a world that's done.
 		lay func(t *testing.T, w *world)
 	}{
 		{
@@ -247,8 +235,7 @@ func TestTheServiceStepReinstallsWhereTheRoutersCopyIsMissing(t *testing.T) {
 func TestTheServiceStepReinstallsWhereLaunchdStartsSwitchboardItself(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// As launchd keeps the plist from before the copy loaded for a router
-	// that moved over, until it loads the plist again.
+	// launchd keeps the plist from before the copy loaded until it loads the plist again.
 	w.launchd.program = []string{w.switchboard, "serve"}
 
 	const why = "launchd started <root>/brew/bin/switchboard itself, as it loaded the service before the router's copy\n"
@@ -263,7 +250,7 @@ func TestTheServiceStepReinstallsWhereLaunchdStartsSwitchboardItself(t *testing.
 func TestTheServiceStepLeavesARoutersCopyOtherThanThisSwitchboard(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// As from an upgrade the router hasn't copied in yet.
+	// As after an upgrade the router hasn't copied in yet.
 	writeFile(t, w.routerCopy, "#!/bin/sh\n# the version before\n", 0o755)
 
 	if told := w.service(t); strings.Contains(told, updatedRow) {
@@ -274,26 +261,19 @@ func TestTheServiceStepLeavesARoutersCopyOtherThanThisSwitchboard(t *testing.T) 
 	}
 }
 
-// processType is the ProcessType key, with its value, as install writes it.
 const processType = "\t<key>ProcessType</key>\n\t<string>Interactive</string>\n"
 
-// withoutProcessType is a plist as switchboards from before ProcessType
-// wrote it.
 func withoutProcessType(plist string) string {
 	return strings.Replace(plist, processType, "", 1)
 }
 
 func TestTheServiceStepKeepsTheOptionsTheServiceWasInstalledWith(t *testing.T) {
 	tests := []struct {
-		name string
-		// install installs the service in the world, which is done but for
-		// the service.
+		name    string
 		install func(t *testing.T, w *world)
-		// configFlag is the config file setup is given, "" for none.
+		// configFlag, if set, gives the config file setup is given.
 		configFlag func(w *world) string
-		// want are what the plist setup leaves holds, the world's root
-		// written <root>.
-		want []string
+		want       []string
 	}{
 		{
 			name: "a log level, installed from before ProcessType",
@@ -362,9 +342,6 @@ func TestTheServiceStepKeepsTheOptionsTheServiceWasInstalledWith(t *testing.T) {
 	}
 }
 
-// installedFrom installs the service in the world, which is done, as opts
-// say, from a shell that sets env over the world's own, and returns its
-// plist as install wrote it.
 func (w *world) installedFrom(t *testing.T, env map[string]string, opts service.InstallOptions) string {
 	t.Helper()
 	w.env = env
@@ -378,17 +355,13 @@ func (w *world) installedFrom(t *testing.T, env map[string]string, opts service.
 }
 
 func TestTheServiceStepKeepsTheServicesEnvironment(t *testing.T) {
-	// The router's state directory, which holds no tokens, is the one the
-	// router it starts is checked for them in.
 	const apart = "! Elsewhere: the router uses another state directory and Claude Code config directory than setup: " +
 		"switchboard service install, run from the shell the router should use, lines them up\n"
 	tests := []struct {
 		name string
-		// lay changes the world, the service installed from serviceEnv,
-		// before the step, given what was installed.
+		// lay changes a world whose service was installed from serviceEnv.
 		lay func(t *testing.T, w *world)
-		// executable is the switchboard the service was installed to run,
-		// "" for this one.
+		// A nil executable leaves the service running this switchboard.
 		executable func(t *testing.T, w *world) string
 		want       string
 		wantRan    []string
@@ -431,7 +404,6 @@ func TestTheServiceStepKeepsTheServicesEnvironment(t *testing.T) {
 			if tt.lay != nil {
 				tt.lay(t, w)
 			}
-			// The shell sets no XDG_STATE_HOME.
 			w.env = map[string]string{"XDG_STATE_HOME": ""}
 
 			told := w.service(t)
@@ -454,8 +426,6 @@ func TestTheServiceStepKeepsTheServicesEnvironment(t *testing.T) {
 	}
 }
 
-// changedDay has s set priming's day afresh, as the priming page does, so
-// the service step finds setup has changed the config.
 func changedDay(t *testing.T, s *setup.Setup) *setup.Setup {
 	t.Helper()
 	if _, err := s.SetDay("07:00-22:00"); err != nil {
@@ -466,10 +436,7 @@ func changedDay(t *testing.T, s *setup.Setup) *setup.Setup {
 
 func TestTheServiceStepSaysNothingOfWhatFindsTheSame(t *testing.T) {
 	tests := []struct {
-		name string
-		// serviceEnv is what the service was installed from, and shellEnv
-		// what setup runs in, over the world's own; every <root> the
-		// world's.
+		name                 string
 		serviceEnv, shellEnv map[string]string
 		installed            service.InstallOptions
 	}{
@@ -518,7 +485,6 @@ func TestTheServiceStepSaysNothingOfWhatFindsTheSame(t *testing.T) {
 func TestTheServiceStepTakesTheConfigGivenOnlyWhereTheRouterServesAnother(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// The service serves setup's config file, through its environment.
 	w.installedFrom(t, map[string]string{"XDG_CONFIG_HOME": "", "SWITCHBOARD_CONFIG": w.config}, service.InstallOptions{Executable: w.switchboard})
 	w.env = map[string]string{"XDG_CONFIG_HOME": "", "SWITCHBOARD_CONFIG": w.config}
 	w.configFlag = w.config
@@ -546,7 +512,6 @@ func TestTheServiceStepInstallsAPlistItCantReadBackAsSetupWould(t *testing.T) {
 			got, err := os.ReadFile(w.plist())
 			for _, want := range []string{
 				"<array>\n\t\t<string>" + w.routerCopy + "</string>\n\t\t<string>serve</string>\n\t\t<string>--from</string>\n\t\t<string>" + w.switchboard + "</string>\n\t\t<string>--config</string>\n\t\t<string>" + w.config + "</string>\n\t</array>",
-				// The shell's, which the router's state is found by.
 				"<key>XDG_STATE_HOME</key>\n\t\t<string>" + filepath.Join(w.root, "state") + "</string>",
 			} {
 				if err != nil || !strings.Contains(string(got), want) {
@@ -557,8 +522,6 @@ func TestTheServiceStepInstallsAPlistItCantReadBackAsSetupWould(t *testing.T) {
 	}
 }
 
-// leftAsItIs is what the service step says, after why the service was to be
-// installed afresh, where the router couldn't start so, its own running.
 const leftAsItIs = ", but the router couldn't start installed afresh, so the service is left as it is, its router running: " +
 	"switchboard service install, run from the shell the router should use, installs it afresh once what stops it is put right · it couldn't start as: "
 
@@ -622,15 +585,13 @@ func TestTheServiceStepRedactsWhyTheRouterCouldntStart(t *testing.T) {
 	}
 }
 
-// installAdvice is how the service step says to install the service once
-// the router could start.
 const installAdvice = "switchboard service install, run from the shell the router should use, installs it once what stops it is put right\n"
 
 func TestTheServiceStepFailsWhereTheRouterCouldntStartAndNoneRuns(t *testing.T) {
 	const couldntStart = ", but the router couldn't start installed afresh, and none is running: " + installAdvice
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, before the step.
+		// lay changes a world that's done.
 		lay  func(t *testing.T, w *world)
 		want string
 	}{
@@ -695,13 +656,11 @@ func TestTheServiceStepFailsWhereTheRouterCouldntStartAndNoneRuns(t *testing.T) 
 func TestTheServiceStepSaysWhenTheRouterServesAnotherConfigFile(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// The service's state elsewhere, without the tokens.
 	w.installedFrom(t, map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "custom")}, service.InstallOptions{Executable: w.switchboard, Config: filepath.Join(w.root, "other.toml")})
 	w.editPlist(t, withoutProcessType)
 	w.writeConfig(t, dayless)
 
 	told, err := w.serviced(t, changedDay(t, w.setup(t)))
-	// No warning of tokens for setup's accounts, which aren't the router's.
 	want := "! Elsewhere: the router uses another state directory and config file than setup: switchboard service install, run from the shell the router should use, lines them up · " +
 		"for the config file, switchboard setup --config, naming the router's, does too\n" +
 		installedRow + updatedRow + "its plist had no ProcessType · kept its --config\n" + up(4244)
@@ -732,8 +691,7 @@ func TestTheServiceStepLeavesAServiceWhoseRouterCantBeTold(t *testing.T) {
 		"so which the service runs can't be told: switchboard service install, run from the shell the router should use, lines them up\n"
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, its router answering at the
-		// shell's state directory, before the step.
+		// lay changes a world that's done, its router answering at the shell's state directory.
 		lay func(t *testing.T, w *world)
 	}{
 		{
@@ -766,7 +724,7 @@ func TestTheServiceStepLeavesAServiceWhoseRouterCantBeTold(t *testing.T) {
 			w := newWorld(t)
 			w.done(t)
 			tt.lay(t, w)
-			// Differing from the plist this switchboard writes, too.
+			// The plist differs from the one written too.
 			w.editPlist(t, withoutProcessType)
 			before, err := os.ReadFile(w.plist())
 			if err != nil {
@@ -804,12 +762,9 @@ func TestTheServiceStepLeavesARouterLaunchdRunsOutOfReach(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld(t)
 			w.done(t)
-			// launchctl setenv gave launchd a third state home, where the
-			// router runs.
 			w.launchd.setenv = map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "third")}
 			w.editPlist(t, func(plist string) string {
 				plist = strings.Replace(plist, "\t\t<key>XDG_STATE_HOME</key>\n\t\t<string>"+filepath.Join(w.root, "state")+"</string>\n", "", 1)
-				// launchd's log where the plist's state directory has it.
 				return strings.ReplaceAll(plist, service.LogIn(filepath.Join(w.root, "state", "switchboard")), service.LogIn(filepath.Join(w.home, ".local", "state", "switchboard")))
 			})
 			w.launchd.stateDir = filepath.Join(w.root, "third", "switchboard")
@@ -846,8 +801,6 @@ func TestTheServiceStepLeavesARouterLaunchdRunsOutOfReach(t *testing.T) {
 	}
 }
 
-// runByHand is what the service step says of a router run some other way
-// that answers, pid 5000, while launchd has what fmt puts in.
 const runByHand = "✗ Router run by hand: a router run some other way answers, pid 5000, while %s: setup leaves them as they are; " +
 	"stop the router run by hand, then run switchboard service install\n"
 
@@ -919,8 +872,7 @@ func TestTheServiceStepLeavesARouterRunByHand(t *testing.T) {
 func TestTheServiceStepTakesARouterWithoutAPidForLaunchds(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay leaves the router or launchd naming no pid.
-		lay func(w *world)
+		lay  func(w *world)
 	}{
 		{name: "the router saying no pid", lay: func(w *world) { w.launchd.anonymous = true }},
 		{name: "launchd naming no pid", lay: func(w *world) { w.launchd.pidless = true }},
@@ -957,8 +909,6 @@ func TestTheServiceStepTakesARouterWithoutAPidForLaunchds(t *testing.T) {
 func TestTheServiceStepLeavesARouterRunByHandWhereThisShellKeepsItsState(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// The plist keeps its state elsewhere; launchd's router answers at a
-	// third state directory, and one run by hand where this shell keeps it.
 	w.installedFrom(t, map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "custom")}, service.InstallOptions{Executable: w.switchboard})
 	w.launchd.stateDir = filepath.Join(w.root, "third", "switchboard")
 	w.launchd.byHand, w.launchd.byHandAt = 5000, filepath.Join(w.root, "state", "switchboard")
@@ -978,12 +928,8 @@ func TestTheServiceStepLeavesARouterRunByHandWhereThisShellKeepsItsState(t *test
 
 func TestTheServiceStepFailsWithNoPlistItCanUse(t *testing.T) {
 	plists := []struct {
-		name string
-		// lay leaves the service with no plist setup can use.
-		lay func(t *testing.T, w *world)
-		// said and short are how the service step says so where launchd
-		// has the service loaded, and in its error; unloaded where it
-		// hasn't, if otherwise.
+		name                  string
+		lay                   func(t *testing.T, w *world)
 		said, short, unloaded string
 	}{
 		{
@@ -1000,7 +946,6 @@ func TestTheServiceStepFailsWithNoPlistItCanUse(t *testing.T) {
 			short: "the service's plist can't be read back",
 		},
 	}
-	// What the step says after the plist's words, as fmt puts them in.
 	const (
 		leaves       = ": setup leaves it as it is, and switchboard service install writes the plist afresh\n"
 		leftLaunchds = "✗ Plist: %s, though launchd runs its router, pid 4242, which answers" + leaves
@@ -1014,19 +959,15 @@ func TestTheServiceStepFailsWithNoPlistItCanUse(t *testing.T) {
 	thirdDir := func(w *world) string { return filepath.Join(w.root, "third", "switchboard") }
 	shellsDir := func(w *world) string { return filepath.Join(w.root, "state", "switchboard") }
 	tests := []struct {
-		name string
-		// lay sets how launchd and the routers stand.
+		name     string
 		lay      func(w *world)
 		unloaded bool
-		// rows says what the step says, given the plist's words, and err what
-		// it fails with after its short words; but with no plist, where
-		// installsWithNoPlist is set, setup installs the service.
+		// A nil rowsNoService uses rows. With installsWithNoPlist, setup installs the service where
+		// there's no plist.
 		rows                func(said string) string
 		err                 string
 		installsWithNoPlist bool
-		// rowsNoService is rows where the plist's words say no service is
-		// installed, if otherwise.
-		rowsNoService func(said string) string
+		rowsNoService       func(said string) string
 	}{
 		{
 			name: "launchd's router answering",
@@ -1046,7 +987,6 @@ func TestTheServiceStepFailsWithNoPlistItCanUse(t *testing.T) {
 			unloaded: true,
 			rows:     func(said string) string { return fmt.Sprintf(byHand, said, notLoaded) },
 			err:      ", and a router run by hand answers: stop it, then run switchboard service install",
-			// No service is installed says launchd hasn't loaded it.
 			rowsNoService: func(said string) string {
 				return "✗ Router run by hand: " + said + ", and a router run some other way answers, pid 5000: setup leaves it as it is; " +
 					"stop the router run by hand, then run switchboard service install\n"
@@ -1131,7 +1071,6 @@ func TestTheServiceStepFailsWithNoPlistItCanUse(t *testing.T) {
 	}
 }
 
-// removePlist removes the service's plist, which launchd keeps loaded.
 func removePlist(t *testing.T, w *world) {
 	t.Helper()
 	if err := os.Remove(w.plist()); err != nil {
@@ -1139,9 +1078,6 @@ func removePlist(t *testing.T, w *world) {
 	}
 }
 
-// setsHomeEmpty has the service's plist set HOME empty in place of the
-// variable key, which held the directory dir under the world's root, so the
-// place it named is under HOME; or beside it, for "".
 func setsHomeEmpty(t *testing.T, w *world, key, dir string) {
 	t.Helper()
 	w.editPlist(t, func(plist string) string {
@@ -1158,25 +1094,18 @@ func setsHomeEmpty(t *testing.T, w *world, key, dir string) {
 
 func TestTheServiceStepCantWorkOutThePlacesOfAnEmptyHome(t *testing.T) {
 	const (
-		why = "where the service's router finds its state or its config can't be worked out from its plist (%s: the service's plist sets HOME empty, where the router finds no home directory)"
-		// short is how the step's error names the plist, as fmt puts in
-		// the place it can't work out.
-		short    = "the service's plist: %s: the service's plist sets HOME empty, where the router finds no home directory"
-		installs = "switchboard service install, run from the shell the router should use, installs it afresh\n"
-		state    = "locate state directory"
-		// plistRow and byHandRow are the rows the step says the plist's
-		// state in, as fmt puts in why.
+		why       = "where the service's router finds its state or its config can't be worked out from its plist (%s: the service's plist sets HOME empty, where the router finds no home directory)"
+		short     = "the service's plist: %s: the service's plist sets HOME empty, where the router finds no home directory"
+		installs  = "switchboard service install, run from the shell the router should use, installs it afresh\n"
+		state     = "locate state directory"
 		plistRow  = "✗ Plist: %s"
 		byHandRow = "✗ Router run by hand: %s"
 	)
 	unprinted := "launchctl print gui/" + strconv.Itoa(os.Getuid()) + "/io.github.leeovery.switchboard: Could not print: Input/output error (exit status 5)"
 	tests := []struct {
-		name string
-		// key and dir are the variable the plist sets HOME empty in place
-		// of, and the directory it held; place what can't be worked out.
-		key, dir, place string
-		lay             func(w *world)
-		// row is the row the step says it in, and want what follows why.
+		name               string
+		key, dir, place    string
+		lay                func(w *world)
 		row, want, wantErr string
 	}{
 		{
@@ -1202,7 +1131,6 @@ func TestTheServiceStepCantWorkOutThePlacesOfAnEmptyHome(t *testing.T) {
 			wantErr: ", and a router run by hand answers: stop it, then run switchboard service install",
 		},
 		{
-			// Launchd's router at a third state directory.
 			name: "the state directory, a router run by hand answering, launchd running another", key: "XDG_STATE_HOME", dir: "state", place: state,
 			lay: func(w *world) {
 				w.launchd.stateDir, w.launchd.byHand, w.launchd.byHandAt = filepath.Join(w.root, "third", "switchboard"), 5000, filepath.Join(w.root, "state", "switchboard")
@@ -1268,8 +1196,6 @@ func TestTheServiceStepCantWorkOutThePlacesOfAnEmptyHome(t *testing.T) {
 func TestTheServiceStepAsksTheRouterAtThePlistsStateDirectoryWhereItsConfigCantBeWorkedOut(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// The plist keeps its state elsewhere, where launchd's router answers;
-	// its config file is under the HOME it sets empty.
 	w.installedFrom(t, map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "custom")}, service.InstallOptions{Executable: w.switchboard})
 	setsHomeEmpty(t, w, "XDG_CONFIG_HOME", "config")
 	w.launchd.calls = nil
@@ -1301,8 +1227,6 @@ func TestTheServiceStepTakesTheConfigGivenForOneUnderAnEmptyHome(t *testing.T) {
 func TestTheServiceStepLeavesARouterBeforeItsPlacesWhereTheConfigGivenCouldntStart(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
-	// The plist's config is under the HOME it sets empty; the config given
-	// couldn't start a router; the router answers.
 	setsHomeEmpty(t, w, "XDG_CONFIG_HOME", "config")
 	w.configFlag = w.config
 	w.unstartable = errors.New("the config names no account")
@@ -1338,8 +1262,6 @@ func TestTheServiceStepSaysNothingOfPlacesWithNoRouterAnswering(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
 			w.done(t)
-			// The plist keeps its state apart from setup's; no router runs,
-			// and none could start.
 			w.installedFrom(t, map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "custom")}, service.InstallOptions{Executable: w.switchboard})
 			if drifted {
 				w.editPlist(t, withoutProcessType)
@@ -1360,9 +1282,7 @@ func TestTheServiceStepSaysNothingOfPlacesWithNoRouterAnswering(t *testing.T) {
 
 func TestTheServiceStepTakesTheRouterLaunchdStartsWhereverItAnswers(t *testing.T) {
 	tests := []struct {
-		name string
-		// drifted is whether the plist differs from the one this switchboard
-		// writes, so setup installs it again, rather than restarting it.
+		name    string
 		drifted bool
 		wantRan []string
 	}{
@@ -1373,8 +1293,6 @@ func TestTheServiceStepTakesTheRouterLaunchdStartsWhereverItAnswers(t *testing.T
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld(t)
 			w.done(t)
-			// launchctl setenv gives launchd the shell's state home, which the
-			// plist doesn't set; no router runs.
 			w.launchd.setenv = map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "state")}
 			w.editPlist(t, func(plist string) string {
 				return strings.Replace(plist, "\t\t<key>XDG_STATE_HOME</key>\n\t\t<string>"+filepath.Join(w.root, "state")+"</string>\n", "", 1)
@@ -1382,7 +1300,6 @@ func TestTheServiceStepTakesTheRouterLaunchdStartsWhereverItAnswers(t *testing.T
 			if tt.drifted {
 				w.editPlist(t, withoutProcessType)
 			} else {
-				// launchd's log where the plist's state directory has it.
 				w.editPlist(t, func(plist string) string {
 					return strings.ReplaceAll(plist, service.LogIn(filepath.Join(w.root, "state", "switchboard")), service.LogIn(filepath.Join(w.home, ".local", "state", "switchboard")))
 				})
@@ -1390,8 +1307,6 @@ func TestTheServiceStepTakesTheRouterLaunchdStartsWhereverItAnswers(t *testing.T
 			w.launchd.pid = 0
 			w.launchd.calls = nil
 
-			// Its places judged where it answered: the shell's state
-			// directory, which holds setup's tokens.
 			told := w.service(t)
 			const elsewhere = "! Elsewhere: launchd started the router where this shell keeps its state, not where the service's plist does: " +
 				"switchboard service install, run from the shell the router should use, lines them up\n"
@@ -1410,8 +1325,6 @@ func TestTheServiceStepTakesTheRouterLaunchdStartsWhereverItAnswers(t *testing.T
 	}
 }
 
-// stateApart is what the service step says of a router whose state
-// directory is apart from setup's.
 const stateApart = "! Elsewhere: the router uses another state directory than setup: switchboard service install, run from the shell the router should use, lines them up\n"
 
 func TestTheServiceStepSettlesAServiceStartedAgain(t *testing.T) {
@@ -1423,7 +1336,6 @@ func TestTheServiceStepSettlesAServiceStartedAgain(t *testing.T) {
 	w.launchd.pid = 0
 	w.launchd.calls = nil
 
-	// The router's state directory, apart from setup's, is said each time.
 	if first := w.service(t); !strings.HasPrefix(first, installedRow+updatedRow+"its plist had no ProcessType\n") || !strings.Contains(first, stateApart) {
 		t.Errorf("the service step said\n%s\nwant the service installed afresh, its state directory said apart", first)
 	}
@@ -1453,11 +1365,9 @@ func TestTheServiceStepReadsABinaryPlistBack(t *testing.T) {
 	w.done(t)
 	serviceEnv := map[string]string{"XDG_STATE_HOME": filepath.Join(w.root, "custom")}
 	written := w.installedFrom(t, serviceEnv, service.InstallOptions{Executable: w.switchboard, LogLevel: "debug"})
-	// As defaults writes it, adding a variable.
 	w.binary = strings.Replace(written, "\t</dict>\n\t<key>RunAtLoad</key>", "\t\t<key>HTTPS_PROXY</key>\n\t\t<string>http://proxy.example:8080</string>\n\t</dict>\n\t<key>RunAtLoad</key>", 1)
 	writeFile(t, w.plist(), "bplist00\xd1\x01\x02", 0o644)
 
-	// Its keys as plutil gives them, launchd's log among them, as written.
 	if told, want := w.service(t), stateApart+up(4243); told != want {
 		t.Errorf("the service step said\n%s\nwant\n%s", told, want)
 	}
@@ -1470,15 +1380,12 @@ func TestTheServiceStepSeesTheRouterInTheHomeThePlistSets(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
 	home := filepath.Join(w.root, "other")
-	// The state home unset, and a HOME added by hand, the token files there.
 	w.installedFrom(t, map[string]string{"XDG_STATE_HOME": ""}, service.InstallOptions{Executable: w.switchboard})
 	w.editPlist(t, func(plist string) string {
 		return strings.Replace(withoutProcessType(plist), "\t\t<key>CLAUDE_CONFIG_DIR</key>", "\t\t<key>HOME</key>\n\t\t<string>"+home+"</string>\n\t\t<key>CLAUDE_CONFIG_DIR</key>", 1)
 	})
 	w.launchd.stateDir = filepath.Join(home, ".local", "state", "switchboard")
 
-	// The router's copy, as its state directory, under the home the plist
-	// sets.
 	want := stateApart + installedRow + updatedRow + "its plist had another program in its ProgramArguments, no ProcessType, another StandardOutPath and another StandardErrorPath\n" + tokenless + up(4244)
 	if told := w.service(t); told != want {
 		t.Errorf("the service step said\n%s\nwant\n%s", told, want)
@@ -1514,7 +1421,6 @@ func TestTheServiceStepSaysSetupIsGivenAnotherConfigFile(t *testing.T) {
 	}
 }
 
-// rooted is env with every value's <root> the world's root.
 func (w *world) rooted(env map[string]string) map[string]string {
 	rooted := map[string]string{}
 	for key, value := range env {

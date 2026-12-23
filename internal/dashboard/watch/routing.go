@@ -11,13 +11,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// routing is the routing card's picker while it's open: card numbers the
-// routing cards opened, this one the last; session is the id of the session
-// a session's card routes, "" on new sessions'; the ids of the accounts a
-// key picked, in the config's order, none picking auto, once chosen says one
-// has, as picks says; the row the cursor is on; whether m is ticked; why its
-// last apply sent nothing, or the router refused it, until the picks change;
-// and what it knows of what its moves cost.
+// card counts the cards opened, so what comes back for an earlier one is known.
+// session is "" on new sessions' card. picked counts only once chosen is set, and then
+// none is auto.
 type routing struct {
 	card    int
 	session string
@@ -29,30 +25,20 @@ type routing struct {
 	priced  pricing
 }
 
-// pricing is what the routing card knows of what its moves cost: the
-// sessions views listed to price them, and the sessions the router listed
-// that they were listed of; and whether a listing runs, which a card opened
-// while it does waits on too.
+// listed was priced from the router's listing in of. listing outlives a card, so one
+// opened during a listing waits on it.
 type pricing struct {
 	listed  []views.ListedSession
 	of      []status.Session
 	listing bool
 }
 
-// costedMsg is the sessions views listed to price their moves, of the
-// sessions the router listed given.
 type costedMsg struct {
 	of     []status.Session
 	listed []views.ListedSession
 }
 
-// openRouting opens the routing card over the page, as p does, where the key
-// line lists p: on a session's page, the session's card, else new sessions';
-// picking what the pin standing names, as picks says, the cursor on the
-// first picked, and m clear. While the router doesn't answer, it opens
-// nothing, the key line saying why in its place, as the document's fallback
-// has it; nor on a session's page not yet built, which names no session to
-// route.
+// A session's page still loading names no session to route, so p opens nothing there.
 func (m Model) openRouting() (tea.Model, tea.Cmd) {
 	switch key, listed := m.pinKey(); {
 	case !listed:
@@ -75,8 +61,6 @@ func (m Model) openRouting() (tea.Model, tea.Cmd) {
 	return m.cover(routingOpen), nil
 }
 
-// routedPage is the page of the session a session's card routes, reporting
-// false where none is open, or the card is new sessions'.
 func (m Model) routedPage() (views.SessionPage, bool) {
 	if m.session == nil || m.routing.session == "" || m.session.shown.Page.Session != m.routing.session {
 		return views.SessionPage{}, false
@@ -84,9 +68,6 @@ func (m Model) routedPage() (views.SessionPage, bool) {
 	return m.session.shown.Page, true
 }
 
-// moment is the document on screen as it stands at now, as the policy
-// judges it: the moment of the message Update is taking in, where now is
-// when it came, as taking has it, else worked out afresh.
 func (m Model) moment(now time.Time) status.Moment {
 	if held := m.taking.moment; held.Of(m.doc, now, m.cfg.Policy) {
 		return held.Moment()
@@ -94,10 +75,7 @@ func (m Model) moment(now time.Time) status.Moment {
 	return m.doc.At(now, m.cfg.Policy)
 }
 
-// standing are the ids of the accounts the pin the card routes names as it
-// stands at the moment mo, whether they can be picked or not: on a session's
-// card, its own pin's, as its page has it; else the global pin's, as pinned
-// has them.
+// The pin named can include accounts that can't be picked.
 func (m Model) standing(mo status.Moment) []string {
 	if m.routing.session == "" {
 		return pinned(mo)
@@ -108,8 +86,6 @@ func (m Model) standing(mo status.Moment) []string {
 	return nil
 }
 
-// pinned are the ids of the accounts the global pin standing at the moment
-// mo names, in the config's order, whether they can be picked or not.
 func pinned(mo status.Moment) []string {
 	var ids []string
 	for _, a := range mo.Accounts {
@@ -120,11 +96,9 @@ func pinned(mo status.Moment) []string {
 	return ids
 }
 
-// sendable are the ids given that a pin can be sent with at the moment mo,
-// in the config's order: those of the accounts with a usable token, as the
-// router refuses a pin naming any without, as one that lost its token since
-// it was pinned. One held at its limit, or its token refused, can be sent,
-// as the router takes it.
+// The router refuses a whole pin if any account it names has no usable token, which an
+// account can lose after it was pinned. It takes one at its limit, or with its token
+// refused.
 func sendable(mo status.Moment, ids []string) []string {
 	var sent []string
 	for _, a := range mo.Accounts {
@@ -135,11 +109,8 @@ func sendable(mo status.Moment, ids []string) []string {
 	return sent
 }
 
-// picks are the ids of the accounts the routing card picks at the moment
-// mo, in the config's order, none picking auto: those a key picked, once one
-// has; till then, those the pin standing names, as standing has them, so a
-// card opened before an order lands, or before a pin's set from the command
-// line, follows the pin.
+// Until a key picks, the picks follow the pin, which an order still landing or the
+// command line can change under an open card.
 func (m Model) picks(mo status.Moment) []string {
 	if m.routing.chosen {
 		return m.routing.picked
@@ -147,11 +118,6 @@ func (m Model) picks(mo status.Moment) []string {
 	return m.standing(mo)
 }
 
-// routingKey acts on a key while the routing card is open, which takes
-// every key but ctrl+c: ↑ and ↓ move between its rows; space picks the row
-// the cursor is on; m ticks or clears moving the sessions running, on new
-// sessions' card; enter applies the picks; and esc closes the card,
-// changing nothing. The rest do nothing.
 func (m Model) routingKey(key string) (tea.Model, tea.Cmd) {
 	now := m.now()
 	mo := m.moment(now)
@@ -176,8 +142,6 @@ func (m Model) routingKey(key string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// ticking is r with m ticked or cleared, on new sessions' card: a session's
-// has no m.
 func (r routing) ticking() routing {
 	if r.session == "" {
 		r.move, r.refused = !r.move, nil
@@ -185,10 +149,6 @@ func (r routing) ticking() routing {
 	return r
 }
 
-// picking is r with the row with the given index picked, where it takes it,
-// as takes says: auto, clearing every account, those that can't be picked
-// among them; or an account, which clears auto: on a session's card, it
-// alone, picked; on new sessions', ticked or cleared.
 func (r routing) picking(rows []dashboard.RoutingRow, i int) routing {
 	switch row := rows[i]; {
 	case !r.takes(row):
@@ -204,15 +164,12 @@ func (r routing) picking(rows []dashboard.RoutingRow, i int) routing {
 	return r
 }
 
-// takes reports whether the row takes space: where it can be
-// picked; or where it can't, while it's picked, as a pin from the command
-// line can pick it, to clear it, never to pick it again.
+// A pin from the command line can name an account the card can't pick. Space clears
+// it, and can't pick it again.
 func (r routing) takes(row dashboard.RoutingRow) bool {
 	return row.Pickable || slices.Contains(r.picked, row.Account)
 }
 
-// toggled are the ids of the accounts picked with the account with the
-// given id ticked or cleared, in the order of the rows.
 func toggled(picked []string, id string, rows []dashboard.RoutingRow) []string {
 	var ids []string
 	for _, row := range rows {
@@ -223,12 +180,7 @@ func toggled(picked []string, id string, rows []dashboard.RoutingRow) []string {
 	return ids
 }
 
-// apply gives the router the picks, as enter does, for the session a
-// session's card routes, or new sessions: the accounts picked that can be
-// sent, as sendable says, in the config's order, moving the sessions running
-// as m is ticked; or, with none, auto, which moves none, m ticked or not.
-// Where it changes nothing of the pin standing, an account it names without
-// a token and all, it sends nothing, and closes the card.
+// With none to send, the order is auto, which moves none, m ticked or not.
 func (m Model) apply() (Model, tea.Cmd) {
 	mo := m.moment(m.now())
 	picked, move, session := m.picks(mo), m.routing.move, m.routing.session
@@ -242,21 +194,10 @@ func (m Model) apply() (Model, tea.Cmd) {
 	return m.command(order{session: session})
 }
 
-// alters reports whether applying the accounts picked, of which those sent
-// can be sent, with m ticked as move says, changes anything of the pin
-// standing now, which names those named: they're not those, or m is ticked
-// with accounts to send, to move the sessions running elsewhere to them.
-// With none to send, the order moves none, so m alone changes nothing.
 func alters(picked, named, sent []string, move bool) bool {
 	return !slices.Equal(picked, named) || move && len(sent) > 0
 }
 
-// routingCard is the routing card as the picker stands, its rows read afresh
-// from the document on screen at now, with the sessions listed, as the
-// request stream has moved and seen them since: those picked, those of them
-// enter leaves out of the order, as sendable says, and what the order moves;
-// on a session's card, the session, as its page has it, its directory shown
-// under the home the watch is given, and what moving it costs.
 func (m Model) routingCard(now time.Time) dashboard.RoutingCard {
 	r, mo := m.routing, m.moment(now)
 	rows := dashboard.RoutingRows(mo, m.sessions, m.traffic.stream(now))
@@ -277,8 +218,6 @@ func (m Model) routingCard(now time.Time) dashboard.RoutingCard {
 	return card
 }
 
-// closing closes a session's card once its page lists no p, as pinKey has
-// it, as once the session has ended, or once no page of its session shows.
 func (m Model) closing() (Model, tea.Cmd) {
 	if m.open != routingOpen || m.routing.session == "" {
 		return m, nil
@@ -291,9 +230,7 @@ func (m Model) closing() (Model, tea.Cmd) {
 	return m.uncover()
 }
 
-// moving is what the order enter sends moves, of the sessions listed,
-// priced as views listed them last: to the picks sent, those it can be sent
-// with, as sendable says; nothing while m is clear.
+// moving is nothing while m is clear.
 func (m Model) moving(sent []string) views.Moving {
 	if !m.routing.move {
 		return views.Moving{}
@@ -301,13 +238,8 @@ func (m Model) moving(sent []string) views.Moving {
 	return views.MovingTo(sent, m.sessions, m.routing.priced.listed)
 }
 
-// costing has views list the sessions the router lists, pricing their
-// moves, of their lines in the pool shown, as the store reads them, while
-// the routing card wants them: while it's open, m ticked, and
-// some session would move, where the sessions listed aren't placed as those
-// it last priced were, as views.SamePlaces compares them, whatever document
-// they came with. It starts none while one runs: the sessions are listed
-// again once it lands, where they've changed since.
+// One listing runs at a time. If the sessions changed during it, they're listed again
+// once it lands.
 func (m Model) costing() (Model, tea.Cmd) {
 	p := m.routing.priced
 	if m.open != routingOpen || p.listing || views.SamePlaces(m.sessions, p.of) {
@@ -324,9 +256,8 @@ func (m Model) costing() (Model, tea.Cmd) {
 	}
 }
 
-// costed takes in the sessions listed to price the routing card's moves:
-// the listing runs no more, and while the card is open, it prices them,
-// however many looks have come since it started.
+// A listing can land after the card closed, or after many looks. It prices whichever
+// card is open.
 func (m Model) costed(msg costedMsg) Model {
 	m.routing.priced.listing = false
 	if m.open == routingOpen {
@@ -335,14 +266,8 @@ func (m Model) costed(msg costedMsg) Model {
 	return m
 }
 
-// pinKey is p as the key line and help list it, and whether they list it:
-// where there's more than one account to pin to, or a pin stands, to clear
-// it, as the document on screen was read; on a session's page, while the
-// session runs, as its page draws it, where there's more than one account,
-// or its own pin stands, and it isn't loading; but never while the source
-// probes as asked,
-// reading no router to pin through, whether one answers or not. It's faint
-// while the router doesn't answer, as p then opens nothing.
+// With --probe there's no router to pin through, whether one answers or not, so p
+// isn't listed. If the router stops answering, p is faint.
 func (m Model) pinKey() (dashboard.Key, bool) {
 	key := pinWord
 	key.Off = !m.answering()

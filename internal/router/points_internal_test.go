@@ -18,19 +18,16 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// chartedAt is the time GET /history is asked at in tests: a Monday, 14:00
-// UTC, 50 minutes into session's window, which started at 13:10.
+// 50 minutes into session's window, which started at 13:10.
 var chartedAt = time.Date(2026, 9, 28, 14, 0, 0, 0, time.UTC)
 
-// weekStarted is when week's window started: a whole week before its reset.
 var weekStarted = time.Date(2026, 9, 25, 21, 0, 0, 0, time.UTC)
 
 func TestGETHistoryTakesAWindowAndAStep(t *testing.T) {
 	const tokenShaped = "sk-ant-oat01-fake_token-shaped"
 	tests := []struct {
-		name  string
-		query string
-		// wantErr is why the request is refused, "" when it's answered.
+		name    string
+		query   string
 		wantErr string
 	}{
 		{name: "without a window", query: "step=5m", wantErr: "give the window, such as window=5h"},
@@ -77,8 +74,7 @@ func TestGETHistoryTakesAWindowAndAStep(t *testing.T) {
 func TestGETHistoryGivesEachStepTheLastReadingAtOrBeforeIt(t *testing.T) {
 	clock := &testClock{}
 	r, _ := newChartedRouter(t, clock)
-	// Written out of the order they were read in, as after the clock was set
-	// back.
+	// Out of order, as after the clock was set back.
 	writeLines(t, r.history,
 		lineOf("work", using(session, 0.2), at13(31)),
 		lineOf("work", using(session, 0.1), at13(22)),
@@ -87,7 +83,6 @@ func TestGETHistoryGivesEachStepTheLastReadingAtOrBeforeIt(t *testing.T) {
 	readAs(r, clock, "work", chartedAt, using(session, 0.3))
 
 	got := historyAnswer(t, r, "window=5h&step=5m")
-	// The window started at 13:10, and was first read at 13:22.
 	want := AccountHistory{ID: "work", Start: at13(10), Points: []HistoryPoint{
 		{At: at13(25), Utilization: 0.1},
 		{At: at13(30), Utilization: 0.1},
@@ -115,8 +110,6 @@ func TestGETHistoryPlacesEachWindowAsItRunsNow(t *testing.T) {
 	tests := []struct {
 		name  string
 		query string
-		// taken are the readings the router takes in of work, in order, and
-		// lines those its history's files hold.
 		taken []readings.Reading
 		lines []readings.Reading
 		want  AccountHistory
@@ -219,8 +212,8 @@ func TestGETHistoryReadsTheDaysTheWindowSpansAndTheReadingsHeldSince(t *testing.
 	day := func(offset int, hour int) time.Time {
 		return time.Date(2026, 9, 26+offset, hour, 0, 0, 0, time.UTC)
 	}
-	// Compressed days, the second left in both forms as the router stopped
-	// compressing it, then a plain day.
+	// The second day is left in both forms, as if the router stopped while
+	// compressing it.
 	compressLines(t, dir,
 		lineOf("work", using(week, 0.35), day(0, 12)),
 		lineOf("work", using(week, 0.4), day(0, 14)),
@@ -253,7 +246,6 @@ func TestGETHistoryReadsTheDaysTheWindowSpansAndTheReadingsHeldSince(t *testing.
 func TestGETHistoryGivesEveryAccountConfiguredInOrderInUTC(t *testing.T) {
 	clock := &testClock{}
 	r, _ := newChartedRouter(t, clock)
-	// Work's session as an answer gave its reset, in a time zone of its own.
 	elsewhere := session
 	elsewhere.ResetsAt = session.ResetsAt.In(time.FixedZone("UTC+9", 9*60*60))
 	writeLines(t, r.history,
@@ -281,16 +273,15 @@ func TestAWindowsReadingsComeOnceEachFromTheDaysAroundItsSpan(t *testing.T) {
 	r, dir := newChartedRouter(t, clock)
 	date := func(t time.Time, offset int) string { return t.Local().AddDate(0, 0, offset).Format(time.DateOnly) }
 	read := func(u float64, at time.Time) readings.Reading { return lineOf("work", using(week, u), at) }
-	// Files named for the days around the week's span, as a change of time
-	// zone can name them, hold readings of the days beside them.
+	// A change of time zone can leave a day's readings in the file of the day
+	// beside it.
 	writeDay(t, dir, plainFile(date(weekStarted, -2)), linesOf(t, read(0.05, weekStarted.Add(-24*time.Hour))))
 	writeDay(t, dir, plainFile(date(weekStarted, -1)), linesOf(t, read(0.1, weekStarted.Add(time.Hour))))
 	writeDay(t, dir, plainFile(date(chartedAt, 1)), linesOf(t, read(0.6, chartedAt.Add(-30*time.Minute))))
 	writeDay(t, dir, plainFile(date(chartedAt, 2)), linesOf(t, read(0.65, chartedAt.Add(24*time.Hour))))
 	noon := func(day int, minute int) time.Time { return time.Date(2026, 9, day, 12, minute, 0, 0, time.UTC) }
 	compressLines(t, dir, lineOf("work", using(week, 0.35), noon(26, 0)), lineOf("work", using(week, 0.4), noon(26, 5)))
-	// The router stopped compressing the day after, before its plain file
-	// went.
+	// The router stopped compressing the day after, before its plain file went.
 	stopped := lineOf("work", using(week, 0.5), noon(27, 5))
 	compressLines(t, dir, lineOf("work", using(week, 0.45), noon(27, 0)), stopped)
 	writeLines(t, r.history,
@@ -310,8 +301,6 @@ func TestAWindowsReadingsComeOnceEachFromTheDaysAroundItsSpan(t *testing.T) {
 	}
 }
 
-// askHistory asks the router's control API for GET /history with the given
-// query, and returns the status it answers with, and what it answers.
 func askHistory(t *testing.T, r *Router, query string) (int, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -319,8 +308,6 @@ func askHistory(t *testing.T, r *Router, query string) (int, string) {
 	return rec.Code, rec.Body.String()
 }
 
-// historyAnswer asks the router's control API for GET /history with the
-// given query, which it must answer, and returns what it answers.
 func historyAnswer(t *testing.T, r *Router, query string) History {
 	t.Helper()
 	code, body := askHistory(t, r, query)
@@ -334,9 +321,7 @@ func historyAnswer(t *testing.T, r *Router, query string) History {
 	return h
 }
 
-// newChartedRouter builds a router of testConfigured on clock's time, its
-// readings history kept in a directory of the test's, which it returns, with
-// nothing writing it: what the router takes in is held in memory alone.
+// Nothing writes its history, so what the router takes in stays in memory.
 func newChartedRouter(t *testing.T, clock *testClock) (*Router, string) {
 	t.Helper()
 	r := newTestRouter(t, clock.read, &stubProber{})
@@ -345,32 +330,24 @@ func newChartedRouter(t *testing.T, clock *testClock) (*Router, string) {
 	return r, dir
 }
 
-// readAs has the router take in w, a window of the account with the given id,
-// as an answer read it at at, its clock then at at.
 func readAs(r *Router, clock *testClock, id string, at time.Time, w quota.Window) {
 	clock.now = at
 	r.state.record(id, []quota.Window{w}, r.state.mark())
 }
 
-// using is w, read using u of it.
 func using(w quota.Window, u float64) quota.Window {
 	w.Utilization = u
 	return w
 }
 
-// lineOf is the history's line of w, a window of the account with the given
-// id, as an answer read it at at.
 func lineOf(id string, w quota.Window, at time.Time) readings.Reading {
 	return readings.Of(id, []quota.Window{w}, at.UTC(), readings.FromAnswer)[0]
 }
 
-// at13 is the given minute past 13:00 on chartedAt's day.
 func at13(minute int) time.Time {
 	return time.Date(2026, 9, 28, 13, minute, 0, 0, time.UTC)
 }
 
-// writeLines appends read to the plain files of the history h, each to its
-// local day's, as the router does.
 func writeLines(t *testing.T, h *history, read ...readings.Reading) {
 	t.Helper()
 	lines := make(dayfile.Lines)
@@ -386,10 +363,8 @@ func writeLines(t *testing.T, h *history, read ...readings.Reading) {
 	}
 }
 
-// compressLines adds lines to the compressed files of the history in dir,
-// each local day's to its own, as a member of their own after any the file
-// holds, as compressing their plain files would: where the time zone puts the
-// lines of two calls on one day, it holds both.
+// Each call adds a gzip member of its own, as the router does if a day is
+// compressed twice.
 func compressLines(t *testing.T, dir string, lines ...readings.Reading) {
 	t.Helper()
 	byDay := make(map[string][]readings.Reading)

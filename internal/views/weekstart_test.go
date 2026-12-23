@@ -7,8 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A week begins at the start of its first day, the day weeks start on, as
-// the clocks put that day's midnight, in now's time zone.
 func TestAWeekBeginsAtItsFirstDaysStart(t *testing.T) {
 	london := loadZone(t, "Europe/London")
 	santiago := loadZone(t, "America/Santiago")
@@ -25,8 +23,7 @@ func TestAWeekBeginsAtItsFirstDaysStart(t *testing.T) {
 		{name: "a second before it", now: time.Date(2026, 10, 4, 23, 59, 59, 0, london), starts: time.Monday, want: time.Date(2026, 9, 28, 0, 0, 0, 0, london)},
 		{name: "the clocks gone back since it began", now: time.Date(2026, 10, 25, 12, 0, 0, 0, london), starts: time.Monday, want: time.Date(2026, 10, 19, 0, 0, 0, 0, london)},
 		{
-			// Chile's clocks went from 00:00 to 01:00 on Sunday 6 September
-			// 2026, so a week from Sunday starts at 01:00.
+			// Chile's clocks went from 00:00 to 01:00 on 6 September 2026.
 			name: "its first midnight the clocks went forward over", now: time.Date(2026, 9, 9, 12, 0, 0, 0, santiago), starts: time.Sunday,
 			want: time.Date(2026, 9, 6, 1, 0, 0, 0, santiago),
 		},
@@ -40,8 +37,6 @@ func TestAWeekBeginsAtItsFirstDaysStart(t *testing.T) {
 	}
 }
 
-// Accounts' this week and Runway's week stepped back to begin where a week
-// does.
 func TestThisWeekBeginsWhereAWeekDoes(t *testing.T) {
 	now := time.Date(2026, 10, 1, 14, 42, 7, 0, time.Local)
 	for _, starts := range []time.Weekday{time.Monday, time.Sunday, time.Saturday} {

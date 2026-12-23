@@ -12,12 +12,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// newWeek is the week work and spare read: a fifth used, resetting on Monday
-// 5 October at 10:00.
 var newWeek = quota.Window{Key: claude.WeekWindow, Label: claude.WindowLabel(claude.WeekWindow), Utilization: 0.2, ResetsAt: time.Date(2026, 10, 5, 10, 0, 0, 0, time.UTC)}
 
-// newDoc is the router's document at beyondNow, of work and spare, each
-// reading newWeek.
 func newDoc() status.Document {
 	doc := status.Document{GeneratedAt: beyondNow, Source: status.SourceRouter, Router: status.Health{Healthy: true}, Best: "work"}
 	for _, id := range []string{"work", "spare"} {
@@ -27,8 +23,6 @@ func newDoc() status.Document {
 	return doc.WorkedOut(claude.Policy())
 }
 
-// readAt are a reading of newWeek of the account with the given id at each
-// of the times given, oldest first.
 func readAt(id string, at ...time.Time) []readings.Reading {
 	var read []readings.Reading
 	for _, t := range at {
@@ -37,17 +31,8 @@ func readAt(id string, at ...time.Time) []readings.Reading {
 	return read
 }
 
-// A lane is new in the view where its account's first reading falls inside
-// it and the readings reach back before it, another account read by then:
-// its stretch runs from the lanes' first column to the last whose moment is
-// before that reading, since it. On the live week at Thursday 13:42, from
-// Wednesday 13:40, 136 columns of about 74 minutes, spare first read at 09:00
-// has 16 columns, the 16th's moment 08:48 and the 17th's 10:02. On a fresh
-// install, where every account's readings start inside the view, no lane is
-// new; nor is one read before the view; nor one removed and added again, its
-// history restored, its first reading old though nothing was read of it for
-// days; nor one not read yet. The lanes draw a new one, as the legend keys
-// it, only where one is.
+// The view's 136 columns are about 74 minutes each from Wednesday 13:40, so the
+// 16th's moment is 08:48 and the 17th's 10:02, either side of 09:00.
 func TestALaneIsNewWhereItsAccountsFirstReadingFallsInsideTheView(t *testing.T) {
 	monday, wednesday, thursday := time.Date(2026, 9, 28, 10, 0, 0, 0, time.UTC), time.Date(2026, 9, 30, 20, 0, 0, 0, time.UTC), time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -83,9 +68,6 @@ func TestALaneIsNewWhereItsAccountsFirstReadingFallsInsideTheView(t *testing.T) 
 	}
 }
 
-// The readings needn't come oldest first across accounts, as a tail carries
-// each window's run in before the rest: the first of them all and each
-// account's first are found wherever they fall.
 func TestALaneIsNewWhateverOrderTheReadingsCarriedInCome(t *testing.T) {
 	thursday := time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC)
 	read := slices.Concat(readAt("spare", thursday), readAt("work", time.Date(2026, 9, 28, 10, 0, 0, 0, time.UTC), beyondNow))

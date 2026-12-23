@@ -21,12 +21,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// readersNow is when the readers' tests read: the frames' moment, in the
-// local time zone, as the ledger files its days.
 var readersNow = time.Date(2026, time.October, 1, 14, 42, 7, 0, time.Local)
 
-// The readers' tests' sessions: today's, one of yesterday's and today's,
-// one of two days ago asked for by its id, and one of then that isn't.
 const (
 	sessionToday   = "aaaa0000-0000-4000-8000-000000000001"
 	sessionBoth    = "bbbb0000-0000-4000-8000-000000000002"
@@ -35,8 +31,6 @@ const (
 	sessionChecked = "eeee0000-0000-4000-8000-000000000005"
 )
 
-// heldLine is a request of the session given, on work, arriving at at, of the
-// kind given, held as the ledger writes it.
 func heldLine(t *testing.T, request, session, kind string, at time.Time) ledger.Held {
 	t.Helper()
 	l := ledger.Line{
@@ -52,14 +46,11 @@ func heldLine(t *testing.T, request, session, kind string, at time.Time) ledger.
 	return ledger.Held{Line: l, JSON: data}
 }
 
-// readersAt is readersNow moved by the days given to the clock given.
 func readersAt(days, hour, minute, second int) time.Time {
 	return clockAt(readersNow, days, hour, minute, second)
 }
 
-// heldRecords are the readers' tests' records: lines of two days ago,
-// yesterday and today, one arriving after now, one of today's arriving
-// before another written ahead of it, and a quota check of two days ago.
+// One line arrives after now, and one of today's arrives before another written ahead of it.
 func heldRecords(t *testing.T) *records {
 	t.Helper()
 	return &records{
@@ -89,7 +80,6 @@ func heldRecords(t *testing.T) *records {
 	}
 }
 
-// requestsOf are the ids of the requests held.
 func requestsOf(held []ledger.Held) []string {
 	var ids []string
 	for _, h := range held {
@@ -98,17 +88,11 @@ func requestsOf(held []ledger.Held) []string {
 	return ids
 }
 
-// fileLedger writes the records' lines that arrived by now into a state
-// directory of the test's own, as the ledger files them, and returns a
-// Follower of it, by now's clock: the real reader the records' ledger reads
-// as.
 func fileLedger(t *testing.T, r *records, now func() time.Time) *ledger.Follower {
 	t.Helper()
 	return ledger.NewFollower(filedState(t, r, now), now, r.caps, views.DigestVersion, slog.New(slog.DiscardHandler))
 }
 
-// filedState is a state directory of the test's own, holding the records'
-// lines that arrived by now, as the ledger files them.
 func filedState(t *testing.T, r *records, now func() time.Time) string {
 	t.Helper()
 	state := t.TempDir()
@@ -159,8 +143,6 @@ func TestTheRecordsLedgerGivesTheDaysBeforeTodaysAsHeldAndTodaysSummarised(t *te
 	}
 }
 
-// The records' ledger begins on the first day it holds a summary of, else
-// today, as Days gives them.
 func TestTheRecordsLedgerBeginsOnTheFirstDayItGives(t *testing.T) {
 	r := heldRecords(t)
 	l, _, _ := r.readers(func() time.Time { return readersNow })
@@ -186,7 +168,7 @@ func TestTheRecordsLedgerSummarisesTodayAsAFollowerOfItsFilesDoes(t *testing.T) 
 	r := heldRecords(t)
 	now := func() time.Time { return readersNow }
 	l, _, _ := r.readers(now)
-	// The Follower summarises with no readings history, its files having none.
+	// The Follower's files hold no readings history.
 	r.readings = nil
 	want := fileLedger(t, r, now).Days(readersNow)
 	want[0].Bytes = ledger.Bytes{}
@@ -195,11 +177,6 @@ func TestTheRecordsLedgerSummarisesTodayAsAFollowerOfItsFilesDoes(t *testing.T) 
 	}
 }
 
-// The records' ledger gives the summaries it holds of the days asked for,
-// and tells where one of them has lines but none, as a Follower of its
-// files, summarised alike, does: of two days ago, summarised, held; of
-// yesterday's lines and today's, summarised by none, untold; of a day of no
-// lines, and one after today, none needed.
 func TestTheRecordsLedgerTellsTheSummariesItHoldsAsAFollowerOfItsFilesDoes(t *testing.T) {
 	r := heldRecords(t)
 	now := func() time.Time { return readersNow }
@@ -400,8 +377,6 @@ func TestTheRecordsReadingsAreThoseReadInTheSpanByNowInTheOrderRead(t *testing.T
 	}
 }
 
-// The records' readings history begins on the day of the first reading read
-// by now, as a Reader's begins on its oldest file's: none before one is.
 func TestTheRecordsReadingsBeginOnTheDayOfTheFirstReadByNow(t *testing.T) {
 	for _, tt := range []struct {
 		name string

@@ -9,21 +9,15 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Event is news from the router that something outside it may want to act
-// on, such as by notifying the user: SessionStarted, LimitReached,
-// LimitLifted, Moved, Refused, RefusalLifted, ReadHeld, ForeignToken,
-// HealthChanged, Primed, RestartDue, RestartHeld, Pinned or Unpinned.
-// Config.Events hears each as it happens.
+// Event is news from the router, which Config.Events hears. An event's Pool is
+// "" in a config from before pools, and its Dir and Project are "" if none was
+// named.
 type Event interface {
 	event()
 }
 
-// SessionStarted is a session first remembered, for its requests of Model:
-// the first of them answered with success, as its answer comes, on Account,
-// where the session went as the routed line's Reason says, within Pool, the
-// id of the pool its request was routed within: none in a config from before
-// pools. Dir is the directory it runs in, and Project its project, as its
-// assignment has them: "" where none was named.
+// SessionStarted comes as a session's first request of Model is answered with
+// success.
 type SessionStarted struct {
 	Session string
 	Model   string
@@ -34,15 +28,10 @@ type SessionStarted struct {
 	Project string
 }
 
-// LimitReached is an account's limit reached, as the upstream answered a
-// request on it: Windows are the keys of those it's reached in, which can be
-// none when only its overall verdict said so, and Until is when the account is
-// to have room again. Limit is the limit's identity, which it keeps while it
-// holds, and a new limit takes afresh: one reached while none holds, or
-// naming windows the one that holds names none of. Again is set when it's
-// the limit that holds, reached again, which now holds as Windows and Until
-// say. Resets is when it lifts off each window it lifts off before Until, by
-// key, as the status document's Limit gives them.
+// LimitReached has no Windows if the upstream gave only its overall verdict.
+// Limit identifies the limit while it holds. Again means that same limit was
+// reached again, and now holds as Windows and Until say. Resets has only the
+// windows that lift before Until.
 type LimitReached struct {
 	Account string
 	Windows []string
@@ -52,31 +41,18 @@ type LimitReached struct {
 	Again   bool
 }
 
-// asLimit is the limit reached, as the status document gives one.
 func (e LimitReached) asLimit() status.Limit {
 	return status.Limit{ID: e.Limit, Windows: e.Windows, Until: e.Until, Resets: e.Resets}
 }
 
-// LimitLifted is the limit an account reached lifting on Account before its
-// time, Limit its identity, as LimitReached gave it: the answer to a request
-// sent since, or a probe, read with room each window it was reached in, or
-// those it was to end with, or, of a limit last reached in none named, the
-// account took a request.
+// LimitLifted is a limit lifting before its time.
 type LimitLifted struct {
 	Account string
 	Limit   int
 }
 
-// Moved is a session's requests of a model moving to another account, and
-// why, as the routed line's reason says. Held is what held the request back
-// on From, as the choice that moved the session found it, where the session
-// had to leave From as it couldn't take the request, its own pin yielding
-// from it included: zero for a move by choice, as by pin or after an idle
-// hour, whatever held From back, and where only From's windows left it no
-// room, with no limit reached. Limit is the identity of the limit that held
-// the request back, as LimitReached gives it, where Held is HeldByLimit, and
-// zero otherwise. Dir is the directory the session runs in, and Project its
-// project, as its assignment has them once moved: "" where none was named.
+// Moved has a zero Held for a move by choice, or if From only ran out of room
+// with no limit reached. Limit is zero unless Held is HeldByLimit.
 type Moved struct {
 	Session string
 	Model   string
@@ -85,40 +61,29 @@ type Moved struct {
 	Reason  string
 	Held    Hold
 	Limit   int
-	// HeldSince is when the refusals of the account's read that hold it
-	// began, of a move its hold forced, as the state has them, which picks
-	// out the hold it counts in: zero for any other move.
+	// When the hold that forced the move began, which picks out that hold. Zero
+	// for any other move.
 	HeldSince time.Time
 	Dir       string
 	Project   string
-	// Pool is the id of the pool the request was routed within, as the
-	// accounts' view had it: none in a config from before pools.
-	Pool string
+	Pool      string
 }
 
-// Hold is what held a request back on an account it couldn't go out on,
-// which forces a session there to move: zero for nothing.
+// Hold is what held a request back on an account. Zero is nothing.
 type Hold int
 
 const (
-	// HeldByLimit is a limit the account reached.
 	HeldByLimit Hold = iota + 1
-	// HeldByReserve is the account's reserve, which its windows have
-	// reached: the account is at its cap.
 	HeldByReserve
-	// HeldByRefusal is the upstream refusing the account's token, or the
-	// request's model family on it.
+	// HeldByRefusal is the upstream refusing the account's token, or a model
+	// family on it.
 	HeldByRefusal
-	// HeldByRead is the API refusing the account's last read, which holds
-	// it back from every request till a read comes back clean.
+	// HeldByRead is the API refusing the last read of the account's usage.
 	HeldByRead
 )
 
-// Refused is the upstream refusing the request with the id Request on an
-// account, answering with Status: its token, which holds back every request,
-// or, when Family is set, the request alone, which holds back the requests of
-// that model family, either until Until, unless RefusalLifted tells of it
-// lifting sooner.
+// Refused has a "" Family if the account's token is refused, which holds back
+// every request.
 type Refused struct {
 	Account string
 	Status  int
@@ -127,28 +92,19 @@ type Refused struct {
 	Request string
 }
 
-// RefusalLifted is a refusal on Account lifting before its time: of every
-// request, its token refused, when Family is "", as the account goes out on
-// another token, each such refusal in force; or of the requests of Family,
-// as the request with the id Request, which the upstream refused there, was
-// refused on every account it went out on, which says more of the request
-// than of the accounts.
+// RefusalLifted is a refusal lifting before its time, the token's if Family is
+// "". A family's lifts if its request was refused on every account it went out
+// on, as that says more of the request than of the accounts.
 type RefusalLifted struct {
 	Account string
 	Family  string
 	Request string
 }
 
-// ReadHeld is an account held back from every request as the API refused a
-// probe's read of it, none refused before it since a read came back clean:
-// Refused says why, and Status is the status the API answered with, 0 where
-// its failure didn't say. It's told as the hold starts alone, not as reads
-// are refused again while it holds, nor as a restart finds in the state file
-// a hold told before; its lift is room again, as the accounts are looked at.
-// Late is a hold the state file kept, never told, as a router from before
-// kept it, told once as the router starts, and Since when it began, zero
-// where that's unknown: Status is 0, as nothing kept it. One told late is
-// old news, which no notification posts.
+// ReadHeld comes only as a hold starts. Status is 0 if unknown. Late is a hold
+// that a router from before kept in the state file without telling it: it's old
+// news, so no notification posts it. Since is then when it began, zero if
+// unknown.
 type ReadHeld struct {
 	Account string
 	Refused quota.ReadRefusal
@@ -157,51 +113,35 @@ type ReadHeld struct {
 	Since   time.Time
 }
 
-// ForeignToken is the token of Account found to be another subscription's,
-// as a probe on it named another organization than the account's: nothing
-// goes out on the account till a probe on a token it holds finds its own. It
-// tells of each finding once, not of every probe that finds it so again.
+// ForeignToken is Account's token found by a probe to be another
+// subscription's. Each finding is told once.
 type ForeignToken struct {
 	Account string
 }
 
-// HealthChanged is the router turning unhealthy, saying why, or healthy
-// again.
 type HealthChanged struct {
 	Healthy bool
 	Reason  string
 }
 
-// Primed is a prime starting an account's window with the key Window, which
-// resets at ResetsAt, zero when the prime didn't read it.
+// ResetsAt is zero if the prime didn't read it.
 type Primed struct {
 	Account  string
 	Window   string
 	ResetsAt time.Time
 }
 
-// RestartDue is a restart falling due, for Reason, such as "config changed",
-// as the status document's restart gives it.
 type RestartDue struct {
 	Reason string
 }
 
-// RestartHeld is the restart due, for Reason, held, as the router's binary
-// refuses to start, saying why: Refusal. It tells of the refusal, and of a
-// restart falling due again while the refusal still holds it.
 type RestartHeld struct {
 	Reason  string
 	Refusal string
 }
 
-// Pinned is routing set by hand: where Session is "", the pool's pin, to
-// Accounts, in the order configured, Account the first of them, moving the
-// pool's running sessions too where Move is set, and having cleared the own
-// pin of every session in the pool where Force is; else that session's own
-// pin, to Account, Dir the directory the session runs in and Project its
-// project, in the pool, as sessions.placeIn has them. By says who set it.
-// Pool is the id of the pool: the pin's, or the session's; none in a config
-// from before pools.
+// Pinned is a pool's pin if Session is "", and Account is then the first of
+// Accounts. Otherwise it's that session's own pin, to Account.
 type Pinned struct {
 	Accounts    []string
 	Account     string
@@ -213,13 +153,8 @@ type Pinned struct {
 	Pool        string
 }
 
-// Unpinned is routing given back to the router: where Session is "", the
-// pool's pin cleared, which named Accounts, none when only Force cleared
-// anything, with the own pin of every session in the pool where Force is
-// set; else that session's own pin cleared, which named Account, Dir the
-// directory the session runs in and Project its project, in the pool, as
-// sessions.placeIn has them. By says who cleared it. Pool is the id of the
-// pool, as Pinned's is.
+// Unpinned is a pool's pin cleared if Session is "", with no Accounts if only
+// Force cleared anything. Otherwise it's that session's own pin.
 type Unpinned struct {
 	Accounts []string
 	Account  string
@@ -246,8 +181,6 @@ func (RestartHeld) event()    {}
 func (Pinned) event()         {}
 func (Unpinned) event()       {}
 
-// hearing returns what hears each event with every one of listeners that
-// isn't nil, in turn.
 func hearing(listeners ...func(Event)) func(Event) {
 	listeners = slices.DeleteFunc(listeners, func(l func(Event)) bool { return l == nil })
 	return func(e Event) {
@@ -257,8 +190,6 @@ func hearing(listeners ...func(Event)) func(Event) {
 	}
 }
 
-// limitMoves is a limit an account reached, as each time it's reached again
-// while it holds joins it, and the sessions it has moved.
 type limitMoves struct {
 	LimitReached
 	moves
@@ -270,16 +201,14 @@ func newLimitMoves(e LimitReached) *limitMoves {
 	return m
 }
 
-// join takes in the limit reached again while it holds: in other windows,
-// perhaps, and until later. The news of a limit can come after the news of
-// it reached again, so it holds until the latest it's told of.
+// The news of a limit can come after the news of it reached again, so it holds
+// until the latest time told.
 func (m *limitMoves) join(e LimitReached) {
 	l := reachedToo(m.asLimit(), e.asLimit(), score.Later)
 	m.Windows, m.Until, m.Resets = l.Windows, l.Until, l.Resets
 }
 
-// limitIn is the limit in windows which lifts off each as lifts says, and ends
-// as the last of them does: in none, as lifts says of "".
+// lifts is asked of "" if windows is empty.
 func limitIn(windows []string, lifts func(key string) time.Time) status.Limit {
 	if len(windows) == 0 {
 		return status.Limit{Until: lifts("")}
@@ -296,21 +225,17 @@ func limitIn(windows []string, lifts func(key string) time.Time) status.Limit {
 	return l
 }
 
-// reachedToo is l, reached again as more says while it holds: in the windows
-// of both, lifting off each as of says, given when l does and when more does,
-// zero for one that names others alone.
+// of is given a zero time for a window only one of the two names.
 func reachedToo(l, more status.Limit, of func(l, more time.Time) time.Time) status.Limit {
 	both := limitIn(withEach(l.Windows, more.Windows...), func(key string) time.Time { return of(l.LiftsOff(key), more.LiftsOff(key)) })
 	both.ID = l.ID
 	return both
 }
 
-// endedBy is l, ending at end where it would hold past it.
 func endedBy(l status.Limit, end time.Time) status.Limit {
 	return limitIn(l.Windows, func(key string) time.Time { return score.Earlier(l.LiftsOff(key), end) })
 }
 
-// withTime is times, made where it's nil, with at as key's.
 func withTime(times map[string]time.Time, key string, at time.Time) map[string]time.Time {
 	if times == nil {
 		times = make(map[string]time.Time)
@@ -319,7 +244,6 @@ func withTime(times map[string]time.Time, key string, at time.Time) map[string]t
 	return times
 }
 
-// withEach returns keys with each of more that isn't among them after them.
 func withEach(keys []string, more ...string) []string {
 	for _, key := range more {
 		if !slices.Contains(keys, key) {
@@ -329,15 +253,10 @@ func withEach(keys []string, more ...string) []string {
 	return keys
 }
 
-// moves are the sessions a limit, a cap, a refusal or a hold has moved, each
-// once, with the accounts they went to, each once, in the order they came.
 type moves struct {
 	sessions, to []string
 }
 
-// add takes in a session moved to the account with the id to, reporting
-// whether it changed what the event of what moved it gives: how many
-// sessions it moved, or where they went.
 func (m *moves) add(session, to string) bool {
 	count, went := m.moved()
 	if !slices.Contains(m.sessions, session) {
@@ -350,8 +269,7 @@ func (m *moves) add(session, to string) bool {
 	return nowCount != count || nowWent != went
 }
 
-// moved returns how many sessions have moved, and the account they went to
-// when they all went to one, "" otherwise.
+// to is "" unless they all went to one account.
 func (m *moves) moved() (count int, to string) {
 	if len(m.to) == 1 {
 		to = m.to[0]

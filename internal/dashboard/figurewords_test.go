@@ -10,15 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// usd is an amount of dollars, as the ledger counts money.
 func usd(dollars float64) *ledger.Picodollars {
 	p := ledger.Picodollars(math.Round(dollars * 1e12))
 	return &p
 }
 
-// A worth is written to the dollar, its thousands set apart, in the ink its
-// row gives it: a faint + after it where part is unpriced, unpriced where
-// all is, and a dash for none.
 func TestAWorthIsWrittenToTheDollar(t *testing.T) {
 	k := mutedInk
 	tests := []struct {
@@ -41,9 +37,6 @@ func TestAWorthIsWrittenToTheDollar(t *testing.T) {
 	}
 }
 
-// Against its price is to a tenth, a half to the even one, bold, in
-// state.positive at 1× or more as it's written, and accent.attention under; a
-// dash where there's none.
 func TestAgainstItsPriceIsColouredAsItsWritten(t *testing.T) {
 	tests := []struct {
 		ratio *float64
@@ -64,8 +57,6 @@ func TestAgainstItsPriceIsColouredAsItsWritten(t *testing.T) {
 	}
 }
 
-// A share is a whole percentage, in the ink its figure gives it; a dash
-// where it isn't known.
 func TestAShareIsAWholePercentage(t *testing.T) {
 	if got, want := shareSaid(new(0.214), strongInk), (line{{"21%", strongInk}}); !slices.Equal(got, want) {
 		t.Errorf("a share of 0.214 reads %+v, want %+v", got, want)
@@ -75,8 +66,6 @@ func TestAShareIsAWholePercentage(t *testing.T) {
 	}
 }
 
-// What a page says as views words it is drawn in its ink, each figure among
-// it a figure, so a wrap never breaks it, and the rest words.
 func TestWordsViewsSayAreDrawnTheirFiguresFigures(t *testing.T) {
 	got := saidParts(views.ShortOnOutOf(6, 7), mutedInk)
 	want := []part{wordsIn("short on ", mutedInk), figureIn("6", mutedInk), wordsIn(" of ", mutedInk), figureIn("7", mutedInk)}
@@ -85,8 +74,6 @@ func TestWordsViewsSayAreDrawnTheirFiguresFigures(t *testing.T) {
 	}
 }
 
-// A family is named with its first letter capital, cleaned, after its dot
-// in its hue, or text.muted for one without a hue of its own.
 func TestAFamilyIsNamedAfterItsDot(t *testing.T) {
 	tests := []struct {
 		family string

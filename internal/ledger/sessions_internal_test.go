@@ -7,9 +7,7 @@ import (
 	"time"
 )
 
-// The lines filed under the days asked are given afresh, the lines held left
-// as they are, in their order, as a read goes on holding them to read more
-// days into once a session's base falls.
+// The read goes on using held, to read more days once a session's base falls.
 func TestTheLinesFiledOnTheDaysAskedAreGivenAfresh(t *testing.T) {
 	at := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)
 	held := []filed{
@@ -47,9 +45,6 @@ func TestTheLinesFiledOnTheDaysAskedAreGivenAfresh(t *testing.T) {
 	}
 }
 
-// The sessions given each have their lines oldest first, copied from where
-// the read held them, and the read lets go of each session's lines as it's
-// given, holding none once every one is.
 func TestTheSessionsGivenAreLetGoOfByTheRead(t *testing.T) {
 	at := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)
 	near := []string{"2026-10-05"}

@@ -27,12 +27,10 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// historyQueue is how many takings in of readings the history's writer
-// queues, as readings' tests hold it to.
+// The size of the queue of readings' writer, which its own tests hold it to.
 const historyQueue = 1024
 
-// keeping has h write what's noted to it, and returns what stops it, once it
-// has written everything noted before.
+// stop returns once everything noted before it is written.
 func keeping(t *testing.T, h *history) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -47,26 +45,19 @@ func keeping(t *testing.T, h *history) (stop func()) {
 	}
 }
 
-// dayFile is one of the readings history's two files of a local day, by the
-// day's date: its plain file, readings-<date>.jsonl, or its compressed file,
-// readings-<date>.jsonl.gz.
 type dayFile struct {
 	date       string
 	compressed bool
 }
 
-// plainFile is the history's plain file of the local day with the given date.
 func plainFile(date string) dayFile {
 	return dayFile{date: date}
 }
 
-// compressedFile is the history's compressed file of the local day with the
-// given date.
 func compressedFile(date string) dayFile {
 	return dayFile{date: date, compressed: true}
 }
 
-// name is the file's name.
 func (f dayFile) name() string {
 	name := "readings-" + f.date + ".jsonl"
 	if f.compressed {
@@ -75,18 +66,14 @@ func (f dayFile) name() string {
 	return name
 }
 
-// historyOf is the readings history's plain file of the local day t falls on,
-// in dir.
 func historyOf(dir string, t time.Time) string {
 	return filepath.Join(dir, plainFile(t.Local().Format(time.DateOnly)).name())
 }
 
-// workRead is work's session as an answer read it at at, at u of its use.
 func workRead(at time.Time, u float64) readings.Reading {
 	return readings.Reading{At: at.UTC(), Account: "work", Key: "5h", Utilization: u, ResetsAt: session.ResetsAt, Source: readings.FromAnswer}
 }
 
-// linesOf returns read as the history's lines.
 func linesOf(t *testing.T, read ...readings.Reading) string {
 	t.Helper()
 	var lines strings.Builder
@@ -101,7 +88,6 @@ func linesOf(t *testing.T, read ...readings.Reading) string {
 	return lines.String()
 }
 
-// gzipOf returns texts compressed, a gzip member each, one after another.
 func gzipOf(t *testing.T, texts ...string) []byte {
 	t.Helper()
 	var data bytes.Buffer
@@ -117,8 +103,6 @@ func gzipOf(t *testing.T, texts ...string) []byte {
 	return data.Bytes()
 }
 
-// writeDay writes the history's file f in dir, holding lines: compressed, as
-// a gzip member of their own, when f is.
 func writeDay(t *testing.T, dir string, f dayFile, lines string) {
 	t.Helper()
 	data := []byte(lines)
@@ -130,8 +114,6 @@ func writeDay(t *testing.T, dir string, f dayFile, lines string) {
 	}
 }
 
-// holdsDay reports whether the history in dir holds a file of the local day
-// with the given date, plain or compressed.
 func holdsDay(dir, date string) bool {
 	for _, f := range []dayFile{plainFile(date), compressedFile(date)} {
 		if _, err := os.Stat(filepath.Join(dir, f.name())); err == nil {
@@ -189,7 +171,6 @@ func TestTheHistoryKeepsADaysFilesAsLongAsTheConfigSays(t *testing.T) {
 	tests := []struct {
 		name string
 		keep time.Duration
-		// days is how many days a day's files are kept once it has ended.
 		days int
 	}{
 		{name: "400 days where it doesn't say", days: 400},
@@ -202,8 +183,7 @@ func TestTheHistoryKeepsADaysFilesAsLongAsTheConfigSays(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			// kept says whether a day's files are kept, by how many days before
-			// today it is. Those past keeping are compressed as well as plain.
+			// By how many days before today the day is.
 			kept := map[int]bool{0: true, tt.days: true, tt.days + 1: false, tt.days + 30: false}
 			for back, stays := range kept {
 				writeDay(t, dir, plainFile(dateOf(back)), lines)
@@ -211,8 +191,8 @@ func TestTheHistoryKeepsADaysFilesAsLongAsTheConfigSays(t *testing.T) {
 					writeDay(t, dir, compressedFile(dateOf(back)), lines)
 				}
 			}
-			// Anything but the history's own is left alone, as a compressed file
-			// left half written.
+			// Not the history's own, among them a compressed file left half
+			// written.
 			others := []string{"notes.txt", "readings-soon.jsonl", "." + compressedFile(dateOf(tt.days+1)).name() + ".2961577413"}
 			for _, name := range others {
 				if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
@@ -240,8 +220,7 @@ func TestTheHistoryKeepsADaysFilesAsLongAsTheConfigSays(t *testing.T) {
 func TestTheRecentRatesOutlastARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	dir := filepath.Join(t.TempDir(), "history")
-	// Over 20 minutes, work's session rises at 30% an hour, and its week at
-	// 3%.
+	// Over 20 minutes the session rises at 30% an hour, and the week at 3%.
 	clock := &testClock{now: start}
 	before := newTestFile(clock.read, testAccounts())
 	before.load(path)
@@ -266,7 +245,7 @@ func TestTheRecentRatesOutlastARestart(t *testing.T) {
 	if kept := after.state.seed(restarted.readBack(now)); kept != 6 {
 		t.Errorf("took up %d readings, want the 6 of the last half hour", kept)
 	}
-	// A minute on from the last reading, the rise is over 21 minutes.
+	// The last reading is a minute old, so the rise is over 21 minutes.
 	since := (21 * time.Minute).Hours()
 	if got, want := after.state.document().Accounts[0].Rates, []status.Rate{{Window: "5h", Rate: 0.1 / since}, {Window: "7d", Rate: 0.01 / since}}; !sameRates(got, want) {
 		t.Errorf("after the restart, work's recent rates are %+v, want %+v, as before it", got, want)
@@ -282,8 +261,8 @@ func TestTheRecentRatesOutlastARestartAfterAnImportMergedReadingsOutOfTime(t *te
 	h := newHistory(config.History{}, at(now))
 	h.open(dir)
 	stop := keeping(t, h)
-	// The Mac read work's session at 55% and 60%; another Mac read it at 50%
-	// before both, and its readings are merged in after them.
+	// Another Mac read it at 50% before both, and its readings are merged in
+	// after them.
 	writeLines(t, h, workRead(start.Add(10*time.Minute), 0.55), workRead(start.Add(20*time.Minute), 0.6))
 	staged := filepath.Join(t.TempDir(), "readings.jsonl.gz")
 	if err := os.WriteFile(staged, gzipOf(t, linesOf(t, workRead(start, 0.5))), 0o600); err != nil {
@@ -302,15 +281,14 @@ func TestTheRecentRatesOutlastARestartAfterAnImportMergedReadingsOutOfTime(t *te
 	read.Utilization = 0.6
 	s.usage["work"].windows["5h"] = read
 	s.seed(h.readBack(now))
-	// The rise from 50% is over the 21 minutes since it was read.
+	// From 50%, 21 minutes ago.
 	if pace, ok := s.usage["work"].pace(testPolicy, now); !ok || !pace.Recent || math.Abs(pace.Rate-0.1/(21*time.Minute).Hours()) > 1e-9 {
 		t.Errorf("after the restart, work's session is used at %+v, %v, want its recent rate, its readings taken up in time order", pace, ok)
 	}
 }
 
 func TestAQuietAccountStaysQuietAcrossARestart(t *testing.T) {
-	// Work's session was last read two hours before the restart, and hasn't
-	// been used since.
+	// It hasn't been used since.
 	now := start.Add(2 * time.Hour)
 	dir := t.TempDir()
 	h := newHistory(config.History{}, at(now))
@@ -327,8 +305,7 @@ func TestAQuietAccountStaysQuietAcrossARestart(t *testing.T) {
 }
 
 func TestARiseAcrossAGapInTheHistoryIsSpreadOverItAfterARestart(t *testing.T) {
-	// Work's session was last read two hours before the restart, then a
-	// probe read the use outside the router it came to since, just before.
+	// A probe has just read use made outside the router since.
 	now := start.Add(2 * time.Hour)
 	dir := t.TempDir()
 	h := newHistory(config.History{}, at(now))
@@ -350,14 +327,12 @@ func TestARiseAcrossAGapInTheHistoryIsSpreadOverItAfterARestart(t *testing.T) {
 
 func TestReadingBackTakesTheTwoNewestDays(t *testing.T) {
 	now := time.Date(2026, 9, 29, 0, 10, 0, 0, time.Local)
-	// The router stopped while it compressed a day ten days back, once it had
-	// written the day's compressed file, before it removed its plain one, which
-	// holds the last two of these. Read twice, they'd fall back from 0.45 to
-	// 0.3, as a reset by hand does.
+	// The router stopped after it wrote the day's compressed file, before it
+	// removed the plain one. The plain one holds the last two of these. Read
+	// twice, they'd fall from 0.45 to 0.3, as after a reset by hand.
 	stopped := []readings.Reading{workRead(now.Add(-240*time.Hour), 0.2), workRead(now.Add(-239*time.Hour), 0.3), workRead(now.Add(-238*time.Hour), 0.45)}
 	tests := []struct {
-		name string
-		// files are the readings each of the history's files holds.
+		name  string
 		files map[dayFile][]readings.Reading
 		want  []readings.Reading
 	}{
@@ -428,8 +403,7 @@ func TestTheHistoryGivesTheLedgerTheReadingsOfATimeAndTheDaysItHolds(t *testing.
 	from := time.Date(2026, 9, 27, 0, 0, 0, 0, time.Local)
 	to := from.AddDate(0, 0, 1)
 	dir := t.TempDir()
-	// The day's readings, and those either side of it, the first of the day
-	// filed under the day before, as after a change of time zone.
+	// The first is filed under the day before, as after a change of time zone.
 	before, first, last, after := workRead(from.Add(-time.Minute), 0.1), workRead(from, 0.2), workRead(to.Add(-time.Minute), 0.3), workRead(to, 0.4)
 	writeDay(t, dir, plainFile("2026-09-26"), linesOf(t, before, first))
 	writeDay(t, dir, plainFile("2026-09-27"), linesOf(t, last))
@@ -502,8 +476,7 @@ func TestTakingUpADaysHistoryKeepsWhatTheTrailsNeedAlone(t *testing.T) {
 	dir := t.TempDir()
 	h := newHistory(config.History{}, at(now))
 	h.open(dir)
-	// Work's session, read every half minute for the day before, rising a
-	// little each time, in a window that resets after now.
+	// Every half minute for a day, in a window that resets after now.
 	var taken []readings.Reading
 	for i := range 2880 {
 		taken = append(taken, readings.Reading{
@@ -526,8 +499,7 @@ func TestTakingUpTheHistoryKeepsNoTrailOfAWindowTheAccountDoesntHold(t *testing.
 	dir := t.TempDir()
 	h := newHistory(config.History{}, at(now))
 	h.open(dir)
-	// Work's session was read without a reset, before its answers stopped
-	// reporting it; the state file keeps its week alone.
+	// The state file keeps only the week.
 	writeLines(t, h,
 		readings.Reading{At: start, Account: "work", Key: "5h", Utilization: 0.2, Source: readings.FromAnswer},
 		readings.Reading{At: start.Add(10 * time.Minute), Account: "work", Key: "5h", Utilization: 0.3, Source: readings.FromAnswer},
@@ -564,8 +536,7 @@ func TestTakingUpTheHistoryLeavesOutWhatCantBeTakenUp(t *testing.T) {
 		line(0, "work", "0.6"),
 	}
 	tests := []struct {
-		name string
-		// held is work's session as the state file kept it.
+		name     string
 		held     quota.Window
 		wantRate float64
 		wantOK   bool
@@ -600,7 +571,6 @@ func TestTakingUpTheHistoryLeavesOutWhatCantBeTakenUp(t *testing.T) {
 func TestAHistoryThatCantBeWrittenLeavesRoutingAlone(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newTestRouter(t, at(start), &stubProber{})
-	// The history's directory can't be made where a file is.
 	blocker := filepath.Join(t.TempDir(), "state")
 	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -625,8 +595,7 @@ func TestAHistoryThatCantBeWrittenLeavesRoutingAlone(t *testing.T) {
 
 func TestAHistoryThatStallsHoldsNothingUp(t *testing.T) {
 	r := newTestRouter(t, at(start), &stubProber{})
-	// Opened, with nothing writing it, the history's queue fills, and stays
-	// full.
+	// Nothing writes, so the queue stays full.
 	r.history.open(t.TempDir())
 	done := make(chan struct{})
 	go func() {
@@ -650,8 +619,8 @@ func TestAHistoryThatStallsHoldsNothingUp(t *testing.T) {
 func TestWhatTheHistoryCantDoIsLoggedAsTheRoutersReadingsHistory(t *testing.T) {
 	log := logstest.Capture(t)
 	h := newHistory(config.History{}, at(start))
-	// The history's directory can't be made where a file is, and nothing
-	// writes the history while its queue fills.
+	// A file is in the directory's way, and nothing writes while the queue
+	// fills.
 	blocker := filepath.Join(t.TempDir(), "state")
 	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -701,21 +670,18 @@ func TestAPrimeIsKeptInTheHistoryAsAPrime(t *testing.T) {
 	})
 }
 
-// linesWith returns the lines of the log that hold text.
 func linesWith(log *logstest.Log, text string) []string {
 	return slices.DeleteFunc(log.Lines(), func(line string) bool { return !strings.Contains(line, text) })
 }
 
 func TestTheHistoryHasTheLedgerSummariseTheDaysThatEndedBeforeItPrunesTheirReadings(t *testing.T) {
-	// day is a day of a request on work, and of the reading of work's session
-	// its answer gave; by after it has ended as long ago as the history keeps
-	// a day's readings, and more.
+	// By after, the history no longer keeps this day's readings.
 	day := time.Date(2026, 9, 8, 10, 0, 0, 0, time.Local)
 	after := day.Add(config.DefaultHistoryKeep).AddDate(0, 0, 6)
 	tests := []struct {
 		name string
-		// from is when the history's writer starts, and wake, where it's
-		// given, when it next writes, with no round between, as after a sleep.
+		// wake, if it's set, is when it next writes, with no round between, as
+		// after a sleep.
 		from, wake time.Time
 	}{
 		{name: "as the history's writer starts, as the router does after the day", from: after},
@@ -759,8 +725,8 @@ func TestTheHistoryHasTheLedgerSummariseTheDaysThatEndedBeforeItPrunesTheirReadi
 				if holdsDay(historyDir, date) {
 					t.Fatal("the day's readings are kept, want them pruned, as the day is past keeping")
 				}
-				// The ledger's own round, as it starts, summarises the day if the
-				// history didn't have it summarised.
+				// This would summarise the day if the history hadn't had it
+				// done.
 				ctx, cancel := context.WithCancel(t.Context())
 				cancel()
 				r.ledger.run(ctx)
@@ -773,18 +739,13 @@ func TestTheHistoryHasTheLedgerSummariseTheDaysThatEndedBeforeItPrunesTheirReadi
 	}
 }
 
-// The history has the ledger summarise again a day whose readings it's about
-// to prune before it does, by the keep it prunes by, though the ledger holds
-// more older days to summarise again than a part of them, as where it keeps
-// its lines longer than the history keeps the readings.
+// The ledger has more older days to summarise again than one part holds, as it
+// keeps its lines longer than the history keeps readings.
 func TestTheHistoryHasTheLedgerSummariseAgainTheDaysWhoseReadingsItPrunesFirst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		// The history keeps a day's readings 30 days, not as long as it does
-		// by default.
+		// Shorter than its default.
 		const keep = 30 * 24 * time.Hour
-		// day is a day of a request on work, and of the reading of work's
-		// session its answer gave, summarised under version 5; by now it has
-		// ended as long ago as the history keeps a day's readings, and more.
+		// By now the history no longer keeps its readings.
 		day := time.Date(2026, 9, 8, 10, 0, 0, 0, time.Local)
 		now := day.Add(keep).AddDate(0, 0, 6)
 		cfg := testConfig(at(now), &stubProber{}, testTokens.Read)
@@ -797,8 +758,7 @@ func TestTheHistoryHasTheLedgerSummariseAgainTheDaysWhoseReadingsItPrunesFirst(t
 				t.Fatal(err)
 			}
 		}
-		// Besides it, thirty older days of a request each, summarised under
-		// version 5 too, whose readings the history pruned long since.
+		// The history pruned these days' readings long since.
 		days := []time.Time{day}
 		for back := range 30 {
 			days = append(days, day.AddDate(0, 0, -20-back))
@@ -840,10 +800,6 @@ func TestTheHistoryHasTheLedgerSummariseAgainTheDaysWhoseReadingsItPrunesFirst(t
 	})
 }
 
-// A new version has every kept day of the ledger's summarised again. The
-// history's writer, which has the ledger summarise before it prunes, waits
-// on a part of those days alone, never on them all, which the ledger's own
-// rounds go on with.
 func TestTheHistoryWaitsOnAPartOfTheDaysToSummariseAgainBeforeItPrunesNeverOnThemAll(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		now := time.Date(2026, 10, 7, 13, 0, 0, 0, time.Local)
@@ -855,7 +811,6 @@ func TestTheHistoryWaitsOnAPartOfTheDaysToSummariseAgainBeforeItPrunesNeverOnThe
 				t.Fatal(err)
 			}
 		}
-		// Thirty days, each of a request on work, summarised under version 5.
 		const days = 30
 		var dates []string
 		for back := 1; back <= days; back++ {
@@ -905,7 +860,7 @@ func TestTheHistoryHasTheLedgerSummariseOnlyBeforeItPrunes(t *testing.T) {
 		stop := keeping(t, h)
 		y, m, d := start.Local().Date()
 
-		// Rounds every hour into the day after start's.
+		// Past an hourly round in the day after start's.
 		time.Sleep(time.Date(y, m, d+1, 2, 0, 0, 0, time.Local).Sub(start))
 		synctest.Wait()
 		stop()

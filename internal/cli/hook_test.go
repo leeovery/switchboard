@@ -13,16 +13,12 @@ import (
 	"github.com/leeovery/switchboard/internal/sessionhook"
 )
 
-// notice is what the session hook prints for a session that didn't start
-// through switchboard.
 var notice = string(sessionhook.Notice(nil, false))
 
 func TestSessionStartHook(t *testing.T) {
 	tests := []struct {
-		name  string
-		input string
-		// speaks is set where a session switchboard didn't start hears it
-		// isn't going through switchboard.
+		name   string
+		input  string
 		speaks bool
 	}{
 		{name: "starting", input: `{"session_id":"abc","hook_event_name":"SessionStart","source":"startup"}`, speaks: true},
@@ -43,7 +39,7 @@ func TestSessionStartHook(t *testing.T) {
 				env["SWITCHBOARD_STARTED"] = "5150:1790000000:/opt/claude/bin/claude"
 			}
 			t.Run(name, func(t *testing.T) {
-				// A config that can't be read, which the hook never reads.
+				// The hook never reads it.
 				env["SWITCHBOARD_CONFIG"] = writeConfig(t, "not toml")
 				deps := testDeps(env, t.TempDir())
 
@@ -124,8 +120,6 @@ func TestTheHookCommandsAreHidden(t *testing.T) {
 	}
 }
 
-// execute runs the command line in-process with deps, stdin and stdout as
-// given, returning what it wrote to stdout where that's a buffer.
 func execute(t *testing.T, deps cli.Deps, stdin io.Reader, stdout io.Writer, args ...string) result {
 	t.Helper()
 	root := cli.NewRootCommand(deps)
@@ -142,7 +136,6 @@ func execute(t *testing.T, deps cli.Deps, stdin io.Reader, stdout io.Writer, arg
 	return got
 }
 
-// unreadable is a stdin no test may read, as a terminal waits for typing.
 type unreadable struct{ t *testing.T }
 
 func (u unreadable) Read([]byte) (int, error) {
@@ -150,7 +143,6 @@ func (u unreadable) Read([]byte) (int, error) {
 	return 0, io.EOF
 }
 
-// failingWriter is a stdout that takes nothing.
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }

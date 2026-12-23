@@ -14,16 +14,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// momentsLedger is a moment's lines as the ledger reads a session's page's:
-// each session read whole, every line of it, by its id, oldest first, and
-// each line handed to take with its day's date. A page reads nothing else of
-// it.
 type momentsLedger struct {
 	views.Ledger
 	lines []ledger.Line
 }
 
-// SessionsOf reads as Sessions does: a moment's sessions are all there are.
 func (l momentsLedger) SessionsOf(in ledger.RoutedIn, ids []string, rest func(string) ledger.Rest, take func(date string, l ledger.Line)) map[string]ledger.SessionFrom {
 	return l.Sessions(in, ids, rest, take)
 }
@@ -39,9 +34,6 @@ func (l momentsLedger) Sessions(_ ledger.RoutedIn, _ []string, _ func(string) le
 	return ledger.SessionsWhole(sessions)
 }
 
-// momentsShown is the page of the session with the given id at the moment
-// hm, as the views build it, held and live, and its story, the newest turn
-// chosen.
 func momentsShown(hm viewstest.SessionMoment, id string) (*SessionShown, bool) {
 	running := hm.Sessions
 	if hm.Unlisted {
@@ -60,15 +52,6 @@ func momentsShown(hm viewstest.SessionMoment, id string) (*SessionShown, bool) {
 	return shown, true
 }
 
-// At each moment the views have to tell what a session is doing at, its
-// page draws what the views say of it, as SESSIONS draws what they say of
-// each session running: on row 6, what it's doing and where it runs, and
-// when it started and how it has run; on row 7, where its models go, or
-// once it's over, its models and how long its lines are kept; a row each of
-// the accounts it ran on, its time there and its requests; a row each of its
-// turns, its number and how long it took; and ↑ asking on its newest turn
-// while it waits, and only then. The short two rows of now, at their
-// narrowest, say the same, short, at each moment too.
 func TestASessionsPageSaysWhatItsViewsSayAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -93,12 +76,8 @@ func TestASessionsPageSaysWhatItsViewsSayAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// unmarked takes the marks after an account's name out of a row, as the
-// views' words don't say them.
 var unmarked = strings.NewReplacer(" ▲", "", " ◆", "")
 
-// checkNowRows checks that the page's rows 6 and 7, drawn on c as l lays
-// them out, say what the views say of page p at now.
 func checkNowRows(t *testing.T, c *canvas, l sessionLayout, p views.SessionPage, now time.Time) {
 	t.Helper()
 	shown := status.ShownID(p.Session)
@@ -126,10 +105,6 @@ func checkNowRows(t *testing.T, c *canvas, l sessionLayout, p views.SessionPage,
 	}
 }
 
-// checkShortNowRows checks that the short two rows of now, drawn on c as l
-// lays them out, say what the views say of page p at now, each cut with …
-// where it doesn't fit: what it's doing, then where it runs, since when; and
-// why, short, then at the right how it has run.
 func checkShortNowRows(t *testing.T, c *canvas, l sessionLayout, p views.SessionPage, now time.Time) {
 	t.Helper()
 	shown := status.ShownID(p.Session)
@@ -148,15 +123,10 @@ func checkShortNowRows(t *testing.T, c *canvas, l sessionLayout, p views.Session
 	}
 }
 
-// saysCut reports whether a row drawn says want, whole, or cut with … where
-// it doesn't fit.
 func saysCut(drawn, want string) bool {
 	return drawn == want || strings.HasSuffix(drawn, prose.Ellipsis) && strings.HasPrefix(want, strings.TrimSuffix(drawn, prose.Ellipsis))
 }
 
-// checkAccountRows checks that the page's rows of the accounts it ran on,
-// drawn on c as d lays them out, say what the views say of each of page p's
-// stays at now.
 func checkAccountRows(t *testing.T, c *canvas, d sessionDrawn, p views.SessionPage, now time.Time) {
 	t.Helper()
 	for i, s := range p.Stays(now) {
@@ -168,10 +138,6 @@ func checkAccountRows(t *testing.T, c *canvas, d sessionDrawn, p views.SessionPa
 	}
 }
 
-// checkTurnRows checks that the page's rows of its turns, drawn on c as d
-// lays them out, say what the views say of page p's turns at now: each its
-// number and how long it took, "…" after it while it goes; and ↑ asking on
-// the newest, while p waits, and only then.
 func checkTurnRows(t *testing.T, c *canvas, d sessionDrawn, p views.SessionPage, now time.Time) {
 	t.Helper()
 	shown := status.ShownID(p.Session)

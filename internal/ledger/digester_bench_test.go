@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// benchDirs returns a ledger's directory and a readings history's of the
-// benchmark's own, both made.
 func benchDirs(b *testing.B) (dir, history string) {
 	b.Helper()
 	state := b.TempDir()
@@ -26,20 +24,12 @@ func benchDirs(b *testing.B) (dir, history string) {
 	return dir, history
 }
 
-// digestingAt returns the ledger in dir, by a clock stopped at now, opened to
-// digest its days with fold.
 func digestingAt(dir, history string, now time.Time, fold *folding) *ledger.Ledger {
 	return ledger.Open(dir, 400*24*time.Hour, func() time.Time { return now }, historyIn(history), caps, logs.For("router"), ledger.Digesting(fold))
 }
 
-// BenchmarkAPassOverAYearOfDigests times the digesting's passes over 400
-// finished days, each of two requests, one of a session of its own and one of
-// a session that runs every day, summarised, as the router leaves them: a
-// pass that finds nothing changed since the last, as every kick finds them
-// but the first after a day ends, which reads no digest; the first pass of a
-// ledger opened afresh, as after the router restarts, which reads every
-// digest to judge it; and a backfill, every day digested, as after the
-// release that brings digests in, its Digester's folds next to nothing.
+// Three passes: one that finds nothing changed, which reads no digest; the first after a restart,
+// which reads every one; and one that digests every day.
 func BenchmarkAPassOverAYearOfDigests(b *testing.B) {
 	const days = 400
 	dir, history := benchDirs(b)
@@ -74,11 +64,7 @@ func BenchmarkAPassOverAYearOfDigests(b *testing.B) {
 	})
 }
 
-// BenchmarkDigestingAHeavyDay times the ledger's part of digesting a heavy
-// day, as heavyLines gives it, of 25,000 lines, some 47 MB of them, in its
-// plain file, as yesterday's are: its lines counted, its 40 sessions read
-// and handed on, and its digest written, its Digester's folds next to
-// nothing.
+// The heavy day is 25,000 lines, some 47 MB.
 func BenchmarkDigestingAHeavyDay(b *testing.B) {
 	dir, history := benchDirs(b)
 	now := time.Date(2026, 10, 7, 13, 12, 0, 0, time.Local)

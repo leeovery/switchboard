@@ -9,20 +9,15 @@ import (
 	"strings"
 )
 
-// stubbed are the programs tests must never run for real: Claude Code, and
-// the programs that drive launchd, open files and URLs, post notifications,
-// and reach the tmux server.
+// Programs that drive the real launchd, desktop or tmux server, and Claude
+// Code.
 var stubbed = []string{"claude", "launchctl", "open", "osascript", "tmux"}
 
-// stubs is a directory of stand-ins for the stubbed programs. Each run of one
-// adds a line to the record, its name and arguments, and fails.
 type stubs struct {
 	dir    string
 	record string
 }
 
-// writeStubs creates dir, holding a stub of each stubbed program that notes
-// its runs in the file at record.
 func writeStubs(dir, record string) (stubs, error) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return stubs{}, fmt.Errorf("create the stubs' directory: %w", err)
@@ -36,7 +31,6 @@ func writeStubs(dir, record string) (stubs, error) {
 	return stubs{dir: dir, record: record}, nil
 }
 
-// runs lists the stubs' runs, a line each, such as "ran claude --version".
 func (s stubs) runs() []string {
 	data, err := os.ReadFile(s.record)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -52,7 +46,6 @@ func (s stubs) runs() []string {
 	return runs
 }
 
-// shellQuote quotes s for sh, whatever it holds.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

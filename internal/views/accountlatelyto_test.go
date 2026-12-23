@@ -12,21 +12,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// framesDay is the time given on the day of September 2026 given, the month
-// the signed-off frames of stepping back step through.
 func framesDay(day, hour, minute int) time.Time {
 	return time.Date(2026, 9, day, hour, minute, 0, 0, time.Local)
 }
 
-// pastLatelyRun is when the router that told pastLatelyLines started.
 var pastLatelyRun = framesDay(20, 9, 0)
 
-// pastLatelyLines are the router's files of events over the week to the
-// frames' clock, Thursday 1 October, oldest first: work at its cap more
-// than a week before Tuesday's end; open again on Monday; primed, under
-// pressure, held as its subscription lapsed and side started on Tuesday; a
-// session started on it on Wednesday; its hold lifted, and its cap, on
-// Thursday.
 func pastLatelyLines() []events.Line {
 	lapsed := "subscription lapsed"
 	told := []status.Event{
@@ -48,8 +39,6 @@ func pastLatelyLines() []events.Line {
 	return lines
 }
 
-// pastLatelyDocument is the router's document at the frames' clock, giving
-// every one of pastLatelyLines' events, the newest first.
 func pastLatelyDocument() status.Document {
 	doc := status.Document{Source: status.SourceRouter}
 	for _, l := range slices.Backward(pastLatelyLines()) {
@@ -58,7 +47,6 @@ func pastLatelyDocument() status.Document {
 	return doc
 }
 
-// fullsOf are the sentences given, each in full.
 func fullsOf(told []views.Sentence) []string {
 	var full []string
 	for _, s := range told {
@@ -67,13 +55,6 @@ func fullsOf(told []views.Sentence) []string {
 	return full
 }
 
-// Detail's LATELY of a day gone, one and two days back from the frames'
-// clock, tells the account's events of the week to the end of that day
-// alone, in the words it tells them in at now: a hold lifted after the day
-// is told as it stood, unlifted; a time is said beside now, as a pressure's
-// run-out on Tuesday is "Tue 13:50"; the events of every account are told
-// as at now too. At now it tells every one the document gives, its hold
-// lifted.
 func TestDetailsLATELYOfAPastPeriodTellsTheEventsUpToTheEndOfItsLastDay(t *testing.T) {
 	m := pastLatelyDocument().At(framesNow, claude.Policy())
 	tuesday := []string{
@@ -123,9 +104,6 @@ func TestDetailsLATELYOfAPastPeriodTellsTheEventsUpToTheEndOfItsLastDay(t *testi
 	}
 }
 
-// A past period's LATELY is read from the router's files over the week to
-// the end of its last day, and the FactsReach before it its facts are
-// worked out over: no further back, and nothing after.
 func TestDetailsLATELYOfAPastPeriodReadsTheWeekToItsEnd(t *testing.T) {
 	until := framesDay(30, 0, 0)
 	var asked []span
@@ -136,9 +114,6 @@ func TestDetailsLATELYOfAPastPeriodReadsTheWeekToItsEnd(t *testing.T) {
 	}
 }
 
-// A past period's last day ends at the end of the local day it ends on, a
-// week length's on its last week's last day, weeks starting on any day;
-// at now it doesn't end.
 func TestAPastPeriodEndsAtTheEndOfItsLastDay(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -165,13 +140,6 @@ func TestAPastPeriodEndsAtTheEndOfItsLastDay(t *testing.T) {
 	}
 }
 
-// refiledLines are the router's files of events as it files each event
-// again as it changes, every version in the order filed: on Tuesday, work
-// held as its subscription lapsed, personal at its cap at 23:00 and a
-// session moved off it to side at 23:30, and work at its cap at 23:50; on
-// Wednesday, two sessions moved off work to side, and one off personal to
-// work, each counted in its cap; on Thursday, work's hold lifted, in its
-// run.
 func refiledLines() filedLines {
 	lapsed, thursday := "subscription lapsed", time.Date(2026, 10, 1, 8, 24, 0, 0, time.Local)
 	held := status.Event{ID: 1, At: framesDay(29, 14, 31), Kind: status.EventHeld, Account: "work", Reason: lapsed, Status: 403}
@@ -202,11 +170,6 @@ func refiledLines() filedLines {
 	return lines
 }
 
-// Detail's LATELY of a day gone tells each event as it stood at the end of
-// the day, however the router filed it again since: a hold lifted after
-// it, unlifted; a cap whose moves came after it, moving none, from the
-// side of the account capped and of the one they went to; a cap that moved
-// a session before it and another after, the one alone, where it went.
 func TestDetailsLATELYOfAPastPeriodTellsEventsAsTheyStoodAtItsEnd(t *testing.T) {
 	m := status.Document{Source: status.SourceRouter}.At(framesNow, claude.Policy())
 	until := framesDay(30, 0, 0)
@@ -228,11 +191,6 @@ func TestDetailsLATELYOfAPastPeriodTellsEventsAsTheyStoodAtItsEnd(t *testing.T) 
 	}
 }
 
-// A pool's Detail's LATELY of a past period counts the moves recorded in
-// another pool in the event that forced them, as the router counted them:
-// work, moved since from pool a to pool b, reached its cap in a, two of a's
-// sessions moving to side; b shows the cap, from work's side and side's,
-// with the moves it counted, though it shows none of the moves.
 func TestAPoolsPastLATELYCountsTheMovesOfAnotherPool(t *testing.T) {
 	m := status.Document{Source: status.SourceRouter}.At(framesNow, claude.Policy())
 	capAt := framesDay(29, 14, 31)
@@ -273,10 +231,6 @@ func TestAPoolsPastLATELYCountsTheMovesOfAnotherPool(t *testing.T) {
 	}
 }
 
-// Detail's LATELY of a past period tells the week to the end of its last
-// day, whatever it's given: an event a week before the end, and one just
-// before it, told; one at the end, or after it, and one before the week,
-// not.
 func TestDetailsLATELYOfAPastPeriodTellsTheWeekToItsEndAlone(t *testing.T) {
 	m := status.Document{Source: status.SourceRouter}.At(framesNow, claude.Policy())
 	until := framesDay(30, 0, 0)

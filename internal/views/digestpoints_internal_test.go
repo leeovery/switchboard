@@ -21,13 +21,8 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// pointsSeeds is how many seeds of pointedRun the points' round trip runs.
 const pointsSeeds = 120
 
-// pointedRun is a page's run as pagedRun makes it, and of one seed in three,
-// another session's answer without an id, on work, in flight across the
-// midnight after the session's first request, so its points hold it as
-// they're sealed at that day's end.
 func pointedRun(seed uint64) []ledger.Line {
 	lines, _ := pagedRun(seed)
 	if seed%3 != 0 {
@@ -46,8 +41,6 @@ func pointedRun(seed uint64) []ledger.Line {
 	return lines
 }
 
-// The hard moments of the points' round trip, of points stored at the end
-// of a day D and restored on a later day.
 const (
 	pointsLeftOut     = "answers of a day not the session's, left out of what's stored"
 	pointsHeldAcross  = "a run's answers held across D's end, stored"
@@ -64,18 +57,6 @@ const (
 	pointsMidnight    = "fed on across midnight"
 )
 
-// A page's points sealed at the end of a day, stored, read back and
-// restored onto a later day, take that day's answers and those of each day
-// between, oldest first, each whole, as pointing's took has them, then are
-// sealed behind a moment on it, as sealedAt has them: they're the points of
-// every answer read whole then, their points and their shares exactly, or
-// refused where the points as sealed, never stored, refuse too. Fed on to a
-// later moment, as the store feeds the days it reads again, D among them,
-// they're the points read whole then too. What's stored holds no answer of
-// a day that isn't the session's, and restored, stores again as it was. Of
-// generated runs over several days, meeting the hard moments the constants
-// above name: resets, a window only some models share, a run broken and
-// resumed, and answers without ids among them.
 func TestAPagesPointsRestoredFromTheirStoredFormAreThePointsFoldedWhole(t *testing.T) {
 	t.Parallel()
 	met := make(map[string]bool)
@@ -107,8 +88,6 @@ func TestAPagesPointsRestoredFromTheirStoredFormAreThePointsFoldedWhole(t *testi
 	}
 }
 
-// daysOfLines are the days from the one the first of lines arrived on
-// through the one the last ended on.
 func daysOfLines(lines []ledger.Line) []LedgerDay {
 	first, last := lines[arrivalOrder(lines)[0]].At, ended(&lines[len(lines)-1])
 	var days []LedgerDay
@@ -118,15 +97,11 @@ func daysOfLines(lines []ledger.Line) []LedgerDay {
 	return days
 }
 
-// filedAnswer is an answer as a run's lines file it: the date of the day
-// it's filed on, and the answer, as answeredOf has it of the page of s.
 type filedAnswer struct {
 	date string
 	answered
 }
 
-// answersFiled are every account's answers among lines, as filedAnswer has
-// each, in the order of lines.
 func answersFiled(lines []ledger.Line) []filedAnswer {
 	var filed []filedAnswer
 	for i := range lines {
@@ -137,10 +112,6 @@ func answersFiled(lines []ledger.Line) []filedAnswer {
 	return filed
 }
 
-// pointsTrip is a page's points over a generated run stored at the end of a
-// day and restored on later days, as the round trip takes them: named by
-// its run's seed and its day; the run's answers, as filed; the day they're
-// stored at the end of; and the hard moments the trips met.
 type pointsTrip struct {
 	t     *testing.T
 	name  string
@@ -149,9 +120,6 @@ type pointsTrip struct {
 	met   map[string]bool
 }
 
-// settled is when the last of the answers filed on the trip's day or before
-// ended, as they're all filed by then: none after its day's start, where
-// none is.
 func (tr *pointsTrip) settled() time.Time {
 	settled := instantOf(tr.cut.Start)
 	for _, f := range tr.filed {
@@ -162,8 +130,6 @@ func (tr *pointsTrip) settled() time.Time {
 	return settled.time()
 }
 
-// answersAt are the run's answers filed by now, as a ledger filing each as
-// its request ends gives them, by the date of the day each is filed on.
 func (tr *pointsTrip) answersAt(now time.Time) map[string][]answered {
 	at := instantOf(now)
 	byDate := make(map[string][]answered)
@@ -175,10 +141,6 @@ func (tr *pointsTrip) answersAt(now time.Time) map[string][]answered {
 	return byDate
 }
 
-// check stores the points of the answers filed by now on the trip's day or
-// before, sealed at its end, restores them on the day given and feeds them
-// on to now, then to later, as fedOn has it, holding each to the points read
-// whole then, and to the points as sealed, never stored, fed on alike.
 func (tr *pointsTrip) check(on LedgerDay, now, later time.Time) {
 	tr.t.Helper()
 	answers := tr.answersAt(now)
@@ -210,18 +172,12 @@ func (tr *pointsTrip) check(on LedgerDay, now, later time.Time) {
 	}
 }
 
-// datesThrough are those of byDate, answers or lines by date, of the day
-// with the given date and before.
 func datesThrough[T any](byDate map[string]T, date string) map[string]T {
 	through := maps.Clone(byDate)
 	maps.DeleteFunc(through, func(d string, _ T) bool { return d > date })
 	return through
 }
 
-// roundTrip is p as a day's digest stores it, written, read back and
-// restored, holding that what's stored holds none of the answers p holds
-// of a day that isn't the session's, and that restored, it stores again as
-// it was; noting the hard moments what's stored meets.
 func (tr *pointsTrip) roundTrip(p *pointing) *pointing {
 	tr.t.Helper()
 	data, err := json.Marshal(p.stored())
@@ -248,10 +204,6 @@ func (tr *pointsTrip) roundTrip(p *pointing) *pointing {
 	return restored
 }
 
-// fedOn is p, the points sealed at the end of the trip's day, fed the
-// answers given of each day after it, oldest first, each whole, as took has
-// it, on the day given, and sealed behind now, reporting false where took
-// can't place them.
 func (tr *pointsTrip) fedOn(p *pointing, answers map[string][]answered, on LedgerDay, now time.Time) (*pointing, bool) {
 	for _, date := range slices.Sorted(maps.Keys(answers)) {
 		if date <= tr.cut.Date {
@@ -265,9 +217,6 @@ func (tr *pointsTrip) fedOn(p *pointing, answers map[string][]answered, on Ledge
 	return p.sealedAt(instantOf(now), on), true
 }
 
-// refusedAlike reports whether the points restored and those as sealed both
-// took the answers given in, holding that where one refused, the other did,
-// and noting why.
 func (tr *pointsTrip) refusedAlike(ok, sealedOK bool, restored *pointing, answers map[string][]answered, on LedgerDay) bool {
 	tr.t.Helper()
 	if ok != sealedOK {
@@ -291,9 +240,6 @@ func (tr *pointsTrip) refusedAlike(ok, sealedOK bool, restored *pointing, answer
 	return false
 }
 
-// sameAsWhole holds p, points fed on to now as fedOn has them, to the points
-// of every answer given read whole on the day given, sealed behind now:
-// their points and their shares, exactly.
 func (tr *pointsTrip) sameAsWhole(p *pointing, answers map[string][]answered, on LedgerDay, now time.Time, how string) {
 	tr.t.Helper()
 	whole := pointingOf(answers, on).sealedAt(instantOf(now), on)
@@ -303,7 +249,6 @@ func (tr *pointsTrip) sameAsWhole(p *pointing, answers map[string][]answered, on
 	}
 }
 
-// noteStored notes the hard moments st, p as stored, meets.
 func (tr *pointsTrip) noteStored(p *pointing, st storedPointing) {
 	for date := range p.held {
 		tr.met[pointsLeftOut] = tr.met[pointsLeftOut] || !p.isDay(date)
@@ -324,8 +269,6 @@ func (tr *pointsTrip) noteStored(p *pointing, st storedPointing) {
 	}
 }
 
-// noteFed notes the hard moments the points restored meet, fed the answers
-// given on as fed.
 func (tr *pointsTrip) noteFed(restored, fed *pointing, answers map[string][]answered) {
 	for date, given := range answers {
 		tr.met[pointsIdlessAfter] = tr.met[pointsIdlessAfter] || date > tr.cut.Date && slices.ContainsFunc(given, func(a answered) bool { return a.request == "" })
@@ -339,11 +282,6 @@ func (tr *pointsTrip) noteFed(restored, fed *pointing, answers map[string][]answ
 	}
 }
 
-// A session named on a day it made no request of its own on, as by a count
-// of tokens alone, has its points stored at that day's end hold none of the
-// day's answers, every other session's, though the points as sealed hold
-// them; and the points restored, read on the day after, are those read
-// whole, which hold them still, as the day before.
 func TestAPagesPointsStoredOnADayItMadeNoRequestOnHoldNoneOfItsAnswers(t *testing.T) {
 	at := func(day, hour, minute int) time.Time {
 		return time.Date(2026, 10, day, hour, minute, 0, 0, time.Local).UTC()
@@ -386,15 +324,6 @@ func TestAPagesPointsStoredOnADayItMadeNoRequestOnHoldNoneOfItsAnswers(t *testin
 	}
 }
 
-// A page's points take a day's requests in each once, as a request is
-// counted: one with an id once, however often its line is given, whatever
-// its copies say; one without as often as given. So they place what they
-// took given again, taking nothing in: of the second day of givenTwiceRun's,
-// its four requests of five lines, of each of givenTwiceCopies. Sealed at
-// the day's end, folded whole, as a page read raw folds them, and on the
-// first day's, as a day's digest folds them, given the day again whole; and
-// held open, given the second copy of its line with an id alone, as a read
-// of the day's gain gives it.
 func TestAPagesPointsTakeADaysRequestsEachOnceAndPlaceThemGivenAgain(t *testing.T) {
 	first, second, third := dayOf(dateOn(0)), dayOf(dateOn(1)), dayOf(dateOn(2))
 	for _, copies := range givenTwiceCopies {
@@ -430,12 +359,6 @@ func TestAPagesPointsTakeADaysRequestsEachOnceAndPlaceThemGivenAgain(t *testing.
 	}
 }
 
-// A page's points' stored form is their days; their shares done; their last
-// run, its accounts' windows, each climb in its own stored form; the
-// answers they hold of the session's days, each as its fields, its windows
-// in claude.KeptWindow's own stored form; and how many of each day's they
-// let go of: each by a short key, every zero left out. Never the answers of
-// a day that isn't the session's, an answer's sum, nor their points.
 func TestAPagesPointsStoredFormIsWhatTheyHoldOfTheSessionsDays(t *testing.T) {
 	read := time.Date(2026, 10, 7, 23, 59, 0, 0, time.UTC)
 	climb := ledger.NewClimb("5h", nil)
@@ -471,11 +394,6 @@ func TestAPagesPointsStoredFormIsWhatTheyHoldOfTheSessionsDays(t *testing.T) {
 	}
 }
 
-// A page's points read back are refused, for the session's page to be read
-// whole, where their days aren't dates, oldest first, each once, as a day
-// is known by them; or where a window of their run has no climb to take
-// readings on. Points whose shares aren't finite numbers aren't stored, as
-// JSON can't carry them.
 func TestAPagesPointsThatCantBeFollowedOnArentStoredOrRestored(t *testing.T) {
 	climb := ledger.NewClimb("5h", nil)
 	run := func(c *ledger.Climb) *storedRun {
@@ -520,12 +438,8 @@ func TestAPagesPointsThatCantBeFollowedOnArentStoredOrRestored(t *testing.T) {
 	}
 }
 
-// Readings an account's answers read at once, ended at once, without ids,
-// are taken in the one order in whichever run, however its sums are seeded,
-// as points stored by one run are fed on by another: by the windows they
-// read, the lower use first. So of two others' answers reading work's
-// five-hour at 0.3 and 0.5 together, the session's took a third of the rise
-// to 0.3 alone, its tokens a third of those ended since the reading before.
+// Ties are taken lower use first, so the session's share is a third of the rise
+// to 0.3 alone.
 func TestReadingsReadAtOnceAreTakenInTheOneOrderInWhicheverRun(t *testing.T) {
 	seeded := sumsSeed
 	t.Cleanup(func() { sumsSeed = seeded })
@@ -557,10 +471,6 @@ func TestReadingsReadAtOnceAreTakenInTheOneOrderInWhicheverRun(t *testing.T) {
 	}
 }
 
-// An answer sums otherwise than another where any of what it holds
-// differs, and alike where their lines say otherwise only of what neither
-// holds; and restored from its stored form, it's the answer it was, its sum
-// among it.
 func TestAnAnswerSumsAllItHolds(t *testing.T) {
 	first := int64(1000)
 	line := func() ledger.Line {

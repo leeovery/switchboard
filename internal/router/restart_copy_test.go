@@ -19,12 +19,11 @@ import (
 
 func TestARouterRunningItsOwnCopyReplacesItselfWithTheCopy(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what the router was started from.
+		name       string
 		change     func(t *testing.T, s *selfWatching)
 		wantReason string
-		// wantStaged is whether the binary asked is the new version copied in
-		// beside the copy, and wantCopy the version the copy then holds.
+		// wantStaged is whether the new version was asked beside the copy, and
+		// wantCopy the version the copy then holds.
 		wantStaged bool
 		wantCopy   func(s *selfWatching) string
 	}{
@@ -111,8 +110,7 @@ func TestARouterStoppedWithAnUpgradeCopiedInKeptLeavesNothingBesideItsCopy(t *te
 	own := s.runOwnCopy(t)
 	answered := make(chan string, 1)
 	var asking sync.Once
-	// A request begins as the upgrade copied in is asked, which keeps it for
-	// the next quiet moment.
+	// The request keeps the upgrade for the next quiet moment.
 	s.cfg.Check = func(context.Context, string, []string, []string) ([]byte, error) {
 		asking.Do(func() {
 			go func() { answered <- post("http://" + s.cfg.Listen + "/v1/messages") }()
@@ -193,7 +191,6 @@ func TestAWatchedFileIsTheVeryFileItWasFoundAs(t *testing.T) {
 	}
 }
 
-// statOf returns how the file at path stands.
 func statOf(t *testing.T, path string) fs.FileInfo {
 	t.Helper()
 	info, err := os.Stat(path)
@@ -203,11 +200,8 @@ func statOf(t *testing.T, path string) fs.FileInfo {
 	return info
 }
 
-// runOwnCopy has the router run a copy of switchboard of its own, made of its
-// binary as it stands, as service install makes it, upgrading from the
-// binary's link, as the service runs it, and returns the copy's path. The
-// binary's next version is built an hour on, as releases are, so the copy
-// tells the two apart.
+// It upgrades from the binary's link. The next version is built an hour on, as
+// releases are, so the copy tells the two apart.
 func (s *selfWatching) runOwnCopy(t *testing.T) string {
 	t.Helper()
 	later := time.Now().Add(time.Hour)
@@ -222,20 +216,15 @@ func (s *selfWatching) runOwnCopy(t *testing.T) string {
 	return own
 }
 
-// heldAsked is a binary run to ask it whether it could start: by the path it
-// was run by, and what the file there held as it was.
 type heldAsked struct {
 	path, held string
 }
 
-// heldChecks stands in for the binaries a router asks whether they could
-// start, each able to, noting each asked, and what it held as it was.
 type heldChecks struct {
 	mu    sync.Mutex
 	asked []heldAsked
 }
 
-// checkingHeld has a router run with cfg ask its binaries through heldChecks.
 func checkingHeld(cfg *router.Config) *heldChecks {
 	c := &heldChecks{}
 	cfg.Check = func(_ context.Context, path string, _, _ []string) ([]byte, error) {
@@ -248,7 +237,6 @@ func checkingHeld(cfg *router.Config) *heldChecks {
 	return c
 }
 
-// only returns the one binary asked.
 func (c *heldChecks) only(t *testing.T) heldAsked {
 	t.Helper()
 	c.mu.Lock()
@@ -259,9 +247,6 @@ func (c *heldChecks) only(t *testing.T) heldAsked {
 	return c.asked[0]
 }
 
-// checkOwnCopy checks the router's copy, at own, is one of the binary at
-// want, as copying an upgrade in keeps it, what it holds and when it was
-// modified, alone in its directory.
 func checkOwnCopy(t *testing.T, own, want string) {
 	t.Helper()
 	if got := holding(t, own); got != holding(t, want) {
@@ -279,7 +264,6 @@ func checkOwnCopy(t *testing.T, own, want string) {
 	}
 }
 
-// holding returns what the file at path holds.
 func holding(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)

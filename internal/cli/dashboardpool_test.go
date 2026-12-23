@@ -30,8 +30,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// eventIDs are the ids of the router's events the dashboard reads through
-// events, in their order.
 func eventIDs(events views.Events) []int {
 	var ids []int
 	for _, e := range views.ReadEventsFrom(events, views.RunwayLatelyFrom(ledgerNow), ledgerNow).Events() {
@@ -40,7 +38,6 @@ func eventIDs(events views.Events) []int {
 	return ids
 }
 
-// writeDepsConfig writes text as deps' config file.
 func writeDepsConfig(t *testing.T, deps cli.Deps, text string) {
 	t.Helper()
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -50,9 +47,6 @@ func writeDepsConfig(t *testing.T, deps cli.Deps, text string) {
 	writeStateFile(t, filepath.Dir(path), filepath.Base(path), []byte(text))
 }
 
-// The dashboard shows the pool --pool names, else the one the verbs act on:
-// the pool's label, directories and accounts, the pools counted; its share
-// of the router's events alone, by the one rule the verbs read them by.
 func TestTheDashboardShowsThePoolNamedElseTheOneTheVerbsActOn(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -81,9 +75,6 @@ func TestTheDashboardShowsThePoolNamedElseTheOneTheVerbsActOn(t *testing.T) {
 	}
 }
 
-// The dashboard lists the accounts of the pool it shows alone, as named and
-// as P turns to the next, and none where it shows none: no pool's accounts
-// are listed in another's, nor History's kept view of one carried into it.
 func TestTheDashboardListsTheAccountsOfThePoolItShowsAlone(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -111,9 +102,6 @@ func TestTheDashboardListsTheAccountsOfThePoolItShowsAlone(t *testing.T) {
 	}
 }
 
-// The dashboard's source reads the router's document, sessions, history and
-// request stream of the pool it shows, as named and as P turns to the next:
-// never another pool's under the pool's name.
 func TestTheDashboardsSourceReadsThePoolItShows(t *testing.T) {
 	deps := pooledDeps(t, false)
 	var mu sync.Mutex
@@ -184,9 +172,6 @@ func TestTheDashboardsSourceReadsThePoolItShows(t *testing.T) {
 	}
 }
 
-// A pool the config doesn't configure is refused, naming those it does,
-// before the dashboard opens: one never configured, and one the accounts
-// record keeps since its removal, which has no accounts to show.
 func TestTheDashboardRefusesAPoolTheConfigDoesntConfigure(t *testing.T) {
 	tests := []struct {
 		name, pool, want string
@@ -212,10 +197,6 @@ func TestTheDashboardRefusesAPoolTheConfigDoesntConfigure(t *testing.T) {
 	}
 }
 
-// Where every pool is fenced and none is named, the dashboard opens on
-// none, its source refused by the router, as the status line says, the
-// pools counted for P to turn to the first, and none of the router's
-// events read. Named, it opens on the pool named.
 func TestWhereEveryPoolIsFencedTheDashboardOpensOnNoneTillOneIsNamed(t *testing.T) {
 	deps := pooledDeps(t, true)
 	cfg := recordWatch(t, &deps)
@@ -233,10 +214,6 @@ func TestWhereEveryPoolIsFencedTheDashboardOpensOnNoneTillOneIsNamed(t *testing.
 	}
 }
 
-// P turns to the next pool in the config's order, round, and from none
-// shown to the first, reading the config afresh at each: a pool added
-// while the dashboard is open shows at the next P, with its share of the
-// router's events and their pools named afresh.
 func TestTheDashboardsTurnReadsThePoolsAfresh(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -270,11 +247,6 @@ func TestTheDashboardsTurnReadsThePoolsAfresh(t *testing.T) {
 	}
 }
 
-// A turn that can't read the config fails, saying why, for the dashboard
-// to keep the pool it shows, and saying it's the config, as
-// watch.ErrConfigUnread does, as that holds till the config changes; a turn
-// failing otherwise, as where the pools can't be told, the router not
-// answering, doesn't say so.
 func TestTheDashboardsTurnFailsWhereTheConfigCantBeRead(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -298,8 +270,6 @@ func TestTheDashboardsTurnFailsWhereTheConfigCantBeRead(t *testing.T) {
 	}
 }
 
-// In a config without pools, before the move to pools, the dashboard shows
-// no pool, and --pool is passed over, as on every verb.
 func TestADashboardOfAConfigWithoutPoolsPassesOverPool(t *testing.T) {
 	deps := testDeps(map[string]string{"XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
 	writeDepsConfig(t, deps, "[[account]]\nid = \"work\"\nlabel = \"Work\"\n")
@@ -313,10 +283,6 @@ func TestADashboardOfAConfigWithoutPoolsPassesOverPool(t *testing.T) {
 	}
 }
 
-// Where nothing names the pools once the move to pools is done, a pool
-// named is refused, saying why, as the verbs refuse it; none named, the
-// dashboard opens on no pool, reading none of the router's events, though
-// their files hold some.
 func TestADashboardWhereNothingNamesThePoolsRefusesAPoolNamed(t *testing.T) {
 	deps := unpooledDeps(t, unpooledConfig, false)
 	cfg := recordWatch(t, &deps)
@@ -336,12 +302,6 @@ func TestADashboardWhereNothingNamesThePoolsRefusesAPoolNamed(t *testing.T) {
 	}
 }
 
-// A dashboard opened where nothing names the pools lists no accounts, and
-// its source reads none, as where every pool is fenced: no document, probed
-// or the router's, no sessions, history or request stream, no order given,
-// each saying why. Once the router answers with the pools it routes for, a
-// read fails with watch.ErrPoolsTold, for the dashboard to read the pool
-// shown again, telling them.
 func TestADashboardWhereNothingNamesThePoolsReadsNoneTillTheRouterTellsThem(t *testing.T) {
 	const why = "can't tell which pool to read"
 	deps := unpooledDeps(t, unpooledConfig, false)
@@ -383,12 +343,6 @@ func TestADashboardWhereNothingNamesThePoolsReadsNoneTillTheRouterTellsThem(t *t
 	}
 }
 
-// A dashboard opened on no pool, in a config without pools before the move
-// to pools, with no history yet to move, or once the move is done where
-// nothing names the pools, reads the pool the verbs act on once the config
-// names pools, as the dashboard reads the pool shown again as the config
-// changes: Default, its requests alone of the ledger filed since, where it
-// read every pool's, or none.
 func TestADashboardOpenedOnNoPoolReadsThePoolTheConfigNamesOnceItDoes(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -428,14 +382,7 @@ func TestADashboardOpenedOnNoPoolReadsThePoolTheConfigNamesOnceItDoes(t *testing
 	}
 }
 
-// A dashboard open across the move to pools takes the first pool afresh at
-// each turn, as its ledger and the router do: opened before the move, its
-// grounds naming none, a reserve given before the move has it make a ledger
-// that summarises the day's work, every pool's; it follows the move to the
-// first pool the accounts record notes, Default; and a pool put ahead of
-// Default while it's open leaves its grounds, its pool's read and the
-// ledger it makes on them on Default, work naming no pool still Default's.
-// The ledger's first pool is in its summaries alone: a day's lines name the
+// The ledger's first pool shows in its summaries alone: a day's lines name the
 // pool they were routed in, or none.
 func TestADashboardOpenAcrossTheMoveKeepsToTheFirstPoolTheRecordNotes(t *testing.T) {
 	deps := testDeps(map[string]string{"XDG_STATE_HOME": shortTempDir(t)}, t.TempDir())
@@ -483,8 +430,6 @@ func TestADashboardOpenAcrossTheMoveKeepsToTheFirstPoolTheRecordNotes(t *testing
 	}
 }
 
-// sessionsCounted are the sessions the summary of the day of pooledLines
-// that the ledger l makes counts in the pool read reads, sorted, each once.
 func sessionsCounted(l views.Ledger, read views.PoolRead) []string {
 	var ids []string
 	for _, day := range read.Dates(l).DaysOn([]string{"2026-10-07"}) {
@@ -496,14 +441,11 @@ func sessionsCounted(l views.Ledger, read views.PoolRead) []string {
 	return slices.Compact(ids)
 }
 
-// sortedSessions are the session ids given, sorted.
 func sortedSessions(ids ...string) []string {
 	slices.Sort(ids)
 	return ids
 }
 
-// requestsRead are the requests of the day of pooledLines that read keeps,
-// of the ledger the dashboard given cfg reads.
 func requestsRead(cfg *watch.Config, read views.PoolRead) []string {
 	var ids []string
 	for _, h := range read.Held(cfg.Ledger.Day("2026-10-07")) {
@@ -512,11 +454,6 @@ func requestsRead(cfg *watch.Config, read views.PoolRead) []string {
 	return ids
 }
 
-// The dashboard reads the request ledger of the pool it shows alone, by its
-// id, as named and as P turns to the next, work naming no pool the first
-// pool's: none where it shows none, every pool being fenced and none named,
-// or the pools not to be told; and the pool's alone where the config has
-// one pool, whatever the accounts record keeps beside it.
 func TestTheDashboardReadsTheLedgerOfThePoolItShowsAlone(t *testing.T) {
 	tests := []struct {
 		name string
@@ -563,12 +500,6 @@ func TestTheDashboardReadsTheLedgerOfThePoolItShowsAlone(t *testing.T) {
 	}
 }
 
-// A dashboard opened on one pool reads its pool's work of the request
-// ledger by its id, so a pool added to the config while it's open, an
-// account moved into it, and that pool's lines filed since, never show in
-// the pool it shows: neither through the read it opened with, nor through
-// the one it reads the pool shown again with as the config changes, placing
-// the accounts otherwise, so the view starts afresh on it.
 func TestADashboardOpenedOnOnePoolNeverReadsAPoolAddedSince(t *testing.T) {
 	deps := pooledDeps(t, false)
 	onePoolLeft(t, deps)
@@ -601,12 +532,6 @@ func TestADashboardOpenedOnOnePoolNeverReadsAPoolAddedSince(t *testing.T) {
 	}
 }
 
-// The dashboard reads the pool it shows again as the config changes: that
-// pool, as the config now has it, its label and pools counted, and every
-// account's placing in the pools, which a change to any of them changes;
-// where it's gone, the first, as P would turn to; and of none shown, as
-// where every pool is fenced, none again. Each is stamped as the config file
-// stood, which a change to it changes.
 func TestTheDashboardReadsThePoolItShowsAgainAsTheConfigChanges(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -651,9 +576,6 @@ func TestTheDashboardReadsThePoolItShowsAgainAsTheConfigChanges(t *testing.T) {
 	}
 }
 
-// What the dashboard works out of the config follows it at a turn: the
-// accounts removed, so one taken out while it's open is named by the label
-// the accounts record keeps.
 func TestATurnWorksOutTheAccountsRemovedOfTheConfigRead(t *testing.T) {
 	deps := pooledDeps(t, false)
 	err := identity.NewFile(stateDir(t, deps)).Update(func(r *identity.Record) error {
@@ -681,9 +603,6 @@ func TestATurnWorksOutTheAccountsRemovedOfTheConfigRead(t *testing.T) {
 	}
 }
 
-// The dashboard opens on a pool, and turns to another, with the accounts the
-// config places in any other pool than it, each with the pool it's in now,
-// so its moments name one moved out by its label and where it is.
 func TestTheDashboardsPoolReadGivesTheAccountsInAnotherPool(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -703,14 +622,11 @@ func TestTheDashboardsPoolReadGivesTheAccountsInAnotherPool(t *testing.T) {
 	}
 }
 
-// sideAtItsCap are today's readings of side's 5-hour window at 95%, from
-// 10:00 to the clock's 13:12: 192 minutes at a cap of 90%.
+// From 10:00 to the clock's 13:12: 192 minutes at a cap of 90%.
 var sideAtItsCap = []readings.Reading{
 	{At: october(7, 10, 0, 0), Account: "side", Key: "5h", Utilization: 0.95, ResetsAt: october(7, 15, 0, 0), Status: quota.StatusAllowed},
 }
 
-// sideMinutesAtCap are the minutes side spent at its cap today, as ledger
-// summarises today.
 func sideMinutesAtCap(t *testing.T, ledger views.Ledger) int {
 	t.Helper()
 	days := ledger.Days(october(7, 0, 0, 0))
@@ -723,11 +639,6 @@ func sideMinutesAtCap(t *testing.T, ledger views.Ledger) int {
 	return 0
 }
 
-// A turn's ledger is made on the grounds of the config read: on the same
-// caps and first pool as the one in use, as at P with nothing of them
-// changed, the turn's grounds are the same, for the watch to keep the one in
-// use; a reserve changed, the ledger it makes summarises today with the new
-// cap.
 func TestATurnsLedgerIsMadeOnTheCapsOfTheConfigRead(t *testing.T) {
 	deps := pooledDeps(t, false)
 	writeReadings(t, readings.Dir(stateDir(t, deps)), sideAtItsCap...)
@@ -759,9 +670,6 @@ func TestATurnsLedgerIsMadeOnTheCapsOfTheConfigRead(t *testing.T) {
 	}
 }
 
-// The dashboard holds no ledger beside the one its model reads: once the
-// model lets go of the one it opened with, as a turn on other grounds has it
-// do, nothing the dashboard was given, its Turn among them, still holds it.
 func TestTheDashboardHoldsNoLedgerBesideTheModels(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -784,8 +692,6 @@ func TestTheDashboardHoldsNoLedgerBesideTheModels(t *testing.T) {
 	}
 }
 
-// The dashboard stamps the config file it reads: the one --config names,
-// whose change it follows, and not the one config.Path finds.
 func TestTheDashboardStampsTheConfigFileItReads(t *testing.T) {
 	deps := pooledDeps(t, false)
 	cfg := recordWatch(t, &deps)
@@ -808,7 +714,6 @@ func TestTheDashboardStampsTheConfigFileItReads(t *testing.T) {
 	}
 }
 
-// configAt is the path of deps' config file, as config.Path finds it.
 func configAt(t *testing.T, deps cli.Deps) string {
 	t.Helper()
 	path, err := config.Path(deps.Getenv, deps.HomeDir)
@@ -818,8 +723,6 @@ func configAt(t *testing.T, deps cli.Deps) string {
 	return path
 }
 
-// modified sets the file at path as last modified at, as a change to it
-// made then.
 func modified(t *testing.T, path string, at time.Time) {
 	t.Helper()
 	if err := os.Chtimes(path, at, at); err != nil {

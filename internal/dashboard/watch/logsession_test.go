@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// lineChosen names the Log's line chosen: a request's by its id, an event's
-// by its key; "" where none is.
 func lineChosen(h *harness) string {
 	row, event, ok := h.model.log.page.Chosen()
 	switch {
@@ -28,12 +26,6 @@ func lineChosen(h *harness) string {
 	return row.Request
 }
 
-// s on the Log opens the page of the session its line chosen is of, from
-// the table or from the line's details card, which s closes as it asks; esc
-// on the page comes back to the Log, paused at that line, no card open. A
-// quota check's line, which counts toward no session, and an account's
-// event list no s, in the table or the card, and s opens nothing on them,
-// the card staying open.
 func TestSOnTheLogOpensTheChosenLinesSessionAndEscComesBack(t *testing.T) {
 	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
 	check := arrived("0a000003", "work", -3*time.Minute)

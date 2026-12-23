@@ -34,25 +34,17 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// stagedOn is when the files staged to import were last modified, as the Mac
-// they were exported from left them: whole seconds, as any disk keeps them.
+// Whole seconds, as any disk keeps them.
 var stagedOn = time.Date(2026, 9, 20, 9, 30, 0, 0, time.UTC)
 
-// keptFor is how long the tests' routers keep the ledger's lines, the
-// router's events and the readings history, unless a test says otherwise.
 const keptFor = 30 * 24 * time.Hour
 
-// discard logs nothing of the files the tests read.
 var discard = slog.New(slog.DiscardHandler)
 
-// lineKind is a kind of line the history holds: its files in a state
-// directory, or a folder staged, laid out alike, and a line of it.
 type lineKind struct {
 	name  string
 	files func(root string) *dayfile.Files
-	// line is the nth line of the kind, of the local day with the given
-	// date.
-	line func(n int, date string) string
+	line  func(n int, date string) string
 }
 
 var (
@@ -62,25 +54,20 @@ var (
 	lineKinds    = []lineKind{requestLines, eventLines, readingLines}
 )
 
-// requestLine is the nth request's line of the local day with the given date,
-// in a directory of a project, which an import takes in as it is.
 func requestLine(n int, date string) string {
 	return fmt.Sprintf(`{"at":%q,"request":"staged-%d","kind":"message","session":%q,"dir":"~/Code/api/web","project":"~/Code/api",`+
 		`"model":%q,"account":"work","reason":"sticky","status":200,"attempts":1,"total_ms":1000}`, atOn(date, n), n, sessionID, opus)
 }
 
-// eventLine is the nth event's line of the local day with the given date.
 func eventLine(n int, date string) string {
 	return fmt.Sprintf(`{"id":%d,"at":%q,"kind":"pin","account":"work","run":%q}`, n, atOn(date, n), atOn(date, 0))
 }
 
-// readingLine is the nth reading's line of the local day with the given date.
 func readingLine(n int, date string) string {
 	return fmt.Sprintf(`{"at":%q,"account":"work","window":"5h","utilization":0.%d,"resets_at":%q,"status":"allowed","source":"answer"}`,
 		atOn(date, n), n, atOn(date, 300))
 }
 
-// atOn is n minutes past noon on the local day with the given date, in UTC.
 func atOn(date string, n int) string {
 	day, err := time.ParseInLocation(time.DateOnly, date, time.Local)
 	if err != nil {
@@ -89,8 +76,6 @@ func atOn(date string, n int) string {
 	return day.Add(12*time.Hour + time.Duration(n)*time.Minute).UTC().Format(time.RFC3339)
 }
 
-// linesOf are the lines of the kind numbered ns, of the local day with the
-// given date.
 func (k lineKind) linesOf(date string, ns ...int) []string {
 	lines := make([]string, len(ns))
 	for i, n := range ns {
@@ -99,15 +84,12 @@ func (k lineKind) linesOf(date string, ns ...int) []string {
 	return lines
 }
 
-// dateOf is the date of the local day days before now's.
 func dateOf(days int) string {
 	return now.Local().AddDate(0, 0, -days).Format(time.DateOnly)
 }
 
-// importConfig is runConfig, keeping its history as long as keptFor says, its
-// accounts record holding the account the tests' lines name, under the id
-// they name it by, so a folder staged without a record, as exported before
-// switchboard made ids, is taken in as it is.
+// Its record holds the account the lines name, so a folder with no record, as
+// one exported before switchboard made ids, is taken in as it is.
 func importConfig(t *testing.T) router.Config {
 	t.Helper()
 	cfg := runConfig(t, "http://127.0.0.1:1")
@@ -116,13 +98,10 @@ func importConfig(t *testing.T) router.Config {
 	return cfg
 }
 
-// folder is the nth folder staged to import in the state directory of the
-// router cfg configures.
 func folder(cfg router.Config, n int) string {
 	return filepath.Join(router.ImportDir(cfg.StateDir), strconv.Itoa(n))
 }
 
-// gzipOf is lines, each ended, as one gzip member, as export writes a day's.
 func gzipOf(t *testing.T, lines ...string) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -138,8 +117,6 @@ func gzipOf(t *testing.T, lines ...string) []byte {
 	return b.Bytes()
 }
 
-// put writes data to a file at path, making its directory, last modified at
-// modified.
 func put(t *testing.T, path string, data []byte, modified time.Time) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -153,9 +130,6 @@ func put(t *testing.T, path string, data []byte, modified time.Time) {
 	}
 }
 
-// stageLines stages lines of the kind, compressed, as the file of the local
-// day with the given date in folder, last modified at stagedOn, and returns
-// what it staged.
 func stageLines(t *testing.T, folder string, kind lineKind, date string, lines ...string) []byte {
 	t.Helper()
 	data := gzipOf(t, lines...)
@@ -164,9 +138,7 @@ func stageLines(t *testing.T, folder string, kind lineKind, date string, lines .
 	return data
 }
 
-// markOwn gives folder, a folder staged in the import directory of a state
-// directory, the export.json of that install's own export, as one exported
-// before switchboard made ids, where it has none.
+// As a folder this install exported before switchboard made ids.
 func markOwn(t *testing.T, folder string) {
 	t.Helper()
 	if _, err := os.Stat(filepath.Join(folder, "export.json")); err == nil {
@@ -179,7 +151,6 @@ func markOwn(t *testing.T, folder string) {
 	stageManifest(t, folder, export.Manifest{Install: install})
 }
 
-// stageManifest writes the export.json m says in folder.
 func stageManifest(t *testing.T, folder string, m export.Manifest) {
 	t.Helper()
 	m.Version, m.ExportedAt = export.Version, stagedOn
@@ -190,21 +161,16 @@ func stageManifest(t *testing.T, folder string, m export.Manifest) {
 	put(t, filepath.Join(folder, "export.json"), append(data, '\n'), stagedOn)
 }
 
-// summaryOf is a summary of the local day with the given date, as the router
-// writes one, of the lines given, marked with a compressed file of the size
-// given.
+// compressed is the size of the lines' compressed file, which the summary is
+// marked with.
 func summaryOf(date string, lines int, compressed int) string {
 	return fmt.Sprintf(`{"version":7,"day":%q,"lines":%d,"bytes":{"plain":0,"compressed":%d},"accounts":[]}`+"\n", date, lines, compressed)
 }
 
-// stamped is a summary's stamp, as the router stamps one of its version of a
-// day whose compressed file was last modified at modified.
 func stamped(modified time.Time) time.Time {
 	return modified.Add(6 * time.Second)
 }
 
-// held returns the lines files hold of the local day with the given date,
-// in either form, none where it holds none.
 func held(t *testing.T, files *dayfile.Files, date string) []string {
 	t.Helper()
 	var lines []string
@@ -218,15 +184,11 @@ func held(t *testing.T, files *dayfile.Files, date string) []string {
 	return lines
 }
 
-// fileState is a file as it's written, and when it was last modified, in
-// nanoseconds since the epoch.
 type fileState struct {
 	data     string
 	modified int64
 }
 
-// stateOf returns the file at path as it is, failing the test where it can't
-// be read.
 func stateOf(t *testing.T, path string) fileState {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -240,7 +202,6 @@ func stateOf(t *testing.T, path string) fileState {
 	return fileState{data: string(data), modified: info.ModTime().UnixNano()}
 }
 
-// filesUnder returns each file under dir, by its path, as it is.
 func filesUnder(t *testing.T, dir string) map[string]fileState {
 	t.Helper()
 	files := make(map[string]fileState)
@@ -256,13 +217,9 @@ func filesUnder(t *testing.T, dir string) map[string]fileState {
 	return files
 }
 
-// importNow runs a router with cfg, has it import what's staged in its state
-// directory once its readings history has made the round it makes as it
-// starts, and returns its answer, failing the test where the import fails.
-// The router answers before that round, whose summarising before the
-// history's prune could otherwise come before the import or after it, as it
-// fell: never between a day's take and the look at its summary, but
-// summarising the days the tests stage, before or after, as it found them.
+// It waits for the history's first round. The router answers before that round,
+// which summarises days before it prunes, so it could come before the import or
+// after it.
 func importNow(t *testing.T, cfg router.Config) router.Imported {
 	t.Helper()
 	rt := newRouterFrom(t, cfg)
@@ -277,8 +234,6 @@ func importNow(t *testing.T, cfg router.Config) router.Imported {
 	return imported
 }
 
-// checkUnstaged checks the router whose state directory cfg configures has
-// removed what was staged to import.
 func checkUnstaged(t *testing.T, cfg router.Config) {
 	t.Helper()
 	if _, err := os.Stat(router.ImportDir(cfg.StateDir)); !errors.Is(err, fs.ErrNotExist) {
@@ -289,10 +244,8 @@ func checkUnstaged(t *testing.T, cfg router.Config) {
 func TestAnImportTakesInADayOfEachKindOfLine(t *testing.T) {
 	tests := []struct {
 		name string
-		// days is how many days before now's the day is.
 		days int
-		// macs are the lines of the day the Mac holds, by their numbers, and
-		// staged those staged.
+		// The lines' numbers.
 		macs, staged []int
 		want         router.Imported
 		wantHeld     []int
@@ -342,22 +295,19 @@ func TestAnImportTakesInADayOfEachKindOfLine(t *testing.T) {
 
 func TestAnImportCountsADayOnceAcrossItsKindsAndFolders(t *testing.T) {
 	cfg := importConfig(t)
-	// The readings history is kept for 5 days, the ledger's lines and the
-	// events for 30.
+	// The ledger's lines and the events are kept for 30.
 	cfg.History.Keep = 5 * 24 * time.Hour
 	merged, added, pastKeep, empty := dateOf(10), dateOf(9), dateOf(60), dateOf(8)
-	// Its readings past keeping, its requests added by the first folder, then
-	// merged by the second, gaining a line: merged.
+	// Its readings are past keeping, its requests added by the first folder,
+	// then merged by the second, so it counts as merged.
 	stageLines(t, folder(cfg, 1), readingLines, merged, readingLines.linesOf(merged, 1)...)
 	stageLines(t, folder(cfg, 1), requestLines, merged, requestLines.linesOf(merged, 1)...)
 	stageLines(t, folder(cfg, 2), requestLines, merged, requestLines.linesOf(merged, 1, 2)...)
-	// Its events added, its readings past keeping: added.
+	// Its readings are past keeping, so it counts as added.
 	stageLines(t, folder(cfg, 1), eventLines, added, eventLines.linesOf(added, 1)...)
 	stageLines(t, folder(cfg, 2), readingLines, added, readingLines.linesOf(added, 1)...)
-	// Its requests and its events past keeping.
 	stageLines(t, folder(cfg, 2), requestLines, pastKeep, requestLines.linesOf(pastKeep, 1)...)
 	stageLines(t, folder(cfg, 1), eventLines, pastKeep, eventLines.linesOf(pastKeep, 1)...)
-	// A file of no lines, which takes nothing in.
 	stageLines(t, folder(cfg, 1), requestLines, empty)
 
 	want := router.Imported{Folders: 2, Days: router.ImportedDays{Added: 1, Merged: 1, PastKeep: 1}, Lines: 1}
@@ -403,8 +353,7 @@ func TestASummaryOfADayPastKeepingIsCopiedIn(t *testing.T) {
 
 func TestTheMacsOwnSummaryStandsAgainstOneStaged(t *testing.T) {
 	cfg := importConfig(t)
-	// Past keeping, so the day's lines aren't taken in, and the Mac's summary
-	// is its only record.
+	// Past keeping, so the Mac's summary is the day's only record.
 	date := dateOf(60)
 	macs := ledger.SummaryFile(ledger.Dir(cfg.StateDir), date)
 	put(t, macs, []byte(summaryOf(date, 7, 0)), now)
@@ -422,8 +371,8 @@ func TestTheMacsOwnSummaryStandsAgainstOneStaged(t *testing.T) {
 
 func TestTheMacsOwnSummaryOfADayItOnlyProbedGivesWayToOneStaged(t *testing.T) {
 	cfg := importConfig(t)
-	// Past keeping, so the day's lines aren't taken in; the Mac's summary,
-	// made from its readings alone, counts none of its requests.
+	// Past keeping, and the Mac's summary, made from its readings alone, counts
+	// none of its requests.
 	date := dateOf(60)
 	put(t, ledger.SummaryFile(ledger.Dir(cfg.StateDir), date), []byte(summaryOf(date, 0, 0)), now)
 	lines := stageLines(t, folder(cfg, 1), requestLines, date, requestLines.linesOf(date, 1)...)
@@ -452,8 +401,8 @@ func TestOfTwoFoldersSummariesOfADayPastKeepingTheFirstsAloneIsCopiedIn(t *testi
 	if got := importNow(t, cfg); got.Summaries != 1 {
 		t.Errorf("Import() = %+v, want 1 summary copied in", got)
 	}
-	// The first's counts its line once copied in, and two Macs' summaries
-	// can't be merged, so the second's is left out.
+	// The first counts its line once it's copied in. Two Macs' summaries can't
+	// be merged, so the second is left out.
 	if got := stateOf(t, ledger.SummaryFile(ledger.Dir(cfg.StateDir), date)).data; got != summaries[0] {
 		t.Errorf("once imported, the day's summary is\n%s\nwant the first folder's\n%s", got, summaries[0])
 	}
@@ -461,8 +410,7 @@ func TestOfTwoFoldersSummariesOfADayPastKeepingTheFirstsAloneIsCopiedIn(t *testi
 
 func TestASummaryOfADayTheMacHoldsLinesOfButNoSummaryYetIsntCopiedIn(t *testing.T) {
 	cfg := importConfig(t)
-	// Half an hour into the day, so yesterday ended too lately for a round to
-	// summarise it, before the import or after.
+	// Yesterday ended too lately for a round to summarise it.
 	y, m, d := now.Local().Date()
 	cfg.Now = func() time.Time { return time.Date(y, m, d, 0, 30, 0, 0, time.Local) }
 	date := dateOf(1)
@@ -483,7 +431,7 @@ func TestADayTheMacHeldLinesOfIsSummarisedAgainFromThemAll(t *testing.T) {
 	date := dateOf(10)
 	put(t, requestLines.files(cfg.StateDir).CompressedPath(date), gzipOf(t, requestLines.linesOf(date, 1)...), now)
 	lines := stageLines(t, folder(cfg, 1), requestLines, date, requestLines.linesOf(date, 1, 2)...)
-	// Of no account, so a summary made from the lines is told from it.
+	// It names no account, which tells it from a summary made from the lines.
 	put(t, ledger.SummaryFile(ledger.Dir(folder(cfg, 1)), date), []byte(summaryOf(date, 2, len(lines))), stamped(stagedOn))
 	summary := ledger.SummaryFile(ledger.Dir(cfg.StateDir), date)
 
@@ -546,12 +494,11 @@ func TestTheDaysImportedAreSummarisedBeforeTheImportIsAnswered(t *testing.T) {
 func TestAFailedImportRemovesWhatWasStagedAndKeepsWhatItTookInBefore(t *testing.T) {
 	cfg := importConfig(t)
 	taken, unread := dateOf(9), dateOf(10)
-	// The folder carries its record, so it's taken in without first being read
-	// through for the accounts it names, which the day unread would fail.
+	// With its record, the folder isn't first read for the accounts it names,
+	// which the unread day would fail.
 	putRecord(t, folder(cfg, 1), identity.Entry{ID: "work", Organization: "test-org-work", Added: stagedOn})
 	stageLines(t, folder(cfg, 1), readingLines, taken, readingLines.linesOf(taken, 1)...)
 	stageLines(t, folder(cfg, 1), requestLines, unread, requestLines.linesOf(unread, 1, 2)...)
-	// The day's staged file can't be opened, so it can't be taken in.
 	if err := os.Chmod(requestLines.files(folder(cfg, 1)).CompressedPath(unread), 0); err != nil {
 		t.Fatal(err)
 	}
@@ -571,8 +518,7 @@ func TestADayWhoseOwnCompressedFileIsDamagedIsPassedOverAndTheFolderTakenIn(t *t
 	log := logstest.Capture(t)
 	cfg := importConfig(t)
 	damaged, other := dateOf(10), dateOf(9)
-	// The Mac's own readings of the day are cut short, so no member can be
-	// added after them.
+	// No member can be added after readings that are cut short.
 	whole := gzipOf(t, readingLines.linesOf(damaged, 1)...)
 	ownFile := readingLines.files(cfg.StateDir).CompressedPath(damaged)
 	put(t, ownFile, whole[:len(whole)-4], now)
@@ -600,8 +546,7 @@ func TestADayWhoseOwnCompressedFileIsDamagedIsPassedOverAndTheFolderTakenIn(t *t
 
 func TestAnImportWithNothingStagedIsRefused(t *testing.T) {
 	tests := []struct {
-		name string
-		// stage stages what's in the import directory, given its path.
+		name  string
 		stage map[string]string
 	}{
 		{name: "no import directory"},
@@ -644,8 +589,7 @@ func TestImportingTheSameFolderAgainAddsNothing(t *testing.T) {
 		}
 		put(t, ledger.SummaryFile(ledger.Dir(folder(cfg, 1)), pastKeep), []byte(summaryOf(pastKeep, 2, 0)), stamped(stagedOn))
 	}
-	// The files of the days staged, as they are: the router's own of today
-	// may change meanwhile.
+	// Only the days staged, as the router's own of today may change meanwhile.
 	daysStaged := func() map[string]fileState {
 		files := filesUnder(t, ledger.Dir(cfg.StateDir))
 		maps.Copy(files, filesUnder(t, readings.Dir(cfg.StateDir)))
@@ -675,8 +619,7 @@ func TestImportingTheSameFolderAgainAddsNothing(t *testing.T) {
 
 func TestImportingSummariesOfNoRequestAgainCopiesNoneAgain(t *testing.T) {
 	cfg := importConfig(t)
-	// Days the other Mac only probed, one kept and one past keeping, each
-	// summarised from its readings alone.
+	// The other Mac only probed on these days, one kept and one past keeping.
 	kept, pastKeep := dateOf(10), dateOf(60)
 	stage := func() {
 		for _, date := range []string{kept, pastKeep} {
@@ -708,16 +651,11 @@ func TestImportingSummariesOfNoRequestAgainCopiesNoneAgain(t *testing.T) {
 	}
 }
 
-// pooledAfter is line, a line of the history's, given the pool with the
-// given id after member, one of its members as it's written, as the move to
-// pools gives a line its pool.
+// member is one of the line's members as it's written.
 func pooledAfter(line, member, pool string) string {
 	return strings.Replace(line, member, member+`,"pool":"`+pool+`"`, 1)
 }
 
-// workSummaryOf is a summary of the given version of the local day with the
-// given date, of work's two requests, in the pool with the given id, none
-// where it's "".
 func workSummaryOf(version int, date, pool string) string {
 	in := ""
 	if pool != "" {
@@ -727,10 +665,8 @@ func workSummaryOf(version int, date, pool string) string {
 		version, date, in, opus)
 }
 
-// Another Mac's folder taken in before that Mac moved to pools, then again
-// after, its lines, pins and summaries then in that Mac's first pool, counts
-// each day once: in this Mac's first pool, as the first import gave it, the
-// other Mac's first pool counting none of it.
+// The first import gives the day to this Mac's first pool, so the other Mac's
+// first pool must count none of it.
 func TestAnotherMacsFolderTakenInAgainAfterItsMoveToPoolsCountsEachDayOnce(t *testing.T) {
 	const firstHere, firstThere = "q7mt", "b2n8"
 	cfg := importConfig(t)
@@ -795,9 +731,6 @@ func TestAnotherMacsFolderTakenInAgainAfterItsMoveToPoolsCountsEachDayOnce(t *te
 	}
 }
 
-// takingOver is importConfig's router configuring work alone, in the pool
-// firstHere, its first, as its accounts record notes it, and the folder of
-// another Mac staged for it to take over from, as theirFolder stages it.
 func takingOver(t *testing.T, firstHere, firstThere, client string) (router.Config, string) {
 	t.Helper()
 	cfg := importConfig(t)
@@ -811,10 +744,8 @@ func takingOver(t *testing.T, firstHere, firstThere, client string) (router.Conf
 	return cfg, theirFolder(t, cfg, firstThere, client)
 }
 
-// theirFolder stages the folder of another Mac for the router cfg configures
-// to take in, holding that Mac's config and accounts record: work in its
-// first pool, firstThere, and x9x9, which the router doesn't configure, in
-// client. It returns where it staged it.
+// Its config and record have work in firstThere, its first pool, and x9x9,
+// which this router doesn't configure, in client.
 func theirFolder(t *testing.T, cfg router.Config, firstThere, client string) string {
 	t.Helper()
 	staged := folder(cfg, 1)
@@ -832,11 +763,8 @@ func theirFolder(t *testing.T, cfg router.Config, firstThere, client string) str
 	return staged
 }
 
-// Another Mac's folder holding its config, as a Mac taking over from it
-// imports, has its first pool's lines taken in as the pool here holding that
-// pool's accounts, whatever id each Mac gave its pool; and a pool of its
-// none of whose accounts this Mac configures kept apart, its lines naming it
-// still, and the answer saying so.
+// The pool here is found by its accounts, whatever id each Mac gave its pool.
+// client is kept apart, as this Mac configures none of its accounts.
 func TestAnotherMacsFolderHoldingItsConfigIsTakenInAsThePoolHereHoldingItsAccounts(t *testing.T) {
 	const firstHere, firstThere, client = "q7mt", "b2n8", "c1nt"
 	cfg, staged := takingOver(t, firstHere, firstThere, client)
@@ -855,9 +783,6 @@ func TestAnotherMacsFolderHoldingItsConfigIsTakenInAsThePoolHereHoldingItsAccoun
 	}
 }
 
-// Another Mac's summary of a day its accounts sent nothing on is copied in
-// with each account's day of no work naming its pool as the import names the
-// pool's work: the pool here holding its accounts, else the pool kept apart.
 func TestAnotherMacsDayOfNoWorkIsTakenInNamingThePoolsTheImportGivesIt(t *testing.T) {
 	const firstHere, firstThere, client = "q7mt", "b2n8", "c1nt"
 	cfg, staged := takingOver(t, firstHere, firstThere, client)
@@ -882,15 +807,11 @@ func TestAnotherMacsDayOfNoWorkIsTakenInNamingThePoolsTheImportGivesIt(t *testin
 	}
 }
 
-// The pools of the import tests' days of no work: those the two Macs
-// configure, as takingOver has them, and another this Mac once had.
 const (
 	idleHere, idleThere, idleClient, idleLeft = "q7mt", "b2n8", "c1nt", "l3ft"
 )
 
-// idleDays are a day's accounts' days of no work, as a summary writes them,
-// each of the account given, in the pool given, naming none where it's "", by
-// the account's id.
+// The pools are by account id, "" for a day that names none.
 func idleDays(pools map[string]string) []string {
 	var days []string
 	for _, account := range slices.Sorted(maps.Keys(pools)) {
@@ -903,10 +824,7 @@ func idleDays(pools map[string]string) []string {
 	return days
 }
 
-// daySummary is a summary of the local day with the given date, as the
-// router writes one, of the lines given, work's requests among them in the
-// pool given, none where it's "" or there are no lines, and of the days of
-// no work given.
+// "" for pool names none.
 func daySummary(date string, lines int, pool string, idle ...string) string {
 	accounts := idle
 	if lines > 0 {
@@ -915,16 +833,10 @@ func daySummary(date string, lines int, pool string, idle ...string) string {
 	return fmt.Sprintf(`{"version":7,"day":%q,"lines":%d,"accounts":[%s]}`+"\n", date, lines, strings.Join(accounts, ","))
 }
 
-// readingOf is the reading of the account given's window on the local day
-// with the given date, as the readings history holds it.
 func readingOf(account, date string) string {
 	return strings.Replace(readingLine(1, date), `"account":"work"`, `"account":"`+account+`"`, 1)
 }
 
-// idlePools are the pools each account's day of no work names in the
-// summary the router cfg configures holds of the local day with the given
-// date, by the account's id, and its requests upstream, every account's
-// together.
 func idlePools(t *testing.T, cfg router.Config, date string) (map[string]string, int) {
 	t.Helper()
 	var summary ledger.Summary
@@ -943,13 +855,10 @@ func idlePools(t *testing.T, cfg router.Config, date string) (map[string]string,
 	return pools, upstream
 }
 
-// A day this Mac summarised, another Mac's lines merged into it, is
-// summarised again keeping the pools its days of no work named: side's, the
-// pool it was in as this Mac first summarised the day, though it has moved
-// since and the other Mac's summary names another; and x9x9's, an account
-// only the other Mac had, the pool that Mac's summary named, as the import
-// renamed it: its first pool this Mac's first, its client's kept apart. A
-// line merged into the day by a later import keeps them all.
+// side keeps the pool it was in when this Mac first summarised the day, though
+// it has moved since and the other Mac's summary names another. Only the other
+// Mac had x9x9, so it takes the pool that Mac's summary named, as the import
+// renames it.
 func TestADayMergedByAnImportKeepsThePoolsItsDaysOfNoWorkNamed(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -979,8 +888,7 @@ func TestADayMergedByAnImportKeepsThePoolsItsDaysOfNoWorkNamed(t *testing.T) {
 				t.Fatalf("once imported, the day's days of no work name the pools %v, of %d requests; want %v, summarised again of both Macs' 2", pools, upstream, want)
 			}
 
-			// A late line, as a later import to the router still running merges
-			// it, the day summarised again.
+			// It comes from a later import, to the router still running.
 			later := theirFolder(t, cfg, idleThere, idleClient)
 			stageLines(t, later, requestLines, date, pooledAfter(requestLine(3, date), model, idleThere))
 			put(t, ledger.SummaryFile(ledger.Dir(later), date), []byte(daySummary(date, 1, idleThere)), stamped(stagedOn))
@@ -994,15 +902,12 @@ func TestADayMergedByAnImportKeepsThePoolsItsDaysOfNoWorkNamed(t *testing.T) {
 	}
 }
 
-// A day this Mac holds the lines of, whose summary staged comes with no
-// lines, isn't summarised again: its summary takes the days of no work the
-// other Mac's named a pool for: x9x9's, an account only the other Mac had,
-// whole; and side's, where this Mac's names none, as one summarised before
-// pools were recorded, its pool alone.
+// With no lines staged, the day isn't summarised again. Its summary takes
+// x9x9's day whole, as only the other Mac had it, and only the pool of side's,
+// as this Mac's names none.
 func TestADaySummaryStagedAloneCarriesTheOtherMacsDaysOfNoWork(t *testing.T) {
 	tests := []struct {
 		name string
-		// held are the pools of this Mac's summary's days of no work.
 		held map[string]string
 	}{
 		{name: "an account this Mac's summary holds no day of", held: map[string]string{}},
@@ -1026,14 +931,12 @@ func TestADaySummaryStagedAloneCarriesTheOtherMacsDaysOfNoWork(t *testing.T) {
 	}
 }
 
-// A summary staged copied over this Mac's, one of the readings alone, takes
-// the days of no work this Mac's named a pool for: side's, in the pool it was
-// in then, whole where the copy holds no day of side, its pool alone where
-// the copy's names none, as one summarised before pools were recorded.
+// This Mac's summary is one of readings alone, so the staged one is copied over
+// it. side's day is then kept whole if the copy has none of side, and only its
+// pool if the copy's names none.
 func TestASummaryCopiedInKeepsThisMacsDaysOfNoWork(t *testing.T) {
 	tests := []struct {
-		name string
-		// theirs are the pools of the copy's days of no work.
+		name   string
 		theirs map[string]string
 	}{
 		{name: "an account the copy holds no day of", theirs: map[string]string{}},
@@ -1067,8 +970,7 @@ func TestAnImportBesideRoutedRequestsLosesNoLine(t *testing.T) {
 	today := dateOf(0)
 	staged := requestLines.linesOf(today, numbers(50)...)
 	stageLines(t, folder(cfg, 1), requestLines, today, staged...)
-	// Days of every kind besides, so the import runs a while beside the
-	// requests.
+	// They keep the import running a while beside the requests.
 	for days := 1; days <= 20; days++ {
 		for _, kind := range lineKinds {
 			stageLines(t, folder(cfg, 1), kind, dateOf(days), kind.linesOf(dateOf(days), 1)...)
@@ -1115,7 +1017,6 @@ func TestAnImportBesideRoutedRequestsLosesNoLine(t *testing.T) {
 	}
 }
 
-// numbers are the numbers from 0 up to n, but n.
 func numbers(n int) []int {
 	ns := make([]int, n)
 	for i := range ns {

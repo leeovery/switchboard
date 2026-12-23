@@ -16,13 +16,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// periodKeyed is m as the dial's key given steps it, as periodStepped has it.
 func periodKeyed(m Model, key string) Model {
 	stepped, _ := m.periodStepped(key)
 	return stepped
 }
 
-// dialTabs are the tabs the dial shows on, each as a harness shows it.
 var dialTabs = []struct {
 	name string
 	show func(*harness)
@@ -42,9 +40,6 @@ var dialTabs = []struct {
 	}},
 }
 
-// dialHarness is a model of the router of three accounts, a ledger of the
-// projects' sessions under it, weeks starting on Monday, showing the tab
-// given, its preferences kept as given. It has started.
 func dialHarness(t *testing.T, show func(*harness), prefs *fakePrefs) *harness {
 	t.Helper()
 	h := projectsHarness(t, dashboard.Overview)
@@ -54,11 +49,6 @@ func dialHarness(t *testing.T, show func(*harness), prefs *fakePrefs) *harness {
 	return h
 }
 
-// Each of the dial's keys steps its period on every tab the dial shows on,
-// as views' rule has it at now: < back, never past the ledger's first day; >
-// on; - shorter and + longer, keeping the last day, = as +; n back to now.
-// The preferences keep the length alone, as - + and = change it, never a
-// step in time.
 func TestTheDialsKeysStepItsPeriodOnEveryTabItShowsOn(t *testing.T) {
 	for _, tab := range dialTabs {
 		t.Run(tab.name, func(t *testing.T) {
@@ -109,9 +99,6 @@ func TestTheDialsKeysStepItsPeriodOnEveryTabItShowsOn(t *testing.T) {
 	}
 }
 
-// At either end a key of the dial's does nothing, keeps nothing and leaves
-// the view scrolled as it was: > and n at now; < on a period holding the
-// ledger's first day; - at today and + at 12 months.
 func TestTheDialsKeysStopAtEitherEnd(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -149,8 +136,6 @@ func TestTheDialsKeysStopAtEitherEnd(t *testing.T) {
 	}
 }
 
-// Till the ledger's first day is known, < steps back freely; once it is, <
-// stops at the period holding it.
 func TestLessStepsFreelyTillTheLedgersFirstDayIsKnown(t *testing.T) {
 	h := dialHarness(t, dialTabs[3].show, &fakePrefs{})
 	week := views.LengthThisWeek.Now()
@@ -171,9 +156,6 @@ func TestLessStepsFreelyTillTheLedgersFirstDayIsKnown(t *testing.T) {
 	}
 }
 
-// The ledger's first day one tab's read learns is the dial's floor on every
-// other: learned by Projects' read of its days, it stops < on Accounts, and
-// no read asks for it again.
 func TestTheLedgersFirstDayOneTabLearnsStopsLessOnAnother(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	week := views.LengthThisWeek.Now()
@@ -192,8 +174,6 @@ func TestTheLedgersFirstDayOneTabLearnsStopsLessOnAnother(t *testing.T) {
 	}
 }
 
-// A past period keeps its dates as midnight passes, so what's shown doesn't
-// move; now rolls on to the new day.
 func TestAPastPeriodKeepsItsDatesAcrossMidnight(t *testing.T) {
 	for _, tab := range dialTabs {
 		t.Run(tab.name, func(t *testing.T) {
@@ -220,8 +200,6 @@ func TestAPastPeriodKeepsItsDatesAcrossMidnight(t *testing.T) {
 	}
 }
 
-// todayHour is the hour now falls in where the period is today at now, and
-// none of a day gone or another length.
 func TestTodayHourIsNowsOfTodayAlone(t *testing.T) {
 	now := start
 	yesterday, _ := views.LengthToday.Now().Back(now, time.Monday, time.Time{})
@@ -241,8 +219,6 @@ func TestTodayHourIsNowsOfTodayAlone(t *testing.T) {
 	}
 }
 
-// A P turn keeps the period shown, past or now, as the pool turned to shows
-// it from the same dates.
 func TestAPTurnKeepsAPastPeriod(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, pooledProjects...)
@@ -264,8 +240,6 @@ func TestAPTurnKeepsAPastPeriod(t *testing.T) {
 	}
 }
 
-// The tabs without the dial take none of its keys: the period stays as it
-// is on the Overview, Sessions' Switchboard, Runway, Trends and the Log.
 func TestTheDialsKeysDoNothingWhereItDoesntShow(t *testing.T) {
 	shows := map[string]func(*harness){
 		"the Overview":          func(h *harness) { h.model.view = dashboard.Overview },
@@ -286,8 +260,6 @@ func TestTheDialsKeysDoNothingWhereItDoesntShow(t *testing.T) {
 	}
 }
 
-// A click on the heading's readout steps the period as its sign's key
-// does: - shorter, + longer, < back and > on.
 func TestAClickOnTheReadoutsSignsStepsItAsTheirKeysDo(t *testing.T) {
 	for _, tab := range dialTabs {
 		t.Run(tab.name, func(t *testing.T) {
@@ -317,12 +289,6 @@ func TestAClickOnTheReadoutsSignsStepsItAsTheirKeysDo(t *testing.T) {
 	}
 }
 
-// The key line names none of the dial's keys, at any width, now or past:
-// no - + and no < >, which the heading's readout names; n now alone while
-// a past period shows, in a group of its own after the page's first keys,
-// and on a phone's line kept to the last, after the page's other keys, P
-// pool among them. Where the wide line doesn't fit, p pin goes before a
-// phone's line takes its place.
 func TestTheKeyLineNamesNoneOfTheDialsKeysAtEveryWidth(t *testing.T) {
 	const (
 		ends     = "    p pin    ? help  q quit"
@@ -405,8 +371,6 @@ func TestTheKeyLineNamesNoneOfTheDialsKeysAtEveryWidth(t *testing.T) {
 	}
 }
 
-// A dial tab's wide line that doesn't fit leaves p pin out, every other key
-// kept in its group, before a phone's line takes its place.
 func TestADialTabsWideLineLeavesPPinOutFirst(t *testing.T) {
 	groups := [][]dashboard.Key{{tabViews}, {{Key: "[ ]", Does: "view"}}, {{Key: "n", Does: "now"}}, {pinWord, poolKey}, {helpKey, dashboard.Quit}}
 	want := [][]dashboard.Key{{tabViews}, {{Key: "[ ]", Does: "view"}}, {{Key: "n", Does: "now"}}, {poolKey}, {helpKey, dashboard.Quit}}

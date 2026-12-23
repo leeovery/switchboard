@@ -11,24 +11,15 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// workID is the id work's organization gives it, with personal and side
-// configured.
 var workID = identity.Record{}.Derive("org-work", []string{"personal", "side"})
 
-// The accounts removed before work is added, each before switchboard made
-// ids, so of no organization known: old work, seen last on 2 Sep 2026; and
-// spare, seen last on 1 Aug 2026.
 var (
 	oldWork = identity.Entry{ID: "m2x7", Label: "Old work", Added: testNow.AddDate(-1, 0, 0), Removed: time.Date(2026, 9, 2, 8, 0, 0, 0, time.UTC)}
 	spare   = identity.Entry{ID: "r4n8", Label: "Spare", Added: testNow.AddDate(-1, 0, 0), Removed: time.Date(2026, 8, 1, 8, 0, 0, 0, time.UTC)}
 )
 
-// idMark is the mark the config is written with beside an account's id.
 const idMark = "  # do not edit: links the account to its history"
 
-// adding is a command's deps of personal and side configured, personal's
-// token in its file, every token checked with the organizations API, and
-// the accounts record holding entries.
 func adding(t *testing.T, entries ...identity.Entry) (cli.Deps, string, *organizationsAPI) {
 	t.Helper()
 	api := newOrganizationsAPI(t)
@@ -40,19 +31,13 @@ func adding(t *testing.T, entries ...identity.Entry) (cli.Deps, string, *organiz
 	return deps, path, api
 }
 
-// The token's organization decides the account's id: one this Mac has never
-// had is added under the id it gives, the record holding it, added now; one
-// it had, removed since, comes back under its id, the label it kept cleared,
-// as the config's is the one. An answer given where the organization settles
-// it goes unused, which is said where it answers otherwise.
 func TestAccountsAddDecidesTheIDByTheOrganization(t *testing.T) {
 	returned := identity.Entry{ID: "k3f9", Organization: "org-work", Label: "Old work", Added: testNow.AddDate(-1, 0, 0), Removed: testNow.AddDate(0, -1, 0)}
 	tests := []struct {
-		name    string
-		args    []string
-		record  []identity.Entry
-		wantOut string
-		// wantSaid is what it says on stderr.
+		name     string
+		args     []string
+		record   []identity.Entry
+		wantOut  string
 		wantSaid string
 		table    string
 		entry    identity.Entry
@@ -133,11 +118,6 @@ func TestAccountsAddDecidesTheIDByTheOrganization(t *testing.T) {
 	}
 }
 
-// What adding an account refuses, writing nothing: a label that's none, or
-// another configured account's, as each shows, ignoring case, or that would
-// show wrong; a token the API refuses, or doesn't answer for, as its
-// subscription isn't known; and a subscription configured already, named by
-// its account's label and id, with what to do.
 func TestAccountsAddRefuses(t *testing.T) {
 	const taken = "another account has that label already, ignoring case: give each its own"
 	tests := []struct {
@@ -187,17 +167,10 @@ func TestAccountsAddRefuses(t *testing.T) {
 	}
 }
 
-// The choices where the record holds old work and spare, each removed
-// before switchboard made ids, as the flags that give them.
 const choicesSaid = "  --new             a new account\n" +
 	"  --returning m2x7  \"Old work\", last seen 2 Sep 2026\n" +
 	"  --returning r4n8  \"Spare\", last seen 1 Aug 2026"
 
-// Where the token's organization doesn't settle which account it is, as
-// where the API names none, or names one the record doesn't know while it
-// holds accounts of none known, away from a terminal it's refused, saying
-// the choices and the flags that answer; and --new or --returning answers,
-// adding a new account, or bringing that one back.
 func TestAccountsAddAsksWhereTheOrganizationDoesntSettleIt(t *testing.T) {
 	const (
 		unnamedAsked = "the API named no organization for the token, so whether it's a new account or one this Mac had is yours to say"
@@ -208,8 +181,7 @@ func TestAccountsAddAsksWhereTheOrganizationDoesntSettleIt(t *testing.T) {
 		token   string
 		flags   []string
 		wantErr string
-		// id is the id the account's added under, "" where it's new and
-		// no organization named it, so its id is drawn at random.
+		// "" where no organization names a new account, so its id is random.
 		id       string
 		wantOut  string
 		returned bool
@@ -258,9 +230,6 @@ func TestAccountsAddAsksWhereTheOrganizationDoesntSettleIt(t *testing.T) {
 	}
 }
 
-// At a terminal, where the token's organization doesn't settle which
-// account it is, it asks, numbering the answers, and asks again till it's
-// given one of them.
 func TestAccountsAddAsksAtATerminal(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -299,21 +268,15 @@ func TestAccountsAddAsksAtATerminal(t *testing.T) {
 	}
 }
 
-// A replaced token must be for the account's own subscription, as the record
-// has its organization: another's is refused, nothing saved. Where the
-// record doesn't know it, the token's is recorded, but where another account
-// holds it, which is named.
 func TestAccountsTokenIsHeldToTheAccountsOrganization(t *testing.T) {
 	sideAdded := testNow.AddDate(-1, 0, 0)
 	otherSide := identity.Entry{ID: "side", Organization: "org-other", Added: sideAdded}
 	unknownSide := identity.Entry{ID: "side", Added: sideAdded}
 	spareSide := identity.Entry{ID: "r4n8", Organization: "org-side", Label: "Spare", Added: sideAdded, Removed: testNow.AddDate(0, -1, 0)}
 	tests := []struct {
-		name    string
-		record  []identity.Entry
-		wantErr string
-		// recorded is side's entry as the record holds it once the token's
-		// saved.
+		name     string
+		record   []identity.Entry
+		wantErr  string
 		recorded identity.Entry
 	}{
 		{name: "another organization recorded", record: []identity.Entry{otherSide}, wantErr: "the token is for another subscription, so nothing is saved: add it as an account of its own, with switchboard accounts add <label>"},
@@ -351,7 +314,6 @@ func TestAccountsTokenIsHeldToTheAccountsOrganization(t *testing.T) {
 	}
 }
 
-// A token replaced for an account the record doesn't hold records nothing.
 func TestAccountsTokenOfAnAccountTheRecordDoesntHoldRecordsNothing(t *testing.T) {
 	deps, _, _ := adding(t)
 	writeToken(t, deps, "side", staleSide)
@@ -362,8 +324,6 @@ func TestAccountsTokenOfAnAccountTheRecordDoesntHoldRecordsNothing(t *testing.T)
 	checkNoFile(t, recordPath(t, deps))
 }
 
-// Removing an account keeps it in the record, marked removed now, with the
-// label it showed; one the record doesn't hold records nothing.
 func TestAccountsRemoveMarksTheAccountRemovedInTheRecord(t *testing.T) {
 	added := testNow.AddDate(-1, 0, 0)
 	t.Run("held", func(t *testing.T) {
@@ -387,15 +347,11 @@ func TestAccountsRemoveMarksTheAccountRemovedInTheRecord(t *testing.T) {
 	})
 }
 
-// recordPath is the accounts record's path, as commands run with deps find
-// it.
 func recordPath(t *testing.T, deps cli.Deps) string {
 	t.Helper()
 	return identity.NewFile(stateDir(t, deps)).Path()
 }
 
-// writeRecord writes the accounts record, as commands run with deps find it,
-// holding entries.
 func writeRecord(t *testing.T, deps cli.Deps, entries ...identity.Entry) {
 	t.Helper()
 	err := identity.NewFile(stateDir(t, deps)).Update(func(r *identity.Record) error {
@@ -407,7 +363,6 @@ func writeRecord(t *testing.T, deps cli.Deps, entries ...identity.Entry) {
 	}
 }
 
-// readRecord reads the accounts record, as commands run with deps find it.
 func readRecord(t *testing.T, deps cli.Deps) identity.Record {
 	t.Helper()
 	record, err := identity.NewFile(stateDir(t, deps)).Read()
@@ -417,7 +372,6 @@ func readRecord(t *testing.T, deps cli.Deps) identity.Record {
 	return record
 }
 
-// checkNoFile checks nothing is at path.
 func checkNoFile(t *testing.T, path string) {
 	t.Helper()
 	if _, err := os.Lstat(path); err == nil {

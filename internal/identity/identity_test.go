@@ -8,16 +8,11 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// added is when the tests' accounts were added, and removed when the removed
-// ones were removed.
 var (
 	added   = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	removed = time.Date(2026, 10, 20, 7, 45, 0, 0, time.UTC)
 )
 
-// Each lookup finds the account the record has by what it's given, an id in
-// any case, and none for what no account has, nor for "", which many have of
-// an organization or an id before switchboard made ids.
 func TestTheRecordsLookups(t *testing.T) {
 	record := identity.Record{Accounts: []identity.Entry{
 		{ID: "b6s7", Organization: "test-org-work", Added: added},
@@ -28,7 +23,7 @@ func TestTheRecordsLookups(t *testing.T) {
 	tests := []struct {
 		name   string
 		lookup func() (identity.Entry, bool)
-		// want is the id of the account found: "" for none.
+		// "" for none.
 		want string
 	}{
 		{name: "by id", lookup: func() (identity.Entry, bool) { return record.ByID("qgr2") }, want: "qgr2"},
@@ -58,11 +53,6 @@ func TestTheRecordsLookups(t *testing.T) {
 	}
 }
 
-// An organization the API names of an account's token is held to the
-// account's: its own; another subscription's, other than the account's, or,
-// the account's not known, another account's, which is given; new, where
-// none has it; and held to nothing where none is named, or the record hasn't
-// the account.
 func TestHoldHoldsAnOrganizationToItsAccounts(t *testing.T) {
 	record := identity.Record{Accounts: []identity.Entry{
 		{ID: "b6s7", Organization: "test-org-work", Added: added},
@@ -72,8 +62,7 @@ func TestHoldHoldsAnOrganizationToItsAccounts(t *testing.T) {
 	tests := []struct {
 		name, id, organization string
 		want                   identity.Holding
-		// other is the id of the other account it's the organization of.
-		other string
+		other                  string
 	}{
 		{name: "the account's own", id: "B6S7", organization: "test-org-work", want: identity.HeldOwn},
 		{name: "other than the account's", id: "b6s7", organization: "test-org-other", want: identity.HeldForeign},
@@ -93,8 +82,6 @@ func TestHoldHoldsAnOrganizationToItsAccounts(t *testing.T) {
 	}
 }
 
-// Removed gives the accounts removed, in the record's order, and none of
-// those configured.
 func TestRemovedGivesTheAccountsRemoved(t *testing.T) {
 	record := identity.Record{Accounts: []identity.Entry{
 		{ID: "b6s7", Organization: "test-org-work", Added: added},
@@ -110,7 +97,6 @@ func TestRemovedGivesTheAccountsRemoved(t *testing.T) {
 	}
 }
 
-// ids are the accounts' ids, in order.
 func ids(accounts []identity.Entry) []string {
 	got := make([]string, len(accounts))
 	for i, e := range accounts {

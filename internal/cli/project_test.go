@@ -17,16 +17,10 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// A session run starts in a worktree Claude Code made tells the router its
-// directory, and its project, the repository the worktree's .git leads to,
-// each from home: the router's stream tells of its request in them, its
-// session's assignment holds them, as GET /sessions gives it, and its line in
-// the request ledger keeps them, whole, however long a path a session starts
-// in runs.
 func TestRunTellsTheProjectThroughTheRouterToTheStreamTheSessionsAndTheLedger(t *testing.T) {
 	for _, tt := range []struct {
 		name string
-		// repo is where the repository is, from home.
+		// From home.
 		repo string
 	}{
 		{name: "in a repository", repo: "Code/api"},
@@ -38,8 +32,6 @@ func TestRunTellsTheProjectThroughTheRouterToTheStreamTheSessionsAndTheLedger(t 
 	}
 }
 
-// tellsTheProject checks what the test above says of a session started in a
-// worktree Claude Code made of the repository at repo, from home.
 func tellsTheProject(t *testing.T, repo string) {
 	srv := newServeSetup(t, fakeClaudeAPI(t), nil)
 	stop := srv.start(t)
@@ -100,14 +92,10 @@ func tellsTheProject(t *testing.T, repo string) {
 	}
 }
 
-// place is where a session ran, as the router holds it: its directory and
-// its project.
 type place struct {
 	dir, project string
 }
 
-// routed sends req through the router, failing the test unless it's
-// answered 200.
 func routed(t *testing.T, req *http.Request) {
 	t.Helper()
 	client := &http.Client{Timeout: 10 * time.Second}
@@ -121,8 +109,6 @@ func routed(t *testing.T, req *http.Request) {
 	}
 }
 
-// ledgerLines are the lines of every day's file of the request ledger in
-// dir, as written.
 func ledgerLines(t *testing.T, dir string) []ledger.Line {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(dir, "requests-*.jsonl"))

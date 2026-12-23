@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-// The key rounds each cut on its own: to 10, a cut under 10 to 1, under 1 to
-// a tenth, under a tenth to a hundredth, a half up; and where two that
-// differ would then read the same, or out of order, each of them a step
-// finer, till none do; each written with no trailing zeros. Cuts that are
-// the same stay the same.
 func TestHoursKeyCuts(t *testing.T) {
 	tests := []struct {
 		name string

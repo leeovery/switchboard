@@ -30,8 +30,7 @@ import (
 
 func TestARestartingRouterReplacesItselfInPlace(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what the router was started from.
+		name       string
 		change     func(t *testing.T, s *selfWatching)
 		wantReason string
 	}{
@@ -83,15 +82,14 @@ func TestARestartingRouterReplacesItselfInPlace(t *testing.T) {
 				}
 			}
 
-			// A request sent to the proxy before the router it becomes takes
-			// the listeners up waits for it, rather than being refused.
+			// Sent before the next router takes the listeners up, it waits,
+			// rather than being refused.
 			waiting := sendWaiting(t, s.cfg.Listen)
 			if _, err := os.Stat(router.SocketPath(s.cfg.StateDir)); err != nil {
 				t.Errorf("the control socket between the routers: %v, want it kept for the next", err)
 			}
-			// The router it becomes finds what it's started from afresh, as
-			// switchboard serve does: what this one found would have it
-			// restart again at its first look.
+			// It finds these afresh, as switchboard serve does. What this
+			// router found would have it restart again at its first look.
 			next := s.watched(s.cfg)
 			next.Exec, next.Handed = nil, handed
 			startRouter(t, next)
@@ -113,10 +111,9 @@ func TestARestartingRouterReplacesItselfInPlace(t *testing.T) {
 func TestARouterRestartingInPlaceKeepsWhatItsControlAPIChangesAsItStops(t *testing.T) {
 	s := newSelfWatching(t, true)
 	s.cfg.Upstream = newAccountsAPI(t).URL
-	// A move's notification hangs, as one through an app whose question no
-	// one has answered does, so what the router runs beside its servers is
-	// slow to stop: the post goes on till the test lets it go, well within
-	// the minute the notifications are given past the stop.
+	// The post hangs until the test lets it go, so what runs beside the servers
+	// is slow to stop. That's well within the minute the notifications are
+	// given.
 	notifier := &notes{hold: make(chan struct{})}
 	s.cfg.Notifier, s.cfg.Notifications, s.cfg.NotifyFor = notifier, config.Notifications{Moves: true}, time.Minute
 	execs := replacing(&s.cfg)
@@ -143,8 +140,8 @@ func TestARouterRestartingInPlaceKeepsWhatItsControlAPIChangesAsItStops(t *testi
 	if _, err := client.Restart(t.Context()); err != nil {
 		t.Fatalf("Restart() error = %v", err)
 	}
-	// The request stream ends once the drain is done, as the rest begins to
-	// stop; the pin set before is saved by then, or soon after.
+	// The stream ends once the drain is done. The pin is saved by then, or soon
+	// after.
 	for range stream {
 	}
 	waitUntil(t, "the pin to work is saved", func() bool {
@@ -174,8 +171,7 @@ func TestARouterRestartingInPlaceEndsItsNotificationsReadyingBeforeItReplacesIts
 	notifier := newUnanswered(t)
 	s.cfg.Notifier, s.cfg.Notifications = notifier, config.Notifications{Moves: true}
 	execs := replacing(&s.cfg)
-	// exec keeps the process's children, so the readying's ask must have ended
-	// by then.
+	// Exec keeps the process's children, so the ask must have ended by then.
 	var readiedAtExec atomic.Bool
 	exec := s.cfg.Exec
 	s.cfg.Exec = func(path string, argv, env []string) error {
@@ -226,15 +222,13 @@ func TestARouterRestartingInPlaceHandsOverHowItsProbesWent(t *testing.T) {
 	}
 }
 
-// keptProbes is how an account's probes went, as the state file keeps it.
 type keptProbes struct {
 	Probed     time.Time `json:"probed"`
 	ProbeError string    `json:"probe_error"`
 	Misses     int       `json:"misses"`
 }
 
-// probesIn returns how each account's probes went, by the account's id, as a
-// state file's content, data, holds it: none where it doesn't read as one.
+// None if data doesn't read as a state file.
 func probesIn(data []byte) map[string]keptProbes {
 	var saved struct {
 		Readings map[string]keptProbes `json:"readings"`
@@ -245,8 +239,6 @@ func probesIn(data []byte) map[string]keptProbes {
 	return saved.Readings
 }
 
-// pinIn returns the accounts of the pool's pin a state file's content, data,
-// holds: none where it holds none, or doesn't read as one.
 func pinIn(data []byte) []string {
 	var saved struct {
 		Pin struct {
@@ -262,8 +254,8 @@ func pinIn(data []byte) []string {
 func TestARouterThatCantReplaceItselfExitsForLaunchdToStartItAgain(t *testing.T) {
 	tests := []struct {
 		name string
-		// unknown has the router not know its binary, and exec is how
-		// replacing the process fails.
+		// unknown has the router not know its binary, and exec is how replacing
+		// the process fails.
 		unknown   bool
 		exec      error
 		wantExecs int
@@ -334,8 +326,7 @@ func TestARouterToldToStopAsItFinishesItsRequestsToRestartStopsAtOnce(t *testing
 	}
 	waitForLine(t, log, "level=INFO", "msg=stopping")
 	stop()
-	// With the request still in flight, launchers find the router gone, and
-	// its proxy takes nothing more, as at any signal.
+	// With the request still in flight, as at any signal.
 	waitUntil(t, "the router stops answering", func() bool {
 		_, err := client.Health(t.Context())
 		return errors.Is(err, router.ErrNotRunning)
@@ -484,11 +475,9 @@ func TestARouterRefusesToRestartWhenItCant(t *testing.T) {
 	tests := []struct {
 		name       string
 		supervised bool
-		// change changes what the router was started from, and answer is
-		// how its binary answers whether it could start.
-		change func(t *testing.T, s *selfWatching)
-		answer checkAnswer
-		want   string
+		change     func(t *testing.T, s *selfWatching)
+		answer     checkAnswer
+		want       string
 	}{
 		{
 			name: "run by hand",
@@ -532,8 +521,7 @@ func TestARouterRefusesToRestartWhenItCant(t *testing.T) {
 
 func TestClientRestartOfARouterThatCantBeAsked(t *testing.T) {
 	tests := []struct {
-		name string
-		// serve serves the socket at path, if anything does.
+		name  string
 		serve func(t *testing.T, path string)
 	}{
 		{name: "none running"},
@@ -622,9 +610,7 @@ func TestARouterListensAfreshForListenersNotHandedOver(t *testing.T) {
 	}
 }
 
-// holdingUpstream serves an upstream that holds each request until release
-// is called, or the test ends, and answers it as answerOK does, and returns
-// its URL, with what's closed as the first request arrives.
+// arrived closes as the first request does.
 func holdingUpstream(t *testing.T) (url string, arrived <-chan struct{}, release func()) {
 	t.Helper()
 	first, released := make(chan struct{}), make(chan struct{})
@@ -639,9 +625,6 @@ func holdingUpstream(t *testing.T) (url string, arrived <-chan struct{}, release
 	return up.URL, first, release
 }
 
-// runStoppable runs a router with cfg, returning once its control socket
-// answers, with what stops it, as a signal does, and what Run's answer comes
-// on.
 func runStoppable(t *testing.T, cfg router.Config) (stop context.CancelFunc, finished <-chan error) {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
@@ -656,17 +639,14 @@ func runStoppable(t *testing.T, cfg router.Config) (stop context.CancelFunc, fin
 	return stop, done
 }
 
-// execCall is an exec a router made as it replaced itself: what it ran, and
-// what the state file held by then.
 type execCall struct {
 	path      string
 	argv, env []string
 	saved     string
 }
 
-// execs stands in for exec, noting each made, and answering each in turn as
-// answers says, and, past its end, as its last does: nil, for none, as an
-// exec that replaced the process does, handing over what it was handed.
+// Each exec is answered in turn, and past the end as the last was. nil, or no
+// answers, is one that replaced the process.
 type execs struct {
 	stateFile string
 	answers   []error
@@ -675,9 +655,7 @@ type execs struct {
 	made []execCall
 }
 
-// replacing has a router run with cfg replace itself through execs answering
-// as answers says, run with a command line and an environment of the test's,
-// and trying again at once while its binary isn't there.
+// It tries again at once while its binary isn't there.
 func replacing(cfg *router.Config, answers ...error) *execs {
 	e := &execs{stateFile: filepath.Join(cfg.StateDir, "state.json"), answers: answers}
 	cfg.Exec = e.exec
@@ -698,20 +676,17 @@ func (e *execs) exec(path string, argv, env []string) error {
 	return e.answers[min(len(e.made), len(e.answers))-1]
 }
 
-// count is how many execs have been made.
 func (e *execs) count() int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return len(e.made)
 }
 
-// only returns the one exec made.
 func (e *execs) only(t *testing.T) execCall {
 	t.Helper()
 	return e.last(t, 1)
 }
 
-// last returns the last of the n execs made.
 func (e *execs) last(t *testing.T, n int) execCall {
 	t.Helper()
 	e.mu.Lock()
@@ -722,9 +697,8 @@ func (e *execs) last(t *testing.T, n int) execCall {
 	return e.made[n-1]
 }
 
-// handOver hands over a listener at each address given, by name, as a router
-// replacing itself does, and returns what names them: a unix socket's
-// address is a path.
+// It returns what names the listeners handed over. A unix socket's address is a
+// path.
 func handOver(t *testing.T, addresses map[string]string) string {
 	t.Helper()
 	listeners := make(map[string]net.Listener)
@@ -757,9 +731,6 @@ func handOver(t *testing.T, addresses map[string]string) string {
 	return handover.Named(recorded.only(t).env)
 }
 
-// sendWaiting sends a messages request, on work's token, on a connection of
-// its own to the proxy at address, and returns the connection, for the
-// answer to be read once a router takes it.
 func sendWaiting(t *testing.T, address string) net.Conn {
 	t.Helper()
 	conn, err := net.Dial("tcp", address)
@@ -778,8 +749,6 @@ func sendWaiting(t *testing.T, address string) net.Conn {
 	return conn
 }
 
-// answerOn returns the status and body of the answer to the request sent on
-// conn, waiting a few seconds at most.
 func answerOn(t *testing.T, conn net.Conn) string {
 	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {

@@ -10,15 +10,11 @@ import (
 	"time"
 )
 
-// standInTimeout bounds the wait for a stand-in to make a file, on however
-// slow a machine.
 const standInTimeout = time.Minute
 
 func TestTheSettingsOutputIsntWaitedForPastWhatItLeavesRunning(t *testing.T) {
 	dir := t.TempDir()
-	// A defaults that answers, leaving running a program that holds its
-	// output open for a minute, whose process id it notes, and that makes a
-	// file as it exits.
+	// The program it leaves holds its output open for a minute.
 	defaults, pidFile, exiting := filepath.Join(dir, "defaults"), filepath.Join(dir, "left.pid"), filepath.Join(dir, "exiting")
 	script := "#!/bin/sh\n/bin/sleep 60 &\necho $! > '" + pidFile + "'\necho 0\n: > '" + exiting + "'\n"
 	if err := os.WriteFile(defaults, []byte(script), 0o700); err != nil {
@@ -47,16 +43,12 @@ func TestTheSettingsOutputIsntWaitedForPastWhatItLeavesRunning(t *testing.T) {
 	if got.err != nil || string(got.out) != "0\n" {
 		t.Errorf("readSetting() = %q, %v; want the 0 it printed", got.out, got.err)
 	}
-	// Timed from the stand-in's exit, so however long it took to start, and
-	// with room for a slow machine, far short of the minute it leaves its
-	// output held open.
+	// Timed from its exit, so a slow start doesn't count.
 	if waited, within := got.at.Sub(exited), waitDelay+2*time.Second; waited >= within {
 		t.Errorf("waited %v for the output once defaults exited, want less than %v", waited, within)
 	}
 }
 
-// made returns when a file at path is first found, looking every few
-// milliseconds for standInTimeout at most.
 func made(t *testing.T, path string) time.Time {
 	t.Helper()
 	deadline := time.Now().Add(standInTimeout)

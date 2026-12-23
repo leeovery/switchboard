@@ -17,8 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/skill"
 )
 
-// rootedSaid is said with the world's root written <root>, as the tests write
-// it.
 func (w *world) rootedSaid(said []setup.Said) []setup.Said {
 	out := make([]setup.Said, len(said))
 	for i, s := range said {
@@ -39,7 +37,6 @@ func TestServiceSaysWhatTheServicePageShows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Service() error = %v", err)
 	}
-	// In frame 4's order: Installed, Updated, then Router.
 	want := []setup.Said{
 		{Mark: setup.Done, Label: "Installed", Detail: "~/Library/LaunchAgents/io.github.leeovery.switchboard.plist"},
 		{Mark: setup.Warning, Label: "Updated", Detail: "reinstalled: its plist had no ProcessType · kept its --log-level"},
@@ -61,11 +58,9 @@ func TestServiceSaysEachOutcomeAsTheServicePageShowsIt(t *testing.T) {
 	const plist = "~/Library/LaunchAgents/io.github.leeovery.switchboard.plist"
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, before the step.
-		lay  func(t *testing.T, w *world)
-		want []said
-		// wantRouter is whether the step ends with the service's router
-		// answering, which it fails without.
+		// lay changes a world that's done.
+		lay        func(t *testing.T, w *world)
+		want       []said
 		wantRouter bool
 	}{
 		{
@@ -192,10 +187,8 @@ func TestServiceNeedsAnAccount(t *testing.T) {
 
 func TestServiceEndsAFailureWithAFailedRow(t *testing.T) {
 	tests := []struct {
-		name string
-		lay  func(t *testing.T, w *world)
-		// want are the marks and labels said, in turn, and wantDetail what the
-		// last one's detail says, and never what's token-shaped.
+		name       string
+		lay        func(t *testing.T, w *world)
 		want       []string
 		wantDetail string
 	}{
@@ -245,11 +238,9 @@ func TestServiceEndsAFailureWithAFailedRow(t *testing.T) {
 func TestPrimingAndSetDay(t *testing.T) {
 	dayless := strings.TrimSuffix(doneConfig, "\n[prime]\nday = \"08:00-23:00\"\n")
 	tests := []struct {
-		name   string
-		config string
-		day    string
-		// want is the day Priming returns once SetDay is done, and
-		// wantConfig the config it leaves.
+		name       string
+		config     string
+		day        string
 		want       string
 		wantConfig string
 	}{
@@ -331,7 +322,6 @@ func TestPrimingIsSkippedWhereEveryAccountIsOnUltra(t *testing.T) {
 	}
 }
 
-// dayOf is a day as [prime] gives it, "" for none.
 func dayOf(day config.Day) string {
 	if day == (config.Day{}) {
 		return ""
@@ -343,9 +333,7 @@ func TestSetDayTellsTheServiceOfAChangedDayAlone(t *testing.T) {
 	const takesUp = " · takes up setup's changes on its own"
 	tests := []struct {
 		name, day string
-		// exporting lays the service's router not answering as the step
-		// begins, then answering mid-export as it's asked to restart, which
-		// it refuses, so it isn't restarted after all.
+		// exporting has the router silent as the step begins, then mid-export when asked to restart.
 		exporting   bool
 		wantTakesUp bool
 	}{
@@ -420,10 +408,9 @@ func TestSetDayRefusesADayThatIsntOne(t *testing.T) {
 func TestSkillSays(t *testing.T) {
 	const at = "<root>/claude/skills/switchboard/SKILL.md"
 	tests := []struct {
-		name string
-		lay  func(t *testing.T, w *world)
-		want setup.Said
-		// wantWritten is set where the skill is written.
+		name        string
+		lay         func(t *testing.T, w *world)
+		want        setup.Said
 		wantWritten bool
 	}{
 		{
@@ -495,9 +482,8 @@ func TestSkillSaysWhyItFailed(t *testing.T) {
 
 func TestServiceRedactsReasons(t *testing.T) {
 	tests := []struct {
-		name string
-		lay  func(t *testing.T, w *world)
-		// wantDetail is in a Said's detail, redacted.
+		name       string
+		lay        func(t *testing.T, w *world)
 		wantDetail string
 	}{
 		{

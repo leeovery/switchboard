@@ -11,16 +11,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// kindOfEvent is an event of one kind, as the router tells it, and whether
-// its kind names the pool it's of, as the design has it.
 type kindOfEvent struct {
 	event     status.Event
 	namesPool bool
 }
 
-// everyKind is an event of every kind the router tells of, naming the two
-// accounts given: a session's start and move, and a pin set and cleared,
-// name their pool; what befalls an account, and the router's own, none.
 func everyKind(one, other string) []kindOfEvent {
 	session, model := "0b5c6f2e-7d41-4a3b-9c8e-1f2a3b4c5d6e", "claude-opus-5-5"
 	return []kindOfEvent{
@@ -40,14 +35,10 @@ func everyKind(one, other string) []kindOfEvent {
 	}
 }
 
-// eventFiles are the router's events' files in the state directory.
 func eventFiles(state string) *dayfile.Files {
 	return events.Files(ledger.Dir(state), logs.For("test"))
 }
 
-// putEveryKind writes the events of everyKind, naming the accounts given, as
-// the router writes them before pools, as the day with the given date's,
-// plain.
 func putEveryKind(t *testing.T, state, date, one, other string) {
 	t.Helper()
 	var lines []string
@@ -57,10 +48,6 @@ func putEveryKind(t *testing.T, state, date, one, other string) {
 	putDay(t, eventFiles(state), date, false, lines...)
 }
 
-// wantEveryKindIn fails the test where the events of the day with the given
-// date in the state directory don't read as everyKind, naming the accounts
-// given, as the router writes them in the pool with the given id: each of a
-// kind that names its pool naming that one, every other as it was.
 func wantEveryKindIn(t *testing.T, state, date, one, other, pool string) {
 	t.Helper()
 	var want []string
@@ -95,9 +82,6 @@ func TestTheMoveToPoolsGivesEveryEventThatNamesItsPoolTheFirst(t *testing.T) {
 	wantEveryKindIn(t, f.state, yesterday, workID, personalID, first)
 }
 
-// An event moved to pools reads as the first pool's by the pool it names,
-// so it stays the first's once the config's first is another pool, as after
-// the first is emptied and removed.
 func TestAnEventMovedToPoolsReadsInTheFirstPool(t *testing.T) {
 	f := newIDsFixture(t)
 	putEveryKind(t, f.state, yesterday, workID, personalID)
@@ -123,9 +107,6 @@ func TestAnEventMovedToPoolsReadsInTheFirstPool(t *testing.T) {
 	}
 }
 
-// A folder exported before pools has every event that names its pool given
-// this Mac's first pool as it's taken in, its accounts renamed as ever, and
-// every other as it was but for its accounts.
 func TestAFolderFromBeforePoolsGivesEveryEventThatNamesItsPoolTheFirst(t *testing.T) {
 	f := newFixture(t)
 	putEveryKind(t, f.state, yesterday, work, personal)

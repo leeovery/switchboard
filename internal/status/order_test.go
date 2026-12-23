@@ -10,9 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The order of care: the windows every model shares, the longest first,
-// then each model's own, as any window the policy doesn't share is, in
-// quota's order.
 func TestWindowsListInTheOrderOfCare(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -39,10 +36,6 @@ func TestWindowsListInTheOrderOfCare(t *testing.T) {
 	}
 }
 
-// The windows every model shares are listed where some account has or may
-// have them: one is left out only where there's an account, and every one
-// lacks it, read with a usable token, reporting another such window but not
-// it.
 func TestTheMomentListsItsWindowsInTheOrderOfCare(t *testing.T) {
 	unread := func(id string) status.Account { return status.Account{ID: id, Label: id, TokenSet: true} }
 	weekOnly := func(id string) status.Account { return readAt(id, windowIn("7d", 0.3, 3*day)) }
@@ -89,18 +82,6 @@ func TestTheMomentListsItsWindowsInTheOrderOfCare(t *testing.T) {
 	}
 }
 
-// Each model's own window is listed as the 5-hour is, only where some
-// account has it to show: where some account has used it, some of it used
-// as it stands now, however near or far its limit, or where a limit naming
-// it holds it, as one may once it has reset to 0%; never where a limit
-// naming no window holds it alone, which says nothing of its use. An
-// account known not to have used it goes without it, as an account without a
-// 5-hour window does, whatever holds the account, as a hold that isn't the
-// window's own says nothing of its use; one with no usable token, nothing
-// read, its read failed since, or a limit naming it holding it, may have
-// used it, so keeps it. Reported
-// lists every model's window any account reports, used or not. Those every
-// model shares are listed always.
 func TestAModelsWindowIsListedWhereSomeAccountHasUsedIt(t *testing.T) {
 	work := func(fable float64, change func(*status.Account)) status.Account {
 		a := readAt("work", windowIn("5h", 0.4, 2*time.Hour), windowIn("7d", 0.3, 3*day), windowIn("7d_oi", fable, 3*day))
@@ -120,11 +101,9 @@ func TestAModelsWindowIsListedWhereSomeAccountHasUsedIt(t *testing.T) {
 	}
 	lapsed := windowIn("7d_oi", 0.3, -time.Hour)
 	tests := []struct {
-		name   string
-		doc    status.Document
-		listed []string
-		// without are the ids of the accounts that go without the model's
-		// window, as its Without says.
+		name    string
+		doc     status.Document
+		listed  []string
 		without []string
 	}{
 		{
@@ -241,10 +220,6 @@ func TestAModelsWindowIsListedWhereSomeAccountHasUsedIt(t *testing.T) {
 	}
 }
 
-// An account lacking a window every model shares goes without it, and an
-// account with it, at 0% or not, doesn't: unused, a window every model
-// shares still shows, as the 5-hour's rule asks only whether the account has
-// it.
 func TestAWindowEveryModelSharesGoesWithoutOnlyWhereItsAccountLacksIt(t *testing.T) {
 	m := routerDocOf(
 		readAt("work", windowIn("7d", 0, 3*day)),

@@ -134,9 +134,6 @@ func TestAnEmptyOrUnknownNameListsTheFixtures(t *testing.T) {
 }
 
 func TestFramesAreDeterministic(t *testing.T) {
-	// local's set is over worldsNow, whose worlds, once built, are kept: the
-	// second set is over worlds of its own, so the year and each world are
-	// built twice.
 	again := setOf(makers(), sync.OnceValue(func() accountWorlds { return newAccountWorlds(localMoment()) }))
 	for _, name := range Names() {
 		t.Run(name, func(t *testing.T) {
@@ -149,10 +146,8 @@ func TestFramesAreDeterministic(t *testing.T) {
 	}
 }
 
-// Every fixture is drawn at its frame's moment in the machine's own zone,
-// time.Local itself: the ledger and the views split its world's days in it,
-// which a test can't change in process, so its zone is varied by running the
-// tests under TZ, as testdata/vhs/README.md says.
+// time.Local can't be changed in process, so run the tests under TZ to vary the zone, as
+// testdata/vhs/README.md says.
 func TestEveryFixtureIsDrawnAtTheFramesMomentInTheMachinesZone(t *testing.T) {
 	for _, name := range Names() {
 		if f := fixture(t, name); f.now.Location() != time.Local || !f.now.Equal(framesMoment(name)) {
@@ -161,9 +156,6 @@ func TestEveryFixtureIsDrawnAtTheFramesMomentInTheMachinesZone(t *testing.T) {
 	}
 }
 
-// framesMoment is the moment the frame with the given stem is drawn at, in
-// the machine's zone: the frames', but where a page's later look has its own,
-// and setup's screen's, which have setup's.
 func framesMoment(stem string) time.Time {
 	if slices.ContainsFunc(setupScreens, func(s setupScreen) bool { return s.name == stem }) {
 		return setupMoment()
@@ -178,15 +170,9 @@ func TestAFixtureIsDrawnAtItsMoment(t *testing.T) {
 	frame := ansi.Strip(frameOf(t, "overview-default-160"))
 
 	for _, want := range []string{
-		// The clock the frames read.
 		"Thu 1 Oct  14:42:07",
-		// The document read, rather than still being read.
 		"● healthy",
-		// side's 5-hour window at its reading, its bar eased all the way
-		// there, after its week.
 		"78%  out ~Fri                      ▌ ┃                                    13%  21%/h till 18:50",
-		// What the router tells of lately, none picked out as new, the first
-		// look having seen them all.
 		"14:41  ▲ mobile started on side",
 	} {
 		if !strings.Contains(frame, want) {
@@ -226,7 +212,7 @@ func TestAFixtureIsDrawnInItsTheme(t *testing.T) {
 	tests := []struct {
 		name    string
 		fixture Fixture
-		// want is the canvas the frame is painted on, "" for none.
+		// "" for none.
 		want string
 	}{
 		{name: "nord, the frames', unless given", fixture: dashboard, want: "48;2;46;52;64"},
@@ -357,10 +343,6 @@ func TestTheRouterGoneHasPPinFaint(t *testing.T) {
 	}
 }
 
-// everyInput is every key the dashboard takes but q, as the terminal sends
-// it, then clicks and turns of the wheel: on the title row's tabs, a phone's
-// tabs, the heading row's, a view's rows and the key line of a terminal 28
-// rows tall, and past the edge of a narrow one.
 var everyInput = []tea.Msg{
 	tea.KeyPressMsg{Code: tea.KeyTab}, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift},
 	tea.KeyPressMsg{Code: '<', Text: "<"}, tea.KeyPressMsg{Code: '>', Text: ">"}, tea.KeyPressMsg{Code: 'g', Text: "g"},
@@ -382,11 +364,6 @@ var everyInput = []tea.Msg{
 	tea.MouseWheelMsg{X: 40, Y: 12, Button: tea.MouseWheelDown}, tea.MouseWheelMsg{X: 40, Y: 12, Button: tea.MouseWheelUp},
 }
 
-// TestNoFixtureKeyOrWidthPanics takes one fixture or two of each view, as
-// sweptFully chooses them, through every width and every key, as
-// takenAtEveryWidth has it; each of the rest takes every key, click and turn
-// of the wheel in turn at its own size. Every printout, which takes no keys,
-// is drawn as tall as it is at every width from 1 to 240.
 func TestNoFixtureKeyOrWidthPanics(t *testing.T) {
 	full := sweptFully(t, takesKeys)
 	for _, name := range Names() {
@@ -410,9 +387,6 @@ func TestNoFixtureKeyOrWidthPanics(t *testing.T) {
 	}
 }
 
-// takenAtEveryWidth draws f at every width from 1 to 240, at its height;
-// then from f, every key, click and turn of the wheel in turn, at every
-// fourth width.
 func takenAtEveryWidth(t *testing.T, f Fixture) {
 	t.Helper()
 	m := f.atMoment(f.Size)
@@ -426,9 +400,6 @@ func takenAtEveryWidth(t *testing.T, f Fixture) {
 	}
 }
 
-// drawnAt is m once the inputs given are taken and the terminal resized to
-// size, drawn, failing the test where taking them, resizing or drawing
-// panics.
 func drawnAt(t *testing.T, m tea.Model, size watch.Size, inputs ...tea.Msg) tea.Model {
 	t.Helper()
 	defer func() {
@@ -442,8 +413,6 @@ func drawnAt(t *testing.T, m tea.Model, size watch.Size, inputs ...tea.Msg) tea.
 	return m
 }
 
-// printedAt draws the printout f on a terminal as wide as given, failing the
-// test where drawing panics.
 func printedAt(t *testing.T, f Fixture, width int) {
 	t.Helper()
 	defer func() {
@@ -474,7 +443,6 @@ func TestAFixturesModelStartsWhereItsFrameIs(t *testing.T) {
 	}
 }
 
-// fixture is the fixture with the given name, drawn in the local time zone.
 func fixture(t *testing.T, name string) Fixture {
 	t.Helper()
 	f, err := ByName(name)
@@ -484,13 +452,8 @@ func fixture(t *testing.T, name string) Fixture {
 	return f
 }
 
-// frames are the frames of the fixtures drawn in the local time zone, by
-// name, each drawn as frameOf draws it, the first time a test asks for it.
 var frames sync.Map
 
-// frameOf is the frame of the fixture with the given name, drawn in the
-// local time zone, at its own size: drawn once, as several tests hold the
-// same frame, and drawing one takes a while.
 func frameOf(t *testing.T, name string) string {
 	t.Helper()
 	draw, _ := frames.LoadOrStore(name, sync.OnceValues(func() (string, error) {
@@ -507,8 +470,6 @@ func frameOf(t *testing.T, name string) string {
 	return frame
 }
 
-// drawnFrom is the frame of the set's fixture with the given name, at its
-// own size, drawn afresh.
 func drawnFrom(t *testing.T, set fixtureSet, name string) string {
 	t.Helper()
 	f, err := set.named(name)

@@ -8,12 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The limits an account hit in three windows, a model's week among them,
-// take the fullest of their forms the column holds, whole, turned or wide:
-// how many, where neither the windows named in full nor short fit, as in
-// every turned column; short where they fit, as at 160 columns; in full
-// where those fit, as at 220. Turned Compare's forms are the wide form's
-// but the full.
 func TestLimitsHitInThreeWindowsTakeTheFullestFormThatFits(t *testing.T) {
 	work := compareWork
 	work.limits = map[string]int{"5h": 2, "7d": 1, "7d_oi": 1}
@@ -50,9 +44,6 @@ func TestLimitsHitInThreeWindowsTakeTheFullestFormThatFits(t *testing.T) {
 	}
 }
 
-// An account's limits hit, said as how many, take the column's ink, as all
-// accounts' count does, never the windows' state.destructive: in turned
-// Compare's forms and the wide form's alike.
 func TestLimitsHitCountedTakeTheColumnsInkAsAllAccountsDoes(t *testing.T) {
 	name := func(key string) string { return key }
 	hit := views.AccountTotals{Limits: map[string]int{"5h": 2, "7d": 1, "7d_oi": 1}}

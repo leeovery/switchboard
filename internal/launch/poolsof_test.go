@@ -8,10 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// The pools a config's accounts are in are the config's, where it names any
-// or the move to pools isn't done; else the router's, as its health answer
-// reports them; else the accounts record's; else none can be told. The
-// router and the record are asked only where they're needed.
 func TestThePoolsOfAConfigAreItsElseTheRoutersElseTheRecords(t *testing.T) {
 	unpooled := &config.Config{Accounts: config.Accounts{{ID: "work"}, {ID: "side"}}}
 	pooled := &config.Config{Accounts: config.Accounts{{ID: "work", Pool: "b2n8"}}, Pools: config.Pools{{ID: "b2n8", Label: "Default"}}}

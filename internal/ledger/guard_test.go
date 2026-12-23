@@ -8,26 +8,16 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so nothing reads a line's JSON but
-// what writes lines as the ledger holds them, without failing here: the
-// follower gives today's lines without it, as it holds them, so what reads
-// one of theirs would read nothing, and what reads one of a Reader's is the
-// verb that passes lines through.
+// The follower's lines hold no JSON, so code reading it from one would read nothing.
 
-// jsonAllowed are the functions allowed to read a line's JSON, by path from
-// the module's root, a colon and the function's name, a method's its
-// receiver's type's then its own: each reads lines a Reader gives. The list
-// only shrinks: an entry must still be there, and still read it.
+// By path and function. The list only shrinks: each must still be there, and still read it.
 var jsonAllowed = []string{
-	// The requests verb's JSON, which passes lines through as the ledger
-	// filed them.
+	// It passes lines through as they were filed.
 	"internal/cli/requests.go:writeLines",
 }
 
-// heldJSONField is the field a line's JSON is held in, as sourcecheck names it.
 const heldJSONField = "ledger.Held.JSON"
 
-// The fix each kind of breach gives.
 const (
 	jsonSays       = heldJSONField + " is the JSON a Reader's line was written as, which the follower's lines don't hold; read what the line reads as, or name the function in jsonAllowed in internal/ledger/guard_test.go, saying why it writes lines as the ledger holds them"
 	jsonAllowedFix = "remove it from jsonAllowed in internal/ledger/guard_test.go"
@@ -57,10 +47,6 @@ func TestTheJSONGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// jsonBreaches are where the non-test files of the packages in dirs, of the
-// module at root with the given path, read a line's JSON, through any field
-// it's embedded in, but in the functions allowed. Then each function allowed
-// that's gone, or reads none.
 func jsonBreaches(t *testing.T, root, module string, dirs, allowed []string) []string {
 	t.Helper()
 	rule := sourcecheck.Rule{
@@ -70,10 +56,8 @@ func jsonBreaches(t *testing.T, root, module string, dirs, allowed []string) []s
 	return sourcecheck.Check(t, root, module, rule, dirs, sourcecheck.Allowance{Entries: allowed, List: "jsonAllowed", Fix: jsonAllowedFix})
 }
 
-// jsonFixture is a module of the ledger, which holds a line's JSON, setting
-// it, which keeps the rule, and reading it, which doesn't; views, which reads
-// it of a line and through a type it's embedded in; and the CLI, with the
-// function allowed, one allowed that reads none, and a test file reading it.
+// views reads it from a line and through a type it's embedded in. The CLI has one function allowed,
+// one allowed that reads none, and a test file.
 var jsonFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/ledger/ledger.go": `package ledger

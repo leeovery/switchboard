@@ -14,78 +14,59 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// heading is where a window is heading at a moment, as its WindowNow says it.
 type heading struct {
 	kind status.WindowKind
-	// projected is its heading's kind, and atReset the use it heads for by
-	// its reset, where it's on pace.
+	// atReset is the use it heads for, if it's on pace.
 	projected score.Kind
 	atReset   float64
-	// out is when it runs out, zero where it doesn't, at its reserve where
-	// reserve is set.
+	// Zero if it doesn't run out.
 	out     time.Time
 	reserve bool
-	// recent is set where it heads at its recent rate.
-	recent bool
+	recent  bool
 }
 
-// headingOf is where the window w is heading, as heading has it.
 func headingOf(w status.WindowNow) heading {
 	return heading{
 		kind: w.Kind, projected: w.Out.Kind, atReset: w.Out.AtReset, out: w.Out.At, reserve: w.Out.Reserve, recent: w.Out.Recent,
 	}
 }
 
-// near reports whether h is where want is, its run-out within a time and its
-// use at its reset within a share of it.
 func (h heading) near(want heading, within time.Duration, share float64) bool {
 	return h.kind == want.kind && h.projected == want.projected && math.Abs(h.atReset-want.atReset) <= share &&
 		h.out.IsZero() == want.out.IsZero() && h.out.Sub(want.out).Abs() <= within && h.reserve == want.reserve && h.recent == want.recent
 }
 
-// runsOutIn is a window running out so long after the document was built,
-// at its limit.
 func runsOutIn(after time.Duration) heading {
 	return heading{kind: status.WindowRunsOut, projected: score.RunsOut, out: built.Add(after)}
 }
 
-// onPaceFor is a window open to its reset, on pace for the use given then.
 func onPaceFor(atReset float64) heading {
 	return heading{kind: status.WindowOpen, projected: score.OnPace, atReset: atReset}
 }
 
-// forecasting is doc with the pool's use at the day rate given, in Pro weeks
-// an hour, as the router measures it, and the hold curve given.
+// day is in Pro weeks an hour.
 func forecasting(doc status.Document, day float64, hold ...status.HoldPoint) status.Document {
 	doc.Demand = &status.Demand{Day: day, Hours: 24, Hold: hold}
 	return doc
 }
 
-// holdingAll is a hold curve that keeps all of an account's fast rate on it
-// for its 48 hours.
 var holdingAll = []status.HoldPoint{{Hours: 1, Share: 1}, {Hours: 3, Share: 1}, {Hours: 6, Share: 1}, {Hours: 12, Share: 1}, {Hours: 24, Share: 1}, {Hours: 48, Share: 1}}
 
-// holdingNone is a hold curve that keeps none of an account's fast rate on it
-// from an hour on.
 var holdingNone = []status.HoldPoint{{Hours: 1}, {Hours: 3}, {Hours: 6}, {Hours: 12}, {Hours: 24}, {Hours: 48}}
 
-// fastAt has the router see the account's window with the given key rise at
-// the fast rate given, a share of it an hour.
+// rate is a share of the window an hour.
 func fastAt(key string, rate float64) func(*status.Account) {
 	return func(a *status.Account) {
 		a.Rates = append(slices.Clip(a.Rates), status.Rate{Window: key, Fast: rate})
 	}
 }
 
-// recentAt has the router see the account's window with the given key used
-// at the rate given over the last half hour.
 func recentAt(key string, rate float64) func(*status.Account) {
 	return func(a *status.Account) {
 		a.Rates = append(slices.Clip(a.Rates), status.Rate{Window: key, Rate: rate, Since: built.Add(-30 * time.Minute)})
 	}
 }
 
-// on is the account a as each change leaves it.
 func on(a status.Account, changes ...func(*status.Account)) status.Account {
 	for _, change := range changes {
 		change(&a)
@@ -93,18 +74,14 @@ func on(a status.Account, changes ...func(*status.Account)) status.Account {
 	return a
 }
 
-// working is work, with a usable token, read as the document was built: its
-// session 40% used two hours in, its week half used four days in, and
-// Fable's week 30% used four days in.
+// The session is 40% used two hours in, and the weeks four days in, half and
+// 30% used.
 func working(changes ...func(*status.Account)) status.Account {
 	return on(readAt("work", windowIn("5h", 0.4, 3*time.Hour), windowIn("7d", 0.5, 3*day), windowIn("7d_oi", 0.3, 3*day)), changes...)
 }
 
-// TestAWindowHeadsAsItsDocumentSays holds each window of one account to where
-// it heads: its shared week as the document's forecast plays the pool's use,
-// a constant 1% an hour where the router's day and fast rates are both that,
-// from its half used to its floor; else at the pace its use since it started
-// sets, which ends the week at 87.5%; the session at its recent rate.
+// The week goes from half used at a constant 1% an hour under the forecast, and
+// otherwise at its own pace, half in four days, which ends it at 87.5%.
 func TestAWindowHeadsAsItsDocumentSays(t *testing.T) {
 	tests := []struct {
 		name string
@@ -181,10 +158,6 @@ func TestAWindowHeadsAsItsDocumentSays(t *testing.T) {
 	}
 }
 
-// TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt holds what the forecast
-// plays to the document: two accounts, each with its week, resetting in three
-// days, the pool's use 1% of a Pro week an hour but where it says, and where
-// each heads.
 func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 	tests := []struct {
 		name string
@@ -192,9 +165,8 @@ func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 		want map[string]heading
 	}{
 		{
-			// side, its week 60% used, holds its own use, all of it, till it
-			// runs out in 40 hours; then the pool's use goes to work, which
-			// takes its 32 hours to its reset.
+			// side, 60% used, holds its own 1% an hour until it runs out in 40
+			// hours. work then takes the 32 hours left to its reset, to 82%.
 			name: "an account holds its own use as the hold curve keeps it, and the pool's use goes on once it runs out",
 			doc: forecasting(routerDocOf(
 				readAt("work", windowIn("7d", 0.5, 3*day)),
@@ -203,9 +175,9 @@ func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 			want: map[string]heading{"work": onPaceFor(0.82), "side": runsOutIn(40 * time.Hour)},
 		},
 		{
-			// side takes all of the pool's use work doesn't hold, which falls
-			// straight from all of work's fast rate to none an hour on: 1% an
-			// hour, less half a percent all told, from its half used.
+			// What work holds falls straight from all of 1% an hour to none an
+			// hour on, half a percent in all. side takes the rest, from half
+			// used.
 			name: "the pool's use that isn't held goes to the global pin's account",
 			doc: forecasting(pinnedTo(routerDocOf(
 				on(readAt("work", windowIn("7d", 0.5, 3*day)), fastAt("7d", 0.01)),
@@ -224,9 +196,8 @@ func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 			want: map[string]heading{"work": runsOutIn(50 * time.Hour), "side": {kind: status.WindowStale, projected: score.OnPace, atReset: 0.2}},
 		},
 		{
-			// work holds its own use, all of the pool's, till it runs out in
-			// 40 hours; side, its token refused for a day, takes the pool's
-			// use from then, its 32 hours to its reset.
+			// work holds all the pool's use until it runs out in 40 hours.
+			// side's refusal has lifted by then, so it takes the 32 hours left.
 			name: "an account whose token is refused takes new sessions once the refusal lifts",
 			doc: forecasting(routerDocOf(
 				on(readAt("work", windowIn("7d", 0.6, 3*day)), fastAt("7d", 0.01)),
@@ -237,9 +208,9 @@ func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 			want: map[string]heading{"work": runsOutIn(40 * time.Hour), "side": {kind: status.WindowStale, projected: score.OnPace, atReset: 0.52}},
 		},
 		{
-			// work's own use, 2% of its week an hour, all the pool's, goes to
-			// side from now, which runs out from 10% in 45 hours, where work,
-			// holding it, would run out in 25 and side 45 after.
+			// work's 2% an hour goes to side from now, which runs out from 10%
+			// in 45 hours. If work held it, work would run out in 25 hours and
+			// side 45 after.
 			name: "an account whose token is refused all week holds none of its use, which goes where a new session would",
 			doc: forecasting(routerDocOf(
 				on(readAt("work", windowIn("7d", 0.5, 3*day)), fastAt("7d", 0.02), func(a *status.Account) {
@@ -258,10 +229,9 @@ func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 			want: map[string]heading{"work": runsOutIn(50 * time.Hour)},
 		},
 		{
-			// work, an Ultra week, 10 Pro weeks, holds the pool's use, a tenth
-			// of a Pro week an hour, at 1% of its own week an hour till it
-			// runs out in 40 hours; side, a Pro week, takes it then, at 10% of
-			// its own an hour, and runs out in five.
+			// An Ultra week is 10 Pro weeks, so a tenth of a Pro week an hour
+			// is 1% of work's, which runs out in 40 hours, then 10% of side's,
+			// which runs out in five more.
 			name: "the pool's use moves between accounts by their plans' sizes",
 			doc: forecasting(routerDocOf(
 				on(readAt("work", windowIn("7d", 0.6, 3*day)), fastAt("7d", 0.01), planned(config.PlanUltra)),
@@ -284,16 +254,10 @@ func TestTheForecastPlaysThePoolsUseAsTheDocumentHasIt(t *testing.T) {
 	}
 }
 
-// A week reset since it was read shows no run-out, as it never has, but it
-// enters the pool as it stands as the document was built, empty, its next
-// reset a week on, and holding its account's use, so the forecast plays the
-// fresh week, not the reading, and that shows in where the pool's other
-// weeks run out. side, read at 99% two hours before the document was built,
-// holds its own use, 2.5% of its week an hour, all of the pool's; work, half
-// used, is where the global pin sends what side doesn't hold. Reset an hour
-// before the document was built, side's fresh week holds it for 40 hours
-// before work takes it and runs out 20 hours later; still to reset, side
-// runs out 24 minutes on, and work 20 hours after.
+// side was read at 99% two hours before the document was built, and holds all
+// the pool's 2.5% an hour. Reset an hour before the build, its fresh week lasts
+// 40 hours, and work's half 20 more. Not yet reset, it lasts 24 minutes, and
+// work 20 hours more.
 func TestAWeekResetSinceItWasReadIsForecastAfresh(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -329,11 +293,8 @@ func TestAWeekResetSinceItWasReadIsForecastAfresh(t *testing.T) {
 	}
 }
 
-// A week never read enters the pool as nothing read: the forecast has no Out
-// of it, and plays a new session to it only where the global pin names it
-// and none of the pin's accounts with a week read has room. Else work, its
-// week half used, takes the pool's use, 1% of a week an hour as it fades in
-// from none, and runs out 53 hours on.
+// The pool's use fades in from none to 1% an hour, so work runs out from half
+// used in 53 hours, not 50.
 func TestAWeekNeverReadTakesNewSessionsOnlyWhereThePinNamesIt(t *testing.T) {
 	unread := readAt("side", windowIn("5h", 0.1, 2*time.Hour))
 	tests := []struct {
@@ -365,19 +326,13 @@ func TestAWeekNeverReadTakesNewSessionsOnlyWhereThePinNamesIt(t *testing.T) {
 	}
 }
 
-// planned has the account on the plan given.
 func planned(plan string) func(*status.Account) {
 	return func(a *status.Account) { a.Plan = plan }
 }
 
-// An account's week is as big as its plan's, in Pro weeks, as the price table
-// sizes it, and one whose plan isn't known is as big as the plan most of the
-// accounts are on, as History's replay sizes them. Work holds all of its own
-// use, half a percent of its week an hour, all of the pool's, which the router
-// measures in Pro weeks by the plan's size: its week, half used, heads for
-// 74% at its reset two days on, and side, on Ultra, takes nothing. Sized
-// otherwise, work would hold more of its week than that, or the pool's use
-// would spill onto side.
+// The rate is measured in Pro weeks by the plan's size, so a wrong size would
+// leave work holding more or less than its own half percent an hour, and not
+// reach 74% in two days.
 func TestTheForecastSizesAnAccountByItsPlan(t *testing.T) {
 	tests := []struct {
 		name, plan string
@@ -406,12 +361,8 @@ func TestTheForecastSizesAnAccountByItsPlan(t *testing.T) {
 	}
 }
 
-// A pool whose accounts are all on one plan heads the same way whatever the
-// plan's size, as the router measures the pool's use in Pro weeks by that
-// size too. Side, 60% used, holds its own use, 1% of its week an hour, till it
-// runs out in 40 hours; work, half used, holds its own, half a percent, and
-// takes side's then, running out 20 hours later, before its reset in three
-// days.
+// side holds 1% an hour and runs out from 60% in 40 hours. work, at half a
+// percent, is then 70% used, and takes side's too, running out 20 hours later.
 func TestAOnePlanPoolsForecastIsTheSameWhateverThePlansSize(t *testing.T) {
 	for _, plan := range append([]string{""}, config.Plans...) {
 		t.Run(cmp.Or(plan, "no plan"), func(t *testing.T) {
@@ -440,8 +391,6 @@ func TestWhatsComingUpHasAWeekRunningOutAsTheForecastHasIt(t *testing.T) {
 	}
 }
 
-// forecastable is the router's document of three accounts, each with its
-// session and its week, the pool's use given.
 func forecastable() status.Document {
 	return forecasting(routerDocOf(
 		working(fastAt("7d", 0.01)),

@@ -11,22 +11,16 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// tokenLeft has the account with the given id's token's year up the days
-// given after routedAt, an hour on, so it's that many days off at routedAt.
 func tokenLeft(id string, days int) func(*status.Document) {
 	return account(id, func(a *status.Account) {
 		a.TokenGoodUntil = routedAt.AddDate(0, 0, days).Add(time.Hour)
 	})
 }
 
-// tokenUp has the account with the given id's token's year up an hour
-// before routedAt.
 func tokenUp(id string) func(*status.Document) {
 	return account(id, func(a *status.Account) { a.TokenGoodUntil = routedAt.Add(-time.Hour) })
 }
 
-// inkFrom is the ink of the cell the text given starts at along row y of c,
-// read from column x on: the zero ink where it isn't there.
 func inkFrom(c *canvas, x, y int, text string) ink {
 	row := rowOf(c, y)
 	before, _, found := strings.Cut(ansi.Cut(row, x, c.width), text)
@@ -36,19 +30,11 @@ func inkFrom(c *canvas, x, y int, text string) ink {
 	return c.at(x+ansi.StringWidth(before), y).ink
 }
 
-// tokenInks are the inks Accounts gives a token line's words, what warns,
-// and the command, as the line reads them.
 type tokenInks struct {
 	words, warns, command string
 	warning               ink
 }
 
-// Detail tells of the account's token's year ending within 30 days, or up,
-// on a line of its own under how the account stands, in line with its words:
-// the notification's words, muted; the days left, or expired, bold
-// accent.attention within 30 days and bold state.destructive within 7; and
-// switchboard setup in text.secondary. USAGE moves down a row for it. A
-// year further off, or unknown, tells nothing, and moves nothing.
 func TestDetailTellsOfATokensYearEndingUnderHowTheAccountStands(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -110,7 +96,6 @@ func TestDetailTellsOfATokensYearEndingUnderHowTheAccountStands(t *testing.T) {
 	}
 }
 
-// checkTokenInks checks the inks of a token line along row y, from column x.
 func checkTokenInks(t *testing.T, c *canvas, x, y int, want tokenInks) {
 	t.Helper()
 	for _, tt := range []struct {
@@ -126,7 +111,6 @@ func checkTokenInks(t *testing.T, c *canvas, x, y int, want tokenInks) {
 	}
 }
 
-// All accounts' Detail tells of no token's year, whatever the accounts'.
 func TestAllAccountsDetailTellsOfNoTokensYear(t *testing.T) {
 	doc := usageWorld(extraOff, tokenLeft("work", 21))
 	f := detailFrame(Look{}, framedAccounts, "", "", nil, nil)
@@ -135,8 +119,6 @@ func TestAllAccountsDetailTellsOfNoTokensYear(t *testing.T) {
 	}
 }
 
-// Narrower than the line, wide Detail wraps it at its spaces to the frame's
-// edge, and moves USAGE down as many rows as it takes.
 func TestDetailWrapsItsTokenLineToTheFramesEdge(t *testing.T) {
 	doc := usageWorld(extraOff, tokenLeft("work", 21))
 	f := detailFrame(Look{}, framedAccounts, "work", "", nil, nil)
@@ -159,9 +141,6 @@ func TestDetailWrapsItsTokenLineToTheFramesEdge(t *testing.T) {
 	}
 }
 
-// Stacked, as on the phone, Detail tells of the token's year under how the
-// account stands, in line with its words, wrapped to the frame's edge, in
-// the same inks; USAGE after it, a blank row between.
 func TestStackedDetailTellsOfATokensYearUnderHowTheAccountStands(t *testing.T) {
 	doc := usageWorld(extraOff, tokenLeft("work", 21))
 	f := phoneFrame(t, 41, AccountsDetail, "work", phonePage(t))
@@ -182,11 +161,6 @@ func TestStackedDetailTellsOfATokensYearUnderHowTheAccountStands(t *testing.T) {
 	}
 }
 
-// Compare tells of each account's token's year ending within 30 days, or up,
-// in its column, on a row of its own under the states, short: the days left,
-// or expired, coloured as Detail colours them. Other columns, all accounts'
-// among them, leave it blank, and WEEK USED moves down a row. With no
-// account shown telling of one, there's no row.
 func TestCompareTellsOfATokensYearEndingUnderTheStates(t *testing.T) {
 	f, _ := threeCompared(t, 160, 37)
 	doc := usageWorld(extraOff, tokenLeft("work", 21), tokenLeft("personal", 5))
@@ -210,8 +184,6 @@ func TestCompareTellsOfATokensYearEndingUnderTheStates(t *testing.T) {
 	}
 }
 
-// Compare's heads, the token's row among them, are held as its rows scroll
-// under them, and its scrolling counts the rows under the heads.
 func TestComparesTokenRowIsHeldWithItsHeads(t *testing.T) {
 	f, _ := threeCompared(t, 160, 29)
 	doc := usageWorld(extraOff, tokenLeft("work", 21))
@@ -225,8 +197,6 @@ func TestComparesTokenRowIsHeldWithItsHeads(t *testing.T) {
 	}
 }
 
-// In a column too narrow for its words whole, Compare tells what warns
-// alone, and narrower still, never cuts it part-way.
 func TestComparesTokenRowGivesWayToWhatWarnsAlone(t *testing.T) {
 	work, _ := usageWorld(extraOff, tokenLeft("work", 21)).At(routedAt, claudeLike).Account("work")
 	note, noted := views.TokenNoteOf(work)
@@ -243,9 +213,6 @@ func TestComparesTokenRowGivesWayToWhatWarnsAlone(t *testing.T) {
 	}
 }
 
-// Turned, as on the phone, Compare has no heads: it tells of each account's
-// token's year under its WEEK USED row, from its bar, short, the next
-// account a row further down.
 func TestTurnedCompareTellsOfATokensYearUnderItsWeek(t *testing.T) {
 	doc := usageWorld(extraOff, tokenLeft("work", 21))
 	f := phoneFrame(t, 48, AccountsCompare, "", phonePage(t))

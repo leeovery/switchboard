@@ -11,22 +11,16 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// withID returns l, its request given the id given.
 func withID(id string, l ledger.Line) ledger.Line {
 	l.Request = id
 	return l
 }
 
-// unknownModel is l asking for a model the price table doesn't know.
 func unknownModel(l ledger.Line) ledger.Line {
 	l.Model = "claude-opus-9"
 	return l
 }
 
-// rowWords runs a row's words together, each part's kind marked, so a test
-// sees both what they say and how each is drawn: what's named in brackets,
-// an account in guillemets, what stands between in braces, what a request
-// in flight is doing in angle brackets, and what a move cost in parentheses.
 func rowWords(w views.RowWords) string {
 	var b strings.Builder
 	for _, p := range w {
@@ -48,8 +42,6 @@ func rowWords(w views.RowWords) string {
 	return b.String()
 }
 
-// routingWords runs a row's routing together, as status's tests mark them,
-// and its cost after it, as a row says it.
 func routingWords(r views.RoutingSaid) string {
 	var b strings.Builder
 	for _, p := range r.Words {
@@ -207,9 +199,6 @@ func TestARowInFlightIsWhatTheStreamTold(t *testing.T) {
 	}
 }
 
-// A row says what it was answered and how its answer ended, as the Log's
-// card and requests say it: its status alone, or then whether its client
-// went, the router cut it off, or the upstream broke it off.
 func TestARowsOutcomeSaysWhatItWasAnsweredAndHowItsAnswerEnded(t *testing.T) {
 	tests := []struct {
 		name string
@@ -232,8 +221,6 @@ func TestARowsOutcomeSaysWhatItWasAnsweredAndHowItsAnswerEnded(t *testing.T) {
 	}
 }
 
-// A row counts toward the session its line does, or, before its line
-// comes, the one the stream told it of: a quota check toward none.
 func TestARowCountsTowardTheSessionItsLineDoes(t *testing.T) {
 	at := october(7, 13, 11)
 	for _, kind := range []string{ledger.KindMessage, ledger.KindCheck, ledger.KindCount} {
@@ -250,10 +237,6 @@ func TestARowCountsTowardTheSessionItsLineDoes(t *testing.T) {
 	}
 }
 
-// A row drawn at a moment is as it stands then, whenever it was built:
-// in flight, its took counting on from when its request was sent, and
-// answering, its characters as the stream counts them then; ended or lost,
-// as it was built.
 func TestARowIsDrawnAsItStandsAtTheMoment(t *testing.T) {
 	sent := october(7, 13, 11)
 	base := views.Told{Request: "r9", Session: mover, Model: opus, Account: "side", Sent: sent, Heard: sent}
@@ -286,10 +269,6 @@ func TestARowIsDrawnAsItStandsAtTheMoment(t *testing.T) {
 	}
 }
 
-// What the stream tells of a request builds the same row while it tells
-// only what streams as it's answered, its characters and when it last told;
-// its being sent again, its first byte, a verdict, its end, being lost and
-// the account it's on each build another.
 func TestWhatTheStreamTellsBuildsTheSameRowButForItsStage(t *testing.T) {
 	sent := october(7, 13, 11)
 	told := views.Told{Request: "r9", Session: mover, Model: opus, Account: "side", Sent: sent, First: sent.Add(time.Second), Chars: 1000, Heard: sent}
@@ -324,8 +303,6 @@ func TestStoppedSaysWhyItsAnswerStoppedOrWhatItsDoing(t *testing.T) {
 		return stopped(why, withID("r1", line(mover, opus, "work", "sticky", october(7, 13, 0), hourUsage)), tools...)
 	}
 	moved := movedFrom("work", withID("r1", line(mover, opus, "side", "moved: work is at its reserve", october(7, 13, 0), hourUsage)))
-	// A move of its conversation's, writing its context again on side, is
-	// costed; one two hours after its last request, its cache cold, isn't.
 	settled := of(ledger.ClassMain, stopped("end_turn", moved))
 	costed := views.RowOfLine(settled, []ledger.Line{first, settled}, ledger.Pricing, now)
 	cold := views.RowOfLine(settled, []ledger.Line{withID("r0", of(ledger.ClassMain, line(mover, opus, "work", "new", october(7, 11, 0), hourUsage))), settled},
@@ -404,8 +381,6 @@ func TestStoppedSaysWhyItsAnswerStoppedOrWhatItsDoing(t *testing.T) {
 	}
 }
 
-// A row's stop reason, as its card says it, is why its answer stopped alone,
-// never how it ended early, which the card's status says.
 func TestARowsStopReasonNeverSaysHowItEndedEarly(t *testing.T) {
 	tests := []struct {
 		name string
@@ -444,7 +419,6 @@ func TestARowsAgentIsItsClientsNameAndVersion(t *testing.T) {
 	}
 }
 
-// lostAnswer is what a lost request's row says of how it stopped.
 const lostAnswer = "no answer: the router went away"
 
 func TestARowsRoutingSaysHowTheRouterChoseItsAccount(t *testing.T) {
@@ -502,10 +476,6 @@ func TestARowsRoutingSaysHowTheRouterChoseItsAccount(t *testing.T) {
 	}
 }
 
-// A request's routing says what writing its session's context again cost,
-// two cells after its words, as a cost: exactly, unpriced where the price
-// table can't price it, as a session's page says it; nothing where nothing
-// was written again.
 func TestARowsRoutingSaysWhatItsMoveCostOrThatItsUnpriced(t *testing.T) {
 	words, cost := status.RoutingWords("moved: work is at its reserve", status.Facts{From: "work", To: "side"}), ledger.Picodollars(1_820_000_000_000)
 	tests := []struct {
@@ -534,9 +504,7 @@ func TestAMovesCostIsOnTheRequestThatMovedAsTheStorySettlesIt(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []ledger.Line
-		// want is what each row's routing and cost say, and whether it
-		// wrote the session's context again, by its id.
-		want map[string]string
+		want  map[string]string
 	}{
 		{
 			name:  "a main request that moved, warm: its own write",

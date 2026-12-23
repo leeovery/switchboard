@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// routed is the healthy router's document of work, personal and side, each
-// read, with six sessions, new ones going to side, as change leaves it.
 func routed(change ...func(*status.Document)) status.Document {
 	read := printNow.Add(-4 * time.Second).UTC()
 	doc := status.Document{
@@ -213,13 +211,8 @@ func TestTheStatusLineShortensAsAPhonesDoes(t *testing.T) {
 	}
 }
 
-// lostAt is when the router stopped answering, in the frames: 14:40:55 in
-// printNow's time zone.
 var lostAt = printNow.Add(-72 * time.Second).UTC()
 
-// pageStatusOf is the status line the page draws of doc at printNow, on a
-// frame width cells wide, the router lost at lost: the canvas it's drawn on,
-// and its row there.
 func pageStatusOf(doc status.Document, width int, lost time.Time) (*canvas, int) {
 	f := Frame{Width: width, Height: 8, Lost: lost}
 	c := newCanvas(f.Width, f.Height)
@@ -350,11 +343,6 @@ func TestTheStatusLineIsOnItsRowFromTheFirstColumn(t *testing.T) {
 	}
 }
 
-// The page's status line says where new sessions go as the moment's Next has
-// it, at each of the hard moments, which USAGE's ▲ marks: the router's says
-// the account it names, or that none has room, or, of several accounts none
-// of which is read, that nothing is; a probed document's says nothing of it,
-// and is the probed line.
 func TestTheStatusLineAgreesWithTheMomentAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(claudeLike) {
 		t.Run(hm.Name, func(t *testing.T) {

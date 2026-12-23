@@ -17,10 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// weeksDeps are ledgerDeps whose ledger also holds the summaries of Mondays
-// in September and October, of no requests, on which work's and side's weeks
-// reset at 00:30, their peaks those of the weeks ending then: work hit its
-// limit in the week of the 14th.
 func weeksDeps(t *testing.T) cli.Deps {
 	t.Helper()
 	return mondaysDeps(t, []mondayPeaks{
@@ -31,16 +27,12 @@ func weeksDeps(t *testing.T) cli.Deps {
 	})
 }
 
-// mondayPeaks are work's and side's peaks of the weeks ending as their weeks
-// reset at 00:30 on a Monday, by its day of the month.
 type mondayPeaks struct {
 	day        int
 	month      time.Month
 	work, side float64
 }
 
-// mondaysDeps are ledgerDeps whose ledger also holds the summaries of the
-// Mondays given, of no requests, on which work's and side's weeks reset.
 func mondaysDeps(t *testing.T, mondays []mondayPeaks) cli.Deps {
 	t.Helper()
 	deps, _ := ledgerDeps(t)
@@ -48,8 +40,6 @@ func mondaysDeps(t *testing.T, mondays []mondayPeaks) cli.Deps {
 	return deps
 }
 
-// fileMondays writes the summaries of the Mondays given to the request ledger
-// in deps' state directory.
 func fileMondays(t *testing.T, deps cli.Deps, mondays []mondayPeaks) {
 	t.Helper()
 	for _, p := range mondays {
@@ -63,8 +53,6 @@ func fileMondays(t *testing.T, deps cli.Deps, mondays []mondayPeaks) {
 	}
 }
 
-// fileSummary writes the summary of the day with the given date, of the
-// accounts given, to the request ledger in deps' state directory.
 func fileSummary(t *testing.T, deps cli.Deps, date string, accounts ...ledger.AccountDay) {
 	t.Helper()
 	data, err := json.Marshal(ledger.Summary{Version: 2, Day: date, Accounts: accounts})
@@ -74,9 +62,6 @@ func fileSummary(t *testing.T, deps cli.Deps, date string, accounts ...ledger.Ac
 	writeStateFile(t, ledger.Dir(stateDir(t, deps)), "day-"+date+".json", append(data, '\n'))
 }
 
-// fileWork writes a request of the account with the given id, in the pool
-// given, to the request ledger in deps' state directory, on each day with the
-// dates given.
 func fileWork(t *testing.T, deps cli.Deps, id, pool string, dates ...string) {
 	t.Helper()
 	for _, date := range dates {
@@ -85,8 +70,6 @@ func fileWork(t *testing.T, deps cli.Deps, id, pool string, dates ...string) {
 	}
 }
 
-// copedThenShort are the Mondays from 10 August on, work and side each at 45%
-// in the weeks to 13 September, and at their limits in the three since.
 var copedThenShort = []mondayPeaks{
 	{day: 10, month: time.August, work: 0.45, side: 0.45},
 	{day: 17, month: time.August, work: 0.45, side: 0.45},
@@ -102,13 +85,10 @@ var copedThenShort = []mondayPeaks{
 func TestHistoryPrintsEachWeeksPeaksAndWeeksVerdicts(t *testing.T) {
 	deps := weeksDeps(t)
 
-	// Of three whole weeks, work hit its limit, its cap at 90%, in one. Both
-	// count as one, on no plan: without side, work's peaks rise by all of
-	// side's, to 120%, 90% and 60%, so two weeks are short at its cap; without
-	// work, side's rise to the same, short at its limit in one alone, so work
-	// is the one to drop. Two fewer would leave none, so one more keeps its
-	// place. This week's so far is work's highest since Monday's reset,
-	// today's; side's isn't known.
+	// Without side, work's peaks rise by all of side's, to 120%, 90% and 60%: two
+	// weeks short at its cap. Without work, side's rise the same, short at its limit
+	// in one alone, so work is the one to drop. This week's so far counts from
+	// Monday's reset, and side's isn't known.
 	want := `
 Weeks at their peaks  14 Sep  21 Sep  28 Sep  5 Oct
   work                100%    60%     50%     41%…
@@ -130,8 +110,7 @@ Weeks: two is one more than you need
 }
 
 func TestHistorySaysTooFewWhereOneMoreWouldStillLeaveWeeksShort(t *testing.T) {
-	// Work's week peaked at twice its room each week from the 7th: with one
-	// more account every peak falls by a third, still over its room.
+	// With one more account every peak falls by a third, still over its room.
 	deps := mondaysDeps(t, []mondayPeaks{
 		{day: 7, month: time.September, work: 0.5, side: 0.1},
 		{day: 14, month: time.September, work: 2, side: 0.1},
@@ -154,8 +133,6 @@ func TestHistorySaysTooFewWhereOneMoreWouldStillLeaveWeeksShort(t *testing.T) {
 	}
 }
 
-// lightThenShort are the Mondays from 10 August on, work and side each light
-// in the weeks to 6 September, and at their limits in each since.
 var lightThenShort = []mondayPeaks{
 	{day: 10, month: time.August, work: 0.1, side: 0.1},
 	{day: 17, month: time.August, work: 0.1, side: 0.1},
@@ -169,8 +146,6 @@ var lightThenShort = []mondayPeaks{
 	{day: 12, month: time.October, work: 1, side: 1},
 }
 
-// recordRemoved has the accounts record keep team, removed on 1 October, and
-// home, which only another Mac configures.
 func recordRemoved(t *testing.T, deps cli.Deps) {
 	t.Helper()
 	state := stateDir(t, deps)
@@ -180,10 +155,6 @@ func recordRemoved(t *testing.T, deps cli.Deps) {
 	markMoved(t, state)
 }
 
-// The verdicts start again after the last week an account removed since
-// worked in, with --since or without: never on the weeks before it came,
-// which say nothing of how those left cope now. An account only another Mac
-// configures leaves them as they are.
 func TestHistorysVerdictStartsAgainOnceAnAccountIsRemoved(t *testing.T) {
 	worked := []string{"2026-09-09", "2026-09-16", "2026-09-23", "2026-09-30"}
 	const none = "\nWeeks: not enough weeks yet\n"
@@ -251,9 +222,6 @@ func TestHistorysVerdictStartsAgainOnceAnAccountIsRemoved(t *testing.T) {
 	}
 }
 
-// A pool's history judges the pool's weeks: side, in Default now, worked in
-// Acme until 9 September, so Acme's verdict starts after that week, work alone
-// there since; and Default's is over seven, work never having worked there.
 func TestHistoryOfAPoolJudgesTheWeeksItsAccountsNowDidAlone(t *testing.T) {
 	deps := pooledDeps(t, false)
 	fileMondays(t, deps, copedThenShort)
@@ -276,7 +244,6 @@ func TestHistoryOfAPoolJudgesTheWeeksItsAccountsNowDidAlone(t *testing.T) {
 	}
 }
 
-// capacityIn is the capacity history's JSON gives.
 func capacityIn(t *testing.T, got result) views.Capacity {
 	t.Helper()
 	var doc struct {
@@ -288,13 +255,8 @@ func capacityIn(t *testing.T, got result) views.Capacity {
 	return doc.Capacity
 }
 
-// Given no --since, the verdicts are over the last seven whole weeks, though
-// the 30 days hold three; everything else history prints is as it is of the
-// same days asked for with --since, whose verdicts are over the weeks they
-// hold.
 func TestHistoryJudgesSevenWholeWeeksUnlessDaysAreAskedFor(t *testing.T) {
-	// Work hit its limit in each week from the 10th of August to the 20th of
-	// September. With one more account, its peaks would fall by a third.
+	// With one more account, work's peaks would fall by a third.
 	deps := mondaysDeps(t, []mondayPeaks{
 		{day: 10, month: time.August, work: 0.7, side: 0.4},
 		{day: 17, month: time.August, work: 1, side: 0.2},
@@ -381,9 +343,8 @@ func TestHistoryJudgesSevenWholeWeeksUnlessDaysAreAskedFor(t *testing.T) {
 func TestHistoryOfTodayAloneGivesThisWeeksPeakSoFar(t *testing.T) {
 	deps := weeksDeps(t)
 
-	// Asked for today alone, the reset that began this week, on Monday, is
-	// read from the days before for that alone: work's limit of the 6th
-	// isn't among today's.
+	// The reset that began this week is read from days before for that alone:
+	// work's limit of the 6th isn't among today's.
 	got := run(t, deps, "history", "--json", "--since", "10:00")
 	var doc struct {
 		Weeks json.RawMessage `json:"weeks"`
@@ -410,7 +371,6 @@ func TestHistoryJSONGivesEachWeeksPeaksAndTheCapacity(t *testing.T) {
 	if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil || got.code != 0 {
 		t.Fatalf("switchboard history --json = %+v (%v), want the blocks", got, err)
 	}
-	// Work's limit of the 6th is in its week begun on Monday.
 	tests := []struct {
 		block     string
 		got, want json.RawMessage
@@ -434,10 +394,6 @@ func TestHistoryJSONGivesEachWeeksPeaksAndTheCapacity(t *testing.T) {
 	}
 }
 
-// History's JSON gives each account removed that its days name by its id,
-// the label it showed last and when it was removed, as the accounts record
-// keeps them, of the days from the pool's first work, 4 October: one that
-// only a day before it names, none.
 func TestHistoryJSONGivesTheAccountsRemovedItsDaysName(t *testing.T) {
 	tests := []struct {
 		name, day, removed, want string
@@ -474,10 +430,6 @@ func TestHistoryJSONGivesTheAccountsRemovedItsDaysName(t *testing.T) {
 	}
 }
 
-// windowsFromThe6th are the readings history --windows gives from the 6th:
-// work's week, then its 5-hour window reaching its limit, in the order of
-// care, then side's 5-hour window, each a reading at a time, the configured
-// accounts in the config's order.
 const windowsFromThe6th = `work  Week
   Wed 7 Oct 09:00  41%  resets Mon 12 Oct 10:00  allowed  answer
 
@@ -524,8 +476,6 @@ side  5-hour
 
 func TestHistoryWindowsJSONGivesEachReadingAsTheReadingsHistoryHoldsIt(t *testing.T) {
 	deps, _ := ledgerDeps(t)
-	// A reading is as ledgerDeps writes it: when it was read in UTC, and
-	// when its window resets as fixtureReadings give it.
 	reading := func(when time.Time, use string, resets time.Time, status string) string {
 		return `{"at":"` + when.UTC().Format(time.RFC3339) + `","utilization":` + use + `,"resets_at":"` + resets.Format(time.RFC3339) +
 			`","status":"` + status + `","source":"answer"}`
@@ -565,16 +515,11 @@ func TestHistoryWindowsSaysSoWhereThereAreNoReadings(t *testing.T) {
 	}
 }
 
-// The lines of today's of fixtureLines that aren't requests: work's quota
-// check, of no session it counts, and its count of tokens, of session A.
 var (
 	worksCheck = fixtureLines["2026-10-07"][0]
 	worksCount = fixtureLines["2026-10-07"][5]
 )
 
-// checksAloneDeps are deps whose ledger holds today's lines given alone, by a
-// clock stopped at ledgerNow, and whose readings history holds the readings
-// given.
 func checksAloneDeps(t *testing.T, today []ledger.Line, read ...readings.Reading) cli.Deps {
 	t.Helper()
 	deps := testDeps(nil, t.TempDir())
@@ -600,15 +545,12 @@ func TestHistoryOfDaysWithoutRequestsSaysSoThenNotesTheirLimitsAndWeeksReset(t *
 		name  string
 		today []ledger.Line
 		read  []readings.Reading
-		// want is the text, the blocks and the prices left out, as they tell
-		// of no request.
-		want string
+		want  string
 	}{
 		{name: "a quota check alone", today: []ledger.Line{worksCheck}, want: none},
-		// Work's count of tokens is of a session, which makes no note on a day
-		// of no requests.
+		// Work's count of tokens is of a session, which makes no note on a day of no
+		// requests.
 		{name: "a check and a count", today: []ledger.Line{worksCheck, worksCount}, want: none},
-		// Each account's highest use alone makes no note either.
 		{name: "a check and a count, each account's windows read", today: []ledger.Line{worksCheck, worksCount}, read: fixtureReadings, want: none},
 		{
 			name: "a check and a count, work's session reaching its limit", today: []ledger.Line{worksCheck, worksCount},
@@ -628,7 +570,6 @@ func TestHistoryOfDaysWithoutRequestsSaysSoThenNotesTheirLimitsAndWeeksReset(t *
 }
 
 func TestHistoryNotesAnAccountThatServedNoRequestOnlyWhereALimitWasReachedOrAWeekReset(t *testing.T) {
-	// Work's request of claude-opus-9, side serving none, its windows read.
 	worksRequest := fixtureLines["2026-10-07"][4]
 	const busy = "Wed 7 Oct 2026, so far\n  work  claude-opus-9  1 request  110 tokens  1 session  unpriced\n"
 	const works = "  work: 1 session  ·  highest: week 41%, 5-hour 30%\n\n"
@@ -657,7 +598,6 @@ func TestHistoryNotesAnAccountThatServedNoRequestOnlyWhereALimitWasReachedOrAWee
 
 func TestHistoryJSONOfQuotaChecksAndCountsAloneHoldsThem(t *testing.T) {
 	deps := checksAloneDeps(t, []ledger.Line{worksCheck, worksCount})
-	// The JSON holds the day as the ledger does, its check and count among it.
 	got := run(t, deps, "history", "--json", "--since", "10:00")
 	var doc struct {
 		Days []struct {
@@ -680,7 +620,6 @@ func TestHistoryJSONOfQuotaChecksAndCountsAloneHoldsThem(t *testing.T) {
 	}
 }
 
-// aDayOfARequest is a day of work's, of a request.
 var aDayOfARequest = []views.Day{{Version: 2, Day: "2026-10-07", Accounts: []ledger.PricedAccount{
 	{Account: "work", Sessions: 1, Models: []ledger.PricedModel{{Model: "claude-opus-5-5", Upstream: 1}}},
 }}}
@@ -734,8 +673,6 @@ func TestHistorysTextCountsOneAsOne(t *testing.T) {
 	}
 }
 
-// The estimate's line names the first week judged with its year where that
-// isn't this one, as in January by default, or over a long --since.
 func TestHistorysEstimateNamesTheYearOfAWeekInAnother(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -811,9 +748,6 @@ func TestHistorysTotalsSayTheirFiguresAsTheDashboardDoes(t *testing.T) {
 	}
 }
 
-// Every account's plan says how many of the accounts' plans are known where
-// some aren't, and its worth against them that it's over those alone, as the
-// dashboard says them.
 func TestHistorysTotalsOfEveryAccountSayHowManyPlansAreKnown(t *testing.T) {
 	price, cost := ledger.Picodollars(220_000_000_000_000), ledger.Picodollars(92_000_000_000_000)
 	tests := []struct {
@@ -861,8 +795,7 @@ func TestHistorysTotalsOfEveryAccountCountTheirLimitsAndMovesWithTheirThousandsA
 }
 
 func TestHistorysDayOfAModelThatSpentNothingSaysNoWorthAsTheTotalsDo(t *testing.T) {
-	// The ledger prices none of a model it doesn't know that spent nothing,
-	// and names nothing unpriced: its worth is none, not unknown.
+	// A model the table doesn't know that spent nothing is worth none, not unknown.
 	day := []views.Day{{Version: 2, Day: "2026-10-07", Accounts: []ledger.PricedAccount{
 		{Account: "work", Sessions: 1, Models: []ledger.PricedModel{{Model: "claude-opus-9", Upstream: 1, Sessions: 1}}},
 	}}}
@@ -887,8 +820,6 @@ func TestHistorysDayCountsABillionTokensInBillions(t *testing.T) {
 	}
 }
 
-// behindLocal is a time zone twelve hours behind local time at ledgerNow, in
-// which each local midnight falls at noon the day before.
 func behindLocal() *time.Location {
 	_, offset := ledgerNow.Zone()
 	return time.FixedZone("behind", offset-12*60*60)
@@ -921,7 +852,6 @@ func TestHistoryWindowsSaysItHasNoReadingsSinceTheLocalDayItStartsWhateverZoneNo
 }
 
 func TestHistoryPassesOverADayOfNoAccountsUnread(t *testing.T) {
-	// A day of no accounts whose date isn't one never fails the text.
 	days := append([]views.Day{{Version: 2, Day: "2026-13-45"}}, aDayOfARequest...)
 
 	var out bytes.Buffer

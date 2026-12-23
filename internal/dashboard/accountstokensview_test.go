@@ -8,10 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// periodTokens is Accounts' Tokens' page over this week, as the views give
-// it: its total, the week's own figures, split as pastTokens' week is, then
-// three days of it, newest first, today's so far, each set against a day's
-// $20.
 func periodTokens() *views.TokensPage {
 	past := pastTokens()
 	total := past.Periods[0]
@@ -22,8 +18,6 @@ func periodTokens() *views.TokensPage {
 	return &views.TokensPage{PricesAsOf: past.PricesAsOf, PeriodCost: usd(20), Periods: days, Total: &total}
 }
 
-// accountsTokensFrame is a frame the size given showing Accounts' Tokens of
-// the page given over the period given, split as given.
 func accountsTokensFrame(width, height int, period views.Period, split TokensSplit, page *views.TokensPage) Frame {
 	f := frameOf(width, height)
 	f.View = Accounts
@@ -32,18 +26,11 @@ func accountsTokensFrame(width, height int, period views.Period, split TokensSpl
 	return f
 }
 
-// accountsTokensRows are the rows of Accounts' Tokens the frame draws, from
-// its heads to the view's last row.
 func accountsTokensRows(f Frame) []string {
 	rows := f.Draw(threeRouted(), now)
 	return rows[f.top() : f.top()+f.viewRows()]
 }
 
-// The period's total leads, split as its rows are, named for the dial's
-// period in a row's head's ink and set against the period's price; a rule in
-// border.subtle runs under it as far as the heads do, and a blank row under
-// that, then the rows, a day each, newest first, each against a day's price,
-// as accounts-tokens-173x53 draws them.
 func TestAccountsTokensLeadsWithThePeriodsTotalRuledOff(t *testing.T) {
 	const heads = "day           models                 input      output cache write    cache read         total  worth     against its price"
 	f := accountsTokensFrame(160, 37, views.LengthThisWeek.Now(), TokensByAccount, periodTokens())
@@ -75,8 +62,6 @@ func TestAccountsTokensLeadsWithThePeriodsTotalRuledOff(t *testing.T) {
 	}
 }
 
-// The rule runs as far as the heads do, whatever shows: to against its
-// price's head, or where that's left, to worth's.
 func TestAccountsTokensRuleRunsAsFarAsTheHeads(t *testing.T) {
 	for _, tt := range []struct {
 		width int
@@ -92,8 +77,6 @@ func TestAccountsTokensRuleRunsAsFarAsTheHeads(t *testing.T) {
 	}
 }
 
-// Over today, the period is its total alone: no rule, and no row repeating
-// it.
 func TestAccountsTokensTodayIsItsTotalAlone(t *testing.T) {
 	page := periodTokens()
 	page.Periods = nil
@@ -112,9 +95,6 @@ func TestAccountsTokensTodayIsItsTotalAlone(t *testing.T) {
 	}
 }
 
-// Against its price names the unit of what it's set against: a row's, a
-// day, a week or a month, as the period's rows are; the total's, the
-// period's, as Compare names it.
 func TestAccountsTokensAgainstItsPriceNamesEachUnit(t *testing.T) {
 	tests := []struct {
 		period           views.Period
@@ -146,8 +126,6 @@ func TestAccountsTokensAgainstItsPriceNamesEachUnit(t *testing.T) {
 	}
 }
 
-// v splits each row, the total's too, by account, by model, by both, or not
-// at all.
 func TestAccountsTokensSplitsEachRowAsVHasIt(t *testing.T) {
 	tests := []struct {
 		split TokensSplit
@@ -181,10 +159,6 @@ func TestAccountsTokensSplitsEachRowAsVHasIt(t *testing.T) {
 	}
 }
 
-// The rows fill the view to the footnote, a row at a time, never a page of
-// whole rows with blank rows under them: the last shown cut where its split
-// rows don't fit, the row after saying how many more are below; scrolled,
-// they move a row at a time.
 func TestAccountsTokensRowsFillTheViewAndCutTheLast(t *testing.T) {
 	f := accountsTokensFrame(160, 18, views.LengthThisWeek.Now(), TokensByAccount, periodTokens())
 	rows := accountsTokensRows(f)
@@ -213,8 +187,6 @@ func TestAccountsTokensRowsFillTheViewAndCutTheLast(t *testing.T) {
 	}
 }
 
-// The total's figures and today's row's each brighten as the number they
-// are, never one for both: the total's of the period Accounts counts over.
 func TestAccountsTokensTotalAndTodayAreNumberedApart(t *testing.T) {
 	got := accountsTokensFrame(160, 37, views.LengthThisWeek.Now(), TokensByAccount, periodTokens()).Numbers(threeRouted(), now)
 	for n, want := range map[Number]string{
@@ -230,9 +202,6 @@ func TestAccountsTokensTotalAndTodayAreNumberedApart(t *testing.T) {
 	}
 }
 
-// Split by account, the row of the requests no account answered is a number
-// of its own, apart from the total's: a change to its figures brightens it
-// alone, the total's own standing as they were.
 func TestAccountsTokensNoAccountsRowIsNumberedApartFromTheTotal(t *testing.T) {
 	page := func(noAccount int) *views.TokensPage {
 		p := periodTokens()
@@ -260,8 +229,6 @@ func TestAccountsTokensNoAccountsRowIsNumberedApartFromTheTotal(t *testing.T) {
 	}
 }
 
-// With nothing recorded over the period, Tokens says so; till its page is
-// built, it draws nothing.
 func TestAccountsTokensOfNothingRecordedSaysSo(t *testing.T) {
 	rows := accountsTokensRows(accountsTokensFrame(160, 37, views.LengthThisWeek.Now(), TokensByAccount, &views.TokensPage{}))
 	if got := strings.TrimSpace(rows[0]); got != nothingRecorded {

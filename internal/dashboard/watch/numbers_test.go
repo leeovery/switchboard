@@ -14,7 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The numbers the tests watch brighten, by the number each is.
 var (
 	workSessionUsed      = dashboard.Number{Kind: dashboard.NumberUsed, Account: "work", Of: "5h"}
 	workSessionAllowance = dashboard.Number{Kind: dashboard.NumberAllowance, Account: "work", Of: "5h"}
@@ -26,20 +25,14 @@ var (
 	d28cRate             = dashboard.Number{Kind: dashboard.NumberRate, Account: "work", Of: idD28C}
 )
 
-// brightened are the numbers brightening at now, by the number each is.
 func (h *harness) brightened() map[dashboard.Number]float64 {
 	return h.model.numbers.brightened(h.clock.now)
 }
 
-// drawnNumber is the number given as the page draws it at now: "" where it
-// draws none.
 func (h *harness) drawnNumber(n dashboard.Number) string {
 	return h.model.numbersDrawn(h.clock.now)[n]
 }
 
-// routedThree is the router's document of three, three sessions routed in
-// the last hour, changed as change says, with what's worked out of it, as
-// the source gives it.
 func routedThree(change func(*status.Document)) status.Document {
 	doc := routerDocument(three()...)
 	doc.Sessions = 3
@@ -166,8 +159,6 @@ func TestANumberALookChangesBrightensFadingBackOverASecond(t *testing.T) {
 	}
 }
 
-// sessionsStreaming is a model streaming the router's requests, SESSIONS
-// shown, on a terminal tall enough to draw it.
 func sessionsStreaming(t *testing.T) *harness {
 	t.Helper()
 	h := streamingOn(t, dashboard.Sections{}.Toggled(dashboard.SectionSessions))
@@ -205,9 +196,6 @@ func TestANumberTheStreamChangesBrightens(t *testing.T) {
 	}
 }
 
-// What the stream tells as the watch joins it, the requests in flight then,
-// is part of the join's first look, as today's lines read for the traces
-// are: it brightens nothing, a request sent after it brightening as any.
 func TestWhatAJoinTellsBrightensNothing(t *testing.T) {
 	inFlight := func(request, account string) router.StreamEvent {
 		return alter(told(router.StreamInFlight, request, account, -10*time.Second), func(e *router.StreamEvent) { e.SentAt = e.At })
@@ -251,10 +239,6 @@ func TestWhatAJoinTellsBrightensNothing(t *testing.T) {
 	}
 }
 
-// The page is drawn twice to compare its numbers, for what the stream tells,
-// only where that can change one: a request sent, or a seat moved, on a page
-// that draws what they change, as StreamNumbered says; never Sessions',
-// whose switchboard the stream is busiest on.
 func TestTheStreamHasNumbersComparedOnlyWhereThePageDrawsOneItChanges(t *testing.T) {
 	sent := told(router.StreamSent, "r1", "work", 0)
 	moved := alter(told(router.StreamMoved, "r1", "side", 0), func(e *router.StreamEvent) { e.From, e.To, e.Reason = "work", "side", "pinned" })
@@ -285,14 +269,11 @@ func TestTheStreamHasNumbersComparedOnlyWhereThePageDrawsOneItChanges(t *testing
 	}
 }
 
-// sameNumbers reports whether got and want hold the same numbers, in any
-// order.
 func sameNumbers(got, want []dashboard.Number) bool {
 	return len(got) == len(want) && !slices.ContainsFunc(want, func(n dashboard.Number) bool { return !slices.Contains(got, n) })
 }
 
-// An answer's tokens count up as it streams, told every quarter second, as
-// the clock's numbers move: they'd hold frames running for as long as
+// They're told every quarter second, so they'd hold frames running for as long as
 // anything streams, and say nothing ↓ doesn't.
 func TestAnAnswersTokensNeverBrighten(t *testing.T) {
 	h := sessionsStreaming(t)

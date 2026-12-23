@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// graphsWhole is Graphs of the frame drawn whole, as graphsTab draws it
-// before it's paged, of threeRouted at now, and how it's laid out.
 func graphsWhole(f Frame) (*canvas, graphsLaid) {
 	laid := f.graphsLaid()
 	c := newCanvas(f.Width, laid.rows)
@@ -18,8 +16,6 @@ func graphsWhole(f Frame) (*canvas, graphsLaid) {
 	return c, laid
 }
 
-// placedOf is where the page lays the section out, failing the test where
-// it lays it nowhere.
 func placedOf(t *testing.T, l graphsLaid, s GraphsSection) graphsPlaced {
 	t.Helper()
 	i := slices.IndexFunc(l.sections, func(p graphsPlaced) bool { return p.section == s })
@@ -29,8 +25,6 @@ func placedOf(t *testing.T, l graphsLaid, s GraphsSection) graphsPlaced {
 	return l.sections[i]
 }
 
-// sameRows reports the first cell, by row and column, at which got and want
-// differ over the rows from to to, false where none does.
 func sameRows(got, want *canvas, from, to int) (x, y int, differ bool) {
 	for y := from; y < to; y++ {
 		for x := range got.width {
@@ -42,9 +36,6 @@ func sameRows(got, want *canvas, from, to int) (x, y int, differ bool) {
 	return 0, 0, false
 }
 
-// liveStack is a stack of the configured accounts given over Runway's
-// week's live timeline at now, columns across, each holding the room given
-// in every column.
 func liveStack(columns int, room float64, ids ...string) views.PoolStack {
 	s := views.PoolStack{Timeline: views.LiveTimeline(now, columns)}
 	for _, id := range ids {
@@ -57,10 +48,6 @@ func liveStack(columns int, room float64, ids ...string) views.PoolStack {
 	return s
 }
 
-// POOL is drawn under its heading and blank row, by poolStacked.draw, cell
-// for cell, across the width, its chart as tall as the planner has every
-// chart, its axis and its key filling the section's rows to its last; the
-// blank row after it, before WHEN YOU WORK's heading, left blank.
 func TestGraphsDrawsPoolInItsRowsAtThePlannersSizes(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	tests := []struct {
@@ -95,12 +82,6 @@ func TestGraphsDrawsPoolInItsRowsAtThePlannersSizes(t *testing.T) {
 	}
 }
 
-// POOL's key names the pool's members, as a pin narrows them, never taking
-// more rows than the configured accounts' key the planner counts: a pin to
-// two names them alone, in the one row it takes of the two the configured
-// three's take; a key that would take more, as of labels longer than the
-// config's, is cut at the section's last row, and nothing is drawn on the
-// blank row after it.
 func TestGraphsPoolsKeyOfAPinsAccountsStaysWithinItsRows(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	const width = 70
@@ -139,10 +120,6 @@ func TestGraphsPoolsKeyOfAPinsAccountsStaysWithinItsRows(t *testing.T) {
 	}
 }
 
-// Where the stack has nothing to stack, as with no week window in the
-// policy, nothing in the pool yet, or before the watch builds it, POOL draws
-// what holds, over Runway's week's live timeline at now: now's │ down the
-// chart, the chart empty, the axis, and the configured accounts' key.
 func TestGraphsPoolWithNothingToStackDrawsNowTheAxisAndTheKey(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	const width = 108
@@ -184,10 +161,6 @@ func TestGraphsPoolWithNothingToStackDrawsNowTheAxisAndTheKey(t *testing.T) {
 	}
 }
 
-// WHEN YOU WORK is drawn under its heading and blank row, from the
-// section's left, by hoursGrid.draw at the width flex lays it at, cell for
-// cell, filling its rows; where the watch built no page, it says nothing is
-// recorded yet, in text.subtle.
 func TestGraphsDrawsWhenYouWorkInItsRows(t *testing.T) {
 	look := Screen(builtin(t, "nord"))
 	sample := hoursSample("20", "50", "90")

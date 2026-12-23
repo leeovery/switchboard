@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// threeAdded are the accounts once a first run has added them: work, then
-// personal and side, none marked the primary, as setup adds them, and none
-// with a reserve, each token working.
 func threeAdded() []setup.Reviewed {
 	working := setup.TokenStanding{State: setup.TokenWorking}
 	return []setup.Reviewed{
@@ -27,16 +24,12 @@ func threeAdded() []setup.Reviewed {
 	}
 }
 
-// workMarked are the accounts threeAdded has, work marked the primary, as p
-// marks it.
 func workMarked() []setup.Reviewed {
 	added := threeAdded()
 	added[0].Primary = true
 	return added
 }
 
-// firstRunAdded is a first run, its accounts added as given, each marked the
-// primary as given, read again, work's row chosen.
 func firstRunAdded(t *testing.T, added []setup.Reviewed) *harness {
 	t.Helper()
 	h := firstRun(t)
@@ -53,10 +46,6 @@ func firstRunAdded(t *testing.T, added []setup.Reviewed) *harness {
 	return h
 }
 
-// reserving is a first run, its three accounts added, none the primary, then
-// p and enter pressed on work's row, as a user must, the primary's reserve
-// card open; the edits EditAccount is given counted from there, p's mark
-// put by.
 func reserving(t *testing.T) *harness {
 	t.Helper()
 	h := firstRunAdded(t, threeAdded())
@@ -74,9 +63,6 @@ func reserving(t *testing.T) *harness {
 	return h
 }
 
-// The card as it opens: what the primary is, and its reserve; its field
-// empty, typed in; what it takes; where other reserves are set; and its
-// keys. The key line is empty, and the step still Accounts.
 func TestOnAFirstRunEnterOpensThePrimarysReserveCard(t *testing.T) {
 	h := reserving(t)
 	_, rows := h.card()
@@ -109,9 +95,6 @@ func TestOnAFirstRunEnterOpensThePrimarysReserveCard(t *testing.T) {
 	}
 }
 
-// p marks another account the primary, and enter, pressed at once, waits
-// for the mark: then the card opens on the new primary, and its reserve is
-// saved to it, never to the one that was.
 func TestTheReserveCardFollowsPToTheNewPrimary(t *testing.T) {
 	h := firstRunAdded(t, workMarked())
 	h.pressAndDeliver("down")
@@ -139,10 +122,6 @@ func TestTheReserveCardFollowsPToTheNewPrimary(t *testing.T) {
 	}
 }
 
-// The card doesn't open on a run again, where the primary's reserve is
-// set, or with one account, the primary, where its reserve is set: enter
-// moves on. With two or more and none the primary, enter waits, opening
-// nothing.
 func TestThePrimarysReserveCardOpensOnlyWhereItsAsked(t *testing.T) {
 	reserved := workMarked()
 	reserved[0].Reserve = 0.05
@@ -178,8 +157,6 @@ func TestThePrimarysReserveCardOpensOnlyWhereItsAsked(t *testing.T) {
 	}
 }
 
-// With one account, unmarked, it's the primary for want of a mark, as the
-// config and the status read the only account, so its reserve card opens.
 func TestWithOneAccountItsReserveIsAsked(t *testing.T) {
 	h := firstRunAdded(t, threeAdded()[:1])
 	h.pressAndDeliver("enter")
@@ -188,9 +165,6 @@ func TestWithOneAccountItsReserveIsAsked(t *testing.T) {
 	}
 }
 
-// enter saves the reserve typed, as the edit card's Reserve saves it, and
-// moves on to Priming, the accounts read again; none, in any case, or the
-// field left empty, saves nothing, and moves on.
 func TestTheReserveCardsEnter(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -227,7 +201,6 @@ func TestTheReserveCardsEnter(t *testing.T) {
 	}
 }
 
-// Done's Accounts line says the reserve saved.
 func TestDoneSaysTheReserveSaved(t *testing.T) {
 	h := reserving(t)
 	h.typeIn("5%")
@@ -238,8 +211,6 @@ func TestDoneSaysTheReserveSaved(t *testing.T) {
 	}
 }
 
-// A reserve config refuses is said under the field, why alone, the card
-// staying open; once the value changes, it's unsaid.
 func TestTheReserveCardSaysARefusal(t *testing.T) {
 	h := reserving(t)
 	const why = "must be written as a percentage, such as 5%"
@@ -260,8 +231,6 @@ func TestTheReserveCardSaysARefusal(t *testing.T) {
 	}
 }
 
-// A save that fails otherwise fails the step, as the edit card's does: its
-// row Not saved, the card closed.
 func TestAFailureSavingTheReserveFailsTheStep(t *testing.T) {
 	h := reserving(t)
 	h.steps.editErr = errNoConfig
@@ -278,8 +247,6 @@ func TestAFailureSavingTheReserveFailsTheStep(t *testing.T) {
 	}
 }
 
-// esc closes the card, writing nothing, and moves on; and once closed, the
-// card never opens again.
 func TestEscClosesTheReserveCardAndItNeverOpensAgain(t *testing.T) {
 	h := reserving(t)
 	h.typeIn("5%")
@@ -298,7 +265,6 @@ func TestEscClosesTheReserveCardAndItNeverOpensAgain(t *testing.T) {
 	}
 }
 
-// While the card is open, its keys alone act: q types, and ctrl+c leaves.
 func TestWhileTheReserveCardIsOpenItsKeysAloneAct(t *testing.T) {
 	h := reserving(t)
 	if quits(h.press("q")) {
@@ -312,7 +278,6 @@ func TestWhileTheReserveCardIsOpenItsKeysAloneAct(t *testing.T) {
 	}
 }
 
-// A paste goes into the card's field.
 func TestAPasteGoesIntoTheReserveCard(t *testing.T) {
 	h := reserving(t)
 	h.model = h.model.pasted("5%")
@@ -321,8 +286,6 @@ func TestAPasteGoesIntoTheReserveCard(t *testing.T) {
 	}
 }
 
-// The edit card's Reserve shares the rule: cleared, on an account with
-// none, it's none as it was, and saves nothing.
 func TestTheEditCardsReserveClearedOfNoneSavesNothing(t *testing.T) {
 	_, edits := edited(t, "tab", "tab", "tab", "backspace", "backspace", "backspace", "backspace")
 	if len(edits) != 0 {
@@ -330,8 +293,6 @@ func TestTheEditCardsReserveClearedOfNoneSavesNothing(t *testing.T) {
 	}
 }
 
-// madeInTurn is setup-token, as setup's TokenMaker, making each of made in
-// turn, as madeAs makes it.
 type madeInTurn struct {
 	mu   sync.Mutex
 	made []madeAs
@@ -345,10 +306,6 @@ func (m *madeInTurn) Make(ctx context.Context, s setuptoken.Signing) (tokens.Tok
 	return next.Make(ctx, s)
 }
 
-// On a first run through setup's own steps, setup-token faked, work, personal
-// and side added, each token made, none is marked the primary, as config
-// adds them: enter waits, the note saying one must be. p on work marks it,
-// and enter then opens its reserve card.
 func TestAFirstRunsAccountsWaitForPThroughSetup(t *testing.T) {
 	steps := newRegistered(t, "")
 	s := steps.setup

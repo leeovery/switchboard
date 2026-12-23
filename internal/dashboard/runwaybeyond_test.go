@@ -11,16 +11,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pastTheView is a stretch held as cell past the end of the timeline tl, as
-// a lane's Beyond has one: a run-out from start, back as the week resets at
-// back, its words from the column after the last.
 func pastTheView(tl views.Timeline, cell views.Cell, start, back time.Time) views.LaneStretch {
 	return views.LaneStretch{Cell: cell, Start: start, Projected: true, Back: back, AsItResets: true, Column: tl.Columns, First: tl.Columns, Last: tl.Columns}
 }
 
-// beyondLane is work's lane, read, over the timeline tl, with room through
-// every column but for the stretches given, and the stretches past its end
-// given, so without room all week.
 func beyondLane(tl views.Timeline, stretches []views.LaneStretch, beyond ...views.LaneStretch) laidLane {
 	ln := withRoom(laneWith(stretches...))
 	ln.Cells = ln.Cells[:tl.Columns]
@@ -28,13 +22,6 @@ func beyondLane(tl views.Timeline, stretches []views.LaneStretch, beyond ...view
 	return ln
 }
 
-// A lane whose week runs out, or reaches its cap, past the view's end, before
-// it resets, says so under it, as it would were it drawn on: ending at the
-// lane's last column, shifted no further left than phraseGap after the words
-// before, whole parts left off its end where it doesn't fit from there, and
-// unsaid where its first part doesn't, nothing said in its place, as the
-// lane hasn't room all week; at a phone's width, Runway's lanes 38 columns of
-// 52, alike; and this week stepped back to, past its last day, alike.
 func TestALaneSaysWhatItHasPastItsViewsEndEndingAtItsLastColumn(t *testing.T) {
 	week, phone, narrow := runwayLive(), RunwayShown{Timeline: views.LiveTimeline(routedAt, 38)}, RunwayShown{Timeline: views.LiveTimeline(routedAt, 6)}
 	back := runwayBack(civilDay(9, 28))
@@ -85,8 +72,6 @@ func TestALaneSaysWhatItHasPastItsViewsEndEndingAtItsLastColumn(t *testing.T) {
 	}
 }
 
-// The words under a lane of a run-out past the view's end are cued as one
-// inside it is: while its week newly runs out.
 func TestALanesWordsOfARunOutPastItsViewAreCuedAsItNewlyRunsOut(t *testing.T) {
 	week := runwayLive()
 	tl := week.Timeline
@@ -111,9 +96,6 @@ func TestALanesWordsOfARunOutPastItsViewAreCuedAsItNewlyRunsOut(t *testing.T) {
 	}
 }
 
-// Collapsed, the words of a lane past its view's end still end at its last
-// column where they clear its use; where they'd meet it, they start
-// phraseGap after it instead, whole parts left off their end.
 func TestCollapsedALaneSaysWhatItHasPastItsViewsEndAfterItsUse(t *testing.T) {
 	tests := []struct {
 		name    string

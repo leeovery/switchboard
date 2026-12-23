@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// recordWithPools is an accounts record's file holding an account and its
-// pools, as written.
 const recordWithPools = `{
   "version": 2,
   "accounts": [
@@ -56,10 +54,6 @@ const recordWithPools = `{
 }
 `
 
-// The record keeps its pools: each one's id, its label once removed, when
-// it was added and removed, in UTC to the second, whether it's the first,
-// whether it's this Mac's, and how this Mac's config last wrote it; and each
-// account's pool; and it reads back as it was written, as version 2.
 func TestTheRecordsPoolsAreWrittenAndReadBack(t *testing.T) {
 	cet := time.FixedZone("CET", 60*60)
 	pools := []identity.PoolEntry{
@@ -89,9 +83,6 @@ func TestTheRecordsPoolsAreWrittenAndReadBack(t *testing.T) {
 	}
 }
 
-// A record from before pools, of version 1, reads as it did, holding none,
-// and is written as version 2, without pools, so a release before pools
-// never writes over one it's written since.
 func TestARecordWithoutPoolsReadsAndIsWrittenAsVersionTwo(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	writeFile(t, f, strings.Replace(recordOfTwo, `"version": 2`, `"version": 1`, 1), 0o600)
@@ -107,10 +98,6 @@ func TestARecordWithoutPoolsReadsAndIsWrittenAsVersionTwo(t *testing.T) {
 	}
 }
 
-// A record of version 1 that keeps pools, as one written by a build of pools
-// before they were marked this Mac's, has each live and unlabelled one this
-// Mac's, as it kept them so; and a record of a version after this build's
-// is damaged, and left as it was.
 func TestARecordOfVersionOneMarksItsOwnPoolsAndOneLaterIsDamaged(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	writeFile(t, f, `{"version": 1, "accounts": [], "pools": [`+
@@ -134,8 +121,6 @@ func TestARecordOfVersionOneMarksItsOwnPoolsAndOneLaterIsDamaged(t *testing.T) {
 	checkUnchanged(t, later, data)
 }
 
-// A record whose pools aren't ones switchboard keeps is damaged, and left as
-// it was.
 func TestARecordWithDamagedPoolsIsAnErrorAndLeftAsItWas(t *testing.T) {
 	const account = `{"id": "b6s7", "added": "2026-09-01T12:00:00Z"}`
 	tests := []struct {
@@ -162,8 +147,6 @@ func TestARecordWithDamagedPoolsIsAnErrorAndLeftAsItWas(t *testing.T) {
 	}
 }
 
-// A change of the pools alone is written, and one that fails once it's
-// committed puts the pools back as they were.
 func TestAChangeOfThePoolsIsWrittenAndPutBack(t *testing.T) {
 	failed := errors.New("the config's save failed")
 	pool := identity.PoolEntry{ID: "m5r1", Added: added}
@@ -193,7 +176,6 @@ func TestAChangeOfThePoolsIsWrittenAndPutBack(t *testing.T) {
 	})
 }
 
-// Joining another Mac's record keeps this one's pools.
 func TestJoiningARecordKeepsItsPools(t *testing.T) {
 	record := thisMacs()
 	record.Pools = []identity.PoolEntry{{ID: "b2n8", Added: added, First: true}}
@@ -203,7 +185,6 @@ func TestJoiningARecordKeepsItsPools(t *testing.T) {
 	}
 }
 
-// Each pool is found by its id, in any case, and none for an id no pool has.
 func TestAPoolByItsIDInTheRecord(t *testing.T) {
 	record := identity.Record{Pools: []identity.PoolEntry{{ID: "b2n8", Added: added}, {ID: "q7mt", Label: "Acme", Added: added, Removed: removed}}}
 	tests := []struct {
@@ -232,10 +213,6 @@ func TestNewPoolIDsAreShapedAsIDsAre(t *testing.T) {
 	checkShaped(t, ids)
 }
 
-// A pool's id is never one the record holds, an account's, one an account
-// had before switchboard made ids, or a pool's, nor one the config gives an
-// account or a pool, in any case, nor the word pin takes for routing: it's
-// drawn again.
 func TestNewPoolIDsAreNeverOnesHeld(t *testing.T) {
 	reserved := sha256.Sum256([]byte(reservedOrganization))
 	first, second, third := draw(1), draw(2), draw(3)
@@ -267,8 +244,6 @@ func TestNewPoolIDsAreNeverOnesHeld(t *testing.T) {
 	}
 }
 
-// NewPoolID fails where what it draws from does, and where it draws only
-// held ones.
 func TestNewPoolIDFailsWhereItsDrawDoes(t *testing.T) {
 	held := identity.Record{Pools: []identity.PoolEntry{{ID: newPoolID(t, identity.Record{}, nil, bytes.NewReader(draw(1)))}}}
 	tests := []struct {
@@ -288,17 +263,8 @@ func TestNewPoolIDFailsWhereItsDrawDoes(t *testing.T) {
 	}
 }
 
-// The record keeps up with the pools configured, ids found in any case: one
-// it lacks is added, this Mac's, but one whose id isn't one switchboard
-// makes; one removed, or kept as only another Mac configures it, is
-// configured again, this Mac's; and one of this Mac's that has left the
-// config is marked removed, this Mac's no longer, with the label it last had
-// there, else its id. A config from before pools, which has none, leaves
-// them as they are, as does one a heal is owed.
 func TestTheRecordKeepsUpWithThePoolsConfigured(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
-	// known is how the config writes a pool without a label, directories or
-	// an account in it: no primary, known.
 	known := identity.PoolWritten{PrimaryKnown: true}
 	record := func() identity.Record {
 		return identity.Record{
@@ -317,8 +283,7 @@ func TestTheRecordKeepsUpWithThePoolsConfigured(t *testing.T) {
 		return pools
 	}
 	labelled := func(id string) string { return map[string]string{"h4w2": "Client"}[id] }
-	// The pools as a config writes them without labels or directories, so
-	// the record keeps none written of them.
+	// Written without labels or directories, so the record keeps none.
 	pools := func(ids ...string) config.Pools {
 		ps := make(config.Pools, len(ids))
 		for i, id := range ids {
@@ -386,12 +351,6 @@ func TestTheRecordKeepsUpWithThePoolsConfigured(t *testing.T) {
 	}
 }
 
-// The record keeps each pool configured as the config writes it, its label,
-// its directories and the account it marks its primary, and each account
-// configured in the pool the config has it in, kept once either is removed;
-// a removed pool whose label the config's follower doesn't know is labelled
-// as the record kept it written; and a config from before pools, put back,
-// leaves them all as they were, for a heal to write back.
 func TestTheRecordKeepsHowThePoolsAreWrittenAndEachAccountsPool(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	acme := config.Pool{ID: "q7mt", Label: "Acme", Dirs: []string{"/Users/test/Code/acme"}, WrittenDirs: []string{"~/Code/acme"}}
@@ -430,8 +389,6 @@ func TestTheRecordKeepsHowThePoolsAreWrittenAndEachAccountsPool(t *testing.T) {
 	}
 }
 
-// Joining another Mac's record takes no pool its config had an account in,
-// nor how its config writes a pool: they're that Mac's config's.
 func TestJoiningARecordTakesNoneOfHowTheOtherMacsConfigHasThePools(t *testing.T) {
 	other := identity.Record{
 		Accounts: []identity.Entry{{ID: "n4p8", Organization: "test-org-new", Added: added, Pool: "c1nt"}},
@@ -449,8 +406,6 @@ func TestJoiningARecordTakesNoneOfHowTheOtherMacsConfigHasThePools(t *testing.T)
 	}
 }
 
-// A pool is this Mac's while its config has it, and once it's removed from
-// it; one only another Mac had isn't, though that Mac removed it.
 func TestAPoolIsOursWhereThisMacsConfigHadIt(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	first := config.Pool{ID: "b2n8", Label: "Default"}
@@ -480,10 +435,6 @@ func TestAPoolIsOursWhereThisMacsConfigHadIt(t *testing.T) {
 	}
 }
 
-// An account's id and a pool's are never one: an account's derived or
-// random id is never a pool's, and the record keeping up with the config
-// leaves out an account configured under a pool's id, and a pool under an
-// account's.
 func TestAccountsAndPoolsNeverShareAnID(t *testing.T) {
 	derived := identity.Record{}.Derive("test-org-work", nil)
 	pooled := identity.Record{Pools: []identity.PoolEntry{{ID: strings.ToUpper(derived), Added: added}}}
@@ -515,8 +466,6 @@ func TestAccountsAndPoolsNeverShareAnID(t *testing.T) {
 	}
 }
 
-// newPoolID returns the pool's id the record gives, drawn from rand, the
-// config's ids being configured.
 func newPoolID(t *testing.T, record identity.Record, configured []string, rand io.Reader) string {
 	t.Helper()
 	id, err := record.NewPoolID(rand, configured)

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// The latest runs that fit lie in the room, the earliest giving way first:
-// their spans, from 0, gap apart.
 func TestLatestFittingKeepsTheLatestThatFit(t *testing.T) {
 	tests := []struct {
 		name                    string

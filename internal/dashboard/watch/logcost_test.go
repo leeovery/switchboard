@@ -10,10 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// A look on the Log whose tail read gains no line costs what one does of a
-// Log holding a few lines, however many it holds, as it makes its Requests
-// again only as the lines and figures they're made of change: in the bytes
-// it allocates, a tenth more at most.
+// Measured in bytes allocated: a tenth more at most, for a hundred times the
+// lines.
 func TestALookOnTheLogCostsNoMoreForTheLinesItHolds(t *testing.T) {
 	few, many := lookOnTheLog(t, 20), lookOnTheLog(t, 2000)
 	if many > few+few/10 {
@@ -21,8 +19,6 @@ func TestALookOnTheLogCostsNoMoreForTheLinesItHolds(t *testing.T) {
 	}
 }
 
-// lookOnTheLog is the bytes a look allocates, on the Log, the router
-// answering, of a ledger whose lines today are as many as given, none gained.
 func lookOnTheLog(t *testing.T, lines int) uint64 {
 	t.Helper()
 	state := t.TempDir()
@@ -38,8 +34,7 @@ func lookOnTheLog(t *testing.T, lines int) uint64 {
 	return lookBytes(h, doc, 10)
 }
 
-// lookBytes is the bytes each of runs looks reading doc allocates, a look
-// first, as the Log's first look builds what later ones hold.
+// One look comes first, as it builds what later ones hold.
 func lookBytes(h *harness, doc status.Document, runs int) uint64 {
 	h.read(doc)
 	var before, after runtime.MemStats

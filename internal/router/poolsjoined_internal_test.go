@@ -16,16 +16,14 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// joinedInNoPool is the record of the pools testConfigured have been in, as
-// the state file of a router of them in no pools keeps it: each in the one
-// pool there is since an hour before start. A file that holds it, and was
-// otherwise as the router keeps it, loads as it was.
+// The state file of a router without pools: each account is in the one pool
+// there is, since an hour before start. A file that holds it loads without
+// being changed.
 const joinedInNoPool = `"pools_joined": {` +
 	`"work": [{"pool": "", "since": "2026-09-28T12:12:00Z"}], ` +
 	`"personal": [{"pool": "", "since": "2026-09-28T12:12:00Z"}], ` +
 	`"side": [{"pool": "", "since": "2026-09-28T12:12:00Z"}]}`
 
-// keptInNoPool is joinedInNoPool as savedUsage holds it.
 func keptInNoPool(t *testing.T) map[string]poolsJoined {
 	t.Helper()
 	var saved savedUsage
@@ -35,8 +33,6 @@ func keptInNoPool(t *testing.T) map[string]poolsJoined {
 	return saved.PoolsJoined
 }
 
-// joins is the record of an account joining the pools given, by id, at
-// the times given, in turn.
 func joins(pools []string, since ...time.Time) poolsJoined {
 	js := make(poolsJoined, len(pools))
 	for i, pool := range pools {
@@ -45,23 +41,17 @@ func joins(pools []string, since ...time.Time) poolsJoined {
 	return js
 }
 
-// joinedOf returns the record of the pools the account with the given id has
-// been in, as r's state holds it.
 func joinedOf(r *Router, id string) poolsJoined {
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
 	return r.state.joined[id]
 }
 
-// keepJoined writes a state file at path holding the record of the pools
-// each account has been in given, and nothing else.
 func keepJoined(t *testing.T, path string, joined map[string]poolsJoined) {
 	t.Helper()
 	putState(t, path, savedState{Version: stateVersion, PoolsJoined: joined})
 }
 
-// pairedIn is pairedAccounts with the account with the given id in the pool
-// given.
 func pairedIn(id, pool string) config.Accounts {
 	accounts := pairedAccounts()
 	for i := range accounts {
@@ -72,17 +62,14 @@ func pairedIn(id, pool string) config.Accounts {
 	return accounts
 }
 
-// weekReads is the account's week as the readings history holds it read at
-// at, at u of its use, resetting as week does.
 func weekReads(id string, at time.Time, u float64) readings.Reading {
 	r := workReads(at, u, week.ResetsAt)
 	r.Account = id
 	return r
 }
 
-// seededOn builds a router of accounts in pools on now's time, as one
-// restarted then, which loads the state file at path, holds each window as
-// read last of the readings given, and takes up the history they make.
+// As a router restarted at now, from the state file at path and the history the
+// readings make.
 func seededOn(t *testing.T, now time.Time, accounts config.Accounts, pools config.Pools, path string, read ...readings.Reading) *Router {
 	t.Helper()
 	h := newHistory(config.History{}, at(now))
@@ -99,8 +86,7 @@ func seededOn(t *testing.T, now time.Time, accounts config.Accounts, pools confi
 	return r
 }
 
-// risenIn returns the rises the day rate of the pool with the given id takes
-// in at at, in Pro weeks, reporting false where it can't give a rate then.
+// In Pro weeks. It reports false if there's no rate to be had then.
 func risenIn(r *Router, pool string, at time.Time) (float64, bool) {
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
@@ -137,11 +123,9 @@ func TestTheRecordOfAnAccountsPoolsKeepsItsLatestFour(t *testing.T) {
 	day := 24 * time.Hour
 	tests := []struct {
 		name string
-		// joined is how many pools the account joined, a day apart, the
-		// first a year ago.
+		// A day apart, the first a year ago.
 		joined int
-		// want are the indexes of the entries kept.
-		want []int
+		want   []int
 	}{
 		{name: "none", joined: 0, want: nil},
 		{name: "one, however old", joined: 1, want: []int{0}},
@@ -290,9 +274,8 @@ func TestLoadingTheRecordOfTheAccountsPools(t *testing.T) {
 }
 
 func TestARestartAfterAMoveCountsEachReadingInThePoolItsAccountWasInThen(t *testing.T) {
-	// Work and side, Default's, read their weeks; side rises four points in
-	// the two hours before it moves to Acme, and one in the half hour after.
-	// Five hours in, the router restarts.
+	// side rises four points in the two hours before it moves to Acme, and one
+	// in the half hour after.
 	path := filepath.Join(t.TempDir(), "state.json")
 	clock := &testClock{now: start}
 	live, _ := newPairedRouterOf(t, clock.read, pairedAccounts())
@@ -332,24 +315,19 @@ func TestARestartAfterAMoveCountsEachReadingInThePoolItsAccountWasInThen(t *test
 	}
 }
 
-// liveStep is what a live router does some time after it starts.
 type liveStep struct {
 	after time.Duration
 	do    func(r *Router)
 }
 
-// reads has a router read the week of the account with the given id at u.
 func reads(id string, u float64) func(r *Router) {
 	return func(r *Router) { readWeekAt(r, id, u) }
 }
 
-// movesTo has a router's pools follow a config that puts the account with the
-// given id in the pool given.
 func movesTo(id, pool string) func(r *Router) {
 	return func(r *Router) { moveAccount(r, id, pool) }
 }
 
-// followed returns the accounts r's pools last followed, as configured.
 func followed(r *Router) config.Accounts {
 	m := r.state.pools
 	m.mu.Lock()
@@ -357,8 +335,6 @@ func followed(r *Router) config.Accounts {
 	return slices.Clone(m.accounts)
 }
 
-// fastRates returns the fast rate at now of each window of each account r
-// has, by the account's id and the window's key, but those that are none.
 func fastRates(r *Router, now time.Time) map[string]map[string]float64 {
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
@@ -376,22 +352,17 @@ func fastRates(r *Router, now time.Time) map[string]map[string]float64 {
 	return rates
 }
 
-// sameFastRates reports whether two accounts' fast rates, as fastRates gives
-// them, match, to within rounding.
 func sameFastRates(a, b map[string]map[string]float64) bool {
 	return maps.EqualFunc(a, b, func(x, y map[string]float64) bool { return maps.EqualFunc(x, y, near) })
 }
 
 func TestARestartTakesUpTheRatesARouterRunningOnWouldHave(t *testing.T) {
-	// As the router starts, work, Default's, and personal, Acme's, read their
-	// weeks at 50%, giving their pools room, and side, Default's, at 40%;
-	// side reads 44% forty minutes in, and moves, or reads again, as each
-	// case says, till the router stops and starts again.
+	// work and personal read 50% as the router starts, which gives their pools
+	// room. side reads 40%, then 44% forty minutes in.
 	tests := []struct {
 		name  string
 		steps []liveStep
-		// down moves an account while the router is down, as the config it
-		// starts again on has it, where it's set.
+		// It moves an account while the router is down. nil moves none.
 		down func(r *Router)
 		end  time.Duration
 	}{
@@ -428,9 +399,8 @@ func TestARestartTakesUpTheRatesARouterRunningOnWouldHave(t *testing.T) {
 			end:   55 * time.Minute,
 		},
 	}
-	// Each case starts again this many times: the record's accounts are
-	// walked in map order, so a start that took up their moves out of order
-	// could pass by chance.
+	// The accounts are walked in map order, so a start that took up their moves
+	// out of order could pass by chance.
 	const restarts = 20
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -473,9 +443,9 @@ func TestARestartTakesUpTheRatesARouterRunningOnWouldHave(t *testing.T) {
 }
 
 func TestARestartForgetsAnAccountsFastRatesWhereItMovedBetweenPools(t *testing.T) {
-	// Side rises four points forty minutes in, and a point an hour in, in
-	// Default as the config has it now; the record has it join Default as
-	// each case says. Seventy minutes in, the router restarts.
+	// side rises four points forty minutes in, and one an hour in. The config
+	// now has it in Default, and the record has it join Default as each case
+	// says.
 	now := start.Add(70 * time.Minute)
 	both := forecast.Fast{}.Rose(0.04, start.Add(40*time.Minute)).Rose(0.01, start.Add(time.Hour)).Rate(now)
 	since := forecast.Fast{}.Rose(0.01, start.Add(time.Hour)).Rate(now)
@@ -508,8 +478,7 @@ func TestARestartForgetsAnAccountsFastRatesWhereItMovedBetweenPools(t *testing.T
 }
 
 func TestARestartForgetsTheFastRateOfEachWindowOfAnAccountThatMoved(t *testing.T) {
-	// Side's session and week each rise forty minutes in. The router
-	// restarts fifty-five minutes in, side in Default.
+	// side's session and week each rise forty minutes in.
 	now := start.Add(55 * time.Minute)
 	sessionReads := func(at time.Time, u float64) readings.Reading {
 		return readings.Reading{At: at, Account: "side", Key: "5h", Utilization: u, ResetsAt: session.ResetsAt, Source: readings.FromProbe}
@@ -517,8 +486,7 @@ func TestARestartForgetsTheFastRateOfEachWindowOfAnAccountThatMoved(t *testing.T
 	tests := []struct {
 		name   string
 		joined poolsJoined
-		// want are the windows with a fast rate.
-		want []string
+		want   []string
 	}{
 		{name: "moved from Acme fifty minutes in, none", joined: joins([]string{acmePool, defaultPool}, start.Add(-time.Hour), start.Add(50*time.Minute))},
 		{name: "in Default all along, both", joined: joins([]string{defaultPool}, start.Add(-time.Hour)), want: []string{"5h", "7d"}},
@@ -538,8 +506,8 @@ func TestARestartForgetsTheFastRateOfEachWindowOfAnAccountThatMoved(t *testing.T
 }
 
 func TestARestartOnAConfigChangedWhileTheRouterWasDownCountsTheHistoryInThePoolKept(t *testing.T) {
-	// The state file keeps side in Default; the config now puts it in Acme.
-	// Side rose four points in the three hours before the restart.
+	// The state file has side in Default, and the config in Acme. side rose
+	// four points in the three hours before the restart.
 	path := filepath.Join(t.TempDir(), "state.json")
 	now := start.Add(3 * time.Hour)
 	keepJoined(t, path, map[string]poolsJoined{
@@ -560,7 +528,7 @@ func TestARestartOnAConfigChangedWhileTheRouterWasDownCountsTheHistoryInThePoolK
 }
 
 func TestAFirstStartCountsTheHistoryInEachAccountsPoolNow(t *testing.T) {
-	// No state file: side, in Acme now, rose four points in three hours.
+	// With no state file. side, now in Acme, rose four points in three hours.
 	now := start.Add(3 * time.Hour)
 	r := seededOn(t, now, pairedIn("side", acmePool), testPools, filepath.Join(t.TempDir(), "state.json"),
 		weekReads("work", start, 0.5), weekReads("side", start, 0.4), weekReads("side", start.Add(2*time.Hour), 0.44))
@@ -573,17 +541,16 @@ func TestAFirstStartCountsTheHistoryInEachAccountsPoolNow(t *testing.T) {
 }
 
 func TestARestartCountsEachReadingInThePoolTheRecordPlacesItsAccountIn(t *testing.T) {
-	// Work, Default's, and personal, Acme's, give their pools room from the
-	// start; side rose four points two hours in. The router restarts three
-	// hours in, side in the pool the record has it join then, the config's
-	// pools as each case says.
+	// work and personal give their pools room from the start, and side rose
+	// four points two hours in. The record has side join a pool as each case
+	// says.
 	now := start.Add(3 * time.Hour)
 	withSpare := append(slices.Clone(testPools), config.Pool{ID: "x4pz", Label: "Spare"})
 	tests := []struct {
 		name   string
 		pools  config.Pools
 		joined poolsJoined
-		// want is the pool whose day rate takes in side's rise, "" for none.
+		// The pool whose day rate takes in side's rise, "" for none.
 		want string
 	}{
 		{
@@ -633,11 +600,10 @@ func TestARestartCountsEachReadingInThePoolTheRecordPlacesItsAccountIn(t *testin
 }
 
 func TestARestartJudgesEachPoolsRoomByTheAccountsInItThen(t *testing.T) {
-	// Work, Default's, is at its reserve. Side, which has room, was
-	// Default's till it moved to Acme three hours in; extra, which has room
-	// too, joined Spare, a pool made five hours in, from a pool since
-	// removed. Personal is never read. Work, side and extra read their weeks
-	// at the start and as the router restarts, seven hours in.
+	// work is at its reserve, so only side gives Default room. side moves to
+	// Acme three hours in, and extra joins Spare five hours in from a pool
+	// since removed. personal is never read. The router restarts seven hours
+	// in.
 	accounts := pairedIn("extra", "x4pz")
 	accounts[0].Reserve = 0.1
 	accounts[2].Pool = acmePool
@@ -656,8 +622,8 @@ func TestARestartJudgesEachPoolsRoomByTheAccountsInItThen(t *testing.T) {
 	slices.SortFunc(read, func(a, b readings.Reading) int { return a.At.Compare(b.At) })
 	r := seededOn(t, now, accounts, pools, path, read...)
 
-	// Default had room the three hours side was in it; Acme the four since
-	// side joined it; Spare the two since extra did.
+	// side was in Default three hours, and in Acme four. extra was in Spare
+	// two.
 	for pool, want := range map[string]float64{defaultPool: 3, acmePool: 4, "x4pz": 2} {
 		if got := demandIn(r, pool); got == nil || !near(got.Hours, want) {
 			t.Errorf("pool %s's demand is %+v, want it over %v hours of room", pool, got, want)

@@ -6,11 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// A request answered on the account a limit or a refusal befell tells
-// otherwise of it, as known from judges, where its account answered it,
-// however its answer then ended: broken off or cut off after it began,
-// though its row failed, as much as answered whole; never one answered 400
-// or over, or nothing.
 func TestARequestItsAccountAnsweredToldOtherwiseHoweverItsAnswerEnded(t *testing.T) {
 	for _, kind := range []string{status.EventLimit, status.EventRefused} {
 		var d detailing

@@ -7,10 +7,6 @@ import (
 	"time"
 )
 
-// countedOnce tells a read's lines given again as a request is counted: one
-// with an id once, by its id and when it arrived, given again where one is
-// held or was given before in the read; one without as often as given, by
-// its sum too, given again only as often as one is held alike.
 func TestCountedOnceTellsALineGivenAgainAsARequestIsCounted(t *testing.T) {
 	at := instantOf(time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local))
 	id := turnKey{request: "r1", at: at}
@@ -52,10 +48,6 @@ func TestCountedOnceTellsALineGivenAgainAsARequestIsCounted(t *testing.T) {
 	}
 }
 
-// A page's points holding a day's line without an id once, given the day
-// again holding it twice, as the ledger's files came to, take the one copy
-// more in, as a request without an id is counted as often as given: of the
-// second day of givenTwiceRun's.
 func TestAPagesPointsTakeALineWithoutAnIDGivenMoreOftenThanHeld(t *testing.T) {
 	second := dayOf(dateOn(1))
 	answers := answersOf(linesByDate(givenTwiceRun(5)), "s")

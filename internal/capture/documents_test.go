@@ -13,11 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// usageWords are how a world's document reads at the frames' moment, as the
-// usage block draws it: each account's windows, their use and even pace in
-// whole percent, then where they run out, as the moment has it, or their
-// allowance; the pool's windows, their bars' use and the room left; and
-// what's coming up.
 func usageWords(doc status.Document, now time.Time) []string {
 	m := doc.At(now, claude.Policy())
 	var words []string
@@ -59,8 +54,8 @@ func TestTheWorldsDocumentsWorkOutAsTheFramesDrawThem(t *testing.T) {
 		name  string
 		world accountWorld
 		best  string
-		// words are those of usageWords the frames draw as the real code
-		// works them out, the rest left out, coming up in the order given.
+		// words are only some of usageWords's: those the frames draw as the real code works them
+		// out.
 		words, comingUp []string
 	}{
 		{
@@ -148,7 +143,6 @@ func TestTheWorldsDocumentsWorkOutAsTheFramesDrawThem(t *testing.T) {
 	}
 }
 
-// inOrder reports whether every one of want is among got, in want's order.
 func inOrder(got, want []string) bool {
 	i := 0
 	for _, g := range got {
@@ -221,10 +215,6 @@ func TestTheWorldsRouterStandsAsTheFramesDrawIt(t *testing.T) {
 	}
 }
 
-// An account the router couldn't read since a time is worked out as the
-// router last read it: how fast its windows have been used, and the pressure
-// that puts it under, from its readings to then, none after it, as the router
-// took none.
 func TestAnAccountReadLongAgoIsWorkedOutFromItsReadingsToThen(t *testing.T) {
 	worlds := worldsNow()
 	world := worlds.badHour()
@@ -234,8 +224,8 @@ func TestAnAccountReadLongAgoIsWorkedOutFromItsReadingsToThen(t *testing.T) {
 			last = r
 		}
 	}
-	// Work's 5-hour window read higher at 14:30, after its token was refused,
-	// which the router could never have read.
+	// Work's 5-hour window read higher at 14:30, after its token was refused, so the router never
+	// read it.
 	unread := last
 	unread.At, unread.Utilization = dayAt(worlds.now, today, 14, 30, 0).UTC(), last.Utilization+0.04
 	i, _ := slices.BinarySearchFunc(world.history, unread.At, func(r readings.Reading, at time.Time) int { return r.At.Compare(at) })
@@ -253,8 +243,6 @@ func TestAnAccountReadLongAgoIsWorkedOutFromItsReadingsToThen(t *testing.T) {
 	}
 }
 
-// A world's accounts are its own: changing them changes no other's, the same
-// world's asked for again included, nor the ten the frames number.
 func TestAWorldsAccountsAreItsOwn(t *testing.T) {
 	worlds := worldsNow()
 	numbered := slices.Clone(tenAccounts)
@@ -280,8 +268,6 @@ func TestAWorldsAccountsAreItsOwn(t *testing.T) {
 	}
 }
 
-// The worlds build each world once, as it's first asked for, and its records
-// once, as they're first asked for, however many fixtures are drawn over it.
 func TestTheWorldsKeepEachWorldAndItsRecords(t *testing.T) {
 	worlds, built := worldsNow(), 0
 	counted := func() accountWorld {

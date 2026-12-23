@@ -16,10 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// splitDays are the lines of Monday 5 October to today, Wednesday 7
-// October: work's and side's requests, of Opus and Haiku, a session moved
-// from side to work each day, a quota check, and a request no account had
-// room for; and work's 5-hour window read through each day.
 func splitDays() ([]ledger.Line, []readings.Reading) {
 	var lines []ledger.Line
 	var read []readings.Reading
@@ -41,15 +37,11 @@ func splitDays() ([]ledger.Line, []readings.Reading) {
 	return lines, read
 }
 
-// The models of splitDays' requests.
 const (
 	opusVersion  = "claude-opus-5-5"
 	haikuVersion = "claude-haiku-4-5"
 )
 
-// summarisedDays are the summaries of the days from Monday 5 October to
-// today of lines, each routed in the pool pool gives it, with the readings
-// given, as the ledger summarises them: today's as far as it has gone.
 func summarisedDays(t *testing.T, lines []ledger.Line, read []readings.Reading, pool func(ledger.Line) string) []ledger.Summary {
 	t.Helper()
 	history := func(from, to time.Time) iter.Seq[readings.Reading] {
@@ -79,15 +71,9 @@ func summarisedDays(t *testing.T, lines []ledger.Line, read []readings.Reading, 
 	return days
 }
 
-// Every view of the days, Accounts', Trends' and history's, reads the same
-// of days split by pool as of the same days before pools: each account's day
-// holds its work in every pool together, which they read, whatever pools it
-// was in.
 func TestHistoryReadsTheSameWhicheverWayItsDaysSplitByPool(t *testing.T) {
 	lines, read := splitDays()
 	whole := summarisedDays(t, lines, read, func(ledger.Line) string { return "" })
-	// Work moved from one pool to another at noon each day, side in the
-	// second, and the router's own answers in it too.
 	split := summarisedDays(t, lines, read, func(l ledger.Line) string {
 		if l.Account == "work" && l.At.Hour() < 12 {
 			return "b2n8"
@@ -108,8 +94,7 @@ func TestHistoryReadsTheSameWhicheverWayItsDaysSplitByPool(t *testing.T) {
 		"Accounts, this week":    func(p views.Past) any { return p.Accounts(views.LengthThisWeek.Now()) },
 		"the lanes' summaries":   func(p views.Past) any { return windowsOf(p.Summaries(on("2026-10-05"), now)) },
 	}
-	// A page is held to what it gives, as its JSON says: some keep the Past
-	// they were built of, its days among it, for their methods to read.
+	// Held to its JSON, as some pages keep the Past they were built of, days and all.
 	for name, page := range pages {
 		t.Run(name, func(t *testing.T) {
 			if got, want := jsonOf(t, page(views.NewPast(input(split), split))), jsonOf(t, page(views.NewPast(input(whole), whole))); got != want {
@@ -130,8 +115,6 @@ func TestHistoryReadsTheSameWhicheverWayItsDaysSplitByPool(t *testing.T) {
 	})
 }
 
-// windowsOf are the summaries' accounts' days, but for their work: what
-// Runway's lanes read of them.
 func windowsOf(days []ledger.Summary) [][]ledger.AccountDay {
 	windows := make([][]ledger.AccountDay, len(days))
 	for i, s := range days {

@@ -13,16 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// peaking are the days, of no requests, from the Monday each account's first
-// week began on to today, on which each account's week reset at 00:30 each
-// Monday, its weeks' peaks those given, oldest first, the last of them the
-// week before this one's.
 func peaking(peaks map[string][]float64) []ledger.Summary {
 	return peakingTo(now, peaks)
 }
 
-// peakingTo are the days peaking gives, to the day last falls on, this week
-// the one it falls in, from Monday.
 func peakingTo(last time.Time, peaks map[string][]float64) []ledger.Summary {
 	this := on(last.Format(time.DateOnly))
 	this = this.AddDate(0, 0, -(int(this.Weekday())+6)%7)
@@ -44,7 +38,6 @@ func peakingTo(last time.Time, peaks map[string][]float64) []ledger.Summary {
 	return daysTo(first, last, days...)
 }
 
-// The accounts the capacity's tests configure.
 var (
 	workAndSide = config.Accounts{{ID: "work"}, {ID: "side"}}
 	workAlone   = config.Accounts{{ID: "work"}}
@@ -58,9 +51,8 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 		want     string
 	}{
 		{
-			// Work hit its limit once. Without either, the other's peak
-			// rises by all of its, each counting as one, being on no plan:
-			// 3 weeks short. With one more, none.
+			// Without either, the other's peak rises by all of its, as with no plan each
+			// counts as one: 3 weeks short.
 			name: "about right", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 0.6, 0.5, 0.5, 0.4, 0.7, 0.4}, "side": {0.5, 0.5, 0.6, 0.3, 0.3, 0.2, 0.5}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_fewer":3,"with_one_more":0,"verdict":"about right","accounts":[` +
@@ -77,12 +69,8 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"little to spare together","weeks":7,"limits":5,"left_at_reset":0.17142857142857143}]}`,
 		},
 		{
-			// By their plans, 10, 5 and 1 Pros, the rest cover side or
-			// spare: of the two, spare used less, so it's the one to drop.
-			// Without it, work covers side too, though side can't cover
-			// work: without work, 5 weeks are short, all but those work
-			// peaked at 40%. Spare could go; side, used more than a tenth,
-			// is barely used.
+			// Plans are 10, 5 and 1 Pros, so the rest cover side or spare. Spare used less.
+			// Without work, 5 weeks are short: all but those it peaked at 40%.
 			name:     "one more than you need, by the accounts' plans",
 			accounts: config.Accounts{{ID: "work", Plan: "ultra"}, {ID: "side", Plan: "max"}, {ID: "spare", Plan: "pro"}},
 			peaks: map[string][]float64{"work": {0.5, 0.6, 0.4, 0.5, 0.6, 0.5, 0.4}, "side": {0.2, 0.2, 0.3, 0.2, 0.2, 0.3, 0.2},
@@ -94,9 +82,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":0,"left_at_reset":0.7404761904761905}]}`,
 		},
 		{
-			// Without either, the same 3 weeks are short: side, used less,
-			// is the one to drop. With two accounts, two fewer would leave
-			// none, so it isn't given.
+			// With two accounts, two fewer would leave none, so it isn't given.
 			name: "a tie in the replay: the account used less is dropped", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 0.6, 1, 0.5, 1, 0.7, 0.4}, "side": {0.2, 0.3, 0.1, 0.2, 0.3, 0.1, 0.2}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":3,"with_one_fewer":3,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
@@ -105,9 +91,6 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":3,"left_at_reset":0.5285714285714286}]}`,
 		},
 		{
-			// Short every week, so one fewer can be no worse: one too few
-			// holds before one more than you need, and names no account to
-			// drop, nor one that could go.
 			name: "short most weeks, one fewer no worse: one too few", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 1}, "side": {0, 0, 0, 0, 0, 0, 0}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":7,"with_one_fewer":7,"with_one_more":0,"verdict":"one too few","accounts":[` +
@@ -116,10 +99,8 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":7,"left_at_reset":0.5}]}`,
 		},
 		{
-			// Work's week peaked at twice its room in four weeks: with one
-			// more, those four are still short, which isn't half. Short every
-			// week, the set has no account to spare, though one fewer is no
-			// worse.
+			// Work peaked at twice its room in four weeks, so with one more those are still
+			// short: not half.
 			name: "short every week, one more short on 4 of 7: too few, none to drop", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {2, 2, 2, 2, 1, 1, 1}, "side": {0, 0, 0, 0, 0, 0, 0}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":7,"with_one_fewer":7,"with_one_more":4,"verdict":"too few","accounts":[` +
@@ -128,8 +109,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":7,"left_at_reset":0.5}]}`,
 		},
 		{
-			// Short on 4 of 7, the design's short, and one more would leave
-			// 3, which doesn't halve it: too few, and still none to drop.
+			// One more would leave 3 of 4 short, which doesn't halve it.
 			name: "short on 4 of 7, one more not halving it: too few, none to drop", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {2, 2, 2, 1, 0.5, 0.5, 0.5}, "side": {0, 0, 0, 0, 0, 0, 0}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":4,"with_one_fewer":4,"with_one_more":3,"verdict":"too few","accounts":[` +
@@ -138,7 +118,7 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":4,"left_at_reset":0.6071428571428571}]}`,
 		},
 		{
-			// Short on 4 of 7, and one more would leave 2, exactly half.
+			// One more would leave 2 of 4, exactly half.
 			name: "short on 4 of 7, one more halving it: one too few", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {2, 2, 1, 1, 0.5, 0.5, 0.5}, "side": {0, 0, 0, 0, 0, 0, 0}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":4,"with_one_fewer":4,"with_one_more":2,"verdict":"one too few","accounts":[` +
@@ -147,9 +127,8 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":4,"left_at_reset":0.6071428571428571}]}`,
 		},
 		{
-			// Side, on no plan, counts as Ultra, as work is: without
-			// either, the other's peak rises by all of its, 7 weeks short.
-			// Counted as one, side's loss would short none.
+			// Side, on no plan, counts as Ultra as work does, so without either 7 weeks are
+			// short. Counted as one, losing side would short none.
 			name: "an account on no plan counts as the plan most of the others have", accounts: config.Accounts{{ID: "work", Plan: "ultra"}, {ID: "side"}},
 			peaks: map[string][]float64{"work": {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5}, "side": {0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6}},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":7,"with_one_more":0,"verdict":"about right","accounts":[` +
@@ -158,9 +137,8 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":0,"left_at_reset":0.45}]}`,
 		},
 		{
-			// Side's peaks are known in the last 3 weeks alone: the replay
-			// judges those, rather than taking side to have had no room in
-			// the 4 before, and work's own verdict is over the same 3.
+			// Side's peaks are known in the last 3 weeks alone, so work's verdict is over
+			// those 3 too.
 			name: "weeks some account's peak isn't known in", accounts: workAndSide,
 			peaks: map[string][]float64{"work": {1, 1, 1, 1, 0.5, 0.4, 0.3}, "side": {0.2, 0.3, 0.1}},
 			want: `{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":0,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
@@ -203,8 +181,6 @@ func TestCapacityIsWeeksVerdictsFromReplayingEachWholeWeek(t *testing.T) {
 	}
 }
 
-// Weeks judges an account short at its cap, where the router stops sending
-// it new sessions: 100% less its reserve, as the config has it, else 100%.
 func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 	reserved := func(id string) config.Account { return config.Account{ID: id, Reserve: 0.05} }
 	tests := []struct {
@@ -214,7 +190,7 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 		want     string
 	}{
 		{
-			// Work's cap is 95%: at 96% it hit it, at 94% it didn't.
+			// Work's cap is 95%.
 			name: "a reserved account peaking past its cap is short, and short of it isn't", accounts: config.Accounts{reserved("work")},
 			peaks: map[string][]float64{"work": {0.96, 0.94, 0.5}},
 			want: `{"weeks":3,"judged":["2026-09-14","2026-09-21","2026-09-28"],"short":1,"with_one_more":0,"verdict":"about right","accounts":[` +
@@ -222,9 +198,8 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 				`{"all":true,"verdict":"little to spare together","weeks":3,"limits":1,"left_at_reset":0.2}]}`,
 		},
 		{
-			// Without work, side's 50% rises by work's 46%, to 96%: past
-			// side's cap, though short of its limit. Without side, work,
-			// without a reserve, rises to 96%, short of its limit.
+			// Without work, side's 50% rises by work's 46% to 96%, past its cap. Without
+			// side, work has no reserve, so 96% is short of its limit.
 			name: "a replay without an account hands a reserved one no load past its cap", accounts: config.Accounts{{ID: "work"}, reserved("side")},
 			peaks: map[string][]float64{"work": slices.Repeat([]float64{0.46}, 7), "side": slices.Repeat([]float64{0.5}, 7)},
 			want: `{"weeks":7,"judged":["2026-08-17","2026-08-24","2026-08-31","2026-09-07","2026-09-14","2026-09-21","2026-09-28"],"short":0,"with_one_fewer":0,"with_one_more":0,"drop":"side","drop_label":"side","verdict":"one more than you need","accounts":[` +
@@ -233,8 +208,7 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 				`{"all":true,"verdict":"room to spare together","weeks":7,"limits":0,"left_at_reset":0.52}]}`,
 		},
 		{
-			// With one more, work's 190% falls to 95%: its cap, though short
-			// of its limit.
+			// With one more, work's 190% falls to 95%, its cap.
 			name: "a replay with one more judges a reserved account at its cap", accounts: config.Accounts{reserved("work")},
 			peaks: map[string][]float64{"work": {1.9, 0.5}},
 			want: `{"weeks":2,"judged":["2026-09-21","2026-09-28"],"short":1,"with_one_more":1,"verdict":"about right","accounts":[` +
@@ -253,15 +227,10 @@ func TestCapacityJudgesEachAccountAtItsCap(t *testing.T) {
 	}
 }
 
-// Weeks judges each week's peak at the cap the reserve its reset recorded
-// gives, the peak's own, so a reserve changed mid-week is judged by the one
-// in force at the peak; and at the config's cap where its summary recorded
-// none, as one from before resets kept it. The week's mark says the same.
 func TestCapacityJudgesEachWeekAtTheCapItsPeakRecorded(t *testing.T) {
 	tests := []struct {
 		name string
-		// configured is work's reserve now; peak its week's peak, recorded
-		// under recorded, nil where its summary recorded none.
+		// recorded is nil where the summary recorded no reserve.
 		configured, peak float64
 		recorded         *float64
 		short            bool
@@ -289,8 +258,6 @@ func TestCapacityJudgesEachWeekAtTheCapItsPeakRecorded(t *testing.T) {
 	}
 }
 
-// recordedUnder has the resets of the account with the given id's week in
-// days, before them peak, recorded under the reserve given.
 func recordedUnder(days []ledger.Summary, id string, peak float64, reserve *float64) {
 	for _, d := range days {
 		for _, a := range d.Accounts {
@@ -303,7 +270,6 @@ func recordedUnder(days []ledger.Summary, id string, peak float64, reserve *floa
 	}
 }
 
-// markOf is the week among peaks at share, reporting false where none is.
 func markOf(peaks []views.WeekPeak, share float64) (views.WeekPeak, bool) {
 	i := slices.IndexFunc(peaks, func(p views.WeekPeak) bool { return p.Share != nil && *p.Share == share })
 	if i < 0 {
@@ -312,8 +278,6 @@ func markOf(peaks []views.WeekPeak, share float64) (views.WeekPeak, bool) {
 	return peaks[i], true
 }
 
-// The account to drop, and each account's verdict, are labelled as the config
-// labels them, apart from their ids.
 func TestCapacityLabelsTheAccountToDropAndEachVerdict(t *testing.T) {
 	in := input(peaking(map[string][]float64{"b6s7": {1, 0.6, 1, 0.5, 1, 0.7, 0.4}, "m2x7": {0.2, 0.3, 0.1, 0.2, 0.3, 0.1, 0.2}}))
 	in.Accounts = config.Accounts{{ID: "b6s7", Label: "work"}, {ID: "m2x7", Label: "side"}}
@@ -328,9 +292,6 @@ func TestCapacityLabelsTheAccountToDropAndEachVerdict(t *testing.T) {
 	}
 }
 
-// Each verdict is judged on what its account's weeks left at a reset, on
-// average, as the figure beside it says it, a whole percentage, so a figure
-// at a cut never sits beside the verdict for under it.
 func TestAVerdictIsJudgedOnTheFigureBesideIt(t *testing.T) {
 	sevenOf := func(peak float64) []float64 { return slices.Repeat([]float64{peak}, 7) }
 	tests := []struct {
@@ -374,8 +335,7 @@ func TestCapacityReplaysOnlyWholeWeeksTheDaysSpan(t *testing.T) {
 			days: daysFrom("2026-09-30", day("2026-10-05", windowsDay{resets: []ledger.Reset{reset("7d", "2026-10-05", "00:30", 1)}}.of("work"))),
 		},
 		{
-			// Work's week begun on Monday has hit its limit so far, but it's
-			// still running.
+			// Work's week begun on Monday has hit its limit, but still runs.
 			name: "this week",
 			days: daysFrom("2026-10-05",
 				day("2026-10-05", windowsDay{resets: []ledger.Reset{reset("7d", "2026-10-05", "00:30", 0.5)}}.of("work")),
@@ -399,8 +359,6 @@ func TestCapacityReplaysOnlyWholeWeeksTheDaysSpan(t *testing.T) {
 	}
 }
 
-// readLedger is a ledger as the real one reads: Days gives the summaries it
-// holds from the day asked for, which it notes.
 type readLedger struct {
 	held []ledger.Summary
 	from string
@@ -415,18 +373,11 @@ func (l *readLedger) Days(from time.Time) []ledger.Summary {
 	return l.held[i:]
 }
 
-// augustOn are the first days of the seven weeks from 17 August to the one
-// before this, and trio the last three of them.
 var (
 	augustOn = []string{"2026-08-17", "2026-08-24", "2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28"}
 	trio     = augustOn[4:]
 )
 
-// Asked to judge seven weeks, the capacity is over the latest seven that can
-// be judged, of the eight before this one, whatever days are asked for;
-// asked for none, over the whole weeks of those days, as every other block
-// always is. No more is read than those weeks, with the week before them
-// that tells the resets. Each account's verdict is over the same seven.
 func TestCapacityJudgesTheWeeksAskedFor(t *testing.T) {
 	// Work hit its limit in each of its first six weeks, from 10 August.
 	long := peaking(map[string][]float64{"work": {1, 1, 1, 1, 1, 1, 0.6, 0.5}, "side": {0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.3, 0.1}})
@@ -489,8 +440,6 @@ func TestCapacityJudgesTheWeeksAskedFor(t *testing.T) {
 	}
 }
 
-// thursdays are days on which work's and side's weeks each reset at 10:00 on
-// a Thursday, from 6 August to 1 October, each at a peak of 60%.
 func thursdays() []ledger.Summary {
 	var resets []ledger.Summary
 	for at := on("2026-08-06"); !at.After(on("2026-10-01")); at = at.AddDate(0, 0, 7) {
@@ -501,7 +450,6 @@ func thursdays() []ledger.Summary {
 	return daysFrom("2026-08-03", resets...)
 }
 
-// alsoOn are days with the account's day given on each of the dates too.
 func alsoOn(days []ledger.Summary, a ledger.AccountDay, dates ...string) []ledger.Summary {
 	also := slices.Clone(days)
 	for i, d := range also {
@@ -512,28 +460,18 @@ func alsoOn(days []ledger.Summary, a ledger.AccountDay, dates ...string) []ledge
 	return also
 }
 
-// inPool is the account's day, its work all in the pool with the given id.
 func inPool(a ledger.AccountDay, pool string) ledger.AccountDay {
 	a.Pool = pool
 	return a
 }
 
-// The verdicts start after the last week an account gone since worked in, as
-// those left did the work alone only from then: over the days asked for and
-// the latest seven weeks alike, each account's own verdict and every
-// account's over the same weeks. An account gone is one removed, or in
-// another pool now, and one removed by its work until that day alone, as what
-// it did after was on another Mac: never one only another Mac configures, nor
-// an id nothing knows. A pool's read has the pool's work alone, so an account that worked
-// in another never counts as gone.
 func TestCapacityStartsAfterTheLastWeekAnAccountGoneWorkedIn(t *testing.T) {
-	// Work and side coped at 45% until 13 September, and have each hit their
-	// limit since.
+	// Both coped at 45% until 13 September, and have hit their limit since.
 	held := peaking(map[string][]float64{"work": {0.45, 0.45, 0.45, 0.45, 0.45, 1, 1, 1}, "side": {0.45, 0.45, 0.45, 0.45, 0.45, 1, 1, 1}})
 	until := []string{"2026-08-12", "2026-08-19", "2026-08-26", "2026-09-02", "2026-09-09"}
 	request := sent("claude-opus-5-5", 1, inputUsage)
-	// Team was removed on Monday 5 October, and spare on 9 September, though
-	// another Mac has it still.
+	// Team was removed on 5 October, and spare on 9 September, though another Mac
+	// has it still.
 	removed := status.RemovedAccounts{
 		{ID: "h7c2", Label: "team", Removed: onAt("2026-10-05", "16:00").UTC()}, {ID: "r4n8", Label: "spare", Removed: onAt("2026-09-09", "16:00").UTC()}, elsewhereHome,
 	}
@@ -593,9 +531,6 @@ func TestCapacityStartsAfterTheLastWeekAnAccountGoneWorkedIn(t *testing.T) {
 	}
 }
 
-// An account gone leaves the dashboard's weeks as they are: what they tell of
-// every account is a count of the weeks some account was short in, whoever
-// else worked then.
 func TestAccountsWeeksCountThoseAnAccountGoneWorkedIn(t *testing.T) {
 	in := input(nil)
 	in.Accounts, in.Removed = workAndSide, status.RemovedAccounts{removedTeam}

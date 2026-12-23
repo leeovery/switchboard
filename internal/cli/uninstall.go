@@ -48,10 +48,8 @@ fails after the last. Run again, it says each piece isn't there.`,
 	return cmd
 }
 
-// errNotAllRemoved is what uninstall fails with where a piece failed.
 var errNotAllRemoved = errors.New("some of switchboard couldn't be taken away, as said above: put it right, then run switchboard uninstall again")
 
-// The labels of uninstall's lines, a piece each.
 const (
 	serviceLabel = "Service"
 	lineLabel    = "Startup line"
@@ -66,14 +64,11 @@ const (
 	exportLabel  = "Export"
 )
 
-// The last lines uninstall says.
 const (
 	tokensStay   = "The accounts' setup tokens stay valid on Anthropic's side until their year is out, their files removed here or not."
 	brewLastLine = "Last, brew uninstall switchboard removes switchboard itself."
 )
 
-// stoppedHere is what uninstall says where it's interrupted part-way, all
-// being whether it was to take the config and the state too.
 func stoppedHere(all bool) string {
 	again := "switchboard uninstall"
 	if all {
@@ -82,10 +77,6 @@ func stoppedHere(all bool) string {
 	return "Stopped here, the rest left in place: run " + again + " again to finish."
 }
 
-// uninstall takes away what setup put in place, in turn, saying on out what
-// became of each piece, then, with all, the config and the state directory,
-// keeping the export's folder wherever it is; and fails, once it's said the
-// last, where any piece failed.
 func (a *app) uninstall(ctx context.Context, out, errOut io.Writer, all bool) error {
 	u := &uninstalling{out: out, widths: widths(nil, labelRows()...)}
 	if err := a.uninstallPieces(ctx, u, errOut); err != nil {
@@ -107,8 +98,6 @@ func (a *app) uninstall(ctx context.Context, out, errOut io.Writer, all bool) er
 	return nil
 }
 
-// labelRows are rows of every label uninstall's lines may have, after
-// their marks, which its columns are as wide as.
 func labelRows() [][]string {
 	var rows [][]string
 	for _, label := range []string{serviceLabel, lineLabel, shellLabel, hookLabel, skillLabel, linkLabel, dataLabel, keptLabel, configLabel, stateLabel, exportLabel} {
@@ -117,11 +106,6 @@ func labelRows() [][]string {
 	return rows
 }
 
-// uninstallPieces takes away, in turn, what setup put in place: the
-// service, the startup line and the shells' files, the session hook, the
-// skill and the claude link, then switchboard's data directory, once
-// nothing's left in it. It stops, failing with accounts.ErrInterrupted,
-// where the user interrupts it as it asks the login shell.
 func (a *app) uninstallPieces(ctx context.Context, u *uninstalling, errOut io.Writer) error {
 	a.uninstallTheService(ctx, u, errOut)
 	if err := a.uninstallTheShell(ctx, u); err != nil {
@@ -136,9 +120,6 @@ func (a *app) uninstallPieces(ctx context.Context, u *uninstalling, errOut io.Wr
 	return nil
 }
 
-// uninstallTheData removes switchboard's data directory, once nothing's
-// left in it, saying so, or that it's kept, as something's still in it:
-// nothing where it isn't there.
 func (a *app) uninstallTheData(u *uninstalling) {
 	dir, err := config.DataDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -156,14 +137,11 @@ func (a *app) uninstallTheData(u *uninstalling) {
 	}
 }
 
-// there reports whether there's anything at path.
 func there(path string) bool {
 	_, err := os.Lstat(path)
 	return err == nil
 }
 
-// uninstallTheService takes the service away, as service uninstall does.
-// Off macOS, there's none.
 func (a *app) uninstallTheService(ctx context.Context, u *uninstalling, errOut io.Writer) {
 	removal, err := a.removeService(ctx, errOut)
 	switch {
@@ -184,9 +162,6 @@ func (a *app) uninstallTheService(ctx context.Context, u *uninstalling, errOut i
 	}
 }
 
-// uninstallTheShell takes switchboard's line out of every startup file it's
-// in, then removes switchboard's files for the shells. It fails, having
-// done neither, where the user interrupts it as it asks the login shell.
 func (a *app) uninstallTheShell(ctx context.Context, u *uninstalling) error {
 	dir, err := config.ShellDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -202,12 +177,8 @@ func (a *app) uninstallTheShell(ctx context.Context, u *uninstalling) error {
 	return nil
 }
 
-// uninstallTheLine takes switchboard's line, sourcing a file in dir,
-// switchboard's shell directory, out of every startup file it's in, as
-// RemoveLines does, where the login shell says it reads its own: where it
-// can't say, uninstall says it couldn't look there, never that the line's
-// not there. It fails, having done nothing, where the user interrupts it as
-// it asks the login shell.
+// Where the login shell can't say where it reads, uninstall says it couldn't
+// look, never that the line isn't there.
 func (a *app) uninstallTheLine(ctx context.Context, u *uninstalling, dir string) error {
 	home, err := a.HomeDir()
 	if err != nil {
@@ -237,13 +208,8 @@ func (a *app) uninstallTheLine(ctx context.Context, u *uninstalling, dir string)
 	return nil
 }
 
-// whereTheShellReads asks the user's login shell, as $SHELL names it, where
-// it reads its startup file, as setup asks it, returning the shell and its
-// answer, whose Why says why it couldn't be asked. Only zsh and fish are
-// asked, as it's theirs to say: bash's are in the home, and a shell
-// switchboard doesn't know has no line of setup's. Where there's no $SHELL,
-// the line may be anywhere, so it says the shell couldn't be asked. It fails
-// with accounts.ErrInterrupted where the user interrupts the asking.
+// Only zsh and fish are asked: bash's startup files are in the home, and a shell
+// switchboard doesn't know has no line of setup's.
 func (a *app) whereTheShellReads(ctx context.Context) (shell.Shell, shell.Answer, error) {
 	path := a.Getenv("SHELL")
 	login, _ := shell.Of(path)
@@ -261,7 +227,6 @@ func (a *app) whereTheShellReads(ctx context.Context) (shell.Shell, shell.Answer
 	return login, answer, err
 }
 
-// anyRemoved reports whether any of files was removed.
 func anyRemoved(files []shell.File) bool {
 	for _, f := range files {
 		if f.State == shell.Removed {
@@ -271,8 +236,6 @@ func anyRemoved(files []shell.File) bool {
 	return false
 }
 
-// uninstallTheHook takes switchboard's entry out of Claude Code's settings,
-// returning where they are, and whether it was there.
 func (a *app) uninstallTheHook() (string, bool, error) {
 	path, err := sessionhook.Path(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -282,8 +245,6 @@ func (a *app) uninstallTheHook() (string, bool, error) {
 	return path, removed, err
 }
 
-// uninstallTheSkill removes the skill, returning where it was, and whether
-// it was there.
 func (a *app) uninstallTheSkill() (string, bool, error) {
 	path, err := skill.Path(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -293,8 +254,6 @@ func (a *app) uninstallTheSkill() (string, bool, error) {
 	return path, removed, err
 }
 
-// uninstallTheLink removes switchboard's claude link, and its bin directory
-// once nothing's left in it, leaving a claude of anyone else's alone.
 func (a *app) uninstallTheLink(u *uninstalling) {
 	bin, err := config.BinDir(a.Getenv, a.HomeDir)
 	if err != nil {
@@ -315,10 +274,8 @@ func (a *app) uninstallTheLink(u *uninstalling) {
 	}
 }
 
-// uninstallAll removes the config and the state directory, keeping the
-// export's folder wherever it is: both, where the config can't say where
-// that is. A config file the environment puts outside the config directory
-// goes alone, and of a themes directory it puts there, the theme files.
+// The export's folder is kept wherever it is, so nothing is removed if the
+// config can't say where that is.
 func (a *app) uninstallAll(u *uninstalling) {
 	file, err := a.configFile()
 	if err != nil {
@@ -349,9 +306,6 @@ func (a *app) uninstallAll(u *uninstalling) {
 	}
 }
 
-// removeElsewhere removes the config file places puts outside the config
-// directory, that file alone, and the theme files in the themes directory it
-// puts there, saying what became of each.
 func (u *uninstalling) removeElsewhere(places config.Places) {
 	if places.File != "" {
 		removal, err := config.RemoveFile(places.File)
@@ -371,50 +325,37 @@ func (u *uninstalling) removeElsewhere(places config.Places) {
 	}
 }
 
-// notThere is what uninstall says of a piece that isn't there.
 const notThere = "not there"
 
-// The marks of uninstall's lines, as setup's: done, done but for something
-// the user may want to see to, and failed.
 const (
 	doneMark   = "✓"
 	warnMark   = "!"
 	failedMark = "✗"
 )
 
-// uninstalling is uninstall's lines, written on out as it goes, in columns
-// as wide as widths, and whether any piece failed.
 type uninstalling struct {
 	out    io.Writer
 	widths []int
 	failed bool
 }
 
-// done says label's piece is as detail says.
 func (u *uninstalling) done(label, detail string) {
 	u.say(doneMark, label, detail)
 }
 
-// warn says label's piece is as detail says, which the user may want to see
-// to.
 func (u *uninstalling) warn(label, detail string) {
 	u.say(warnMark, label, detail)
 }
 
-// fail says label's piece failed, as err says.
 func (u *uninstalling) fail(label string, err error) {
 	u.broke(label, "failed: "+oneLine(err))
 }
 
-// broke says label's piece failed, as detail says.
 func (u *uninstalling) broke(label, detail string) {
 	u.failed = true
 	u.say(failedMark, label, detail)
 }
 
-// oneLine is err's text on one line, as a row says it: each line break, as
-// between the errors joined from several files, a "; ", anything shaped like
-// a token hidden.
 func oneLine(err error) string {
 	return strings.ReplaceAll(redact.Text(err.Error()), "\n", "; ")
 }
@@ -423,9 +364,6 @@ func (u *uninstalling) say(mark, label, detail string) {
 	_ = writeRow(u.out, []string{mark, label, detail}, u.widths)
 }
 
-// outcome says what became of label's piece: that it failed, as err says,
-// where it did; else, where it was removed, done as detail says; else that
-// it wasn't there.
 func (u *uninstalling) outcome(label, detail string, removed bool, err error) {
 	switch {
 	case err != nil:
@@ -437,16 +375,12 @@ func (u *uninstalling) outcome(label, detail string, removed bool, err error) {
 	}
 }
 
-// removeAll removes place, everything in it but keep, the export's folder,
-// saying what became of it under label, and reports whether keep was kept
-// in it.
 func (u *uninstalling) removeAll(label, place, keep string) bool {
 	removal, err := config.RemoveAll(place, keep)
 	u.removal(label, place, removal, err)
 	return removal == config.KeptFor
 }
 
-// removal says what became of place, as removal and err say, under label.
 func (u *uninstalling) removal(label, place string, removal config.Removal, err error) {
 	switch {
 	case err != nil:

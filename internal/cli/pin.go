@@ -17,25 +17,17 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// auto is what pin takes to go back to routing, in any case, which is why
-// config reserves it.
 const auto = config.ReservedID
 
-// isAuto reports whether pin was given auto, in any case, as config reserves
-// it.
 func isAuto(account string) bool {
 	return strings.EqualFold(account, auto)
 }
 
-// pinOptions are the pin command's flags.
 type pinOptions struct {
 	move, force bool
-	// session names the one session to pin, by as much of its id as is
-	// unique, or is "" to pin the router.
+	// "" pins the router's sessions.
 	session string
-	// pool is the id of the pool whose pin is set or cleared, "" for the
-	// one the verbs act on, or the one the accounts given are in; or, with
-	// session, the pool it's found in, "" for whatever pool it's in.
+	// "" for the pool the verbs act on, or the accounts'; with session, any pool.
 	pool string
 }
 
@@ -90,8 +82,6 @@ switchboard serve).`,
 	return cmd
 }
 
-// check accepts the accounts to pin, or auto alone, and the flags that go
-// with them: one account alone with --session.
 func (o *pinOptions) check(cmd *cobra.Command, args []string) error {
 	switch {
 	case len(args) == 0:
@@ -110,8 +100,6 @@ func (o *pinOptions) check(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// pin pins the accounts given as the command line asks, and says what that
-// does.
 func (a *app) pin(ctx context.Context, out io.Writer, accounts []string, opts pinOptions) error {
 	if !isAuto(accounts[0]) {
 		names := a.accountNames()
@@ -136,10 +124,6 @@ func (a *app) pin(ctx context.Context, out io.Writer, accounts []string, opts pi
 	return err
 }
 
-// pinning pins the session opts names to the one account given, or else the
-// router to the accounts given, in their pool, or unpins either for auto, the
-// pool's pin in the pool opts names, and says what that does, naming the
-// pool where the config has more than one.
 func (a *app) pinning(ctx context.Context, client *router.Client, accounts []string, opts pinOptions) (string, error) {
 	switch {
 	case opts.session != "":
@@ -161,16 +145,10 @@ func (a *app) pinning(ctx context.Context, client *router.Client, accounts []str
 	return forced(pinned(m, in), in, opts.force), nil
 }
 
-// inPool names the pool the moment is of, as " in pool Acme", where there's
-// more than one, as poolsStanding counts them and poolNamed names it: "" where
-// there's one or none.
 func (a *app) inPool(ctx context.Context, m status.Moment) string {
 	return inPoolNamed(a.poolsStanding(ctx), m.PoolLabel, m.PoolID)
 }
 
-// pinSession pins the session given, by as much of its id as is unique, in
-// the pool with the id given, "" for whatever pool it's in, to the account
-// given, or clears its own pin for auto, and says what that does.
 func (a *app) pinSession(ctx context.Context, client *router.Client, given, pool, account string) (string, error) {
 	id, err := a.findSession(ctx, client, a.accountNames(), given, pool)
 	if err != nil {
@@ -191,8 +169,6 @@ func (a *app) pinSession(ctx context.Context, client *router.Client, given, pool
 	return session + " goes to " + account + " from its next request", nil
 }
 
-// pinned says what the pin of the document m is a moment of does, to the new
-// sessions in the pool in names, as inPool names it.
 func pinned(m status.Moment, in string) string {
 	said := "new sessions" + in + " go to " + m.Destination(m.Pin.Accounts)
 	if m.Pin.Move {
@@ -201,9 +177,6 @@ func pinned(m status.Moment, in string) string {
 	return said
 }
 
-// forced follows what a pin does, as said, with whose own pins it cleared,
-// where force says it did: those of the sessions in the pool in names, as
-// inPool names it where there's more than one, else every session's.
 func forced(said, in string, force bool) string {
 	switch {
 	case !force:

@@ -20,8 +20,8 @@ import (
 func TestARouterStartedFromACopyThatDiffersHasAnUpgradeDue(t *testing.T) {
 	tests := []struct {
 		name string
-		// starting changes what the router running its copy, at own, is
-		// started from, before it's found as the router starts.
+		// own is the router's copy. This runs before it's found as the router
+		// starts.
 		starting func(t *testing.T, s startedFrom, own string)
 		wantDue  string
 	}{
@@ -72,9 +72,7 @@ func TestARouterStartedAsItsLinkLeadsNowhereHasAnUpgradeDueOnceItLeadsToAFile(t 
 
 func TestTheBinaryARouterRunningACopyUpgradesFromIsWatched(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what the router running its copy, at own, was
-		// started from.
+		name        string
 		change      func(t *testing.T, s startedFrom, own string)
 		wantUpgrade bool
 		wantGone    bool
@@ -133,16 +131,14 @@ func TestTheBinaryARouterRunningACopyUpgradesFromIsWatched(t *testing.T) {
 
 func TestAnUpgradeIsCopiedOverTheRoutersCopyAsTheRestartBegins(t *testing.T) {
 	restarts := []struct {
-		name string
-		// restart restarts r as the router would, and reports whether it can.
+		name    string
 		restart func(t *testing.T, r *restarts) bool
 	}{
 		{name: "falling due", restart: func(t *testing.T, r *restarts) bool { return r.restart(t.Context()) }},
 		{name: "asked for, as service restart asks", restart: func(t *testing.T, r *restarts) bool { return askedFor(t, r) == nil }},
 	}
 	tests := []struct {
-		name string
-		// answer is how the upgrade copied in answers whether it could start.
+		name   string
 		answer binaryAnswer
 	}{
 		{name: "able to start"},
@@ -190,15 +186,13 @@ func TestARestartThatDoesntGoAheadLeavesTheCopyAsItWas(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// restart restarts r as the router would, until ctx ends, and reports
-		// whether it can; asking happens as the upgrade copied in is asked,
-		// stop ending ctx; and answer is how it answers.
+		// asking is called as the upgrade copied in is asked, and stop ends
+		// ctx.
 		restart func(ctx context.Context, r *restarts) bool
 		asking  func(t *testing.T, s startedFrom, r *restarts, stop context.CancelFunc)
 		answer  binaryAnswer
-		// wantKept is whether the upgrade copied in is kept beside the copy
-		// for the next quiet moment, until the router stops looking after
-		// itself, rather than removed at once.
+		// Kept for the next quiet moment until the router stops, not removed at
+		// once.
 		wantKept bool
 	}{
 		{
@@ -361,17 +355,16 @@ func TestAnUpgradeCopiedInAsTheLinkMovesOnIsNeverCommittedUnasked(t *testing.T) 
 	asks := askedAt(t, r, binaryAnswer{}, binaryAnswer{refusal: "invalid config"})
 	relink(t, s.binary, s.version("1.1"))
 	r.look()
-	// 1.1 is copied in and cleared, but can't be put in place of the copy,
-	// a directory in its way, which leaves its clearance carried over and
-	// nothing kept.
+	// 1.1 is copied in and cleared, but a directory in the way stops it being
+	// put in place. Its clearance carries over, and nothing is kept.
 	remove(t, own)
 	writeFile(t, filepath.Join(own, "in the way"), "")
 	if r.restart(t.Context()) || len(*asks) != 1 {
 		t.Fatalf("restart() went ahead, or the binary was asked %d times, want it asked once, and held off", len(*asks))
 	}
 	removeAll(t, own)
-	// The link moves on to 1.2 in the moment between the files being looked
-	// at and 1.2 being copied in.
+	// The link moves on between the files being looked at and 1.2 being copied
+	// in.
 	writeFile(t, s.version("1.2"), "switchboard 1.2")
 	stage := r.stage
 	r.stage = func(path string) (routercopy.Staged, error) {
@@ -433,8 +426,7 @@ func TestAnUpgradeWhoseLinkVanishesAsItsCopiedSpendsNoWarning(t *testing.T) {
 func TestARestartAskedForAsTheLinkChangesWhileCopiedInIsRefused(t *testing.T) {
 	tests := []struct {
 		name string
-		// change changes the binary's link in the moment before it's copied
-		// in.
+		// It runs just before the binary is copied in.
 		change  func(t *testing.T, s startedFrom)
 		wantErr func(s startedFrom) string
 	}{
@@ -482,9 +474,7 @@ func TestARestartAskedForAsTheLinkChangesWhileCopiedInIsRefused(t *testing.T) {
 
 func TestARestartWithNoUpgradeDueGoesIntoTheCopyAsItStands(t *testing.T) {
 	tests := []struct {
-		name string
-		// restart has r, started from s, restart as the router would, and
-		// reports whether it can.
+		name    string
 		restart func(t *testing.T, s startedFrom, r *restarts) bool
 	}{
 		{
@@ -577,7 +567,7 @@ func TestARestartPutsInPlaceOnlyTheCopyItAsked(t *testing.T) {
 	if r.restart(t.Context()) {
 		t.Fatal("restart() = true, want it put off: a request began as the copy made afresh was asked")
 	}
-	// Put back by hand, as another file, and the config saved again.
+	// By hand, as another file.
 	writeFile(t, own, "switchboard put back")
 	writeFile(t, s.kept, oneAccount)
 	r.inFlight.end()
@@ -597,8 +587,8 @@ func TestTwoRestartsNeverCopyAnUpgradeInOverEachOther(t *testing.T) {
 	asked := func(t *testing.T, r *restarts) bool { return askedFor(t, r) == nil }
 	tests := []struct {
 		name string
-		// first restarts r, refused by the upgrade it copies in, and second
-		// as first asks it, each reporting whether the restart went ahead.
+		// The upgrade refuses first, and second runs as it's asked. Each
+		// reports whether the restart went ahead.
 		first, second func(t *testing.T, r *restarts) bool
 	}{
 		{name: "one falling due as one asked for asks", first: asked, second: falling},
@@ -613,7 +603,6 @@ func TestTwoRestartsNeverCopyAnUpgradeInOverEachOther(t *testing.T) {
 			var mu sync.Mutex
 			var happened []string
 			times := map[string]int{}
-			// note notes what happened, and reports how many times it has.
 			note := func(what string) int {
 				mu.Lock()
 				defer mu.Unlock()
@@ -668,8 +657,8 @@ func TestTwoRestartsNeverCopyAnUpgradeInOverEachOther(t *testing.T) {
 func TestARestartAfterOneAskedForPutItsUpgradeInPlaceCopiesAndAsksNothing(t *testing.T) {
 	tests := []struct {
 		name string
-		// second restarts r as the router would, a restart asked for having
-		// put its upgrade in place, its answer not gone yet, so not begun.
+		// A restart asked for has put its upgrade in place, but hasn't begun,
+		// as its answer hasn't gone.
 		second func(t *testing.T, r *restarts)
 	}{
 		{
@@ -718,8 +707,8 @@ func TestARestartAskedForThatWaitedOnOneFallingDueFindsItBegun(t *testing.T) {
 	copies := countCopies(r)
 	relink(t, s.binary, s.version("1.1"))
 	r.look()
-	// Only a restart asked for reads the config file, once it has found the
-	// router not restarting, before it takes staging.
+	// Only a restart asked for reads the config file, and it does so before it
+	// takes staging.
 	read := make(chan struct{})
 	load := r.load
 	r.load = func(path string) (*config.Config, error) {
@@ -756,7 +745,6 @@ func TestARestartAskedForThatWaitedOnOneFallingDueFindsItBegun(t *testing.T) {
 	checkAlone(t, own)
 }
 
-// countCopies has r count the upgrades it copies in, and returns the count.
 func countCopies(r *restarts) *atomic.Int32 {
 	copies := new(atomic.Int32)
 	stage := r.stage
@@ -832,10 +820,9 @@ func TestARefusedUpgradeIsHeldTillTheBinaryItUpgradesFromMovesOn(t *testing.T) {
 func TestAnUpgradeThatCantBeCopiedInIsCopiedAgainAtTheNextLook(t *testing.T) {
 	tests := []struct {
 		name string
-		// fail has copying the upgrade in fail, and fixed puts that right.
+		// fixed undoes what fail did.
 		fail, fixed func(t *testing.T, s startedFrom, own string)
-		// wantErr is how the failure ends what the log says of it.
-		wantErr string
+		wantErr     string
 	}{
 		{
 			name:    "copying it, the new version unreadable",
@@ -960,11 +947,8 @@ func TestARouterUpgradesFromTheBinaryItsGiven(t *testing.T) {
 	}
 }
 
-// newRunningCopy returns what a router running its own copy of switchboard
-// was started from, as newStartedFrom gives it, each version of its binary
-// built at a time of its own, as releases are, so its copy tells them apart;
-// and the copy's path, in a data directory of the test's own, made of the
-// binary its link leads to, as service install makes it.
+// Its versions are built at different times, as releases are, so its copy tells
+// them apart.
 func newRunningCopy(t *testing.T) (startedFrom, string) {
 	t.Helper()
 	s := newStartedFrom(t)
@@ -982,9 +966,6 @@ func newRunningCopy(t *testing.T) (startedFrom, string) {
 	return s, own
 }
 
-// copying returns the restarts of a supervised router running its own copy,
-// at own, started from s, upgrading from its binary's link, as serve finds
-// them, telling emit of its restarts.
 func copying(s startedFrom, own string, emit func(Event)) *restarts {
 	return restartsFor(Config{
 		ConfigFile: Watch(s.config),
@@ -996,21 +977,15 @@ func copying(s startedFrom, own string, emit func(Event)) *restarts {
 	}, newInFlight(), emit)
 }
 
-// next is where an upgrade is copied in beside the router's copy, at own, to
-// be asked: always that one name.
+// Every upgrade is copied in at this one name.
 func next(own string) string {
 	return filepath.Join(filepath.Dir(own), ".switchboard.next")
 }
 
-// binaryAsked is a binary the router restarts into, asked whether it could
-// start: by the path it was asked by, and what the file there held as it was.
 type binaryAsked struct {
 	path, held string
 }
 
-// askedAt has r ask the binary it restarts into whether it could start,
-// answered as answers says, in turn, as askedOf does, and returns what was
-// asked, as it was.
 func askedAt(t *testing.T, r *restarts, answers ...binaryAnswer) *[]binaryAsked {
 	t.Helper()
 	asked := new([]binaryAsked)
@@ -1026,8 +1001,6 @@ func askedAt(t *testing.T, r *restarts, answers ...binaryAnswer) *[]binaryAsked 
 	return asked
 }
 
-// checkCopy checks the router's copy, at own, is one of the binary at want,
-// as an upgrade copied in keeps it: what it holds, and when it was modified.
 func checkCopy(t *testing.T, own, want string) {
 	t.Helper()
 	held, err := os.ReadFile(own)
@@ -1044,8 +1017,6 @@ func checkCopy(t *testing.T, own, want string) {
 	}
 }
 
-// checkAlone checks the copy's directory holds the copy alone: nothing
-// copied in left beside it.
 func checkAlone(t *testing.T, own string) {
 	t.Helper()
 	if entries := beside(t, own); len(entries) != 1 || entries[0] != filepath.Base(own) {
@@ -1053,8 +1024,7 @@ func checkAlone(t *testing.T, own string) {
 	}
 }
 
-// checkNothingBeside checks the copy's directory holds nothing, but for the
-// copy where it's there: nothing copied in left there.
+// But for the copy itself, if it's there.
 func checkNothingBeside(t *testing.T, own string) {
 	t.Helper()
 	for _, name := range beside(t, own) {
@@ -1065,8 +1035,7 @@ func checkNothingBeside(t *testing.T, own string) {
 	}
 }
 
-// beside returns the names of what the copy's directory holds, the copy
-// among them where it's there.
+// The copy is among them, if it's there.
 func beside(t *testing.T, own string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Dir(own))
@@ -1080,7 +1049,6 @@ func beside(t *testing.T, own string) []string {
 	return names
 }
 
-// contents returns what the file at path holds.
 func contents(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)

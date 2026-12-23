@@ -16,18 +16,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// autoRouting is the auto world ROUTING's frames draw at routedAt:
-// routedWorld's accounts, personal the primary, and the sessions the router
-// lists on each.
 func autoRouting() (status.Document, []status.Session) {
 	doc, sessions := routedWorld(false)
 	doc.Accounts[1].Primary = true
 	return doc, sessions
 }
 
-// pinnedRouting is the pinned world: the auto world's accounts, new sessions
-// pinned to personal since 14:02, and as the document counts them, three
-// sessions on personal and three on side.
 func pinnedRouting() status.Document {
 	doc, _ := autoRouting()
 	doc.Pin = status.Pin{Accounts: []string{"personal"}, Since: routedClock(1, 14, 2)}
@@ -36,10 +30,6 @@ func pinnedRouting() status.Document {
 	return doc.WorkedOut(claudeLike)
 }
 
-// tenRouting is the world of ten accounts: the auto world's three, as the
-// document counts their sessions, then client; spare; lab, under pressure,
-// running out at 16:05; team, at its limit till 15:30; extra, ops and
-// studio.
 func tenRouting() status.Document {
 	doc, _ := autoRouting()
 	accounts := doc.Accounts
@@ -66,11 +56,9 @@ func tenRouting() status.Document {
 func TestROUTINGsFormsLayItsRowsOut(t *testing.T) {
 	doc, sessions := autoRouting()
 	lane := func(n int) string { return strings.Repeat(traceLane, n) }
-	// On a row an account, at 120, the words are 41 cells, its sessions at 57
-	// and its share of the trace 42 cells from column 70, the trace ceding a
-	// session's directory its first 13, so drawn 29 cells from 83, its rate
-	// ending at the last column; on two, at 80, its trace is from the name
-	// column to 60.
+	// At 120 the words are 41 cells, sessions at 57, and the trace's share 42
+	// cells from 70. 13 of those go to a session's directory, so it's drawn 29
+	// cells from 83.
 	wide := func(name, state, sessions string) map[int]string {
 		return map[int]string{0: name, 14: state, 57: sessions}
 	}
@@ -125,10 +113,6 @@ func TestROUTINGsFormsLayItsRowsOut(t *testing.T) {
 	}
 }
 
-// ROUTING's caption starts where the trace's share of the row does, the
-// cells it cedes a session's directory among them, so it reads whole
-// wherever it did before the trace ceded them: at every width a row an
-// account where routingParts leave it room from the trace's share.
 func TestROUTINGsCaptionStartsWhereTheTracesShareDoes(t *testing.T) {
 	doc, sessions := autoRouting()
 	for width := 52; width <= 220; width++ {
@@ -214,9 +198,6 @@ func TestStandingWordsAreCutWholeFromTheEnd(t *testing.T) {
 	}
 }
 
-// rowStates are states a row of ROUTING's says: at its cap, back at 17:10; a
-// model's requests refused, its family in its words alone; and open, where
-// new sessions go.
 var rowStates = map[string]status.Routing{
 	"capped": {
 		Kind: status.RoutingCapped, Says: "at its cap", Clauses: []string{"back 17:10", "new sessions go elsewhere"},
@@ -226,11 +207,6 @@ var rowStates = map[string]status.Routing{
 	"next":    {Kind: status.RoutingNext, Says: "open", Clauses: []string{"new sessions come here"}, Short: []string{"open", "next"}},
 }
 
-// On a row of ROUTING's, an account's state takes the widest form that fits
-// whole, of its words cut to their leading clauses, from all of them to
-// their lead alone, and its short form; so its time is kept wherever a form
-// keeps it, and a model's family is never lost to a short form narrower than
-// its lead.
 func TestARowsStateTakesTheWidestFormThatFitsWhole(t *testing.T) {
 	tests := []struct {
 		name, state string
@@ -256,7 +232,6 @@ func TestARowsStateTakesTheWidestFormThatFitsWhole(t *testing.T) {
 	}
 }
 
-// A row's forms come none wider than the one before.
 func TestARowsFormsComeWidestFirst(t *testing.T) {
 	for name, r := range rowStates {
 		forms := rowForms(r)
@@ -268,12 +243,6 @@ func TestARowsFormsComeWidestFirst(t *testing.T) {
 	}
 }
 
-// From the first row an account to 100 columns, and at 108 and 120, a state
-// keeps its time wherever a form holds it whole: work at its cap, a name
-// column of 14, from 81, in its short form until its words to when it's
-// back fit from 87; and of ten accounts, a name column of 14 too, team at
-// its limit, from 81, its words cut to their lead in under 23 cells, then
-// its short form from 84, until its words fit whole from 93.
 func TestARowsStateKeepsItsTime(t *testing.T) {
 	doc, _ := autoRouting()
 	tests := []struct {
@@ -322,9 +291,6 @@ func TestARowsStateKeepsItsTime(t *testing.T) {
 	}
 }
 
-// accountRow is the row of ROUTING's of the account labelled, in doc at
-// routedAt, at width columns, a row an account: its words, and whether
-// ● pinned shows pinnedApart before its sessions.
 func accountRow(t *testing.T, doc status.Document, label string, width int) (string, bool) {
 	t.Helper()
 	f := Frame{Width: width, Height: 40, View: Overview, Policy: claudeLike}
@@ -347,21 +313,6 @@ func accountRow(t *testing.T, doc status.Document, label string, width int) (str
 	return strings.TrimRight(string(words), " "), marked
 }
 
-// A row ranks its parts: its state's lead; its time, where it has one;
-// ● pinned; then the rest. So the mark shows where the words beside it keep
-// their lead whole and, where it has a time, that too; else it's left off,
-// and the words take its cells, saying the pin where their forms carry it,
-// as at its cap the pin spends: with a name column of 14, at 82 and 83,
-// where its lead has no room beside the mark; where they don't, as at 81,
-// the row doesn't, ROUTING's heading naming the accounts pinned. Of ten
-// accounts, a name column of 14 too, from 97 columns: team at its limit
-// keeps its time, the mark left off, until its short form fits beside it
-// from 105; lab under pressure, until its words fit whole beside it from
-// 117. (Narrower, where neither shows its time, the sweep of every width
-// holds them.) Where new sessions go, the mark shows beside its lead, or its
-// short form, from 81.
-// And a model's requests refused keep its family wherever its lead fits,
-// never giving way to a short form narrower than it.
 func TestPinnedShowsOnARowWhereItsWordsKeepTheirLeadAndTime(t *testing.T) {
 	capped, _ := autoRouting()
 	capped.Pin = status.Pin{Accounts: []string{"work"}, Since: routedClock(1, 14, 2)}
@@ -415,9 +366,6 @@ func TestPinnedShowsOnARowWhereItsWordsKeepTheirLeadAndTime(t *testing.T) {
 	}
 }
 
-// A wider frame never says less: for each pinned state that has a time,
-// with name columns of 16 and 17, from 83 to 130 columns, once its time or
-// ● pinned shows on its row, it shows on every wider one.
 func TestAWiderRowNeverDropsAPinnedStatesTimeOrMark(t *testing.T) {
 	back := routedClock(1, 17, 10)
 	tests := []struct {
@@ -464,7 +412,6 @@ func TestAWiderRowNeverDropsAPinnedStatesTimeOrMark(t *testing.T) {
 	}
 }
 
-// banded is what's wanted at each width from first to last, as want says.
 func banded[T any](first, last int, want func(width int) T) map[int]T {
 	band := map[int]T{}
 	for width := first; width <= last; width++ {
@@ -473,9 +420,6 @@ func banded[T any](first, last int, want func(width int) T) map[int]T {
 	return band
 }
 
-// The pin is said once wherever ROUTING draws ● pinned: on two rows an
-// account, and beside USAGE's blocks, its cap the pin spends leaves the pin
-// out of its words.
 func TestThePinIsSaidOnceWhereTheMarkShows(t *testing.T) {
 	doc, _ := autoRouting()
 	doc.Pin = status.Pin{Accounts: []string{"work"}, Since: routedClock(1, 14, 2)}
@@ -617,8 +561,6 @@ func TestROUTINGsHeadingSaysTheModeAloneBesideUSAGEAndFolded(t *testing.T) {
 	}
 }
 
-// routingHeading is ROUTING's heading as the frame draws it of doc at
-// routedAt, as text: none where it doesn't show.
 func routingHeading(f Frame, doc status.Document) string {
 	for _, p := range f.laidOut(doc, routedAt, 0) {
 		if p.Section == SectionRouting {
@@ -633,9 +575,7 @@ func routingHeading(f Frame, doc status.Document) string {
 func TestROUTINGsHeadingSwitchesToItsFullerWordsOnceAsTheFrameWidensWhenEverItsPinWasSet(t *testing.T) {
 	t.Parallel()
 	sinces := []time.Time{routedClock(1, 13, 40), time.Date(2026, 9, 28, 9, 5, 0, 0, time.UTC)}
-	// The heading's words are the pin's and its room the frame's width, so
-	// how many accounts there are moves nothing: one, two and the most will
-	// do, the frame drawn whole at every width.
+	// How many accounts there are moves nothing in the heading, so these will do.
 	for _, n := range []int{1, 2, len(accountIDs)} {
 		for _, long := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%d accounts, long names %t", n, long), func(t *testing.T) {
@@ -684,7 +624,6 @@ func TestROUTINGIsBesideUSAGEOnlyWhereBothShowByAccountFrom150Columns(t *testing
 }
 
 func TestAcrossAResetBetweenReadsROUTINGUSAGEAndTheRoutingCardAgree(t *testing.T) {
-	// Work is at its cap in its 5-hour, read at 14:42, which resets at 17:10.
 	doc, _ := autoRouting()
 	work, reset := doc.Accounts[0], routedClock(1, 17, 10)
 	f := Frame{Width: 160, Height: 40, View: Overview, Policy: claudeLike}
@@ -813,9 +752,6 @@ func TestThePoolsStatesAreCountedInTheirOrderAndColours(t *testing.T) {
 	}
 }
 
-// Every account's states counted, as all accounts' head on Accounts counts
-// them, are numbers of their own, apart from the pool's, wide or too wide,
-// as all accounts is never the pool: one brightening never lights the other.
 func TestEveryAccountsStatesCountedAreNumbersApartFromThePools(t *testing.T) {
 	accounts := make([]status.AccountNow, 3)
 	for i, k := range []status.RoutingKind{status.RoutingCapped, status.RoutingOpen, status.RoutingNext} {
@@ -897,10 +833,7 @@ func TestAnAccountsStateNewlyChangedIsCued(t *testing.T) {
 	}
 }
 
-// ROUTING and SESSIONS take a row an account and a session from the width
-// their row's parts' leasts first fit, the name column, the words' 20, the
-// sessions and their gaps, the trace's 24 and the rate's tail: 83 columns
-// with a name column of 16, 91 with one of 24; a column less, two rows.
+// The leasts and gaps beside the name column sum to 67 cells.
 func TestARowOfROUTINGsIsOneWhereItsPartsLeastsFit(t *testing.T) {
 	tests := []struct {
 		names, width int
@@ -922,10 +855,6 @@ func TestARowOfROUTINGsIsOneWhereItsPartsLeastsFit(t *testing.T) {
 	}
 }
 
-// ROUTING takes USAGE's name column, which only narrows where the frame does,
-// so its row, once one, stays one: across 52 to 220 columns, with labels of
-// 4, 8, 12, 16 and 24 cells, a wider frame never goes from one row an account
-// back to two.
 func TestROUTINGsRowNeverGoesBackToTwoInAWiderFrame(t *testing.T) {
 	for _, cells := range []int{4, 8, 12, 16, 24} {
 		doc := threeRouted()
@@ -944,10 +873,6 @@ func TestROUTINGsRowNeverGoesBackToTwoInAWiderFrame(t *testing.T) {
 	}
 }
 
-// USAGE's name column, and so ROUTING's, counts what's configured, never
-// what's shown: at every width, it's the same wherever new sessions go, and
-// where they go nowhere; with the sample's names, its least deciding it, and
-// with a label of 12 cells, its natural.
 func TestTheNameColumnIsTheSameWhereverNewSessionsGo(t *testing.T) {
 	for _, label := range []string{"", "side-project"} {
 		for width := 52; width <= 220; width++ {
@@ -964,11 +889,6 @@ func TestTheNameColumnIsTheSameWhereverNewSessionsGo(t *testing.T) {
 	}
 }
 
-// A row's words and trace take half of what its fixed parts leave each, the
-// odd cell the trace's, the words up to their most, the trace the rest, of
-// which it cedes a session's directory its first dirRoom down to its least:
-// at 173 as before, the sessions at 79, and the trace's share at 92, drawn
-// from 105; at 108, its share 35 cells from 65, drawn 24 cells from 76.
 func TestARowOfROUTINGsSharesItsRoomBetweenItsWordsAndItsTrace(t *testing.T) {
 	tests := []struct {
 		width int
@@ -985,12 +905,6 @@ func TestARowOfROUTINGsSharesItsRoomBetweenItsWordsAndItsTrace(t *testing.T) {
 	}
 }
 
-// Wherever a row's one, its words are within their least and most, and its
-// trace no less than its least, the words and the trace's share, what it
-// cedes a session's directory with it, level, the odd cell the trace's, but
-// where either is at a least or the words at their most; its sessions
-// follow the words wordsGap on, and its trace ends traceTail short of the
-// edge.
 func TestARowOfROUTINGsWordsKeepWithinTheirLeastAndMost(t *testing.T) {
 	for _, names := range []int{labelLeast, 16, labelMost} {
 		for width := 52; width <= 400; width++ {
@@ -1012,8 +926,6 @@ func TestARowOfROUTINGsWordsKeepWithinTheirLeastAndMost(t *testing.T) {
 	}
 }
 
-// SESSIONS' traces start where ROUTING's do, at every width, so the two
-// columns line up; where a row's two, SESSIONS draws none.
 func TestSESSIONSTracesStartWhereROUTINGsDo(t *testing.T) {
 	doc, sessions, stream := overviewWorld()
 	for width := 52; width <= 220; width++ {

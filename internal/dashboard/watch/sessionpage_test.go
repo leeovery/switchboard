@@ -26,9 +26,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pageLedger is a request ledger of the lines given, by session, each read
-// whole, in any pool as of every pool's, which notes the ids each read of
-// its sessions asked for.
+// Read in any pool, noting the ids each read of sessions asked for.
 type pageLedger struct {
 	ledger.Empty
 	lines map[string][]ledger.Line
@@ -44,9 +42,7 @@ func (l *pageLedger) SessionsOf(in ledger.RoutedIn, ids []string, rest func(stri
 	return l.Sessions(in, ids, rest, take)
 }
 
-// Session gives the session's lines newest first, as a Follower does, as a
-// turn opened reads them: of the days ledger.Spanning gives of the spans
-// given.
+// Newest first, as a Follower gives them.
 func (l *pageLedger) Session(id string, within ...ledger.Span) iter.Seq[ledger.Held] {
 	return func(yield func(ledger.Held) bool) {
 		spanned := ledger.Spanning(within)
@@ -58,9 +54,7 @@ func (l *pageLedger) Session(id string, within ...ledger.Span) iter.Seq[ledger.H
 	}
 }
 
-// promptedLines are idD28C's lines of n turns on work, a prompt each, the
-// first coming at from and each a minute after the one before, its own
-// conversation's request answering it.
+// A prompt each, a minute apart.
 func promptedLines(n int, from time.Time) []ledger.Line {
 	lines := make([]ledger.Line, n)
 	for i := range lines {
@@ -73,16 +67,12 @@ func promptedLines(n int, from time.Time) []ledger.Line {
 	return lines
 }
 
-// pageHarness is gridHarness, idD28C's lines as given in its ledger, priced
-// at the price table's prices.
 func pageHarness(t *testing.T, lines []ledger.Line) (*harness, *pageLedger) {
 	t.Helper()
 	h := gridHarness(t)
 	return h, h.withLines(lines)
 }
 
-// withLines has the model read the lines given in its ledger, each its
-// session's, priced at the price table's prices.
 func (h *harness) withLines(lines []ledger.Line) *pageLedger {
 	l := &pageLedger{Empty: h.emptyLedger(), lines: make(map[string][]ledger.Line)}
 	for _, line := range lines {
@@ -92,10 +82,6 @@ func (h *harness) withLines(lines []ledger.Line) *pageLedger {
 	return l
 }
 
-// A store first fed as a session's page opens, over a ledger holding none
-// of its lines, no List read before it, prices the session by the config's
-// prices, as the watch's store is priced from the start: the line the
-// ledger's tail gains after is worth what it cost.
 func TestAStoreFirstFedByASessionsPagePricesItsSession(t *testing.T) {
 	state := t.TempDir()
 	h := routedHarness(t, routerDocument(three()...))
@@ -121,8 +107,6 @@ func TestAStoreFirstFedByASessionsPagePricesItsSession(t *testing.T) {
 	}
 }
 
-// openPage opens the page of the session with the given id, as a click on
-// its row does, its read landing.
 func (h *harness) openPage(id string) {
 	h.t.Helper()
 	next, cmd := h.model.openSession(id)
@@ -133,8 +117,6 @@ func (h *harness) openPage(id string) {
 	}
 }
 
-// shownPage is the session's page as the frame shows it, failing the test
-// where none is open.
 func (h *harness) shownPage() dashboard.SessionShown {
 	h.t.Helper()
 	if h.model.session == nil {
@@ -143,11 +125,6 @@ func (h *harness) shownPage() dashboard.SessionShown {
 	return h.model.session.shown
 }
 
-// A click on a session's row in SESSIONS opens its page once its lines are
-// read, by a command, never in Update; the tab it opened over stays lit, and
-// the page opens on its newest turn, its directory shown under the home the
-// watch is given. A read asked for before the last opens nothing as it
-// lands.
 func TestAClickOnASessionInSESSIONSOpensItsPageOnceItsLinesAreRead(t *testing.T) {
 	h, l := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.model.cfg.Home = "/home/someone"
@@ -177,8 +154,6 @@ func TestAClickOnASessionInSESSIONSOpensItsPageOnceItsLinesAreRead(t *testing.T)
 	}
 }
 
-// sessionClick is a click on the row of the session with the given id in
-// SESSIONS, failing the test where it gives none.
 func (h *harness) sessionClick(id string) tea.MouseClickMsg {
 	h.t.Helper()
 	i := slices.IndexFunc(h.targets(), func(t dashboard.Target) bool { return t.On == dashboard.OnSession && t.Session == id })
@@ -188,9 +163,6 @@ func (h *harness) sessionClick(id string) tea.MouseClickMsg {
 	return tea.MouseClickMsg{X: h.targets()[i].X, Y: h.targets()[i].Y, Button: tea.MouseLeft}
 }
 
-// A page asked to open opens nothing once its read lands where the user has
-// left the tab it was asked over, or covered it with a card, before then: by
-// esc, tab or shift-tab, a click on a tab, the one shown among them, p or ?.
 func TestAPageAskedToOpenOpensNothingOnceLeftBeforeItsLinesAreRead(t *testing.T) {
 	press := func(key tea.KeyPressMsg) func(*harness) {
 		return func(h *harness) { h.deliver(h.update(key)...) }
@@ -230,10 +202,6 @@ func TestAPageAskedToOpenOpensNothingOnceLeftBeforeItsLinesAreRead(t *testing.T)
 	}
 }
 
-// On the Log, esc acts as the Log has it, the newest first: its find, then
-// a pause, then a filter; and drops a session's page asked to open all the
-// same, as s asks one, so its read opens nothing as it lands. Left alone,
-// the read opens the page over the Log, paused as it was.
 func TestEscOnTheLogDropsAPageAskedToOpenAsTheLogTakesIt(t *testing.T) {
 	tests := []struct {
 		name                            string
@@ -278,9 +246,6 @@ func TestEscOnTheLogDropsAPageAskedToOpenAsTheLogTakesIt(t *testing.T) {
 	}
 }
 
-// A session's page that opens over the Log while its find is open takes the
-// keys and the key line, drawn in the Log's place: the find waits under it as
-// it was, for esc to come back to.
 func TestASessionsPageOpenOverTheLogsFindTakesItsKeys(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -305,9 +270,6 @@ func TestASessionsPageOpenOverTheLogsFindTakesItsKeys(t *testing.T) {
 	}
 }
 
-// A session's page leaves as its keys and clicks have it: esc goes back to
-// the tab it was opened over, as it was left; tab and shift-tab, and a click
-// on a tab, go to that tab from its top.
 func TestASessionsPageLeavesForTheTabItWasOpenedOverOrAnother(t *testing.T) {
 	press := func(key tea.KeyPressMsg) func(Model) (tea.Model, tea.Cmd) {
 		return func(m Model) (tea.Model, tea.Cmd) { return m.pressed(key) }
@@ -341,9 +303,6 @@ func TestASessionsPageLeavesForTheTabItWasOpenedOverOrAnother(t *testing.T) {
 	}
 }
 
-// The number keys and m, outside the session's card, and the keys of the tab
-// a session's page is open over do nothing on the page: it reads as it did,
-// with nothing open over it, and esc comes back to its tab as it was left.
 func TestTheNumberKeysMAndItsTabsOwnKeysDoNothingOnASessionsPage(t *testing.T) {
 	end, left := tea.KeyPressMsg{Code: tea.KeyEnd}, tea.KeyPressMsg{Code: tea.KeyLeft}
 	tests := []struct {
@@ -380,9 +339,7 @@ func TestTheNumberKeysMAndItsTabsOwnKeysDoNothingOnASessionsPage(t *testing.T) {
 	}
 }
 
-// turnsModel is a model on the Overview, at 160×37, showing idD28C's page
-// of n turns on one account, its newest chosen: its turns' rows hold
-// eleven.
+// The turns' rows hold eleven.
 func turnsModel(n int) Model {
 	turns := make([]views.Turn, n)
 	for i := range turns {
@@ -395,11 +352,6 @@ func turnsModel(n int) Model {
 	}
 }
 
-// ↑ and ↓ move the turn chosen, no further than the first and the last,
-// scrolling no further than keeps it in view; j and k, PgDn and PgUp, and
-// the wheel over the turns scroll them, the turn chosen kept in view;
-// whatever tab the page is open over, the Log, whose table scrolls, among
-// them.
 func TestASessionsKeysAndTheWheelMoveThroughItsTurns(t *testing.T) {
 	press := func(key tea.KeyPressMsg, times int) func(Model) Model {
 		return func(m Model) Model {
@@ -442,7 +394,6 @@ func TestASessionsKeysAndTheWheelMoveThroughItsTurns(t *testing.T) {
 	}
 }
 
-// A click on a turn's row chooses it.
 func TestAClickOnATurnChoosesIt(t *testing.T) {
 	next, _ := turnsModel(20).clickedOn(dashboard.Target{On: dashboard.OnTurn, Turn: 15})
 	if got := next.(Model).session.shown; got.Turn != 15 || got.Scroll != 0 {
@@ -450,8 +401,6 @@ func TestAClickOnATurnChoosesIt(t *testing.T) {
 	}
 }
 
-// While its page is open, the watch reads the request stream, whatever tab
-// it's open over, while the router answers.
 func TestASessionsPageReadsTheStreamWhileTheRouterAnswers(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -478,11 +427,6 @@ func TestASessionsPageReadsTheStreamWhileTheRouterAnswers(t *testing.T) {
 	}
 }
 
-// Open, a session's page is built afresh at each look, of the router's
-// listing then, and as a tick turns the minute, its story running to the
-// clock's time, a tick within the minute building nothing again; one the
-// router lists no longer stays open, saying it ended, its story ending at
-// its last request.
 func TestASessionsPageFollowsEachLookAndTickAndStaysOnceItEnds(t *testing.T) {
 	lines := promptedLines(3, start.Add(-30*time.Minute))
 	h, _ := pageHarness(t, lines)
@@ -519,10 +463,7 @@ func TestASessionsPageFollowsEachLookAndTickAndStaysOnceItEnds(t *testing.T) {
 	}
 }
 
-// A session's page reads [ledger] keep as the Log's oldest day does: a
-// Config that doesn't say keeps a day's lines config.DefaultLedgerKeep, as
-// the router keeps them, so an ended session's lines are kept until that
-// long after its first day's, never for good.
+// A Config that doesn't say keeps config.DefaultLedgerKeep, never for good.
 func TestAnEndedSessionsPageReadsTheKeepAsTheLogDoes(t *testing.T) {
 	lines := promptedLines(2, start.Add(-30*time.Minute))
 	h, _ := pageHarness(t, lines)
@@ -536,10 +477,7 @@ func TestAnEndedSessionsPageReadsTheKeepAsTheLogDoes(t *testing.T) {
 	}
 }
 
-// While the router doesn't answer, a session's page keeps its own pin as
-// the router last listed it: its card, open, still picks it, naming no
-// account auto would choose, as the router can't say; and clearing it says
-// the router isn't answering, as new sessions' card does, sending nothing.
+// The router can't say what auto would choose.
 func TestASessionsCardKeepsItsOwnPinWhileTheRouterDoesntAnswer(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.source.sessions[0].Pin = "side"
@@ -564,8 +502,6 @@ func TestASessionsCardKeepsItsOwnPinWhileTheRouterDoesntAnswer(t *testing.T) {
 	}
 }
 
-// With one account, a session's page lists p while its own pin stands, as
-// the router last listed it: faint while the router doesn't answer.
 func TestASessionsPageListsPForItsOwnPinWhileTheRouterDoesntAnswer(t *testing.T) {
 	one := account("work", "Work", session(0.25, 3*time.Hour), week(0.5))
 	h := routedHarness(t, routerDocument(one))
@@ -585,8 +521,6 @@ func TestASessionsPageListsPForItsOwnPinWhileTheRouterDoesntAnswer(t *testing.T)
 	}
 }
 
-// While a page follows its newest turn, a turn new since takes the choice;
-// once another is chosen, it keeps it as more come.
 func TestASessionsPageFollowsItsNewestTurnTillAnotherIsChosen(t *testing.T) {
 	m := turnsModel(3)
 	grown := func(m Model) dashboard.SessionShown {
@@ -604,9 +538,6 @@ func TestASessionsPageFollowsItsNewestTurnTillAnotherIsChosen(t *testing.T) {
 	}
 }
 
-// On a session's page, a look brightens its account's windows as they
-// change, and what the stream tells brightens nothing: its counters move
-// with the traffic.
 func TestOnASessionsPageALookBrightensItsWindowsAndTheStreamNothing(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.openPage(idD28C)
@@ -630,11 +561,6 @@ func TestOnASessionsPageALookBrightensItsWindowsAndTheStreamNothing(t *testing.T
 	}
 }
 
-// A session's page follows the request stream as it tells of the session's
-// requests: one told sent serving the prompt of its newest turn grows that
-// turn, and one serving a new prompt starts a turn at the top; while one
-// waits for its answer, ↑ asking shows on row 6 and on its newest turn's
-// row, and it goes as the answer streams.
 func TestASessionsPageFollowsTheStream(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.openPage(idD28C)
@@ -673,10 +599,6 @@ func TestASessionsPageFollowsTheStream(t *testing.T) {
 	}
 }
 
-// A session's page is built afresh only as what it's built of changes: the
-// stream telling of another session's requests, the moment the same, builds
-// none of it again, its turns, its story and its turn open's requests as
-// they were; the stream telling of one of its own builds them afresh, once.
 func TestASessionsPageIsBuiltAgainOnlyAsWhatItsBuiltOfChanges(t *testing.T) {
 	h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
 	h.openPage(idD28C)
@@ -707,12 +629,6 @@ func TestASessionsPageIsBuiltAgainOnlyAsWhatItsBuiltOfChanges(t *testing.T) {
 	}
 }
 
-// A session's page is built as what it shows changes, and drawn as it stands
-// at each moment: while a request of it answers, the clock running on
-// within the minute, and its answer streaming on, build none of it again,
-// while its turn open's row of that request counts how long it's taken, and
-// row 6 what its answer has streamed, on as they're drawn; the minute
-// turning builds it afresh.
 func TestASessionsPageIsBuiltAsWhatItShowsChangesAndDrawnAsItStands(t *testing.T) {
 	serving := func(e router.StreamEvent) router.StreamEvent {
 		e.Prompt, e.Class = "prompt-2", ledger.ClassMain
@@ -749,11 +665,8 @@ func TestASessionsPageIsBuiltAsWhatItShowsChangesAndDrawnAsItStands(t *testing.T
 	}
 }
 
-// pageBuilt is the newest turn, the first stretch of the story, and the
-// first request of the turn open of the session's page open, each where
-// it's held, so a page built afresh is told from one as it was. The story's
-// requests sent aren't among them, as those it sealed are held as sealed,
-// whatever's built afresh.
+// The story's requests aren't among them, as those it sealed are held as sealed
+// whatever is built.
 func (h *harness) pageBuilt() [3]any {
 	h.t.Helper()
 	s := h.shownPage()
@@ -764,8 +677,6 @@ func (h *harness) pageBuilt() [3]any {
 	return [3]any{&s.Page.Turns[0], &s.Story.Stretches[0], &s.Requests[0]}
 }
 
-// On a session's page, a look that takes in lines raising the points of a
-// window the session took brightens them, as a number a look reads.
 func TestOnASessionsPageALookBrightensThePointsItTook(t *testing.T) {
 	state := t.TempDir()
 	read := func(request string, d time.Duration, used string) ledger.Held {
@@ -792,10 +703,6 @@ func TestOnASessionsPageALookBrightensThePointsItTook(t *testing.T) {
 	}
 }
 
-// The key line of a session's page leads with esc back, in tab views' place,
-// four cells after it; a phone's with enter's word its own. It's the page's
-// whatever tab it's open over, the Log, whose phone's line keeps keys of its
-// own, among them.
 func TestASessionsKeyLineLeadsWithEscBack(t *testing.T) {
 	tests := []struct {
 		over          dashboard.View
@@ -820,8 +727,7 @@ func TestASessionsKeyLineLeadsWithEscBack(t *testing.T) {
 	}
 }
 
-// pricedOtherwiseFrom is the price table with Claude Opus 5.5's writes to
-// the prompt cache costing twice as much from the day with the given date.
+// Claude Opus 5.5's cache writes cost twice as much from date.
 func pricedOtherwiseFrom(date string) ledger.Table {
 	t := ledger.Pricing
 	t.Models = slices.Clone(t.Models)
@@ -835,8 +741,6 @@ func pricedOtherwiseFrom(date string) ledger.Table {
 	return t
 }
 
-// wholePage opens d28c's page at at, running, over a ledger in state holding
-// lines, priced by prices, and returns the ledger.
 func wholePage(t *testing.T, state string, at time.Time, prices ledger.Table, lines ...ledger.Held) (*harness, *ledger.Follower) {
 	t.Helper()
 	h, l := runningOn(t, state, at, prices, lines...)
@@ -845,8 +749,6 @@ func wholePage(t *testing.T, state string, at time.Time, prices ledger.Table, li
 	return h, l
 }
 
-// runningOn is a model at at of d28c running, over a ledger in state holding
-// lines, priced by prices, and the ledger.
 func runningOn(t *testing.T, state string, at time.Time, prices ledger.Table, lines ...ledger.Held) (*harness, *ledger.Follower) {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -860,10 +762,8 @@ func runningOn(t *testing.T, state string, at time.Time, prices ledger.Table, li
 	return h, l
 }
 
-// A page whose read lands needing its session read whole, as no page built
-// before the store's next feed stands, says it's loading till that feed
-// lands, never drawing a page of nothing: one whose read meets a stream row
-// joining late.
+// Its read meets a stream row joining late, so no page built before the store's next
+// feed would be right.
 func TestAPageWhoseFirstBuildReadsWholeSaysItsLoading(t *testing.T) {
 	line := arrivedAt("0a000001", onTheDay(22, 30, 0))
 	line.Usage = json.RawMessage(hourUsage)
@@ -889,11 +789,8 @@ func TestAPageWhoseFirstBuildReadsWholeSaysItsLoading(t *testing.T) {
 	}
 }
 
-// readWhole checks, of d28c's page, as the msgs given reach the model, its
-// store's feed to read the session whole yet to be read, that it showed the
-// page built last, was, till the read was asked, and asked it at once, the
-// once; and, the read landed, that it shows the page read whole, and asks
-// no read again.
+// msgs reach the model before the store's feed reads the session whole. The page stays
+// as was till then, and the read is asked for once.
 func readWhole(t *testing.T, h *harness, l *ledger.Follower, was views.SessionPage, msgs ...tea.Msg) views.SessionPage {
 	t.Helper()
 	h.model.tail.due = false
@@ -922,19 +819,13 @@ func readWhole(t *testing.T, h *harness, l *ledger.Follower, was views.SessionPa
 	return want.Page
 }
 
-// A session's page held across midnight, on a day a model its lines asked
-// for costs otherwise, shows the page priced at the new day's prices at
-// once, before any read of the ledger's tail lands, as one read whole then
-// shows it: looked at past midnight, before its store's feed rolls it on;
-// and its read, asked before midnight, landing after it.
 func TestAPageHeldAcrossAPriceChangeShowsTheNewPricesAtOnce(t *testing.T) {
 	line := arrivedAt("0a000001", onTheDay(22, 30, 0))
 	line.Usage = json.RawMessage(hourUsage)
 	tests := []struct {
 		name string
 		at   time.Time
-		// past brings the page past midnight, returning what's yet to reach
-		// the model.
+		// Returns what's yet to reach the model.
 		past func(*harness) []tea.Msg
 	}{
 		{name: "looked at past midnight", at: onTheDay(23, 58, 0), past: func(h *harness) []tea.Msg {
@@ -971,11 +862,8 @@ func TestAPageHeldAcrossAPriceChangeShowsTheNewPricesAtOnce(t *testing.T) {
 	}
 }
 
-// A session's page told by the stream of a request that went upstream
-// behind its horizon, as the stream joined late, shows the page as it was
-// last built, not one placing the request after those sealed; asks a read
-// of the ledger's tail at once, which reads its session whole; and then
-// shows the page read whole.
+// The request went upstream behind the page's horizon, so a page built now would place
+// it after those sealed.
 func TestAPageAStreamRowJoinsLateShowsItsLastTillItsReadWhole(t *testing.T) {
 	now := onTheDay(12, 0, 0)
 	line := arrivedAt("0a000001", onTheDay(10, 0, 0))

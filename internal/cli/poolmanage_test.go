@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// personalAndSidePooled are personalAndSide, personal in Default, unfenced,
-// and side in Acme, fenced.
 const personalAndSidePooled = `
 [[account]]
 id    = "personal"
@@ -39,7 +37,6 @@ label = "Acme"
 dirs  = ["/work/acme"]
 `
 
-// loadPooled loads the config at path, for its pools and accounts.
 func loadPooled(t *testing.T, path string) *config.Config {
 	t.Helper()
 	cfg, err := config.Load(path, nil)
@@ -102,9 +99,6 @@ func TestPoolListsThePoolsTheirDirectoriesAccountsAndPrimaries(t *testing.T) {
 	}
 }
 
-// pool --json gives each fence folder twice: as the config writes it, and
-// absolute and clean, as the config resolves it for the router to fence
-// sessions by, ~/ in the home directory.
 func TestThePoolsJSONGivesEachFenceFolderResolved(t *testing.T) {
 	deps, _ := accountsDeps(t, "http://127.0.0.1:1", "[[account]]\nid = \"work\"\npool = \"q7mt\"\n\n"+
 		"[[pool]]\nid = \"q7mt\"\nlabel = \"Acme\"\ndirs = [\"~/Code/acme\", \"/work/old/../client/\"]\n")
@@ -130,7 +124,6 @@ func TestThePoolsJSONGivesEachFenceFolderResolved(t *testing.T) {
 	}
 }
 
-// addedPool matches what pool add says, its id the first group.
 var addedPool = regexp.MustCompile(`^added pool "Client" as ([a-z][a-z0-9]{3}), (.+)\n$`)
 
 func TestPoolAddMakesAPoolUnderAnIDSwitchboardMakes(t *testing.T) {
@@ -166,9 +159,6 @@ func TestPoolAddMakesAPoolUnderAnIDSwitchboardMakes(t *testing.T) {
 	}
 }
 
-// A directory in the home, given whole, as a shell gives ~/Code/client, is
-// written from ~/, so a config taken to a Mac with another home fences the
-// same directories there.
 func TestPoolAddAndEditWriteADirectoryInTheHomeFromIt(t *testing.T) {
 	deps, path := accountsDeps(t, "http://127.0.0.1:1", unfencedBesideFenced)
 	home, err := deps.HomeDir()
@@ -200,22 +190,14 @@ func TestPoolAddAndEditWriteADirectoryInTheHomeFromIt(t *testing.T) {
 	}
 }
 
-// pool edit --dirs given a fence's own directories, whole, as a shell gives
-// them, writes them from ~/ where the config writes them whole on one line,
-// saying they're rewritten alone, as they hold the same; and where it writes
-// them across lines, which it can't change in place, leaves them, the rest of
-// the edit made, refusing only directories that differ.
 func TestPoolEditGivenAFencesOwnDirectoriesWrittenWhole(t *testing.T) {
 	tests := []struct {
-		name string
-		// written is how the config writes Acme's dirs, %s the home.
+		name    string
 		written string
 		args    []string
 		said    string
-		// refused is what's said where the edit is refused.
 		refused string
-		// dirs is how the config writes Acme's dirs after, %s the home.
-		dirs string
+		dirs    string
 	}{
 		{
 			name: "written on one line", written: `dirs = ["%s/Code/acme"]`, args: []string{"--dirs", "%s/Code/acme"},
@@ -261,9 +243,6 @@ func TestPoolEditGivenAFencesOwnDirectoriesWrittenWhole(t *testing.T) {
 	}
 }
 
-// A directory a pool's fenced to that isn't one is warned of, as where it's
-// mistyped, and the pool made all the same, as it may be made later; one
-// that is, or one not looked for, isn't.
 func TestPoolAddAndEditWarnOfADirectoryThatIsntThere(t *testing.T) {
 	dir := &fstest.MapFile{Mode: fs.ModeDir}
 	machine := fstest.MapFS{"work/client": dir, "work/acme": dir, "work/notes.txt": &fstest.MapFile{}}
@@ -274,7 +253,6 @@ func TestPoolAddAndEditWarnOfADirectoryThatIsntThere(t *testing.T) {
 		name string
 		root fs.FS
 		args []string
-		// want is what's warned, the pool's id for %s.
 		want string
 	}{
 		{name: "added, each there", root: machine, args: []string{"pool", "add", "Client", "/work/client"}},
@@ -406,10 +384,6 @@ func TestPoolEditChangesALabelAndTheDirectories(t *testing.T) {
 	}
 }
 
-// What pool add and edit say of the sessions a fence changes, and of the
-// verbs: those running in the directories it takes in; those started
-// outside every fence, going to the pool unfenced, or starting nowhere,
-// every pool fenced; and the verbs, reading the pool without --pool, or none.
 const (
 	runningKeep   = "sessions running in its directories keep the pool they started in, and its accounts, till they're resumed"
 	outsideGoToIt = "sessions started outside every fence go to it now"
@@ -434,12 +408,8 @@ func TestPoolRemoveRemovesAPoolWithNoAccountsAlone(t *testing.T) {
 	}
 }
 
-// addedAccount matches what accounts add Work says, the account's id the
-// first group, and what follows it the second.
 var addedAccount = regexp.MustCompile(`^added "Work" as ([a-z][a-z0-9]{3,})(.*)\n$`)
 
-// accountPool returns the pool of the account with the given id, as the
-// config at path has it, and whether it's its pool's primary.
 func accountPool(t *testing.T, path, id string) (pool string, primary bool) {
 	t.Helper()
 	a, ok := loadPooled(t, path).Accounts.ByID(id)
@@ -528,11 +498,6 @@ func TestAccountsEditMovesAnAccountToAPoolAndMakesItItsPrimary(t *testing.T) {
 	}
 }
 
-// Moving a pool's primary into another pool says which account is the
-// primary of the pool it left now; and, where its token is usable, that the
-// sessions running on it are refused, and which account's token they start
-// on resumed, as a launch would choose it. Moving its last says the pool has
-// none now, as removing it does.
 func TestAccountsEditSaysWhatMovingAnAccountLeftOfItsPool(t *testing.T) {
 	inAcme := strings.Replace(personalAndSidePooled, "[[pool]]", "[[account]]\nid    = \"work\"\nlabel = \"Work\"\npool  = \"q7mt\"\n\n"+
 		"[[account]]\nid    = \"spare\"\nlabel = \"Spare\"\npool  = \"q7mt\"\n\n[[pool]]", 1)
@@ -572,8 +537,6 @@ func TestAccountsEditSaysWhatMovingAnAccountLeftOfItsPool(t *testing.T) {
 	}
 }
 
-// accounts edit given no flag names --pool among those it takes only where
-// there are pools to move an account between, two or more.
 func TestAccountsEditNamesPoolAmongItsFlagsOnceThereIsASecondPool(t *testing.T) {
 	tests := []struct {
 		name, accounts, want string
@@ -591,8 +554,6 @@ func TestAccountsEditNamesPoolAmongItsFlagsOnceThereIsASecondPool(t *testing.T) 
 	}
 }
 
-// accounts add and edit take --pool "" as --pool not given, and edit checks
-// a pool named before anything, naming the pools, as add does.
 func TestAccountsTakeAPoolGivenEmptyAsNoneAndRefuseOneNotConfigured(t *testing.T) {
 	api := newOrganizationsAPI(t)
 	deps, path := accountsDeps(t, api.URL, personalAndSidePooled)
@@ -615,9 +576,6 @@ func TestAccountsTakeAPoolGivenEmptyAsNoneAndRefuseOneNotConfigured(t *testing.T
 	}
 }
 
-// An account added to a config that has lost its pools once the move is
-// done, its pool written none, is said added in no pool, though the record
-// keeps two.
 func TestAccountsAddToAConfigThatLostItsPoolsNamesNoPool(t *testing.T) {
 	api := newOrganizationsAPI(t)
 	deps, _ := accountsDeps(t, api.URL, personalAndSide)
@@ -640,8 +598,6 @@ func TestAccountsAddToAConfigThatLostItsPoolsNamesNoPool(t *testing.T) {
 	}
 }
 
-// An account moved without --primary into a pool whose primary is its first,
-// unmarked, after it in the file, leaves that one the primary, marked so.
 func TestAccountsEditMovingAnAccountAheadOfThePoolsPrimaryMarksIt(t *testing.T) {
 	deps, path := accountsDeps(t, "http://127.0.0.1:1", personalAndSidePooled)
 
@@ -662,12 +618,8 @@ func TestAccountsEditMovingAnAccountAheadOfThePoolsPrimaryMarksIt(t *testing.T) 
 	}
 }
 
-// clientPool is a third pool, Client, fenced to /work/client, with no
-// account.
 const clientPool = "\n[[pool]]\nid    = \"z5k2\"\nlabel = \"Client\"\ndirs  = [\"/work/client\"]\n"
 
-// An account added to a pool with no accounts is marked its primary, as its
-// first, without --primary, and says so.
 func TestAccountsAddToAnEmptyPoolSaysItsThePrimary(t *testing.T) {
 	api := newOrganizationsAPI(t)
 	deps, path := accountsDeps(t, api.URL, personalAndSidePooled+clientPool)
@@ -687,8 +639,6 @@ func TestAccountsAddToAnEmptyPoolSaysItsThePrimary(t *testing.T) {
 	}
 }
 
-// A pool's marked primary moved into a pool with no accounts is that pool's
-// primary too, as its first, and says so.
 func TestAccountsEditMovingAPoolsPrimaryIntoAnEmptyPoolSaysItsThePrimaryThere(t *testing.T) {
 	marked := strings.Replace(personalAndSidePooled, "pool  = \"b2n8\"\n", "pool  = \"b2n8\"\nprimary = true\n", 1)
 	deps, path := accountsDeps(t, "http://127.0.0.1:1", marked+"\n[[account]]\nid    = \"extra\"\nlabel = \"Extra\"\npool  = \"b2n8\"\n"+clientPool)
@@ -702,8 +652,6 @@ func TestAccountsEditMovingAPoolsPrimaryIntoAnEmptyPoolSaysItsThePrimaryThere(t 
 	}
 }
 
-// An account moved into a pool with no accounts is marked its primary, as
-// its first, without --primary; the pool it left keeps its own.
 func TestAccountsEditMovingAnAccountIntoAnEmptyPoolMarksItThePrimary(t *testing.T) {
 	const client = "\n[[pool]]\nid    = \"z5k2\"\nlabel = \"Client\"\ndirs  = [\"/work/client\"]\n"
 	deps, path := accountsDeps(t, "http://127.0.0.1:1", personalAndSidePooled+"\n[[account]]\nid    = \"extra\"\nlabel = \"Extra\"\npool  = \"q7mt\"\n"+client)
@@ -727,8 +675,6 @@ func TestAccountsEditMovingAnAccountIntoAnEmptyPoolMarksItThePrimary(t *testing.
 	}
 }
 
-// personalBesideAcme has personal in Default, unfenced, and side, its
-// primary, and extra in Acme, fenced.
 const personalBesideAcme = `
 [[account]]
 id    = "personal"
@@ -756,9 +702,6 @@ label = "Acme"
 dirs  = ["/work/acme"]
 `
 
-// Making an account its pool's primary tells of the sessions running in its
-// pool alone, as they started on its pool's accounts' tokens: never of
-// another pool's account.
 func TestAccountsEditPrimaryTellsOfTheSessionsOfItsPoolAlone(t *testing.T) {
 	const edited = "edited extra: the primary in place of side\n"
 	tests := []struct {
@@ -788,8 +731,6 @@ func TestAccountsEditPrimaryTellsOfTheSessionsOfItsPoolAlone(t *testing.T) {
 	}
 }
 
-// Removing a pool's primary says which of its accounts is its primary now,
-// and removing its last, that it has none: never another pool's.
 func TestAccountsRemoveTellsOfThePrimaryOfTheRemovedAccountsPool(t *testing.T) {
 	stayRouted := func(primary, removed string) string {
 		return primary + " is the primary now; the sessions running on " + removed + "'s token stay routed, as " + primary + "'s, for a week from when the router takes this up\n"

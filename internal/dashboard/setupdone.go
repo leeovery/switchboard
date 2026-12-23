@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// What Done says: its heading, and the heading over what's next; then the
-// commands to run next, each with what it does.
 const (
 	doneHeading = "SWITCHBOARD IS SET UP"
 	nextHeading = "NEXT"
@@ -21,21 +19,15 @@ var nextCommands = []command{
 	{name: "switchboard", does: "open the dashboard: every account's windows, sessions and history"},
 }
 
-// The keys that copy what the page offers: a line, or a directory.
 var (
 	copyLine      = Key{Key: "c", Does: "copy the line"}
 	copyDirectory = Key{Key: "c", Does: "copy the directory"}
 )
 
-// command is a command Done says to run next, and what it does.
 type command struct {
 	name, does string
 }
 
-// donePage is the Done page: SWITCHBOARD IS SET UP, then a line a step, as
-// setup sums them up; then NEXT, and the commands to run next. Its keys copy
-// what the claude link step leaves to put in place by hand, where there's
-// anything, named as what it is, and its onward key opens the dashboard.
 func (s Setup) donePage() setupPage {
 	p := setupPage{name: doneHeading, steps: s.Lines(), next: nextCommands, onward: onward("open the dashboard")}
 	switch l, offers := s.offered(); {
@@ -48,11 +40,7 @@ func (s Setup) donePage() setupPage {
 	return p
 }
 
-// Copies is what the page showing copies at the key: at c, the sign-in
-// address the token card shows, waiting, where it didn't open; at the claude
-// link, what linkCopies has at the key; at Done, at c, what the claude link
-// step leaves to put in place by hand, as its line has it; "" where it
-// offers nothing at the key.
+// Copies is what the page showing copies at the key, "" if nothing.
 func (s Setup) Copies(key string) string {
 	if card := s.tokenCard(); card != nil {
 		if key != copyAddress.Key || card.Stage != TokenWaiting || !card.Unopened {
@@ -69,8 +57,6 @@ func (s Setup) Copies(key string) string {
 	return ""
 }
 
-// offered is the step's line whose Add the page showing offers to copy, and
-// whether there's one: at Done alone.
 func (s Setup) offered() (setup.StepLine, bool) {
 	if s.At != SetupDone {
 		return setup.StepLine{}, false
@@ -83,12 +69,8 @@ func (s Setup) offered() (setup.StepLine, bool) {
 	return setup.StepLine{}, false
 }
 
-// SetupPrinted is setup's summary as setup prints it into the scrollback
-// once its screen has gone, width cells wide: Done's line a step, as Done
-// draws its row, on rows one after another, without colour, as nothing's
-// styled for a terminal that's gone. What a line leaves to add by hand is
-// on a row of its own under it, from the label's column, whole: the
-// terminal wraps it, so it's copied as the one line it is.
+// No colour, as nothing's styled for a terminal that's gone. A line to add is left
+// for the terminal to wrap, so it copies as the one line it is.
 func SetupPrinted(s setup.Summary, width int) []string {
 	var rows []string
 	for _, l := range s.Lines() {
@@ -102,17 +84,13 @@ func SetupPrinted(s setup.Summary, width int) []string {
 	return rows
 }
 
-// stepLine draws a step's line along row y, width cells wide: its row, as
-// fact draws it, then under it, from the detail's column, its line to add
-// by hand, in accent.mode, wrapped at the column's width, words wider than
-// it broken, never cut, as it's to be copied whole. It returns the row
-// after the last it drew on.
 func stepLine(c *canvas, y, width int, l setup.StepLine) int {
 	y = fact(c, y, width, l.Said)
 	if l.Add == "" {
 		return y
 	}
 	detail := factParts(width)[factDetail]
+	// Words wider than the column are broken, never cut: the line is copied whole.
 	for part := range strings.SplitSeq(ansi.Wrap(l.Add, detail.Size, ""), "\n") {
 		c.line(detail.At, y, line{{part, accentInk}})
 		y++
@@ -120,16 +98,12 @@ func stepLine(c *canvas, y, width int, l setup.StepLine) int {
 	return y
 }
 
-// The parts of a command's row, as commandParts lays them out.
 const (
 	commandIndent = iota
 	commandName
 	commandDoes
 )
 
-// commandParts are a command's row's parts, across width cells: setupIndent
-// cells, its name, cut to end a cell before factDetailAt, and what it does,
-// from there, taking the rest.
 func commandParts(width int) []flex.Span {
 	name := factDetailAt - setupIndent - 1
 	spans, _ := flex.Lay(width, []flex.Part{
@@ -140,10 +114,6 @@ func commandParts(width int) []flex.Span {
 	return spans
 }
 
-// draw draws the command along row y, width cells wide, as commandParts lays
-// it out: its name bold in accent.mode, and what it does in text.secondary,
-// wrapped onto the rows under it. It returns the row after the last it drew
-// on.
 func (cmd command) draw(c *canvas, y, width int) int {
 	spans := commandParts(width)
 	name, does := spans[commandName], spans[commandDoes]

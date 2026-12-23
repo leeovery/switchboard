@@ -26,142 +26,86 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// The headers run tells the router of a session through, setting them in
-// ANTHROPIC_CUSTOM_HEADERS. None goes upstream: the router takes every header
-// named with ownPrefix off a request going upstream, whatever follows it, so
-// one a newer run sends never reaches the API.
+// The headers run sends through ANTHROPIC_CUSTOM_HEADERS. None goes upstream:
+// the router strips every header with this prefix, so one from a newer run
+// never reaches the API.
 const (
-	// ownPrefix begins the name of each header of switchboard's own.
 	ownPrefix = "X-Switchboard-"
-	// PinHeader pins a request to an account, by id, as run --account asks.
+	// By account id.
 	PinHeader = ownPrefix + "Account"
-	// DirHeader names the directory run started claude in, as EncodeDir
-	// encodes it, for the request ledger.
-	DirHeader = ownPrefix + "Dir"
-	// ProjectHeader names the project that directory is in, as
-	// launch.FindProject finds it, encoded as DirHeader's directory is.
+	// Encoded by EncodeDir, as are the project and the name.
+	DirHeader     = ownPrefix + "Dir"
 	ProjectHeader = ownPrefix + "Project"
-	// PoolHeader names the pool run started claude in, by its id, which the
-	// router routes the session's requests within.
+	// By pool id.
 	PoolHeader = ownPrefix + "Pool"
-	// NameHeader names the terminal session run started claude in, as
-	// ledger.LineName gives it, encoded as DirHeader's directory is, for the
-	// dashboard to name the session by.
 	NameHeader = ownPrefix + "Name"
 )
 
 const (
-	// maxBody caps the body of a routed request, which is held in memory.
 	maxBody = 64 << 20
-	// refusalShown is how many characters of the upstream's reason for
-	// refusing a request the log shows, and the client, when no account is
-	// left to try.
+	// In characters.
 	refusalShown = 200
-	// toldAtMost bounds what warned holds: the sessions of an account,
-	// and the accounts.
+	// The most accounts, and sessions of each, that warned holds.
 	toldAtMost = 1000
 )
 
-// proxy sends each request on to the upstream. A request it routes goes out
-// on the account chosen for it, and on others while that one can't serve it,
-// and each account's usage is read off its answers; anything else goes as it
-// came.
 type proxy struct {
-	upstream  *url.URL
-	transport http.RoundTripper
-	accounts  accounts
-	// readToken reads an account's token from its file again, as when the
-	// upstream refuses the one the router has.
-	readToken func(id string) (tokens.Token, error)
-	// tokenTaken reads when a token read again was taken.
+	upstream   *url.URL
+	transport  http.RoundTripper
+	accounts   accounts
+	readToken  func(id string) (tokens.Token, error)
 	tokenTaken TakenFunc
-	// formerly gives the id of the account that had the id given before
-	// switchboard made ids, as Config's Formerly does.
-	formerly func(id string) (string, bool)
-	// tokensReplaced hears that an account's token has been replaced, which
-	// the state file is to keep.
+	// Maps an id from before switchboard made ids to the present one.
+	formerly       func(id string) (string, bool)
 	tokensReplaced func()
 	state          *state
-	// pools are the pools a request is routed within, which its header
-	// names.
-	pools    *membership
-	provider Provider
-	chooser  Chooser
-	health   *health
-	emit     func(Event)
-	// stream tells of what befalls each routed request as it happens, and
-	// ledger keeps a line of each once it's done.
-	stream *stream
-	ledger *requestLedger
-	// routing counts the routed requests in flight, each until its line is
-	// noted, which the router waits for as it stops.
-	routing *inFlight
-	now     func() time.Time
-	// errorLog takes what the reverse proxy reports itself, such as an
-	// upstream failing mid-stream.
+	pools          *membership
+	provider       Provider
+	chooser        Chooser
+	health         *health
+	emit           func(Event)
+	stream         *stream
+	ledger         *requestLedger
+	routing        *inFlight
+	now            func() time.Time
+	// What the reverse proxy reports itself, such as an upstream failing
+	// mid-stream.
 	errorLog *log.Logger
-	// ignored is what the log has said of the pins the proxy ignores, and
-	// outside of those it ignores as they name an account outside the
-	// request's pool, kept apart, as a pin honoured in the account's own pool
-	// says nothing of them: a session's is warned of once for each spell the
-	// account spends outside its pool, as honouredFor says. left is what it
-	// has said of the sessions refused as their token's account isn't in
-	// their pool, by that account: each is warned of once.
+	// Pins ignored because the account isn't in the request's pool go in
+	// outside, as a pin honoured in the account's own pool says nothing of
+	// them. left is the sessions refused as their token's account isn't in
+	// their pool.
 	ignored, outside, left warned
-	// unfamiliar are the models the log has told of as ones whose thinking
-	// the provider doesn't know.
-	unfamiliar sync.Map
+	unfamiliar             sync.Map
 }
 
-// exchange is one request on its way through the proxy, and what's known of
-// it so far.
 type exchange struct {
-	// req is what a routed request's account is chosen on, account the account
-	// it goes out on, and reason why: all three are zero for a request passed
-	// through.
+	// All zero for a request passed through.
 	req     Request
 	account account
 	reason  string
-	// shape is a routed request's shape, as the request ledger keeps it, and
-	// hints what its header says of it, their texts cut as a line gives them.
-	shape ledger.Shape
-	hints ledger.Hints
-	// answered is the account whose answer the client has, as it was picked,
-	// when it isn't the one the request went out on last: the first whose
-	// limit the request reached, its answer held back, where every account
-	// after refused it. It's zero while it is.
+	shape   ledger.Shape
+	hints   ledger.Hints
+	// Set only if the client got an earlier account's answer: the first whose
+	// limit was reached, if every account after refused the request.
 	answered pick
-	// soonest is the limit of the account that can take a routed request
-	// soonest, once no account is left to take it, as Choice's Soonest has it.
-	soonest *Soonest
-	// from is the account a routed request's session was on before the
-	// request moved it: "" while it hasn't, and once its moves are taken
-	// back.
+	soonest  *Soonest
+	// The account the session was first moved off by this request, "" if none
+	// was or the moves were taken back.
 	from string
-	// pool is the id of the pool a routed request was found in, as the last
-	// choice made for it found it, which its line records.
-	pool string
-	// id is a routed request's own while it runs, which ties its lines in the
-	// log together, and its events in the request stream.
+	// The pool the last choice found the request in.
+	pool    string
 	id      string
 	started time.Time
-	// arrived is when a routed request arrived, by the router's clock.
-	arrived time.Time
-	// attempts counts the times a routed request has gone upstream.
+	// By the router's clock, while started is by the real one.
+	arrived  time.Time
 	attempts int
-	// status is what the client was answered, or zero before it's known.
-	status int
-	// failed is set when the router answered the request with a failure of
-	// its own.
-	failed bool
-	// newSession is set when a routed request's first choice said its session
-	// was new.
+	status   int
+	// The router answered with a failure of its own.
+	failed     bool
 	newSession bool
-	// spends is set when a routed request spends its account's quota, as the
-	// provider says of its path.
-	spends bool
-	// tap is the answer a routed request's client has, counted for the
-	// request stream as it passes: nil while it has none.
+	spends     bool
+	// Nil until the client has an answer.
 	tap *tap
 }
 
@@ -169,20 +113,14 @@ func (ex *exchange) routed() bool {
 	return ex.account.ID != ""
 }
 
-// pick is an account a routed request went out on, by its id, and how it was
-// picked: why, and the account the request had moved its session from by
-// then, "" where it hadn't.
 type pick struct {
 	account, reason, from string
 }
 
-// picked is the account the routed request goes out on now, as it was picked.
 func (ex *exchange) picked() pick {
 	return pick{account: ex.account.ID, reason: ex.reason, from: ex.from}
 }
 
-// answering is the account whose answer the client has, or is to have, as it
-// was picked.
 func (ex *exchange) answering() pick {
 	if ex.answered.account != "" {
 		return ex.answered
@@ -190,12 +128,10 @@ func (ex *exchange) answering() pick {
 	return ex.picked()
 }
 
-// succeeded reports whether the client was answered with success.
 func (ex *exchange) succeeded() bool {
 	return succeeded(ex.status)
 }
 
-// succeeded reports whether status is success.
 func succeeded(status int) bool {
 	return status >= 200 && status < 300
 }
@@ -211,10 +147,8 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.passThrough(w, r)
 }
 
-// routable returns who sent a request, as the token it carries says, and
-// reports whether the request may go out on another account: only when it's
-// to a path the provider routes and its token is, or was, one of the
-// accounts', so a process that doesn't hold a token can't borrow one.
+// Only a request that carries one of the accounts' tokens may go out on
+// another's, so a process without a token can't borrow one.
 func (p *proxy) routable(r *http.Request) (sender, bool) {
 	if !p.provider.Routable(r.URL.Path) {
 		return sender{}, false
@@ -222,15 +156,8 @@ func (p *proxy) routable(r *http.Request) (sender, bool) {
 	return p.accounts.sender(bearer(r.Header), p.now())
 }
 
-// route sends a request from client on the account the chooser picks for it,
-// and on others while that one can't serve it. One from a session whose token
-// has left its pool switchboard refuses, as strayed says, choosing nothing,
-// nor reading its pin. When the chooser picks none, as only accounts held
-// back by their reserves are left, or none in the request's pool will take
-// it, the router answers as the upstream would at a limit, and as unchosen
-// says where no account it can send on will take the request. The request
-// counts as routing until its line is noted, but for one that upgrades its
-// connection.
+// A request that upgrades its connection isn't counted as routing, as it can
+// stay open as long as its session.
 func (p *proxy) route(w http.ResponseWriter, r *http.Request, client sender) {
 	if !upgrades(r) {
 		p.routing.begin()
@@ -269,16 +196,9 @@ func (p *proxy) route(w http.ResponseWriter, r *http.Request, client sender) {
 	p.forward(w, withBody(r, body), ex)
 }
 
-// request is what the chooser is to know of a routed request, whose body is
-// body, sent by client's token, but for its pin, which route reads once the
-// request is to be routed: its session, the directory it was started in, its
-// project, its name and the pool it names, its model and whether the model's thinking
-// is bound to its account, whether it's the client's quota check, and
-// whether it's the first of its session's main conversation after that was
-// compacted; and the request's shape, which the provider reads in the same
-// pass over the body. A subagent's own conversation is compacted too, and
-// marked alike, but its session's main conversation keeps its cache, which a
-// move would throw away.
+// It leaves out the pin, which is read only once the request is to be routed. A
+// subagent's compaction doesn't count: the session's main conversation keeps
+// its cache, which a move would throw away.
 func (p *proxy) request(r *http.Request, body []byte, ex *exchange, client account) (Request, ledger.Shape) {
 	model, check, shape := p.provider.Asks(body)
 	return Request{
@@ -296,8 +216,6 @@ func (p *proxy) request(r *http.Request, body []byte, ex *exchange, client accou
 	}, shape
 }
 
-// noteUnfamiliar has the log tell, once a run, that the thinking of a model
-// the provider doesn't know is taken as tied to the account that made it.
 func (p *proxy) noteUnfamiliar(model string) {
 	if p.provider.ThinkingKnown(model) {
 		return
@@ -308,15 +226,12 @@ func (p *proxy) noteUnfamiliar(model string) {
 	}
 }
 
-// namedPool returns the id of the pool a request whose header is h names, ""
-// for none, cut short, with anything shaped like a token hidden, as the
-// request is remembered and logged by the pool it's in, which may be one the
-// config doesn't have.
+// The name may be of a pool the config doesn't have, and it's logged, so it's
+// cut short and anything like a token is hidden.
 func namedPool(h http.Header) string {
 	return bounded(redact.Text(strings.TrimSpace(h.Get(PoolHeader))))
 }
 
-// passThrough sends a request upstream as it came.
 func (p *proxy) passThrough(w http.ResponseWriter, r *http.Request) {
 	ex := &exchange{started: time.Now()}
 	defer func() {
@@ -325,12 +240,7 @@ func (p *proxy) passThrough(w http.ResponseWriter, r *http.Request) {
 	p.forward(w, r, ex)
 }
 
-// pin returns the account the pin header of a request of session names, when
-// it names one the router can send on in pool, the pool the request names, as
-// the pools stand now: by its id, or, from a session started before
-// switchboard made ids, the id it had before, as accounts' idNow gives it. It
-// warns of a pin it ignores, once for each session and account, as
-// warned says, and notes it at debug after.
+// A session started before switchboard made ids pins by the old one.
 func (p *proxy) pin(r *http.Request, ex *exchange, session, pool string) string {
 	id := p.accounts.idNow(p.formerly, r.Header.Get(PinHeader))
 	if id == "" {
@@ -358,20 +268,14 @@ func (p *proxy) pin(r *http.Request, ex *exchange, session, pool string) string 
 	return ""
 }
 
-// warned holds, by account, the sessions the log has warned of something to
-// do with the account, as a pin to it ignored, so it warns once for each, not
-// at every request, until a pin to the account is honoured, where that's what
-// it warned of. Sessions come and go, and an account that isn't configured is
-// never sent on, so it forgets an account's sessions once it holds toldAtMost
-// of them, and every account's once it holds that many accounts, the log
-// warning of each once more. It's safe for concurrent use.
+// The sessions already warned of something, by account, so the log warns once,
+// not at every request. When full it starts again, so some are warned of twice.
+// It's safe for concurrent use.
 type warned struct {
 	mu   sync.Mutex
 	told map[string]map[string]bool
 }
 
-// first reports whether what's warned of, to do with account, of a request of
-// session, is the first since a pin to the account was last honoured.
 func (p *warned) first(account, session string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -388,30 +292,22 @@ func (p *warned) first(account, session string) bool {
 	return true
 }
 
-// honoured notes that a pin to account is honoured, as it can be sent on: a
-// pin to it ignored after is warned of afresh.
 func (p *warned) honoured(account string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.told, account)
 }
 
-// honouredFor notes that a pin to account of a request of session is
-// honoured: that session's pin to it ignored after is warned of afresh, and
-// another's isn't, as the pin of a session in another pool says nothing of
-// it.
+// Only this session's, as a session in another pool still has its pin ignored.
 func (p *warned) honouredFor(account, session string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.told[account], session)
 }
 
-// rechosen is choice, the chooser's for req, unless it names an account that
-// can no longer be sent on, as a probe found its token another
-// subscription's, or its file gone, since the chooser chose it: then the
-// chooser takes back what it chose for req, which came to nothing, and is
-// asked again, once an account at most. A request's first choice is had so,
-// and each after, as next has it.
+// A probe can find an account's token to be another subscription's, or its file
+// gone, after the choice was made. The choice is taken back and made again, at
+// most once an account.
 func (p *proxy) rechosen(ctx context.Context, req Request, choice Choice) Choice {
 	for range len(p.accounts) {
 		if a, ok := p.accounts.byID(choice.Account); !ok || a.hasToken() {
@@ -423,21 +319,13 @@ func (p *proxy) rechosen(ctx context.Context, req Request, choice Choice) Choice
 	return choice
 }
 
-// sendable returns the account with the given id, reporting false where the
-// router can't send on it, or has none of it, as for "".
 func (p *proxy) sendable(id string) (account, bool) {
 	a, ok := p.accounts.byID(id)
 	return a, ok && a.hasToken()
 }
 
-// unchosen answers a request the chooser chose no account for that the router
-// can send on, as unsendable says, naming why the account chosen can't take
-// it, else why its client's can't: where the choice names none, no account
-// the router can send on in the request's pool takes it. The request never
-// goes out on its client's token in place of the account chosen, as the
-// client's may be another pool's. A choice of one the router can't send on,
-// which rechosen has asked again for already, is a bug, which it logs as an
-// error.
+// The request never goes out on its client's own token instead, as that may be
+// another pool's.
 func (p *proxy) unchosen(w http.ResponseWriter, ex *exchange, choice Choice, client account) {
 	ex.reason = choice.Reason
 	chosen, ok := p.accounts.byID(choice.Account)
@@ -449,12 +337,8 @@ func (p *proxy) unchosen(w http.ResponseWriter, ex *exchange, choice Choice, cli
 	p.unsendable(w, ex, chosen)
 }
 
-// unsendable answers a request that can go out on no account the router can
-// send on, not on a, its client's or the one it was to go out on again: a
-// 503, shaped as the API shapes its errors, saying why a can't take it, and
-// telling the client not to retry, as nothing changes till the account has a
-// token of its own. Nothing more goes out, so nothing goes out on a token
-// another subscription's.
+// a is named as the reason. The client is told not to retry, as nothing changes
+// until the account has a token of its own.
 func (p *proxy) unsendable(w http.ResponseWriter, ex *exchange, a account) {
 	ex.status = http.StatusServiceUnavailable
 	logger.Warn("no account can take the request; answering 503", "id", ex.id, "account", a.ID)
@@ -466,11 +350,8 @@ func (p *proxy) unsendable(w http.ResponseWriter, ex *exchange, a account) {
 	writeError(w, ex.status, "api_error", message)
 }
 
-// reserved answers a request that no account can take without spending its
-// reserve, which the router never does, as the upstream answers one over its
-// account's limit: a 429, shaped as the API shapes its errors, giving the
-// limit of the first of those accounts to have room again. Where it isn't
-// known when one does, it gives none, so Claude Code shows its message.
+// Shaped as the upstream's own answer at a limit. With no limit marked, Claude
+// Code shows the message.
 func (p *proxy) reserved(w http.ResponseWriter, ex *exchange, choice Choice) {
 	ex.reason, ex.status = choice.Reason, http.StatusTooManyRequests
 	attrs := []any{"id", ex.id}
@@ -485,20 +366,10 @@ func (p *proxy) reserved(w http.ResponseWriter, ex *exchange, choice Choice) {
 		"switchboard: no account has room outside its reserve, which switchboard leaves unused but on the accounts pinned (switchboard pin <id>...)")
 }
 
-// closed answers a request that no account in its pool will take, its
-// client's account outside the pool, as the upstream answers one over its
-// account's limit: nothing goes out on another pool's account, its client's
-// own token among them. It gives no limit, as no reset puts right what keeps
-// the request off them, so Claude Code shows its message, which says why, as
-// whyClosed has it, and where there are pools to tell apart, names the pool. A
-// request whose client's account is outside its pool as it arrives strayed
-// refuses, so this answers one whose account left the pool between that check
-// and a choice, as the pools changed; or, with nothing changed, one on a token
-// of an account that has left the config, which strays lets in, as its pool,
-// or none known, is the request's, while its client's account is outside it:
-// the account its tokens went to, in another pool, or, as it holds its own
-// token still, the removed account itself, in none; and the request's pool
-// has none to fall back to.
+// No limit's reset is given, as none would put this right, so Claude Code shows
+// the message. strayed has already refused a client whose account is outside
+// the pool, so this is one whose account left the pool since, or whose token is
+// of an account no longer configured.
 func (p *proxy) closed(w http.ResponseWriter, ex *exchange, choice Choice) {
 	ex.reason, ex.status = choice.Reason, http.StatusTooManyRequests
 	pools := p.pools.current()
@@ -513,15 +384,8 @@ func (p *proxy) closed(w http.ResponseWriter, ex *exchange, choice Choice) {
 	writeError(w, ex.status, "rate_limit_error", message+"; "+why)
 }
 
-// whyClosed says why no account in the pool with the given id, as pools has
-// it, takes a request closed answers, account by account: of each the router
-// has, in the order configured, the problem of one without a usable token,
-// as unsendable names one, which says how to fix it, else why its last read
-// was refused, as readRefusedSaid says, else that the upstream refused it
-// lately, as those alone leave it nothing to fall back to; then of each the
-// config added since the router started, that it's taken up when the router
-// restarts. Where the pool has none, it says so, and where the pools are
-// closed, why, as poolTable's closed says.
+// Accounts the config added since the router started come last, as it doesn't
+// route them until it restarts.
 func (p *proxy) whyClosed(pools *poolTable, pool string) string {
 	if pools.closed != "" {
 		return pools.closed
@@ -544,10 +408,6 @@ func (p *proxy) whyClosed(pools *poolTable, pool string) string {
 	return strings.Join(whys, "; ")
 }
 
-// next asks the chooser which account a request goes out on after those it
-// has been tried on, as rechosen has it, and returns it with the choice,
-// which says why. It reports false when none other has room for it, the
-// choice then saying when one can take it.
 func (p *proxy) next(ctx context.Context, req Request) (account, Choice, bool) {
 	choice := p.rechosen(ctx, req, p.chooser.Choose(ctx, req))
 	a, ok := p.accounts.byID(choice.Account)
@@ -557,10 +417,6 @@ func (p *proxy) next(ctx context.Context, req Request) (account, Choice, bool) {
 	return a, choice, true
 }
 
-// moved tells the request stream of the move of a routed request's session
-// from the account given to the one the request now goes out on, as the
-// chooser made it choosing that account, and notes the account the request
-// moved the session from first: none when from is "".
 func (p *proxy) moved(ex *exchange, from string) {
 	if from != "" {
 		ex.from = cmp.Or(ex.from, from)
@@ -568,19 +424,13 @@ func (p *proxy) moved(ex *exchange, from string) {
 	}
 }
 
-// tellMoved tells the request stream of the session of the routed request ex
-// moving, for its requests of the request's model, from the account with the
-// id from to the one with the id to, for the reason given: the event's
-// account is the one it moved to.
 func (p *proxy) tellMoved(ex *exchange, from, to, reason string) {
 	e := ex.event(StreamMoved)
 	e.Account, e.From, e.To, e.Reason = to, from, to, reason
 	p.stream.publish(e)
 }
 
-// forward sends a request upstream and its answer back, for ex: a routed one
-// as its replay has it, asking only for the encodings the router can count
-// an answer in, its answer counted for the request stream as it passes.
+// A routed request asks only for encodings the router can count an answer in.
 func (p *proxy) forward(w http.ResponseWriter, r *http.Request, ex *exchange) {
 	transport := p.transport
 	rewrite := p.rewrite
@@ -610,18 +460,14 @@ func (p *proxy) forward(w http.ResponseWriter, r *http.Request, ex *exchange) {
 	rp.ServeHTTP(w, r)
 }
 
-// rewrite points a request at the upstream. A routed request's replay sets its
-// token, as each attempt's account has it.
 func (p *proxy) rewrite(pr *httputil.ProxyRequest) {
-	// Rewrite drops query parameters it can't parse. The router never reads
-	// the query, so the upstream gets it as the client sent it.
+	// Rewrite drops query parameters it can't parse, but the upstream must get
+	// the query as the client sent it.
 	pr.Out.URL.RawQuery = pr.In.URL.RawQuery
 	pr.SetURL(p.upstream)
 	stripOwn(pr.Out.Header)
 }
 
-// stripOwn takes each header of switchboard's own off h, by its prefix,
-// whatever its case.
 func stripOwn(h http.Header) {
 	for name := range h {
 		if len(name) >= len(ownPrefix) && strings.EqualFold(name[:len(ownPrefix)], ownPrefix) {
@@ -630,11 +476,8 @@ func stripOwn(h http.Header) {
 	}
 }
 
-// countable narrows the encodings a request's Accept-Encoding offers to
-// those the router can read a copy of an answer in, to count it, in the
-// order the client gave them: gzip, deflate and identity. With none of those
-// offered, it asks for identity. A request that offers none at all is left
-// so, and goes upstream offering none, as the router's transport adds none.
+// If none it can read is offered, it asks for identity. A request that offers
+// none stays so, and the transport adds none.
 func countable(h http.Header) {
 	offered := h.Values("Accept-Encoding")
 	if len(offered) == 0 {
@@ -653,20 +496,14 @@ func countable(h http.Header) {
 	h.Set("Accept-Encoding", cmp.Or(strings.Join(kept, ", "), "identity"))
 }
 
-// answered notes that a routed request's answer has come, with its status:
-// one of success tells the chooser, which tells of the request's session as
-// started, the first time, on the account that answered.
 func (p *proxy) answered(ex *exchange) {
 	if ex.succeeded() {
 		p.chooser.Answered(ex.req, ex.account.ID, ex.reason)
 	}
 }
 
-// tellSoonest has resp, the answer at an account's limit that the client of
-// the routed request ex has, as no account can take the request, say when the
-// first can, where that replaces the reset the answer gives. The answer's own
-// header stays the upstream's word, which the counting reads alongside, so the
-// client's is a copy.
+// It changes a copy of the header, as the counting reads the original
+// alongside.
 func (p *proxy) tellSoonest(ex *exchange, resp *http.Response) {
 	if ex.soonest == nil {
 		return
@@ -680,15 +517,13 @@ func (p *proxy) tellSoonest(ex *exchange, resp *http.Response) {
 	p.provider.RestateLimit(resp.Header, ex.soonest.Limit, p.now())
 }
 
-// refusedError is the upstream refusing a routed request on the account it
-// went out on last, answering with status, for reason, when there was no
-// other account to send it on. Claude Code takes a 401 or 403 as its own login
-// failing, and drops it on a 403, but a routed request's token needn't be its
-// own: so neither is relayed.
+// Claude Code takes a 401 or 403 as its own login failing, and drops the login
+// on a 403. The token refused may be another account's, so neither is passed
+// on.
 type refusedError struct {
 	status int
-	// reason is the upstream's, cut short, with anything shaped like a token
-	// hidden: "" when it gave none.
+	// Cut short, with anything like a token hidden. "" if the upstream gave
+	// none.
 	reason string
 }
 
@@ -696,8 +531,6 @@ func (e refusedError) Error() string {
 	return fmt.Sprintf("upstream answered HTTP %d", e.status)
 }
 
-// message is what the client is told of the refusal on the account with the
-// given id.
 func (e refusedError) message(account string) string {
 	message := fmt.Sprintf("switchboard: the upstream refused account %s (HTTP %d)", account, e.status)
 	if e.reason != "" {
@@ -706,17 +539,12 @@ func (e refusedError) message(account string) string {
 	return message
 }
 
-// errUnsendable is a routed request left with no account to go out on, as
-// the one it was to go out on again can no longer be sent on, and no other
-// takes it.
+// The account the request was to go out on again can't be sent on any longer,
+// and no other takes it.
 var errUnsendable = errors.New("no account can take the request")
 
-// fail answers a request the upstream didn't answer, or answered with a
-// refusal the client mustn't see: a 502, shaped as the API shapes its errors.
-// One left with no account to go out on is answered as unsendable says.
 func (p *proxy) fail(w http.ResponseWriter, r *http.Request, ex *exchange, err error) {
 	if r.Context().Err() != nil {
-		// The client has gone, so there's no one to answer.
 		return
 	}
 	if errors.Is(err, errUnsendable) {
@@ -725,8 +553,8 @@ func (p *proxy) fail(w http.ResponseWriter, r *http.Request, ex *exchange, err e
 	}
 	ex.status, ex.failed = http.StatusBadGateway, true
 	if refused, ok := errors.AsType[refusedError](err); ok {
-		// The API's clients retry a 5xx unless told not to, and the same
-		// token would only be refused again.
+		// The API's clients retry a 5xx unless told not to, and the token would
+		// be refused again.
 		w.Header().Set("X-Should-Retry", "false")
 		writeError(w, ex.status, "api_error", refused.message(ex.account.ID))
 		return
@@ -735,8 +563,6 @@ func (p *proxy) fail(w http.ResponseWriter, r *http.Request, ex *exchange, err e
 	writeError(w, ex.status, "api_error", "switchboard: the request to the upstream failed: "+err.Error())
 }
 
-// identity names a request in the log: a routed one by its id and account,
-// any other by its method and path.
 func (ex *exchange) identity(r *http.Request) []any {
 	if ex.routed() {
 		return []any{"id", ex.id, "account", ex.account.ID}
@@ -744,14 +570,10 @@ func (ex *exchange) identity(r *http.Request) []any {
 	return []any{"method", r.Method, "path", r.URL.Path}
 }
 
-// done notes a routed request once it's done: in the request stream, once it
-// went upstream; in the hold curve, the log and the request ledger, once its
-// answer is counted, as the request finished by then, as the router can cut
-// it off meanwhile, stopping, though its time is taken before, as is whether
-// the upstream broke its answer off; and, once it was answered, in the
-// router's health, a failure where the router failed it itself or the
-// upstream broke its answer off. A new session whose request wasn't answered
-// with success, the chooser forgets first, so the line is of what stands.
+// Counting can wait, and the router can cut the request off meanwhile as it
+// stops, so how long it took and whether its answer broke off are read first. A
+// new session is forgotten before the ledger's line is made, so the line says
+// what stands.
 func (p *proxy) done(r *http.Request, ex *exchange) {
 	took, broken := time.Since(ex.started), ex.brokenOff(r.Context())
 	p.ended(ex, broken)
@@ -767,26 +589,17 @@ func (p *proxy) done(r *http.Request, ex *exchange) {
 	}
 }
 
-// brokenOff reports whether the upstream broke off the answer the client of
-// the routed request ex has, after it began: reading it failed short of its
-// end while the request, whose context is ctx, still stood, as its client
-// going or the router cutting it off fails the read too.
+// A read also fails if the client goes or the router cuts the request off, so
+// ctx, the request's, must still stand.
 func (ex *exchange) brokenOff(ctx context.Context) bool {
 	return ex.tap != nil && ex.tap.broke && ctx.Err() == nil
 }
 
-// forgottenOnceDone reports whether the session of a routed request, once
-// it's done, is forgotten: it was new to the request, as newSession says,
-// and the request wasn't answered with success, as status says.
 func forgottenOnceDone(newSession bool, status int) bool {
 	return newSession && !succeeded(status)
 }
 
-// weigh has the hold curve take in the answer the client of the routed
-// request ex has, once it's counted, by the tokens its closing usage gave,
-// from a session as long on the account that gave it as the chooser says.
-// An answer that gave none, as an error, and one to a request that spends no
-// quota, add nothing.
+// An answer with no closing usage, such as an error, adds nothing.
 func (p *proxy) weigh(ex *exchange) {
 	if !ex.spends || ex.tap == nil || ex.tap.tokens == nil {
 		return
@@ -795,11 +608,8 @@ func (p *proxy) weigh(ex *exchange) {
 	p.state.answered(*ex.tap.tokens, p.chooser.OnAccount(ex.req, ex.answering().account, now), now)
 }
 
-// forget has the chooser forget the accounts chosen for the routed request
-// ex, as Chooser's Forget says, and returns the account its session is back
-// on, "" when it has none, or one chosen since stands. Where the chooser took
-// the request's moves back, the request moved its session from no account,
-// not even as it went out on the account whose answer was held back for it.
+// It returns the account the session is back on, "" if it has none or a later
+// choice stands.
 func (p *proxy) forget(ex *exchange) string {
 	back, forgot := p.chooser.Forget(ex.req)
 	if forgot {
@@ -808,19 +618,12 @@ func (p *proxy) forget(ex *exchange) string {
 	return back
 }
 
-// finish is how a routed request finished: as long after it arrived as took,
-// and, where it ended early, whichever came first of being cut off by the
-// router as it stopped, canceled, its client gone, or broken, its answer
-// broken off by the upstream after it began.
 type finish struct {
 	took                     time.Duration
 	cutOff, canceled, broken bool
 }
 
-// finishing returns how the routed request r finished, as long after it
-// arrived as took: broken, where the upstream broke its answer off, as broken
-// says; else, where its context has ended, what ended it first, as its cause
-// says.
+// The context's cause tells the router stopping from the client going.
 func finishing(r *http.Request, took time.Duration, broken bool) finish {
 	f := finish{took: took, broken: broken}
 	if !broken && r.Context().Err() != nil {
@@ -830,7 +633,6 @@ func finishing(r *http.Request, took time.Duration, broken bool) finish {
 	return f
 }
 
-// attrs are the log's attributes of how f ended early, where it did.
 func (f finish) attrs() []any {
 	switch {
 	case f.cutOff:
@@ -843,10 +645,7 @@ func (f finish) attrs() []any {
 	return nil
 }
 
-// ended tells the request stream of a routed request that went upstream
-// being done, with what its client was answered, and whether the upstream
-// broke that off, as broken says: once its answer is counted, when it has
-// one.
+// A request that never went upstream isn't told of.
 func (p *proxy) ended(ex *exchange, broken bool) {
 	if ex.attempts == 0 {
 		return
@@ -860,12 +659,6 @@ func (p *proxy) ended(ex *exchange, broken bool) {
 	p.stream.publish(done)
 }
 
-// event returns the request stream's event of the kind given of a routed
-// request, as it stands: on the account whose answer the client has, once
-// it has one, its session and model cut short where they run too long, its
-// directory and project, the prompt it serves, its class and its agent as
-// the request ledger gives them, and whether it's the client's quota check,
-// or a count of tokens.
 func (ex *exchange) event(kind string) StreamEvent {
 	return StreamEvent{
 		Kind:    kind,
@@ -885,27 +678,18 @@ func (ex *exchange) event(kind string) StreamEvent {
 	}
 }
 
-// of is what a routed request is of, in full, as the request stream keeps it
-// in flight: its session, in the pool the last choice made for it found it,
-// and its model.
+// Uncut, unlike event's.
 func (ex *exchange) of() key {
 	return key{session: ex.req.Session, pool: ex.pool, model: ex.req.Model}
 }
 
-// boundedMost is how many bytes of a session's id or a model's an event
-// gives, at most: Claude Code's are a few dozen, and a request can send one
-// as long as its header or body runs to.
+// In bytes. A request can send an id or model as long as its header or body.
 const boundedMost = 200
 
-// bounded is s cut to boundedMost bytes at most, at the end of a character.
 func bounded(s string) string {
 	return prose.TruncateBytes(s, boundedMost)
 }
 
-// logRouted notes a routed request once it's done, as f finished it: how long
-// after it arrived, how many times it went upstream when that was more than
-// once, and whether it was cut off, its client went away, or the upstream
-// broke its answer off, before its end.
 func (p *proxy) logRouted(ex *exchange, f finish) {
 	attrs := []any{
 		"id", ex.id,
@@ -922,12 +706,7 @@ func (p *proxy) logRouted(ex *exchange, f finish) {
 	logger.Info("routed", append(attrs, f.attrs()...)...)
 }
 
-// unread answers the routed request ex, whose body couldn't be read in full:
-// 413 when it's over the cap, else 400, shaped as the API shapes its errors,
-// whoever is left to read it, as a client that closed its side of the
-// connection still reads. It logs the refusal, as the request finished, and
-// notes the request's line in the request ledger, of what's known of it
-// without the body: of no account, as the router answered it, and no shape.
+// A client that closed its side of the connection can still read the answer.
 func (p *proxy) unread(w http.ResponseWriter, r *http.Request, ex *exchange, err error) {
 	f := finishing(r, time.Since(ex.started), false)
 	logger.Warn("request refused: body unread", append([]any{"id", ex.id, "method", r.Method, "path", r.URL.Path, "error", err}, f.attrs()...)...)
@@ -943,8 +722,7 @@ func (p *proxy) unread(w http.ResponseWriter, r *http.Request, ex *exchange, err
 	p.ledger.note(p.line(ex, r.Header, f))
 }
 
-// apiError is an error shaped as the API shapes its own, so Claude Code shows
-// its message.
+// The API's shape, so Claude Code shows the message.
 type apiError struct {
 	Type  string `json:"type"`
 	Error struct {
@@ -953,7 +731,6 @@ type apiError struct {
 	} `json:"error"`
 }
 
-// writeError answers with an error of the API's type kind.
 func writeError(w http.ResponseWriter, status int, kind, message string) {
 	body := apiError{Type: "error"}
 	body.Error.Type, body.Error.Message = kind, message
@@ -962,10 +739,9 @@ func writeError(w http.ResponseWriter, status int, kind, message string) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// withBody returns a shallow copy of r whose body reads body. It can be read
-// again, which lets a routed request go out more than once, and the transport
-// resend a request the upstream never began on, as when an HTTP/2 connection
-// closes under it.
+// A body that can be read again lets the request go out more than once, and
+// lets the transport resend one the upstream never began on, as when an HTTP/2
+// connection closes under it.
 func withBody(r *http.Request, body []byte) *http.Request {
 	r = r.WithContext(r.Context())
 	r.Body = io.NopCloser(bytes.NewReader(body))
@@ -973,17 +749,13 @@ func withBody(r *http.Request, body []byte) *http.Request {
 	return r
 }
 
-// lastID is the number the last routed request's id was made from: each
-// takes the next, from a random start, so a request's id is its own while the
-// router runs, and unlike those of the runs before it.
+// Random at the start, so ids differ from those of the last run.
 var lastID atomic.Uint32
 
 func init() {
 	lastID.Store(rand.Uint32())
 }
 
-// newID returns a routed request's id, which ties its lines in the log
-// together, and its events in the request stream.
 func newID() string {
 	return fmt.Sprintf("%08x", lastID.Add(1))
 }

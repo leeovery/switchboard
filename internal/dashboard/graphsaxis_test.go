@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// axisOf is the axis of a card of a window from start for length, at now,
-// drawn width cells wide, and the canvas it's drawn on, its axis on row 1.
 func axisOf(start time.Time, length time.Duration, now time.Time, width int) (string, *canvas) {
 	cd := burnCard{window: chart{start: start, length: length, spanned: true, now: now}, ahead: steady(0, false)}
 	c := cardIn(cd, Look{}, width, 1)
@@ -17,7 +15,6 @@ func axisOf(start time.Time, length time.Duration, now time.Time, width int) (st
 }
 
 func TestAWeeksAxisTicksEachMidnightWithItsWeekdayGivingWayAsItNarrows(t *testing.T) {
-	// From Monday's midnight for a week; now on Thursday.
 	start := time.Date(2026, 9, 28, 0, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name  string
@@ -30,8 +27,7 @@ func TestAWeeksAxisTicksEachMidnightWithItsWeekdayGivingWayAsItNarrows(t *testin
 		{name: "under five: two letters", width: 28, want: "╵Mo ╵Tu ╵We ╵Th ╵Fr ╵Sa ╵Su"},
 		{name: "three: a tick whose label meets the next left out", width: 21, want: "╵Mo   ╵We   ╵Fr   ╵Su"},
 		{name: "just under five", width: 34, want: "╵Mo ╵Tu  ╵We  ╵Th  ╵Fr  ╵Sa  ╵Su"},
-		// From 06:00, the next Monday's midnight is in column 33, its label
-		// past the card's end.
+		// From 06:00, the next Monday's midnight is in column 33.
 		{name: "a label past the card's end left out", from: 6 * time.Hour, width: 35, want: "   ╵Tue ╵Wed ╵Thu ╵Fri ╵Sat ╵Sun"},
 	}
 	for _, tt := range tests {
@@ -66,8 +62,7 @@ func TestACardsAxisTicksInNowsTimeZoneAsTheClocksChange(t *testing.T) {
 		want   string
 	}{
 		{
-			// A column an hour; Sunday 25 October has 25 of them, so Monday
-			// starts a column later than a day of 24 would put it.
+			// Sunday 25 October has 25 hours, so Monday starts a column later.
 			name: "a week over the clocks going back", start: time.Date(2026, 10, 22, 0, 0, 0, 0, london), length: 7 * quota.Day, width: 168,
 			want: "╵Thu" + strings.Repeat(" ", 20) + "╵Fri" + strings.Repeat(" ", 20) + "╵Sat" + strings.Repeat(" ", 20) +
 				"╵Sun" + strings.Repeat(" ", 21) + "╵Mon" + strings.Repeat(" ", 20) + "╵Tue" + strings.Repeat(" ", 20) + "╵Wed",

@@ -7,9 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// The reserve card at 160×37: 12 rows tall, centred down the screen by the
-// dashboard Card's one rule, and across it, 80 cells wide, as the edit
-// card is.
 const (
 	reserveCardTop   = (37 - 12) / 2
 	reserveFieldRow  = reserveCardTop + 5
@@ -17,8 +14,6 @@ const (
 	reserveOthersRow = reserveCardTop + 8
 )
 
-// reservingScreen is the Accounts page of a first run, work, the primary,
-// its reserve unset, its reserve card open as card is.
 func reservingScreen(card SetupReserveCard) Setup {
 	review := frame3Review()
 	review.Accounts[0].Reserve = 0
@@ -27,7 +22,6 @@ func reservingScreen(card SetupReserveCard) Setup {
 	return s
 }
 
-// frame13Card is work's reserve card as frame 13 has it: 5% typed in.
 func frame13Card() SetupReserveCard {
 	return SetupReserveCard{Name: "work", Reserve: Field{Value: "5%", Cursor: 2, Typing: true}}
 }
@@ -83,8 +77,6 @@ func TestTheReserveCardsInks(t *testing.T) {
 	}
 }
 
-// The card draws its field as it's given: empty and typed in, its cursor in
-// its first cell; not typed in, none.
 func TestTheReserveCardOpensEmptyTypedIn(t *testing.T) {
 	for _, typing := range []bool{true, false} {
 		c := setupDrawn(reservingScreen(SetupReserveCard{Name: "work", Reserve: Field{Typing: typing}}), 160, 37)
@@ -94,8 +86,6 @@ func TestTheReserveCardOpensEmptyTypedIn(t *testing.T) {
 	}
 }
 
-// A reserve refused is said under the field, why alone, over what it takes,
-// the card grown by the row.
 func TestTheReserveCardSaysWhyItsReserveWasRefused(t *testing.T) {
 	const why = "must be written as a percentage, such as 5%"
 	card := frame13Card()
@@ -116,8 +106,6 @@ func TestTheReserveCardSaysWhyItsReserveWasRefused(t *testing.T) {
 	}
 }
 
-// At setup's least, 95×25, the card is whole; on 80 and 73 columns, the
-// phone's, setup says only to make the terminal larger, as every page.
 func TestTheReserveCardAtEachWidth(t *testing.T) {
 	c := setupDrawn(reservingScreen(frame13Card()), 95, 25)
 	top, x := (25-12)/2, (95-setupCardWidth)/2
@@ -143,7 +131,6 @@ func TestTheReserveCardAtEachWidth(t *testing.T) {
 	}
 }
 
-// The card's words are setup's, its lines each wrapped at the card's width.
 func TestTheReserveCardSaysSetupsWords(t *testing.T) {
 	asked := setup.AskingReserve("personal")
 	c := setupDrawn(reservingScreen(SetupReserveCard{Name: "personal"}), 160, 37)

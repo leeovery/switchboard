@@ -15,11 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// filedLedger is a session's lines as the ledger files them, each as its
-// request ends, as a read at now finds them: those of the requests that
-// arrived and ended by then, but for the last short of them, which end at
-// now, as a read part-way through filing requests ending together finds.
-// It holds no day's rows.
 type filedLedger struct {
 	noRows
 	lines []ledger.Line
@@ -27,8 +22,6 @@ type filedLedger struct {
 	short int
 }
 
-// noRows reads a day's rows as a Follower of a ledger that holds no day's
-// head does: none, whatever the day, so each is read raw.
 type noRows struct{}
 
 func (noRows) DayRows(string, int) (ledger.DayRows, bool) {
@@ -39,14 +32,11 @@ func (noRows) RowChunk(date string, _ ledger.RowsChunk) ([]byte, error) {
 	return nil, fmt.Errorf("a chunk of the rows of %s: %w", date, fs.ErrNotExist)
 }
 
-// filed are the lines l holds by its now, as filed.
 func (l filedLedger) filed() []ledger.Line {
 	filed := slices.DeleteFunc(slices.Clone(l.lines), func(line ledger.Line) bool { return line.At.After(l.now) || ended(&line).After(l.now) })
 	return filed[:len(filed)-l.short]
 }
 
-// endingWith is how many of lines, as filed, after the one at i end as it
-// does.
 func endingWith(lines []ledger.Line, i int) int {
 	n := 0
 	for j := i + 1; j < len(lines) && ended(&lines[j]).Equal(ended(&lines[i])); j++ {
@@ -55,8 +45,6 @@ func endingWith(lines []ledger.Line, i int) int {
 	return n
 }
 
-// Sessions reads as a Follower of a ledger that holds no digest does: the
-// sessions with the given ids, and today's, each read whole.
 func (l filedLedger) Sessions(in ledger.RoutedIn, ids []string, rest func(string) ledger.Rest, take func(string, ledger.Line)) map[string]ledger.SessionFrom {
 	today := Today(l.now)
 	wanted := slices.Clone(ids)
@@ -68,9 +56,6 @@ func (l filedLedger) Sessions(in ledger.RoutedIn, ids []string, rest func(string
 	return l.SessionsOf(in, wanted, rest, take)
 }
 
-// SessionsOf reads as a Follower of a ledger that holds no digest does: the
-// sessions with the given ids, each read whole, handing take, where it's
-// given, every line filed, by the date of the day it's filed on.
 func (l filedLedger) SessionsOf(_ ledger.RoutedIn, ids []string, _ func(string) ledger.Rest, take func(string, ledger.Line)) map[string]ledger.SessionFrom {
 	read := make(map[string][]ledger.Line)
 	for _, line := range l.filed() {
@@ -84,15 +69,11 @@ func (l filedLedger) SessionsOf(_ ledger.RoutedIn, ids []string, _ func(string) 
 	return ledger.SessionsWhole(read)
 }
 
-// unseen is the id of a request the stream never told of, as one whose
-// router went away as it ran: it pins none of its session's later requests.
+// unseen pins nothing, as the stream never told of it.
 const unseen = "unseen"
 
-// generatedRun is a generated session as a run of feeds is given it: as
-// generatedSession makes it, but for two in five, one of whose requests runs
-// two hours: in one, untold by the stream, so its line lands behind its
-// session's horizon; in the other, told of, so it pins the horizon before
-// it till its line comes.
+// Two sessions in five have a request running two hours: untold, so its line
+// lands behind the horizon, or told, so it pins the horizon.
 func generatedRun(seed uint64) []ledger.Line {
 	lines := generatedSession(seed)
 	if seed%5 < 2 {
@@ -107,12 +88,6 @@ func generatedRun(seed uint64) []ledger.Line {
 	return lines
 }
 
-// feeding is a run of feeds of the store over a generated session, as the
-// watch feeds it a read of the ledger's tail at each look: the session's
-// lines, as filed; the store; the requests it has been given, by their keys,
-// and those of them it read whole; when it was last fed, and how many lines
-// ending then its read had yet to find; the session's horizon as the rule
-// has it; and the hard moments the runs met.
 type feeding struct {
 	t       *testing.T
 	seed    uint64
@@ -127,16 +102,6 @@ type feeding struct {
 	met     map[string]bool
 }
 
-// look feeds the store a read of the ledger's tail at now, as Fed takes it,
-// short of the last short lines filed ending at now: what the ledger filed
-// since the last look, today's, and each earlier day
-// that gained a line read again whole, as the tail reads a late day; and,
-// where again says, every one of today's again, as a read afresh gives
-// them. Its reads whole are of a ledger lag after now, as a read whole may
-// find lines the next look's gives again. It wants the session, pinned by
-// its requests in flight, as the stream tells of them. A line it gains
-// behind the horizon has the session read whole; and the store is held to
-// what it was given, as check has it.
 func (f *feeding) look(now time.Time, lag time.Duration, again bool, short int) {
 	f.t.Helper()
 	today := Today(now)
@@ -196,9 +161,6 @@ func (f *feeding) look(now time.Time, lag time.Duration, again bool, short int) 
 	f.check(now, gains["s"], before, sealed)
 }
 
-// behind reports whether a look gains a line the store doesn't hold that
-// arrived behind its session's horizon, as horizon gives it of the session
-// held, today's or a day's read again.
 func (f *feeding) behind(gained []ledger.Held, days map[string][]ledger.Held, horizon func(*heldSession) instant) bool {
 	s, held := f.held.sessions["s"]
 	if !held {
@@ -215,9 +177,6 @@ func (f *feeding) behind(gained []ledger.Held, days map[string][]ledger.Held, ho
 	return false
 }
 
-// gainsLong reports whether a look at now reads again whole a day before
-// yesterday, whose keys the store no longer holds, with a line on it the
-// store doesn't hold: a count it can't match, so it reads the session whole.
 func (f *feeding) gainsLong(now time.Time, days map[string][]ledger.Held) bool {
 	since := dayfile.DateOf(dayfile.DayStart(now.Local(), -1))
 	for date, lines := range days {
@@ -230,10 +189,6 @@ func (f *feeding) gainsLong(now time.Time, days map[string][]ledger.Held) bool {
 	return false
 }
 
-// ruled is the session's horizon at now as the rule has it, before the
-// horizon it last had: openFor before now, or a moment before the earliest
-// of its pins no more than pinnedFor before now, arrivesWithin, where
-// that's earlier.
 func (f *feeding) ruled(now time.Time) instant {
 	horizon := now.Add(-openFor)
 	for _, pin := range f.pins(now)["s"] {
@@ -244,8 +199,6 @@ func (f *feeding) ruled(now time.Time) instant {
 	return instantOf(horizon)
 }
 
-// pins are the session's pins at now: when each of its requests in flight
-// then arrived, but for the one the stream never told of.
 func (f *feeding) pins(now time.Time) map[string][]time.Time {
 	pins := make(map[string][]time.Time)
 	for _, line := range f.lines {
@@ -256,11 +209,6 @@ func (f *feeding) pins(now time.Time) map[string][]time.Time {
 	return pins
 }
 
-// note notes the hard moments a look at now meets, given what it gains: a
-// line given again, as a read afresh gives it; one read whole before the
-// look's read gives it; a day before today read again whole; the clock set
-// back; a line behind the horizon; and the day turned on a move whose cost
-// the new day's prices change.
 func (f *feeding) note(now time.Time, gained []ledger.Held, days map[string][]ledger.Held) {
 	for _, h := range gained {
 		k := keyOfLine(&h.Line)
@@ -308,8 +256,6 @@ func (f *feeding) note(now time.Time, gained []ledger.Held, days map[string][]le
 	}
 }
 
-// laterTied reports whether the store was given a request that arrived and
-// ended as the line l's did, coming after it in the one order, by its id.
 func (f *feeding) laterTied(l *ledger.Line) bool {
 	for _, g := range f.given {
 		if g.At.Equal(l.At) && ended(&g).Equal(ended(l)) && g.Request > l.Request {
@@ -319,14 +265,11 @@ func (f *feeding) laterTied(l *ledger.Line) bool {
 	return false
 }
 
-// keyOfLine is the line l's key, as its flight's key has it.
 func keyOfLine(l *ledger.Line) lineKey {
 	k, _ := flightOf(l).key()
 	return k
 }
 
-// see notes the line l as given the store, read whole where read says, a
-// request of the session's alone.
 func (f *feeding) see(l ledger.Line, read bool) {
 	if !isRequest(&l) {
 		return
@@ -337,8 +280,6 @@ func (f *feeding) see(l ledger.Line, read bool) {
 	}
 }
 
-// sealedOf is how many of the requests the store was given its session s
-// holds sealed: none where it holds none.
 func (f *feeding) sealedOf(s *heldSession) int {
 	if s == nil {
 		return 0
@@ -346,13 +287,6 @@ func (f *feeding) sealedOf(s *heldSession) int {
 	return len(f.given) - len(s.open)
 }
 
-// check holds the store, fed at now, to the story of every request it was
-// given, read at once, in the one order, at the day now falls on: its
-// sealed story that of those behind its horizon, those at or past it held
-// open. And it holds what the feed gained to what it changed of the session
-// as it stood before, of whose requests sealed were sealed: the requests it
-// sealed, and all that it tells otherwise of the requests it held, as
-// toldOfLine tells it.
 func (f *feeding) check(now time.Time, gain SessionGain, before *heldSession, sealed int) {
 	f.t.Helper()
 	day := Today(now)
@@ -389,7 +323,6 @@ func (f *feeding) check(now time.Time, gain SessionGain, before *heldSession, se
 	}
 }
 
-// flightsOf are the flights of requests.
 func flightsOf(requests []heldRequest) []flight {
 	flights := make([]flight, len(requests))
 	for i, r := range requests {
@@ -398,10 +331,6 @@ func flightsOf(requests []heldRequest) []flight {
 	return flights
 }
 
-// toldOfLine is what the story s tells of the line l, as a row of it reads
-// it: whether it's the session's first request, the move it made, all of
-// it, and whether it wrote the session's context again on the account a
-// move took it to.
 func toldOfLine(s *story, l *ledger.Line) string {
 	first, made, rewrote := s.toldOf(l.Request, l.At)
 	if made == nil {
@@ -419,17 +348,6 @@ func toldOfLine(s *story, l *ledger.Line) string {
 		first, made.from, made.to, made.reason, made.settled, made.written, cost, by, rewrote)
 }
 
-// The store, fed a read of the ledger's tail at each look, tells after each
-// the story of every request it was given, read at once, in the one order,
-// at the day the look falls on, sealing those behind its horizon, and says
-// what changed: of generated sessions whose requests end out of the order
-// they came in, come to the millisecond together, move with their caches
-// warm and cold, of five minutes and of an hour, as subagents, side
-// requests, compactions and lines without a class, across midnight, a
-// model's prices changing on the new day; a line landing behind the
-// horizon, read whole; lines given again, a day read again whole, a read
-// whole overlapping the next look's, a look part-way through filing
-// requests ending together, and the clock set back.
 func TestTheStoreFedLookByLookTellsWhatOneReadAtOnceTells(t *testing.T) {
 	t.Parallel()
 	prices := changingPrices()
@@ -477,10 +395,6 @@ func TestTheStoreFedLookByLookTellsWhatOneReadAtOnceTells(t *testing.T) {
 	}
 }
 
-// A store whose day was set in another zone than the clock's now, as the
-// zone changed since it was last fed, holds none of what it held: its next
-// feed reads its sessions whole, as when the clock was set back. Fed again
-// in the zone it was fed in, it reads none.
 func TestTheStoreFedInAnotherZoneIsReadWhole(t *testing.T) {
 	lines := generatedSession(1)
 	at := ended(&lines[len(lines)-1]).Add(time.Minute)
@@ -508,12 +422,6 @@ func TestTheStoreFedInAnotherZoneIsReadWhole(t *testing.T) {
 	}
 }
 
-// A line of a request the store holds, of the same id and arriving at the
-// same moment, that says otherwise of it, as a hand-edited ledger may hold,
-// has its session read whole, so the store keeps the line a read whole
-// keeps, the first it reads, whichever it was fed first: one filed before
-// the line it holds, or after it. The same line given again is passed over,
-// nothing read. Of a request it holds sealed, and one it holds open.
 func TestALineSayingOtherwiseOfARequestHeldHasItsSessionReadWhole(t *testing.T) {
 	lines := generatedSession(7)
 	now := ended(&lines[len(lines)-1]).Add(time.Minute)
@@ -560,13 +468,6 @@ func TestALineSayingOtherwiseOfARequestHeldHasItsSessionReadWhole(t *testing.T) 
 	}
 }
 
-// A store given another's sessions keeps its own prices whatever the
-// other's are; takes those of its sessions it doesn't hold; is as last fed,
-// for the days a read of the ledger's tail reads again for it, by one rule,
-// whether it holds a session or not: as the other, where it was never fed;
-// else, of the two that hold a session, the earlier fed; of two that hold
-// none, the later; and as last fed, for a clock set back, at the later fed
-// of the two, whichever. It counts the more feeds of the two.
 func TestTheStoreGivenAnothersSessionsKeepsItsPricesAndIsAsLastFedByOneRule(t *testing.T) {
 	early, late := time.Date(2026, 10, 6, 23, 0, 0, 0, time.Local), time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	own, others := ledger.Pricing, changingPrices()

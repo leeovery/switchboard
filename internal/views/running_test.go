@@ -16,7 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions SESSIONS' tests list.
 const (
 	answering = "41e0b6c2-8d3f-4a71-95e4-2c7b0f9a1d68"
 	asking    = "d28c5e17-3a9b-4f60-8c21-7e4d9b0a6f13"
@@ -24,9 +23,6 @@ const (
 	gone      = "7f3a0c94-5d2e-4b18-a6f7-31c8e9d24b05"
 )
 
-// seatOn is a session's model on an account, as the router lists it: put there
-// made before now, for the reason given, last seen seen before now, and
-// doing what its request in flight does.
 func seatOn(model, family, account, reason string, made, seen time.Duration, inFlight string) status.Assignment {
 	return status.Assignment{
 		Model: model, Family: family, Account: account, Reason: reason, InFlight: inFlight,
@@ -34,8 +30,6 @@ func seatOn(model, family, account, reason string, made, seen time.Duration, inF
 	}
 }
 
-// runningDoc is the router's document of work, personal and side, new
-// sessions going to side.
 func runningDoc() status.Document {
 	return status.Document{
 		Source: status.SourceRouter, Best: "side",
@@ -43,7 +37,6 @@ func runningDoc() status.Document {
 	}
 }
 
-// running is a row of RunningOf's, its words run together.
 type running struct {
 	account, session, family string
 	seen                     time.Duration
@@ -51,7 +44,6 @@ type running struct {
 	doing                    views.Doing
 }
 
-// rowsOf are RunningOf's rows, as running has them.
 func rowsOf(rows []views.Running) []running {
 	got := make([]running, len(rows))
 	for i, r := range rows {
@@ -84,10 +76,6 @@ func TestTheSessionsRunningAreGroupedByAccountInTheConfigsOrderTheOneSeenLastFir
 	}
 }
 
-// Detail's SESSIONS of an account are RunningOf's rows on it, in its order,
-// while the dial's period reaches today: a session on two accounts is on
-// each, one on none is on neither. In a past period they're none, as none
-// runs in the past.
 func TestDetailsSessionsAreTheRowsOnTheAccountInTheirOrder(t *testing.T) {
 	sessions := []status.Session{
 		{ID: idler, Assignments: []status.Assignment{seatOn("claude-opus-5-5", "opus", "side", status.ReasonNew, 3*time.Hour, 9*time.Minute, "")}},
@@ -139,16 +127,10 @@ func TestASessionsModelsOnOneAccountAreOneRowNamedByItsModelSeenLast(t *testing.
 	}
 }
 
-// listHeldOf is the store holding the List of the lines given, as the watch
-// holds it, read at now, of the sessions running gives, as the router lists
-// them.
 func listHeldOf(lines []ledger.Line, running []status.Session, now time.Time) views.HeldSessions {
 	return listHeld(fakeLedger{lines: lines, now: now}, running, now)
 }
 
-// A session's row on an account carries the directory it runs in as the List
-// has it: the router's, else as its lines held last name it; "" where neither
-// names one.
 func TestASessionsRowRunsInItsDirectoryAsTheListHasIt(t *testing.T) {
 	held := listHeldOf([]ledger.Line{in("/code/infra", line(answering, "claude-sonnet-5-5", "side", status.ReasonNew, now.Add(-time.Hour), hourUsage))}, nil, now)
 	routed := func(dir string) []status.Session {
@@ -177,10 +159,6 @@ func TestASessionsRowRunsInItsDirectoryAsTheListHasIt(t *testing.T) {
 	}
 }
 
-// On an account, a session is named by the model naming it, as the List
-// names it, where that runs there, its reason with it: its main thread's, as
-// its lines tell of it, the request stream's taken in after them; a title
-// seen since doesn't name it, whether its lines or the stream tell of it.
 func TestASessionsRowIsNamedByItsMainThreadWhereItRunsThere(t *testing.T) {
 	sessions := []status.Session{{ID: asking, Assignments: []status.Assignment{
 		seatOn(haiku, "haiku", "side", status.ReasonNew, 10*time.Minute, time.Minute, ""),
@@ -222,13 +200,6 @@ func TestASessionsRowIsNamedByItsMainThreadWhereItRunsThere(t *testing.T) {
 	}
 }
 
-// A session whose main thread has waited over the IdleHour on a subagent of
-// another model is named on an account by its main thread where it goes
-// there, cold as it is, as the List names it: by its model, why it's there,
-// and the account it came from. SESSIONS draws a session where its models
-// run, though: where its main thread goes to none they run on, its row is on
-// the account its subagent runs on, named by the subagent's model, while the
-// List names it by its main thread, on the account that goes to.
 func TestASessionsRowIsNamedByItsMainThreadThoughItsColdThere(t *testing.T) {
 	const sonnet = "claude-sonnet-5-5"
 	mainAt := now.Add(-72 * time.Minute)
@@ -288,10 +259,6 @@ func TestASessionsRowIsNamedByItsMainThreadThoughItsColdThere(t *testing.T) {
 	}
 }
 
-// A session's row on an account does what its models there do, as the List
-// has the whole session do: those the router lists there, and those the
-// request stream told of there that it doesn't list yet, as a model new to
-// the session; but not those on another account.
 func TestASessionsRowDoesWhatItsModelsTheStreamToldOfThereDo(t *testing.T) {
 	sessions := []status.Session{{ID: asking, Assignments: []status.Assignment{
 		seatOn(opus, "opus", "side", status.ReasonNew, 30*time.Minute, 2*time.Minute, ""),
@@ -322,12 +289,6 @@ func TestASessionsRowDoesWhatItsModelsTheStreamToldOfThereDo(t *testing.T) {
 	}
 }
 
-// A session's row is seen as late as the stream last told of a request of
-// its model there, and idle since, whether the stream holds the request
-// still or it has gone, its line read, as Seen keeps its seat's sight: an
-// answer sent seven minutes ago, as the router lists it seen, and ended three
-// minutes ago, is idle three minutes either way. A seat seen of another
-// account's says nothing of this one.
 func TestASessionsRowIsSeenAsLateAsItsSeatWasWhetherItsRequestIsHeldOrGone(t *testing.T) {
 	sessions := []status.Session{{ID: idler, Assignments: []status.Assignment{
 		seatOn(opus, "opus", "work", status.ReasonNew, 30*time.Minute, 7*time.Minute, ""),
@@ -416,9 +377,6 @@ func TestWhyASessionRunsWhereItDoes(t *testing.T) {
 	}
 }
 
-// A session started on the account new sessions go to says so, as ▲ marks
-// it: a lone account always, whatever its room, and of several, the router's
-// best alone.
 func TestASessionStartedWhereNewSessionsGoIsTheBest(t *testing.T) {
 	started := seatOn("claude-opus-5-5", "opus", "work", status.ReasonNew, 3*time.Minute, 0, "")
 	tests := []struct {
@@ -455,8 +413,6 @@ func TestASessionStartedWhereNewSessionsGoIsTheBest(t *testing.T) {
 	}
 }
 
-// At each hard moment, a session started on an account says it's the best
-// where ▲ marks the account, as the moment has it, and nowhere else.
 func TestASessionIsTheBestWhereTheMomentMarksItsAccountAtEachHardMoment(t *testing.T) {
 	for _, hm := range statustest.HardMoments(claude.Policy()) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -481,9 +437,6 @@ func TestASessionIsTheBestWhereTheMomentMarksItsAccountAtEachHardMoment(t *testi
 	}
 }
 
-// A session the router didn't list that a move brought on is named by its
-// model's family, as the one owner of a model's family reads it, though
-// the router lists no other session of that model.
 func TestASessionAMoveBroughtOnIsNamedByItsModelsFamily(t *testing.T) {
 	sessions := []status.Session{
 		{ID: asking, Assignments: []status.Assignment{seatOn("claude-opus-5-5", "opus", "work", status.ReasonNew, time.Hour, time.Minute, status.Asking)}},
@@ -498,11 +451,6 @@ func TestASessionAMoveBroughtOnIsNamedByItsModelsFamily(t *testing.T) {
 	}
 }
 
-// The stream's moves put each model the newest move of it took where it
-// went, till a listing of the router's sessions shows it done: the session
-// runs there, and nowhere it ran only by that model; one the router didn't
-// list that a move brought on runs too, named by the family the router
-// gives its model; and RunningCounts counts them as RunningOf lists them.
 func TestTheStreamsMovesPutTheSessionsWhereTheyWent(t *testing.T) {
 	sessions := []status.Session{
 		{ID: asking, Assignments: []status.Assignment{seatOn("claude-opus-5-5", "opus", "work", status.ReasonNew, time.Hour, time.Minute, status.Asking)}},
@@ -533,18 +481,12 @@ func TestTheStreamsMovesPutTheSessionsWhereTheyWent(t *testing.T) {
 	}
 }
 
-// pooledMoment is a moment of work and side in the pool, the router having
-// sent them 2 and 3 sessions in the last hour, and spare left out of it,
-// having been sent 4.
 var pooledMoment = status.Moment{Accounts: []status.AccountNow{
 	{ID: "work", InPool: true, Sessions: 2},
 	{ID: "side", InPool: true, Sessions: 3},
 	{ID: "spare", OutOfPool: true, Sessions: 4},
 }}
 
-// An account's sessions are those running on it where the router listed
-// any, else those the moment says it sent it; the pool's are its accounts'
-// together, those out of it left out.
 func TestThePoolsSessionsAreItsAccountsCountedAsEachIs(t *testing.T) {
 	tests := []struct {
 		name    string

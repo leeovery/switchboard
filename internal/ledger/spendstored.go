@@ -8,15 +8,8 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// storedSpend is a Spend as a file stores it, as MarshalJSON writes it and
-// UnmarshalJSON reads it back: the counts its bill charges for, each by its
-// charge's name, so the charges' order can't renumber what's stored, and the
-// paths of those it leaves unpriced; the prompt cache's writes as a whole and
-// broken down; whether its usage decoded into tokens, held a count that
-// costs anything, was a quota check's, and was missing from a request that
-// went upstream; and what its usage gives otherwise than its counts derive,
-// where it does. It holds counts alone, never a price, and leaves out every
-// zero, as a file stores one for each of a day's requests.
+// The keys are stored in files, so never rename one, and give a new charge a key of its own. It
+// holds counts, never a price.
 type storedSpend struct {
 	storedBill
 	Written    int64      `json:"w,omitzero"`
@@ -28,8 +21,6 @@ type storedSpend struct {
 	Odd        *storedOdd `json:"x,omitempty"`
 }
 
-// storedBill is a bill as a file stores it: how many it counts of each
-// charge, and the paths of the counts it leaves unpriced, in order.
 type storedBill struct {
 	Input     int64    `json:"i,omitzero"`
 	Write5m   int64    `json:"5m,omitzero"`
@@ -40,8 +31,6 @@ type storedBill struct {
 	Unpriced  []string `json:"u,omitempty"`
 }
 
-// storedOdd is an oddSpend as a file stores it: its tokens, and the bill of
-// its writes to the cache alone.
 type storedOdd struct {
 	Input      int        `json:"i,omitzero"`
 	Output     int        `json:"o,omitzero"`
@@ -50,7 +39,6 @@ type storedOdd struct {
 	Writes     storedBill `json:"b,omitzero"`
 }
 
-// MarshalJSON writes s in its stored form.
 func (s Spend) MarshalJSON() ([]byte, error) {
 	b, err := json.Marshal(storedSpendOf(s))
 	if err != nil {
@@ -59,8 +47,6 @@ func (s Spend) MarshalJSON() ([]byte, error) {
 	return b, nil
 }
 
-// UnmarshalJSON reads s back from its stored form, as MarshalJSON wrote it:
-// the Spend it was, exactly, so every call over it gives what it gave.
 func (s *Spend) UnmarshalJSON(b []byte) error {
 	var stored storedSpend
 	if err := json.Unmarshal(b, &stored); err != nil {
@@ -70,12 +56,8 @@ func (s *Spend) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Sum is a sum of all s holds, as its stored form has it, seeded by seed:
-// two spends stored alike sum alike, and two stored otherwise sum otherwise,
-// but by a chance of one in 2^64. So a Spend read back from its stored form
-// sums as the one written did, given the same seed; and two usages that
-// decode into the same Spend, as the same counts written in another order
-// do, sum alike.
+// Two spends sum alike only if stored alike, but for a chance of one in 2^64. Sums compare only
+// under one seed.
 func (s Spend) Sum(seed maphash.Seed) uint64 {
 	var h maphash.Hash
 	h.SetSeed(seed)
@@ -91,8 +73,6 @@ func (s Spend) Sum(seed maphash.Seed) uint64 {
 	return h.Sum64()
 }
 
-// summed writes b into h: its counts of each charge, how many paths it
-// leaves unpriced, then each.
 func (b bill) summed(h *maphash.Hash) {
 	maphash.WriteComparable(h, struct {
 		charged  [charges]int64
@@ -103,7 +83,6 @@ func (b bill) summed(h *maphash.Hash) {
 	}
 }
 
-// storedSpendOf is s as a file stores it.
 func storedSpendOf(s Spend) storedSpend {
 	stored := storedSpend{
 		storedBill: storedBillOf(s.all), Written: s.written, BrokenDown: s.brokenDown,
@@ -116,7 +95,6 @@ func storedSpendOf(s Spend) storedSpend {
 	return stored
 }
 
-// spend is the Spend s stores.
 func (s storedSpend) spend() Spend {
 	spend := Spend{
 		all: s.bill(), written: s.Written, brokenDown: s.BrokenDown,
@@ -132,7 +110,6 @@ func (s storedSpend) spend() Spend {
 // A seventh charge fails to compile here until storedBill names it too.
 var _ = [1]int{}[charges-6]
 
-// storedBillOf is b as a file stores it.
 func storedBillOf(b bill) storedBill {
 	c := b.charged
 	return storedBill{
@@ -141,8 +118,6 @@ func storedBillOf(b bill) storedBill {
 	}
 }
 
-// bill is the bill s stores, leaving none unpriced where it names none, as
-// billOf does.
 func (s storedBill) bill() bill {
 	b := bill{charged: [charges]int64{
 		chargeInput: s.Input, chargeWrite5m: s.Write5m, chargeWrite1h: s.Write1h, chargeRead: s.Read, chargeOutput: s.Output, chargeWebSearch: s.WebSearch,
@@ -153,13 +128,7 @@ func (s storedBill) bill() bill {
 	return b
 }
 
-// storedSpentGroup is what a Spent holds of the requests of a model and a
-// geo as a file stores it, as Spent's MarshalJSON writes it and its
-// UnmarshalJSON reads it back: the model's id and the geo, and the bill of
-// their usage, each by a short key; and whether any held a count that costs
-// anything, and whether any went upstream without usage, by the keys a
-// Spend's stored form gives them. It holds counts alone, never a price, and
-// leaves out every zero.
+// Its keys are stored in files: never rename one.
 type storedSpentGroup struct {
 	Model string `json:"m,omitzero"`
 	Geo   string `json:"g,omitzero"`
@@ -168,8 +137,6 @@ type storedSpentGroup struct {
 	Unmetered bool `json:"n,omitzero"`
 }
 
-// MarshalJSON writes sp in its stored form: what it holds of each model and
-// geo, in order, as storedSpentGroup has it.
 func (sp Spent) MarshalJSON() ([]byte, error) {
 	stored := make([]storedSpentGroup, len(sp.groups))
 	for i, g := range sp.groups {
@@ -182,10 +149,7 @@ func (sp Spent) MarshalJSON() ([]byte, error) {
 	return b, nil
 }
 
-// UnmarshalJSON reads sp back from its stored form, as MarshalJSON wrote it:
-// the Spent it was, exactly, so it prices as it did and takes in more alike.
-// It takes each model and geo in as Add sums them, so what it reads is a
-// Spent Add could have made, whatever order the form gives them in.
+// Groups are taken in as Add takes them, so the order in the file doesn't matter.
 func (sp *Spent) UnmarshalJSON(b []byte) error {
 	var stored []storedSpentGroup
 	if err := json.Unmarshal(b, &stored); err != nil {

@@ -4,8 +4,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// yearShadesSaid and yearSplitSaid say, as help says it, how the Year shades
-// a day, and what v and ← and → have it show, on Trends' YEAR.
 const (
 	yearShadesSaid = "A day is shaded by how many requests it made, never by its worth, which shifts with the models used and " +
 		"their prices. A day with nothing on it has a shade of its own, and the active days are split into quarters by how " +
@@ -14,9 +12,6 @@ const (
 		"stepping between the accounts; the shades, their key and the numbers re-scale to what's shown."
 )
 
-// byMonthHelp is BY MONTH as help explains it, on Trends: each month's columns and its bar, the month
-// so far and the one the ledger began in, and plans not known; then its
-// bar's and its so far's marks.
 func byMonthHelp() helpPart {
 	return helpPart{
 		heading: "BY MONTH",
@@ -36,9 +31,6 @@ func byMonthHelp() helpPart {
 	}
 }
 
-// shadesHelp are the five shades what's shaded is drawn in, a day or an
-// hour, as one and many name it, each as drawn draws one at its level, and
-// what it means.
 func shadesHelp(one, many string, drawn func(level int) line) []glyph {
 	means := [shadeLevels]string{
 		one + " with nothing on it",
@@ -54,13 +46,10 @@ func shadesHelp(one, many string, drawn func(level int) line) []glyph {
 	return glyphs
 }
 
-// yearDay is a day of the Year at a level, as the Year draws it.
 func (f Frame) yearDay(level int) line {
 	return line{f.daySquare(dayInk(level), level)}
 }
 
-// familyBar is a BY MONTH bar as help draws it: a cell of each family, in its
-// colour, in the version table's order.
 func familyBar() line {
 	var bar line
 	for _, family := range ledger.Families() {

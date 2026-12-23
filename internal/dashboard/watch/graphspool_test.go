@@ -14,17 +14,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// graphsShowing has Graphs show the sections named alone.
 func graphsShowing(names ...string) func(*runwayed, *Config) {
 	return func(_ *runwayed, cfg *Config) { cfg.Graphs = dashboard.GraphsSectionsNamed(names) }
 }
 
-// While Graphs shows POOL, its stack is built once a message and never at a
-// frame, of the readings history's live tail, read through when its last
-// read was asked, across the terminal's columns, each from the last, as it
-// holds what it judged; the frame shows it. With POOL hidden none is built,
-// the last kept, and shown again it's built from that; on another tab, none
-// is built.
 func TestGraphsBuildsPoolsStackOnceAMessageWhileItShows(t *testing.T) {
 	read := filedOn("work", "7d", start.Add(-2*time.Hour), 0.3)
 	r := runwayHarness(t, dashboard.Graphs, graphsShowing("week", "pool"), read)
@@ -82,9 +75,6 @@ func TestGraphsBuildsPoolsStackOnceAMessageWhileItShows(t *testing.T) {
 	}
 }
 
-// POOL alone shown, Graphs has the readings history's live tail read as it
-// opens and again at each look, as the lanes have it read; with WHEN YOU
-// WORK alone shown, nothing reads it.
 func TestGraphsReadsTheReadingsHistoryForPoolAlone(t *testing.T) {
 	read := filedOn("work", "7d", start.Add(-2*time.Hour), 0.3)
 	r := runwayHarness(t, dashboard.Graphs, graphsShowing("pool"), read)
@@ -104,9 +94,6 @@ func TestGraphsReadsTheReadingsHistoryForPoolAlone(t *testing.T) {
 	}
 }
 
-// Under a session's page opened over Graphs, POOL alone shown, nothing reads
-// the live tail and no stack is built at a look; closed, Graphs builds POOL's
-// stack again from the one it held.
 func TestGraphsUnderASessionsPageBuildsNoPool(t *testing.T) {
 	r := runwayHarness(t, dashboard.Graphs, graphsShowing("pool"), filedOn("work", "7d", start.Add(-2*time.Hour), 0.3))
 	r.source.sessions = []status.Session{sessionOn(idD28C, opus, "work", 0)}
@@ -123,8 +110,6 @@ func TestGraphsUnderASessionsPageBuildsNoPool(t *testing.T) {
 	}
 }
 
-// POOL's stack is built across the terminal's columns as it resizes, as
-// the page lays POOL out across its width.
 func TestGraphsBuildsPoolsStackAcrossTheTerminalsColumns(t *testing.T) {
 	r := runwayHarness(t, dashboard.Graphs, graphsShowing("pool"))
 	for _, width := range []int{173, 73, 52} {

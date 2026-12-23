@@ -233,9 +233,8 @@ func TestMakeStopsSetupTokenThatDoesntExitOnceTheTokensMade(t *testing.T) {
 
 func TestMakeFailsWithTheScreenWhereSetupTokenGivesNoToken(t *testing.T) {
 	tests := []struct {
-		name string
-		mode string
-		// want is what the error says, and shown what the screen holds.
+		name        string
+		mode        string
 		want, shown string
 	}{
 		{name: "an OAuth error, where it stops setup-token", mode: "oauth-error", want: "setup-token showed an error", shown: "OAuth error: Request failed with status code 400\n\n Press Enter to retry."},
@@ -291,8 +290,8 @@ func TestMakeKeepsAnUnreadableTokenOnTheScreenAndOutOfTheError(t *testing.T) {
 
 func TestMakeFailsWhereSetupTokenDoesntHandItsAddressOver(t *testing.T) {
 	f := newFake(t, "no-browser")
-	// The wait starts as the fake does: a loaded Mac can take seconds to
-	// have it draw its first line, the screen the error should hold.
+	// A loaded Mac can take seconds to have the fake draw its first line, which the
+	// error's screen should hold.
 	maker := setuptoken.Waiting(f.maker, time.Minute, 10*time.Second)
 	leaks := watchLeaks(t)
 	open := &opener{}
@@ -345,9 +344,6 @@ func TestMakeStopsSetupTokenWhenItsContextEndsWaitingOnTheApproval(t *testing.T)
 	leaks.check(t, f)
 }
 
-// cancellingOnceMade returns a Report that approves the sign-in, as
-// approving's does, and cancels once the token's made, then has a held fake
-// setup-token draw it.
 func cancellingOnceMade(t *testing.T, f fake, cancel context.CancelFunc) func(setuptoken.Event) {
 	var events []setuptoken.Event
 	approve := approving(t, f, &events)
@@ -360,8 +356,6 @@ func cancellingOnceMade(t *testing.T, f fake, cancel context.CancelFunc) func(se
 	}
 }
 
-// Setup-token has made a token on the account that lasts a year by then, which
-// nobody could see were it dropped.
 func TestMakeReturnsTheTokenMadeThoughItsContextEndsBeforeSetupTokenExits(t *testing.T) {
 	for attempt := range 6 {
 		f := newFake(t, "", "FAKE_EXIT_AFTER=60")
@@ -378,7 +372,6 @@ func TestMakeReturnsTheTokenMadeThoughItsContextEndsBeforeSetupTokenExits(t *tes
 	}
 }
 
-// Setup-token is given its grace once its context ends, but no more.
 func TestMakeFailsWithTheCancelAndTheScreenWhenItsContextEndsBeforeTheTokenMadeIsShownWhole(t *testing.T) {
 	for attempt := range 6 {
 		f := newFake(t, "slow", "FAKE_PAUSE=60", "FAKE_EXIT_AFTER=60")
@@ -454,8 +447,6 @@ func TestMakeTakesTheTokenShownThoughSetupTokenErasesItBeforeItExits(t *testing.
 	leaks.check(t, f)
 }
 
-// Setup-token draws the token only once the cancel has come, as it said it
-// made it.
 func TestMakeReadsOnToTheTokenThoughItsContextEndsAsItsMade(t *testing.T) {
 	f := newFake(t, "held", "FAKE_EXIT_AFTER=60")
 	leaks := watchLeaks(t)
@@ -470,8 +461,8 @@ func TestMakeReadsOnToTheTokenThoughItsContextEndsAsItsMade(t *testing.T) {
 	leaks.check(t, f)
 }
 
-// Report hears the token's made, then waits for setup-token to draw it, more
-// than its terminal holds unread, which it can only while Make reads on.
+// setup-token draws more than its terminal holds unread, so it finishes only if
+// Make reads on.
 func TestMakeReadsOnWhileReportTakesItsTime(t *testing.T) {
 	f := newFake(t, "big")
 	leaks := watchLeaks(t)
@@ -526,9 +517,8 @@ func TestMakeCarriesSetupTokensOwnExitOnceItHasMadeTheToken(t *testing.T) {
 	}
 }
 
-// The Opener holds Make up until setup-token has failed by itself, then ends
-// ctx, so its exit, the end of its drawing and the end of ctx are all ready
-// as Make looks.
+// The Opener holds Make until setup-token has failed by itself, then ends ctx, so
+// its exit, the end of its drawing and the end of ctx are all ready at once.
 func TestMakeFailsWithSetupTokensOwnExitThoughItsContextEndsAsItExits(t *testing.T) {
 	f := newFake(t, "refused")
 	leaks := watchLeaks(t)
@@ -543,8 +533,6 @@ func TestMakeFailsWithSetupTokensOwnExitThoughItsContextEndsAsItExits(t *testing
 	leaks.check(t, f)
 }
 
-// exitedFirst is an Opener that opens nothing, but says it has to the fake
-// setup-token, waiting for it to have exited by itself, then cancelling.
 type exitedFirst struct {
 	f      fake
 	t      *testing.T
@@ -560,9 +548,8 @@ func (o exitedFirst) Open(context.Context, setuptoken.Address) (setuptoken.Openi
 	return setuptoken.Opening{}, nil
 }
 
-// Each attempt ends ctx a while later than the last, from before setup-token
-// starts to after it has, so the cancel lands as it's started, wherever that
-// is.
+// Each attempt ends ctx later than the last, so the cancel lands as setup-token
+// starts, wherever that is.
 func TestMakeFailsWithTheCancelWhereverItLandsAsSetupTokenStarts(t *testing.T) {
 	cause := errors.New("the person stopped it")
 	for attempt := range 24 {
@@ -625,10 +612,8 @@ func TestMakeStopsSetupTokenWhenItsContextEndsBeforeItHandsItsAddressOver(t *tes
 	leaks.check(t, f)
 }
 
-// The cancel comes as Make opens the address: back from the Opener, it reports
-// nothing more, and stops setup-token, whichever of the end of ctx and what
-// setup-token has drawn since it takes first, each attempt a draw between
-// them.
+// Which of the end of ctx and the drawing Make takes first is random, hence the
+// attempts.
 func TestMakeFailsWithTheCancelWhenItsContextEndsBeforeTheTokensMade(t *testing.T) {
 	for attempt := range 12 {
 		f := newFake(t, "")
@@ -668,8 +653,6 @@ func TestMakeStartsNothingWhenItsContextHasEnded(t *testing.T) {
 	}
 }
 
-// cancelling is an Opener that cancels the context Make was given as it's
-// asked to open the address.
 type cancelling struct{ cancel context.CancelFunc }
 
 func (c cancelling) Open(ctx context.Context, _ setuptoken.Address) (setuptoken.Opening, error) {
@@ -677,7 +660,6 @@ func (c cancelling) Open(ctx context.Context, _ setuptoken.Address) (setuptoken.
 	return setuptoken.Opening{}, ctx.Err()
 }
 
-// The exit status a ScreenError carries is setup-token's own.
 func TestMakeCarriesHowSetupTokenExited(t *testing.T) {
 	f := newFake(t, "on-hold")
 

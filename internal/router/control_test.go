@@ -64,9 +64,8 @@ func TestClientHealthOfARouterFromBeforeItStrippedItsOwnHeaders(t *testing.T) {
 	}
 }
 
-// asGiven is doc as the router's client is given it, through JSON: its facts
-// alone, without the weeks its forecast played, which a document keeps for
-// its own moments.
+// Through JSON, without the weeks the forecast played, which a document doesn't
+// give.
 func asGiven(t *testing.T, doc status.Document) status.Document {
 	t.Helper()
 	data, err := json.Marshal(doc)
@@ -225,8 +224,7 @@ func TestPinningReplacesThePin(t *testing.T) {
 func TestClientPinRefusesAnAccountNothingCanGoOutOn(t *testing.T) {
 	tests := []struct {
 		name string
-		// tokens are what the accounts' token files hold, work's and side's
-		// tokens unless given.
+		// The accounts' token files: work's and side's if nil.
 		tokens   tokenstest.Files
 		accounts []string
 		wantErr  string
@@ -576,10 +574,9 @@ func TestClientPinSession(t *testing.T) {
 
 func TestClientPinSessionRefuses(t *testing.T) {
 	tests := []struct {
-		name    string
-		pin     func(ctx context.Context, c *router.Client) error
-		wantErr string
-		// wantUnknown is set when the router hasn't seen the session.
+		name        string
+		pin         func(ctx context.Context, c *router.Client) error
+		wantErr     string
 		wantUnknown bool
 	}{
 		{
@@ -649,8 +646,7 @@ func TestClientPinSessionRefuses(t *testing.T) {
 
 func TestPinningIsToldAsAnEventSayingWhoAsked(t *testing.T) {
 	requests := []struct {
-		name string
-		// pinned pins the router to work and side first.
+		name         string
 		pinned       bool
 		method, path string
 		body         map[string]any
@@ -801,11 +797,10 @@ func TestPinningByAnyoneElseIsRefused(t *testing.T) {
 func TestClearingAPinIsToldOnlyWhereItClearsOne(t *testing.T) {
 	tests := []struct {
 		name string
-		// launched is the pin the session was launched with, "" for none.
+		// "" if it was launched without a pin.
 		launched string
 		path     string
-		// want are the events told after the session started, none for nil.
-		want []status.Event
+		want     []status.Event
 	}{
 		{name: "the pool's pin, without one", path: "/pin"},
 		{name: "the pool's pin, with every session's own, without any", path: "/pin?force=true"},
@@ -834,8 +829,6 @@ func TestClearingAPinIsToldOnlyWhereItClearsOne(t *testing.T) {
 	}
 }
 
-// askedBy is the path, asking as by says, as ?by= gives it, beside any query
-// it has.
 func askedBy(path, by string) string {
 	if strings.Contains(path, "?") {
 		return path + "&by=" + by
@@ -843,8 +836,6 @@ func askedBy(path, by string) string {
 	return path + "?by=" + by
 }
 
-// askControl sends the router's control API a request, with body as JSON
-// unless it's nil, and returns its answer.
 func askControl(t *testing.T, rt *router.Router, method, path string, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
 	var content io.Reader
@@ -871,8 +862,8 @@ func TestClientHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("History() error = %v", err)
 	}
-	// Built without Run, the router keeps no history's files, and gives work's
-	// session as it read it now, two minutes into its window.
+	// Built without Run, the router has no history files, so it gives only the
+	// reading it took now, two minutes into the window.
 	want := router.History{Window: "5h", Step: "1m0s", Accounts: []router.AccountHistory{
 		{ID: "work", Start: session.ResetsAt.Add(-5 * time.Hour), Points: []router.HistoryPoint{{At: now, Utilization: session.Utilization}}},
 		{ID: "personal"},
@@ -971,8 +962,7 @@ func TestClientOfASocketThatIsntARouters(t *testing.T) {
 
 func TestClientOfARouterClosingTheConnection(t *testing.T) {
 	tests := []struct {
-		name string
-		// answer is what the router writes before it closes the connection.
+		name           string
 		answer         string
 		wantUnanswered bool
 	}{
@@ -992,8 +982,6 @@ func TestClientOfARouterClosingTheConnection(t *testing.T) {
 	}
 }
 
-// closeOn listens on a unix socket at path until the test ends, and has each
-// connection it accepts read the request, then answer, then close.
 func closeOn(t *testing.T, path, answer string) {
 	t.Helper()
 	ln, err := net.Listen("unix", path)
@@ -1014,8 +1002,6 @@ func closeOn(t *testing.T, path, answer string) {
 	}()
 }
 
-// serveControl serves the router's control API on a socket in a directory of
-// the test's own until the test ends, and returns the socket's path.
 func serveControl(t *testing.T, rt *router.Router) string {
 	t.Helper()
 	path := filepath.Join(shortTempDir(t), "control.sock")
@@ -1023,7 +1009,6 @@ func serveControl(t *testing.T, rt *router.Router) string {
 	return path
 }
 
-// serveOn serves h on a unix socket at path until the test ends.
 func serveOn(t *testing.T, path string, h http.Handler) {
 	t.Helper()
 	ln, err := net.Listen("unix", path)
@@ -1035,9 +1020,6 @@ func serveOn(t *testing.T, path string, h http.Handler) {
 	t.Cleanup(func() { _ = srv.Close() })
 }
 
-// There's no account to pin with an id that's none, the accounts that can be
-// pinned named instead each by its label and its id, one labelled by its id
-// named once.
 func TestAnUnknownAccountNamesThoseToPinByTheirLabelsAndIDs(t *testing.T) {
 	pinnable := config.Accounts{{ID: "b6s7", Label: "Work"}, {ID: "side", Label: "side"}, {ID: "q4tx", Label: "Spare"}}
 	tests := []struct {

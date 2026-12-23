@@ -150,7 +150,7 @@ func TestTheStateFileKeepsEachAccountsReadings(t *testing.T) {
 	clock.now = start
 	saved.state.record("work", []quota.Window{session, week}, saved.state.mark())
 	saved.state.learn(opus, []quota.Window{session, week})
-	// An Opus answer reads side's session and week, not its Fable week.
+	// An Opus answer doesn't read the Fable week.
 	saved.state.record("side", []quota.Window{session, week}, saved.state.mark())
 	saved.save()
 
@@ -340,8 +340,7 @@ func TestLoadingTakesTheWindowsRetiredAsTheRouterWouldHaveKeptThem(t *testing.T)
 	tests := []struct {
 		name string
 		kept savedReading
-		// wantAbsent are work's windows absent once loaded, and wantHeld the
-		// keys of those it holds.
+		// wantHeld are the keys of the windows work holds.
 		wantAbsent map[string]moment
 		wantHeld   []string
 	}{
@@ -398,9 +397,9 @@ func TestTheStateFileKeepsHowEachAccountsProbesWent(t *testing.T) {
 	saved := newTestFile(clock.read, testAccounts())
 	saved.load(path)
 	saved.state.record("work", []quota.Window{session, week}, saved.state.mark())
-	// Work's probes have read nothing three times in a row since, the last
-	// three minutes ago; side, never read, was refused two minutes ago, and
-	// its probe half a minute ago read nothing, the upstream overloaded.
+	// work has failed three times in a row, the last three minutes ago. side,
+	// never read, was refused two minutes ago, and failed half a minute ago as
+	// the upstream was overloaded.
 	for _, ago := range []time.Duration{20 * time.Minute, 10 * time.Minute, 3 * time.Minute} {
 		clock.now = start.Add(-ago)
 		saved.state.recordProbe("work", quota.Probe{}, errUnreadable, saved.state.mark(), readings.FromProbe)
@@ -468,9 +467,7 @@ func TestTheStateFileKeepsHowEachAccountsProbesWent(t *testing.T) {
 	}
 }
 
-// olderState is the state file as a router from before it kept how probes
-// went reads it, as v0.2.8's parseState does: its version, and of each
-// account, the reading it knew.
+// As v0.2.8 parsed it, before how probes went was kept.
 type olderState struct {
 	Version  int `json:"version"`
 	Readings map[string]struct {
@@ -481,11 +478,8 @@ type olderState struct {
 	} `json:"readings,omitempty"`
 }
 
-// checkAsARouterFromBeforeReadsIt checks that a router from before the state
-// file kept how probes went reads data, a file written of saved: its version
-// is the one it knows, it takes each account's reading as saved has it, and
-// it takes in what it reads as today's router does, without the probes, so
-// an account whose probes alone were kept is unread, probed as it starts.
+// An older router takes each reading, but not how the probes went. An account
+// with only its probes kept is unread to it, and probed as it starts.
 func checkAsARouterFromBeforeReadsIt(t *testing.T, data []byte, saved *state) {
 	t.Helper()
 	var older olderState
@@ -594,8 +588,8 @@ func TestAnAccountThatLostItsTokenStartsAfreshThoughTheRouterRestartsWithItBack(
 	for range 2 {
 		r.state.recordProbe("side", quota.Probe{}, errUnreadable, r.state.mark(), readings.FromProbe)
 	}
-	// Side's file holds no token two looks in a row, and the state file is
-	// saved; the router restarts with the token back.
+	// side's file holds no token two looks in a row, and the state is saved.
+	// The token is back at the restart.
 	files.set(tokenstest.Files{"work": workToken})
 	r.upkeep.tokens.look()
 	r.upkeep.tokens.look()
@@ -620,8 +614,8 @@ func TestAnAccountWithoutItsTokenAsTheRouterStartsStartsAfreshOnceItsBack(t *tes
 	}
 	first.save()
 
-	// Side's token file is gone as the router starts again, and the state
-	// file is saved; then the router starts once more with the token back.
+	// side's file is gone at the first restart, whose state is saved, and back
+	// at the second.
 	tokenless := newTestFile(at(start.Add(time.Hour)), resolve(testConfigured, tokenstest.Files{"work": workToken}.Read, unrecorded))
 	tokenless.load(path)
 	if u := tokenless.state.usage["side"]; !u.probed.IsZero() || u.probeErr != "" || u.misses != 0 || !u.tokenless {
@@ -650,11 +644,9 @@ func TestAStateFileEditedByHandLoadsAsTheRouterWouldHaveKeptIt(t *testing.T) {
 		redacted    = clean + " [redacted]"
 	)
 	tests := []struct {
-		name     string
-		misses   int
-		probeErr string
-		// wantMisses is the count work loads with, wantWait how long after
-		// its last probe its rounds wait, and wantErr the error it reads.
+		name       string
+		misses     int
+		probeErr   string
 		wantMisses int
 		wantWait   time.Duration
 		wantErr    string
@@ -714,7 +706,7 @@ func TestWhenAWindowStartedAgainOutlastsARestart(t *testing.T) {
 	saved := newTestFile(clock.read, testAccounts())
 	saved.load(path)
 	saved.state.record("work", []quota.Window{session, week}, saved.state.mark())
-	// A reset made by hand drops the week's use, keeping its reset.
+	// A reset by hand drops the use and keeps the reset time.
 	clock.now = start.Add(time.Minute)
 	emptied := week
 	emptied.Utilization, emptied.Status = 0, quota.StatusAllowed
@@ -849,11 +841,9 @@ func TestAStateFileFromBeforeProjectsLoadsItsAssignmentsWithTheirDirectoriesAlon
 func TestLoadingThePin(t *testing.T) {
 	since := start.Add(-time.Hour)
 	tests := []struct {
-		name string
-		pin  string
-		want status.Pin
-		// wantDropped are the accounts the pin loses, as they're no longer
-		// configured.
+		name        string
+		pin         string
+		want        status.Pin
 		wantDropped []string
 	}{
 		{
@@ -919,7 +909,7 @@ func TestLoadingForgetsTheReadingsOfAccountsNoLongerConfigured(t *testing.T) {
 			"work":     {ReadAt: start, Windows: []quota.Window{session, week}},
 			"personal": {ReadAt: start, Windows: []quota.Window{session, week}},
 			"gone":     {ReadAt: start, Windows: []quota.Window{session, week}},
-			// Left was never read, only probed in vain.
+			// left was only ever probed in vain.
 			"left": {Probed: start, ProbeError: errUnreadable.Error(), Misses: 2},
 		},
 	})
@@ -937,14 +927,12 @@ func TestLoadingForgetsTheReadingsOfAccountsNoLongerConfigured(t *testing.T) {
 	}
 }
 
-// The SHA-256 hashes of the tests' tokens, in hex.
 const (
 	workHash    = "cf5a3479fe31250e84a05b39f73fdc23bc42e2b218305ca4267d1dd51f2fc4ee"
 	sideHash    = "bb48055ab8f9aa9ce2af6e2ea63f848a615f9bdf804f9ad23ee263a480a2461b"
 	renewedHash = "e92da524a8f250cefed3757cbc69aa1f819a7b03f4b1c208094351ddf7b49927"
 )
 
-// renewedToken is work's token once it's replaced.
 const renewedToken = "test-token-work-renewed"
 
 func TestTheStateFileKeepsTheAccountsFormerTokensAsHashesForAWeek(t *testing.T) {
@@ -976,7 +964,6 @@ func TestTheStateFileKeepsTheAccountsFormerTokensAsHashesForAWeek(t *testing.T) 
 		t.Errorf("state file holds tokens %+v, want %+v", held.Tokens, want)
 	}
 
-	// Restarted, reading work's renewed token from its file.
 	tests := []struct {
 		name  string
 		after time.Duration
@@ -1029,8 +1016,7 @@ func TestATokenReplacedWhileTheRouterWasAwayStillCountsAsItsAccounts(t *testing.
 func TestAnAccountsTokensOutlastAGapInItsTokenFileAndARestart(t *testing.T) {
 	const again = "test-token-work-again"
 	tests := []struct {
-		name string
-		// back is the token work's file holds once it's back.
+		name         string
 		back         string
 		wantReplaced bool
 	}{
@@ -1043,7 +1029,7 @@ func TestAnAccountsTokensOutlastAGapInItsTokenFileAndARestart(t *testing.T) {
 			watch := newTestTokenFiles(testTokens, tokenstest.Files{"work": renewedToken, "side": sideToken})
 			running := newTestFile(at(start), watch.accounts)
 			running.load(path)
-			// Work's token is replaced as the router runs, then its file goes.
+			// work's token is replaced, then its file goes.
 			watch.look()
 			watch.files.set(tokenstest.Files{"side": sideToken})
 			watch.look()
@@ -1051,8 +1037,7 @@ func TestAnAccountsTokensOutlastAGapInItsTokenFileAndARestart(t *testing.T) {
 			running.changes.note()
 			running.save()
 
-			// The router starts again an hour on, work's file still gone,
-			// and it comes back.
+			// work's file is still gone at the restart, then comes back.
 			later := start.Add(time.Hour)
 			restarted := resolve(testConfigured, watch.files.read, unrecorded)
 			newTestFile(at(later), restarted).load(path)
@@ -1109,12 +1094,10 @@ func TestTheTokensOfAnAccountNoLongerConfiguredCountAsThePrimarysForAWeek(t *tes
 		t.Errorf("state file holds tokens %+v, want %+v", held.Tokens, want)
 	}
 
-	// Restarted, gone still not configured.
 	tests := []struct {
 		name  string
 		after time.Duration
-		// want are the tokens routed as work's.
-		want []string
+		want  []string
 	}{
 		{name: "a moment on", after: time.Minute, want: []string{goneToken, olderToken}},
 		{name: "a week after gone's older token was replaced", after: formerFor - 24*time.Hour, want: []string{goneToken}},
@@ -1154,11 +1137,10 @@ func TestTheTokensOfAnAccountThatLeftTheConfigOutlastARestartAsThePrimarysAlone(
 	}
 
 	tests := []struct {
-		name string
-		// configured are the accounts the router is started again with, after.
+		name       string
 		configured config.Accounts
 		after      time.Duration
-		// wantSides is whether work's token counts as side's.
+		// Whether work's token counts as side's.
 		wantSides bool
 	}{
 		{name: "work still gone, a moment on", configured: withoutWork, after: time.Minute, wantSides: true},
@@ -1179,9 +1161,8 @@ func TestTheTokensOfAnAccountThatLeftTheConfigOutlastARestartAsThePrimarysAlone(
 }
 
 func TestATokenAnAccountRemovedKeptOfOneConfiguredAgainGoesBackToItAsTheRouterStarts(t *testing.T) {
-	// Side took up an older token of work's as work left the config; then
-	// side left it too while the router was away, and work is configured
-	// again, personal the primary.
+	// side took up an older token of work's as work left the config. Then side
+	// left too while the router was away, and work is configured again.
 	const olderToken = "test-token-work-older"
 	logstest.Capture(t)
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -1240,7 +1221,6 @@ func TestFormerTokensAreForgottenHourlyAWeekAfterTheyWereReplaced(t *testing.T) 
 	})
 }
 
-// mustToken is secret as a token.
 func mustToken(t *testing.T, secret string) tokens.Token {
 	t.Helper()
 	token, err := tokens.Parse(secret)
@@ -1315,7 +1295,7 @@ func TestLoadingKeepsWhatsOfAnAccountWhoseTokenFileCantBeReadAsTheRouterStarts(t
 		Tokens:      map[string]savedTokens{"work": {SHA256: workHash}, "side": {SHA256: sideHash}},
 		PoolsJoined: keptInNoPool(t),
 	})
-	// Work's token file is caught emptied as it's rewritten.
+	// It's caught emptied as it's rewritten.
 	f := newTestFile(at(start), resolve(testConfigured, tokenstest.Files{"work": "", "side": sideToken}.Read, unrecorded))
 
 	f.load(path)
@@ -1497,10 +1477,9 @@ func TestAnAssignmentUsedAgainIsSavedOnceAMinute(t *testing.T) {
 		f.load(path)
 		writes := countWrites(f)
 		k := key{session: "one", model: opus}
-		// The new session's change is noted with the load's, the tokens' hashes
-		// new to the file, before the file is kept, so one write takes both.
-		// Kept first, it could take the load's alone, and write again a second
-		// on, racing the session's use.
+		// Noted before the file is kept, so one write takes this and the load's
+		// changes. Otherwise a second write, a second on, would race the
+		// session's use.
 		assign(f.sessions, k, "", decision{account: "work", reason: reasonNew}, time.Now())
 		stop := keep(f)
 		time.Sleep(saveAfter)
@@ -1550,7 +1529,7 @@ func TestReadingsOffAnswersAreSavedOnceAMinute(t *testing.T) {
 		f.load(path)
 		stop := keep(f)
 		defer stop()
-		// The tokens' hashes, new to the file, are saved first.
+		// The load's own change, the tokens' hashes, is saved first.
 		time.Sleep(saveAfter)
 		synctest.Wait()
 		writes := countWrites(f)
@@ -1657,8 +1636,7 @@ func TestASaveThatFailsIsTriedAgain(t *testing.T) {
 	})
 }
 
-// keep has f keep the state file until the stop it returns is called, which
-// waits for it to finish.
+// stop waits for it to finish.
 func keep(f *stateFile) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var kept sync.WaitGroup
@@ -1669,7 +1647,6 @@ func keep(f *stateFile) (stop func()) {
 	}
 }
 
-// countWrites counts the writes of f from now on.
 func countWrites(f *stateFile) *atomic.Int32 {
 	var writes atomic.Int32
 	write := f.write
@@ -1680,11 +1657,8 @@ func countWrites(f *stateFile) *atomic.Int32 {
 	return &writes
 }
 
-// savedResumed returns r, and the path of the state file it has saved,
-// keeping session one resumed in Acme, as resumeInAcme has it, pinned in each
-// pool, to side in Default and to extra in Acme, then routed last in the
-// pool given, on the token given: on side in Default, which sorts before
-// Acme by its id, or on extra in Acme, each as pinned.
+// Session one is pinned to side in Default and to extra in Acme, and was routed
+// last in the pool given.
 func savedResumed(t *testing.T, pool, token string) (*Router, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -1725,7 +1699,6 @@ func TestTheStateFileKeepsASessionsWorkInEachPool(t *testing.T) {
 	}
 }
 
-// savedJSON is what r's sessions have the state file keep, as JSON.
 func savedJSON(t *testing.T, r *Router) string {
 	t.Helper()
 	data, err := json.Marshal(r.sessions.saved())
@@ -1743,9 +1716,8 @@ func TestARouterThatKeptOneAssignmentASessionAndModelReadsTheOneUsedLast(t *test
 		t.Fatal(err)
 	}
 
-	// Read as a router from before sessions were kept a pool each reads it:
-	// an assignment a session and model, the last read standing, and a
-	// session's one pin.
+	// As a router from before sessions were kept by pool reads it: the last
+	// assignment of a session and model stands, and a session has one pin.
 	var before struct {
 		Sessions    []struct{ Session, Model, Account string } `json:"sessions"`
 		SessionPins map[string]struct{ Account string }        `json:"session_pins"`
@@ -1769,8 +1741,8 @@ func TestAStateFileFromBeforeSessionsWereKeptAPoolEachLoadsEachInItsPool(t *test
 	logstest.Capture(t)
 	path := filepath.Join(t.TempDir(), "state.json")
 	seen := start.Add(-5 * time.Minute).Format(time.RFC3339)
-	// One ran in Acme; two before pools, naming none. One's pin names no
-	// pool, as a router that kept a session's one pin wrote it.
+	// two's assignment and one's pin name no pool, as from before each was kept
+	// by pool.
 	before := `{
   "version": 1,
   "sessions": [
@@ -1801,7 +1773,6 @@ func TestAStateFileFromBeforeSessionsWereKeptAPoolEachLoadsEachInItsPool(t *test
 	}
 }
 
-// putState writes saved to the state file at path.
 func putState(t *testing.T, path string, saved savedState) {
 	t.Helper()
 	if err := (&stateFile{path: path, write: writeState}).store(saved); err != nil {
@@ -1809,7 +1780,6 @@ func putState(t *testing.T, path string, saved savedState) {
 	}
 }
 
-// readState reads the state file at path.
 func readState(t *testing.T, path string) savedState {
 	t.Helper()
 	data, err := os.ReadFile(path)

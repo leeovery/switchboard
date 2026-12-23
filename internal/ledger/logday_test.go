@@ -22,19 +22,12 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// cantBuildHead is what the digesting warns of a day whose head can't be
-// built, or written.
 const cantBuildHead = "can't build the request ledger's head of a day"
 
-// logdayPath is the path of the head of the local day days after the
-// summaries' day the ledger in dir holds.
 func logdayPath(dir string, days int) string {
 	return filepath.Join(dir, "logday-"+dayOf(days)+".json.gz")
 }
 
-// dayHead returns the head the world's ledger holds of the local day days
-// after the summaries' day, of the sides the tests' Digester gives, failing
-// the test where it holds none that reads.
 func (w *lookupWorld) dayHead(days int) ledger.DayHead {
 	w.t.Helper()
 	head, err := ledger.ReadDayHead(w.dir, dayOf(days), sideBody)
@@ -44,8 +37,6 @@ func (w *lookupWorld) dayHead(days int) ledger.DayHead {
 	return head
 }
 
-// headed reports whether the world's ledger holds a head of the local day
-// days after the summaries' day.
 func (w *lookupWorld) headed(days int) bool {
 	w.t.Helper()
 	_, err := os.Stat(logdayPath(w.dir, days))
@@ -55,13 +46,10 @@ func (w *lookupWorld) headed(days int) bool {
 	return err == nil
 }
 
-// follower returns a follower of the world's ledger, by its clock.
 func (w *lookupWorld) follower() *ledger.Follower {
 	return followerOf(w.state, &testClock{at: w.at}, caps)
 }
 
-// requestsOn returns the requests of the lines f gives of the local day with
-// the given date, as Day gives them, in its order.
 func requestsOn(f *ledger.Follower, date string) []string {
 	var requests []string
 	for _, h := range f.Day(date) {
@@ -70,9 +58,6 @@ func requestsOn(f *ledger.Follower, date string) []string {
 	return requests
 }
 
-// headsIn returns every head the ledger in dir holds, by its day's date, of
-// the sides the tests' Digester gives, failing the test where one doesn't
-// read.
 func headsIn(t *testing.T, dir string) map[string]ledger.DayHead {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, "logday-*.json.gz"))
@@ -89,7 +74,6 @@ func headsIn(t *testing.T, dir string) map[string]ledger.DayHead {
 	return heads
 }
 
-// gunzippedFile is what the gzipped file at path holds, inflated.
 func gunzippedFile(t *testing.T, path string) []byte {
 	t.Helper()
 	file, err := os.Open(path)
@@ -108,8 +92,6 @@ func gunzippedFile(t *testing.T, path string) []byte {
 	return plain
 }
 
-// removeHeads removes every head the ledger in dir holds, and every rows
-// file.
 func removeHeads(tb testing.TB, dir string) {
 	tb.Helper()
 	for _, pattern := range []string{"logday-*", "rows-*"} {
@@ -125,16 +107,6 @@ func removeHeads(tb testing.TB, dir string) {
 	}
 }
 
-// A finished day's head is built of exactly the lines its day gives, as
-// Follower.Day gives them, in its order: those its file holds, oldest first
-// by their arrival, whenever each was written, and one a change of time zone
-// filed under the day after, which the day after's leaves out. It's of the
-// day's bounds, the lines its summary counts, and as many as the day gave,
-// and so are its rows; it rests on the day after, whose files gave it a line,
-// of the lines that day keeps; and a follower reads its side and rows as
-// they were built, where it stands: not those of the day the day after's
-// digest tells of a line of, as no day head stands whose day isn't alone. A
-// day of no lines has none, nor rows.
 func TestADaysHeadIsBuiltOfExactlyTheLinesItsDayGives(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
@@ -188,10 +160,6 @@ func TestADaysHeadIsBuiltOfExactlyTheLinesItsDayGives(t *testing.T) {
 	}
 }
 
-// A day's side, and its rows, are read only where its head stands, as it was
-// built of the day as the ledger keeps it now, of the version asked for, and
-// no line of the days either side arrived on it, as their digests tell: none
-// where the day's lines are read instead.
 func TestADaysSideAndRowsAreReadOnlyWhereItsHeadStands(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -249,10 +217,6 @@ func TestADaysSideAndRowsAreReadOnlyWhereItsHeadStands(t *testing.T) {
 	}
 }
 
-// A line filed late under a day whose head is built has the day's head and
-// rows built again, of the line, once the day is summarised again with it,
-// and none other: until then its lines can't be told, so it isn't, and
-// neither its side nor its rows are read.
 func TestALateLineHasItsDaysHeadBuiltAgain(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -285,11 +249,7 @@ func TestALateLineHasItsDaysHeadBuiltAgain(t *testing.T) {
 	}
 }
 
-// A day's head built in another time zone is built again in this one, by
-// the router started again in it, its bounds the day's here, of the lines
-// its day gives here: a line that arrived late in the evening there falls on
-// the day after here, whose side isn't read, as the digest of the day its
-// file is of tells of it.
+// The late evening there is the next day here.
 func TestADaysHeadBuiltInAnotherTimeZoneIsBuiltAgain(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(0, askedBy("night", "one", on(0, 22, 30)))
@@ -305,8 +265,7 @@ func TestADaysHeadBuiltInAnotherTimeZoneIsBuiltAgain(t *testing.T) {
 		t.Errorf("DaySide(%s) = %s in another time zone than its head was built in; want it unread", dayOf(0), side)
 	}
 
-	// A process's time zone is the one it starts in, so the router digests
-	// in another only once it starts again there.
+	// A process keeps the time zone it starts in, so the router must start again.
 	w.opened(w.fold).DigestEnded(t.Context(), w.at)
 
 	if built := w.fold.sides(); len(built) != 4 {
@@ -327,9 +286,6 @@ func TestADaysHeadBuiltInAnotherTimeZoneIsBuiltAgain(t *testing.T) {
 	}
 }
 
-// The head of a day whose lines are pruned is deleted, with its rows file,
-// its digest and its parts file, as are a stray head and rows file of a day
-// never written; those of the days either side are kept as they were.
 func TestTheHeadOfADayWithoutLinesIsDeleted(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -367,8 +323,6 @@ func TestTheHeadOfADayWithoutLinesIsDeleted(t *testing.T) {
 	}
 }
 
-// A ledger whose directory holds heads and rows files, but no day, has them
-// deleted: a rows file of a day of no head among them.
 func TestTheHeadsOfALedgerHoldingNoDayAreDeleted(t *testing.T) {
 	w := newLookupWorld(t)
 	start, end, _ := dayfile.Day(dayOf(-1))
@@ -389,8 +343,6 @@ func TestTheHeadsOfALedgerHoldingNoDayAreDeleted(t *testing.T) {
 	}
 }
 
-// Run builds the finished days' heads as it starts, after their digests,
-// newest first, as none rests on another: yesterday's first.
 func TestRunBuildsTheDaysHeadsNewestFirstAfterTheirDigests(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const took = time.Minute
@@ -414,8 +366,6 @@ func TestRunBuildsTheDaysHeadsNewestFirstAfterTheirDigests(t *testing.T) {
 	})
 }
 
-// Run builds the heads due as it starts, pausing after each build as long as
-// it took, so the next begins twice that after the last.
 func TestRunPausesAfterEachHeadBuiltAsLongAsItTook(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const took = time.Minute
@@ -444,8 +394,6 @@ func TestRunPausesAfterEachHeadBuiltAsLongAsItTook(t *testing.T) {
 	})
 }
 
-// A head built as Run's context ends is written of none, nor its rows, and no
-// other is begun: Run returns once its builder is done.
 func TestRunStopsBuildingHeadsAsItsContextEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := runWorld(t)
@@ -471,9 +419,6 @@ func TestRunStopsBuildingHeadsAsItsContextEnds(t *testing.T) {
 	})
 }
 
-// A day's lines are read for its head only until the context ends: its
-// builder is handed none after, its head is written of none, and no day's
-// after it is built.
 func TestAHeadsReadStopsAsItsContextEnds(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -500,13 +445,11 @@ func TestAHeadsReadStopsAsItsContextEnds(t *testing.T) {
 	}
 }
 
-// A head that can't be written is warned of once over passes, and written
-// at a later pass once it can be.
 func TestAHeadThatCantBeWrittenIsWarnedOfOnceAndWrittenOnceItCanBe(t *testing.T) {
 	log := logstest.Capture(t)
 	w := newLookupWorld(t)
 	sharedDays(w)
-	// A head can't be written over a directory standing at its path.
+	// A head can't be written over a directory at its path.
 	blocked := logdayPath(w.dir, 0)
 	if err := os.Mkdir(blocked, 0o700); err != nil {
 		t.Fatal(err)
@@ -527,9 +470,6 @@ func TestAHeadThatCantBeWrittenIsWarnedOfOnceAndWrittenOnceItCanBe(t *testing.T)
 	}
 }
 
-// A day whose side can't be built is tried again at each pass, warned of
-// once until it changes, then again, and its head built once its builder
-// can.
 func TestADayWhoseSideCantBeBuiltIsWarnedOfOnceUntilItChanges(t *testing.T) {
 	log := logstest.Capture(t)
 	w := newLookupWorld(t)
@@ -565,9 +505,6 @@ func TestADayWhoseSideCantBeBuiltIsWarnedOfOnceUntilItChanges(t *testing.T) {
 	}
 }
 
-// A day whose files, or those of a day beside it, can't all be read for now
-// has no head built, as one of the lines read would want lines, and that's
-// warned of once; once they can be read, it's built.
 func TestADayWhoseLinesCantAllBeReadHasNoHeadBuilt(t *testing.T) {
 	log := logstest.Capture(t)
 	w := newLookupWorld(t)
@@ -594,9 +531,6 @@ func TestADayWhoseLinesCantAllBeReadHasNoHeadBuilt(t *testing.T) {
 	}
 }
 
-// A day a line is filed under as its head is built has no head written of
-// it, and is built at the next pass once it's summarised again, the line
-// among it.
 func TestADayGainingALineAsItsHeadIsBuiltHasNoneWritten(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -623,11 +557,6 @@ func TestADayGainingALineAsItsHeadIsBuiltHasNoneWritten(t *testing.T) {
 	}
 }
 
-// A day's head that doesn't stand as the digest of a day beside it tells of
-// a line of it, filed there since it was built, is built again, of the line,
-// once that digest is written again: then not at every pass after, as
-// building it again can't have it stand; and once by a ledger opened afresh,
-// which can't tell what it was built of.
 func TestAHeadNotAloneIsBuiltAgainOnceItsNeighboursDigestChanges(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -655,20 +584,12 @@ func TestAHeadNotAloneIsBuiltAgainOnceItsNeighboursDigestChanges(t *testing.T) {
 	}
 }
 
-// A day's head built of a line a change of time zone filed under the day
-// before, or the day after, rests on that day, of the lines it keeps. Once
-// that day's lines are pruned, its summary kept, as the ledger's keep prunes
-// them, the day's read gives the line no more, and the head doesn't stand,
-// though the day is alone then, as a day of no lines is: it's due, and the
-// next pass builds it again, of its own lines alone, resting on none, and it
-// stands.
 func TestAHeadRestingOnADayPrunedIsBuiltAgainWithoutItsLine(t *testing.T) {
 	tests := []struct {
 		name string
-		// beside is the day after the summaries' day the line x is filed
-		// under, at when it arrived on the day before it, or after it; kept,
-		// the lines that day keeps then; and built, the requests of the
-		// lines the day's head is built of then, in its order.
+		// Days are counted from the summaries' day. beside is the day line x is filed under, one
+		// off the day it arrived, at at. kept is how many lines beside then keeps, and built the
+		// requests the head is built of.
 		beside, kept int
 		at           time.Time
 		built        []string
@@ -706,16 +627,11 @@ func TestAHeadRestingOnADayPrunedIsBuiltAgainWithoutItsLine(t *testing.T) {
 	}
 }
 
-// A day's head none of whose lines came from the files of a day beside it
-// rests on neither, so it stands as they change, and isn't built again: the
-// day after gaining a line of its own, summarised and digested again, or the
-// day before pruned.
 func TestAHeadRestingOnNoDayBesideStandsAsTheyChange(t *testing.T) {
 	tests := []struct {
 		name   string
 		change func(t *testing.T, w *lookupWorld)
-		// days is the day after the summaries' day whose head stands, of the
-		// lines given; built, the lines of the sides built again of the change.
+		// days is the day whose head stands, and built the lines of any side built again.
 		days     int
 		requests []string
 		built    [][]string
@@ -750,11 +666,6 @@ func TestAHeadRestingOnNoDayBesideStandsAsTheyChange(t *testing.T) {
 	}
 }
 
-// A day's head built of a line filed under today, whose lines can't be told
-// yet, rests on none: it stands, as its day is alone while today's digest
-// isn't written, and isn't built again at a pass after. Once today is told,
-// and its digest tells of the line, it's built again, resting on today's
-// lines then, and doesn't stand, as its day isn't alone.
 func TestAHeadOfALineFiledUnderTodayRestsOnItOnceItsTold(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -785,11 +696,7 @@ func TestAHeadOfALineFiledUnderTodayRestsOnItOnceItsTold(t *testing.T) {
 	headRead(t, w.follower(), 2, nil)
 }
 
-// A day's head built of a line filed under the day before, whose lines
-// can't be told then, its file holding fewer than its summary counts, as
-// after damage, rests on it untold, as -1: it doesn't stand, nor once that
-// day's lines are pruned, the line with them, though its day is alone then.
-// The next pass builds it again, of its own lines alone, and it stands.
+// Its file holds fewer lines than its summary counts, as after damage, so it's recorded as -1.
 func TestAHeadRestingOnTheDayBeforeUntoldIsBuiltAgainOnceItsPruned(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -814,11 +721,6 @@ func TestAHeadRestingOnTheDayBeforeUntoldIsBuiltAgainOnceItsPruned(t *testing.T)
 	headRead(t, w.follower(), 0, []string{"4", "5"})
 }
 
-// A day's head rests on the lines the day before kept as the head's own were
-// read, not as it's written: a day whose files are written again while the
-// head is built, the line they gave it gone, and summarised again, of fewer
-// lines, has the head not stand; and once that day's digest is written
-// again, the next pass builds it again without the line, and it stands.
 func TestAHeadRestsOnTheLinesADayBesideKeptBeforeItsRead(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -857,9 +759,6 @@ func TestAHeadRestsOnTheLinesADayBesideKeptBeforeItsRead(t *testing.T) {
 	headRead(t, w.follower(), 0, []string{"4", "5"})
 }
 
-// headRead fails t where f reads the side and rows of the local day days
-// after the summaries' day otherwise than as built of the lines of the
-// requests given, none where it's nil, as its head doesn't stand.
 func headRead(t *testing.T, f *ledger.Follower, days int, requests []string) {
 	t.Helper()
 	date, stands := dayOf(days), requests != nil
@@ -871,9 +770,6 @@ func headRead(t *testing.T, f *ledger.Follower, days int, requests []string) {
 	}
 }
 
-// The first pass of a ledger opened afresh judges each day's head without
-// reading its side: one whose side is damaged, the fields before it as they
-// were written, isn't built again, though a follower reads it not to stand.
 func TestTheFirstPassAfterAStartReadsNoSide(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -893,10 +789,6 @@ func TestTheFirstPassAfterAStartReadsNoSide(t *testing.T) {
 	}
 }
 
-// The digesting holds each day's head it builds, or reads afresh, from pass
-// to pass, of no side, nor its rows' chunks, which it never judges by: its
-// rows file's size kept, which it does. So it holds no day's side, nor the
-// meta of its chunks, from pass to pass.
 func TestTheDigestingHoldsItsHeadsWithoutTheirSidesOrChunks(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -925,9 +817,6 @@ func TestTheDigestingHoldsItsHeadsWithoutTheirSidesOrChunks(t *testing.T) {
 	}
 }
 
-// A pass that finds nothing changed since the last reads no head: with every
-// head unreadable, none is built again, nor warned of. A ledger opened
-// afresh, holding nothing of the last, reads them, and builds them again.
 func TestAPassFindingNothingChangedReadsNoHead(t *testing.T) {
 	log := logstest.Capture(t)
 	w := newLookupWorld(t)
@@ -951,10 +840,6 @@ func TestAPassFindingNothingChangedReadsNoHead(t *testing.T) {
 	}
 }
 
-// Building the days' heads as they change, pass by pass, leaves the heads and
-// rows files a ledger opened afresh builds of them, from none, byte for byte:
-// each day's head judged again where a change may have made it due, and none
-// passed over.
 func TestBuildingHeadsAsDaysChangeWritesWhatALedgerAfreshDoes(t *testing.T) {
 	tests := []struct {
 		name   string

@@ -74,7 +74,6 @@ func TestMakeReplacesTheCopyWithAnotherFile(t *testing.T) {
 	if err := f.own.Make(f.binary(t, "1/switchboard", "version 1\n", modified)); err != nil {
 		t.Fatal(err)
 	}
-	// The copy as a router started from it holds it.
 	running, err := os.Open(f.own.Path())
 	if err != nil {
 		t.Fatal(err)
@@ -177,8 +176,7 @@ func TestACommitThatFailsRemovesTheStagedCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A directory, with something in it, where the copy goes, which no
-	// rename replaces.
+	// No rename replaces a directory that isn't empty.
 	if err := os.MkdirAll(filepath.Join(f.own.Path(), "kept"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +347,6 @@ func TestMatches(t *testing.T) {
 	}
 }
 
-// write writes content in place of what the file at path holds.
 func write(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
@@ -357,7 +354,6 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-// touch has the file at path last modified at at.
 func touch(t *testing.T, path string, at time.Time) {
 	t.Helper()
 	if err := os.Chtimes(path, time.Time{}, at); err != nil {
@@ -546,12 +542,9 @@ func TestTheLockIsKeptBesideTheCopyAndGoesWithIt(t *testing.T) {
 	}
 }
 
-// modified is when the binaries the tests copy were last modified, finer
-// than a second, as the copy keeps it whole.
+// Finer than a second, which the copy keeps whole.
 var modified = time.Date(2026, 9, 28, 13, 12, 0, 123456789, time.UTC)
 
-// fixture is the router's copy, in a data directory under root, which holds
-// the binaries copied too.
 type fixture struct {
 	root string
 	own  routercopy.Copy
@@ -573,8 +566,6 @@ func newFixture(t *testing.T) fixture {
 	return fixture{root: root, own: own}
 }
 
-// binary writes a binary holding content at name under root, last modified
-// at at, and returns its path.
 func (f fixture) binary(t *testing.T, name, content string, at time.Time) string {
 	t.Helper()
 	path := filepath.Join(f.root, name)
@@ -590,7 +581,6 @@ func (f fixture) binary(t *testing.T, name, content string, at time.Time) string
 	return path
 }
 
-// names are the names of what the copy's directory holds, in order.
 func (f fixture) names(t *testing.T) []string {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Dir(f.own.Path()))
@@ -604,8 +594,6 @@ func (f fixture) names(t *testing.T) []string {
 	return names
 }
 
-// checkAlone checks the copy's directory holds the copy alone, nothing
-// staged left beside it.
 func (f fixture) checkAlone(t *testing.T) {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Dir(f.own.Path()))

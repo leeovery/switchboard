@@ -10,10 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// acrossTheWeeksEnd are the days from Saturday 3 October to today: work's
-// Claude Opus 5.5 on the Saturday, and on the Monday, Claude Haiku 4.5 by
-// both its ids, work's and side's, and spare's model the price table doesn't
-// know.
 var acrossTheWeeksEnd = daysFrom("2026-10-03",
 	day("2026-10-03", account("work", sent("claude-opus-5-5", 1, opusUsage))),
 	day("2026-10-05",
@@ -22,9 +18,6 @@ var acrossTheWeeksEnd = daysFrom("2026-10-03",
 		account("work", sent("claude-haiku-4-5-20251001", 2, inputUsage), ledger.ModelDay{Model: "claude-haiku-4-5", Checks: 1, Counts: 1})),
 )
 
-// The rows acrossTheWeeksEnd's weeks give, by Tokens' columns: Saturday's,
-// whatever day the week starts on, and the Monday's, its own week's from
-// Monday or Sunday.
 const (
 	saturdaysTokens = `"input":1000000,"output":100000,"cache_write":200000,"cache_read":3000000,"total":4300000,"worth":7.6`
 	saturdaysSplits = `"by_account":[{"account":"work","label":"work",` + saturdaysTokens + `,"by_model":[{"model":"claude-opus-5-5",` + saturdaysTokens + `}]}],` +
@@ -50,25 +43,21 @@ func TestTokensIsEachWeeksTokensByKindAccountAndModel(t *testing.T) {
 		want       string
 	}{
 		{
-			// Work's and side's plans, $200 and $20 a month, cost 12/365 of
-			// it a day, this week's from the ledger's first day, today, to
-			// its end, 5 days, spare's not known.
+			// $200 and $20 a month cost 12/365 of it a day, 5 days from the ledger's first, today,
+			// to the week's end.
 			name: "the empty ledger: this week from its first day", days: daysFrom("2026-10-07"),
 			want: `[{"week":"2026-10-05","input":0,"output":0,"cache_write":0,"cache_read":0,"total":0,"cost":36.164383561644,"against":0,` +
 				`"plans":{"known":2,"of":3}}]`,
 		},
 		{
-			// Claude Haiku 4.5's ids are one version, by its alias; a
-			// summary's checks and counts add no tokens; against the plans
-			// counts work's and side's worth alone; and the week the ledger
-			// began in, on the Saturday, costs its 2 days.
+			// The ledger began on the Saturday, so that week costs its 2 days.
 			name: "across a week's end, weeks from Monday",
 			days: acrossTheWeeksEnd,
 			want: `[{"week":"2026-09-28",` + saturdaysTokens + `,"cost":14.465753424658,"against":0.525378787878771,"plans":{"known":2,"of":3},` +
 				saturdaysSplits + `},{"week":"2026-10-05",` + mondaysRows + `}]`,
 		},
 		{
-			// The week the ledger began in, from Sunday, costs its last day.
+			// Its week costs its last day.
 			name:       "weeks from the day the config starts them on",
 			days:       acrossTheWeeksEnd,
 			weekStarts: new(time.Sunday),
@@ -100,11 +89,6 @@ func TestTokensIsEachWeeksTokensByKindAccountAndModel(t *testing.T) {
 	}
 }
 
-// A model whose days hold Claude Code's quota checks or counts of tokens
-// alone wasn't used: no list of the models, versions or families used names
-// it, nor of the accounts that used them an account that sent them alone,
-// and no count of the versions counts it. Today, work used Opus 5.5 and
-// checked its quota with Haiku 4.5, and spare only checked its.
 func TestAModelOfQuotaChecksAloneIsListedNowhere(t *testing.T) {
 	checks := ledger.ModelDay{Model: "claude-haiku-4-5", Checks: 2, Counts: 1}
 	days := daysFrom("2026-10-07", day("2026-10-07",
@@ -141,7 +125,6 @@ func TestAModelOfQuotaChecksAloneIsListedNowhere(t *testing.T) {
 	}
 }
 
-// modelsOf are the models of the rows given, by their ids.
 func modelsOf(rows []views.ModelTokens) []string {
 	var models []string
 	for _, r := range rows {
@@ -150,7 +133,6 @@ func modelsOf(rows []views.ModelTokens) []string {
 	return models
 }
 
-// accountsOf are the accounts of the rows given, by their ids.
 func accountsOf(rows []views.AccountTokens) []string {
 	var accounts []string
 	for _, r := range rows {
@@ -159,7 +141,6 @@ func accountsOf(rows []views.AccountTokens) []string {
 	return accounts
 }
 
-// sharedModelsOf are the models of the shares given, by their ids.
 func sharedModelsOf(shares []views.ModelShare) []string {
 	var models []string
 	for _, s := range shares {
@@ -168,7 +149,6 @@ func sharedModelsOf(shares []views.ModelShare) []string {
 	return models
 }
 
-// familiesOf are the families of the worths given, by their names.
 func familiesOf(worths []views.FamilyWorth) []string {
 	var families []string
 	for _, w := range worths {

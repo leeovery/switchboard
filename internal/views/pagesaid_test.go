@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// wordsSaid runs words together, each account named in brackets, so a test
-// sees both what they say and what they name.
 func wordsSaid(w status.Words) string {
 	var b strings.Builder
 	for _, p := range w {
@@ -29,11 +27,6 @@ func wordsSaid(w status.Words) string {
 	return b.String()
 }
 
-// Where a session runs is its named model's account, since when and why: a
-// move of its own that brought it there, said as a move, a forced move's why
-// short on a phone; a reason of the router's that moved nothing, since it
-// started; any other, as a move when the router put it there; and once it's
-// over, where it ran.
 func TestWhereASessionRunsIsItsNamedModelsAccountAndHowItCameThere(t *testing.T) {
 	now := time.Date(2026, 10, 7, 16, 30, 0, 0, time.UTC)
 	const opus, haiku = "claude-opus-5-5", "claude-haiku-4-5"
@@ -126,11 +119,6 @@ func TestWhereASessionRunsIsItsNamedModelsAccountAndHowItCameThere(t *testing.T)
 	}
 }
 
-// WhereSaidWidest says what Where says, each time it names in the widest form
-// a day gives it, "yesterday 14:31", but a move on an ended session's
-// start's day, which is said by its time alone at any clock: so it says the
-// same whether the clock is on the time's day, the next, or a week or a
-// year on.
 func TestWhereWidestSaysWhereAtItsWidestWhateverTheDay(t *testing.T) {
 	at := time.Date(2026, 10, 7, 14, 31, 0, 0, time.UTC)
 	running := views.SessionPage{Account: "side", Model: "claude-opus-5-5", Activity: views.Activity{Doing: views.Idle},
@@ -161,11 +149,6 @@ func TestWhereWidestSaysWhereAtItsWidestWhateverTheDay(t *testing.T) {
 	}
 }
 
-// What a session's doing and how it has run are said at their widest for
-// its own kind, the same whatever it's doing now and wherever the clock is:
-// a running session's doings, each at its widest, an ended one's end the
-// day before; and how it has run to a minute short of a day, or resumed the
-// day before.
 func TestASessionsDoingAndRunAtTheirWidestFollowItsKind(t *testing.T) {
 	now := time.Date(2026, 10, 7, 9, 5, 0, 0, time.UTC)
 	started := now.Add(-2 * time.Hour)
@@ -200,8 +183,6 @@ func TestASessionsDoingAndRunAtTheirWidestFollowItsKind(t *testing.T) {
 	}
 }
 
-// A move's label on the story says what moved it and where to, and where it
-// wrote its context again, what that wrote and cost, wide and short.
 func TestAMovesLabelSaysWhatMovedItAndWhatItCost(t *testing.T) {
 	const opus = "claude-opus-5-5"
 	worth := ledger.Picodollars(1_820_000_000_000)
@@ -243,7 +224,6 @@ func TestAMovesLabelSaysWhatMovedItAndWhatItCost(t *testing.T) {
 	}
 }
 
-// figured runs words together as wordsSaid does, each figure in braces.
 func figured(w status.Words) string {
 	var b strings.Builder
 	for _, p := range w {
@@ -277,9 +257,6 @@ func TestASessionsMovesAreItsNamedModelsAlone(t *testing.T) {
 	}
 }
 
-// Row 6's right says when the session started, then how long it has run,
-// its minutes two digits past an hour, when it came back after a fold, or
-// once it's over, how long it ran; a phone's row 8 the second part alone.
 func TestASessionsStartAndRunAreSaidAsRow6SaysThem(t *testing.T) {
 	now := local(14, 42, 7)
 	running, ended := views.Activity{Since: local(14, 33, 0)}, views.Activity{Doing: views.Ended, Since: local(18, 47, 0).AddDate(0, 0, -1)}
@@ -311,9 +288,6 @@ func TestASessionsStartAndRunAreSaidAsRow6SaysThem(t *testing.T) {
 	}
 }
 
-// Each account the session ran on has its time there, to now on the one its
-// latest request went to while it runs, each end with its day where the
-// session began before today.
 func TestASessionsTimeOnEachAccountIsItsStay(t *testing.T) {
 	now := local(14, 42, 7)
 	yesterday := func(hour, minute int) time.Time { return local(hour, minute, 0).AddDate(0, 0, -1) }
@@ -356,14 +330,8 @@ func TestASessionsTimeOnEachAccountIsItsStay(t *testing.T) {
 	}
 }
 
-// A session's rows say their worth to the cent, each part of TURNS' total,
-// their rounding reconciled so they add up to it, cent for cent: each the
-// cents the running sum through it comes to, less those before it, so a row
-// can say a cent off what it'd say alone, and more than nothing that comes
-// to none reads <$0.01. What's unpriced reads as it would alone.
 func TestASessionsRowsWorthAddsUpToTURNSTotal(t *testing.T) {
-	// worth is a worth of the millionths of a dollar given, unpriced as
-	// given, and of none priced where they're fewer than none.
+	// Fewer than zero millionths is a worth with none of it priced.
 	worth := func(millionths int64, unpriced ...string) views.Worth {
 		w := views.Worth{Unpriced: unpriced}
 		if millionths >= 0 {
@@ -403,10 +371,6 @@ func TestASessionsRowsWorthAddsUpToTURNSTotal(t *testing.T) {
 	}
 }
 
-// The figures a session's page bounds are said whole to their most and,
-// past it, as the most and "+", never wider than their widest: a turn's
-// worth to $999.99; and an account's row's requests to 99,999 and its worth
-// to $9999.99.
 func TestAPagesBoundFiguresSayTheyrePastTheirMost(t *testing.T) {
 	cents := func(n int64, unpriced ...string) views.Worth {
 		return views.Worth{Amount: new(ledger.Picodollars(n) * (ledger.Dollar / 100)), Unpriced: unpriced}
@@ -447,8 +411,6 @@ func TestAPagesBoundFiguresSayTheyrePastTheirMost(t *testing.T) {
 	}
 }
 
-// centsOf adds up worths said to the cent, as "$1.23", "$1.23+", "<$0.01" or
-// "unpriced", the last two none, in cents.
 func centsOf(said []string) int {
 	sum := 0
 	for _, s := range said {
@@ -460,9 +422,6 @@ func centsOf(said []string) int {
 	return sum
 }
 
-// A turn took the minutes from the one it started in to the one it ended
-// in, both counted, as the frames count them; one going, to the one now is
-// in.
 func TestATurnTookTheMinutesItSpansBothEndsCounted(t *testing.T) {
 	now := local(14, 42, 7)
 	tests := []struct {
@@ -501,9 +460,6 @@ func TestATurnsToolsAreTheThreeItCalledMost(t *testing.T) {
 	}
 }
 
-// A turn's tools at their widest are the three it names, each Claude Code's
-// widest tool, called 999 times; and its worth at its widest, $999.99 part
-// unpriced, or unpriced.
 func TestATurnsToolsAndWorthAtTheirWidest(t *testing.T) {
 	if got, want := views.ToolsSaidWidest(), "AskUserQuestion ×999, AskUserQuestion ×999, AskUserQuestion ×999"; got != want {
 		t.Errorf("ToolsSaidWidest = %q, want %q", got, want)
@@ -533,9 +489,6 @@ func TestATurnsToolsAndWorthAtTheirWidest(t *testing.T) {
 	}
 }
 
-// A turn's took is held to four characters, whole and never wider than
-// TookSaidWidest, however long it ran: minutes to 999, then hours to 99,
-// then days.
 func TestATurnsTookIsWholeHoweverLongItRan(t *testing.T) {
 	start := time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -583,9 +536,6 @@ func TestTheWindowsASessionTookPointsOfAreNamedTheWeekFirst(t *testing.T) {
 	}
 }
 
-// A window's points are said whole to 999 in an account's row, and past it
-// as 999+, wide and short, and at their widest so; the session verb's
-// PointsSaid says them whole however many.
 func TestAWindowsPointsAreHeldTo999Plus(t *testing.T) {
 	tests := []struct {
 		points      int
@@ -612,10 +562,6 @@ func TestAWindowsPointsAreHeldTo999Plus(t *testing.T) {
 	}
 }
 
-// Each window's points are words apart, the first leading with ≈ and each
-// after it with ·, their points a figure, so a row short of room leaves
-// whole windows off its end; a phone says them short. Each says the window
-// whose key PointsKeys gives in its place, none that rounds to none.
 func TestTheWindowsASessionTookPointsOfAreWordsApartWideAndShort(t *testing.T) {
 	points := map[string]int{"7d": 6, "5h": 1, "7d_oi": 2, "7d_sonnet": 0}
 	if got, want := (views.SessionAccount{Points: points}).PointsKeys(), []string{"7d", "5h", "7d_oi"}; !slices.Equal(got, want) {

@@ -15,21 +15,14 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// errUnread is why a launch can't read the config, as when an upgrade's
-// stricter rules refuse the one the running router took.
 var errUnread = errors.New("invalid config /home/tester/.config/switchboard/config.toml:\naccount \"work\": its label is longer than 100 characters")
 
-// What stderr hears where the config can't be read: that, and why, and
-// claude starting through the running router, or without switchboard.
 const (
 	unreadSaid     = "switchboard: couldn't read the config (invalid config /home/tester/.config/switchboard/config.toml) — "
 	throughRunning = unreadSaid + "starting claude through the running router\n"
 	unreadUnaided  = unreadSaid + "starting claude without it\n"
 )
 
-// naming returns r, its status document naming accounts, in their order, the
-// one whose id is primary the primary, none where it's "", each with a usable
-// token of its own and nothing holding it back.
 func (r *fakeRouter) naming(primary string, accounts ...config.Account) *fakeRouter {
 	r.doc = status.Document{Primary: primary}
 	for _, a := range accounts {
@@ -38,8 +31,6 @@ func (r *fakeRouter) naming(primary string, accounts ...config.Account) *fakeRou
 	return r
 }
 
-// unreadRoute is a launch through r where the config can't be read, pinned to
-// account unless it's "", the accounts being those r's status document names.
 func unreadRoute(r *fakeRouter, account string) launch.Route {
 	return launch.Route{
 		Token:    testTokens.Read,
@@ -75,9 +66,6 @@ func TestRunUnreadRoutesThroughTheRunningRouter(t *testing.T) {
 			if want := append([]string{"claude"}, args...); got.path != h.claude || !slices.Equal(got.argv, want) {
 				t.Errorf("started %s as %q, want %s as %q", got.path, got.argv, h.claude, want)
 			}
-			// The base URL is where the router says it listens, there being no
-			// config to say otherwise; the token the primary's, as the router's
-			// document names it.
 			want := map[string]string{
 				"HOME":                             "/home/tester",
 				"PATH":                             path,
@@ -128,9 +116,7 @@ func TestRunUnreadRoutesThroughAnUnhealthyRouter(t *testing.T) {
 func TestRunUnreadChoosesTheTokenAsTheRoutersDocumentSays(t *testing.T) {
 	reordered := []config.Account{accounts[2], accounts[1], accounts[0]}
 	tests := []struct {
-		name string
-		// primary is the account the router's document names the primary, of
-		// accounts, in its order; account the one the launch is pinned to.
+		name     string
 		primary  string
 		accounts []config.Account
 		account  string
@@ -187,8 +173,6 @@ func TestRunUnreadStartsASessionAsRunDoes(t *testing.T) {
 }
 
 func TestRunUnreadStartsWithoutSwitchboardWhereNoAccountTheRouterNamesCanBeStartedOn(t *testing.T) {
-	// What stderr hears of the router that answers, so claude starting
-	// without switchboard isn't read as the router being down.
 	const (
 		unsaid    = unreadSaid + "the running router doesn't say which accounts it routes for — starting claude without it\n"
 		tokenless = unreadSaid + "the running router names no account with a usable token — starting claude without it\n"
@@ -196,8 +180,8 @@ func TestRunUnreadStartsWithoutSwitchboardWhereNoAccountTheRouterNamesCanBeStart
 	tests := []struct {
 		name   string
 		router *fakeRouter
-		// tokens are the token files there are, testTokens unless given;
-		// undocumented takes away the way to ask for the router's document.
+		// nil tokens means testTokens. If undocumented, the router can't be
+		// asked for its document.
 		tokens       tokenstest.Files
 		undocumented bool
 		wantSaid     string
@@ -265,10 +249,6 @@ func TestRunUnreadStartsWithoutSwitchboardWhereNoAccountTheRouterNamesCanBeStart
 	}
 }
 
-// Where the config can't be read, a router slow to send the status document
-// that names its accounts holds the launch up for a second at most, after
-// which claude starts without switchboard, as where the document can't be
-// had.
 func TestRunUnreadWaitsASecondAtMostForTheRoutersDocument(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		inherited := []string{"HOME=/home/tester"}
@@ -295,9 +275,8 @@ func TestRunUnreadWaitsASecondAtMostForTheRoutersDocument(t *testing.T) {
 
 func TestRunUnreadStartsWithoutSwitchboardWhereTheRouterCantBeRoutedThrough(t *testing.T) {
 	tests := []struct {
-		name   string
-		router *fakeRouter
-		// wantState is how the log names the router's state.
+		name      string
+		router    *fakeRouter
 		wantState string
 	}{
 		{name: "not running", router: notRunning(), wantState: `router="not running"`},

@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// pooled is a config of work in pool b2n8, Default, and of the pools given
-// after it, each a [[pool]] table as written.
 func pooled(pools ...string) string {
 	return fmt.Sprintf("upstream = %q\n\n[[account]]\nid    = \"work\"\nlabel = \"Work\"\npool  = \"b2n8\"\n\n", upstream) + strings.Join(pools, "\n")
 }
@@ -22,10 +20,6 @@ const (
 	acmePool    = "[[pool]]\nid    = \"q7mt\"\nlabel = \"Acme\"\ndirs  = [\"/Code/acme\"]\n"
 )
 
-// An account added naming no pool goes in the pool the verbs act on, as
-// accounts add adds one without --pool: the only pool, fenced or not, else
-// the unfenced one; one naming its pool goes in it. CheckNew says so before
-// anything's taken, and Add adds it there.
 func TestAnAccountNamingNoPoolGoesInThePoolTheVerbsActOn(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -63,9 +57,6 @@ func TestAnAccountNamingNoPoolGoesInThePoolTheVerbsActOn(t *testing.T) {
 	}
 }
 
-// Where every pool is fenced, an account naming no pool has none to go in:
-// CheckNew refuses it, naming the pools, and Add refuses it before it asks
-// for the token, saving nothing.
 func TestAnAccountNamingNoPoolIsRefusedWhereEveryPoolIsFenced(t *testing.T) {
 	fenced := pooled(fencedPool, acmePool)
 	w := newWorld(t, fenced)
@@ -92,9 +83,6 @@ func TestAnAccountNamingNoPoolIsRefusedWhereEveryPoolIsFenced(t *testing.T) {
 	w.checkNoRecord(t)
 }
 
-// An account naming a pool the config doesn't configure, with pools or
-// without, is refused by CheckNew, in the config's words, and by Add before
-// it asks for the token, saving nothing.
 func TestAnAccountNamingAPoolNotConfiguredIsRefused(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -126,7 +114,6 @@ func TestAnAccountNamingAPoolNotConfiguredIsRefused(t *testing.T) {
 	}
 }
 
-// isPoolNeeded reports whether err is a PoolNeededError.
 func isPoolNeeded(err error) bool {
 	_, ok := errors.AsType[*accounts.PoolNeededError](err)
 	return ok

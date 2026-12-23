@@ -15,14 +15,10 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// accountsRecord is where the accounts record is in root, a state directory
-// or a Mac's folder.
 func accountsRecord(root string) string {
 	return filepath.Join(root, "accounts.json")
 }
 
-// putRecord writes, in the state directory state, an accounts record of the
-// accounts given, last modified at modified.
 func putRecord(t *testing.T, state string, modified time.Time, accounts ...identity.Entry) {
 	t.Helper()
 	data, err := identity.Record{Accounts: accounts}.Encode()
@@ -32,8 +28,6 @@ func putRecord(t *testing.T, state string, modified time.Time, accounts ...ident
 	writeFile(t, accountsRecord(state), data, modified)
 }
 
-// exportedRecord is the accounts record in the folder of state's install in
-// dir, failing t where it can't be read.
 func exportedRecord(t *testing.T, state, dir string) []identity.Entry {
 	t.Helper()
 	record, err := identity.NewFile(folderOf(t, state, dir)).Read()
@@ -49,11 +43,6 @@ var (
 	side        = identity.Entry{ID: "m2x7", Label: "side", Added: recordAdded, Removed: recordAdded, Was: "side"}
 )
 
-// The accounts record is exported with the days, with its time, counting for
-// no day, each account configured marked so and labelled as it's
-// configured, so a Mac that doesn't configure it names it, and each removed
-// as the record labels it;
-// passed over while it's as it was, and written again once it changes.
 func TestTheAccountsRecordIsExportedLabelledCountingForNoDay(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	putRecord(t, state, summarisedAt, work, side)
@@ -94,9 +83,6 @@ func TestTheAccountsRecordIsExportedLabelledCountingForNoDay(t *testing.T) {
 	}
 }
 
-// The accounts record is written before any day's lines, so a sync carrying
-// the export in its order never has the days ahead of the record naming their
-// accounts; and export.json says the folder holds it.
 func TestTheAccountsRecordIsWrittenBeforeTheDaysAndSaidHeld(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	putRecord(t, state, summarisedAt, work)
@@ -119,10 +105,6 @@ func TestTheAccountsRecordIsWrittenBeforeTheDaysAndSaidHeld(t *testing.T) {
 	}
 }
 
-// A state directory without an accounts record exports none, and removes the
-// one exported before; export.json says a switchboard that makes ids
-// exported the folder, holding no record, so it's imported as of no account
-// to join.
 func TestNoAccountsRecordExportsNone(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	writeFile(t, summary(state, day1), []byte("{}\n"), summarisedAt)
@@ -141,7 +123,6 @@ func TestNoAccountsRecordExportsNone(t *testing.T) {
 	}
 }
 
-// An accounts record that can't be read fails the export, saying so.
 func TestAnAccountsRecordThatCantBeReadFailsTheExport(t *testing.T) {
 	state, dir := t.TempDir(), t.TempDir()
 	writeFile(t, accountsRecord(state), []byte("{}\n"), summarisedAt)

@@ -16,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// Session reads as a Follower does: the session's lines filed by now, the
-// latest arrived first, of the days ledger.Spanning gives of the spans given.
 func (l filedLedger) Session(id string, within ...ledger.Span) iter.Seq[ledger.Held] {
 	return func(yield func(ledger.Held) bool) {
 		filed, spanned := linesInOrder(l.filed()), ledger.Spanning(within)
@@ -29,25 +27,13 @@ func (l filedLedger) Session(id string, within ...ledger.Span) iter.Seq[ledger.H
 	}
 }
 
-// joinsLate is how long the stream is deaf to a run's long request told of
-// late, as a dashboard started as it runs hears of it: by then it arrived
-// further back than the horizon the session is sealed behind.
+// Long enough that a request told of this late arrived behind the sealed
+// horizon.
 const joinsLate = 90 * time.Minute
 
-// pagedRun is a generated session as a page's run of feeds is given it: as
-// generatedRun makes it, each of its requests of its own conversation, or
-// unclassed, serving the prompt before or a new one, its side requests and
-// compactions the prompt then, a subagent's naming any prompt so far, as
-// only its first request's counts, and now and then one naming none; each
-// answer of its own conversation stopping to call a tool or ending its
-// turn; of one in five, the long request the stream tells of told late, as
-// late says; of one in seven, a request of its own two days after the day
-// of its last, beginning another run of its days, and of another, one at
-// two in the morning of the day after, joining its run once its points
-// sealed past the day's start. Among them, other sessions' requests,
-// on its accounts and another, as othersOf makes them, from the day before
-// its first; and every answer reading its account's windows, as limitedOf
-// has them. The lines are in the order the ledger files them.
+// pagedRun's oddities: one run in five has a long request told of late, one in
+// seven begins another run of days two days on, and another joins its run at
+// 02:00 once points sealed past the day's start.
 func pagedRun(seed uint64) (lines []ledger.Line, late string) {
 	lines = promptedRun(seed)
 	if seed%5 == 1 {
@@ -74,8 +60,6 @@ func pagedRun(seed uint64) (lines []ledger.Line, late string) {
 	return lines, late
 }
 
-// promptedRun is a generated session as generatedRun makes it, its
-// requests serving prompts as pagedRun has them.
 func promptedRun(seed uint64) []ledger.Line {
 	lines := generatedRun(seed)
 	r := rand.New(rand.NewPCG(seed, 8))
@@ -102,12 +86,6 @@ func promptedRun(seed uint64) []ledger.Line {
 	return lines
 }
 
-// othersOf are other sessions' requests among a generated session's lines,
-// as the seed given makes them: on its accounts and another, from the day
-// before its first arrived until two hours after its last, some running
-// long, now and then one without an id, as from before requests had them;
-// and of one in six, one whose answer's headers came two hours before it
-// ended.
 func othersOf(seed uint64, lines []ledger.Line) []ledger.Line {
 	r := rand.New(rand.NewPCG(seed, 11))
 	order := arrivalOrder(lines)
@@ -137,13 +115,8 @@ func othersOf(seed uint64, lines []ledger.Line) []ledger.Line {
 	return others
 }
 
-// limitedOf has l's answer read its account's windows as they stand when
-// its headers came, a third of them before it ended: the five-hour window
-// and the week, every model's, each climbing through the window, every
-// account from its own use, now and then reading lower, as headers that
-// came late read; and Claude Sonnet's own week, read by its answers, and by
-// Claude Opus's from opusReads on, where that's given, as a model first
-// reads a window only some models share.
+// Readings now and then fall, as late headers read, and Opus reads Sonnet's week
+// only from opusReads, as a model first reads a shared window.
 func limitedOf(l *ledger.Line, r *rand.Rand, opusReads time.Time) {
 	if r.IntN(3) == 0 {
 		first := l.TotalMS / int64(2+r.IntN(4))
@@ -173,7 +146,6 @@ func limitedOf(l *ledger.Line, r *rand.Rand, opusReads time.Time) {
 	}
 }
 
-// arrivalOrder are the indices of lines in the order they arrived.
 func arrivalOrder(lines []ledger.Line) []int {
 	order := make([]int, len(lines))
 	for i := range order {
@@ -183,12 +155,6 @@ func arrivalOrder(lines []ledger.Line) []int {
 	return order
 }
 
-// paging is a run of feeds of the store over a generated session whose page
-// is open, as the watch feeds it a read of the ledger's tail at each look,
-// the page taking in what the read gained and its session as the store
-// holds it: the session's lines, as filed, and the request the stream
-// tells of late; the store and the page; when it was last fed; the turn
-// open, 0 till one is; and the hard moments the runs met.
 type paging struct {
 	t      *testing.T
 	seed   uint64
@@ -200,13 +166,11 @@ type paging struct {
 	fed    time.Time
 	open   int
 	met    map[string]bool
-	// untold are the requests the stream never tells of: in one run in
-	// three, each subagent's first.
+	// Requests the stream never tells of: in one run in three, each subagent's
+	// first.
 	untold map[string]bool
 }
 
-// untoldOf are the requests of lines the stream never tells of, as paging's
-// untold has them, of the run of the given seed.
 func untoldOf(lines []ledger.Line, seed uint64) map[string]bool {
 	untold := make(map[string]bool)
 	if seed%3 != 2 {
@@ -221,12 +185,6 @@ func untoldOf(lines []ledger.Line, seed uint64) map[string]bool {
 	return untold
 }
 
-// streamAt is what the stream tells at now of the session's requests: each
-// in flight, sent moments after it arrived, and each ended since the last
-// look, as the stream holds a request till a read of the ledger's tail
-// reads its line, but an IdleHour after it ended at most, as the watch lets
-// it go by the clock; but the one it never tells of, and the one it tells
-// of late, untold for joinsLate after it arrived.
 func (p *paging) streamAt(now time.Time) Stream {
 	s := Stream{Live: true, Requests: make(map[string]Told)}
 	for _, l := range p.lines {
@@ -246,8 +204,6 @@ func (p *paging) streamAt(now time.Time) Stream {
 	return s
 }
 
-// opened is the page with its turn open, as the watch opens it at now: its
-// newest, read through l as live builds the page.
 func (p *paging) opened(l LedgerSession, live PageLive) {
 	turns := len(p.page.worked(live).tally.turns)
 	if turns == 0 {
@@ -258,11 +214,6 @@ func (p *paging) opened(l LedgerSession, live PageLive) {
 	p.page = p.page.Turned(p.page.ReadTurn(l, live))
 }
 
-// checkTurn holds the turn open, opened at now, between feeds, to the turn
-// of the page read whole at now, of every line l files, as the stream
-// tells: row for row, in order, each of the same request, by its line or
-// as the stream told of it alike, those whose lines the store has yet to
-// be fed among them.
 func (p *paging) checkTurn(now time.Time, l filedLedger, stream Stream) {
 	p.t.Helper()
 	if p.page.turn == nil {
@@ -294,8 +245,6 @@ func (p *paging) checkTurn(now time.Time, l filedLedger, stream Stream) {
 	}
 }
 
-// untoldSince notes where a line filed, among those given, since the last
-// feed, is of a request the stream never told of: a subagent's first.
 func (p *paging) untoldSince(filed []ledger.Line, stream Stream) {
 	fed := filedLedger{lines: p.lines, now: p.fed}.filed()
 	for _, l := range filed {
@@ -306,16 +255,6 @@ func (p *paging) untoldSince(filed []ledger.Line, stream Stream) {
 	}
 }
 
-// look feeds the store a read of the ledger's tail at now, as the watch
-// does with the page open: what the ledger filed since the last look,
-// today's, or where again says, every one of today's again, as a read
-// afresh gives them, and each earlier day that gained a line read again
-// whole; the page rolled on to the day, as On has it, its turn open taking
-// the lines in, as TurnOf has it, then its session as the store holds it,
-// as Held has it. The page is held to the page of every line filed, held
-// whole, its turn open of every line of the session, as check has it; and,
-// where the look comes on a later day than the last, so first, as it's
-// built before the feed, as checkHeldOn has it.
 func (p *paging) look(now time.Time, again bool) {
 	p.t.Helper()
 	today := Today(now)
@@ -360,14 +299,6 @@ func (p *paging) look(now time.Time, again bool) {
 	p.check(now, l, stream)
 }
 
-// notePoints notes the hard moments of its points a feed meets, the session
-// held before it as before, giving the lines given, whole saying whether it
-// read the session whole, the session held after it as after: its points
-// sealed across midnight; answers held of a day it made no request on, for
-// it to join its days; a run of its days done as a later one began; and the
-// session read whole as a line read before what its points sealed and ended
-// after came, or as a model first read a window only some models share,
-// sealed.
 func (p *paging) notePoints(before *heldSession, given []ledger.Held, whole bool, after *heldSession) {
 	if before == nil {
 		return
@@ -406,8 +337,6 @@ func (p *paging) notePoints(before *heldSession, given []ledger.Held, whole bool
 	}
 }
 
-// readAtOnce reports whether two of lines, answers of the same account,
-// were read at the same moment, their windows reading otherwise.
 func readAtOnce(lines []ledger.Line) bool {
 	read := make(map[string]map[string]bool)
 	for i := range lines {
@@ -424,9 +353,6 @@ func readAtOnce(lines []ledger.Line) bool {
 	return false
 }
 
-// readWhole is a read of every line l files for the page of the session s:
-// its lines, and every account's answers, by the date of the day each is
-// filed on.
 func (l filedLedger) readWhole(now time.Time) SessionsRead {
 	filed := l.filed()
 	read := linesRead(now, "s", slices.DeleteFunc(slices.Clone(filed), func(line ledger.Line) bool { return line.Session != "s" }))
@@ -436,17 +362,12 @@ func (l filedLedger) readWhole(now time.Time) SessionsRead {
 	return read
 }
 
-// linesRead is a read at now of the session with the given id, of its lines
-// alone, resting on none, as a ledger holding no digest gives them, and of
-// no account's answers.
 func linesRead(now time.Time, id string, lines []ledger.Line) SessionsRead {
 	read := readOn(nil, Today(now))
 	read.sessions = ledger.SessionsWhole(map[string][]ledger.Line{id: lines})
 	return read
 }
 
-// dayOf is every line l files on the day with the given date, as a day
-// read again whole gives them.
 func (l filedLedger) dayOf(date string) []ledger.Held {
 	var day []ledger.Held
 	for _, line := range l.filed() {
@@ -457,13 +378,6 @@ func (l filedLedger) dayOf(date string) []ledger.Held {
 	return day
 }
 
-// note notes the hard moments a feed at now meets, the session held before
-// it as before, the stream telling what stream does, whole saying whether
-// it read the session whole: a request in flight among its lines; a
-// subagent's request in a turn other than its prompt's; an idle gap folded;
-// its stretches told by its own conversation's once a request of it came
-// after others; midnight; and a session read whole as the stream told late
-// of a request that arrived behind its horizon.
 func (p *paging) note(now time.Time, before *heldSession, stream Stream, whole bool) {
 	if len(stream.Requests) > 0 {
 		p.met["a request in flight"] = true
@@ -498,10 +412,6 @@ func (p *paging) note(now time.Time, before *heldSession, stream Stream, whole b
 	}
 }
 
-// check holds the page, fed at now, to the page of every line l files, held
-// whole, as the stream tells, its turn open of every line of the session,
-// the prompt the page read it for: page, story, turn's requests and until
-// when it stands, alike.
 func (p *paging) check(now time.Time, l filedLedger, stream Stream) {
 	p.t.Helper()
 	read := l.readWhole(now)
@@ -523,13 +433,6 @@ func (p *paging) check(now time.Time, l filedLedger, stream Stream) {
 	}
 }
 
-// checkHeldOn holds the page, held across midnight and built at now, before
-// its store's next feed, to the page built whole at now of every line filed
-// by the last feed: priced at once at the new day's prices, as one read
-// whole is, where a model its lines asked for costs otherwise on it, its
-// tally kept in tokens. A page the stream has to be read whole, as
-// joinedLate has it, builds none to hold. Its turn open's requests aren't
-// held to the whole's, as they may hold lines filed since the last feed.
 func (p *paging) checkHeldOn(now time.Time) {
 	p.t.Helper()
 	live := PageLive{Stream: p.streamAt(now), Now: now}
@@ -552,31 +455,11 @@ func (p *paging) checkHeldOn(now time.Time) {
 	}
 }
 
-// sentAlike is b, its story's times held as SentAt holds them, so pages
-// sealed apart are held alike by the times they tell.
 func sentAlike(b BuiltPage) BuiltPage {
 	b.Story.Sent = SentAt(slices.Collect(b.Story.Sent.All())...)
 	return b
 }
 
-// The page of a session, its session held in the store fed a read of the
-// ledger's tail at each look, its requests sealed behind its horizon and
-// tallied once, is after each the page built whole of every line filed, as
-// the stream tells: of generated sessions with requests in flight among its
-// lines, subagents counting in their first request's turn across others,
-// idle gaps folded, its stretches told by its own conversation once one
-// comes after others, across midnight, a model's prices changing on the
-// new day, held across it, and a stream row joining late, behind its
-// horizon. Past midnight, it's so before the store's feed too, priced at the
-// new day's prices at once, as one read whole is. The turn it
-// opens, read from the ledger as it opens, its lines taken in as they come,
-// is the turn's every request. Its points, sealed as its requests are, are
-// those of the page built whole: of its accounts' every request, other
-// sessions' among them, from the day before its first; a run of its days
-// across midnight, and another begun after a day without; readings read at
-// once; today's lines given again afresh; and the page read whole as a model
-// first reads a window only some models share, sealed, or as an answer read
-// before what its points sealed comes after.
 func TestThePageFedLookByLookIsThePageBuiltWhole(t *testing.T) {
 	t.Parallel()
 	prices := changingPrices()
@@ -621,12 +504,6 @@ func TestThePageFedLookByLookIsThePageBuiltWhole(t *testing.T) {
 	}
 }
 
-// A page's points take each line as often as the ledger's files hold it
-// when today's lines are given again, as a read of today afresh gives them
-// once its file is replaced: another session's lines without ids, sharing
-// each rise with the session's, one sealed and one held open filed twice,
-// and lines new since among them, two alike, each taken in. Its points are
-// the page's read whole, and nothing is read whole for them.
 func TestAPagesPointsTakeLinesWithoutIDsGivenAgainAsOftenAsFiled(t *testing.T) {
 	start := time.Date(2026, 10, 7, 10, 0, 0, 0, time.Local)
 	reset := strconv.FormatInt(start.Add(5*time.Hour).Unix(), 10)
@@ -672,11 +549,6 @@ func TestAPagesPointsTakeLinesWithoutIDsGivenAgainAsOftenAsFiled(t *testing.T) {
 	}
 }
 
-// The store holding a session untallied, as the List holds it, takes it as
-// the page opened on it holds it, read whole as it opened, reading none of
-// it again, and the page holds it as the store does from then on; once the
-// page is no longer wanted, the store keeps the session as the List wants
-// it, letting go of its page's tally. A store not holding it reads it whole.
 func TestTheStoreTakesThePagesSessionInPlaceOfOneUntallied(t *testing.T) {
 	lines := generatedSession(3)
 	now := ended(&lines[len(lines)-1]).Add(time.Minute)
@@ -706,10 +578,6 @@ func TestTheStoreTakesThePagesSessionInPlaceOfOneUntallied(t *testing.T) {
 	}
 }
 
-// A page's folds take requests that arrived to the millisecond together in
-// the one order, by when each ended, then by its id, however its lines were
-// read: its turns, the accounts it ran on, why each model goes where it
-// does, and where each went last, alike.
 func TestAPageTakesRequestsTiedToTheMillisecondInTheOneOrder(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local).UTC()
 	line := func(id, prompt, account, reason string, totalMS int64) ledger.Line {
@@ -743,9 +611,6 @@ func TestAPageTakesRequestsTiedToTheMillisecondInTheOneOrder(t *testing.T) {
 	}
 }
 
-// A page's story tells when each request went upstream exactly, whatever
-// the year it arrived in, as nanoseconds since the epoch alone don't hold
-// before 1678 or after 2262: of requests sealed and open alike.
 func TestAPagesStoryTellsWhenARequestWentUpstreamWhateverItsYear(t *testing.T) {
 	long, now, far := time.Date(1500, 3, 1, 12, 0, 0, 0, time.UTC), time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC), time.Date(2400, 3, 1, 12, 0, 0, 0, time.UTC)
 	line := func(id string, at time.Time) ledger.Line {
@@ -764,8 +629,6 @@ func TestAPagesStoryTellsWhenARequestWentUpstreamWhateverItsYear(t *testing.T) {
 	}
 }
 
-// A story's times are given oldest first, those sealed and the rest
-// between each other however they fall.
 func TestAStorysTimesAreGivenOldestFirstSealedOrNot(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	minutes := func(ms ...int) []time.Time {
@@ -781,9 +644,6 @@ func TestAStorysTimesAreGivenOldestFirstSealedOrNot(t *testing.T) {
 	}
 }
 
-// Times held as nanoseconds since the epoch are held so while every one
-// falls in the years those hold, and each as an instant once one doesn't,
-// exactly, those held before among them.
 func TestUpstreamTimesHoldEachExactlyWhateverItsYear(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 123, time.UTC)
 	far := time.Date(2400, 3, 1, 12, 0, 0, 0, time.UTC)
@@ -802,10 +662,6 @@ func TestUpstreamTimesHoldEachExactlyWhateverItsYear(t *testing.T) {
 	}
 }
 
-// A turn open holds, of the lines the ledger gains as it's open, only those
-// that may be its own: its session's requests naming its prompt, and every
-// subagent's, as a subagent's first request may land after those its page
-// knows of; never another turn's, nor another session's.
 func TestATurnOpenHoldsOnlyTheLinesThatMayBeItsOwn(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id, prompt, agent, session string, minutes int) ledger.Line {
@@ -835,13 +691,6 @@ func TestATurnOpenHoldsOnlyTheLinesThatMayBeItsOwn(t *testing.T) {
 	}
 }
 
-// A turn open holds a request's line with an id once, however many times
-// the reads it takes in give it, at once or one after another; one of the
-// same id that arrived at another moment is another request's, as an id is
-// unique only while the router that gave it runs, and is held too. One
-// without an id is held as often as a read gives it beyond those the turn
-// holds alike: a line read again, once; one a read gives twice, as the
-// ledger's files hold it twice, twice.
 func TestATurnOpenHoldsEachLineAsItsKeyKnowsIt(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id string, minutes int) ledger.Line {
@@ -887,11 +736,6 @@ func TestATurnOpenHoldsEachLineAsItsKeyKnowsIt(t *testing.T) {
 	}
 }
 
-// A count of a turn's session's tokens is none of its requests, as
-// ledger.Line.Counted counts none, though it names the turn's prompt, or a
-// subagent sent it: the turn read holds none, nor grown by the lines the
-// ledger gains, its rows show none, and the Log wants no session for a count
-// alone.
 func TestACountOfATurnsSessionIsNoneOfItsRequests(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id, kind, agent, session string, minutes int) ledger.Line {
@@ -922,25 +766,15 @@ func TestACountOfATurnsSessionIsNoneOfItsRequests(t *testing.T) {
 	}
 }
 
-// sessionGiving is a session's lines as a ledger gives them, newest first,
-// given as they are, whatever the session asked for, of a ledger holding no
-// day's rows.
 type sessionGiving struct {
 	noRows
 	lines []ledger.Held
 }
 
-// Session gives g's lines, as they are.
 func (g sessionGiving) Session(string, ...ledger.Span) iter.Seq[ledger.Held] {
 	return slices.Values(g.lines)
 }
 
-// A turn decodes none of the lines it's given that mine passes over,
-// another session's, a check or a count of its own, or its session's
-// request of another turn, reading its lines or taking in those the ledger
-// gains: decoding a line allocates, as its usage and its windows are read,
-// so a turn given a thousand such lines allocates no more than one given
-// none of them, but for less than one allocation a line.
 func TestATurnDecodesOnlyTheLinesThatMayBeItsOwn(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	own := ledger.Line{
@@ -984,12 +818,6 @@ func TestATurnDecodesOnlyTheLinesThatMayBeItsOwn(t *testing.T) {
 	}
 }
 
-// mine answers of a line's facts, read of it undecoded, as of its record's,
-// over generated runs, each line of every kind, of its session and of none:
-// its facts are its record's, and mine takes it alike of both, for a turn
-// open of its session and of another, on its prompt, another of the run's
-// and none, whether it arrived before the turn began or since. So a line is
-// passed over undecoded by the one rule its record is judged by.
 func TestMineJudgesALinesFactsAsItsRecords(t *testing.T) {
 	for seed := range uint64(20) {
 		lines, _ := pagedRun(seed)
@@ -1020,11 +848,6 @@ func TestMineJudgesALinesFactsAsItsRecords(t *testing.T) {
 	}
 }
 
-// A turn open counts a subagent's requests in it as the page read whole
-// does, though the subagent's first request, naming the turn's prompt, is
-// untold by the stream and filed only after its next, naming another, was
-// fed: the turn opened before that first request's line lands, the store
-// fed it after; and opened after it lands, before the store is fed it.
 func TestATurnCountsASubagentWhoseFirstLineLandsLateInIt(t *testing.T) {
 	t0 := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id, prompt, agent string, minutes float64, took time.Duration) ledger.Line {
@@ -1071,14 +894,6 @@ func TestATurnCountsASubagentWhoseFirstLineLandsLateInIt(t *testing.T) {
 	}
 }
 
-// A turn open between feeds counts a subagent's requests in the turn its
-// first request names, as the page read whole does, though that first
-// request, untold by the stream, arrived before the turn began and was filed
-// only since the store was last fed, after the subagent's next, naming the
-// turn's prompt: the turn shows none of the subagent's requests. Its read
-// holds that first request, and of the lines before the turn began none the
-// store was fed, and reads none from before the session's horizon but the
-// first.
 func TestATurnOpenBetweenFeedsCountsASubagentByAFirstRequestFiledSince(t *testing.T) {
 	t0 := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id, prompt, agent string, minutes float64, took time.Duration) ledger.Line {
@@ -1124,10 +939,6 @@ func TestATurnOpenBetweenFeedsCountsASubagentByAFirstRequestFiledSince(t *testin
 	}
 }
 
-// A turn's read takes in, of the lines that arrived before it began, back to
-// the horizon, a subagent's alone: never one naming its prompt that no
-// subagent sent, though it was filed only since the store was fed, so the
-// turn the store tallies began after it arrived.
 func TestATurnReadsNoLineNamingItsPromptFromBeforeItBegan(t *testing.T) {
 	t0 := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id, prompt string, minutes float64, took time.Duration) ledger.Line {
@@ -1152,11 +963,6 @@ func TestATurnReadsNoLineNamingItsPromptFromBeforeItBegan(t *testing.T) {
 	}
 }
 
-// A turn open given again the lines it holds, as a read afresh gives them,
-// takes none of them in again, and decodes none: a turn holding three
-// thousand of a subagent's lines, each of its id, is given them again for
-// fewer allocations than lines, as decoding one allocates, its usage and its
-// windows read.
 func TestATurnOpenDecodesNoLineItHoldsGivenAgain(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	line := func(id, agent string, ms int) ledger.Line {
@@ -1186,8 +992,6 @@ func TestATurnOpenDecodesNoLineItHoldsGivenAgain(t *testing.T) {
 	}
 }
 
-// readCounting reads a session's lines through the ledger it holds,
-// counting in read those it gives.
 type readCounting struct {
 	LedgerSession
 	read *int

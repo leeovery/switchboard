@@ -12,15 +12,10 @@ import (
 	"github.com/leeovery/switchboard/internal/dayfile"
 )
 
-// pastProjectsSize is a terminal short enough that eps's SESSIONS pages
-// its lines, the words after its last session among them.
 var pastProjectsSize = Size{Width: 160, Height: 24}
 
-// pastProjectsHarness is projectsHarness on Projects over last week, the
-// size given, eps chosen and ↑ and ↓ in its SESSIONS: its Friday's five
-// sessions, as epsSessions has them, and a session on its Monday, 21 Sep,
-// before the five days the ledger keeps, so SESSIONS says after its rows
-// that the days before are no longer kept.
+// The ledger keeps five days, so eps's session on Monday 21 Sep is before them, and
+// SESSIONS says after its rows that the days before are no longer kept.
 func pastProjectsHarness(t *testing.T, size Size) *harness {
 	t.Helper()
 	h := projectsHarness(t, dashboard.Projects)
@@ -44,8 +39,6 @@ func pastProjectsHarness(t *testing.T, size Size) *harness {
 	return h
 }
 
-// selectLast steps ↓ down eps's SESSIONS to its last session, failing the
-// test where it isn't eps's last.
 func selectLast(h *harness) {
 	h.t.Helper()
 	for range len(epsSessions) + 1 {
@@ -56,8 +49,6 @@ func selectLast(h *harness) {
 	}
 }
 
-// ↓ onto SESSIONS' last session shows the words after it too, as the
-// List's step does, from its top and from midway.
 func TestAStepOntoAProjectsLastSessionShowsTheWordsAfterIt(t *testing.T) {
 	for _, from := range []int{0, 2} {
 		h := pastProjectsHarness(t, pastProjectsSize)
@@ -74,9 +65,6 @@ func TestAStepOntoAProjectsLastSessionShowsTheWordsAfterIt(t *testing.T) {
 	}
 }
 
-// A row up with k from SESSIONS' foot, the last session selected and still
-// in view, holds there, through the looks after it; ↓ then shows the words
-// after it again.
 func TestARowUpFromAProjectsFootHoldsWithTheLastSessionSelected(t *testing.T) {
 	h := pastProjectsHarness(t, pastProjectsSize)
 	selectLast(h)
@@ -89,9 +77,7 @@ func TestARowUpFromAProjectsFootHoldsWithTheLastSessionSelected(t *testing.T) {
 	standsOnTheLast(h)
 }
 
-// A click on the last session, on SESSIONS' bottom row, selects it where it
-// is: SESSIONS doesn't scroll from under the pointer to show the words
-// after it; ↓ on it then shows them.
+// SESSIONS mustn't scroll from under the pointer to show the words after its last row.
 func TestAClickOnAProjectsLastSessionKeepsItUnderThePointer(t *testing.T) {
 	h := pastProjectsHarness(t, pastProjectsSize)
 	selectLast(h)
@@ -118,9 +104,6 @@ func TestAClickOnAProjectsLastSessionKeepsItUnderThePointer(t *testing.T) {
 	standsOnTheLast(h)
 }
 
-// standsOnTheLast presses ↓ on SESSIONS' last session, selected: the
-// selection stands at the end, and SESSIONS shows the words after it too,
-// as a step onto it does.
 func standsOnTheLast(h *harness) {
 	h.t.Helper()
 	last := epsSessions[0]

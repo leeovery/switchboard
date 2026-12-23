@@ -18,17 +18,13 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// The holds a refused read starts, as the router tells of them.
 var (
 	workLapsed       = ReadHeld{Account: "work", Refused: quota.SubscriptionEnded, Status: http.StatusForbidden}
 	workTokenRefused = ReadHeld{Account: "work", Refused: quota.TokenRefused, Status: http.StatusUnauthorized}
 )
 
-// A probe whose read the API refuses starts a hold, told of once, as it
-// starts, naming the account, why the API refused it as the cards say it,
-// and the status it answered with: a read refused again while it holds, for
-// either cause, tells nothing new, and a read that fails otherwise neither
-// starts one nor, after one, lifts it.
+// A read refused again while the hold lasts tells nothing new, and one that
+// fails otherwise neither starts a hold nor lifts one.
 func TestAReadRefusedTellsOfTheHoldItStartsOnce(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -69,9 +65,6 @@ func TestAReadRefusedTellsOfTheHoldItStartsOnce(t *testing.T) {
 	}
 }
 
-// A session that moves off a held account says why the API refused its
-// read, and is counted in the hold's event, which a clean read lifts as room
-// again, naming the cause that lifted.
 func TestAHoldCountsTheSessionsItMovesAndRoomAgainTellsItsLift(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -110,10 +103,6 @@ func TestAHoldCountsTheSessionsItMovesAndRoomAgainTellsItsLift(t *testing.T) {
 	}
 }
 
-// A hold the state file kept, told of before, is told of again by nothing
-// as the router starts once more, neither event nor notification, nor as its
-// read is refused again: its lift is room again all the same, and posts as
-// room again does.
 func TestAHoldKeptAcrossARestartIsToldOfAgainByNothing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), stateFileName)
 	clock := &testClock{now: start}
@@ -141,21 +130,16 @@ func TestAHoldKeptAcrossARestartIsToldOfAgainByNothing(t *testing.T) {
 	}
 }
 
-// A hold told before a restart, whose account's token changed while the
-// router was down, lifted then, as a new token lifts a hold: the first look
-// that finds the account with room tells that lift as room again, with the
-// hold's cause, as one lifted while the router ran is told; one out of quota
-// as the router starts waits for its quota to come back.
+// The new token lifted the hold, so the first look that finds room tells it
+// with the hold's cause. An account that's out of quota waits for that to come
+// back.
 func TestAHoldLiftedByANewTokenWhileTheRouterWasDownIsToldAsItsRoomAgain(t *testing.T) {
 	tests := []struct {
 		name string
-		// kept are the windows the state file keeps of work.
 		kept []quota.Window
-		// quotaBack has work's quota come back after the first looks, nil
-		// where it had room all along.
+		// nil if work had room all along.
 		quotaBack func(h *restarting)
-		// windows are those room again names as having held work back.
-		windows []string
+		windows   []string
 	}{
 		{name: "with room as the router starts", kept: []quota.Window{session, soonWeek}},
 		{
@@ -190,10 +174,6 @@ func TestAHoldLiftedByANewTokenWhileTheRouterWasDownIsToldAsItsRoomAgain(t *test
 	}
 }
 
-// A hold the state file kept that was never told of, as a router from
-// before kept it, is told of once as the router starts, from when it began,
-// and posts nothing, as its news is old; a restart after tells it again by
-// nothing.
 func TestAHoldKeptButNeverToldIsToldOnceAsTheRouterStarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), stateFileName)
 	clock := &testClock{now: start}
@@ -226,23 +206,17 @@ func TestAHoldKeptButNeverToldIsToldOnceAsTheRouterStarts(t *testing.T) {
 	}
 }
 
-// restarting is a router started on a state file, with what it heard and
-// what it posted.
 type restarting struct {
 	r        *Router
 	heard    []Event
 	notifier *noting
 }
 
-// restarted starts a router on the state file at path, on clock, its
-// notifications of limits and room again on.
 func restarted(t *testing.T, clock *testClock, path string) *restarting {
 	t.Helper()
 	return restartedOn(t, clock, path, testTokens)
 }
 
-// restartedOn starts a router on the state file at path, as restarted does,
-// its accounts holding the tokens files hold.
 func restartedOn(t *testing.T, clock *testClock, path string, files tokenstest.Files) *restarting {
 	t.Helper()
 	h := &restarting{notifier: &noting{}}
@@ -255,8 +229,7 @@ func restartedOn(t *testing.T, clock *testClock, path string, files tokenstest.F
 	return h
 }
 
-// looks has the router look at the accounts n times, as recent and the
-// notifications do, the notifications taking what was told them first.
+// The notifications look first, as they take what's told first.
 func (h *restarting) looks(n int) {
 	for range n {
 		h.r.recent.look()
@@ -265,19 +238,15 @@ func (h *restarting) looks(n int) {
 	}
 }
 
-// A move off an account both at its limit and held by its read refused
-// counts in what its reason says held it there, one owner giving both: a
-// request that went out on it, in what its attempt there met, its limit or
-// its refusal, nothing where it met neither, as when it left for a new
-// token; one that didn't, in the hold's, as the hold holds it back whatever
-// else does.
+// A request that went out counts by what its attempt met, its limit or its
+// refusal, or neither. One that didn't counts in the hold, which holds it back
+// whatever else does.
 func TestAMoveOffALimitedAndHeldAccountCountsInWhatItsReasonSays(t *testing.T) {
 	tests := []struct {
 		name   string
 		tried  []Attempt
 		reason string
-		// held is what the move is held by, and counts the count of each
-		// kind of event the account's hold and limit told.
+		// counts are of each kind of event the account's hold and limit told.
 		held   Hold
 		counts map[string]int
 	}{
@@ -346,8 +315,7 @@ func TestAMoveOffALimitedAndHeldAccountCountsInWhatItsReasonSays(t *testing.T) {
 	}
 }
 
-// A hold the look that tells its lift didn't read, told since the look read
-// the accounts, holds on: the lift ends the hold before it alone.
+// The second hold was told after the look read the accounts.
 func TestALiftEndsNoHoldToldAfterTheLookReadTheAccounts(t *testing.T) {
 	k := newTelling(t)
 	k.reads(0.5, 0.5)
@@ -363,9 +331,8 @@ func TestALiftEndsNoHoldToldAfterTheLookReadTheAccounts(t *testing.T) {
 	}
 }
 
-// A move off a held account counts only in the account's newest hold, while
-// it holds: with the newest lifted, an older one left open never counts it,
-// and the move waits for the hold to come.
+// With the newest hold lifted, an older one left open never counts the move,
+// which waits for the next.
 func TestAMoveCountsInTheAccountsNewestHoldAlone(t *testing.T) {
 	k := newTelling(t)
 	k.reads(0.5, 0.5)
@@ -380,11 +347,8 @@ func TestAMoveCountsInTheAccountsNewestHoldAlone(t *testing.T) {
 	}
 }
 
-// A move a hold forced counts in the newest hold that began at or after the
-// refusals it was forced by, as its HeldSince says, whatever its own time: an
-// older hold left open, as one that lifted while its account was out of
-// quota, never takes it, and the move waits for its own hold; nor does a
-// move stamped before its hold began, but heard after, miss that hold.
+// HeldSince tells which hold it was, whatever the move's own time. A move
+// stamped before its hold began but heard after still counts in it.
 func TestAMoveCountsInTheHoldThatBeganWithItsRefusals(t *testing.T) {
 	t.Run("an older hold left open", func(t *testing.T) {
 		k := newTelling(t)
@@ -413,8 +377,6 @@ func TestAMoveCountsInTheHoldThatBeganWithItsRefusals(t *testing.T) {
 	})
 }
 
-// A lift ends the account's newest hold alone, an older one left open as it
-// was.
 func TestALiftEndsTheNewestHoldAlone(t *testing.T) {
 	k := newTelling(t)
 	k.reads(0.5, 0.5)
@@ -433,7 +395,6 @@ func TestALiftEndsTheNewestHoldAlone(t *testing.T) {
 	}
 }
 
-// heldCounts are the counts of the holds k keeps, the newest first.
 func heldCounts(k *telling) []int {
 	var counts []int
 	for _, e := range k.r.events() {
@@ -444,9 +405,8 @@ func heldCounts(k *telling) []int {
 	return counts
 }
 
-// A hold begun before the events files take an event back, told late as a
-// router from before kept it, is filed from as far back as they take one,
-// its true start in since, and reads back from the files.
+// The hold began further back than the events files take an event, so it's
+// filed as far back as they do, with its true start in Since.
 func TestAHoldToldLateIsFiledWhereTheFilesReadItBack(t *testing.T) {
 	clock := &testClock{now: start}
 	r := newTestRecent(clock)
@@ -469,8 +429,6 @@ func TestAHoldToldLateIsFiledWhereTheFilesReadItBack(t *testing.T) {
 	}
 }
 
-// A hold told late that doesn't say when it began is filed at now, as one
-// told as it starts is.
 func TestAHoldToldLateNotSayingWhenItBeganIsFiledAtNow(t *testing.T) {
 	r := newTestRecent(&testClock{now: start})
 	r.hear(ReadHeld{Account: "work", Refused: quota.SubscriptionEnded, Late: true})
@@ -481,9 +439,7 @@ func TestAHoldToldLateNotSayingWhenItBeganIsFiledAtNow(t *testing.T) {
 	}
 }
 
-// A refused read that starts a hold is news, which the state file keeps at
-// once, so a router stopped soon after doesn't tell it again; one refused
-// again while it holds is routine.
+// A router stopped soon after must not tell it again.
 func TestAHoldStartingIsSavedAtOnce(t *testing.T) {
 	var changes, routine changeCount
 	s := newState(testAccounts(), unpooled(), testPolicy, claude.Provider{}.Family, at(start), changes.hear, routine.hear)
@@ -500,9 +456,6 @@ func TestAHoldStartingIsSavedAtOnce(t *testing.T) {
 	}
 }
 
-// Once room again tells a hold's lift, its event ends there, so a move held
-// by the account's read refused after it waits for the hold that starts next
-// rather than counting in the one lifted.
 func TestAHoldLiftedEndsItsEventAndCountsNoMoveAfter(t *testing.T) {
 	k := newTelling(t)
 	k.reads(0.5, 0.5)
@@ -565,8 +518,8 @@ func TestAHoldCountsTheSessionsItMoved(t *testing.T) {
 	tests := []struct {
 		name  string
 		heard []Event
-		// forcedBy is the id of the hold's event each move heard is counted
-		// in, 0 for none, which counts them as wantCount and wantTo say.
+		// forcedBy is the id of the hold's event that counts the move, 0 for
+		// none.
 		forcedBy  int
 		wantCount int
 		wantTo    string
@@ -619,17 +572,13 @@ func TestAHoldCountsTheSessionsItMoved(t *testing.T) {
 	}
 }
 
-// Room again tells a hold's lift as a read comes back clean, or the account
-// goes out on another token, naming the cause of the last refusal while it
-// held, beside the windows that held it back too; never before both lift,
-// nor as a read fails otherwise, which leaves it held. An account never read
-// before its first read was refused has room again as its hold lifts, too.
+// It's told once both the hold and the quota have lifted, never as a read fails
+// otherwise. An account whose first read was refused is told too.
 func TestRoomAgainTellsAHoldsLift(t *testing.T) {
 	tests := []struct {
 		name string
-		// read has work read before its hold, unread where it's false; hold
-		// holds work back, as it's looked at, and free has it room again,
-		// as it's looked at once more.
+		// hold holds work back and free lets it go, with a look at the accounts
+		// after each.
 		read        bool
 		hold, free  func(k *telling)
 		wantWindows []string
@@ -720,9 +669,7 @@ func TestAHoldIsNeverLiftedByAReadThatFailsOtherwise(t *testing.T) {
 	}
 }
 
-// A hold is told of as it starts, as a limit is, whatever went out about its
-// account just before, under the setting a limit's notification posts under,
-// saying why and what to renew.
+// It's posted whatever went out about the account just before.
 func TestAHoldIsToldOfAsALimitIs(t *testing.T) {
 	const moved = "session one moved from 2 · two to 1 · one (moved by pin)"
 	tests := []struct {
@@ -765,16 +712,14 @@ func TestAHoldIsToldOfAsALimitIs(t *testing.T) {
 	}
 }
 
-// A hold's lift posts as room again does, whatever else held its account
-// back: a hold found as notifications first look, as the state file keeps
-// one across a restart, included.
+// That includes a hold found at the first look, as one kept across a restart.
 func TestRoomAgainOnceAHoldLifts(t *testing.T) {
 	withRoom := func(h *notifying) { h.read("2", h.session(0.2, 5*time.Hour), h.week(0.5, 3*day)) }
 	held := func(h *notifying) { probesEnd(h.state, "2", []error{errSubscriptionEnded}) }
 	tests := []struct {
 		name string
-		// before sets 2 up before notifications start, and bar holds it
-		// back after.
+		// before sets 2 up before notifications start, and bar holds it back
+		// after.
 		before, bar func(h *notifying)
 	}{
 		{name: "held as it runs", before: withRoom, bar: held},
@@ -799,15 +744,11 @@ func TestRoomAgainOnceAHoldLifts(t *testing.T) {
 	}
 }
 
-// heldOff is a session's requests of model moving off work, held by its
-// read refused, to the account with the id to.
 func heldOff(session, model, to string) Moved {
 	return Moved{Session: session, Model: model, From: "work", To: to, Reason: "moved: work had its read refused, its subscription ended", Held: HeldByRead}
 }
 
-// probeEnding has a probe of the account with the given id end as err says,
-// nil one that comes back clean, reading its windows as they stand, through
-// the router's probes, which tell of what it starts.
+// nil comes back clean, reading its windows as they stand.
 func probeEnding(r *Router, id string, err error) {
 	prober := r.probes.prober.(*stubProber)
 	token := r.accounts.only([]string{id})[0].token().Reveal()

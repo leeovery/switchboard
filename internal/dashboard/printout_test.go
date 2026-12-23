@@ -26,10 +26,6 @@ func TestThePrintoutRunsFromItsHeaderToItsKeyLine(t *testing.T) {
 	}
 }
 
-// An account that hasn't used a model's own window draws nothing on its row
-// of it, its cap's mark included, so the key names no cap of its in that
-// window: as usage --fable prints it, personal's reserve of 10% names no cap,
-// side by side or stacked, by window or by account.
 func TestAnUnusedWindowsRowDrawsNoCap(t *testing.T) {
 	doc := trio(account("personal", func(a *status.Account) { a.Reserve = 0.1 }))
 	m := doc.At(printNow, printPolicy)
@@ -54,9 +50,6 @@ func TestTheHeaderSaysWhenTheDocumentWasRead(t *testing.T) {
 	}
 }
 
-// The header is one line where what it says, as read, fits: the badge's
-// line, its day counted at the widest, 32 cells; two; and the status in
-// full as the moment has it, 50. So from 84 columns here.
 func TestTheHeaderTakesOneLineWhereWhatItSaysFits(t *testing.T) {
 	says := "● healthy  ·  6 sessions  ·  new sessions → ▲ side"
 	for _, width := range []int{84, 120} {
@@ -74,10 +67,6 @@ func TestTheHeaderTakesOneLineWhereWhatItSaysFits(t *testing.T) {
 	}
 }
 
-// At its widest, every part of the status said, a pin to every account,
-// whatever their names, unhealthy, a restart due, the header switches to
-// one line once as the width grows, and on one line says every part it says
-// on two, the restart's reason, free text, alone cut.
 func TestTheHeaderOnOneLineNeverSaysLessThanOnTwo(t *testing.T) {
 	labelled := func(work, personal, side string) status.Document {
 		label := func(id, l string) func(*status.Document) {
@@ -129,10 +118,6 @@ func TestTheHeaderOnOneLineNeverSaysLessThanOnTwo(t *testing.T) {
 	}
 }
 
-// The printout is printed once, so the header's form follows what it says:
-// each document's switches to one line once as the width grows, and a
-// longer status, pinned to every account, unhealthy, a restart due, where
-// it fits whole, further on.
 func TestTheHeadersFormFollowsWhatItSays(t *testing.T) {
 	longer := trio(pinnedTo("work", "personal", "side"), func(d *status.Document) {
 		d.Router.Healthy = false
@@ -232,21 +217,16 @@ func TestAPrintoutWithoutColourTellsStateByGlyphsAndBold(t *testing.T) {
 	}
 }
 
-// tokenGood has the account with the given id's token's year up at the time
-// given.
 func tokenGood(id string, until time.Time) func(*status.Document) {
 	return account(id, func(a *status.Account) { a.TokenGoodUntil = until.UTC() })
 }
 
-// nearlyUp are work's token's year up in 21 days, personal's on its last
-// day, and side's up an hour since, at printNow.
 var nearlyUp = []func(*status.Document){
 	tokenGood("work", printNow.AddDate(0, 0, 21).Add(time.Hour)),
 	tokenGood("personal", printNow.Add(time.Hour)),
 	tokenGood("side", printNow.Add(-time.Hour)),
 }
 
-// afterKeyLine are the rows of the printout after its key line.
 func afterKeyLine(t *testing.T, rows []string) []string {
 	t.Helper()
 	for i, r := range rows {
@@ -258,10 +238,6 @@ func afterKeyLine(t *testing.T, rows []string) []string {
 	return nil
 }
 
-// The printout ends, after its key line and a blank line, with a line for
-// each account whose token's year is up within 30 days, or is up, in the
-// document's order: its name, then what Detail tells of it, in either
-// layout. An account with more than 30 days left adds nothing.
 func TestThePrintoutEndsWithTheTokensWhoseYearIsNearlyUp(t *testing.T) {
 	want := []string{
 		"",
@@ -284,9 +260,6 @@ func TestThePrintoutEndsWithTheTokensWhoseYearIsNearlyUp(t *testing.T) {
 	}
 }
 
-// Narrower than its line, a token's line wraps at its spaces to the edge, as
-// Detail's does, each line after the first under the first's start; stacked,
-// its name a cell in, as its row's is.
 func TestThePrintoutsTokenLineWrapsAsDetailsDoes(t *testing.T) {
 	rows := textOf(printed(trio(nearlyUp[0]), 52, ByWindow))
 	want := []string{
@@ -299,8 +272,6 @@ func TestThePrintoutsTokenLineWrapsAsDetailsDoes(t *testing.T) {
 	}
 }
 
-// A token's line names its account as its row does, a label too long for
-// the name column cut with …, by window and by account.
 func TestThePrintoutsTokenLineNamesItsAccountAsItsRowDoes(t *testing.T) {
 	long := strings.Repeat("x", 30)
 	doc := trio(nearlyUp[0], account("work", func(a *status.Account) { a.Label = long }))
@@ -324,9 +295,6 @@ func TestThePrintoutsTokenLineNamesItsAccountAsItsRowDoes(t *testing.T) {
 	}
 }
 
-// A token's line is inked as Detail's: its words muted, what warns bold
-// accent.attention within 30 days and bold state.destructive on its last
-// day or once it's up, and switchboard setup in text.secondary.
 func TestThePrintoutsTokenLinesAreInkedAsDetailsAre(t *testing.T) {
 	m := trio(nearlyUp...).At(printNow, printPolicy)
 	c := growing(160)

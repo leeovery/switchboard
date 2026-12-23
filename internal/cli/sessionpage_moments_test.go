@@ -14,11 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// At each hard moment of the sessions, sessions <id> prints what the views
-// say of the session's page, read as the verb reads it, the router listing
-// what the moment lists, and no stream: what it's doing, when it started and
-// how it has run since, its time on each account, and how long each turn
-// took.
 func TestSessionsPrintsWhatItsPageSaysAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -45,10 +40,6 @@ func TestSessionsPrintsWhatItsPageSaysAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// pageWords are what the session with the given id's page says at the
-// moment hm, read from l as sessions reads it: what it's doing, by Said;
-// when it started and how it has run, by StartedSaid and RanSaid; its time
-// on each account, by Stays; and how long each turn took, by Took.
 func pageWords(l views.Ledger, hm viewstest.SessionMoment, id string) []string {
 	running := hm.Sessions
 	if hm.Unlisted {

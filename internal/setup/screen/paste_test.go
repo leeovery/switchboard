@@ -18,7 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// pasteCardOpened is the paste card as it opens, its field empty, typed in.
 var pasteCardOpened = []string{
 	"",
 	"       Paste the token you made with claude setup-token",
@@ -31,11 +30,8 @@ var pasteCardOpened = []string{
 	keysOf("enter save   esc cancel"),
 }
 
-// notMade is a making that ended as setup-token's error, saving nothing.
 var notMade = setup.Tokened{Result: setup.TokenNotMade, Shown: []string{"OAuth error: Request failed with status code 400"}}
 
-// pastingFor is frame 3's accounts, t pressed on personal, its making ending
-// as ends has it, then p pressed at the card that says so.
 func pastingFor(t *testing.T, ends setup.Tokened) *harness {
 	t.Helper()
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving}, ends: &ends}, 1)
@@ -45,7 +41,6 @@ func pastingFor(t *testing.T, ends setup.Tokened) *harness {
 	return h
 }
 
-// checkPasteRow checks the paste card's row, from its field's, reads want.
 func checkPasteRow(t *testing.T, h *harness, below int, want string) {
 	t.Helper()
 	_, rows := h.card()
@@ -54,10 +49,6 @@ func checkPasteRow(t *testing.T, h *harness, below int, want string) {
 	}
 }
 
-// p at every card that ends a making and offers it opens the paste card
-// for the same account, in the token card's place, its field empty: after
-// setup-token's error, a token refused, another account's, no Claude Code,
-// a token made but unread, or not saved.
 func TestPOpensThePasteCardFromEachEndThatOffersIt(t *testing.T) {
 	ends := map[string]setup.Tokened{
 		"setup-token's error": notMade,
@@ -82,9 +73,6 @@ func TestPOpensThePasteCardFromEachEndThatOffersIt(t *testing.T) {
 	}
 }
 
-// p before setup-token says it's made the token stops it, as esc does, the
-// card saying so, and once it has stopped, the paste card opens in its
-// place, nothing saved; at its start, and as it waits on the approval.
 func TestPBeforeTheTokensMadeStopsItThenOpensThePasteCard(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -114,9 +102,6 @@ func TestPBeforeTheTokensMadeStopsItThenOpensThePasteCard(t *testing.T) {
 	}
 }
 
-// A making p stopped that had made the token, as a stop that lands as it
-// does, keeps it: the token's saved, as a made one is, and no paste card
-// opens.
 func TestATokenMadeAsPStopsItIsSavedAndNothingPasted(t *testing.T) {
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving}, ends: &saved}, 1)
 	h.hearAll(2)
@@ -130,8 +115,6 @@ func TestATokenMadeAsPStopsItIsSavedAndNothingPasted(t *testing.T) {
 	}
 }
 
-// The paste card's field draws a dot for each glyph pasted or typed, never
-// the token, however it's pasted, its line breaks left out, as the field's.
 func TestThePasteCardDrawsDotsNeverTheToken(t *testing.T) {
 	h := pastingFor(t, notMade)
 	const start, rest = "sk-ant-oat01-test-token-personal-", "0123456789"
@@ -151,12 +134,6 @@ func TestThePasteCardDrawsDotsNeverTheToken(t *testing.T) {
 	}
 }
 
-// enter saves the token pasted, as the field holds it, with PasteToken,
-// compared with the accounts read: the card checks it, taking no key, its
-// spinner moving; once it's saved, the card closes, the accounts are read
-// again, and the account's row is chosen, its token a year from today. A
-// token in an account's place is the account's; one for an account being
-// added adds it.
 func TestEnterSavesTheTokenPasted(t *testing.T) {
 	t.Run("in an account's place", func(t *testing.T) {
 		steps := frame3Steps()
@@ -230,10 +207,6 @@ func TestEnterSavesTheTokenPasted(t *testing.T) {
 	})
 }
 
-// A paste setup saves nothing of says why under the field, in setup's
-// words, the field emptied, the card open to paste again, till the field
-// changes, a paste again holding the second alone: what's pasted no token,
-// a token the API refuses, or doesn't answer for, and another account's.
 func TestAPasteSavingNothingSaysWhyUnderTheField(t *testing.T) {
 	tests := []struct {
 		name string
@@ -290,8 +263,6 @@ func TestAPasteSavingNothingSaysWhyUnderTheField(t *testing.T) {
 	}
 }
 
-// A paste that fails, as where the token can't be written, fails the step,
-// not saved, the card closed.
 func TestAPasteThatFailsFailsTheStep(t *testing.T) {
 	errNotSaved := errors.New("write the token file: no space left on device")
 	h := pastingFor(t, notMade)
@@ -306,10 +277,6 @@ func TestAPasteThatFailsFailsTheStep(t *testing.T) {
 	}
 }
 
-// While any account's token is still being checked, the paste card's enter
-// waits, doing nothing, so the token's compared with every organization the
-// run will know; once the checks are in, it saves the token, compared with
-// them all.
 func TestThePasteCardsEnterWaitsForTheAccountsChecks(t *testing.T) {
 	steps := frame3Steps()
 	steps.checked["work"] = setup.TokenStanding{State: setup.TokenWorking, Organization: "org-work"}
@@ -328,8 +295,6 @@ func TestThePasteCardsEnterWaitsForTheAccountsChecks(t *testing.T) {
 	}
 }
 
-// esc closes the paste card, saving nothing, with no token card behind it:
-// an account being added isn't added.
 func TestEscClosesThePasteCardSavingNothing(t *testing.T) {
 	h := firstRun(t)
 	h.steps.making = fakeMaking{steps: []setup.Making{privately, approving}, ends: &notMade}
@@ -348,23 +313,14 @@ func TestEscClosesThePasteCardSavingNothing(t *testing.T) {
 	}
 }
 
-// pastedStart and pastedRest are a setup token's two parts, as the unread
-// card breaks it, a placeholder.
 const (
 	pastedStart = "sk-ant-oat01-test-token-side-"
 	pastedRest  = "0123456789abcdef"
 )
 
-// Through setup's own steps: a token pasted is checked with the API, then
-// saved with its year from today, the row showing it, taken whole where it
-// was copied across the card's lines, its gutter among it; one the API
-// refuses isn't saved, nor one setup can't tell from the words round it,
-// the card saying why, never what's pasted, which neither the screen nor
-// the log shows.
 func TestAPastedTokenThroughSetupIsSavedOnlyOnceItsChecked(t *testing.T) {
 	tests := []struct {
 		name, paste string
-		// saved is the token saved, "" where none is, the card saying says.
 		saved, says string
 	}{
 		{name: "saved", paste: "test-token-side", saved: "test-token-side"},
@@ -422,8 +378,6 @@ func TestAPastedTokenThroughSetupIsSavedOnlyOnceItsChecked(t *testing.T) {
 	}
 }
 
-// The paste card's field takes what a page's does, the card its own keys:
-// q, j and k type into it, and no page key acts.
 func TestThePasteCardTakesEveryKey(t *testing.T) {
 	h := pastingFor(t, notMade)
 	for _, k := range []string{"q", "j", "k", "e", "r", "t", "p", "pgdown"} {
@@ -437,9 +391,6 @@ func TestThePasteCardTakesEveryKey(t *testing.T) {
 	}
 }
 
-// pasteSaid says what the paste card holds, for a test's failure: whether
-// it's open, whose token it saves, how many bytes its field holds, and
-// whether it's checking, never what's in it.
 func pasteSaid(c *pasteCard) string {
 	if c == nil {
 		return "closed"
@@ -447,9 +398,6 @@ func pasteSaid(c *pasteCard) string {
 	return fmt.Sprintf("open on %s, %d bytes in its field, checking: %t", c.f.Account.ID, len(c.token.value()), c.checking)
 }
 
-// pastesSaid says what PasteToken was asked, for a test's failure: each
-// paste's account, whether it's added, how many bytes were pasted, and the
-// organizations it's compared with, never what was pasted.
 func pastesSaid(pastes []fakePaste) string {
 	said := make([]string, len(pastes))
 	for i, p := range pastes {

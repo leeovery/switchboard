@@ -26,8 +26,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// editingTheConfig says, in the help of the commands that edit the config,
-// how they edit it.
 const editingTheConfig = `The config is edited as text, keeping its comments and layout, and written
 through a link, to where it leads.`
 
@@ -119,15 +117,11 @@ it asks for --pool. --primary makes it its pool's primary.
 	return cmd
 }
 
-// editFlags are accounts edit's flags, as they're given.
 type editFlags struct {
 	label, plan, reserve, pool string
 	primary                    bool
 }
 
-// editFlagNames are accounts edit's flags, of which it's given one or more,
-// as said where it's given none: --pool among them only where the config
-// has pools to move an account between, two or more.
 func (a *app) editFlagNames() []string {
 	names := []string{"--label", "--plan", "--primary", "--reserve"}
 	if cfg, err := a.loadConfig(); err == nil && len(cfg.Pools) > 1 {
@@ -187,9 +181,6 @@ same, ignoring case.
 	return cmd
 }
 
-// change is the change the flags ask for, those given as given reports, each
-// read as the config reads it, failing where they ask for none, saying to
-// give one of those named.
 func (f editFlags) change(given func(name string) bool, named []string) (accounts.Change, error) {
 	if given("primary") && !f.primary {
 		return accounts.Change{}, errors.New("--primary marks this account the primary, and can't be false: the primary moves by giving --primary to another account")
@@ -290,7 +281,6 @@ change up, while the new primary has a usable token.
 	}
 }
 
-// oneAccount accepts one account's id alone.
 func oneAccount(_ *cobra.Command, args []string) error {
 	if len(args) != 1 {
 		return errors.New("give one account's id")
@@ -298,7 +288,6 @@ func oneAccount(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-// oneLabel accepts one account's label alone.
 func oneLabel(_ *cobra.Command, args []string) error {
 	if len(args) != 1 {
 		return errors.New("give the account's label alone")
@@ -306,11 +295,6 @@ func oneLabel(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-// addAccount registers the account, taking its token, answering, where the
-// token's organization doesn't settle which account it is, as given says,
-// else as the user does, asked, as asking has it; and says what it did, and,
-// where given says otherwise than the organization settled it, that the
-// answer went unused.
 func (a *app) addAccount(cmd *cobra.Command, account config.NewAccount, given accounts.Answer) error {
 	registry, err := a.registry(cmd)
 	if err != nil {
@@ -337,9 +321,6 @@ func (a *app) addAccount(cmd *cobra.Command, account config.NewAccount, given ac
 	return err
 }
 
-// primarySaid says an account added is its pool's primary, where primary
-// says it is: marked so by the caller, as own says, else as the first in its
-// pool, there, where in names the pool, as inPoolOf does; "" where it isn't.
 func primarySaid(in string, own, primary bool) string {
 	switch {
 	case !own && !primary:
@@ -350,11 +331,6 @@ func primarySaid(in string, own, primary bool) string {
 	return ", the primary there, as the first in it"
 }
 
-// accountsPool returns the id of the pool an account added goes in, or one
-// edited moves into, as askedPool has it of the config's pools, named or
-// not, failing as it does, saying --pool names one: the one named as it's
-// given where the config has no pools, or can't be loaded, as where there's
-// none yet, for adding or editing to say why.
 func (a *app) accountsPool(named string) (string, error) {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -368,10 +344,6 @@ func (a *app) accountsPool(named string) (string, error) {
 	return p.ID, poolFlagNeeded(err)
 }
 
-// inPoolOf names the pool with the given id, as " in pool Acme", where
-// there's more than one, as poolsStanding counts them and poolNamed names it:
-// "" where there's one or none, and for "", no pool, as of an account added
-// to a config naming none.
 func (a *app) inPoolOf(ctx context.Context, id string) string {
 	if id == "" {
 		return ""
@@ -380,9 +352,6 @@ func (a *app) inPoolOf(ctx context.Context, id string) string {
 	return inPoolNamed(pools, poolLabel(pools, id), id)
 }
 
-// contrary reports whether given answers otherwise than the account was
-// added, as added says: --new for one this Mac had, or --returning for a new
-// account or another this Mac had. None given answers nothing.
 func contrary(given accounts.Answer, added accounts.Added) bool {
 	switch {
 	case given.New:
@@ -393,9 +362,6 @@ func contrary(given accounts.Answer, added accounts.Added) bool {
 	return false
 }
 
-// unusedAnswer says the answer given went unused, as the token's
-// organization settled which account it is, as added: a new account, or one
-// this Mac had.
 func unusedAnswer(given accounts.Answer, added accounts.Added) string {
 	flag := "--new"
 	if !given.New {
@@ -408,9 +374,6 @@ func unusedAnswer(given accounts.Answer, added accounts.Added) string {
 	return redact.Text(flag) + " went unused: the token's organization says it's " + settled
 }
 
-// addRefused is err, adding an account, with what to do about it: give a
-// configured account a new token; give a label that shows; or answer with
-// one of the accounts the token may be, as choicesSaid says them at now.
 func addRefused(err error, now time.Time) error {
 	if configured, ok := errors.AsType[*accounts.ConfiguredError](err); ok {
 		return fmt.Errorf("%w: give it a new token with switchboard accounts token %s", err, configured.ID)
@@ -421,10 +384,6 @@ func addRefused(err error, now time.Time) error {
 	return labelRemedy(err)
 }
 
-// asking answers the question of which account a token is, where its
-// organization doesn't settle it: as given says, where it says; at a
-// terminal, as the user answers, asked there, as askWhich has it; else not,
-// saying the choices and the flags that answer.
 func (a *app) asking(cmd *cobra.Command, given accounts.Answer) accounts.Ask {
 	return func(q accounts.Question) (accounts.Answer, error) {
 		switch {
@@ -437,9 +396,6 @@ func (a *app) asking(cmd *cobra.Command, given accounts.Answer) accounts.Ask {
 	}
 }
 
-// choicesSaid says the answers to q, a line each, set in, as the flags that
-// give them: --new, then --returning and each account's id, as choiceSaid
-// says it at now.
 func choicesSaid(q accounts.Question, now time.Time) string {
 	rows := [][]string{{"--new", "a new account"}}
 	for _, c := range q.Choices {
@@ -454,9 +410,6 @@ func choicesSaid(q accounts.Question, now time.Time) string {
 	return strings.Join(lines, "\n")
 }
 
-// choiceSaid says an account a token may be, at now: its label, quoted,
-// else its id, and the day it was last seen, in now's time zone, where it was
-// removed.
 func choiceSaid(c identity.Entry, now time.Time) string {
 	said := prose.Quoted(cmp.Or(c.Label, c.ID))
 	if !c.Removed.IsZero() {
@@ -465,10 +418,6 @@ func choiceSaid(c identity.Entry, now time.Time) string {
 	return said
 }
 
-// askWhich asks the user at the terminal, on prompt, which account the token
-// is, as q offers, numbering its answers, each as choiceSaid says it at now,
-// and reads their answer from in, a line, asking again till it's one of the
-// numbers. It fails where in ends first.
 func askWhich(in io.Reader, prompt io.Writer, q accounts.Question, now time.Time) (accounts.Answer, error) {
 	launch.Notice(prompt, (&accounts.QuestionError{Question: q}).Error())
 	_, _ = fmt.Fprintln(prompt, "  1. a new account")
@@ -492,8 +441,6 @@ func askWhich(in io.Reader, prompt io.Writer, q accounts.Question, now time.Time
 	}
 }
 
-// replaceToken replaces the account's token with the one the user gives, and
-// says so.
 func (a *app) replaceToken(cmd *cobra.Command, id string) error {
 	cfg, err := a.loadConfig()
 	if err != nil {
@@ -517,9 +464,6 @@ func (a *app) replaceToken(cmd *cobra.Command, id string) error {
 	return err
 }
 
-// notConfigured points an error of acting on the account with the given id,
-// which no account has, to the account whose id it is in another case, when
-// the config has one, else to what otherwise says, when it says anything.
 func (a *app) notConfigured(err error, id, otherwise string) error {
 	if !errors.Is(err, config.ErrNotConfigured) {
 		return err
@@ -535,12 +479,8 @@ func (a *app) notConfigured(err error, id, otherwise string) error {
 	return fmt.Errorf("%w: %s", err, otherwise)
 }
 
-// findTheID says where an account's id is found, for one acted on by an id
-// no account has.
 const findTheID = "switchboard accounts lists each account's id"
 
-// labelRemedy points an error of a label that would show as nothing to
-// giving one that shows.
 func labelRemedy(err error) error {
 	if errors.Is(err, config.ErrBlankLabel) {
 		return fmt.Errorf("%w: give one that shows", err)
@@ -548,7 +488,6 @@ func labelRemedy(err error) error {
 	return err
 }
 
-// editAccount makes the change to the account, and says what it changed.
 func (a *app) editAccount(cmd *cobra.Command, id string, flags editFlags) error {
 	registry, err := a.registry(cmd)
 	if err != nil {
@@ -574,8 +513,6 @@ func (a *app) editAccount(cmd *cobra.Command, id string, flags editFlags) error 
 	return err
 }
 
-// editChange is the change flags ask for, as cmd was given them, as their
-// change has it, the pool it moves the account into as accountsPool has it.
 func (a *app) editChange(cmd *cobra.Command, flags editFlags) (accounts.Change, error) {
 	change, err := flags.change(cmd.Flags().Changed, a.editFlagNames())
 	if err != nil || change.Pool == nil {
@@ -586,23 +523,9 @@ func (a *app) editChange(cmd *cobra.Command, flags editFlags) (accounts.Change, 
 	return change, err
 }
 
-// runningSessions says, on a line of its own, what becomes of the sessions
-// running through the router once an edit has made the account the primary:
-// they keep the token they started on as Claude Code's own until they
-// restart, which launch would choose from the config the edit read, the
-// tokens as they stand now. That's the former primary's, pinned or not;
-// where it has no usable token, the first account's with one, or a pinned
-// session's pinned account's, said only where another account has a usable
-// token, as no session can be pinned elsewhere otherwise; where the first is
-// the new primary, the pinned sessions are all there is to say. It says
-// nothing where no account has a usable token. Sessions started directly,
-// while the router was down, are untouched by the move. Where there are
-// pools, it tells of the sessions of the account's pool alone, and of its
-// accounts, as no session starts on another pool's. As the router's word on
-// each account as they started can't be had, it says too that where the
-// router held back, or didn't route yet, the account a session was to start
-// on, the session started on another's, unless every account was so, as
-// launch's choice passes over each such account while another will do.
+// A running session keeps the token launch chose as Claude Code's own until it
+// restarts. What the router said of each account as it started can't be had, so
+// heldBack hedges for it.
 func (a *app) runningSessions(e accounts.Edited, readToken func(id string) (tokens.Token, error)) string {
 	before := e.Before
 	if len(before.Pools) > 0 {
@@ -639,8 +562,6 @@ func (a *app) runningSessions(e accounts.Edited, readToken func(id string) (toke
 		"'s, the first account with one" + orPinned + ", as Claude Code's own, and keep it until they restart" + outside + "there" + heldBack
 }
 
-// otherWithAToken reports whether an account of among, but the one with the
-// given id, has a usable token, as readToken finds it.
 func otherWithAToken(among config.Accounts, id string, readToken func(id string) (tokens.Token, error)) bool {
 	return slices.ContainsFunc(among, func(a config.Account) bool {
 		if a.ID == id {
@@ -651,9 +572,6 @@ func otherWithAToken(among config.Accounts, id string, readToken func(id string)
 	})
 }
 
-// warnNoToken tells w when the account with the given id, the primary now,
-// has no usable token, as readToken finds it: new sessions take another
-// account's as Claude Code's own until it has one.
 func warnNoToken(w io.Writer, primary string, readToken func(id string) (tokens.Token, error)) {
 	if _, err := readToken(primary); err != nil {
 		launch.Warn(w, primary+", the primary now, has no usable token", err,
@@ -661,8 +579,6 @@ func warnNoToken(w io.Writer, primary string, readToken func(id string) (tokens.
 	}
 }
 
-// editedSays says what an edit changed of the account, each value as it is
-// now, then as it was, or that it changed nothing.
 func editedSays(e accounts.Edited) string {
 	if !e.Changed() {
 		return e.Now.ID + " has every value given already, so nothing changed"
@@ -700,20 +616,15 @@ func editedSays(e accounts.Edited) string {
 	return "edited " + e.Now.ID + ": " + strings.Join(changed, ", ")
 }
 
-// poolLabel names an account's pool, of pools, by its id, as
-// status.PoolLabels labels it, cleaned: an account's pool is configured, so
-// no accounts record is read.
+// An account's pool is configured, so no accounts record is needed.
 func poolLabel(pools config.Pools, id string) string {
 	return prose.Clean(status.PoolLabels(pools, func() identity.Record { return identity.Record{} })(id))
 }
 
-// nowAndWas says a value an edit changed, as "plan ultra (was max)".
 func nowAndWas(name, now, was string) string {
 	return name + " " + now + " (was " + was + ")"
 }
 
-// labelChanged says how an edit changed the account's label, as
-// labelEdited says it: each quoted, or none where the config writes none.
 func labelChanged(e accounts.Edited) string {
 	now, was := labelSaid(e.Now.Label, e.NowLabelled), labelSaid(e.Was.Label, e.WasLabelled)
 	if now != was && !e.NowLabelled {
@@ -722,10 +633,6 @@ func labelChanged(e accounts.Edited) string {
 	return labelEdited(now, was)
 }
 
-// labelEdited says how an edit changed a label, an account's or a pool's,
-// each as said: as it is now and as it was; and where the two read the
-// same, as a label written untidily does once tidied, that it was written
-// untidily.
 func labelEdited(now, was string) string {
 	if now == was {
 		return "label " + now + " (was written untidily)"
@@ -733,7 +640,6 @@ func labelEdited(now, was string) string {
 	return nowAndWas("label", now, was)
 }
 
-// labelSaid says a label, quoted, where the config writes it, else none.
 func labelSaid(label string, written bool) string {
 	if !written {
 		return "none"
@@ -741,12 +647,10 @@ func labelSaid(label string, written bool) string {
 	return prose.Quoted(label)
 }
 
-// planSaid says a plan, or none.
 func planSaid(plan string) string {
 	return cmp.Or(plan, config.PlanNone)
 }
 
-// reserveSaid says a reserve, as the percentage it was set as, or none.
 func reserveSaid(reserve float64) string {
 	if reserve == 0 {
 		return "none"
@@ -754,8 +658,6 @@ func reserveSaid(reserve float64) string {
 	return prose.PercentSet(reserve)
 }
 
-// removeAccount removes the account and its token file, and says what it
-// removed.
 func (a *app) removeAccount(cmd *cobra.Command, id string) error {
 	registry, err := a.registry(cmd)
 	if err != nil {
@@ -782,9 +684,6 @@ func (a *app) removeAccount(cmd *cobra.Command, id string) error {
 	return err
 }
 
-// emptiedSays says, on a line of its own, that taking an account out of its
-// pool left the pool no accounts, where left says it did, and how to give it
-// one: "" where it didn't.
 func emptiedSays(left accounts.Left) string {
 	if left.Emptied.ID == "" {
 		return ""
@@ -793,16 +692,6 @@ func emptiedSays(left accounts.Left) string {
 		"(switchboard accounts add <label> --pool " + prose.Clean(left.Emptied.ID) + ")"
 }
 
-// leftSays says, on lines of their own, what moving the account an edit
-// moved into another pool did to the pool it left, as e's Left tells it,
-// the tokens as readToken finds them: where it was the primary there, which
-// account is now; and, where its token is usable, so sessions may have
-// started on it, that those running on it are refused once it has left, and
-// which account's token they start on resumed, as a launch in the pool
-// would choose it now (launch.Route's OwnAccount), or another's where the
-// router holds that one back then, or doesn't route it yet, unless every
-// account there is so, as the router isn't asked. Or that the pool has no
-// accounts now. It's "" where the edit moved it from no pool's primary.
 func (a *app) leftSays(e accounts.Edited, readToken func(id string) (tokens.Token, error)) string {
 	if e.Left.Primary == "" {
 		return emptiedSays(e.Left)
@@ -824,17 +713,10 @@ func (a *app) leftSays(e accounts.Edited, readToken func(id string) (tokens.Toke
 		e.Left.Primary + " has none" + unlessPassedOver(own.ID)
 }
 
-// unlessPassedOver follows the account with the given id that sessions start
-// on resumed, as the config and the tokens alone choose it: a launch passes
-// it over where the router holds it back then, or doesn't route it yet,
-// while another account there will do.
 func unlessPassedOver(id string) string {
 	return ", or another account's there if the router holds " + id + " back or doesn't route " + id + " yet, unless every account there is so"
 }
 
-// leftConfig is the config of the pool the account an edit moved left, as
-// the edit leaves it: its accounts but the one moved, the primary Left
-// names marked.
 func leftConfig(e accounts.Edited) *config.Config {
 	var left config.Accounts
 	for _, acct := range e.Before.Accounts.InPool(e.Was.Pool) {
@@ -846,10 +728,6 @@ func leftConfig(e accounts.Edited) *config.Config {
 	return &config.Config{Accounts: left}
 }
 
-// primaryNow says which account is the primary now the one with the given
-// id, the primary, is removed, and what becomes of the sessions running on
-// the removed one's token: they stay routed, as the new primary's, while it
-// has a usable token, as readToken finds it.
 func primaryNow(primary, removed string, readToken func(id string) (tokens.Token, error)) string {
 	if _, err := readToken(primary); err != nil {
 		return primary + " is the primary now, but has no usable token: the sessions running on " + removed +
@@ -859,9 +737,6 @@ func primaryNow(primary, removed string, readToken func(id string) (tokens.Token
 		primary + "'s, for a week from when the router takes this up"
 }
 
-// registry returns the accounts as accountFiles has them, taking a token the
-// user gives at cmd's stdin, then comparing its organization with the other
-// accounts', as setup's OtherOrganizations finds them.
 func (a *app) registry(cmd *cobra.Command) (accounts.Registry, error) {
 	registry, err := a.accountFiles()
 	if err != nil {
@@ -872,9 +747,6 @@ func (a *app) registry(cmd *cobra.Command) (accounts.Registry, error) {
 	return registry, nil
 }
 
-// accountFiles returns the accounts as the config file, the token files and
-// the accounts record hold them, checking a token with the API as a probe
-// does.
 func (a *app) accountFiles() (accounts.Registry, error) {
 	path, err := a.configFile()
 	if err != nil {
@@ -891,13 +763,10 @@ func (a *app) accountFiles() (accounts.Registry, error) {
 	return accounts.Registry{ConfigPath: path, HomeDir: a.HomeDir, Tokens: files, Record: identity.NewFile(dir), Prober: a.prober, Now: a.Now}, nil
 }
 
-// prober checks a token with the API at upstream, as a probe does.
 func (a *app) prober(upstream string) accounts.Prober {
 	return &claude.Prober{Upstream: upstream, Version: a.ClaudeVersion()}
 }
 
-// tokenInput is where the user gives a token: typed, unseen, at the terminal
-// stdin is, having been asked at stderr, else stdin, read to its end.
 func (a *app) tokenInput(stdin io.Reader, stderr io.Writer) accounts.Input {
 	if hidden, ok := a.Hidden(stdin); ok {
 		return accounts.Input{Hidden: hidden, Prompt: stderr}
@@ -905,11 +774,6 @@ func (a *app) tokenInput(stdin io.Reader, stderr io.Writer) accounts.Input {
 	return accounts.Input{Piped: stdin}
 }
 
-// foreignTokens reports, of an account by its id, whether the router found
-// its token another subscription's, as the moment of its pool's status
-// document judges it, every pool's asked once, as statusDocument asks for
-// one: of none where the router doesn't give them, so the token files alone
-// tell then.
 func (a *app) foreignTokens(ctx context.Context) func(id string) bool {
 	source := a.routerSource()
 	source.patience = launch.Patience{Answer: cmp.Or(a.Patience.Answer, launch.AskTimeout)}
@@ -930,9 +794,6 @@ func (a *app) foreignTokens(ctx context.Context) func(id string) bool {
 	}
 }
 
-// accountRows are the rows of accounts' table: each account cfg configures,
-// cfg as its pools stand, as standing has it, with its pool's label once
-// there's a second pool.
 func accountRows(cfg *config.Config, readToken func(id string) (tokens.Token, error), foreign func(id string) bool) [][]string {
 	pooled := status.NamesThePool(len(cfg.Pools))
 	head := []string{"ID", "LABEL", "PRIMARY", "TOKEN"}
@@ -950,7 +811,6 @@ func accountRows(cfg *config.Config, readToken func(id string) (tokens.Token, er
 	return rows
 }
 
-// primary marks the primary account.
 func primary(acct config.Account) string {
 	if acct.Primary {
 		return "yes"
@@ -958,8 +818,6 @@ func primary(acct config.Account) string {
 	return ""
 }
 
-// tokenState says the account's token is usable, or why it isn't: another
-// subscription's, as foreign says, else as its file says.
 func tokenState(id string, readToken func(id string) (tokens.Token, error), foreign func(id string) bool) string {
 	if foreign(id) {
 		return prose.ForeignTokenShort

@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Every object a data verb prints as JSON carries the schema its fields keep
-// to, first, so a reader knows the meaning of what follows before reading it:
-// each line of those that print a line a stored line too.
 func TestEachDataVerbsJSONCarriesItsSchemaFirst(t *testing.T) {
 	routed := func(t *testing.T) cli.Deps {
 		srv := newServeSetup(t, fakeClaudeAPI(t), nil)
@@ -68,8 +65,6 @@ func TestEachDataVerbsJSONCarriesItsSchemaFirst(t *testing.T) {
 	})
 }
 
-// holdsSchemaFirst fails the test unless printed is one JSON object or more,
-// each with "schema": 1 its first field.
 func holdsSchemaFirst(t *testing.T, printed string) {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(printed))
@@ -89,8 +84,6 @@ func holdsSchemaFirst(t *testing.T, printed string) {
 	}
 }
 
-// firstField is the key of the first field of the JSON object given, and its
-// value as JSON.
 func firstField(t *testing.T, object json.RawMessage) (key, value string) {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(string(object)))
@@ -109,8 +102,6 @@ func firstField(t *testing.T, object json.RawMessage) (key, value string) {
 	return key, string(raw)
 }
 
-// withSchema is lines, each a JSON object on a line of its own, as a data
-// verb prints them: each with the schema put first.
 func withSchema(lines string) string {
 	return strings.ReplaceAll("\n"+lines, "\n{", "\n{\"schema\":1,")[1:]
 }

@@ -16,7 +16,6 @@ import (
 func TestLoadFindsABuiltInElseItsFile(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "lake.theme"), file(nil))
-	// A file taking a built-in's slug, which the built-in keeps.
 	write(t, filepath.Join(dir, "nord.theme"), file([]string{"canvas"}, "canvas = #000000"))
 	lib := theme.NewLibrary(dir)
 
@@ -39,7 +38,6 @@ func TestLoadSaysWhyAThemeDoesntLoad(t *testing.T) {
 	tests := []struct {
 		name, slug string
 		dir        string
-		// wantReason is the problem's reason, as the picker shows it.
 		wantReason string
 	}{
 		{name: "no such theme", slug: "lake", dir: dir, wantReason: "not found"},
@@ -251,8 +249,6 @@ func TestReadFileReadsAThemeWhateverItsNamed(t *testing.T) {
 	}
 }
 
-// listed is each theme the listing lists, by name, and why it doesn't load
-// where it doesn't.
 func listed(l theme.Listing) []string {
 	var names []string
 	for _, e := range l.Entries {
@@ -265,7 +261,6 @@ func listed(l theme.Listing) []string {
 	return names
 }
 
-// write writes content to a file at path, creating its directories.
 func write(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -276,7 +271,6 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-// symlink links path to target, creating path's directories.
 func symlink(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

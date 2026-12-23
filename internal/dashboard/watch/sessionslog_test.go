@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// listHarness is projectsHarness opening on Sessions' List, started, its
-// period the dial's last 30 days, and the size given.
 func listHarness(t *testing.T, size Size) *harness {
 	t.Helper()
 	h := projectsHarness(t, dashboard.Sessions)
@@ -26,7 +24,6 @@ func listHarness(t *testing.T, size Size) *harness {
 	return h
 }
 
-// loggedIDs are the ids of the List's log's sessions, in its order.
 func loggedIDs(h *harness) []string {
 	var ids []string
 	if log := h.model.sessionsTab.shown.Log; log != nil {
@@ -37,9 +34,6 @@ func loggedIDs(h *harness) []string {
 	return ids
 }
 
-// The List lists every session of the dial's period, each ended under the
-// day it ended, the latest ended first: over 30 days, today's three, then
-// gamma's of yesterday; today, today's alone, as today's List lists them.
 func TestTheListLogsThePeriodsSessions(t *testing.T) {
 	h := listHarness(t, Size{Width: 160, Height: 50})
 	if got, want := loggedIDs(h), []string{betaOnly, alphaSecond, alphaFirst, gammaOnly}; !slices.Equal(got, want) {
@@ -61,8 +55,6 @@ func TestTheListLogsThePeriodsSessions(t *testing.T) {
 	}
 }
 
-// One read of the period's days serves Projects and the List alike: shown
-// one after the other, either way round, the days are read once.
 func TestOneReadServesProjectsAndTheList(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()
@@ -83,8 +75,6 @@ func TestOneReadServesProjectsAndTheList(t *testing.T) {
 	}
 }
 
-// Till the days are read, the List draws no log, its heading saying it's
-// loading, as Projects draws it; once they land, it draws its log.
 func TestTheListLoadsAsProjectsDoes(t *testing.T) {
 	h := projectsHarness(t, dashboard.Sessions)
 	h.start()
@@ -98,10 +88,6 @@ func TestTheListLoadsAsProjectsDoes(t *testing.T) {
 	}
 }
 
-// The dial shows on the List alone: there its keys step the shared period,
-// and the heading's readout names it; on the Switchboard, they step
-// nothing, and the heading has no readout. The key line names none of
-// them on either.
 func TestTheDialStepsOnTheListAlone(t *testing.T) {
 	h := projectsHarness(t, dashboard.Sessions)
 	h.start()
@@ -118,9 +104,6 @@ func TestTheDialStepsOnTheListAlone(t *testing.T) {
 	}
 }
 
-// ↑ and ↓ choose a session down the whole log, past the day rules, the List
-// scrolling to keep the one chosen in view; enter opens its page, ended on a
-// day gone as much as running.
 func TestTheListsChoiceStaysInViewAndOpensAnEndedSession(t *testing.T) {
 	h := withDelta(projectsHarness(t, dashboard.Sessions))
 	h.start()
@@ -157,8 +140,6 @@ func TestTheListsChoiceStaysInViewAndOpensAnEndedSession(t *testing.T) {
 	}
 }
 
-// The List's log is built afresh only as what it's built of changes: never
-// at a look that changes none of it, and once as the period steps.
 func TestTheListsLogIsBuiltOnlyAsWhatItsBuiltOfChanges(t *testing.T) {
 	h := listHarness(t, Size{Width: 160, Height: 50})
 	logs := h.model.sessionsTab.logs
@@ -173,8 +154,6 @@ func TestTheListsLogIsBuiltOnlyAsWhatItsBuiltOfChanges(t *testing.T) {
 	}
 }
 
-// routingOf is what the List draws in its routing column on the row of the
-// session with the id given, failing the test where it draws no such row.
 func routingOf(h *harness, id string) string {
 	h.t.Helper()
 	screen := h.view()
@@ -193,9 +172,6 @@ func routingOf(h *harness, id string) string {
 	return ""
 }
 
-// A session running pinned to the account it's on reads "pinned" in the
-// List's routing column as the router lists the pin, though no line of the
-// ledger tells of it; unpinned, it no longer does, as soon.
 func TestAPinOfASessionRunningIsDrawnAsTheRouterListsIt(t *testing.T) {
 	h := listHarness(t, Size{Width: 160, Height: 50})
 	running(h, alphaSecond, "/code/alpha")
@@ -214,15 +190,11 @@ func TestAPinOfASessionRunningIsDrawnAsTheRouterListsIt(t *testing.T) {
 	}
 }
 
-// onTheList reports whether the List shows the session with the given id,
-// where a click would land on it.
 func onTheList(h *harness, id string) bool {
 	return slices.ContainsFunc(h.targets(), func(t dashboard.Target) bool { return t.On == dashboard.OnSession && t.Session == id })
 }
 
-// steppedWaiting is a List of 30 days at 160 by 16, the clock at the time
-// given, its first session chosen and scrolled out of view, six rows down,
-// that id.
+// At 160 by 16, its first session is chosen and scrolled six rows out of view.
 func steppedWaiting(t *testing.T, at time.Time) (*harness, string) {
 	t.Helper()
 	h := withDelta(projectsHarness(t, dashboard.Sessions))
@@ -239,9 +211,7 @@ func steppedWaiting(t *testing.T, at time.Time) (*harness, string) {
 	return h, first
 }
 
-// A step whose log waits on a read keeps the session chosen in view once
-// the read lands: to 12 weeks, the days read reaching 30 days back, the log
-// is let go for its read, and built as it lands, the session revealed.
+// The days read reach 30 days back, so a step to 12 weeks waits on a read.
 func TestAStepAwaitingTheDaysReadRevealsTheChosenSessionAsItLands(t *testing.T) {
 	h, first := steppedWaiting(t, start)
 	held := holdingBack[daysReadMsg](h, h.press("+")...)
@@ -254,8 +224,6 @@ func TestAStepAwaitingTheDaysReadRevealsTheChosenSessionAsItLands(t *testing.T) 
 	}
 }
 
-// A step back to the period the log was last built of, before the step's
-// read lands, builds it as it was, the List where it was left.
 func TestAStepBackBeforeTheReadLandsLeavesTheListWhereItWas(t *testing.T) {
 	h, first := steppedWaiting(t, start)
 	scroll := h.model.scroll
@@ -266,8 +234,6 @@ func TestAStepBackBeforeTheReadLandsLeavesTheListWhereItWas(t *testing.T) {
 	}
 }
 
-// Two steps taken while the first's read is out keep the session chosen in
-// view once the log is built of the second.
 func TestTwoStepsAwaitingTheirReadsRevealTheChosenSessionAsTheLogIsBuilt(t *testing.T) {
 	h, first := steppedWaiting(t, start)
 	held := holdingBack[daysReadMsg](h, h.press("+")...)
@@ -281,9 +247,7 @@ func TestTwoStepsAwaitingTheirReadsRevealTheChosenSessionAsTheLogIsBuilt(t *test
 	}
 }
 
-// A step past midnight, the tail yet to be read on the day, keeps the
-// session chosen in view once the tail's read lands: the log is let go for
-// it, and built as it lands, the session revealed.
+// The tail hasn't been read on the new day, so the log waits on it.
 func TestAStepPastMidnightRevealsTheChosenSessionAsTheTailsReadLands(t *testing.T) {
 	h, first := steppedWaiting(t, onTheDay(23, 59, 30))
 	h.clock.now = onTheDay(24, 0, 5)
@@ -297,9 +261,6 @@ func TestAStepPastMidnightRevealsTheChosenSessionAsTheTailsReadLands(t *testing.
 	}
 }
 
-// A period stepped on the List keeps the session chosen in view, where the
-// new period's log lists it, as Projects keeps its place; and where it
-// doesn't, the List shows from its top, nothing chosen.
 func TestASteppedPeriodKeepsTheChosenSessionInView(t *testing.T) {
 	h := withDelta(projectsHarness(t, dashboard.Sessions))
 	h.start()
@@ -326,10 +287,8 @@ func TestASteppedPeriodKeepsTheChosenSessionInView(t *testing.T) {
 	}
 }
 
-// The List's log over last week is measured as it's built, as the dial of
-// the period gone says its starts: a session that started on Monday 21
-// September and ended on the Saturday measures as prose.PastAt dates its
-// start, never as now's rules name its day.
+// A session that started on Monday 21 September and ended on the Saturday tells the
+// two apart: prose.PastAt dates its start, and now's rules name its day.
 func TestTheListOverAPeriodGoneIsMeasuredByItsDial(t *testing.T) {
 	h := projectsHarness(t, dashboard.Sessions)
 	const spans = "e1000000-0000-4000-8000-000000000005"

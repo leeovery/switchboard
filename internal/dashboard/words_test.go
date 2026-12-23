@@ -9,9 +9,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// An account whose label shows nothing once cleaned, as one written by hand
-// of a lone direction mark, is named by its id, as every other surface names
-// it.
+// As a label written by hand of a lone direction mark.
 func TestAnAccountWhoseLabelShowsNothingIsNamedByItsID(t *testing.T) {
 	for _, label := range []string{"", "\u200e", "\u200b\u2066"} {
 		if got := name(status.AccountNow{ID: "work", Label: label}); got != "work" {
@@ -20,8 +18,6 @@ func TestAnAccountWhoseLabelShowsNothingIsNamedByItsID(t *testing.T) {
 	}
 }
 
-// A model is named by its id less claude-, cleaned first, so a recorded id
-// with stray spaces or control characters is named as any other.
 func TestAModelIsNamedByItsIDLessClaudeCleaned(t *testing.T) {
 	for id, want := range map[string]string{
 		"claude-opus-5-5":        "opus-5-5",
@@ -35,9 +31,6 @@ func TestAModelIsNamedByItsIDLessClaudeCleaned(t *testing.T) {
 	}
 }
 
-// Each page that names a model by its id names it as modelNamed does: Tokens'
-// version rows, and a session's page, where it goes and, ended, where it
-// went.
 func TestEveryPageNamesAModelAsModelNamedDoes(t *testing.T) {
 	const odd = "  claude-opus-5-5\t"
 	tokens := tokensFrame(160, 37, TokensByModel)
@@ -102,10 +95,6 @@ func TestEitherListsTheNamesAsProseDoesWhatsChosenBetween(t *testing.T) {
 	}
 }
 
-// A move's names fit their cells, the arrow kept: each whole where they fit;
-// else the longer cut first, to the other's width, the one left first where
-// they're alike, then the two alike, the odd cell the one moved to's; and
-// with less room than an ellipsis each, the arrow and the one moved to.
 func TestAMovesNamesAreCutTheLongerFirstKeepingTheArrow(t *testing.T) {
 	tests := []struct {
 		from, to string
@@ -144,12 +133,6 @@ func TestAMovesNamesAreCutTheLongerFirstKeepingTheArrow(t *testing.T) {
 	}
 }
 
-// The dashboard names an account wherever it names one by its id, as the
-// Log's rows and heading and Detail's LATELY do, as the moment names it: an
-// account removed by the label it showed last, and in Detail's words in
-// text.faint, as one only another Mac configures; a configured account by its
-// label, in text.muted; and one neither the moment nor the record knows by
-// its id.
 func TestTheDashboardNamesAnAccountRemovedByItsLastLabel(t *testing.T) {
 	removed := status.RemovedAccounts{{ID: "h7c2", Label: "team", Removed: routedAt}, {ID: "p4m2", Label: "home"}}
 	m := status.Document{GeneratedAt: routedAt, Accounts: []status.Account{{ID: "work", Label: "Work"}}}.WithRemoved(removed).At(routedAt, claudeLike)

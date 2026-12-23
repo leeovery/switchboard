@@ -9,10 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Each field the router changes after it files an event is put back as it
-// stood at until: a hold's until, the windows that joined a limit, a cap or
-// a refusal, a move's ForcedBy and Limit, and a held event's Count and To.
-// What changed before until stays as it last stands.
 func TestEventsArePutBackAsTheyStoodAtTheirEnd(t *testing.T) {
 	run := time.Date(2026, 9, 20, 9, 0, 0, 0, time.Local)
 	until := time.Date(2026, 9, 30, 0, 0, 0, 0, time.Local)
@@ -107,15 +103,11 @@ func TestEventsArePutBackAsTheyStoodAtTheirEnd(t *testing.T) {
 	}
 }
 
-// sameStood reports whether two events are alike in every field stoodAt
-// puts back, and when each happened.
 func sameStood(a, b status.Event) bool {
 	return a.ID == b.ID && a.At.Equal(b.At) && a.Kind == b.Kind && a.Until.Equal(b.Until) && slices.Equal(a.Windows, b.Windows) &&
 		maps.EqualFunc(a.Joined, b.Joined, time.Time.Equal) && a.Count == b.Count && a.To == b.To && a.ForcedBy == b.ForcedBy && a.Limit == b.Limit
 }
 
-// Putting the events back leaves those read as they were, as a frame
-// holding a read never sees it change.
 func TestEventsPutBackLeaveTheReadAsItWas(t *testing.T) {
 	until := time.Date(2026, 9, 30, 0, 0, 0, 0, time.Local)
 	limit := status.Event{ID: 1, At: until.Add(-time.Hour), Kind: status.EventLimit, Windows: []string{"5h", "7d"}, Joined: map[string]time.Time{"7d": until}}

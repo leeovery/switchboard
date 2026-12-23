@@ -17,12 +17,9 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// reserving are the caps of the tests' days where work keeps a tenth of
-// every window in reserve, its cap at 90%.
+// Work's cap is 90%.
 var reserving = ledger.Caps{Reserves: map[string]float64{"work": 0.1}, Shared: []string{"5h", "7d"}}
 
-// workDay returns work's day of the summaries' day, of a request of its, its
-// windows read as read gives them, summarised by caps as of asOf.
 func workDay(t *testing.T, c ledger.Caps, asOf time.Time, read ...readings.Reading) ledger.AccountDay {
 	t.Helper()
 	s, err := ledger.Summarise(date, slices.Values([]ledger.Line{asked("1", on(0, 9, 0))}), readingsOf(read...).of, nil, c, asOf)
@@ -38,8 +35,6 @@ func workDay(t *testing.T, c ledger.Caps, asOf time.Time, read ...readings.Readi
 	return ledger.AccountDay{}
 }
 
-// allowed and rejected are work's window with the given key read at at, at
-// u of its use, resetting at resets, allowed, and rejected.
 func allowed(at time.Time, key string, u float64, resets time.Time) readings.Reading {
 	return workRead(at, key, u, resets, quota.StatusAllowed)
 }
@@ -48,10 +43,8 @@ func rejected(at time.Time, key string, u float64, resets time.Time) readings.Re
 	return workRead(at, key, u, resets, quota.StatusRejected)
 }
 
-// theDesignsDay is a day of work's session, as the design's summary gives
-// one: it began the day at 30%, and rose to 35% by its reset at 07:10; to 58%
-// by its reset at 12:10; to its limit by its reset at 17:10; and to 40%
-// after it lapsed, starting again at 20:00.
+// From 30% to 35% by its reset at 07:10, to 58% by 12:10, to its limit by 17:10, then to 40% from
+// 20:00.
 var theDesignsDay = []readings.Reading{
 	allowed(on(-1, 23, 0), "5h", 0.3, on(0, 7, 10)),
 	allowed(on(0, 6, 0), "5h", 0.35, on(0, 7, 10)),
@@ -62,9 +55,8 @@ var theDesignsDay = []readings.Reading{
 	allowed(on(0, 20, 0), "5h", 0.4, on(1, 1, 0)),
 }
 
-// anIdleSession is work's session window read where no request opens it,
-// as when its week is refused: at nothing, each reading's reset five hours
-// on, cut back to a ten-minute mark, the one a window opened then would have.
+// No request opens it, so it reads nothing, and each reading's reset is five hours on, to the ten
+// minutes below.
 var anIdleSession = []readings.Reading{
 	allowed(on(0, 20, 7), "5h", 0, on(1, 1, 0)),
 	allowed(on(0, 20, 37), "5h", 0, on(1, 1, 30)),
@@ -72,20 +64,17 @@ var anIdleSession = []readings.Reading{
 	allowed(on(0, 21, 37), "5h", 0, on(1, 2, 30)),
 }
 
-// anIdleSessionOpened is anIdleSession until a request opens it, at 22:00.
 var anIdleSessionOpened = slices.Concat(anIdleSession, []readings.Reading{allowed(on(0, 22, 0), "5h", 0.05, on(1, 3, 0))})
 
-// aDippedRun is work's session window read at 0.05, then at nothing, its
-// reset the same, a dip short of a reset by hand, then at 0.03 of a later
-// reset, as it started again.
+// The dip to nothing has the same reset, so it isn't a reset by hand. The last reading's reset is
+// later: a new run.
 var aDippedRun = []readings.Reading{
 	allowed(on(0, 20, 0), "5h", 0.05, on(1, 0, 30)),
 	allowed(on(0, 20, 30), "5h", 0, on(1, 0, 30)),
 	allowed(on(0, 21, 0), "5h", 0.03, on(1, 1, 0)),
 }
 
-// aWeekRefused is a day of work's whose week was refused from 20:07 to the
-// day's end, its session read idle as anIdleSession has it.
+// Refused from 20:07 to the day's end.
 var aWeekRefused = slices.Concat([]readings.Reading{rejected(on(0, 20, 7), "7d", 1, on(3, 10, 0))}, anIdleSession)
 
 func TestASummaryHoldsTheIdsOfTheSessionsEachAccountCounts(t *testing.T) {
@@ -100,11 +89,10 @@ func TestASummaryHoldsTheIdsOfTheSessionsEachAccountCounts(t *testing.T) {
 	moved.From = "gone"
 	lines := []ledger.Line{
 		of("1", "work", "two"), of("2", "work", "one"), of("3", "work", "two"),
-		// Claude Code's quota check as a session resumes, under an id never
-		// used again, and a request that carries no session.
+		// A quota check, under a session id never used again, and a request with no session.
 		check, of("5", "work", ""),
-		// The session's requests on another account, as after a move, and a
-		// session moved off an account no request of it was answered on.
+		// The same session on another account, and one moved off an account that answered nothing
+		// of it.
 		of("6", "side", "two"), moved,
 	}
 
@@ -136,11 +124,8 @@ func TestASummaryHoldsTheIdsOfTheSessionsEachModelCounts(t *testing.T) {
 	inUS.Shape.InferenceGeo = "us"
 	lines := []ledger.Line{
 		of("1", "work", opus, "two"), of("2", "work", opus, "one"), of("3", "work", opus, "two"), of("4", "work", haiku, "three"), inUS,
-		// Claude Code's quota checks as a session resumes, under an id never
-		// used again, one of a model asked for nothing else, and a request
-		// that carries no session.
+		// Quota checks, under session ids never used again, and a request with no session.
 		check("6", haiku), check("7", "claude-sonnet-5-5"), of("8", "work", opus, ""),
-		// The session's requests of the model on another account.
 		of("9", "side", opus, "two"),
 	}
 
@@ -169,8 +154,7 @@ func TestAnAccountTheReadingsHistoryHeldNoWindowOfHasItsWindowsNeverRead(t *test
 	tests := []struct {
 		name     string
 		readings []readings.Reading
-		// read are the accounts whose windows the history held, which the
-		// summary holds the rises, resets and minutes of.
+		// Accounts whose windows the history held.
 		read []string
 	}{
 		{name: "none, of a day of no readings at all, as when they were pruned before it was summarised"},
@@ -244,8 +228,8 @@ func TestASummaryHoldsHowFarEachWindowRose(t *testing.T) {
 			name: "none of a reading of a reset earlier than the latest read, taken out of turn from before it",
 			readings: []readings.Reading{allowed(on(0, 10, 0), "5h", 0.1, on(0, 15, 30)), allowed(on(0, 10, 2), "5h", 0.12, on(0, 15, 40)),
 				allowed(on(0, 10, 5), "5h", 0.5, on(0, 15, 30)), allowed(on(0, 10, 8), "5h", 0.14, on(0, 15, 40))},
-			// 0.1 at its first read, the window having begun within the day;
-			// then 0.12 from nothing, as it began again; then 0.02.
+			// 0.1 to its first read, as the window began within the day; then 0.12 and 0.02 from
+			// nothing.
 			want: map[string]float64{"5h": 0.24},
 		},
 		{
@@ -290,8 +274,7 @@ func TestASummaryHoldsHowFarEachWindowRose(t *testing.T) {
 }
 
 func TestAReadingOfARunReadLateCountsTowardThatRunAloneNotTheRiseSince(t *testing.T) {
-	// The third, of a reset earlier than the one read before it, was read
-	// late, from before the window began again at 10:02, and rejected.
+	// The third came late: its reset is before the last one's.
 	got := workDay(t, caps, dayDone, allowed(on(0, 10, 0), "5h", 0.1, on(0, 15, 30)), allowed(on(0, 10, 2), "5h", 0.12, on(0, 15, 40)),
 		rejected(on(0, 10, 5), "5h", 0.5, on(0, 15, 30)), allowed(on(0, 10, 8), "5h", 0.14, on(0, 15, 40)))
 	limit := ledger.Limit{Window: "5h", At: on(0, 10, 5).UTC(), ResetsAt: on(0, 15, 30).UTC()}
@@ -304,8 +287,7 @@ func TestAReadingOfARunReadLateCountsTowardThatRunAloneNotTheRiseSince(t *testin
 }
 
 func TestALimitTheWindowStandsAtIsCountedOnceAcrossAReadingReadLate(t *testing.T) {
-	// The second, of a reset earlier than the first's, was read late; the
-	// window stood at the first's limit until the third, still at it.
+	// The second came late, so the window stood at the first's limit until the third, still at it.
 	got := workDay(t, caps, dayDone, rejected(on(0, 10, 2), "5h", 1, on(0, 15, 40)), rejected(on(0, 10, 5), "5h", 1, on(0, 15, 30)),
 		rejected(on(0, 10, 8), "5h", 1, on(0, 15, 40)))
 	want := []ledger.Limit{{Window: "5h", At: on(0, 10, 2).UTC(), ResetsAt: on(0, 15, 40).UTC()}}
@@ -321,8 +303,7 @@ func TestASummaryHoldsEachResetOfAWindowTheReadingsHistorySaw(t *testing.T) {
 	tests := []struct {
 		name     string
 		readings []readings.Reading
-		// asOf is when the day is summarised, an hour after it ended where
-		// it's zero.
+		// Zero is an hour after the day ended.
 		asOf time.Time
 		want []ledger.Reset
 	}{
@@ -412,8 +393,6 @@ func TestASummaryHoldsEachResetOfAWindowTheReadingsHistorySaw(t *testing.T) {
 	}
 }
 
-// sameReset reports whether a and b are the same reset, of the same use
-// before it, under the same reserve.
 func sameReset(a, b ledger.Reset) bool {
 	return a.Window == b.Window && a.At.Equal(b.At) && a.Before == b.Before && sameReserve(a.Reserve, b.Reserve)
 }
@@ -424,8 +403,7 @@ func TestASummaryHoldsTheMinutesAnAccountSpentAtItsCapAndAtALimit(t *testing.T) 
 		name     string
 		readings []readings.Reading
 		caps     ledger.Caps
-		// asOf is when the day is summarised, an hour after it ended where
-		// it's zero.
+		// Zero is an hour after the day ended.
 		asOf           time.Time
 		atCap, atLimit int
 	}{
@@ -500,22 +478,16 @@ func TestASummaryHoldsTheMinutesAnAccountSpentAtItsCapAndAtALimit(t *testing.T) 
 	}
 }
 
-// under is r recorded under the reserve given, as the router records the
-// reserve it held r's account to.
 func under(reserve float64, r readings.Reading) readings.Reading {
 	r.Reserve = new(reserve)
 	return r
 }
 
-// restated is work's session at u of its use, resetting at resets, recorded
-// again at at under the reserve given, as the router does as the reserve it
-// holds work to changes.
+// As the router records a window again when its reserve changes.
 func restated(at time.Time, u float64, resets time.Time, reserve float64) readings.Reading {
 	return restating(reserve, allowed(at, "5h", u, resets))
 }
 
-// restating is r recorded again under the reserve given, as the router
-// records a window as the reserve it holds the window's account to changes.
 func restating(reserve float64, r readings.Reading) readings.Reading {
 	r = under(reserve, r)
 	r.Source = readings.FromReserve
@@ -528,8 +500,7 @@ func TestEachStretchOfADayIsJudgedByTheReserveItsReadingRecorded(t *testing.T) {
 	tests := []struct {
 		name     string
 		readings []readings.Reading
-		// caps are the caps the day is summarised with, reserving where
-		// they're zero.
+		// Zero is reserving.
 		caps           ledger.Caps
 		atCap, atLimit int
 	}{
@@ -580,10 +551,6 @@ func TestEachStretchOfADayIsJudgedByTheReserveItsReadingRecorded(t *testing.T) {
 	}
 }
 
-// A day whose readings recorded their reserves counts the same minutes
-// whatever the config gives as it's summarised, so a day summarised again
-// never counts fewer for a reserve changed since, and the more of two
-// summaries' minutes, which a summary written again keeps, is the day's.
 func TestADayWhoseReadingsRecordedTheirReservesIsSummarisedAlikeWhateverTheCaps(t *testing.T) {
 	resets := on(0, 13, 0)
 	read := []readings.Reading{under(0.1, allowed(on(0, 10, 0), "5h", 0.92, resets)), restated(on(0, 11, 0), 0.92, resets, 0)}
@@ -594,11 +561,6 @@ func TestADayWhoseReadingsRecordedTheirReservesIsSummarisedAlikeWhateverTheCaps(
 	}
 }
 
-// Each reset records the highest reserve the peak of the run it ended stood
-// under, as the readings history recorded them: of the lines from the first
-// that read the peak to the reset, `reserve` lines among them, a rise to a
-// new peak starting afresh; none where none of them recorded one. So a week
-// at its cap under any of them was at its cap.
 func TestAResetRecordsTheHighestReserveItsPeakStoodUnder(t *testing.T) {
 	ends, next := on(0, 11, 0), on(0, 16, 0)
 	afresh := allowed(on(0, 11, 30), "5h", 0.1, next)
@@ -642,9 +604,6 @@ func TestAResetRecordsTheHighestReserveItsPeakStoodUnder(t *testing.T) {
 	}
 }
 
-// A week's peak keeps the highest reserve it stood under across the days
-// before the one its reset falls on, as within a day: the lines before the
-// day are judged by the one rule, a reset among them starting afresh.
 func TestAPeaksReserveHoldsAcrossMidnight(t *testing.T) {
 	ends := on(0, 12, 0)
 	afresh := allowed(on(0, 13, 0), "7d", 0.01, ends.AddDate(0, 0, 7))
@@ -652,15 +611,13 @@ func TestAPeaksReserveHoldsAcrossMidnight(t *testing.T) {
 	tests := []struct {
 		name     string
 		readings []readings.Reading
-		// before is the use the reset ended the run at, 0.85 where it's
-		// zero.
+		// Zero is 0.85.
 		before float64
 		want   *float64
 	}{
 		{name: "peaked under a fifth days before, lowered to a tenth since", readings: []readings.Reading{under(0.2, week(-3, 0.85)), restating(0.1, week(-1, 0.85)), afresh}, want: new(0.2)},
 		{name: "peaked under a tenth days before, raised to a fifth since", readings: []readings.Reading{under(0.1, week(-3, 0.85)), restating(0.2, week(-1, 0.85)), afresh}, want: new(0.2)},
-		// The day begins the run at its last use before it, 0.83, as it did
-		// before resets kept a reserve; its peak's reserve is the 0.85's.
+		// The day begins at the last use before it, 0.83, but the reserve is the peak's.
 		{name: "a fifth on a line below the peak, the day before", readings: []readings.Reading{under(0.1, week(-3, 0.85)), under(0.2, week(-1, 0.83)), afresh}, before: 0.83, want: new(0.1)},
 		{
 			name: "a reset between the earlier run's peak and the run carried in",
@@ -682,9 +639,6 @@ func TestAPeaksReserveHoldsAcrossMidnight(t *testing.T) {
 	}
 }
 
-// A reading of a run read late that raises the use its reset ended it at
-// brings its reserve with it; one at that use, the higher of the two; one
-// below it, nothing.
 func TestAReadingReadLateCarriesItsReserveToTheResetItRaises(t *testing.T) {
 	first, late := on(0, 15, 30), on(0, 10, 5)
 	tests := []struct {
@@ -706,8 +660,6 @@ func TestAReadingReadLateCarriesItsReserveToTheResetItRaises(t *testing.T) {
 	}
 }
 
-// A reset's reserve round-trips through a summary's JSON, and a reset from
-// before resets kept one reads as none, its other fields as before.
 func TestAResetsReserveIsKeptInTheSummary(t *testing.T) {
 	at := time.Date(2026, 10, 5, 11, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -734,13 +686,10 @@ func TestAResetsReserveIsKeptInTheSummary(t *testing.T) {
 	}
 }
 
-// sameReserve reports whether two reserves recorded are the one, or both
-// none.
 func sameReserve(a, b *float64) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-// reserveSaid says a reserve recorded, "none" where it's nil.
 func reserveSaid(r *float64) any {
 	if r == nil {
 		return "none"
@@ -748,7 +697,6 @@ func reserveSaid(r *float64) any {
 	return *r
 }
 
-// minutes is n, or "never read" where it's nil.
 func minutes(n *int) any {
 	if n == nil {
 		return "never read"
@@ -757,7 +705,7 @@ func minutes(n *int) any {
 }
 
 func TestTheRouterAndAReaderSummariseADayByTheCapsTheyreGiven(t *testing.T) {
-	// Work at its cap from 10:00 to its session's reset at 13:00.
+	// At its cap from 10:00 to its reset at 13:00.
 	read := allowed(on(0, 10, 0), "5h", 0.92, on(0, 13, 0))
 	for _, by := range []string{"the router", "a reader"} {
 		t.Run("by "+by, func(t *testing.T) {
@@ -790,9 +738,6 @@ func TestCapsAreTheReservesOfTheAccountsConfigured(t *testing.T) {
 	}
 }
 
-// Grounds are the same where every account's reserve is, one named with
-// none as one not named, the windows shared, and the first pool; any of them
-// changed, they differ.
 func TestGroundsAreTheSameWhereEveryCapAndTheFirstPoolAre(t *testing.T) {
 	was := ledger.Grounds{Caps: ledger.Caps{Reserves: map[string]float64{"work": 0.1, "personal": 0}, Shared: []string{"5h"}}, First: "b2n8"}
 	tests := []struct {
@@ -818,13 +763,11 @@ func TestGroundsAreTheSameWhereEveryCapAndTheFirstPoolAre(t *testing.T) {
 
 func TestADaySummarisedAgainKnowsNoLessOfItsSessionsAndWindows(t *testing.T) {
 	limitAt, resets := on(0, 11, 30), on(0, 13, 0)
-	// The summary it replaces: of a session since lost with its lines, and
-	// windows read higher, and longer, by readings since pruned.
+	// It holds a session whose lines are lost, and higher windows whose readings are pruned.
 	held := strings.ReplaceAll(summaryOf(date, 2, windowsRead{read: true, highest: `{"5h":0.95}`, rise: `{"5h":0.9,"7d_oi":0.2}`,
 		resets: `[` + resetJSON("7d", on(0, 8, 0), 0.5) + `,` + resetJSON("5h", resets, 0.95) + `]`, atCap: 30, atLimit: 60}, theTwo...),
 		`"session_ids":["one"]`, `"session_ids":["held"]`)
-	// What the readings give now: the session rose to 30%, and was refused
-	// from 11:30 to its reset.
+	// The session rose to 30%, and was refused from 11:30 to its reset.
 	now := []readings.Reading{allowed(on(0, 10, 0), "5h", 0.3, resets), rejected(limitAt, "5h", 0.3, resets)}
 	limit := `[{"window":"5h","at":"` + limitAt.UTC().Format(time.RFC3339) + `","resets_at":"` + resets.UTC().Format(time.RFC3339) + `"}]`
 	want := strings.ReplaceAll(summaryOf(date, 3, windowsRead{read: true, highest: `{"5h":0.95}`, rise: `{"5h":0.9,"7d_oi":0.2}`,
@@ -846,8 +789,7 @@ func TestADaySummarisedAgainKnowsNoLessOfItsSessionsAndWindows(t *testing.T) {
 }
 
 func TestAnAccountKeptFromASummaryOfVersionOneIsKeptAsItWasNeverRead(t *testing.T) {
-	// The side account's day, as a summary of version 1 gave it: its line
-	// lost since, as to a damaged file.
+	// Its line is since lost, as to damage.
 	side := `{"account":"side","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,"sessions":1,` +
 		`"usage":{"input_tokens":10,"output_tokens":20}}],"sessions":1,"moved_on":0,"moved_off":0,"highest":{"5h":0.4}}`
 	work := strings.TrimSuffix(strings.TrimPrefix(versionOne(date, 2, 2, ""), `{"version":1,"day":"2026-10-05","lines":2,"accounts":[`), "]}")
@@ -866,9 +808,6 @@ func TestAnAccountKeptFromASummaryOfVersionOneIsKeptAsItWasNeverRead(t *testing.
 	}
 }
 
-// A climb's clone takes readings on as the climb would, and neither changes
-// the other: what each climbs, the resets each ends, and a reading of an
-// earlier run read late raising the use one of them ended it at.
 func TestAClimbsCloneTakesReadingsOnApartFromIt(t *testing.T) {
 	week := func(used float64, resets time.Time) quota.Window {
 		return quota.Window{Key: "7d", Utilization: used, ResetsAt: resets}
@@ -894,10 +833,6 @@ func TestAClimbsCloneTakesReadingsOnApartFromIt(t *testing.T) {
 	}
 }
 
-// A climb's resets are those a day's summary files of the readings it takes:
-// one between two readings, at the reset the first read; one its end comes
-// after, at the reset the last read; each with the highest use of the run it
-// ended, the use it began at among it; and none of a run that read nothing.
 func TestAClimbsResetsAreThoseItsRunsEndedReadingAboveNothing(t *testing.T) {
 	week := func(used float64, resets time.Time) quota.Window {
 		return quota.Window{Key: "7d", Utilization: used, ResetsAt: resets}
@@ -939,10 +874,6 @@ func TestAClimbsResetsAreThoseItsRunsEndedReadingAboveNothing(t *testing.T) {
 	}
 }
 
-// A climb's stored form is every field of it, the reading it took last as
-// every field of that, each by a short key, every zero left out, each time
-// in seconds since the zero time and the nanoseconds after: never the use a
-// run whose start isn't known begins at, a function.
 func TestAClimbsStoredFormIsEveryFieldOfIt(t *testing.T) {
 	week := func(used float64, resets time.Time) quota.Window {
 		return quota.Window{Key: "7d", Label: "Week", Utilization: used, ResetsAt: resets, Status: quota.StatusAllowed}
@@ -959,8 +890,7 @@ func TestAClimbsStoredFormIsEveryFieldOfIt(t *testing.T) {
 	}
 }
 
-// storedClimbs are a climb's stored forms, each holding one of its keys
-// alone, every key among them, a reading's and a reset's each alone too.
+// Each key alone.
 var storedClimbs = []string{
 	`{}`, `{"k":"5h"}`, `{"t":{"s":1}}`, `{"t":{"n":1}}`, `{"r":true}`, `{"tp":0.5}`, `{"b":true}`, `{"lt":{"s":1}}`, `{"rs":0.5}`,
 	`{"l":{"k":"5h"}}`, `{"l":{"lb":"Session"}}`, `{"l":{"u":0.5}}`, `{"l":{"r":{"s":1}}}`, `{"l":{"s":"allowed"}}`, `{"l":{"rs":{"s":1}}}`,
@@ -969,9 +899,6 @@ var storedClimbs = []string{
 	`{"e":[{}]}`, `{"e":[{"s":1}]}`, `{"e":[{"s":-1},{"s":1}]}`,
 }
 
-// Each key of a climb's stored form reads back into a climb that writes it
-// again as it was: so nothing stored is lost between the file and the
-// climb.
 func TestEachKeyOfAClimbsStoredFormIsKept(t *testing.T) {
 	for _, stored := range storedClimbs {
 		var c ledger.Climb
@@ -985,10 +912,7 @@ func TestEachKeyOfAClimbsStoredFormIsKept(t *testing.T) {
 	}
 }
 
-// A climb holding what its stored form can't read back as it was isn't
-// stored: a time in another zone than UTC, as its stored form reads every
-// time back in UTC, the same instant though it is; or a rise past what a
-// float holds, which JSON can't carry.
+// The stored form reads times back in UTC, and JSON can't hold an infinite rise.
 func TestAClimbItsStoredFormCantReadBackIsntStored(t *testing.T) {
 	week := func(used float64, resets time.Time) quota.Window {
 		return quota.Window{Key: "7d", Utilization: used, ResetsAt: resets}

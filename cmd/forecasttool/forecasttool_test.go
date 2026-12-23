@@ -24,14 +24,11 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// account is an account as a test's config configures it.
 type account struct {
 	id      string
 	reserve float64
 }
 
-// configOf is a config file of the test's own, configuring accounts, in
-// their order.
 func configOf(t *testing.T, accounts ...account) string {
 	t.Helper()
 	var b strings.Builder
@@ -49,10 +46,6 @@ func configOf(t *testing.T, accounts ...account) string {
 	return path
 }
 
-// stateOf is a state directory of the test's own whose readings history
-// holds read, and whose request ledger holds lines, each written by its
-// package's own writer, by a clock stopped at now, of the accounts the
-// config at configPath configures.
 func stateOf(t *testing.T, now time.Time, configPath string, read []readings.Reading, lines []*ledger.Line) string {
 	t.Helper()
 	cfg, err := config.Load(configPath, nil)
@@ -73,17 +66,13 @@ func stateOf(t *testing.T, now time.Time, configPath string, read []readings.Rea
 	return dir
 }
 
-// runStopped has run run with its context ended, as a writer's Run writes
-// what's queued, and returns.
+// With its context ended, a writer's Run writes what's queued and returns.
 func runStopped(t *testing.T, run func(context.Context)) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	run(ctx)
 }
 
-// hourly are the readings of the account's week, resetting at resets, at
-// from and each hour after it, n in all, its use rising by a thousandth an
-// hour from used.
 func hourly(id string, from time.Time, n int, used float64, resets time.Time) []readings.Reading {
 	read := make([]readings.Reading, n)
 	for i := range read {
@@ -92,8 +81,6 @@ func hourly(id string, from time.Time, n int, used float64, resets time.Time) []
 	return read
 }
 
-// messageOf is the line of a message of session one, on opus, that arrived
-// at at and was answered on work, its usage a thousand tokens in.
 func messageOf(at time.Time) *ledger.Line {
 	return &ledger.Line{
 		At: at, Request: "r" + strconv.FormatInt(at.Unix(), 10), Kind: ledger.KindMessage, Session: "one", Model: "claude-opus-5-5",
@@ -101,8 +88,6 @@ func messageOf(at time.Time) *ledger.Line {
 	}
 }
 
-// scoring runs the tool on args, by a clock at now, and returns what it
-// printed, failing on an error.
 func scoring(t *testing.T, now time.Time, args ...string) string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
@@ -112,14 +97,8 @@ func scoring(t *testing.T, now time.Time, args ...string) string {
 	return stdout.String()
 }
 
-// shortHistory is a history of three accounts' weeks, all forecast short:
-// work's, begun as the history begins and resetting a week in, rises a
-// thousandth an hour from none till a reading 108 hours in finds it run out;
-// side's, 45.2% used five days in, rises a thousandth an hour to its reset,
-// 96 hours in, short, and is read again an hour later; personal's, a fifth
-// used, resets after the history ends, short. A message of work's session
-// answers every hour. It returns the config and the state directory, and the
-// time after it.
+// work runs out 108 hours in, a week before its reset. side resets 96 hours in,
+// short. personal resets after the history ends.
 func shortHistory(t *testing.T) (configPath, stateDir string, now time.Time) {
 	t.Helper()
 	read := hourly("work", begins, 108, 0, hoursIn(168))
@@ -136,14 +115,6 @@ func shortHistory(t *testing.T) (configPath, stateDir string, now time.Time) {
 }
 
 func TestScoresAWeekForecastShortThatRanOutAndOneThatHeadedShort(t *testing.T) {
-	// Each hour is forecast from an hour in, and scored from two days in.
-	// Work's week is forecast short at each of its 60 hours scored before it
-	// runs out, 60 hours before its reset: 60 hours late, all in its first
-	// 40%. Side's is forecast short at each of its 48 scored before its
-	// reset, as it was: on time, all in 40–70%. Personal's resets after the
-	// history ends, and side's next week too, so they're never scored. Each
-	// week heads short at its pace since it started too. Neither week's
-	// first forecast scored pairs with the hour before's, unscored.
 	configPath, stateDir, now := shortHistory(t)
 
 	got := scoring(t, now, "--state", stateDir, "--config", configPath)
@@ -184,9 +155,7 @@ func TestSaysNothingCouldBeScoredOfAHistoryShorterThanTwoDays(t *testing.T) {
 }
 
 func TestSaysScoringWaitsForEveryAccountsWeekToBeRead(t *testing.T) {
-	// Work's week is read every hour for 70 hours; side's, in the history
-	// most cases play, first 60h20m in, and every hour after; personal's and
-	// other's never.
+	// side is first read 60h20m in, personal and other never.
 	works := hourly("work", begins, 71, 0.1, hoursIn(150))
 	sideFrom := hoursIn(60).Add(20 * time.Minute)
 	read := slices.Concat(works, hourly("side", sideFrom, 10, 0.3, hoursIn(160)))
@@ -196,8 +165,7 @@ func TestSaysScoringWaitsForEveryAccountsWeekToBeRead(t *testing.T) {
 		name     string
 		read     []readings.Reading
 		accounts []account
-		// want is what's said after the first line, up to the scores.
-		want string
+		want     string
 	}{
 		{
 			name: "side read past two days in", read: read, accounts: []account{{id: "work"}, {id: "side"}},
@@ -251,7 +219,6 @@ func TestSaysScoringWaitsForEveryAccountsWeekToBeRead(t *testing.T) {
 }
 
 func TestLeavesOutOfItsJSONTheHoursThereAreNoneOf(t *testing.T) {
-	// Work's week is read every hour for 70 hours, and personal's never.
 	configPath := configOf(t, account{id: "work"}, account{id: "personal"})
 	now := hoursIn(80)
 	stateDir := stateOf(t, now, configPath, hourly("work", begins, 71, 0.1, hoursIn(150)), nil)
@@ -272,12 +239,8 @@ func TestLeavesOutOfItsJSONTheHoursThereAreNoneOf(t *testing.T) {
 }
 
 func TestScoresAWeekThatRunsOutBesideItsPaceSinceItStarted(t *testing.T) {
-	// Work's week, begun as the history begins and resetting a week in, is
-	// read every minute: rising 0.4 of a point an hour for a day, then a point
-	// an hour, till it runs out 114.4 hours in; a message of its session
-	// answers every ten minutes. Side, keeping half back, is half used, and
-	// personal used up, both resetting after work's week, so the pool's use
-	// is work's alone.
+	// side keeps half back and is half used, and personal is used up, so the pool's
+	// use is work's alone.
 	var read []readings.Reading
 	for k := range 6865 {
 		read = append(read, weekRead("work", begins.Add(time.Duration(k)*time.Minute), float64(4*min(k, 1440)+10*max(k-1440, 0))/60000, hoursIn(168)))
@@ -300,11 +263,6 @@ func TestScoresAWeekThatRunsOutBesideItsPaceSinceItStarted(t *testing.T) {
 		t.Errorf("it forecast from %v, scored from %v, to %v, scored %v; want from an hour in, scored from two days in, to 114 hours in, the hour of the last reading",
 			got.From, got.ScoredFrom, got.To, got.Scored)
 	}
-	// The router's forecasts, at each of the 67 hours scored, all work's,
-	// the day before them a point an hour, as the day's rate is: they run
-	// out within 2 minutes of 114.4 hours in, moving under 2 minutes an hour
-	// on average. The first is at 33.6% used, and pairs with none, the hour
-	// before it unscored.
 	tests := []struct {
 		name      string
 		got       row
@@ -326,10 +284,6 @@ func TestScoresAWeekThatRunsOutBesideItsPaceSinceItStarted(t *testing.T) {
 			}
 		})
 	}
-	// The pace since the week started, 0.01t − 0.144 used at the tth hour,
-	// runs out at t/u: 28.46 hours late at the first, 12.47 at the 68th
-	// hour and 11.97 at the 69th, so late by more than 12 hours at the
-	// first 21.
 	baseline := sheet{
 		ByUse: []row{
 			{UsedFrom: 0, UsedTo: 0.4, Forecasts: 7, OffHours: 25.062364092889396, Late: 7, Pairs: 6, MovedHours: 1.0822510822510822},
@@ -367,16 +321,12 @@ func TestPrintsTheScoresAsJSONWithJSON(t *testing.T) {
 	}
 }
 
-// sameReport reports whether two reports match, their hours to within
-// rounding.
 func sameReport(a, b report) bool {
 	return a.From.Equal(b.From) && a.To.Equal(b.To) && a.ScoredFrom.Equal(b.ScoredFrom) && a.TwoDaysIn.Equal(b.TwoDaysIn) && a.AllRead.Equal(b.AllRead) &&
 		slices.Equal(a.Unread, b.Unread) && a.Scored == b.Scored &&
 		slices.Equal(a.Accounts, b.Accounts) && sameSheet(a.Forecast, b.Forecast) && sameSheet(a.Baseline, b.Baseline)
 }
 
-// sameSheet reports whether two sheets match, their hours to within
-// rounding.
 func sameSheet(a, b sheet) bool {
 	if len(a.ByUse) != len(b.ByUse) || !sameRow(a.All, b.All) {
 		return false
@@ -389,7 +339,6 @@ func sameSheet(a, b sheet) bool {
 	return true
 }
 
-// sameRow reports whether two rows match, their hours to within rounding.
 func sameRow(a, b row) bool {
 	hoursNear := func(x, y float64) bool { return math.Abs(x-y) < 1e-9 }
 	return a.UsedFrom == b.UsedFrom && a.UsedTo == b.UsedTo && a.Forecasts == b.Forecasts && a.Early == b.Early && a.Late == b.Late &&
@@ -457,7 +406,6 @@ func TestSaysWhatTheReadersCantReadOnStderr(t *testing.T) {
 	}
 }
 
-// damageADay appends damage to the first of the day's files pattern names.
 func damageADay(t *testing.T, pattern, damage string) {
 	t.Helper()
 	days, err := filepath.Glob(pattern)

@@ -51,7 +51,7 @@ func TestReadsAgainWhenDue(t *testing.T) {
 		name     string
 		doc      status.Document
 		wantNext string
-		// wantRead is when the tick that reads again comes.
+		// When the tick that reads again comes.
 		wantRead time.Time
 	}{
 		{
@@ -115,7 +115,7 @@ func TestBacksOffWhileReadsFail(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// then sets what this read finds.
+		// Sets what this read finds.
 		then     func()
 		wantRead time.Time
 		wantNext string
@@ -141,8 +141,8 @@ func TestBacksOffWhileReadsFail(t *testing.T) {
 }
 
 func TestResetOnScreenBringsOnAReadWhileReadsFail(t *testing.T) {
-	// The session is back at 13:25. Reads fail from 13:15, so the third
-	// failure, at 13:21, would wait eight minutes but for the reset.
+	// The session is back at 13:25. Reads fail from 13:15, so the third failure, at 13:21,
+	// would wait eight minutes but for the reset.
 	h := newHarness(t, document(account("work", "Work", refused(session(1, 13*time.Minute)), week(0.5))))
 	h.start()
 	h.source.err = errors.New("connection refused")
@@ -386,9 +386,6 @@ func TestDrawsAtTheGivenSizeUntilTheTerminalGivesOne(t *testing.T) {
 	}
 }
 
-// calmScreen is the screen of calm read at now, its windows used as trails
-// says, as a terminal of the size given shows it without colour, probing,
-// with nothing more to say.
 func calmScreen(size Size, now time.Time, trails dashboard.Trails) string {
 	return strings.Join(dashboard.Frame{
 		Width: size.Width, Height: size.Height, Look: dashboard.NoColour(),
@@ -406,9 +403,7 @@ func calmScreen(size Size, now time.Time, trails dashboard.Trails) string {
 	}.Draw(calm(), now), "\n")
 }
 
-// sessionsRows are the rows of the screen the Overview's SESSIONS is laid out
-// on: its first, its heading's, and how many it takes, to COMING UP's heading
-// after the blank row under it.
+// From SESSIONS' heading to COMING UP's, past the blank row between.
 func (h *harness) sessionsRows() (first, rows int) {
 	screen := strings.Split(h.view(), "\n")
 	first = slices.IndexFunc(screen, func(r string) bool { return strings.HasPrefix(r, "SESSIONS ") })
@@ -455,14 +450,10 @@ func TestTheOverviewKeepsItsLayoutAsSessionsStartTillAKeyOrAResize(t *testing.T)
 	}
 }
 
-// sameLayout reports whether two of the Overview's layouts are one: made for
-// the same, each section given the same rows, and SESSIONS' rows kept in the
-// same order.
 func sameLayout(a, b dashboard.Layout) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// threeRunning are three sessions running, two on side and one on work.
 func threeRunning() []status.Session {
 	return []status.Session{
 		sessionOn(idD28C, "claude-opus-5-5", "side", 10*time.Second),
@@ -502,9 +493,8 @@ func TestOnlyAKeyThePageActsOnLaysTheOverviewOutAfresh(t *testing.T) {
 	}
 }
 
-// The screen a message leaves is drawn as Update takes it in, where the page
-// settles anything, frames reading what moves from that one drawing: so it's
-// drawn laid out as the key has it, even with nothing moving on screen.
+// Drawn as Update takes the key in, so it has the key's layout even with nothing
+// moving on screen.
 func TestTheScreenAKeyLeavesIsLaidOutAsTheKeyLaysItOut(t *testing.T) {
 	h := routedHarness(t, withEvents(2, 1))
 	h.update(tea.WindowSizeMsg{Width: 160, Height: 40})
@@ -533,8 +523,6 @@ func TestTheScreenAKeyLeavesIsLaidOutAsTheKeyLaysItOut(t *testing.T) {
 	}
 }
 
-// clickWhere clicks the first of the page's targets on says it's on,
-// failing the test where there's none.
 func (h *harness) clickWhere(on func(dashboard.Target) bool) {
 	h.t.Helper()
 	i := slices.IndexFunc(h.targets(), on)
@@ -588,8 +576,6 @@ func TestAClickOrTheWheelLaysTheOverviewOutAsItsKeyDoes(t *testing.T) {
 	}
 }
 
-// usageRows are the rows of the screen the Overview's USAGE is drawn on, from
-// its heading's to ROUTING's.
 func (h *harness) usageRows() []string {
 	screen := strings.Split(h.view(), "\n")
 	first := slices.IndexFunc(screen, func(r string) bool { return strings.HasPrefix(r, "USAGE ") })

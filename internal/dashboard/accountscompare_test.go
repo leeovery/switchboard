@@ -22,13 +22,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// comparedIDs are the ids, shortest first, of the versions Compare's frames
-// list, in the version table's order: Opus 5.5, Opus 5, Sonnet 5.5, Sonnet
-// 5, Fable 5.1 and Haiku 4.5.
 var comparedIDs = []string{"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-fable-5-1", "claude-haiku-4-5"}
 
-// comparedVersions are those versions, as the version table names and
-// shades them.
 func comparedVersions(t *testing.T) []ledger.Version {
 	t.Helper()
 	versions := make([]ledger.Version, len(comparedIDs))
@@ -42,11 +37,8 @@ func comparedVersions(t *testing.T) []ledger.Version {
 	return versions
 }
 
-// compareFramed is a row of Compare's frames: an account's, or every
-// account's, as accountsFramed has it; the requests and sessions it served;
-// its share of use of each of comparedIDs, as a percentage, -1 where it used
-// none; and where its plan isn't Ultra over a week, $46, its plan's name,
-// its price a month, and what it costs over the period.
+// Shares are percentages, -1 where the account used none. A plan left unset is
+// Ultra over a week, $46.
 type compareFramed struct {
 	accountsFramed
 	requests, sessions int
@@ -55,8 +47,6 @@ type compareFramed struct {
 	price, cost        float64
 }
 
-// row is the row as the views give it, each version's worth its share of a
-// hundred dollars.
 func (f compareFramed) row() views.AccountsRow {
 	row := f.accountsFramed.row()
 	row.Totals.Requests, row.Totals.Sessions = f.requests, f.sessions
@@ -79,9 +69,6 @@ func (f compareFramed) row() views.AccountsRow {
 	return row
 }
 
-// comparedPage is Accounts' page over the period given at now, its weeks
-// ending at this week, of the rows given, the last every account's, using
-// each of the versions given.
 func comparedPage(period views.Period, versions []ledger.Version, rows ...compareFramed) views.AccountsPage {
 	page := views.AccountsPage{Period: period, Recorded: true, ThisWeek: true, Versions: versions}
 	for _, f := range rows[:len(rows)-1] {
@@ -92,8 +79,6 @@ func comparedPage(period views.Period, versions []ledger.Version, rows ...compar
 	return page
 }
 
-// The rows of accounts-compare-160 and accounts-compare-bad-hour-160, this
-// week, and the first three columns' of accounts-compare-ten-160.
 var (
 	compareWork     = compareFramed{accountsFramed: framedWork, requests: 1204, sessions: 9, shares: []int{55, 7, 28, 3, 5, 2}}
 	comparePersonal = compareFramed{accountsFramed: framedPersonal, requests: 2330, sessions: 6, shares: []int{29, -1, 60, 7, -1, 4}}
@@ -101,8 +86,6 @@ var (
 	compareAll      = compareFramed{accountsFramed: framedAll, requests: 5410, sessions: 19, shares: []int{57, 2, 33, 3, 2, 3}}
 )
 
-// tenRow is an account's row of accounts-compare-ten-160 past its first
-// three, on Ultra.
 func tenRow(id string, requests, sessions, off int, limits map[string]int, atCap int, left, worth, ratio float64, shares []int) compareFramed {
 	return compareFramed{
 		id: id, off: off, limits: limits, atCap: atCap, left: new(left), worth: worth, ratio: ratio, planKnown: true,
@@ -110,9 +93,6 @@ func tenRow(id string, requests, sessions, off int, limits map[string]int, atCap
 	}
 }
 
-// tenRows are the rows of accounts-compare-ten-160: the first three as
-// accounts-compare-160's; client; spare, on Max; lab; team, extra, ops
-// and studio, out of view; and every account's, on ten plans.
 func tenRows() []compareFramed {
 	spare := tenRow("spare", 96, 1, 0, nil, 0, 0.91, 9, 0.4, []int{12, -1, 74, 6, -1, 8})
 	spare.plan, spare.price, spare.cost = "Max", 100, 23
@@ -133,17 +113,11 @@ func tenRows() []compareFramed {
 	}
 }
 
-// tenFramed are the ten accounts accounts-compare-ten-160 configures.
 var tenFramed = config.Accounts{
 	{ID: "work"}, {ID: "personal", Primary: true}, {ID: "side"}, {ID: "client"}, {ID: "spare"},
 	{ID: "lab"}, {ID: "team"}, {ID: "extra"}, {ID: "ops"}, {ID: "studio"},
 }
 
-// tenCompared is the auto world with seven accounts more, as
-// accounts-compare-ten-160 draws it: client, spare and lab, its 5-hour
-// window under pressure; then team, at its 5-hour limit, extra, ops and
-// studio, their weeks used as every account's week is 45% used. Each week
-// resets as the frame places its even pace.
 func tenCompared(d *status.Document) {
 	more := []struct {
 		id    string
@@ -168,12 +142,8 @@ func tenCompared(d *status.Document) {
 	})(d)
 }
 
-// threeFramed are work, personal, the primary, and side, as Accounts'
-// frames configure them.
 var threeFramed = config.Accounts{{ID: "work"}, {ID: "personal", Primary: true}, {ID: "side"}}
 
-// compareFrame is a frame of Compare, 160 columns by 37, in nord, of the
-// accounts configured and the period's page given.
 func compareFrame(t *testing.T, configured config.Accounts, page views.AccountsPage) Frame {
 	f := frameOf(160, 37)
 	f.View, f.Look, f.WeekWindow, f.VersionNameCells = Accounts, Screen(builtin(t, "nord")), "7d", views.VersionNameCells(ledger.Pricing)
@@ -181,24 +151,18 @@ func compareFrame(t *testing.T, configured config.Accounts, page views.AccountsP
 	return f.over(page.Period)
 }
 
-// extraOff has every account's extra usage read off, as Compare's frames
-// have it.
 func extraOff(d *status.Document) {
 	for i := range d.Accounts {
 		d.Accounts[i].Extra = quota.ExtraUsage{Status: quota.StatusRejected}
 	}
 }
 
-// threeCompared is Compare of the auto world's three accounts this week, as
-// text alone, of a terminal the size given.
 func threeCompared(t *testing.T, width, height int) (Frame, status.Document) {
 	f := compareFrame(t, threeFramed, comparedPage(views.LengthThisWeek.Now(), comparedVersions(t), compareWork, comparePersonal, compareSide, compareAll))
 	f.Width, f.Height, f.Look = width, height, Look{}
 	return f, usageWorld(extraOff)
 }
 
-// tenOnCompare is Compare of ten accounts this week, as text alone, of a
-// terminal the size given, its columns from the first shown given.
 func tenOnCompare(t *testing.T, width, height, first int) (Frame, status.Document) {
 	f := compareFrame(t, tenFramed, comparedPage(views.LengthThisWeek.Now(), comparedVersions(t), tenRows()...))
 	f.Width, f.Height, f.Look = width, height, Look{}
@@ -206,8 +170,6 @@ func tenOnCompare(t *testing.T, width, height, first int) (Frame, status.Documen
 	return f, usageWorld(tenCompared, extraOff)
 }
 
-// columnOf is the column the text given starts at along row, -1 where it
-// isn't there.
 func columnOf(row, text string) int {
 	before, _, found := strings.Cut(row, text)
 	if !found {
@@ -216,10 +178,6 @@ func columnOf(row, text string) int {
 	return ansi.StringWidth(before)
 }
 
-// As many accounts show as fit 19 cells each, less all accounts', at least
-// one and no more than there are, from column 26, all accounts' last; the
-// columns share the room alike, the odd cells all accounts' and then the
-// first's; past the first shown, those before it are out of view.
 func TestCompareShowsAColumnAnAccountAsManyAsFitAllAccountsLast(t *testing.T) {
 	three := func(width int) func(t *testing.T) (Frame, status.Document) {
 		return func(t *testing.T) (Frame, status.Document) { return threeCompared(t, width, 37) }
@@ -252,13 +210,6 @@ func TestCompareShowsAColumnAnAccountAsManyAsFitAllAccountsLast(t *testing.T) {
 	}
 }
 
-// Where Compare shows fewer accounts than there are, the heading says which,
-// that ←→ moves along them and that all accounts stays put, dropping its
-// last clause where it hasn't the room, as of ten at 115 columns, and at
-// 83, the narrowest ten accounts' Compare is drawn wide at, its readout on
-// a row of its own under a phone's chrome; saying which alone, never cut,
-// where neither clause fits, as of three or of ten at 100; where it shows
-// every account, nothing.
 func TestComparesHeadingSaysWhichAccountsItShowsOfMoreThanFit(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -305,8 +256,6 @@ func TestComparesHeadingSaysWhichAccountsItShowsOfMoreThanFit(t *testing.T) {
 	}
 }
 
-// The columns scroll to show the account the focus moves to, no further than
-// they must, all accounts showing wherever they're scrolled.
 func TestComparesColumnsScrollToShowTheFocusNoFurtherThanTheyMust(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -334,11 +283,6 @@ func TestComparesColumnsScrollToShowTheFocusNoFurtherThanTheyMust(t *testing.T) 
 	}
 }
 
-// Each head is cut to its column less a cell: a name past the most a column
-// holds whole with …, keeping its marks. An account the config holds and the
-// document doesn't yet, as one just added in place of the tenth, which the
-// router still holds, stands not read, its week empty and its extra usage a
-// dash, its label alone.
 func TestComparesHeadsKeepToTheirColumns(t *testing.T) {
 	configured := append(slices.Clone(tenFramed[:9]), config.Account{ID: "added"})
 	f, doc := tenOnCompare(t, 160, 54, 4)
@@ -360,13 +304,6 @@ func TestComparesHeadsKeepToTheirColumns(t *testing.T) {
 	}
 }
 
-// The heading says which accounts Compare shows by the range of their places
-// in the config's order, as no number on screen can disagree with it: where
-// the config and the router agree, one added at the config's end that the
-// router doesn't hold yet, or the last removed while the router still holds
-// it; with the first or a middle one removed while the router holds it; with
-// the config reordered, 3, 4, 1, 2, or with its last two swapped; and with
-// one removed and another added.
 func TestComparesHeadingSaysWhichAccountsItShowsByTheirPlaces(t *testing.T) {
 	ten, four := usageWorld(tenCompared, extraOff), usageWorld(tenCompared, extraOff, heldFirst(4))
 	tests := []struct {
@@ -405,13 +342,10 @@ func TestComparesHeadingSaysWhichAccountsItShowsByTheirPlaces(t *testing.T) {
 	}
 }
 
-// heldFirst has the router hold its first n accounts alone.
 func heldFirst(n int) func(*status.Document) {
 	return func(d *status.Document) { d.Accounts = d.Accounts[:n] }
 }
 
-// A name is at most 24 cells, its marks among them, however wide its column:
-// one past it is cut with …, keeping its marks, as a phone's is.
 func TestComparesNamesAreCutToTheMostHoweverWideTheirColumn(t *testing.T) {
 	const long = "personal-account-of-mine-and-then-some"
 	tests := []struct {
@@ -435,10 +369,6 @@ func TestComparesNamesAreCutToTheMostHoweverWideTheirColumn(t *testing.T) {
 	}
 }
 
-// A column is as wide as the widest account's head and a cell, its name
-// whole at most 24 cells, where that's more than 19, so no name is cut where
-// another account's column would show it whole: fewer accounts show, and
-// their columns share what's left.
 func TestComparesColumnsHoldTheWidestNameWhole(t *testing.T) {
 	long := map[string]string{"work": "work-team-plan", "personal": "personal-research", "side": "side-hustle-consulting"}
 	tests := []struct {
@@ -467,9 +397,6 @@ func TestComparesColumnsHoldTheWidestNameWhole(t *testing.T) {
 	}
 }
 
-// All accounts' head counts the configured accounts' states, as their
-// columns stand: one the document lacks yet as not read, and one the
-// document holds and the config doesn't, not at all.
 func TestAllAccountsCountsTheConfiguredAccountsStates(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -492,10 +419,6 @@ func TestAllAccountsCountsTheConfiguredAccountsStates(t *testing.T) {
 	}
 }
 
-// All accounts' extra usage counts every configured account, as its states
-// counted do: one the document lacks yet among them, not read, so with work's
-// on, it's on for 1 of 4, in Compare's column, in Detail's THIS WEEK and in a
-// phone's.
 func TestAllAccountsExtraUsageCountsTheConfiguredAccounts(t *testing.T) {
 	added := append(slices.Clone(threeFramed), config.Account{ID: "added"})
 	workOn := func(d *status.Document) { d.Accounts[0].Extra = quota.ExtraUsage{Status: quota.StatusAllowed} }
@@ -529,8 +452,6 @@ func TestAllAccountsExtraUsageCountsTheConfiguredAccounts(t *testing.T) {
 	}
 }
 
-// Once ← or → has put the focus on a column, its heads are on bg.selection
-// across its width less a cell; none is before.
 func TestComparesFocusedColumnsHeadsAreSelected(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -559,10 +480,6 @@ func TestComparesFocusedColumnsHeadsAreSelected(t *testing.T) {
 	}
 }
 
-// A value takes the fullest of its forms that fits its column less a cell,
-// its words giving way and never a figure: the limits by their windows'
-// short names, extra usage on alone, against its price its ratio alone; all
-// accounts' to the frame's edge, its full forms whole.
 func TestComparesValuesTakeTheFullestFormTheirColumnsHold(t *testing.T) {
 	f, doc := tenOnCompare(t, 122, 54, 0)
 	account("work", func(a *status.Account) { a.Extra = quota.ExtraUsage{Status: quota.StatusAllowed} })(&doc)
@@ -586,8 +503,6 @@ func TestComparesValuesTakeTheFullestFormTheirColumnsHold(t *testing.T) {
 	}
 }
 
-// trimmed are the rows given, from the first to the last, without the
-// blanks at their ends.
 func trimmed(rows []string, first, last int) []string {
 	shown := make([]string, 0, last-first+1)
 	for _, row := range rows[first : last+1] {
@@ -596,9 +511,6 @@ func trimmed(rows []string, first, last int) []string {
 	return shown
 }
 
-// In a terminal too short for its rows, Compare holds its heads and scrolls
-// the rest under them a row at a time, saying over the key line how many are
-// out of view, and how to scroll to them.
 func TestCompareScrollsItsRowsUnderItsHeadsHeld(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -643,12 +555,8 @@ func TestCompareScrollsItsRowsUnderItsHeadsHeld(t *testing.T) {
 	}
 }
 
-// percentages match a percentage, or the dash said for none.
 var percentages = regexp.MustCompile(`\d+%|—`)
 
-// WEEK USED shows the week the frame names the accounts' own, as Accounts'
-// page reads it, whatever the policy shares: of every account, and of all
-// accounts; and nothing of a week the frame names none.
 func TestWEEKUSEDShowsTheWeekTheFrameNames(t *testing.T) {
 	tests := []struct {
 		name, week string
@@ -669,8 +577,6 @@ func TestWEEKUSEDShowsTheWeekTheFrameNames(t *testing.T) {
 	}
 }
 
-// Before the period's days are read, Compare draws what's live alone: its
-// heads and WEEK USED.
 func TestCompareDrawsItsHeadsAndWEEKUSEDTillItsDaysAreRead(t *testing.T) {
 	f, doc := threeCompared(t, 160, 37)
 	f.Accounts.Page = nil
@@ -680,11 +586,6 @@ func TestCompareDrawsItsHeadsAndWEEKUSEDTillItsDaysAreRead(t *testing.T) {
 	}
 }
 
-// A period with nothing recorded says a dash in each of its own figures, as
-// the owner settled it: on a fresh install, and on a week's first morning
-// before any request. The plan, from the config, extra usage, live, and
-// left at its last reset, of the six weeks, are no figures of the period,
-// and say what they are: on a fresh install no week has ended yet.
 func TestAPeriodWithNothingRecordedSaysADashForEachOfItsFigures(t *testing.T) {
 	dashes := map[int]string{
 		37: "  requests                —                                 —                                —                                —",
@@ -730,8 +631,6 @@ func TestAPeriodWithNothingRecordedSaysADashForEachOfItsFigures(t *testing.T) {
 	}
 }
 
-// A click on a column's heads, its name or its state, across the column less
-// a cell, moves the focus to it: all accounts' by "".
 func TestAClickOnAColumnsHeadsMovesTheFocusThere(t *testing.T) {
 	f, doc := threeCompared(t, 160, 37)
 	var got []Target
@@ -754,9 +653,6 @@ func TestAClickOnAColumnsHeadsMovesTheFocusThere(t *testing.T) {
 	}
 }
 
-// WEEK USED's bars ease after a read, each account's by its id and its
-// week's key and all accounts' by the key alone, but one drawn empty, as of
-// an account whose token isn't usable; each bar fills as far as it has eased.
 func TestWEEKUSEDsBarsEaseAsFarAsTheyHaveEased(t *testing.T) {
 	f, doc := threeCompared(t, 160, 37)
 	account("side", func(a *status.Account) { a.TokenSet = false })(&doc)
@@ -772,9 +668,6 @@ func TestWEEKUSEDsBarsEaseAsFarAsTheyHaveEased(t *testing.T) {
 	}
 }
 
-// Every configured account's week is filled, shown or scrolled out of view,
-// as the Overview's are, so a column scrolled into view while its bar eases
-// eases from where it stood, not from nothing.
 func TestWEEKUSEDFillsEveryAccountsWeekShownOrNot(t *testing.T) {
 	f, doc := tenOnCompare(t, 160, 37, 0)
 	filled := f.Filled(doc, routedAt)
@@ -788,13 +681,6 @@ func TestWEEKUSEDFillsEveryAccountsWeekShownOrNot(t *testing.T) {
 	}
 }
 
-// What a look reads brightens as it changes: each account's week's
-// percentage, as USAGE's is numbered, and all accounts', a figure of its own,
-// and its accounts' states counted; and the period's figures, as a look reads
-// today's days, each of an account, or all accounts', "", by its row, the
-// figures of a row one number, a version's share of use by its name, but no
-// dash or none, which says there's no figure: with nothing recorded, but
-// the plan and left at its last reset, which are no figures of the period.
 func TestComparesNumbersAreWhatALookReads(t *testing.T) {
 	f, doc := threeCompared(t, 160, 54)
 	got := f.Numbers(doc, routedAt)
@@ -847,9 +733,6 @@ func TestComparesNumbersAreWhatALookReads(t *testing.T) {
 	}
 }
 
-// An account's state in a word is cued as it changes, and only then: a
-// change ROUTING alone sees, as a session lapsing, cues nothing here. The cue
-// shows over the focus, as a warning; and while it fades, the page settles.
 func TestAnAccountsStateIsCuedAsItsWordChanges(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -881,8 +764,6 @@ func TestAnAccountsStateIsCuedAsItsWordChanges(t *testing.T) {
 	}
 }
 
-// BY MODEL's bars are the narrowest column less 4, at most 40, and WEEK
-// USED's percentage ends where they do, its bar a cell before it.
 func TestComparesBarsGrowWithTheirColumnsToTheMost(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -906,10 +787,6 @@ func TestComparesBarsGrowWithTheirColumnsToTheMost(t *testing.T) {
 	}
 }
 
-// The labels' column holds every label it's drawn with whole, WEEK USED's
-// with now, BY MODEL's heading, and the groups' names and their rows'
-// labels, and is no wider than the widest of them; the columns start 2
-// cells after it, and a version's name past it is cut to it.
 func TestComparesLabelsColumnHoldsItsLabelsAndCutsAVersionsName(t *testing.T) {
 	f, doc := threeCompared(t, 160, 60)
 	f = f.over(views.LengthThirtyDays.Now())
@@ -945,8 +822,6 @@ func TestComparesLabelsColumnHoldsItsLabelsAndCutsAVersionsName(t *testing.T) {
 	}
 }
 
-// Without blended colours, BY MODEL's bars are full blocks in each version's
-// shade, a column's parts as their shares round, cumulatively.
 func TestBYMODELsBarsAreEachVersionsShareOfUse(t *testing.T) {
 	f, doc := threeCompared(t, 160, 37)
 	row := f.Draw(doc, routedAt)[11]
@@ -966,9 +841,6 @@ func TestBYMODELsBarsAreEachVersionsShareOfUse(t *testing.T) {
 	}
 }
 
-// A version's share of use reads as a whole percentage; one that rounds to
-// nothing, <1%; and a dash in text.faint where none of it was used, or none
-// priced; each bold where all accounts' is.
 func TestAVersionsShareOfUseSaysEachForm(t *testing.T) {
 	tests := []struct {
 		name  string

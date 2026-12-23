@@ -14,8 +14,7 @@ import (
 func TestTheTerminalIsAskedItsBackground(t *testing.T) {
 	const da1 = "\x1b[?62;22c"
 	tests := []struct {
-		name string
-		// replies are what the terminal sends back once asked, a read each.
+		name    string
 		replies []string
 		want    string
 	}{
@@ -56,10 +55,8 @@ func TestTheTerminalIsAskedItsBackground(t *testing.T) {
 func TestATerminalAnsweringLateHasItsAnswersReadBeforeItsPutBack(t *testing.T) {
 	const background, da1 = "\x1b]11;rgb:fafa/fafa/fafa\x07", "\x1b[?62;22c"
 	tests := []struct {
-		name    string
-		replies []string
-		// attributes is set where the replies end with the terminal's device
-		// attributes, which it sends last.
+		name       string
+		replies    []string
 		attributes bool
 	}{
 		{name: "its background, then its device attributes", replies: []string{background, da1}, attributes: true},
@@ -95,11 +92,6 @@ func TestAProcessInTheBackgroundAsksTheTerminalNothing(t *testing.T) {
 	}
 }
 
-// fakeConsole is a terminal that, once asked, sends back what replies holds,
-// a read each, from late after it's asked, or with background, one whose
-// foreground the process isn't in. It notes what it's asked, its raw mode,
-// how many replies it had yet to send as it was put back, and how many
-// times it was read after it had sent them all.
 type fakeConsole struct {
 	background    bool
 	late          time.Duration
@@ -138,7 +130,6 @@ func (c *fakeConsole) ReadNow(p []byte) (int, error) {
 	return n, nil
 }
 
-// hexOf is c written #RRGGBB, or "none".
 func hexOf(c color.Color) string {
 	if c == nil {
 		return "none"

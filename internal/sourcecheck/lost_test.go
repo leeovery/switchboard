@@ -8,16 +8,12 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// lostFix is how a guard says to give it what the loader lost.
 const lostFix = "give the guard a type it can see, as a variable declared with one"
 
-// lost says how what, whose type the loader lost as of says, breaks a rule
-// that can't judge it.
 func lost(what, of string) string {
 	return what + " can't be judged, as " + of + " is lost to a package the loader stubs; " + lostFix
 }
 
-// lostRule is the fixture's rule, its calls banned too.
 func lostRule() sourcecheck.Rule {
 	r := fixtureRule()
 	r.Calls = callsRule().Calls
@@ -45,8 +41,6 @@ func TestACheckFailsWhatItCantJudge(t *testing.T) {
 	}
 }
 
-// A ban on a method that judges only what it sees passes over the method's
-// name selected from what the loader lost; one that doesn't fails it.
 func TestABanOnWhatItSeesPassesOverWhatsLost(t *testing.T) {
 	root := sourcecheck.WriteModule(t, map[string]string{
 		"go.mod": "module example.com/fixture\n",
@@ -87,21 +81,7 @@ func said(key tea.KeyMsg, took time.Duration) []string {
 	}
 }
 
-// lostFixture is a module whose data package has the types a rule guards,
-// one with a field no other package reads, a function it bans, and a
-// function, a method and an interface's method taking a guarded type; and a
-// drawn package, which takes a stubbed package's values, so the type checker
-// loses the type of what's worked out of them. It reads, through what it
-// lost, a guarded type's field, one embedded, the method and the
-// interface's taking it, a function banned, and a time's layout; it calls
-// the function taking a guarded type in a key of a literal of a stubbed
-// type, which the type checker passes over; it gives fmt, and a time's
-// layout, a value whose type it lost, and fmt such a value beside a float;
-// and it calls a function banned through a stubbed package it dot-imports.
-// Beside these, it selects from what it lost what no rule bans, and the
-// field no other package reads, keys a literal of a stubbed type by name,
-// gives a time's layout what it lost where the layout isn't, and selects
-// what's banned in another package alone, all of which keep the rule.
+// drawn imports a stubbed package, so the type checker loses what's worked out from its values.
 var lostFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/data/data.go": `package data

@@ -1,8 +1,5 @@
-// Package claudetest makes stand-ins, for tests, of what switchboard finds
-// claude among: Claude Code, switchboard's own binary and claude link, and
-// other builds of it; of the answers the Messages API gives, as the provider
-// and the router count them; and of the failures of the probes it refuses,
-// as the provider gives them.
+// Package claudetest makes test stand-ins for Claude Code, switchboard's own
+// builds and links, the Messages API's answers and refused probes.
 package claudetest
 
 import (
@@ -11,8 +8,7 @@ import (
 	"testing"
 )
 
-// Program writes a program at path, making its directory, and returns path.
-// It fails, were it ever run.
+// The program fails if ever run.
 func Program(t testing.TB, path string) string {
 	t.Helper()
 	makeDir(t, path)
@@ -22,10 +18,8 @@ func Program(t testing.TB, path string) string {
 	return path
 }
 
-// Build copies the test's own program, which Go built, to path, making its
-// directory, and returns path: another build of the program os.Executable
-// gives, as the Go build info each holds says, just as another build of
-// switchboard is of switchboard. It's never run.
+// Copies the test's own program, so its Go build info matches os.Executable's as
+// another build of switchboard would.
 func Build(t testing.TB, path string) string {
 	t.Helper()
 	self, err := os.Executable()
@@ -43,8 +37,6 @@ func Build(t testing.TB, path string) string {
 	return path
 }
 
-// Link makes a symbolic link at path leading to target, making its
-// directory, and returns path.
 func Link(t testing.TB, target, path string) string {
 	t.Helper()
 	makeDir(t, path)
@@ -54,7 +46,6 @@ func Link(t testing.TB, target, path string) string {
 	return path
 }
 
-// makeDir makes the directory path is in.
 func makeDir(t testing.TB, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

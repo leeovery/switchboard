@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// laidOn is the heading laid out from row 0 of a canvas width cells wide and
-// two tall, on a phone where phone says, and drawn there.
 func laidOn(h heading, width int, phone bool) (*canvas, []piece) {
 	c := newCanvas(width, 2)
 	pieces := h.pieces(0, width, phone)
@@ -25,13 +23,6 @@ func laidOn(h heading, width int, phone bool) (*canvas, []piece) {
 	return c, pieces
 }
 
-// The headings of the frames the tests hold the heading row to: the Log's,
-// filtered, its count and f at its right; Runway's, stepped back a day, and
-// over the week; and Accounts', its period's readout at its right. And the
-// headings of a tab of four sub-tabs: over 12 months at now; filtered,
-// its state naming what it's filtered to, and only that where there's less
-// room, at its least as wide as the widest of the accounts it steps
-// through; and of eight weeks, no period, eight weeks at its right.
 var (
 	filteredLog = heading{
 		name: "LOG", subTabs: []string{"Requests", "Events"},
@@ -49,10 +40,6 @@ var (
 	eightWeeks = heading{name: fourTabs.name, subTabs: fourTabs.subTabs, right: line{{"eight weeks", mutedInk}}}
 )
 
-// The readouts of the dial's period the tests draw, each keeping room for
-// the widest readout views keeps room for then, as periodDial has it: this
-// week and 12 months, at now; and a day gone, a week gone and 12 months
-// gone.
 var (
 	weekAtNow = dialed{ranged: "week", when: "this week", widestRanged: "week", widestWhen: "this week", onOff: true}
 	yearAtNow = dialed{ranged: "12 months", when: "now", widestRanged: "week", widestWhen: "this week", longerOff: true, onOff: true}
@@ -61,8 +48,7 @@ var (
 	yearGone  = dialed{ranged: "12 months", when: "to 1 Oct 2025", widestRanged: "week", widestWhen: widestWeekGone, gone: true, longerOff: true}
 )
 
-// widestWeekGone is when the widest readout of a period gone is, as views
-// keeps room for it: a week over a year's end, neither year now's.
+// A week over a year's end, neither year now's, has the widest readout of a period gone.
 const widestWeekGone = "30 Dec 2024–5 Jan 2025"
 
 func TestTheHeadingRow(t *testing.T) {
@@ -204,11 +190,6 @@ func TestTheHeadingRow(t *testing.T) {
 	}
 }
 
-// The readout is drawn as it stands: the range in text.muted; when in
-// text.muted at now and in accent.attention gone, so it never reads as now;
-// -, +, < and > in bold accent.key, each faint, still bold, where its step
-// does nothing: - at the shortest range, + at the longest, < at the ledger's
-// first day and > at now.
 func TestTheReadoutIsDrawnAsItStands(t *testing.T) {
 	tests := []struct {
 		name                                    string
@@ -243,11 +224,6 @@ func TestTheReadoutIsDrawnAsItStands(t *testing.T) {
 	}
 }
 
-// The heading draws the readout as views says it: at now, the range and
-// when at now, > doing nothing, keeping room for the widest readout at now;
-// gone, its own when, keeping room for the widest gone; - doing nothing at
-// the shortest range and + at the longest; < doing nothing on a period
-// holding the ledger's first day.
 func TestTheHeadingDrawsTheReadoutAsViewsSaysIt(t *testing.T) {
 	week := views.LengthThisWeek.Now()
 	last, _ := week.Back(routedAt, time.Monday, time.Time{})
@@ -273,11 +249,6 @@ func TestTheHeadingDrawsTheReadoutAsViewsSaysIt(t *testing.T) {
 	}
 }
 
-// A phone's heading with sub-tabs keeps room for the widest readout at now
-// and, apart, for the widest gone: so no step at now, nor any step among
-// periods gone, moves it between one row and two, on Accounts or Sessions'
-// List. At 73 columns, as a phone draws them, the readout at now sits
-// beside the sub-tabs, and every past readout on the row under them.
 func TestAPhonesHeadingHoldsStillAtNowAndAmongPeriodsGone(t *testing.T) {
 	const phone = 73
 	tabs := []struct {
@@ -307,14 +278,10 @@ func TestAPhonesHeadingHoldsStillAtNowAndAmongPeriodsGone(t *testing.T) {
 	}
 }
 
-// projectsAt has a frame show Projects over the period given.
 func projectsAt(period views.Period) func(*Frame) {
 	return func(f *Frame) { *f = f.over(period) }
 }
 
-// widestGonePeriod is the period gone whose readout is the widest a period
-// gone takes, as views keeps room for it: a week stepped back from now to
-// one over a year's end, neither year now's.
 func widestGonePeriod(t *testing.T) views.Period {
 	t.Helper()
 	p, _ := views.LengthThisWeek.Now().Back(now, time.Monday, time.Time{})
@@ -329,11 +296,6 @@ func widestGonePeriod(t *testing.T) views.Period {
 	return p
 }
 
-// readoutDrawn is the period's readout as the heading pieces given draw
-// it: its text, from the first column of - to the last of >, and the row
-// and column it starts at; false where none of its signs is drawn. It fails
-// t where some of its signs are drawn and not all, or where they aren't
-// laid end to end on one row.
 func readoutDrawn(t *testing.T, pieces []piece) (said string, x, y int, ok bool) {
 	t.Helper()
 	first := slices.IndexFunc(pieces, func(p piece) bool { return p.click.On == OnPress && p.click.Key == "-" })
@@ -366,10 +328,6 @@ func readoutDrawn(t *testing.T, pieces []piece) (said string, x, y int, ok bool)
 	return b.String(), readout[0].x, readout[0].y, true
 }
 
-// Every tab with the dial draws the readout whole, at the last column, at
-// every width from 36 columns, at now and gone, the widest gone among
-// them; narrower, whole or not at all, never cut. On the row under, the
-// state gives way to it.
 func TestEveryDialTabDrawsItsReadoutWhole(t *testing.T) {
 	periods := []views.Period{widestGonePeriod(t)}
 	for _, length := range views.Lengths() {
@@ -413,10 +371,6 @@ func TestEveryDialTabDrawsItsReadoutWhole(t *testing.T) {
 	}
 }
 
-// ruledClear fails t unless the frame's heading row, a heading with a rule
-// whose readout starts at column x of it, draws a cell of rule at least,
-// ending readoutGap cells before the readout, and its state, where it has
-// one, loading… among its forms, whole in one of them.
 func ruledClear(t *testing.T, f Frame, x int, where string) {
 	t.Helper()
 	c := newCanvas(f.Width, f.headingY()+2)
@@ -433,7 +387,6 @@ func ruledClear(t *testing.T, f Frame, x int, where string) {
 	}
 }
 
-// sessionsListAt has a frame show Sessions' List over the period given.
 func sessionsListAt(period views.Period) func(*Frame) {
 	return func(f *Frame) {
 		*f = f.over(period)
@@ -509,10 +462,6 @@ func TestTheHeadingRowsSubTabsAndStepsAreTargetsWhereTheyreDrawn(t *testing.T) {
 	}
 }
 
-// Every view tab of Accounts is a target over its name and a
-// cell either side, on a phone and wider alike, and the one shown is picked
-// out over them all, both cells with it, as the page's tabs are, and no
-// further.
 func TestViewTabsAreTargetsOverTheirNamesAndACellEitherSide(t *testing.T) {
 	headings := []struct {
 		name    string
@@ -550,8 +499,6 @@ func TestViewTabsAreTargetsOverTheirNamesAndACellEitherSide(t *testing.T) {
 	}
 }
 
-// pickedOut fails t unless the cells under target tt alone, on row 0, are
-// picked out as the sub-tab shown.
 func pickedOut(t *testing.T, c *canvas, tt Target) {
 	t.Helper()
 	for x := tt.X - 1; x <= tt.X+tt.Width; x++ {
@@ -562,8 +509,6 @@ func pickedOut(t *testing.T, c *canvas, tt Target) {
 	}
 }
 
-// headingFrame is a frame width cells wide showing view, as shown sets it,
-// loading where loading says.
 func headingFrame(width int, view View, shown func(*Frame), loading bool) Frame {
 	f := frameOf(width, 61)
 	f.View, f.Loading = view, loading
@@ -571,8 +516,6 @@ func headingFrame(width int, view View, shown func(*Frame), loading bool) Frame 
 	return f
 }
 
-// accountsAt has a frame show Accounts' sub-tab given over the period given,
-// of the accounts given.
 func accountsAt(accounts config.Accounts, sub AccountsView, period views.Period) func(*Frame) {
 	return func(f *Frame) {
 		*f = f.over(period)
@@ -580,11 +523,6 @@ func accountsAt(accounts config.Accounts, sub AccountsView, period views.Period)
 	}
 }
 
-// A phone's readout sits at the right of the heading's row from the width
-// its name, its sub-tabs, three cells on loading… whole, or the state's
-// least form where that's wider, and two cells on the widest readout it
-// keeps room for fit, at now or gone, and takes the row under them a cell
-// narrower, the view starting a row on.
 func TestAPhonesReadoutSitsBesideTheHeadingWhereItFits(t *testing.T) {
 	yesterday, _ := views.LengthToday.Now().Back(now, time.Monday, time.Time{})
 	lastWeek, _ := views.LengthThisWeek.Now().Back(now, time.Monday, time.Time{})
@@ -635,11 +573,6 @@ func TestAPhonesReadoutSitsBesideTheHeadingWhereItFits(t *testing.T) {
 	}
 }
 
-// Whether the readout sits beside the name is the width's, the widest
-// readout's it keeps room for and the state's least's to say: neither the
-// page's loading, nor any step at now, nor any among periods gone, moves
-// it, at any width; and where the readout sits beside, the state shows its
-// least form whole, and the readout clears it.
 func TestSteppingThePeriodNeverMovesTheHeadingsRows(t *testing.T) {
 	type sweep struct {
 		view  View
@@ -694,10 +627,6 @@ func TestSteppingThePeriodNeverMovesTheHeadingsRows(t *testing.T) {
 	}
 }
 
-// ←→ steps along Compare's accounts without moving its heading between one
-// row and two, though which it shows gains a digit as it steps: of ten
-// accounts and twelve, this week, last week and the widest period gone, from
-// 20 columns to 200.
 func TestSteppingAlongComparesAccountsNeverMovesTheHeadingsRows(t *testing.T) {
 	lastWeek, _ := views.LengthThisWeek.Now().Back(now, time.Monday, time.Time{})
 	periods := []views.Period{views.LengthThisWeek.Now(), lastWeek, widestGonePeriod(t)}
@@ -719,10 +648,6 @@ func TestSteppingAlongComparesAccountsNeverMovesTheHeadingsRows(t *testing.T) {
 	}
 }
 
-// A heading's state is a bounded qualifier, never cut: beside four sub-tabs
-// and eight weeks, from 40 columns, loading… reads whole, beside the
-// sub-tabs or on the row under them, and the heading takes the same rows
-// whether it's loading or not.
 func TestLoadingReadsWholeBesideFourSubTabs(t *testing.T) {
 	for width := 40; width <= 220; width++ {
 		phone := frameOf(width, 61).phone()
@@ -743,10 +668,6 @@ func TestLoadingReadsWholeBesideFourSubTabs(t *testing.T) {
 	}
 }
 
-// The Log's filter is free text, its length its data's: its heading takes
-// the same rows whatever it keeps, or none, loading or not, and says its
-// count whole at every width, beside the sub-tabs from where loading…'s room
-// and the count fit after them, and on the row under narrower.
 func TestTheLogsHeadingNeverHangsOnItsFilter(t *testing.T) {
 	count := line{{"35 hidden", secondaryInk}, spaces(2), {"f", keyInk}}
 	filters := map[string]line{
@@ -774,9 +695,6 @@ func TestTheLogsHeadingNeverHangsOnItsFilter(t *testing.T) {
 	}
 }
 
-// besideWhole fails t unless the frame's heading row says the state's least
-// form whole, where it has a state, and the readout's - starts two cells or
-// more after what's before it.
 func besideWhole(t *testing.T, f Frame, name string) {
 	t.Helper()
 	var said strings.Builder

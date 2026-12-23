@@ -40,8 +40,6 @@ func TestCountdown(t *testing.T) {
 	}
 }
 
-// A duration is said as Countdown counts down one that long, but none is
-// none, not now.
 func TestADurationIsInWholeUnitsAsCountdownSaysIt(t *testing.T) {
 	tests := []struct {
 		d    time.Duration
@@ -61,9 +59,6 @@ func TestADurationIsInWholeUnitsAsCountdownSaysIt(t *testing.T) {
 	}
 }
 
-// A column of Runway's timeline is said in whole minutes where it's whole,
-// else about as long: to a tenth of a minute under 20 minutes, a tenth that
-// rounds whole said whole, and to the minute from 20.
 func TestAColumnsLengthIsInWholeMinutesWhereItsWholeElseAbout(t *testing.T) {
 	const fiveHourSpan, day = 22*time.Hour + 40*time.Minute, 24 * time.Hour
 	tests := []struct {
@@ -91,9 +86,6 @@ func TestAColumnsLengthIsInWholeMinutesWhereItsWholeElseAbout(t *testing.T) {
 	}
 }
 
-// Minutes count the minutes from the one one time falls in to the one
-// another does, both counted, as a turn's took counts them: 14:29 to 14:37
-// is 9 minutes, and two times within one minute are 1.
 func TestMinutesCountEachMinuteFromTheOneOneTimeFallsInToAnothers(t *testing.T) {
 	at := func(minute, second int) time.Time { return time.Date(2026, 10, 7, 14, minute, second, 0, time.UTC) }
 	tests := []struct {
@@ -113,8 +105,6 @@ func TestMinutesCountEachMinuteFromTheOneOneTimeFallsInToAnothers(t *testing.T) 
 	}
 }
 
-// Minutes within four characters count as Minutes does to 999, then whole
-// hours to 99, then whole days, never rounding up.
 func TestMinutesWithinHoldToFourCharacters(t *testing.T) {
 	from := time.Date(2026, 10, 7, 14, 2, 30, 0, time.UTC)
 	tests := []struct {

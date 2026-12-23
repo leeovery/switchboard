@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// walkedToDone is a harness whose claude link step finds found, opening on
-// Priming, its day day, and walked through each step to Done, enter pressed
-// till it's there, the line declined with n where it's offered.
 func walkedToDone(t *testing.T, found setup.LinkFound, day config.Day) *harness {
 	t.Helper()
 	h := newHarness(t, dashboard.SetupPriming)
@@ -38,8 +35,6 @@ func walkedToDone(t *testing.T, found setup.LinkFound, day config.Day) *harness 
 	return h
 }
 
-// clipboard reports whether msgs set the terminal's clipboard to text, by
-// OSC 52.
 func clipboard(msgs []tea.Msg, text string) bool {
 	return slices.Contains(msgs, tea.SetClipboard(text)())
 }
@@ -109,8 +104,7 @@ func TestDoneSaysTheDayAsItWasSet(t *testing.T) {
 
 func TestCCopiesTheLineOnlyWhereTheLinkIsntDone(t *testing.T) {
 	tests := []struct {
-		name string
-		// walked is the harness walked to Done.
+		name   string
 		walked func(t *testing.T) *harness
 		copy   bool
 	}{
@@ -184,9 +178,7 @@ func TestTheSummaryIsWhereTheWalkStands(t *testing.T) {
 		link     = "claude link created · your shell runs it"
 	)
 	tests := []struct {
-		name string
-		// fail has a step fail; enters are pressed from Accounts, the
-		// Priming field edited as edit has it before the enter there.
+		name   string
 		fail   func(*fakeSteps)
 		edit   func(*harness)
 		enters int

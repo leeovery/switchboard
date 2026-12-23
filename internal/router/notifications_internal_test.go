@@ -56,8 +56,7 @@ func TestALimitIsToldOfOnceWithTheSessionsItMoved(t *testing.T) {
 func TestALimitsNotificationSaysWhereItsSessionsWent(t *testing.T) {
 	tests := []struct {
 		name string
-		// windows are those the limit was reached in, and lifts is how long
-		// after the clock began it lifts.
+		// lifts is from when the clock began.
 		windows []string
 		lifts   time.Duration
 		// full leaves 1 and 3 without quota, and refused has their tokens
@@ -150,9 +149,7 @@ func TestALimitsNotificationSaysWhereItsSessionsWent(t *testing.T) {
 	}
 }
 
-// An account that has left the standings, its pool unknown, is weighed
-// against every other account's room, so it's never said to leave none for
-// want of knowing its pool.
+// Its pool isn't known.
 func TestAnAccountGoneIsWeighedAgainstEveryOthersRoom(t *testing.T) {
 	ss := standings{{ID: "1", in: "q7mt", known: true}, {ID: "3", in: "b2n8", quota: true, known: true}}
 	if ss.fullBut("2") {
@@ -163,10 +160,7 @@ func TestAnAccountGoneIsWeighedAgainstEveryOthersRoom(t *testing.T) {
 	}
 }
 
-// A limit's notification weighs whether another account has room within
-// the limited account's pool alone: in Acme, with Acme's other account out,
-// Default's room, which Acme's sessions can't use, leaves no other account
-// with room; with one pool, the same account's room counts.
+// With Acme's other account out, Default's room is no use to Acme's sessions.
 func TestALimitsNotificationWeighsTheRoomInItsAccountsPoolAlone(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -240,7 +234,6 @@ func TestALimitIsToldOfOnce(t *testing.T) {
 	})
 }
 
-// The news of a limit reached can come after the news of it reached again.
 func TestALimitsNotificationSaysTheLatestItsToldOf(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newNotifying(t, config.Notifications{Limits: true})
@@ -291,8 +284,7 @@ func TestALimitsNotificationLeavesOutMovesItDidntCause(t *testing.T) {
 func TestALimitsNotificationCountsTheSessionsItMovedWhateverOrderTheyreToldOfIn(t *testing.T) {
 	tests := []struct {
 		name string
-		// first is set where the move is told of before the limit that
-		// forced it.
+		// Whether the move is told before the limit that forced it.
 		first bool
 	}{
 		{name: "the move told of after its limit"},
@@ -326,9 +318,8 @@ func TestANewerLimitIsToldOfWithTheSessionsItMoved(t *testing.T) {
 
 		h.limit("2", []string{"5h"}, 3*time.Hour)
 		h.after(time.Second)
-		// A Fable request, reaching Fable's week while the session's limit
-		// holds, reaches a limit of its own, which moves its session, told of
-		// before the limit is.
+		// The session's limit still holds as a Fable request reaches Fable's
+		// week, a limit of its own.
 		newer, _ := h.state.limit("2", []string{"7d_oi"}, h.began.Add(4*day), h.state.mark())
 		h.hear(forcedBy(newer.Limit, "a", "2", "1"), newer)
 		h.after(gatherFor)
@@ -369,8 +360,8 @@ func TestMovesWaitingOnALimitNeverHeardOfAreDroppedOnceTheyveWaitedGatherFor(t *
 	began := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name string
-		// then is what's heard after the move of limit 7, the account 2's,
-		// at the time given, and want the limits whose moves still wait.
+		// then is what's heard after the move of limit 7. want are the limits
+		// whose moves still wait.
 		then func(l *limitNotices, at time.Time)
 		at   time.Duration
 		want []int
@@ -416,9 +407,9 @@ func TestRoomAgain(t *testing.T) {
 	withRoom := func(h *notifying) { h.read("2", h.session(0.2, 5*time.Hour), h.week(0.5, 3*day)) }
 	tests := []struct {
 		name string
-		// before sets 2 up before notifications start, and bar takes its
-		// quota away after. lift gives it back where time alone doesn't, and
-		// wait is how long it takes to come back.
+		// before sets 2 up before notifications start, and bar takes its quota
+		// away after. lift gives it back if time alone doesn't, and wait is how
+		// long that takes.
 		before func(h *notifying)
 		bar    func(h *notifying)
 		lift   func(h *notifying)
@@ -644,17 +635,13 @@ func TestAWindowIsWarnedOfOnceAReset(t *testing.T) {
 	}
 }
 
-// Once there's a second pool, each of the router's notifications is led by
-// the label of the pool of the account it's about, as the dashboard's own
-// are: a warning, a move, a limit and room again. With one pool, they say
-// what they said before pools.
 func TestTheRoutersNotificationsNameThePoolOnceThereIsASecond(t *testing.T) {
 	tests := []struct {
 		name     string
 		accounts []config.Account
 		pools    config.Pools
-		// lead leads the notices of Acme's accounts, 1 and 2, and
-		// defaultLead those of Default's, 3.
+		// lead leads what's said of Acme's accounts, 1 and 2, and defaultLead
+		// of Default's, 3.
 		lead, defaultLead string
 	}{
 		{
@@ -876,8 +863,7 @@ func TestANotifierThatHangsNeverHoldsUpTheListener(t *testing.T) {
 func TestNotificationsQueueTheEventsTheyTellOfAlone(t *testing.T) {
 	log := logstest.Capture(t)
 	n := newNotifications(config.Notifications{Limits: true, Room: true, Warning: 0.9, Moves: true}, &noting{}, newTestState(&testClock{now: start}), newYearsTold(func() {}), at(start))
-	// With nothing dealing with the queue, the router tells of more than it
-	// holds of every other kind.
+	// Nothing takes from the queue, and these are more than it holds.
 	for range queueSize + 1 {
 		for _, e := range []Event{
 			SessionStarted{Session: "one", Model: opus, Account: "work", Reason: "new"},
@@ -993,7 +979,6 @@ func TestAStopMidPostPostsAllThatsLeftWhereItsAnsweredInTime(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				log := logstest.Capture(t)
 				h, want := tt.park(t)
-				// The question's answered a second into the stop.
 				time.AfterFunc(time.Second, func() { close(h.notifier.hold) })
 
 				began := time.Now()
@@ -1040,17 +1025,15 @@ func TestAStopMidPostEndsAllThatsLeftAtItsDeadline(t *testing.T) {
 	}
 }
 
-// midPost are stops that come with a post parked, waiting on macOS's
-// question, and more to post after it: park builds notifications whose posts
-// wait while their hold is open, starts them and parks a post, returning them
-// and what they're to post by the end of the stop; told are the accounts
-// whose tokens' years count as told by then, posted or not.
+// Each comes with a post parked, waiting on macOS's question, and more to post
+// after it. told are the accounts whose tokens' years count as told by the end,
+// posted or not.
 var midPost = []midPostStop{
 	{
 		name: "in a look, a token's year to tell of after it",
 		park: func(t *testing.T) (*notifying, []string) {
 			// 2 has room again as the day turns, 5 hours on, and its token's
-			// year is told of then too.
+			// year is told then too.
 			h := newYearNotifying(t, config.Notifications{Room: true}, localOn(31, 1))
 			h.notifier.hold = make(chan struct{})
 			h.read("2", h.session(1, 5*time.Hour), h.week(0.5, 3*day))
@@ -1124,15 +1107,12 @@ func TestStoppingTellsOfALimitStillQueued(t *testing.T) {
 	})
 }
 
-// midPostStop is a stop that comes with a post parked: see midPost.
 type midPostStop struct {
 	name string
 	park func(t *testing.T) (*notifying, []string)
 	told []string
 }
 
-// expectTold fails the test unless the tokens' years told of by the end of
-// the stop are those of the accounts the stop says.
 func (m midPostStop) expectTold(t *testing.T, h *notifying) {
 	t.Helper()
 	if got := slices.Sorted(maps.Keys(h.n.years.saved())); !slices.Equal(got, m.told) {
@@ -1140,49 +1120,35 @@ func (m midPostStop) expectTold(t *testing.T, h *notifying) {
 	}
 }
 
-// numbered are accounts named as the design's examples name them: 1 · one,
-// 2 · two and 3 · three, each with a token.
 var numbered = []config.Account{
 	{ID: "1", Label: "one"},
 	{ID: "2", Label: "two"},
 	{ID: "3", Label: "three"},
 }
 
-// numberedTokens are the numbered accounts' tokens.
 var numberedTokens = tokenstest.Files{"1": "test-token-1", "2": "test-token-2", "3": "test-token-3"}
 
-// notifying is notifications at work in a synctest bubble, over the state of
-// the numbered accounts, on the bubble's clock, which begins on a Saturday at
-// midnight in UTC, read in UTC unless it's built to read it in another zone.
+// notifying is notifications at work in a synctest bubble, whose clock begins
+// on a Saturday at midnight UTC.
 type notifying struct {
 	t        *testing.T
 	state    *state
 	n        *notifications
 	notifier *noting
-	// began is when the clock began.
-	began time.Time
-	// stop stops notifications, and waits for them to end.
-	stop func()
+	began    time.Time
+	stop     func()
 }
 
-// newNotifying sets notifications up as settings asks, over the numbered
-// accounts, posting to a notifier that notes each message. They run once the
-// test starts them.
 func newNotifying(t *testing.T, settings config.Notifications) *notifying {
 	t.Helper()
 	return newNotifyingOver(t, settings, numbered)
 }
 
-// newNotifyingOver is newNotifying over the accounts configured, which have
-// the numbered accounts' tokens.
 func newNotifyingOver(t *testing.T, settings config.Notifications, configured []config.Account) *notifying {
 	t.Helper()
 	return newNotifyingIn(t, settings, resolve(configured, numberedTokens.Read, unrecorded), time.UTC, newYearsTold(func() {}))
 }
 
-// newNotifyingIn is newNotifying over the accounts given, on the bubble's
-// clock read in zone, keeping what's been told of their tokens' years in
-// years.
 func newNotifyingIn(t *testing.T, settings config.Notifications, as accounts, zone *time.Location, years *yearsTold) *notifying {
 	t.Helper()
 	now := func() time.Time { return time.Now().In(zone) }
@@ -1191,8 +1157,6 @@ func newNotifyingIn(t *testing.T, settings config.Notifications, as accounts, zo
 	return &notifying{t: t, state: s, n: newNotifications(settings, notifier, s, years, now), notifier: notifier, began: now()}
 }
 
-// start runs notifications until the test ends or stops them, returning once
-// their first look is done.
 func (h *notifying) start() {
 	ctx, cancel := context.WithCancel(h.t.Context())
 	done := make(chan struct{})
@@ -1207,7 +1171,6 @@ func (h *notifying) start() {
 	synctest.Wait()
 }
 
-// hear has notifications hear each event, and deal with it.
 func (h *notifying) hear(events ...Event) {
 	for _, e := range events {
 		h.n.hear(e)
@@ -1215,25 +1178,20 @@ func (h *notifying) hear(events ...Event) {
 	synctest.Wait()
 }
 
-// limit has the account with the given id reach its limit in the windows
-// given, until lifts after the clock began, and tells of it.
 func (h *notifying) limit(id string, windows []string, lifts time.Duration) {
 	reached, _ := h.state.limit(id, windows, h.began.Add(lifts), h.state.mark())
 	h.hear(reached)
 }
 
-// read has the router read windows of the account with the given id.
 func (h *notifying) read(id string, windows ...quota.Window) {
 	h.state.record(id, windows, h.state.mark())
 }
 
-// after lets d pass, and notifications deal with all it brings.
 func (h *notifying) after(d time.Duration) {
 	time.Sleep(d)
 	synctest.Wait()
 }
 
-// expect checks what has been posted, in order.
 func (h *notifying) expect(want ...string) {
 	h.t.Helper()
 	if got := h.notifier.posted(); !slices.Equal(got, want) {
@@ -1241,18 +1199,14 @@ func (h *notifying) expect(want ...string) {
 	}
 }
 
-// session is a five-hour window used as given, which resets left after the
-// clock began, and refuses requests once it's spent.
 func (h *notifying) session(used float64, left time.Duration) quota.Window {
 	return h.window("5h", "Session", used, left)
 }
 
-// week is a week as session is a five-hour window.
 func (h *notifying) week(used float64, left time.Duration) quota.Window {
 	return h.window("7d", "Week", used, left)
 }
 
-// fableWeek is Fable's own week as session is a five-hour window.
 func (h *notifying) fableWeek(used float64, left time.Duration) quota.Window {
 	return h.window("7d_oi", "Fable week", used, left)
 }
@@ -1265,28 +1219,23 @@ func (h *notifying) window(key, label string, used float64, left time.Duration) 
 	return quota.Window{Key: key, Label: label, Utilization: used, ResetsAt: h.began.Add(left), Status: verdict}
 }
 
-// forced is a session's opus requests leaving an account whose limit, the
-// first the router counts, held them back, for another.
+// The limit is the first the router counts.
 func forced(session, from, to string) Moved {
 	return forcedModel(session, opus, from, to)
 }
 
-// forcedModel is forced, for requests of the model given.
 func forcedModel(session, model, from, to string) Moved {
 	return Moved{Session: session, Model: model, From: from, To: to, Reason: "moved: " + from + " hit its limit", Held: HeldByLimit, Limit: 1}
 }
 
-// forcedBy is forced, by the limit with the identity given.
 func forcedBy(limit int, session, from, to string) Moved {
 	m := forced(session, from, to)
 	m.Limit = limit
 	return m
 }
 
-// noting is a notifier that notes each message it's given, and fails as fail
-// has it. While hold is open, each post waits for it to close, or for its
-// context to end, as a post through an app whose question no one has
-// answered does, failing then with its context's error, noted as cut short.
+// While hold is open, each post waits for it to close, or for its context to
+// end, as a post does while macOS's question goes unanswered.
 type noting struct {
 	hold chan struct{}
 
@@ -1315,25 +1264,20 @@ func (n *noting) Notify(ctx context.Context, message string) error {
 	}
 }
 
-// cutShort returns the messages whose posts were cut short as their contexts
-// ended.
 func (n *noting) cutShort() []string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return slices.Clone(n.cut)
 }
 
-// Prepare readies nothing.
 func (n *noting) Prepare(context.Context) {}
 
-// fail has each post from now on fail with err, or none when it's nil.
 func (n *noting) fail(err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.err = err
 }
 
-// posted returns the messages given so far.
 func (n *noting) posted() []string {
 	n.mu.Lock()
 	defer n.mu.Unlock()

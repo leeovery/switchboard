@@ -39,8 +39,8 @@ func TestRunKillsEverythingTheProgramStartedOnceItsTimeIsUp(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	// The time's up once the program has started what it starts: a fixed
-	// timeout can end before a loaded Mac has run the shell that far.
+	// A fixed timeout can end before a loaded Mac has run the shell far enough to
+	// start the program.
 	go func() {
 		for {
 			if data, err := os.ReadFile(pidFile); err == nil && strings.HasSuffix(string(data), "\n") {
@@ -70,8 +70,7 @@ func TestRunKillsEverythingTheProgramStartedOnceItExits(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	started := time.Now()
 
-	// The sleep holds the output open, as something a startup file starts
-	// can.
+	// The sleep holds the output open.
 	out, err := shell.Run(t.Context(), "/bin/sh", []string{"-c", `sleep 30 & echo $! >"$PID_FILE"; echo answered`}, []string{"PID_FILE=" + pidFile})
 	if err != nil || string(out) != "answered\n" {
 		t.Errorf("Run() = %q, %v; want %q", out, err, "answered\n")
@@ -82,7 +81,6 @@ func TestRunKillsEverythingTheProgramStartedOnceItExits(t *testing.T) {
 	checkKilled(t, pidFile)
 }
 
-// checkKilled checks the program whose pid is in pidFile was killed.
 func checkKilled(t *testing.T, pidFile string) {
 	t.Helper()
 	data, err := os.ReadFile(pidFile)
@@ -93,8 +91,7 @@ func checkKilled(t *testing.T, pidFile string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Killed, the program it started is reaped by launchd, as it's orphaned,
-	// which takes a moment.
+	// Orphaned, the killed program is reaped by launchd, which takes a moment.
 	for deadline := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil; {
 		if time.Now().After(deadline) {
 			_ = syscall.Kill(pid, syscall.SIGKILL)

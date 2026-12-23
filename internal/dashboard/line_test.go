@@ -29,9 +29,6 @@ func TestFit(t *testing.T) {
 	}
 }
 
-// A figure is drawn whole where it fits, else as an ellipsis alone, in its
-// first span's ink, never cut part-way; marked as its number only where it's
-// drawn whole, as an ellipsis is no number.
 func TestFitPartsDrawsAFigureWholeOrAnEllipsis(t *testing.T) {
 	worth := line{{"$1,234,567", secondaryInk}, {"+", faintInk}}
 	n := Number{Kind: NumberYear, Of: "worth"}
@@ -57,8 +54,6 @@ func TestFitPartsDrawsAFigureWholeOrAnEllipsis(t *testing.T) {
 	}
 }
 
-// A figure that doesn't fit after words already cut short is left off, the
-// line ending at their ellipsis, never reading "……".
 func TestFitPartsNeverDoublesAnEllipsis(t *testing.T) {
 	cut := line{{"side-hu…", nameInk}}
 	got := fitParts(10, wordsPart(cut), figurePart(line{{" $1,234", secondaryInk}}, Number{}))
@@ -67,10 +62,6 @@ func TestFitPartsNeverDoublesAnEllipsis(t *testing.T) {
 	}
 }
 
-// Parts are cut as fit cuts a line, ending with an ellipsis where they're
-// cut, but that a figure is never cut part-way: drawn whole where it fits
-// what's left, the parts after it left off where it fills it, else an
-// ellipsis alone; words may cut.
 func TestFitPartsCutsWordsButNeverAFigurePartWay(t *testing.T) {
 	ratio, words, price, unit := span{"4.6×", boldPositiveInk}, span{" its ", dimInk}, span{"$1,800", dimInk}, span{" month", dimInk}
 	parts := []part{figurePart(line{ratio}, Number{}), wordsPart(line{words}), figurePart(line{price}, Number{}), wordsPart(line{unit})}
@@ -99,8 +90,6 @@ func TestFitPartsCutsWordsButNeverAFigurePartWay(t *testing.T) {
 	}
 }
 
-// A part's number marks it only where it's a figure drawn whole: never the
-// words around it, nor the ellipsis they're cut to.
 func TestFitPartsMarksOnlyAFigureDrawnWhole(t *testing.T) {
 	n := Number{Kind: NumberTokens, Of: "against"}
 	ratio, words, price, unit := span{"4.6×", boldPositiveInk}, span{" its ", dimInk}, span{"$1,800", dimInk}, span{" month", dimInk}

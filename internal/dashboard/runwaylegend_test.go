@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// legendOf is the legend of Runway shown as r on a frame width columns wide
-// in the look given, its lanes drawing what's given.
 func legendOf(r RunwayShown, width int, look Look, drawn views.Drawn) []string {
 	r.Lanes = &views.Lanes{Drawn: drawn}
 	f := runwayShowing(r)
@@ -22,7 +20,6 @@ func legendOf(r RunwayShown, width int, look Look, drawn views.Drawn) []string {
 	return lines
 }
 
-// Every cell a lane draws, and a reset.
 var everyCell = views.Drawn{
 	Cells:  []views.Cell{views.CellRoom, views.CellRunsOut, views.CellCapped, views.CellLimited, views.CellRefused, views.CellTokenless},
 	Resets: true,
@@ -85,9 +82,6 @@ func TestTheLegendKeysOnlyWhatTheLanesDrawThenWhatAColumnIs(t *testing.T) {
 	}
 }
 
-// The legend is one line where it fits across the frame; else its keys on a
-// line, and what a column is on the next; and where its keys don't fit one
-// line, they wrap, a key never broken.
 func TestTheLegendTakesOneLineWhereItFitsElseWrapsWholeKeys(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	four := views.Drawn{Cells: []views.Cell{views.CellRoom, views.CellRunsOut, views.CellCapped, views.CellLimited}, Resets: true}
@@ -159,10 +153,6 @@ func TestTheLegendIsDrawnFromItsRowALineARow(t *testing.T) {
 	}
 }
 
-// On a phone, as at every width, the legend is one line where it fits;
-// else its keys take a line, wrapping whole keys where they don't fit one,
-// and what a column is the line after them, wrapping too, at its " · ", a
-// part never broken.
 func TestOnAPhoneTheLegendIsOneLineWhereItFitsElseWrapsItsParts(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	tests := []struct {
@@ -216,11 +206,6 @@ func TestOnAPhoneTheLegendIsOneLineWhereItFitsElseWrapsItsParts(t *testing.T) {
 	}
 }
 
-// Where none of the pool has room in a column (B3), the pool's lane draws ▂
-// along its floor, in a limit's red, where an account's lane at its limit
-// keeps its ━; and the legend keys it, " the pool at its limit", after an
-// account's limit's key, or where that would stand where no lane draws one.
-// Where the pool's lane draws none, the legend doesn't key it.
 func TestThePoolAtItsLimitIsAQuarterCellTheLegendKeys(t *testing.T) {
 	nord := Screen(builtin(t, "nord"))
 	doc := runwayDoc(3)

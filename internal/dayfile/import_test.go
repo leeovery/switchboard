@@ -21,13 +21,8 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// stagedOn is when the tests' staged files were last modified, as the Mac
-// they came from left them.
 var stagedOn = time.Date(2026, 9, 27, 9, 30, 0, 0, time.UTC)
 
-// stage writes data as the file of the local day with the given date staged
-// to import, last modified at stagedOn, in a directory of its own, and
-// returns the day staged.
 func stage(t *testing.T, date string, data []byte) stagedDay {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), compressedFile(date).name("staged"))
@@ -39,8 +34,6 @@ func stage(t *testing.T, date string, data []byte) stagedDay {
 	return stagedDay{date: date, day: day, path: path}
 }
 
-// taking takes s into f at now, the files kept as long as keep says,
-// failing the test where it fails.
 func taking(t *testing.T, f *Files, s stagedDay, now time.Time, keep time.Duration) Imported {
 	t.Helper()
 	imported, err := f.take(s, now, keep)
@@ -50,13 +43,11 @@ func taking(t *testing.T, f *Files, s stagedDay, now time.Time, keep time.Durati
 	return imported
 }
 
-// fileState is a file as it's written, and when it was last modified.
 type fileState struct {
 	data     string
 	modified int64
 }
 
-// filesIn returns each file f's directory holds, by its name, as it is.
 func filesIn(t *testing.T, f *Files) map[string]fileState {
 	t.Helper()
 	entries, err := os.ReadDir(f.Dir)
@@ -79,9 +70,6 @@ func filesIn(t *testing.T, f *Files) map[string]fileState {
 	return files
 }
 
-// lay writes the files of the local day with the given date: its compressed
-// file of members, a gzip member each, where there are any, and its plain
-// file of plain, where it holds anything.
 func lay(t *testing.T, f *Files, date string, members []string, plain string) {
 	t.Helper()
 	if len(members) > 0 {
@@ -92,10 +80,6 @@ func lay(t *testing.T, f *Files, date string, members []string, plain string) {
 	}
 }
 
-// exportOf returns the file of the local day with the given date as export
-// writes it into a folder: the day's compressed file as it's written, where
-// it's the day's only file; else the lines ReadDay reads of it that are
-// JSON, compressed.
 func exportOf(t *testing.T, f *Files, date string) []byte {
 	t.Helper()
 	if _, err := os.Stat(f.path(plainFile(date))); errors.Is(err, fs.ErrNotExist) {
@@ -105,9 +89,6 @@ func exportOf(t *testing.T, f *Files, date string) []byte {
 	return gzipOf(t, linesOf(read...))
 }
 
-// paddedLines returns numbered lines, each marked with mark, and each some
-// two kilobytes long, to as many bytes as most, at least: a merge holds a hash
-// of each line, as long whatever the line's length.
 func paddedLines(mark string, most int) string {
 	pad := strings.Repeat("x", 2000)
 	var lines strings.Builder
@@ -142,8 +123,6 @@ func TestADayPastKeepingIsLeftOutOfAnImport(t *testing.T) {
 }
 
 func TestADayTheFilesHoldPastKeepingIsLeftAsItIs(t *testing.T) {
-	// A day past keeping a prune spares, as the request ledger's without a
-	// summary that stands.
 	date := DateOf(start.Local().AddDate(0, 0, -30))
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, compressedFile(date), linesOf(`{"n":1}`))
@@ -172,8 +151,7 @@ func TestADayKeptForeverIsNeverPastKeeping(t *testing.T) {
 }
 
 func TestADayTheFilesDontHoldIsCopiedInOnceItsDoneWithElseAppendedToItsPlainFile(t *testing.T) {
-	// A line comes again after another, as a version of an event that changed
-	// back to how it stood is written whole again.
+	// A repeated line is how an event that changed back to how it stood is written.
 	lines := linesOf(`{"n":1}`, `{"n":2}`, `{"n":1}`)
 	for _, tt := range doneInZones {
 		t.Run(tt.name+", "+tt.zone, func(t *testing.T) {
@@ -181,9 +159,7 @@ func TestADayTheFilesDontHoldIsCopiedInOnceItsDoneWithElseAppendedToItsPlainFile
 			day, _, _ := dayIn(tt.date, loc)
 			done, _, _ := dayIn(tt.done, loc)
 			for _, at := range []struct {
-				now time.Time
-				// in is the day's file that holds the lines once they're taken
-				// in, and gone the one that isn't there.
+				now      time.Time
 				in, gone dayFile
 			}{
 				{now: done.Add(-time.Nanosecond), in: plainFile(tt.date), gone: compressedFile(tt.date)},
@@ -210,8 +186,8 @@ func TestADayTheFilesDontHoldIsCopiedInOnceItsDoneWithElseAppendedToItsPlainFile
 
 func TestADayCopiedInIsCopiedAsItIsWithItsModificationTime(t *testing.T) {
 	const date = "2026-09-25"
-	// The first member ends in a line cut short, and the second holds a line
-	// that isn't JSON: the file reads to its end all the same.
+	// The first member ends in a line cut short and the second holds a line that isn't JSON, yet the
+	// file reads to its end.
 	staged := gzipOf(t, linesOf(`{"n":1}`)+`{"n":`, linesOf("not json", `{"n":2}`))
 	f := requestLedger(t.TempDir())
 
@@ -235,17 +211,13 @@ func TestADayTheFilesHoldGainsTheStagedLinesItDoesntHold(t *testing.T) {
 	one, two, three, four := `{"n":1}`, `{"n":2}`, `{"n":3}`, `{"n":4}`
 	tests := []struct {
 		name string
-		// members are the day's compressed file's, none where it has none,
-		// plain its plain file's lines, none where it has none, and staged
-		// the lines staged.
+		// members and plain are nil or "" where the day has no such file.
 		members []string
 		plain   string
 		staged  []string
-		// in is the file the lines are added to, want the lines the day reads
-		// after, as ReadDay reads them, and added how many were added.
-		in    dayFile
-		want  []string
-		added int
+		in      dayFile
+		want    []string
+		added   int
 	}{
 		{
 			name:  "appended to its plain file",
@@ -324,10 +296,7 @@ func TestAStagedLineOfAKeyTheDayHoldsIsntAddedTheLineHeldStanding(t *testing.T) 
 	const date = "2026-09-25"
 	moved, another, unpooled := `{"n":1,"pool":"b2n8"}`, `{"n":1,"pool":"q7mt"}`, `{"n":1}`
 	tests := []struct {
-		name string
-		// key is whether the files are keyed without their lines' pools, held
-		// the day's lines and staged those staged; want the lines the day
-		// reads after, and added how many were added.
+		name         string
 		key          bool
 		held, staged []string
 		want         []string
@@ -371,7 +340,7 @@ func TestAStagedLineOfAKeyTheDayHoldsIsntAddedTheLineHeldStanding(t *testing.T) 
 func TestWithoutIsALineWithoutTheMemberOfItsNameTheRestAsItWas(t *testing.T) {
 	tests := []struct {
 		name, line string
-		// want is the key, "" where it's the line itself.
+		// want is "" where the key is the line itself.
 		want string
 	}{
 		{name: "after another", line: `{"at":1,"pool":"b2n8","n":2}`, want: `{"at":1,"n":2}`},
@@ -404,9 +373,6 @@ func TestAMemberAddedAfterACompressedFilesIsReadAndCompressedAfterOnce(t *testin
 		t.Errorf("the day reads %q, %d lines, %d unread; want its line and the one taken in, each once", read, lines, unread)
 	}
 
-	// Lines come to the day after, as after the clock was set back to it, a
-	// compress stopping once it had written the compressed file, a line
-	// appended after, and the next compress finishing it.
 	appendingPlain(t, f, linesOf(`{"n":3}`))
 	addingPlain(t, f)
 	appendingPlain(t, f, linesOf(`{"n":4}`))
@@ -419,13 +385,11 @@ func TestAMemberAddedAfterACompressedFilesIsReadAndCompressedAfterOnce(t *testin
 func TestTakingADayInAgainAddsNothing(t *testing.T) {
 	const date = "2026-09-25"
 	day, _, _ := Day(date)
-	// The day isn't done with until the start of the third day after it.
+	// The day is done with only at the start of the third day after it.
 	notDone := DayStart(day, 2)
 	staged := linesOf(`{"n":1}`, `{"n":2}`, `{"n":1}`)
 	tests := []struct {
-		name string
-		// members and plain are the day's files' lines, as lay lays them, and
-		// now when it's taken in.
+		name    string
 		members []string
 		plain   string
 		now     time.Time
@@ -457,8 +421,7 @@ func TestTakingADayInAgainAddsNothing(t *testing.T) {
 func TestTakingInADaysOwnExportAddsNothing(t *testing.T) {
 	const date = "2026-09-25"
 	tests := []struct {
-		name string
-		// members and plain are the day's files' lines, as lay lays them.
+		name    string
 		members []string
 		plain   string
 	}{
@@ -486,15 +449,9 @@ func TestTakingInADaysOwnExportAddsNothing(t *testing.T) {
 func TestAStagedLineThatIsntJSONIsntAdded(t *testing.T) {
 	const date = "2026-09-25"
 	day, _, _ := Day(date)
-	// Lines that aren't JSON: one that never was, an empty one, one cut short
-	// to a bare start of a line, then ended, as a compressed file holds one,
-	// and one cut short at the file's end.
 	staged := linesOf(`{"n":1}`, "not json", "", `{"n":`, `{"n":2}`) + `{"n":3`
 	tests := []struct {
-		name string
-		// members are the day's compressed file's, none where it has none, and
-		// now when it's taken in; in is the file the lines are added to, and
-		// want what it holds after.
+		name    string
 		members []string
 		now     time.Time
 		in      dayFile
@@ -519,12 +476,9 @@ func TestAStagedLineThatIsntJSONIsntAdded(t *testing.T) {
 func TestADamagedStagedFileIsTakenInAsFarAsItReadsAndWarnedOf(t *testing.T) {
 	const date = "2026-09-25"
 	day, _, _ := Day(date)
-	// A member whole, then one cut short.
 	staged := append(gzipOf(t, linesOf(`{"n":1}`, `{"n":2}`)), gzipOf(t, linesOf(`{"n":3}`))[:5]...)
 	tests := []struct {
-		name string
-		// members and plain are the day's files' lines, as lay lays them, and
-		// now when it's taken in; want the lines the day reads after.
+		name    string
 		members []string
 		plain   string
 		now     time.Time
@@ -556,7 +510,6 @@ func TestADamagedStagedFileIsTakenInAsFarAsItReadsAndWarnedOf(t *testing.T) {
 func TestADamagedFileOfADayDoneWithIsTakenInAsItsLinesAndWholeLater(t *testing.T) {
 	first, rest := linesOf(`{"n":1}`, `{"n":2}`), linesOf(`{"n":3}`)
 	whole := gzipOf(t, first, rest)
-	// Cut short partway through its second member, as a file half synced is.
 	damaged := whole[:len(gzipOf(t, first))+5]
 	f := requestLedger(t.TempDir())
 
@@ -594,8 +547,6 @@ func TestADayWhoseOwnCompressedFileIsDamagedIsPassedOverAndWarnedOf(t *testing.T
 	}
 }
 
-// holdsCompressed reports whether f holds a compressed file of the local day
-// with the given date.
 func holdsCompressed(f *Files, date string) bool {
 	_, err := os.Stat(f.path(compressedFile(date)))
 	return err == nil
@@ -606,7 +557,6 @@ func TestAStagedFileOfNoLinesTakesNothingIn(t *testing.T) {
 	day, _, _ := Day(date)
 	tests := []struct {
 		name string
-		// data is the staged file, and now when it's taken in.
 		data []byte
 		now  time.Time
 	}{
@@ -630,17 +580,12 @@ func TestADayImportedAfterACompressStoppedPartwayHoldsEachLineOnceCompressed(t *
 	f := requestLedger(t.TempDir())
 	writeDay(t, f, compressedFile(earlierDate), linesOf(`{"n":1}`))
 	appendingPlain(t, f, linesOf(`{"n":2}`))
-	// The compress stops once it has written the compressed file, which then
-	// ends with the plain file's lines, before it removes the plain one.
 	addingPlain(t, f)
 
 	got := taking(t, f, stage(t, earlierDate, gzipOf(t, linesOf(`{"n":1}`, `{"n":2}`, `{"n":3}`))), start, twoWeeks)
 	if got != (Imported{Taken: Merged, Lines: 1}) {
 		t.Errorf("take(%s) = %+v, want it merged, gaining the one line it didn't hold", earlierDate, got)
 	}
-	// The plain file, which the compressed one ended with, has the line taken
-	// in after its own: the compressed file holds some of its lines, as the
-	// next compress tells them.
 	if read, lines, _ := wholeDay(f, earlierDate); !slices.Equal(read, []string{`{"n":1}`, `{"n":2}`, `{"n":3}`}) || lines != 3 {
 		t.Errorf("before its next compress, the day reads %q, %d lines; want every line once", read, lines)
 	}
@@ -654,8 +599,6 @@ func TestADayImportedAfterACompressStoppedPartwayHoldsEachLineOnceCompressed(t *
 }
 
 func TestMergingABigDayNeverHoldsItWhole(t *testing.T) {
-	// size is how long the day's lines and the staged lines each run to:
-	// lines all different, as a day's are.
 	const size = 8 << 20
 	held, staged := paddedLines("held", size), paddedLines("staged", size)
 	f := requestLedger(t.TempDir())
@@ -682,8 +625,8 @@ func TestWorkHandedToAWriterRunsOnItsGoroutineBetweenItsWrites(t *testing.T) {
 
 		err := w.Do(t.Context(), func() {
 			w.Note(noted{at: start, text: "noted"})
-			// Time passes once every other goroutine waits: Run's would write
-			// what's noted first, were it free to.
+			// Under synctest, time passes only once every other goroutine waits, so Run's would have written
+			// what's noted first.
 			time.Sleep(time.Minute)
 			during, _ = os.ReadFile(f.path(today))
 		})
@@ -738,8 +681,7 @@ func TestAWriterImportsByItsOwnKeepAndClock(t *testing.T) {
 	lines := linesOf(`{"n":1}`)
 	tests := []struct {
 		name string
-		// back is how many days before the clock's the day is, and compressed
-		// whether its lines are in its compressed file after, where it's added.
+		// back is how many days before the clock's day it is.
 		back       int
 		want       Taken
 		compressed bool
@@ -821,8 +763,6 @@ func TestWhatFollowsADayTakenInFailsTheImport(t *testing.T) {
 	}
 }
 
-// A lock held across a day's take holds it from before the take, while
-// nothing of the day is taken in yet, until what follows is done.
 func TestALockHeldAcrossADaysTakeIsHeldFromBeforeItUntilWhatFollowsIsDone(t *testing.T) {
 	f := readingsHistory(t.TempDir())
 	w := testWriter(f, at(start), 1)
@@ -848,8 +788,6 @@ func TestALockHeldAcrossADaysTakeIsHeldFromBeforeItUntilWhatFollowsIsDone(t *tes
 	}
 }
 
-// recordedLock is a lock that records whether it's held, and, as it's taken,
-// what took gives.
 type recordedLock struct {
 	locked bool
 	taken  int
@@ -963,7 +901,7 @@ func TestACallerWaitsForAWriterNotYetRunningAsLongAsItsContextAndNeverForOneStop
 
 				calling(ctx, "before Run starts", context.DeadlineExceeded, 0)
 				running(t, w)()
-				// Waiting for the test's own context would never end.
+				// t.Context() would never end the wait.
 				calling(t.Context(), "once Run has stopped", ErrStopped, 1)
 			})
 		})
@@ -978,8 +916,7 @@ func TestAWriterRunAgainTakesUpWorkAgain(t *testing.T) {
 		defer stop()
 		synctest.Wait()
 
-		// A Run that left the stopped Run's end in place would turn away about
-		// half of these, as Do then picks between it and the Run at random.
+		// Were the stopped Run's channel left in place, Do would pick between it and the Run at random.
 		for range 100 {
 			done := false
 			if err := w.Do(t.Context(), func() { done = true }); err != nil || !done {
@@ -1018,8 +955,7 @@ func TestWorkDoneAsItsCallersContextEndsIsReportedDone(t *testing.T) {
 	cancel()
 	done := make(chan struct{})
 	close(done)
-	// A choice between the two made at random would make the other in a few
-	// tries.
+	// Repeated, as a random choice between the two passes some of the time.
 	for range 100 {
 		if err := doneBy(ctx, done); err != nil {
 			t.Fatalf("doneBy() = %v, the work done and the context ended both; want it reported done", err)
