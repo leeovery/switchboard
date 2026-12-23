@@ -7,11 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/claude"
 )
 
-// Claude Code's worktree flag names the worktree it starts in by the value
-// that follows it, or after =, the last flag's where it's given twice, its
-// folder the name's segments joined by +, as Claude Code makes it; none
-// where it has no value, as Claude Code then makes a name up, nor where the
-// value isn't a name as Claude Code takes one, nor past "--".
 func TestTheWorktreeFlagNamesTheWorktreeClaudeCodeStartsIn(t *testing.T) {
 	tests := []struct {
 		name string

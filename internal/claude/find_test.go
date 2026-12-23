@@ -16,8 +16,6 @@ import (
 func TestFind(t *testing.T) {
 	root := t.TempDir()
 	at := func(parts ...string) string { return filepath.Join(append([]string{root}, parts...)...) }
-	// switchboard, linked as Homebrew links it, and its claude link, which
-	// leads to it through that link; and a longer chain to it.
 	binary := claudetest.Program(t, at("Cellar", "switchboard", "bin", "switchboard"))
 	brewLink := claudetest.Link(t, filepath.Join("..", "..", "Cellar", "switchboard", "bin", "switchboard"), at("brew", "bin", "switchboard"))
 	claudeLink := claudetest.Link(t, brewLink, at("links", "claude"))
@@ -29,19 +27,15 @@ func TestFind(t *testing.T) {
 	if err := os.Link(binary, hardLink); err != nil {
 		t.Fatal(err)
 	}
-	// Another build of switchboard, as the test's own program is taken to be
-	// one, and a link to that one.
+	// The test's own program stands for another build of switchboard.
 	thisBuild, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	otherBuild := claudetest.Build(t, at("builds", "claude"))
 	claudetest.Link(t, thisBuild, at("this-build", "claude"))
-	// Claude Code, as a program, and linked to its version as its native
-	// installer links it.
 	claudeCode := claudetest.Program(t, at("real", "claude"))
 	native := claudetest.Link(t, claudetest.Program(t, at("share", "claude", "versions", "2.1.300")), at("native", "claude"))
-	// What isn't a program.
 	missing := at("missing", "claude")
 	directory := at("directory", "claude")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
@@ -54,22 +48,17 @@ func TestFind(t *testing.T) {
 	if err := os.WriteFile(notRunnable, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Relative directories on PATH lead here, where there's a claude.
 	t.Chdir(at("real"))
 
 	tests := []struct {
-		name string
-		// path lists the directories on PATH.
+		name     string
 		path     []string
 		installs []string
-		// self is switchboard's own executable, as os.Executable gives it:
-		// binary unless it's given.
-		self    string
-		selfErr error
-		want    string
-		wantErr string
-		// notFound is set where the error is that there's no claude, a
-		// *claude.NotFoundError.
+		// "" means binary.
+		self     string
+		selfErr  error
+		want     string
+		wantErr  string
 		notFound bool
 	}{
 		{name: "on PATH, before any install path", path: []string{at("real")}, installs: []string{native}, want: claudeCode},
@@ -96,8 +85,7 @@ func TestFind(t *testing.T) {
 		},
 		{name: "on PATH, past another build of switchboard ahead of it", path: []string{at("builds"), at("real")}, self: thisBuild, want: claudeCode},
 		{
-			// Each build would otherwise start the other, which would start it,
-			// and so on forever.
+			// Each build would otherwise start the other, forever.
 			name: "on PATH, past two builds of switchboard, each with a claude link, from one",
 			path: []string{at("builds"), at("this-build"), at("real")},
 			self: thisBuild,
@@ -175,15 +163,12 @@ func TestFindAfter(t *testing.T) {
 	at := func(parts ...string) string { return filepath.Join(append([]string{root}, parts...)...) }
 	switchboard := claudetest.Program(t, at("switchboard"))
 	claudetest.Link(t, switchboard, at("links", "claude"))
-	// A wrapper named claude that runs switchboard, which starts it again.
 	wrapper := claudetest.Program(t, at("wrapper", "claude"))
 	claudeCode := claudetest.Program(t, at("real", "claude"))
 	native := claudetest.Program(t, at("native", "claude"))
 	tests := []struct {
-		name string
-		// after is the claude that led back to switchboard.
-		after string
-		// path lists the directories on PATH.
+		name     string
+		after    string
 		path     []string
 		installs []string
 		want     string
@@ -241,7 +226,6 @@ func TestFindAfter(t *testing.T) {
 func TestThroughSwitchboard(t *testing.T) {
 	root := t.TempDir()
 	at := func(parts ...string) string { return filepath.Join(append([]string{root}, parts...)...) }
-	// switchboard, run by the link Homebrew makes, and its claude link.
 	claudetest.Program(t, at("Cellar", "switchboard", "bin", "switchboard"))
 	brewLink := claudetest.Link(t, filepath.Join("..", "..", "Cellar", "switchboard", "bin", "switchboard"), at("brew", "bin", "switchboard"))
 	claudetest.Link(t, brewLink, at("links", "claude"))
@@ -256,8 +240,6 @@ func TestThroughSwitchboard(t *testing.T) {
 	if err := os.WriteFile(at("not-runnable", "claude"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Another build of switchboard, as the test's own program is taken to be
-	// one.
 	thisBuild, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -265,10 +247,8 @@ func TestThroughSwitchboard(t *testing.T) {
 	claudetest.Build(t, at("builds", "claude"))
 	tests := []struct {
 		name string
-		// path lists the directories on PATH.
 		path []string
-		// self is switchboard's own executable, as os.Executable gives it:
-		// its Homebrew link unless it's given.
+		// "" means its Homebrew link.
 		self    string
 		selfErr error
 		want    bool
@@ -291,7 +271,6 @@ func TestThroughSwitchboard(t *testing.T) {
 			wantErr: "no path for the executable",
 		},
 	}
-	// A relative directory on PATH leads here, where switchboard's link is.
 	t.Chdir(at("links"))
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -306,7 +285,6 @@ func TestThroughSwitchboard(t *testing.T) {
 }
 
 func TestInstalledVersionAsksTheClaudeFindFinds(t *testing.T) {
-	// stub writes a program at path that says it's version.
 	stub := func(path, version string) string {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -320,8 +298,6 @@ func TestInstalledVersionAsksTheClaudeFindFinds(t *testing.T) {
 	home := t.TempDir()
 	stub(filepath.Join(home, ".local", "bin", "claude"), "2.1.301")
 	onPath := filepath.Dir(stub(filepath.Join(t.TempDir(), "claude"), "2.1.302"))
-	// switchboard, which would say it's a version no claude is, were it ever
-	// asked, and its claude link.
 	switchboard := stub(filepath.Join(t.TempDir(), "switchboard"), "9.9.9")
 	links := filepath.Dir(claudetest.Link(t, switchboard, filepath.Join(t.TempDir(), "claude")))
 	homeDir := func() (string, error) { return home, nil }

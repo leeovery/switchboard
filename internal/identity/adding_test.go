@@ -7,13 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// Adding an account comes to what the organization its token's answer named
-// says: a new account, with the id it derives and the accounts whose
-// organization isn't known that it may be; a removed account coming back,
-// under its id; one configured already, refused, named; or, where none was
-// named, the user's to say, among every account the record has that isn't
-// configured. The config says which accounts are configured,
-// whatever the record has removed.
 func TestAddingDecidesByTheOrganization(t *testing.T) {
 	record := identity.Record{Accounts: []identity.Entry{
 		{ID: "k3f9", Organization: "test-org-configured", Added: added},
@@ -26,8 +19,6 @@ func TestAddingDecidesByTheOrganization(t *testing.T) {
 		{ID: "c8v3", Added: added},
 	}}
 	configured := map[string]string{"k3f9": "", "w5t1": "", "pd2u": "test-org-team", "c8v3": ""}
-	// unknown are the accounts a new account may be: those the record has
-	// whose organization isn't known, but the one configured.
 	unknown := []string{"h7c2", "j9q4"}
 	tests := []struct {
 		name         string
@@ -38,9 +29,7 @@ func TestAddingDecidesByTheOrganization(t *testing.T) {
 		{
 			name:       "no organization named",
 			configured: configured,
-			// The token may be any account the record has that isn't
-			// configured, whatever's known of its organization.
-			want: want{outcome: identity.OrganizationUnknown, candidates: []string{"m2x7", "r4n8", "h7c2", "j9q4"}},
+			want:       want{outcome: identity.OrganizationUnknown, candidates: []string{"m2x7", "r4n8", "h7c2", "j9q4"}},
 		},
 		{
 			name:         "one the record hasn't",
@@ -110,13 +99,6 @@ func TestAddingDecidesByTheOrganization(t *testing.T) {
 	}
 }
 
-// A configured account whose organization neither the config nor the record
-// knows, whose id, in any case, the token's organization spells at its
-// length, may well be the token's, as ids are derived: it's taken to be,
-// refused, named, failing safe; an account at that id whose organization is
-// known to be another's isn't, and the id derived is lengthened past it. One
-// known to be the token's is named before it, and a removed account of the
-// token's organization comes back before it.
 func TestAddingTakesAConfiguredAccountThatMayBeTheTokensToBe(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -208,15 +190,12 @@ func TestAddingTakesAConfiguredAccountThatMayBeTheTokensToBe(t *testing.T) {
 	}
 }
 
-// want is what adding an account is to come to: its outcome, its id, the id
-// of the record's account given, "" for none, and the ids of the candidates.
 type want struct {
 	outcome    identity.Outcome
 	id, entry  string
 	candidates []string
 }
 
-// check fails the test unless got is what's wanted.
 func (w want) check(t *testing.T, got identity.Adding) {
 	t.Helper()
 	if got.Outcome != w.outcome || got.ID != w.id || got.Entry.ID != w.entry {

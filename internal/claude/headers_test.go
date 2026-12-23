@@ -319,10 +319,6 @@ func TestALedgerLinesLimitsGiveTheWindowsItsAnswersHeadersDid(t *testing.T) {
 	}
 }
 
-// A line's windows kept, as a reader that holds the line keeps them, are
-// the windows LimitWindows reads of its limits, each as it was: its key,
-// label, use, status, and its reset, the zero time where it said none; each
-// kept in 32 bytes, a fifth of a quota.Window.
 func TestALedgerLinesWindowsKeptAreTheWindowsItsLimitsGive(t *testing.T) {
 	if size := unsafe.Sizeof(claude.KeptWindow{}); size > 32 {
 		t.Errorf("a window kept takes %d bytes, want 32 at most", size)
@@ -342,10 +338,6 @@ func TestALedgerLinesWindowsKeptAreTheWindowsItsLimitsGive(t *testing.T) {
 	}
 }
 
-// A window kept is stored as its key, status, use and reset, each by a
-// short key, every zero left out, its reset none where the header said
-// none, apart from one at the epoch; and read back, it's the window kept it
-// was.
 func TestAWindowKeptIsStoredByShortKeysAndReadBackAsItWas(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -377,9 +369,6 @@ func TestAWindowKeptIsStoredByShortKeysAndReadBackAsItWas(t *testing.T) {
 	}
 }
 
-// Each key of a window kept's stored form reads back into a window kept that
-// writes it again as it was, and each is a window kept otherwise than every
-// other: so nothing stored is lost between the file and the window.
 func TestEachKeyOfAWindowKeptsStoredFormIsKept(t *testing.T) {
 	stored := []string{`{}`, `{"k":"5h"}`, `{"s":"allowed"}`, `{"u":0.5}`, `{"r":0}`, `{"r":1790619000}`}
 	read := make([]claude.KeptWindow, len(stored))
@@ -398,10 +387,6 @@ func TestEachKeyOfAWindowKeptsStoredFormIsKept(t *testing.T) {
 	}
 }
 
-// A ledger line's limits give each window as its answer read it, in
-// LimitWindows' order: its key, its use, its reset, zero where the answer
-// didn't say, and how far it held its account back, its reserve the one
-// given.
 func TestALedgerLinesLimitsGiveEachWindowAsItsAnswerReadIt(t *testing.T) {
 	resets := time.Date(2026, 9, 28, 18, 10, 0, 0, time.UTC)
 	fiveHour := func(use, status string) map[string]string {
@@ -438,9 +423,6 @@ func TestALedgerLinesLimitsGiveEachWindowAsItsAnswerReadIt(t *testing.T) {
 	}
 }
 
-// A ledger line's limits, as Count keeps them off its answer's headers, give
-// the answer's status as the overall status gave it: none where it gave
-// none, a window's own status not the answer's.
 func TestALedgerLinesLimitsGiveTheStatusItsAnswersHeadersDid(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -472,8 +454,6 @@ func TestALedgerLineKeepsTheUsageHeadersThatArentWindows(t *testing.T) {
 	}
 }
 
-// extraText gives extra usage as JSON, its utilization's value rather than
-// its address.
 func extraText(e quota.ExtraUsage) string {
 	data, err := json.Marshal(e)
 	if err != nil {
@@ -482,7 +462,6 @@ func extraText(e quota.ExtraUsage) string {
 	return string(data)
 }
 
-// header builds a response header from name, value pairs.
 func header(pairs ...string) http.Header {
 	h := http.Header{}
 	for i := 0; i < len(pairs); i += 2 {

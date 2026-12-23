@@ -128,7 +128,7 @@ func TestExportFolderOf(t *testing.T) {
 	home := func() (string, error) { return "/home/tester", nil }
 	tests := []struct {
 		name string
-		// text is the config file's, or none where there's no file.
+		// nil for no file.
 		text    *string
 		want    string
 		wantErr string
@@ -168,17 +168,14 @@ func TestExportFolderOf(t *testing.T) {
 	}
 }
 
-// invalidOtherwise is a config Load refuses, for its account's token_env and
-// a week_starts of the wrong type, that names an export's folder.
 const invalidOtherwise = "week_starts = 3\n[[account]]\nid = \"work\"\ntoken_env = \"CLAUDE_TOKEN_WORK\"\n[export]\ndir = \"~/Dropbox/Switchboard\"\n"
 
 func TestRemoveAll(t *testing.T) {
 	tests := []struct {
 		name string
-		// keep is the folder kept, from the directory's parent, "" for none.
-		keep string
-		want config.Removal
-		// wantLeft is what's left under the directory's parent.
+		// From the directory's parent; "" for none.
+		keep     string
+		want     config.Removal
 		wantLeft []string
 	}{
 		{name: "nothing kept: removed whole", want: config.Removed},
@@ -301,7 +298,6 @@ func TestRemoveAllKeepsAFolderNamedThroughALink(t *testing.T) {
 	dir := filepath.Join(parent, "switchboard")
 	writeIn(t, filepath.Join(dir, "state.json"))
 	writeIn(t, filepath.Join(dir, "exports", "mac-1", "export.json"))
-	// The export's folder, named through a link to the directory's parent.
 	link := filepath.Join(t.TempDir(), "state")
 	if err := os.Symlink(parent, link); err != nil {
 		t.Fatal(err)
@@ -341,7 +337,6 @@ func TestRemoveAllGoesOnPastWhatItCantRemove(t *testing.T) {
 	}
 }
 
-// writeIn writes an empty file at path, making its directory.
 func writeIn(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -352,7 +347,6 @@ func writeIn(t *testing.T, path string) {
 	}
 }
 
-// tree lists everything under root, from root, in order.
 func tree(t *testing.T, root string) []string {
 	t.Helper()
 	var paths []string

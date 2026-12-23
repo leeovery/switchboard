@@ -13,7 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// readOnly makes dir one nothing can be written into till the test ends.
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Chmod(dir, 0o500); err != nil {
@@ -22,9 +21,6 @@ func readOnly(t *testing.T, dir string) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 }
 
-// configApart moves the world's config into a directory of its own, so it
-// can be made one the config can't be saved in, as readOnly does, and
-// returns that directory.
 func (w *world) configApart(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(filepath.Dir(w.config), "config")
@@ -39,9 +35,7 @@ func (w *world) configApart(t *testing.T) string {
 	return dir
 }
 
-// stateReadOnly makes the world's state directory one the accounts record
-// can't be written in, its lock and the tokens' directory there already, as
-// a token's written in that directory of its own.
+// The lock and tokens directory exist already, so a token can still be written.
 func (w *world) stateReadOnly(t *testing.T) {
 	t.Helper()
 	w.writeToken(t, "work", "test-token-work", 0o600)
@@ -51,19 +45,12 @@ func (w *world) stateReadOnly(t *testing.T) {
 	readOnly(t, w.state)
 }
 
-// Adding writes the token, then the record, then the config, all under the
-// record's lock: where the record or the config can't be written, the token
-// written is removed, the config left as it was, and the record put back as
-// it was, a removed account keeping the label it kept.
 func TestAddingWritesTheRecordBeforeTheConfig(t *testing.T) {
 	removed := identity.Entry{ID: sideID, Organization: organization, Label: "Old side", Added: before, Removed: before}
 	tests := []struct {
-		name   string
-		record []identity.Entry
-		// fail makes the world one the record, or the config, can't be
-		// written in.
-		fail func(t *testing.T, w *world)
-		// wantErr is part of what the add fails with.
+		name    string
+		record  []identity.Entry
+		fail    func(t *testing.T, w *world)
 		wantErr string
 	}{
 		{name: "the config not saved, a new account", fail: func(t *testing.T, w *world) { readOnly(t, w.configApart(t)) }, wantErr: "write config"},
@@ -89,9 +76,6 @@ func TestAddingWritesTheRecordBeforeTheConfig(t *testing.T) {
 	}
 }
 
-// Removing marks the account removed in the record, saves the config, then
-// removes its token file, all under the record's lock: where the record or
-// the config can't be written, nothing is, the record put back as it was.
 func TestRemovingWritesTheRecordBeforeTheConfig(t *testing.T) {
 	side := identity.Entry{ID: "side", Organization: organization, Added: before}
 	tests := []struct {
@@ -119,8 +103,6 @@ func TestRemovingWritesTheRecordBeforeTheConfig(t *testing.T) {
 	}
 }
 
-// A replaced token whose organization the record can't be written to keep
-// is saved all the same, written first, and that's said.
 func TestAReplacedTokenWhoseOrganizationIsntRecordedSaysSo(t *testing.T) {
 	sideAt := twoAccounts + "\n[[account]]\nid    = \"k3f9\"\nlabel = \"Side\"\n"
 	w := newWorld(t, sideAt)
@@ -137,10 +119,6 @@ func TestAReplacedTokenWhoseOrganizationIsntRecordedSaysSo(t *testing.T) {
 	w.checkRecord(t, identity.Entry{ID: "k3f9", Added: now})
 }
 
-// A replaced token is held to the account's organization as the record has
-// it under its lock, where nothing's to be recorded as much as where
-// something is: a change of the record's that's under way when the token's
-// given is waited for, and the token held to what it leaves.
 func TestAReplacedTokenIsHeldToTheRecordUnderItsLock(t *testing.T) {
 	sideAt := twoAccounts + "\n[[account]]\nid    = \"k3f9\"\nlabel = \"Side\"\n"
 	w := newWorld(t, sideAt)

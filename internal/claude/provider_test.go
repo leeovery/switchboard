@@ -156,8 +156,6 @@ func TestProviderAsks(t *testing.T) {
 }
 
 func TestProviderAsksTheShapeOfARequest(t *testing.T) {
-	// secret is shaped like a token, as an MCP server's can be, though it's
-	// none.
 	const secret = "sk-ant-oat01-fake_token-shaped"
 	tests := []struct {
 		name string
@@ -304,26 +302,18 @@ func TestProviderErrorMessage(t *testing.T) {
 }
 
 func TestProviderClassify(t *testing.T) {
-	// throttledAfter is a throttled verdict asking for a wait of d.
 	throttledAfter := func(d time.Duration) quota.Outcome {
 		return quota.Outcome{Verdict: quota.Throttled, RetryAfter: d}
 	}
-	// allowedAfter is the header of a 429 whose overall status is allowed,
-	// asking for a wait of retryAfter.
 	allowedAfter := func(retryAfter string) http.Header {
 		return header("anthropic-ratelimit-unified-status", "allowed", "retry-after", retryAfter)
 	}
-	// limitIn is the limit reached in the windows with the given keys.
 	limitIn := func(rejected ...string) quota.Outcome {
 		return quota.Outcome{Verdict: quota.LimitReached, Rejected: rejected}
 	}
-	// limitUntil is the limit reached in the windows with the given keys,
-	// until the Unix time given.
 	limitUntil := func(unix int64, rejected ...string) quota.Outcome {
 		return quota.Outcome{Verdict: quota.LimitReached, Rejected: rejected, LimitedUntil: time.Unix(unix, 0).UTC()}
 	}
-	// resetting is limit, its window with the given key resetting at the Unix
-	// time given.
 	resetting := func(key string, unix int64, limit quota.Outcome) quota.Outcome {
 		resets := map[string]time.Time{key: time.Unix(unix, 0).UTC()}
 		maps.Copy(resets, limit.Resets)
@@ -526,7 +516,6 @@ func TestProviderMarkLimited(t *testing.T) {
 func TestProviderRestateLimit(t *testing.T) {
 	at := time.Date(2026, 9, 28, 13, 10, 0, 0, time.UTC)
 	until := at.Add(2 * time.Hour)
-	// The answering account's own limit: its Fable week, till days after.
 	answered := func(retryAfter string) http.Header {
 		h := header(
 			"content-type", "application/json",
@@ -550,8 +539,6 @@ func TestProviderRestateLimit(t *testing.T) {
 		}
 		return h
 	}
-	// restated is what's left of it, with the windows and the claim given,
-	// until until.
 	restated := func(claim, retryAfter string, windows ...string) http.Header {
 		h := header(append([]string{
 			"content-type", "application/json",
@@ -576,7 +563,7 @@ func TestProviderRestateLimit(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// retryAfter is the answer's own, "" for none.
+		// "" for none.
 		retryAfter string
 		now        time.Time
 		limit      quota.Limit

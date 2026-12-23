@@ -15,47 +15,32 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// Question is what's asked where the organization a token's answer named
-// doesn't settle which account it's for: whether it's a new account, or one
-// of Choices, the accounts the accounts record has, configured no longer,
-// that it may be.
 type Question struct {
-	// Named is set where the answer named an organization, which none of
-	// Choices is known to have; else it named none, and any of them may be
-	// the token's.
+	// Named: the answer named an organization, which none of Choices is known to
+	// have. Otherwise it named none.
 	Named   bool
 	Choices []identity.Entry
 }
 
-// Answer is the user's answer to a Question: New for a new account, else ID,
-// the id of the one of its choices the token is for. The zero Answer is
-// none.
+// The zero Answer is none.
 type Answer struct {
 	New bool
 	ID  string
 }
 
-// Ask answers a Question, as the user does, failing where they can't be
-// asked or don't answer.
 type Ask func(Question) (Answer, error)
 
-// Added is an account added: the id it's known by; Returning, set where
-// it's one this Mac has had, back under its id, so its history carries on;
-// and Primary, set where it's marked its pool's primary, as the caller
-// asked, or as the first in its pool, as AddChecked works it out.
+// Returning: one this Mac has had, back under its id with its history.
 type Added struct {
 	ID        string
 	Returning bool
 	Primary   bool
 }
 
-// QuestionError is what adding an account fails with where the token's
-// organization doesn't settle which account it's for, and no Answer says.
 type QuestionError struct {
 	Question Question
 }
 
-// Error says why which account the token is for is the user's to say.
 func (e *QuestionError) Error() string {
 	if e.Question.Named {
 		return "the token's subscription is none this Mac's accounts are known to have, but may be one removed before switchboard made ids, so which it is is yours to say"
@@ -63,37 +48,24 @@ func (e *QuestionError) Error() string {
 	return "the API named no organization for the token, so whether it's a new account or one this Mac had is yours to say"
 }
 
-// NotAChoiceError is what adding an account fails with where its Answer
-// names an account the token can't be: ID, none of Question's choices.
 type NotAChoiceError struct {
 	ID       string
 	Question Question
 }
 
-// Error says the id answered isn't one of the accounts the token may be.
 func (e *NotAChoiceError) Error() string {
 	return prose.Quoted(e.ID) + " isn't one of the accounts the token may be"
 }
 
-// ConfiguredError is what adding an account fails with where the token's
-// subscription is a configured account's: ID and Label name it.
 type ConfiguredError struct {
 	ID, Label string
 }
 
-// Error names the account the token's subscription is, configured already.
 func (e *ConfiguredError) Error() string {
 	return "the token is for " + prose.Quoted(e.Label) + " (" + e.ID + "), configured already, so nothing is saved"
 }
 
-// Add registers an account, with the token the user gives, as AddChecked
-// does: the account, its id not yet known, checked first, as CheckNew checks
-// it, the token taken and checked with the API at the config's upstream, and
-// compared with the other accounts', as Others gives theirs, where the API
-// names its organization. Where that organization doesn't settle which
-// account it is, ask answers, asked once nothing is held, and the account is
-// added as it answers. Nothing is saved where the API refuses the token, or
-// doesn't answer for it.
+// ask is called with nothing held.
 func (r Registry) Add(ctx context.Context, account config.NewAccount, ask Ask) (Added, error) {
 	draft, err := config.Edit(r.ConfigPath, r.HomeDir)
 	if err != nil {
@@ -131,9 +103,6 @@ func (r Registry) Add(ctx context.Context, account config.NewAccount, ask Ask) (
 	return r.AddChecked(ctx, adding, token, checked, known, answer)
 }
 
-// known are the organizations of the accounts configured, as Others gives
-// them, which the token's is compared with: none asked where the API named
-// no organization, or there's no Others.
 func (r Registry) known(ctx context.Context, checked Checked) (Organizations, error) {
 	if checked.Organization == "" || r.Others == nil {
 		return nil, nil
@@ -145,29 +114,12 @@ func (r Registry) known(ctx context.Context, checked Checked) (Organizations, er
 	return known, nil
 }
 
-// AddChecked registers an account, with the token given, which Check has
-// checked, as checked says: its [[account]] table in the config file, made
-// where there's none, in the pool CheckNew gives it, the new pool adding
-// gives it, where it gives one, made in the same edit, under an id drawn as
-// AddPool draws one, its token file and its place in the accounts record,
-// under the id the token's organization decides, the configured accounts'
-// organizations known as known has them, else as the record has them:
-// identity's Adding decides. A new account is given the id its organization
-// derives, or, where none was named, a random one; one the record has comes
-// back under its id. It fails, saving nothing: with an UnansweredError where
-// the API didn't answer for the token; with a ConfiguredError where it's a
-// configured account's; with a QuestionError where the organization doesn't
-// settle which it is, and answer doesn't say, or a NotAChoiceError where it
-// says one it can't be; as CheckNew does for the account; and once ctx is
-// done. It doesn't ask the API. checked must be what Check gave for this
-// token: nothing ties the two.
+// It doesn't ask the API. checked must be what Check gave for this token:
+// nothing ties the two.
 //
-// The token is written first, then the record, then the config, all under
-// the record's lock. Where the record or the config can't be written, the
-// token written is removed, and the record put back as it was, as
-// identity.File's Change puts it back; should that fail, the record's left
-// ahead of the config, which a later add or remove puts right, as an account
-// the record has and the config hasn't comes back when it's added again.
+// The token is written first, then the record, then the config, all under the
+// record's lock. A failure undoes them; if that fails too, the record is left
+// ahead of the config, which adding the account again puts right.
 func (r Registry) AddChecked(ctx context.Context, adding Adding, token tokens.Token, checked Checked, known Organizations, answer Answer) (Added, error) {
 	if err := checked.Answered(); err != nil {
 		return Added{}, fmt.Errorf("%w: an account is added only once it has, to know its subscription, so try again", err)
@@ -176,8 +128,8 @@ func (r Registry) AddChecked(ctx context.Context, adding Adding, token tokens.To
 	if err != nil {
 		return Added{}, err
 	}
-	// Decided first as the files stand, so a refusal changes nothing, not
-	// even the record's lock; then again under it, so what's decided holds.
+	// Decided once without the lock, so a refusal changes nothing, not even the
+	// lock; then again under it.
 	if _, _, _, err := r.decided(record, adding, false, known, checked.Organization, answer); err != nil {
 		return Added{}, err
 	}
@@ -221,8 +173,7 @@ func (r Registry) AddChecked(ctx context.Context, adding Adding, token tokens.To
 	return added, nil
 }
 
-// saved writes the record, with commit, then the config, with save, which
-// isn't saved where the record isn't written.
+// save isn't called if the record isn't written.
 func saved(commit, save func() error) error {
 	if err := commit(); err != nil {
 		return err
@@ -230,8 +181,6 @@ func saved(commit, save func() error) error {
 	return save()
 }
 
-// unwrite removes the token file written for the account with the given id,
-// which the config didn't take.
 func (r Registry) unwrite(id string) error {
 	if _, err := r.Tokens.Remove(id); err != nil {
 		return fmt.Errorf("remove the token written for %s: %w", id, err)
@@ -239,23 +188,13 @@ func (r Registry) unwrite(id string) error {
 	return nil
 }
 
-// decision is the account a token is added as, as decide has it: random
-// where it's a new account under a random id, which is drawn as it's added.
 type decision struct {
 	Added
 	random bool
 }
 
-// decided is the config file, as Edit reads it, with the new pool adding
-// gives, where it gives one, made in it; the account a token whose
-// organization is organization is added as, as decide has it; and the
-// account, checked as CheckNew checks it, in the pool it's added to, marked
-// that pool's primary where the caller marks it, or where it's the first in
-// it, as firstIn has it of the config as it reads now. Where drawing, as
-// under the record's lock, the account's id is drawn first, where it's a new
-// one under a random id, then the new pool's, apart from it, as AddPool
-// draws one; otherwise neither is, the account's left "" and the pool
-// checked as CheckNewPool checks one.
+// drawing is for under the record's lock: only then is a random id drawn, else
+// the account's is left "".
 func (r Registry) decided(record identity.Record, adding Adding, drawing bool, known Organizations, organization string, answer Answer) (*config.Draft, config.NewAccount, decision, error) {
 	draft, err := config.Edit(r.ConfigPath, r.HomeDir)
 	if err != nil {
@@ -283,11 +222,6 @@ func (r Registry) decided(record identity.Record, adding Adding, drawing bool, k
 	return draft, account, d, nil
 }
 
-// decide is the account a token whose organization is organization, "" where
-// its answer named none, is added as, the accounts configured having the
-// organizations known gives them, as identity's Adding decides it with
-// record, and as answer says where that doesn't settle it, failing as
-// AddChecked says.
 func decide(record identity.Record, configured config.Accounts, known Organizations, organization string, answer Answer) (decision, error) {
 	organizations := make(map[string]string, len(configured))
 	for _, a := range configured {
@@ -314,8 +248,6 @@ func decide(record identity.Record, configured config.Accounts, known Organizati
 	return decision{ID: question.Choices[i].ID, Returning: true}, nil
 }
 
-// configuredIn are the accounts cfg configures: none where it's nil, as a
-// config file without accounts reads.
 func configuredIn(cfg *config.Config) config.Accounts {
 	if cfg == nil {
 		return nil
@@ -323,8 +255,6 @@ func configuredIn(cfg *config.Config) config.Accounts {
 	return cfg.Accounts
 }
 
-// idsIn are the ids cfg configures, its accounts' and its pools', which an
-// account's id drawn at random is apart from: none where it's nil.
 func idsIn(cfg *config.Config) []string {
 	if cfg == nil {
 		return nil
@@ -332,8 +262,6 @@ func idsIn(cfg *config.Config) []string {
 	return slices.Concat(cfg.Accounts.IDs(), cfg.Pools.IDs())
 }
 
-// random is what a random id is drawn from: the registry's, else
-// crypto/rand's.
 func (r Registry) random() io.Reader {
 	if r.Random == nil {
 		return rand.Reader
@@ -341,8 +269,6 @@ func (r Registry) random() io.Reader {
 	return r.Random
 }
 
-// configuredError is the ConfiguredError of the account among configured
-// whose id is id, in any case, named by its label.
 func configuredError(configured config.Accounts, id string) *ConfiguredError {
 	label := id
 	if a, ok := configured.ByID(id); ok {

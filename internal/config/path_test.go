@@ -178,8 +178,6 @@ func TestStateDirWithoutHomeDirectory(t *testing.T) {
 	}
 }
 
-// dataDirs are switchboard's directories among its data, by their names, and
-// its notifications' app, which sits among them.
 var dataDirs = []struct {
 	name string
 	dir  func(func(string) string, func() (string, error)) (string, error)
@@ -195,7 +193,6 @@ func TestDataDirs(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
-		// want is the directory switchboard's data directories are in.
 		want string
 	}{
 		{name: "XDG_DATA_HOME", env: map[string]string{"XDG_DATA_HOME": "/xdg/data"}, want: "/xdg/data/switchboard"},
@@ -235,7 +232,6 @@ func TestDataDirsWithoutHomeDirectory(t *testing.T) {
 	}
 }
 
-// envFrom returns a getenv backed by vars, so tests never read the real environment.
 func envFrom(vars map[string]string) func(string) string {
 	return func(key string) string { return vars[key] }
 }

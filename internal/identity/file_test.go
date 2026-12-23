@@ -11,7 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// recordOfTwo is an accounts record's file holding two accounts, as written.
 const recordOfTwo = `{
   "version": 2,
   "accounts": [
@@ -31,10 +30,6 @@ const recordOfTwo = `{
 }
 `
 
-// The record is written whole, in its format: each account's id, its
-// organization where known, its label once removed, when it was added and
-// removed in UTC to the second, and its id before ids were made where it had
-// one; and it reads back as it was written.
 func TestTheRecordIsWrittenAndReadBack(t *testing.T) {
 	cet := time.FixedZone("CET", 60*60)
 	accounts := []identity.Entry{
@@ -95,7 +90,6 @@ func TestTheRecordIsWrittenAndReadBack(t *testing.T) {
 	}
 }
 
-// A record without accounts is written as one holding none.
 func TestAnEmptyRecordIsWrittenHoldingNone(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	if err := f.Update(func(*identity.Record) error { return nil }); err != nil {
@@ -106,9 +100,6 @@ func TestAnEmptyRecordIsWrittenHoldingNone(t *testing.T) {
 	}
 }
 
-// An account removed before it was added, by the times kept, as by a clock
-// set ahead as it was added and put right before it was removed, is written
-// and read back as any other.
 func TestAnAccountRemovedBeforeItWasAddedIsKept(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	account := identity.Entry{ID: "m2x7", Label: "side", Added: removed, Removed: added}
@@ -121,7 +112,6 @@ func TestAnAccountRemovedBeforeItWasAddedIsKept(t *testing.T) {
 	}
 }
 
-// Without its file, the record is empty, and reading it makes none.
 func TestARecordWithoutItsFileIsEmpty(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	got, err := f.Read()
@@ -133,8 +123,6 @@ func TestARecordWithoutItsFileIsEmpty(t *testing.T) {
 	}
 }
 
-// A damaged record is an error matching ErrDamaged, reading it and changing
-// it, and is left as it was: never replaced, its change never made.
 func TestADamagedRecordIsAnErrorAndLeftAsItWas(t *testing.T) {
 	tests := []struct {
 		name, data string
@@ -199,8 +187,6 @@ func TestADamagedRecordIsAnErrorAndLeftAsItWas(t *testing.T) {
 	}
 }
 
-// A record that can't be read is an error, reading it and changing it, but
-// no error of a damaged one: it's left as it is.
 func TestARecordThatCantBeReadIsAnError(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	if err := os.Mkdir(f.Path(), 0o700); err != nil {
@@ -218,8 +204,6 @@ func TestARecordThatCantBeReadIsAnError(t *testing.T) {
 	}
 }
 
-// The record is written that only its owner can read or write, in place of
-// a file others could read.
 func TestTheRecordIsWrittenPrivate(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	writeFile(t, f, recordOfTwo, 0o644)
@@ -235,7 +219,6 @@ func TestTheRecordIsWrittenPrivate(t *testing.T) {
 	}
 }
 
-// Changing the record makes the state directory where it isn't there.
 func TestChangingTheRecordMakesTheStateDirectory(t *testing.T) {
 	f := identity.NewFile(filepath.Join(t.TempDir(), "state", "switchboard"))
 	if err := f.Update(func(r *identity.Record) error {
@@ -249,8 +232,6 @@ func TestChangingTheRecordMakesTheStateDirectory(t *testing.T) {
 	}
 }
 
-// A change that fails, or that would leave the record damaged, writes
-// nothing, its error returned.
 func TestAChangeThatFailsWritesNothing(t *testing.T) {
 	failed := errors.New("the change failed")
 	tests := []struct {
@@ -310,8 +291,6 @@ func TestAChangeThatFailsWritesNothing(t *testing.T) {
 	}
 }
 
-// Two changes at once both land: the second waits for the first to be
-// written before it reads the record.
 func TestChangesAtOnceBothLand(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	add := func(id string) func(*identity.Record) error {
@@ -351,9 +330,6 @@ func TestChangesAtOnceBothLand(t *testing.T) {
 	}
 }
 
-// checkUnchanged fails the test unless changing the record fails with an
-// error matching ErrDamaged, its change never made, and its file still holds
-// data.
 func checkUnchanged(t *testing.T, f identity.File, data string) {
 	t.Helper()
 	called := false
@@ -365,14 +341,11 @@ func checkUnchanged(t *testing.T, f identity.File, data string) {
 	}
 }
 
-// same reports whether two accounts are the same, their times the same
-// instants.
 func same(a, b identity.Entry) bool {
 	return a.ID == b.ID && a.Organization == b.Organization && a.Label == b.Label &&
 		a.Added.Equal(b.Added) && a.Removed.Equal(b.Removed) && a.Was == b.Was
 }
 
-// writeFile writes data to the record's file, with the permissions perm.
 func writeFile(t *testing.T, f identity.File, data string, perm os.FileMode) {
 	t.Helper()
 	if err := os.WriteFile(f.Path(), []byte(data), perm); err != nil {
@@ -383,7 +356,6 @@ func writeFile(t *testing.T, f identity.File, data string, perm os.FileMode) {
 	}
 }
 
-// readFile returns what the record's file holds.
 func readFile(t *testing.T, f identity.File) string {
 	t.Helper()
 	data, err := os.ReadFile(f.Path())

@@ -19,7 +19,6 @@ func TestTheSharedWindowsAreTheFiveHourWindowAndTheWeek(t *testing.T) {
 	}
 }
 
-// A caller changing what it was given changes nothing another is given.
 func TestEachCallerIsGivenClaudesWindowsOfItsOwn(t *testing.T) {
 	shared, policy := claude.SharedWindows(), claude.Policy()
 	shared[0], policy.Shared[0], policy.Perishable = "changed", "changed", "changed"

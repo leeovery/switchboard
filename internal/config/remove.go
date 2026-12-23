@@ -8,11 +8,7 @@ import (
 	"path/filepath"
 )
 
-// ExportFolderOf returns the folder the config file at path has the router
-// export into, as Export.Folder gives it, read whatever else in the file is
-// wrong: "" where it gives none, or there's no file. It fails where the file
-// can't be read as TOML, or its export.dir as one, as then where the export
-// goes can't be told.
+// Reads the export folder whatever else in the file is wrong.
 func ExportFolderOf(path string, homeDir func() (string, error)) (string, error) {
 	var only struct {
 		Export fileExport `toml:"export"`
@@ -27,16 +23,11 @@ func ExportFolderOf(path string, homeDir func() (string, error)) (string, error)
 	return export.Folder(homeDir)
 }
 
-// Places are where switchboard's config is: Dir, the config directory, as
-// Dir gives it; and File, the config file read, and Themes, the themes
-// directory, as ThemesDir gives it, each "" where it's in Dir, as it is but
-// where the environment, or the command line, puts it elsewhere.
+// File and Themes are "" if they're in Dir.
 type Places struct {
 	Dir, File, Themes string
 }
 
-// PlacesOf returns where switchboard's config is, file being the config file
-// read.
 func PlacesOf(getenv func(string) string, homeDir func() (string, error), file string) (Places, error) {
 	dir, err := Dir(getenv, homeDir)
 	if err != nil {
@@ -56,29 +47,19 @@ func PlacesOf(getenv func(string) string, homeDir func() (string, error), file s
 	return places, nil
 }
 
-// Removal is what RemoveAll, or RemoveFile, did.
 type Removal int
 
 const (
-	// NotThere is a directory, or a file, that wasn't there.
 	NotThere Removal = iota
-	// Removed is a directory removed, with everything in it, or a file.
 	Removed
-	// KeptFor is a directory removed but for the folder kept in it, and the
-	// directories on the way there.
+	// KeptFor: removed but for the folder kept and the way to it.
 	KeptFor
-	// Kept is a directory that's the folder kept itself, left whole.
+	// The directory is the folder kept, left whole.
 	Kept
 )
 
-// RemoveAll removes dir, with everything in it but keep, a folder that's to
-// stay wherever it is, as the export's does, and the directories on the way
-// to it from dir. dir goes whole where keep is "" or isn't in it, or isn't
-// there to keep, and stays whole where it's keep. Where keep is there in
-// dir, or the way to it can't be read, dir is never removed whole. keep is found in dir
-// however either is named, by what each is, not by its path. A dir that's a
-// link is removed alone, never what it leads to. It goes on past what it
-// can't remove, and fails, saying why.
+// keep is matched by what each path is, not by its name. A dir that's a link is
+// removed alone, never what it leads to.
 func RemoveAll(dir, keep string) (Removal, error) {
 	info, err := os.Lstat(dir)
 	switch {
@@ -100,8 +81,6 @@ func RemoveAll(dir, keep string) (Removal, error) {
 	return Removed, nil
 }
 
-// RemoveFile removes the file at path, and reports whether it was there. A
-// directory there is left alone, and RemoveFile fails, saying so.
 func RemoveFile(path string) (Removal, error) {
 	info, err := os.Lstat(path)
 	switch {
@@ -118,9 +97,6 @@ func RemoveFile(path string) (Removal, error) {
 	return Removed, nil
 }
 
-// removeAllBut removes everything in dir but keep, and the directories on
-// the way to it, which dir holds, and reports whether it came to keep, and
-// kept it.
 func removeAllBut(dir, keep string) (bool, error) {
 	if sameFile(dir, keep) {
 		return true, nil
@@ -146,10 +122,8 @@ func removeAllBut(dir, keep string) (bool, error) {
 	return kept, errors.Join(errs...)
 }
 
-// holds reports whether path is dir, or in it: as written, or else as what
-// each is, path's links followed, so a path named through a link, or in
-// another case on a filesystem that matches names in any, is found. "" is in
-// nothing.
+// Compares files too, so a path through a link, or in another case on macOS, is
+// found. "" is in nothing.
 func holds(dir, path string) bool {
 	if path == "" {
 		return false
@@ -175,13 +149,11 @@ func holds(dir, path string) bool {
 	}
 }
 
-// missing reports whether there's nothing at path.
 func missing(path string) bool {
 	_, err := os.Stat(path)
 	return errors.Is(err, fs.ErrNotExist)
 }
 
-// sameFile reports whether a and b are the one file, links followed.
 func sameFile(a, b string) bool {
 	ai, err := os.Stat(a)
 	if err != nil {

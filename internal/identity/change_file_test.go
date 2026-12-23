@@ -10,9 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// What a change given to Change does once it commits, as a change of the
-// config's does, runs once the record's written, while the record's lock is
-// still held: a second change waits for it.
 func TestWhatFollowsACommitRunsOnceItsWrittenUnderTheLock(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	writeFile(t, f, recordOfTwo, 0o600)
@@ -46,9 +43,6 @@ func TestWhatFollowsACommitRunsOnceItsWrittenUnderTheLock(t *testing.T) {
 	}
 }
 
-// Change writes the record only where it changed, committed or not; a change
-// that fails once it's committed puts the record back as it was, its error
-// returned; one that fails before writes nothing.
 func TestChangeWritesOnlyWhatHolds(t *testing.T) {
 	failed := errors.New("the config's save failed")
 	qgr2 := identity.Entry{ID: "qgr2", Added: added}
@@ -56,7 +50,7 @@ func TestChangeWritesOnlyWhatHolds(t *testing.T) {
 		name    string
 		change  func(r *identity.Record, commit func() error) error
 		wantErr error
-		// want is the record's file after: recordOfTwo where it's "".
+		// "" is recordOfTwo.
 		want []string
 	}{
 		{
@@ -110,7 +104,6 @@ func TestChangeWritesOnlyWhatHolds(t *testing.T) {
 	}
 }
 
-// A change that changes nothing writes nothing, not even a record of none.
 func TestAChangeOfNothingWritesNothing(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	if err := f.Change(func(_ *identity.Record, commit func() error) error { return commit() }); err != nil {
@@ -121,8 +114,6 @@ func TestAChangeOfNothingWritesNothing(t *testing.T) {
 	}
 }
 
-// A File of no state directory reads and writes nothing, never a record of
-// the working directory's.
 func TestARecordOfNoStateDirectoryIsAnError(t *testing.T) {
 	var f identity.File
 	if _, err := f.Read(); err == nil {
@@ -141,8 +132,6 @@ func TestARecordOfNoStateDirectoryIsAnError(t *testing.T) {
 	}
 }
 
-// A change that fails once it's committed the first record there's been
-// takes its file away again, leaving none, as there was.
 func TestAChangeThatFailsLeavesNoRecordWhereThereWasNone(t *testing.T) {
 	f := identity.NewFile(t.TempDir())
 	failed := errors.New("the config's save failed")
