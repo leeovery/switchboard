@@ -1,8 +1,5 @@
-// Package theme is the dashboard's colour: the tokens it's drawn in, which
-// name what a colour means and how prominent it is, never a hue; the themes
-// that give each token a colour, built in or read from .theme files; the
-// choice of one theme, or of a pair for light and dark terminals; and the
-// preferences file that keeps the choice.
+// Package theme is the dashboard's colour: the tokens it draws in, the themes that colour them,
+// the choice among themes, and the preferences file that keeps it.
 package theme
 
 import (
@@ -11,13 +8,11 @@ import (
 	"time"
 )
 
-// Token is a colour by what it means and how prominent it is, never by its
-// hue: the key a .theme file gives it under. The zero Token names no colour.
+// Token is a colour by what it means, never by its hue. The zero Token names no colour.
 type Token int
 
-// The tokens: the 19 base tokens, which every theme file gives, then the
-// charts' own, each worked out from the base tokens where a file leaves it
-// out.
+// Every theme file gives the base tokens. A chart's token a file leaves out is worked out from
+// them.
 const (
 	_ Token = iota
 	TextPrimary
@@ -33,47 +28,36 @@ const (
 	AccentAttention
 	StatePositive
 	StateDestructive
-	// Canvas is painted on every cell, every other colour read against it.
 	Canvas
 	BgSelection
 	BgAttention
 	BgSubtle
 	Border
 	TextOnAttention
-	// VizRamp1 to VizRamp4 fill a bar, from its first cell to its last.
 	VizRamp1
 	VizRamp2
 	VizRamp3
 	VizRamp4
-	// VizTrack is a bar's empty cells.
 	VizTrack
-	// VizPace marks where even use across a window would be.
 	VizPace
-	// VizReserve marks where a reserve starts, and its floor.
 	VizReserve
-	// VizFamily1 to VizFamily4 are the model families' hues, in the version
-	// table's order: Opus, Sonnet, Fable, Haiku.
+	// The families are in the version table's order: Opus, Sonnet, Fable, Haiku.
 	VizFamily1
 	VizFamily2
 	VizFamily3
 	VizFamily4
-	// VizVersion1 to VizVersion6 are the model versions' shades, as the
-	// version table assigns them, a family's newest first.
 	VizVersion1
 	VizVersion2
 	VizVersion3
 	VizVersion4
 	VizVersion5
 	VizVersion6
-	// VizDay0 to VizDay4 are a day's shades by how busy it was: VizDay0 a day
-	// with nothing on it, then the active days' quarters, the busiest last.
+	// VizDay0 is a day with nothing on it, then the active days' quarters, the busiest last.
 	VizDay0
 	VizDay1
 	VizDay2
 	VizDay3
 	VizDay4
-	// VizAccount1 to VizAccount4 are the pool's accounts' hues in Graphs'
-	// POOL, by an account's place among the pool's.
 	VizAccount1
 	VizAccount2
 	VizAccount3
@@ -81,14 +65,11 @@ const (
 	tokens
 )
 
-// The first and last of the base tokens, every one of which a theme file
-// gives.
 const (
 	firstBase = TextPrimary
 	lastBase  = TextOnAttention
 )
 
-// names are the tokens' keys in a .theme file.
 var names = [tokens]string{
 	TextPrimary:      "text.primary",
 	TextSecondary:    "text.secondary",
@@ -137,7 +118,6 @@ var names = [tokens]string{
 	VizAccount4:      "viz.account.4",
 }
 
-// String is the token's key in a .theme file, such as text.primary.
 func (t Token) String() string {
 	if t <= 0 || t >= tokens {
 		return ""
@@ -145,22 +125,14 @@ func (t Token) String() string {
 	return names[t]
 }
 
-// Theme is a palette: a colour for every token, under the slug that names it.
 type Theme struct {
-	// Slug names the theme: a built-in's name, or its file's, less .theme.
 	Slug    string
 	colours [tokens]color.Color
-	// faint are the tokens drawn faint, in the terminal's own foreground, and
-	// reversed the surfaces drawn by swapping its foreground and background:
-	// the terminal theme's, as no colour of the terminal's sixteen does for
-	// them on every terminal.
+	// faint and reversed are only the terminal theme's.
 	faint, reversed [tokens]bool
 }
 
-// Colour is the theme's colour for a token. It's nil for the zero Token, and
-// for what the terminal theme leaves as the terminal has it: its canvas, its
-// text in the terminal's own foreground, and the dim text and surfaces it
-// draws faint or reversed.
+// Colour is nil for the zero Token and for what the terminal theme leaves as the terminal has it.
 func (t Theme) Colour(tok Token) color.Color {
 	if tok <= 0 || tok >= tokens {
 		return nil
@@ -168,45 +140,28 @@ func (t Theme) Colour(tok Token) color.Color {
 	return t.colours[tok]
 }
 
-// Faint reports whether the theme draws tok faint: the terminal theme's dim
-// text, borders and tracks, in the terminal's own foreground, as of the
-// terminal's sixteen colours none is dim on every terminal, bright black
-// being Solarized Dark's background; and its older versions, in their
-// family's colour, as it mixes no colour toward a canvas.
 func (t Theme) Faint(tok Token) bool {
 	return tok > 0 && tok < tokens && t.faint[tok]
 }
 
-// Reversed reports whether the theme draws the surface tok by swapping the
-// terminal's own foreground and background, rather than in a colour of its
-// own: the terminal theme's selection, attention and a field's cursor, as
-// of the terminal's sixteen colours none shows behind its own foreground on
-// every terminal.
 func (t Theme) Reversed(tok Token) bool {
 	return tok > 0 && tok < tokens && t.reversed[tok]
 }
 
-// Ramp is the colours a bar fills along, from its first cell to its last.
 func (t Theme) Ramp() []color.Color {
 	return []color.Color{t.colours[VizRamp1], t.colours[VizRamp2], t.colours[VizRamp3], t.colours[VizRamp4]}
 }
 
-// Paints reports whether the theme paints its canvas: every theme but the
-// terminal's, which leaves the terminal's own background, transparent or an
-// image as it may be, and so blends nothing into it.
+// Paints is false for the terminal theme, which leaves the background alone, image or not.
 func (t Theme) Paints() bool {
 	return t.colours[Canvas] != nil
 }
 
-// Suits reports whether the theme reads on a terminal whose background is
-// dark, or light, as printed there with none of its own painted: its canvas
-// is as dark, or it paints none, its colours the terminal's own.
+// Suits reports whether the theme reads on a terminal with a dark, or light, background.
 func (t Theme) Suits(dark bool) bool {
 	return !t.Paints() || Dark(t.colours[Canvas]) == dark
 }
 
-// derive works out each of the charts' tokens the theme leaves out from the
-// base tokens, so a theme without them still draws every chart.
 func (t *Theme) derive() {
 	c := &t.colours
 	or := func(tok Token, from color.Color) {
@@ -238,10 +193,7 @@ func (t *Theme) derive() {
 	}
 }
 
-// versionSlots are the families viz.version.1 to viz.version.6 take their
-// hues from, as the version table assigns them, and which are older than
-// their family's newest: Opus 5.6 and Opus 5.5, Sonnet 5.6 and Sonnet 5.5,
-// Fable 5.2, and Haiku 5.5.
+// Matches the shades the ledger's version table assigns each family, a newest one first.
 var versionSlots = [...]struct {
 	family Token
 	older  bool
@@ -254,15 +206,8 @@ var versionSlots = [...]struct {
 	{family: VizFamily4},
 }
 
-// OlderFade is how far a version older than its family's newest is mixed
-// toward the canvas from its family's hue, where the theme gives it no shade
-// of its own.
 const OlderFade = 0.3
 
-// version is the shade of a version of the family whose hue is given: the hue
-// itself, for the family's newest; for an older one, the hue mixed OlderFade
-// toward the canvas, where the theme paints one, else the hue, as the
-// terminal theme draws an older version faint instead.
 func (t Theme) version(family color.Color, older bool) color.Color {
 	if !older || !t.Paints() {
 		return family
@@ -270,10 +215,7 @@ func (t Theme) version(family color.Color, older bool) color.Color {
 	return Mix(family, t.colours[Canvas], OlderFade)
 }
 
-// Steps are the four steps a ramp of shades takes toward hue, from the
-// theme's viz.day.0, as Shades works them out on its canvas; or, in a theme
-// that blends nothing, as the terminal's doesn't, hue at every step, a glyph's
-// density telling them apart.
+// A theme that blends nothing gets hue at every step, a glyph's density telling them apart.
 func (t Theme) Steps(hue color.Color) [4]color.Color {
 	if !t.Paints() {
 		return [4]color.Color{hue, hue, hue, hue}
@@ -281,9 +223,6 @@ func (t Theme) Steps(hue color.Color) [4]color.Color {
 	return Shades(t.colours[VizDay0], hue, !Dark(t.colours[Canvas]))
 }
 
-// Shades is the rule every ramp of shades is drawn by: from base, 40% and
-// then 70% of the way to hue, then hue itself, then hue mixed 55% toward
-// white, or toward black on a light canvas.
 func Shades(base, hue color.Color, light bool) [4]color.Color {
 	var far color.Color = color.White
 	if light {
@@ -292,7 +231,6 @@ func Shades(base, hue color.Color, light bool) [4]color.Color {
 	return [4]color.Color{Mix(base, hue, 0.4), Mix(base, hue, 0.7), hue, Mix(hue, far, 0.55)}
 }
 
-// Mix blends from a to b by t, from 0, all a, to 1, all b.
 func Mix(a, b color.Color, t float64) color.Color {
 	ar, ag, ab, _ := a.RGBA()
 	br, bg, bb, _ := b.RGBA()
@@ -303,14 +241,11 @@ func Mix(a, b color.Color, t float64) color.Color {
 	return color.RGBA{R: channel(ar, br), G: channel(ag, bg), B: channel(ab, bb), A: 0xff}
 }
 
-// AnswerWithin is how long a terminal is given to say what its background is
-// (OSC 11) before it's taken for dark: one answers in a few milliseconds, or
-// over SSH in a few more.
+// AnswerWithin is how long a terminal gets to say its background (OSC 11). One answers in a few
+// milliseconds, a few more over SSH.
 const AnswerWithin = 150 * time.Millisecond
 
-// Dark reports whether a terminal's background, as the terminal gave it, is
-// dark: its lightness under half. One the terminal didn't give, nil, is taken
-// for dark.
+// Dark takes a nil background, one the terminal didn't give, for dark.
 func Dark(background color.Color) bool {
 	if background == nil {
 		return true

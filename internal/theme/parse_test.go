@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// base are a theme file's lines for the 19 base tokens, Nord's, which every
-// theme file gives.
 var base = []string{
 	"text.primary = #ECEFF4",
 	"text.secondary = #E5E9F0",
@@ -34,8 +32,6 @@ var base = []string{
 	"text.on-attention = #ECEFF4",
 }
 
-// file is a theme file of base's lines but those whose keys drop names,
-// then more's, a line each.
 func file(drop []string, more ...string) string {
 	var lines []string
 	for _, line := range base {
@@ -94,7 +90,6 @@ func TestParseRefusesWhatIsntATheme(t *testing.T) {
 	tests := []struct {
 		name string
 		text string
-		// want is the problem's reason and detail, as the log has it.
 		want string
 	}{
 		{
@@ -214,35 +209,26 @@ func TestWhatAThemeLeavesOutOfItsChartsIsWorkedOutFromTheRest(t *testing.T) {
 	}{
 		{token: theme.VizRamp1, want: "#A7C492"},
 		{token: theme.VizRamp2, want: "#EBCB8B"},
-		// Halfway from accent.attention, #EBCB8B, to state.destructive, #DD8188.
 		{token: theme.VizRamp3, want: "#E4A68A"},
 		{token: theme.VizRamp4, want: "#DD8188"},
-		// bg.subtle.
 		{token: theme.VizTrack, want: "#3B4252"},
 		{token: theme.VizPace, want: "#ECEFF4"},
-		// accent.attention.
 		{token: theme.VizReserve, want: "#EBCB8B"},
-		// accent.key, accent.mode, accent.primary and text.tertiary.
 		{token: theme.VizFamily1, want: "#81A1C1"},
 		{token: theme.VizFamily2, want: "#88C0D0"},
 		{token: theme.VizFamily3, want: "#B48EAD"},
 		{token: theme.VizFamily4, want: "#D8DEE9"},
-		// A family's newest version in its hue, an older one its hue mixed
-		// 30% toward the canvas, #2E3440.
 		{token: theme.VizVersion1, want: "#81A1C1"},
 		{token: theme.VizVersion2, want: "#68809A"},
 		{token: theme.VizVersion3, want: "#88C0D0"},
 		{token: theme.VizVersion4, want: "#6D96A5"},
 		{token: theme.VizVersion5, want: "#B48EAD"},
 		{token: theme.VizVersion6, want: "#D8DEE9"},
-		// bg.subtle, then 40% and 70% of the way to accent.key, accent.key,
-		// and accent.key 55% toward white.
 		{token: theme.VizDay0, want: "#3B4252"},
 		{token: theme.VizDay1, want: "#57687E"},
 		{token: theme.VizDay2, want: "#6C85A0"},
 		{token: theme.VizDay3, want: "#81A1C1"},
 		{token: theme.VizDay4, want: "#C6D5E3"},
-		// state.positive, accent.primary, accent.key and text.tertiary.
 		{token: theme.VizAccount1, want: "#A7C492"},
 		{token: theme.VizAccount2, want: "#B48EAD"},
 		{token: theme.VizAccount3, want: "#81A1C1"},
@@ -264,8 +250,6 @@ func TestWhatAThemeLeavesOutOfItsChartsIsWorkedOutFromTheRest(t *testing.T) {
 	}
 }
 
-// A version's and a day's shades are worked out from what the file gives:
-// its family's hue, the empty day's shade, and the canvas.
 func TestTheShadesFollowWhatAThemeGives(t *testing.T) {
 	lake, err := theme.Parse("lake", []byte(file(nil, "viz.family.1 = #5E81AC", "viz.day.0 = #102030")))
 	if err != nil {
@@ -273,11 +257,9 @@ func TestTheShadesFollowWhatAThemeGives(t *testing.T) {
 	}
 	for tok, want := range map[theme.Token]string{
 		theme.VizVersion1: "#5E81AC",
-		// #5E81AC 30% toward the canvas, #2E3440.
 		theme.VizVersion2: "#506A8C",
-		// 40% and 70% of the way from #102030 to accent.key, #81A1C1.
-		theme.VizDay1: "#3D546A",
-		theme.VizDay2: "#5F7A96",
+		theme.VizDay1:     "#3D546A",
+		theme.VizDay2:     "#5F7A96",
 	} {
 		if got := hex(lake.Colour(tok)); got != want {
 			t.Errorf("%s = %s, want %s", tok, got, want)
@@ -285,10 +267,6 @@ func TestTheShadesFollowWhatAThemeGives(t *testing.T) {
 	}
 }
 
-// Every ramp of shades is drawn by one rule: from its base, 40% and then 70%
-// of the way to its hue, the hue itself, then the hue mixed 55% toward white,
-// as nord's frame of the Year filtered to Opus 5.5 draws them; or toward black
-// on a light canvas. A theme's ramps start from its viz.day.0, on its canvas.
 func TestEveryRampOfShadesIsDrawnByOneRule(t *testing.T) {
 	base, opus := color.RGBA{R: 0x3B, G: 0x42, B: 0x52, A: 0xff}, color.RGBA{R: 0x5E, G: 0x81, B: 0xAC, A: 0xff}
 	tests := []struct {
@@ -346,7 +324,6 @@ func TestValidSlug(t *testing.T) {
 	}
 }
 
-// token is the token a .theme file's key names.
 func token(t *testing.T, key string) theme.Token {
 	t.Helper()
 	for tok := theme.TextPrimary; tok.String() != ""; tok++ {
@@ -358,7 +335,6 @@ func token(t *testing.T, key string) theme.Token {
 	return 0
 }
 
-// hex is c written #RRGGBB, or "none" for no colour.
 func hex(c color.Color) string {
 	if c == nil {
 		return "none"

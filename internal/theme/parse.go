@@ -8,8 +8,7 @@ import (
 	"unicode"
 )
 
-// Why a theme doesn't load, each in a word or two, as the theme picker shows
-// it beside the theme.
+// The theme picker shows these beside a theme, so each is a word or two.
 const (
 	badName       = "bad name"
 	reservedName  = "reserved name"
@@ -20,18 +19,12 @@ const (
 	notFound      = "not found"
 )
 
-// Problem is why a theme doesn't load: its Reason, a word or two, which the
-// theme picker shows beside the theme, and, as the log has it, its Detail.
 type Problem struct {
 	Reason string
-	// Detail says more, where there's more to say: which line, which tokens,
-	// what the system said.
 	Detail string
-	// Err is the system's error, for a file that couldn't be read.
-	Err error
+	Err    error
 }
 
-// Error is the reason, and the detail after it where there's one.
 func (p *Problem) Error() string {
 	if p.Detail == "" {
 		return p.Reason
@@ -39,12 +32,10 @@ func (p *Problem) Error() string {
 	return p.Reason + ": " + p.Detail
 }
 
-// Unwrap is the system's error, for a file that couldn't be read.
 func (p *Problem) Unwrap() error {
 	return p.Err
 }
 
-// byName finds a token by its key in a .theme file.
 var byName = func() map[string]Token {
 	m := make(map[string]Token, tokens)
 	for tok := Token(1); tok < tokens; tok++ {
@@ -53,12 +44,8 @@ var byName = func() map[string]Token {
 	return m
 }()
 
-// Parse reads a theme, under the slug given, from a .theme file's text:
-// flat `key = #RRGGBB` lines, a # starting a comment only at the start of a
-// line, a value unquoted, and a key once. A key it doesn't know, such as a
-// newer switchboard's, is passed over. A file without one of the 19 base
-// tokens doesn't load; one without one of the charts' has it worked out from
-// them.
+// Parse reads flat `key = #RRGGBB` lines: a # starts a comment only at the start of a line, and a
+// key is given once. Unknown keys, such as a newer switchboard's, are passed over.
 func Parse(slug string, data []byte) (Theme, error) {
 	t, p := parse(slug, data)
 	if p != nil {
@@ -67,7 +54,6 @@ func Parse(slug string, data []byte) (Theme, error) {
 	return t, nil
 }
 
-// parse is Parse, its problem as a Problem.
 func parse(slug string, data []byte) (Theme, *Problem) {
 	pairs, p := lex(data)
 	if p != nil {
@@ -103,17 +89,13 @@ func parse(slug string, data []byte) (Theme, *Problem) {
 	return t, nil
 }
 
-// byteOrderMark may open a file an editor saved, before its first line.
+// Some editors save one.
 const byteOrderMark = string(rune(0xFEFF))
 
-// pair is a line of a .theme file: its key and its value, as written.
 type pair struct {
 	key, value string
 }
 
-// lex reads a .theme file's lines as key = value pairs, passing over blank
-// lines and comments, and failing at the first line that isn't a pair, has
-// a quoted value, or gives a key again.
 func lex(data []byte) ([]pair, *Problem) {
 	seen := make(map[string]bool)
 	var pairs []pair
@@ -138,14 +120,10 @@ func lex(data []byte) ([]pair, *Problem) {
 	return pairs, nil
 }
 
-// syntaxProblem is the problem with a file's line, counting from 0, as it's
-// told counting from 1.
 func syntaxProblem(line int, what string) *Problem {
 	return &Problem{Reason: badSyntax, Detail: fmt.Sprintf("line %d: %s", line+1, what)}
 }
 
-// hexColour reads a colour written #RRGGBB, in either case: neither the
-// short #RGB nor an alpha.
 func hexColour(value string) (color.Color, bool) {
 	if len(value) != len("#RRGGBB") || value[0] != '#' {
 		return nil, false
@@ -157,8 +135,7 @@ func hexColour(value string) (color.Color, bool) {
 	return color.RGBA{R: uint8(n >> 16), G: uint8(n >> 8), B: uint8(n), A: 0xff}, true
 }
 
-// ValidSlug reports whether s can name a theme: a lower-case letter or a
-// digit, then those or hyphens. Nothing else is ever made a path of.
+// ValidSlug guards paths: nothing else is ever made one.
 func ValidSlug(s string) bool {
 	for i, r := range s {
 		lower, digit := 'a' <= r && r <= 'z', '0' <= r && r <= '9'
