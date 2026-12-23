@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.2] - 2026-12-23
+
+Usage limits now report more accurately when you can use your accounts again.
+
+🐛 Fixed
+
+- When every account in a pool is out, Claude Code is now told the soonest time any of them can take the request, rather than the last refusal's own reset.
+- A limit naming several windows now lets each one go as it resets, instead of holding them all until the same time, in status, events, the Log and notifications.
+- The router's refusal when only reserved quota is left now reads in Claude Code as the usage limit it is, with the time it lifts where known.
+- Sessions on a model switchboard doesn't know are no longer moved to another account while idle, which could drop their earlier reasoning.
+- A day too large to digest is now marked as such, so the router no longer reads the whole day again at each start.
+- The usage check now tries Haiku 5.5 where Haiku 4.5 doesn't answer, and stops trying other models once the account itself is refused.
+- Other limit headers the API sends are no longer mistaken for usage windows.
+
 ## [1.5.1] - 2026-12-22
 
 History now judges how many accounts you need over more weeks of your use by default.
