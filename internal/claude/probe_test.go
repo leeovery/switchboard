@@ -24,6 +24,7 @@ import (
 
 const (
 	haiku       = "claude-haiku-4-5-20251001"
+	haikuNewer  = "claude-haiku-5-5"
 	fable       = "claude-fable-5-2"
 	fableOlder  = "claude-fable-5-1"
 	fableOldest = "claude-fable-5"
@@ -403,16 +404,46 @@ func TestProbe(t *testing.T) {
 			wantAsked: []string{haiku, fable},
 		},
 		{
-			name: "the base failing while Fable answers",
+			name: "Haiku falling back to its newer model once its first is retired",
 			replies: map[string]reply{
-				haiku: overloaded,
-				fable: withUsage(http.StatusOK, session, week, fableWeek),
+				haiku:      apiError(http.StatusNotFound, "model: claude-haiku-4-5-20251001"),
+				haikuNewer: withUsage(http.StatusOK, session, week),
+				fable:      withUsage(http.StatusOK, session, week, fableWeek),
+			},
+			want: probed(
+				quota.Usage{Windows: []quota.Window{session, week, fableWeek}},
+				map[string][]string{"5h": {haikuNewer, fable}, "7d": {haikuNewer, fable}, "7d_oi": {fable}},
+			),
+			wantAsked: []string{haiku, haikuNewer, fable},
+		},
+		{
+			name: "Haiku failing while Fable reads the week, no failure",
+			replies: map[string]reply{
+				haiku:      overloaded,
+				haikuNewer: overloaded,
+				fable:      withUsage(http.StatusOK, session, week, fableWeek),
 			},
 			want: probed(
 				quota.Usage{Windows: []quota.Window{session, week, fableWeek}},
 				map[string][]string{"5h": {fable}, "7d": {fable}, "7d_oi": {fable}},
 			),
-			wantAsked: []string{haiku, fable},
+			wantAsked: []string{haiku, haikuNewer, fable},
+		},
+		{
+			name: "Haiku failing, and Fable's answer without the week, a failure with its last model's error",
+			replies: map[string]reply{
+				haiku:      overloaded,
+				haikuNewer: apiError(http.StatusNotFound, "model: claude-haiku-5-5"),
+				fable:      withUsage(http.StatusOK, fableWeek),
+			},
+			want: probed(
+				quota.Usage{
+					Windows:  []quota.Window{fableWeek},
+					Failures: []quota.Failure{{Label: "Haiku", Window: "7d", Error: "HTTP 404 · model: claude-haiku-5-5"}},
+				},
+				map[string][]string{"7d_oi": {fable}},
+			),
+			wantAsked: []string{haiku, haikuNewer, fable},
 		},
 		{
 			name: "extra usage read with the windows, the base family's first",
@@ -503,13 +534,14 @@ func TestProbe(t *testing.T) {
 			name: "every family reading no window, an answer of success naming the organization",
 			replies: map[string]reply{
 				haiku:       withUsage(http.StatusOK).withOrganization(organization),
+				haikuNewer:  withUsage(http.StatusOK).withOrganization(organization),
 				fable:       withUsage(http.StatusOK).withOrganization(organization),
 				fableOlder:  withUsage(http.StatusOK).withOrganization(organization),
 				fableOldest: withUsage(http.StatusOK).withOrganization(organization),
 			},
 			want:      quota.Probe{Organization: organization},
 			wantErr:   "HTTP 200",
-			wantAsked: []string{haiku, fable, fableOlder, fableOldest},
+			wantAsked: []string{haiku, haikuNewer, fable, fableOlder, fableOldest},
 		},
 		{
 			name: "every family failing, with the base family's error",
@@ -521,6 +553,41 @@ func TestProbe(t *testing.T) {
 			},
 			wantErr:   "HTTP 401 · Invalid bearer token",
 			wantAsked: []string{haiku, fable, fableOlder, fableOldest},
+		},
+		{
+			name: "an ended subscription refused, asking no other model",
+			replies: map[string]reply{
+				haiku: apiError(http.StatusForbidden, endedSubscription),
+				fable: apiError(http.StatusForbidden, endedSubscription),
+			},
+			wantErr:   "HTTP 403 · " + endedSubscription[:60],
+			wantAsked: []string{haiku, fable},
+		},
+		{
+			name: "a 403 for one model alone, falling back to the older",
+			replies: map[string]reply{
+				haiku:      withUsage(http.StatusOK, session, week),
+				fable:      apiError(http.StatusForbidden, "Not allowed"),
+				fableOlder: withUsage(http.StatusOK, session, week, fableWeek),
+			},
+			want: probed(
+				quota.Usage{Windows: []quota.Window{session, week, fableWeek}},
+				map[string][]string{"5h": {haiku, fableOlder}, "7d": {haiku, fableOlder}, "7d_oi": {fableOlder}},
+			),
+			wantAsked: []string{haiku, fable, fableOlder},
+		},
+		{
+			name: "a proxy's 401, falling back to the older",
+			replies: map[string]reply{
+				haiku:      withUsage(http.StatusOK, session, week),
+				fable:      proxied(apiError(http.StatusUnauthorized, "Invalid bearer token")),
+				fableOlder: withUsage(http.StatusOK, session, week, fableWeek),
+			},
+			want: probed(
+				quota.Usage{Windows: []quota.Window{session, week, fableWeek}},
+				map[string][]string{"5h": {haiku, fableOlder}, "7d": {haiku, fableOlder}, "7d_oi": {fableOlder}},
+			),
+			wantAsked: []string{haiku, fable, fableOlder},
 		},
 	}
 	for _, tt := range tests {
@@ -554,6 +621,38 @@ func probedIn(organization string, usage quota.Usage, models map[string][]string
 	p := probed(usage, models)
 	p.Organization = organization
 	return p
+}
+
+// An account's refusal is what its probe fails with, whichever of the base
+// family's models was given it, as it's what holds the account back.
+func TestAProbeFailsWithTheAccountsRefusalWhicheverModelWasGivenIt(t *testing.T) {
+	ended := apiError(http.StatusForbidden, endedSubscription)
+	overloaded := apiError(529, "Overloaded")
+	hangs := reply{hang: true}
+	tests := []struct {
+		name          string
+		first, second reply
+		wantAsked     []string
+	}{
+		{name: "the first timing out", first: hangs, second: ended, wantAsked: []string{fable, haiku, haikuNewer}},
+		{name: "the first overloaded", first: overloaded, second: ended, wantAsked: []string{fable, haiku, haikuNewer}},
+		{name: "the second would time out", first: ended, second: hangs, wantAsked: []string{fable, haiku}},
+		{name: "the second would be overloaded", first: ended, second: overloaded, wantAsked: []string{fable, haiku}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			api := newFakeAPI(t, map[string]reply{haiku: tt.first, haikuNewer: tt.second, fable: ended})
+			prober := &claude.Prober{Upstream: api.URL, Version: version, Timeout: 250 * time.Millisecond}
+
+			_, err := prober.Probe(t.Context(), token)
+			if got := quota.RefusalOf(err); got != quota.SubscriptionEnded {
+				t.Errorf("Probe() error %q says the API refused the read as %q, want %q", errorText(err), got, quota.SubscriptionEnded)
+			}
+			if got := api.asked(); !slices.Equal(got, slices.Sorted(slices.Values(tt.wantAsked))) {
+				t.Errorf("models probed = %v, want %v", got, tt.wantAsked)
+			}
+		})
+	}
 }
 
 func TestProbeAsksTheFamiliesAtOnce(t *testing.T) {
@@ -625,7 +724,7 @@ func TestProbeErrorsNeverContainTheToken(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rejected := apiError(http.StatusUnauthorized, tt.message)
-			api := newFakeAPI(t, map[string]reply{haiku: rejected, fable: rejected, fableOlder: rejected, fableOldest: rejected})
+			api := newFakeAPI(t, map[string]reply{haiku: rejected, haikuNewer: rejected, fable: rejected, fableOlder: rejected, fableOldest: rejected})
 			prober := &claude.Prober{Upstream: api.URL, Version: version}
 
 			_, err := prober.Probe(t.Context(), token)
@@ -813,7 +912,7 @@ func TestProbeSaysWhetherTheAPIRefusedItAndWhatItAnswered(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			api := newFakeAPI(t, map[string]reply{haiku: tt.reply, fable: tt.reply, fableOlder: tt.reply, fableOldest: tt.reply})
+			api := newFakeAPI(t, map[string]reply{haiku: tt.reply, haikuNewer: tt.reply, fable: tt.reply, fableOlder: tt.reply, fableOldest: tt.reply})
 			prober := &claude.Prober{Upstream: api.URL, Version: version, Timeout: 250 * time.Millisecond}
 
 			_, err := prober.Probe(t.Context(), token)
@@ -872,7 +971,7 @@ func TestAProbesErrorSaysWhetherTheAPIRefusedItsTokenOrItsLogin(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			api := newFakeAPI(t, map[string]reply{haiku: tt.reply, fable: tt.reply, fableOlder: tt.reply, fableOldest: tt.reply})
+			api := newFakeAPI(t, map[string]reply{haiku: tt.reply, haikuNewer: tt.reply, fable: tt.reply, fableOlder: tt.reply, fableOldest: tt.reply})
 			prober := &claude.Prober{Upstream: api.URL, Version: version, Timeout: 250 * time.Millisecond}
 
 			_, err := prober.Probe(t.Context(), token)

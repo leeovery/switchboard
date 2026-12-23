@@ -44,11 +44,13 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
 
 ## Gates
 
-While working, run these with the tests of what you changed alone, as
-`scripts/test-isolated ./internal/views/...`: the whole suite costs hours of CPU a run. Once a
-change is finished, before its PR is marked ready and before merging or pushing to main, run them
-all on the whole, each passing clean. `scripts/gate` does, and records a clean tree that passes, so
-a release finds the record and doesn't run them again (`scripts/gated`, mint's `pre_tag`). In an
+While working, run these with the tests of what you changed alone, without the race detector, as
+`scripts/test-isolated --quick ./internal/views/...`. Before you hand the change over, run once
+without `--quick` those of its packages that start goroutines, use `sync` or are shared between
+goroutines. Once a change is finished, before its PR is marked ready and before merging or pushing
+to main, run them all on the whole, each passing clean. `scripts/gate` does, the detector on, in
+some 55 core-minutes, 25 of them `dashboard`'s and `views`', and records a clean tree that passes,
+so a release finds the record and doesn't run them again (`scripts/gated`, mint's `pre_tag`). In an
 orchestrated change that whole run is the orchestrator's, on the merged whole; its implementers run
 what they changed.
 
@@ -150,9 +152,9 @@ notifications. Ever.
   into the home and the real install, and running the real programs. Each run first proves the
   sandbox holds (`--self-check` does only that). Without `sandbox-exec` on macOS, the tests don't
   run.
-- **The race detector is on for every package but `capture`,** whose tests draw every fixture at
-  every size: under the detector they cost about ten times as much, and what they draw, the watch
-  model, keeps the detector in its own tests.
+- **The race detector is on for every package but `capture`,** unless `--quick` turns it off (see
+  Gates). capture's tests draw every fixture at every size: under the detector they cost about nine
+  times as much, and what they draw, the watch model, keeps the detector in its own tests.
 - **The full lists** of what each guard watches and denies are in `internal/testguard` and
   `scripts/`: read them before changing either.
 - **Known false failures:** testguard fails a run whose tests all passed where a real startup file

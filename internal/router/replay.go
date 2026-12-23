@@ -158,7 +158,7 @@ func (rp *replay) settle(ctx context.Context, resp *http.Response) (*http.Respon
 	outcome := rp.p.provider.Classify(resp.StatusCode, resp.Header)
 	switch outcome.Verdict {
 	case quota.LimitReached:
-		return rp.limitReached(ctx, resp, outcome.Rejected, outcome.LimitedUntil)
+		return rp.limitReached(ctx, resp, outcome)
 	case quota.Throttled:
 		return rp.throttle(ctx, resp, outcome.RetryAfter)
 	case quota.Refused:
@@ -292,16 +292,16 @@ func (rp *replay) renewed() bool {
 	return changed
 }
 
-// limitReached bars an account whose limit the request reached in the
-// windows rejected, if any, until when the answer says, from the requests
-// those windows count, tells the request stream of it, and moves on from it,
-// when another account can take the request, holding the answer back. When
-// none can, the answer is the client's. A limit reached only in windows reset
-// by hand since the request was sent, as the state's limit says, is no limit:
-// the request goes out again on the account, after the reset, as again says,
-// where the answer is the account's as it now stands.
-func (rp *replay) limitReached(ctx context.Context, resp *http.Response, rejected []string, until time.Time) (*http.Response, bool, error) {
-	reached, ok := rp.p.state.limit(rp.ex.account.ID, rejected, until, rp.when)
+// limitReached bars an account whose limit the request reached, as limit, its
+// answer, says, from the requests its windows count, as the state's reachLimit
+// does, tells the request stream of it, and moves on from it, when another
+// account can take the request, holding the answer back. When none can, the
+// answer is the client's. A limit reached only in windows reset by hand since
+// the request was sent, as reachLimit says, is no limit: the request goes out
+// again on the account, after the reset, as again says, where the answer is
+// the account's as it now stands.
+func (rp *replay) limitReached(ctx context.Context, resp *http.Response, limit quota.Outcome) (*http.Response, bool, error) {
+	reached, ok := rp.p.state.reachLimit(rp.ex.account.ID, limit, rp.when)
 	if !ok {
 		logger.Info("limit from before a reset passed over", "id", rp.ex.id, "account", reached.Account, "windows", strings.Join(reached.Windows, ","))
 		discard(resp)
@@ -315,7 +315,12 @@ func (rp *replay) limitReached(ctx context.Context, resp *http.Response, rejecte
 	logger.Warn(news, "id", rp.ex.id, "account", reached.Account, "windows", strings.Join(reached.Windows, ","), "until", reached.Until)
 	rp.p.emit(reached)
 	limited := rp.ex.picked()
-	if !rp.moveOn(ctx, whyLimit) {
+	until := limit.LimitedUntil
+	if reached.Until.Before(until) {
+		// The answer's reset is that of a window reset by hand since.
+		until = reached.Until
+	}
+	if !rp.moveOn(ctx, whyLimit, until) {
 		return resp, false, nil
 	}
 	rp.holdBack(limited, resp)
@@ -385,7 +390,7 @@ func (rp *replay) refusalOf(resp *http.Response) refusedError {
 // reached, as that's why no account was left, else answer.
 func (rp *replay) elsewhere(ctx context.Context, why string, answer error) (*http.Response, bool, error) {
 	switch {
-	case rp.moveOn(ctx, why):
+	case rp.moveOn(ctx, why, time.Time{}):
 		return nil, true, nil
 	case rp.limit != nil:
 		logger.Info("answering with the limit reached before", "id", rp.ex.id, "account", rp.limit.account)
@@ -449,14 +454,16 @@ func logRefused(verdict quota.Verdict, news Refused, reason string) {
 }
 
 // moveOn has the request go out next on another account, as the one it went
-// out on couldn't serve it, for the reason why. It reports false, having
-// said so, when no other account has room for it.
-func (rp *replay) moveOn(ctx context.Context, why string) bool {
+// out on couldn't serve it, for the reason why, until until where that's its
+// limit, as Attempt has them. It reports false, having said so, when no other
+// account has room for it.
+func (rp *replay) moveOn(ctx context.Context, why string, until time.Time) bool {
 	ex := rp.ex
 	from := ex.account.ID
-	ex.req.Tried = append(ex.req.Tried, Attempt{Account: from, Why: why})
+	ex.req.Tried = append(ex.req.Tried, Attempt{Account: from, Why: why, Until: until})
 	to, choice, ok := rp.p.next(ctx, ex.req)
 	if !ok {
+		ex.soonest = choice.Soonest
 		logger.Warn("no account left to try", "id", ex.id, "attempts", ex.attempts)
 		return false
 	}

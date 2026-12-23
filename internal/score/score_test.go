@@ -258,6 +258,26 @@ func TestAvailable(t *testing.T) {
 	}
 }
 
+func TestKeepsIsWhatLeavesAnAccountUnavailable(t *testing.T) {
+	windows := []quota.Window{
+		window("5h", 0.95, 3*time.Hour),
+		refused(window("7d", 0.3, 72*time.Hour)),
+		window("30d", 1, -time.Minute),
+		window("7d_oi", 1, 72*time.Hour),
+	}
+	for reserve, want := range map[float64][]string{0: {"7d"}, 0.1: {"5h", "7d"}} {
+		var got []string
+		for _, w := range windows {
+			if score.Keeps(w, reserve, policy.IsShared, now) {
+				got = append(got, w.Key)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("with a reserve of %v, the windows that keep the account from a request are %q, want %q", reserve, got, want)
+		}
+	}
+}
+
 func TestAtReserve(t *testing.T) {
 	tests := []struct {
 		name    string

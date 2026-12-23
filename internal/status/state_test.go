@@ -126,6 +126,22 @@ func TestWhatHoldsAnAccountBackAtItsLimit(t *testing.T) {
 			wantOK:  true,
 		},
 		{
+			name: "a limit in its session and a model's own week: back as its session resets",
+			account: with(readNow(0.98, 0.3, 0.97), func(a *status.Account) {
+				a.Limit = status.Limit{Windows: []string{"5h", "7d_oi"}, Until: at(5, 21, 0).UTC(), Resets: map[string]time.Time{"5h": at(1, 17, 10).UTC()}}
+			}),
+			want:   status.Hold{Windows: []string{"5h", "7d_oi"}, Until: at(1, 17, 10).UTC(), Every: true},
+			wantOK: true,
+		},
+		{
+			name: "a limit in a model's own week, its session's part of it since reset",
+			account: with(readNow(0.02, 0.3, 0.97), func(a *status.Account) {
+				a.Limit = status.Limit{Windows: []string{"5h", "7d_oi"}, Until: at(5, 21, 0).UTC(), Resets: map[string]time.Time{"5h": stateNow.Add(-time.Minute).UTC()}}
+			}),
+			want:   status.Hold{Windows: []string{"7d_oi"}, Until: at(5, 21, 0).UTC()},
+			wantOK: true,
+		},
+		{
 			name: "a limit since lifted",
 			account: with(readNow(0.2, 0.3, 0), func(a *status.Account) {
 				a.Limit = status.Limit{Windows: []string{"5h"}, Until: stateNow.Add(-time.Minute)}
@@ -146,6 +162,9 @@ func TestWhatHoldsAnAccountBackAtItsLimit(t *testing.T) {
 func TestAHoldLiftsOffEachWindowAsItsOwnHoldDoes(t *testing.T) {
 	fable := func(a *status.Account) { a.Limit = status.Limit{Windows: []string{"7d_oi"}, Until: at(5, 21, 0).UTC()} }
 	unnamed := func(a *status.Account) { a.Limit = status.Limit{Until: at(1, 15, 54).UTC()} }
+	both := func(a *status.Account) {
+		a.Limit = status.Limit{Windows: []string{"5h", "7d_oi"}, Until: at(5, 21, 0).UTC(), Resets: map[string]time.Time{"5h": at(1, 17, 10).UTC()}}
+	}
 	tests := []struct {
 		name    string
 		account status.Account
@@ -160,6 +179,11 @@ func TestAHoldLiftsOffEachWindowAsItsOwnHoldDoes(t *testing.T) {
 			name:    "a limit naming no window, the week read spent",
 			account: with(readNow(0.5, 1.02, 0), unnamed),
 			want:    map[string]time.Time{"5h": at(1, 15, 54).UTC(), "7d": at(5, 21, 0).UTC()},
+		},
+		{
+			name:    "a limit in two windows, each till it resets",
+			account: with(readNow(0.98, 0.3, 0.97), both),
+			want:    map[string]time.Time{"5h": at(1, 17, 10).UTC(), "7d": {}, "7d_oi": at(5, 21, 0).UTC()},
 		},
 	}
 	for _, tt := range tests {

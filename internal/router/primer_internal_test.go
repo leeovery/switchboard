@@ -344,6 +344,13 @@ func TestAnAccountThatCantStartAWindowIsPrimedOnceItCan(t *testing.T) {
 			want:     freed,
 		},
 		{
+			name: "a limit in its week, and in its Fable week for days after",
+			holdBack: func(s *state) {
+				s.reachLimit("side", eachTill(map[string]time.Time{"7d": freed, "7d_oi": freed.Add(3 * day)}), s.mark())
+			},
+			want: freed,
+		},
+		{
 			name:     "its token refused",
 			holdBack: func(s *state) { s.refuse("side", http.StatusUnauthorized, someRequest, s.mark()) },
 			want:     freed,

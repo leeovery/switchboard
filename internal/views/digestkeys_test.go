@@ -58,15 +58,16 @@ var rawAs = map[storedKey]string{
 // 2262, which a golden of one day's world can't reach. A golden holding one
 // is told to drop it here.
 var unwritten = map[storedKey]string{
-	{of: "ledger.storedSpend", key: "q"}:    "a quota check is never counted, so the store never holds one",
-	{of: "views.storedPage", key: "nn"}:     unpending,
-	{of: "views.storedTurn", key: "pn"}:     unpending,
-	{of: "views.storedTurn", key: "mp"}:     unpending,
-	{of: "views.storedTimes", key: "f"}:     "the golden's requests went upstream within the years nanoseconds since the epoch hold",
-	{of: "ledger.storedReading", key: "rs"}: unsaid,
-	{of: "ledger.storedReading", key: "p"}:  unsaid,
-	{of: "ledger.storedReading", key: "as"}: unsaid,
-	{of: "ledger.storedReading", key: "ap"}: unsaid,
+	{of: "ledger.storedSpend", key: "q"}:         "a quota check is never counted, so the store never holds one",
+	{of: "views.storedPage", key: "nn"}:          unpending,
+	{of: "views.storedTurn", key: "pn"}:          unpending,
+	{of: "views.storedTurn", key: "mp"}:          unpending,
+	{of: "views.storedTimes", key: "f"}:          "the golden's requests went upstream within the years nanoseconds since the epoch hold",
+	{of: "ledger.storedDigest", key: "rests_on"}: "only an oversized day's digest holds it, as TestAnOversizedDaysDigestIsStoredAsItsHeadAndWhatItRestsOn keeps it",
+	{of: "ledger.storedReading", key: "rs"}:      unsaid,
+	{of: "ledger.storedReading", key: "p"}:       unsaid,
+	{of: "ledger.storedReading", key: "as"}:      unsaid,
+	{of: "ledger.storedReading", key: "ap"}:      unsaid,
 }
 
 // unpending is why a page's stored forms hold no request pending, and

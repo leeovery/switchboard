@@ -470,7 +470,7 @@ func TestDecide(t *testing.T) {
 			if tt.bound {
 				req.Model, req.Bound = sonnet, true
 			}
-			s := situation{req: req, now: start, pinnedAt: tt.pinnedAt, pin: tt.poolPin, accounts: known(tt.work, tt.side).without(req.tried())}
+			s := situation{req: req, now: start, pinnedAt: tt.pinnedAt, pin: tt.poolPin, accounts: known(tt.work, tt.side).without(req.Tried)}
 			if tt.current != nil {
 				s.current, s.assigned = *tt.current, true
 			}
@@ -992,7 +992,7 @@ func TestChoosingAfreshBetweenNearEqualsFavoursTheSessionResettingSoonest(t *tes
 			if tt.unsessioned {
 				req.Session = ""
 			}
-			s := situation{req: req, now: start, accounts: accounts.without(req.tried())}
+			s := situation{req: req, now: start, accounts: accounts.without(req.Tried)}
 			if tt.current != nil {
 				s.current, s.assigned = *tt.current, true
 			}
@@ -1018,6 +1018,9 @@ func TestWithNoRoomButInTheReservesARequestGoesNowhere(t *testing.T) {
 		// refused are the accounts that refused the request lately.
 		refused []string
 		want    decision
+		// wantBack is when the first account can take the request, zero where
+		// that isn't known.
+		wantBack time.Time
 	}{
 		{
 			name:    "back at the soonest of the reserves' resets",
@@ -1025,7 +1028,7 @@ func TestWithNoRoomButInTheReservesARequestGoesNowhere(t *testing.T) {
 			side:    []quota.Window{session(0.91, 2*time.Hour), week},
 			spare:   spent,
 			refused: []string{"spare"},
-			want:    decision{reason: reasonNoRoom, afresh: true, noRoom: true, reserved: true, back: start.Add(2 * time.Hour)},
+			want:    decision{reason: reasonNoRoom, afresh: true, noRoom: true, reserved: true}, wantBack: start.Add(2 * time.Hour),
 		},
 		{
 			name:    "back when its every window at its reserve has reset",
@@ -1033,7 +1036,7 @@ func TestWithNoRoomButInTheReservesARequestGoesNowhere(t *testing.T) {
 			side:    spent,
 			spare:   spent,
 			refused: []string{"side", "spare"},
-			want:    decision{reason: reasonNoRoom, afresh: true, noRoom: true, reserved: true, back: start.Add(30 * time.Hour)},
+			want:    decision{reason: reasonNoRoom, afresh: true, noRoom: true, reserved: true}, wantBack: start.Add(30 * time.Hour),
 		},
 		{
 			name:    "back at a time unknown",
@@ -1048,7 +1051,7 @@ func TestWithNoRoomButInTheReservesARequestGoesNowhere(t *testing.T) {
 			work:  []quota.Window{session(0.95, 3*time.Hour), week},
 			side:  []quota.Window{session(0.95, 2*time.Hour), week},
 			spare: spent,
-			want:  decision{account: "spare", reason: reasonNoRoom, afresh: true, noRoom: true},
+			want:  decision{account: "spare", reason: reasonNoRoom, afresh: true, noRoom: true}, wantBack: start.Add(time.Hour),
 		},
 		{
 			name:    "to the client's, with every one refused",
@@ -1079,6 +1082,13 @@ func TestWithNoRoomButInTheReservesARequestGoesNowhere(t *testing.T) {
 			}
 			if got := decide(s); got != tt.want {
 				t.Errorf("decide() = %+v, want %+v", got, tt.want)
+			}
+			var back time.Time
+			if l := s.soonest(); l != nil {
+				back = l.Until
+			}
+			if !back.Equal(tt.wantBack) {
+				t.Errorf("the first account is back at %v, want %v", back, tt.wantBack)
 			}
 			movedOnlyWhereKeptAtCompaction(t, s)
 		})

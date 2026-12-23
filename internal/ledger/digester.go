@@ -73,14 +73,15 @@ type BuiltChunk struct {
 // hold it, as sessionsLookup.asOf hands a reader's take them, every one
 // before Digest is called; and Digest gives each session day hands it as it
 // folds it, by its id, as Folded has it, failing where it can't fold them,
-// or ctx ends first. It's called once for the day's sessions, then once a
-// pool for those whose lines were in more than one, each folded in the pool
-// alone, as DigestDay's In has it. A session handed resting on a state it
-// gives none of, of its own or in a pool, or whose state in a pool can't be
-// rested on, is handed again read whole, to a builder of its own, handed
-// each line of that read; one it gives no state of then has no entry in the
-// digest, which leaves the day due: it's built again whenever it's judged
-// afresh, as at each start of the router.
+// or ctx ends first. It's called for the day's sessions, foldAtOnce of them
+// at a time, and no more once they're too large to keep, then once a pool for
+// those whose lines were in more than one, each folded in the pool alone, as
+// DigestDay's In has it. A session handed resting on a state it gives none
+// of, of its own or in a pool, or whose state in a pool can't be rested on,
+// is handed again read whole, to a builder of its own, handed each line of
+// that read; one it gives no state of then has no entry in the digest, which
+// leaves the day due: it's built again whenever it's judged afresh, as at
+// each start of the router.
 type DigestBuilder interface {
 	Take(date string, l Line)
 	Digest(ctx context.Context, day DigestDay) (map[string]Folded, error)
@@ -103,7 +104,7 @@ type Folded struct {
 
 // DigestDay is a finished local day as the ledger hands it to its Digester:
 // Date, its date; Start and End, when it started and ended, in this time
-// zone; and Sessions, the sessions its summary names, as of the day's end,
+// zone; and Sessions, of the sessions its summary names, as of the day's end,
 // by their ids, as the ledger finds them: each to fold, as RestToFold rests
 // it, on the newest state the digest of an earlier day holds that stands for
 // it whose chain of parts reads, with that chain, none of its parts' times,
@@ -375,14 +376,20 @@ func (d *digesting) due(dates []string, view writerLook) bool {
 // head current, as digestGrounds.current says; each session its day names
 // with an entry; and each entry resting on exactly the days naming its
 // session up to its own, as restsOnEach says, each keeping the lines it did,
-// as digestGrounds.restsOn says. What standing adds to these, that none of
-// its day's lines, nor its neighbours', arrived on another's, it doesn't
-// ask: a digest of a day where some did never stands, and building it again
-// changes nothing.
+// as digestGrounds.restsOn says. An oversized day's, which holds no entries,
+// holds while the days its sessions ran on are as they were. What standing
+// adds to these, that none of its day's lines, nor its neighbours', arrived
+// on another's, it doesn't ask: a digest of a day where some did never
+// stands, and building it again changes nothing.
 func holds(digest Digest, dates []string, view writerLook) bool {
 	grounds := digestGrounds{kept: view.kept}
 	named, _ := view.day(digest.Head.Day).named()
-	if !grounds.current(digest.Head.against()) || !digest.entering(named) {
+	switch {
+	case !grounds.current(digest.Head.against()):
+		return false
+	case digest.Oversized:
+		return maps.Equal(digest.RestsOn, restsOnFor(dates, view))
+	case !digest.entering(named):
 		return false
 	}
 	asked := newSessionsLookup(view.days, view).namingEach(dates, nil, wanting(make(map[string]bool), slices.Collect(maps.Keys(digest.Sessions))))
@@ -392,6 +399,22 @@ func holds(digest Digest, dates []string, view writerLook) bool {
 		}
 	}
 	return true
+}
+
+// restsOnFor returns the days naming one of the sessions the last of the days
+// with the given dates names, up to it, by their dates, as view finds them,
+// with the lines each keeps: what the last day's digest rests on, whichever
+// of its sessions it can fold.
+func restsOnFor(dates []string, view writerLook) map[string]int {
+	named, _ := view.day(dates[len(dates)-1]).named()
+	wanted := wanting(make(map[string]bool), named)
+	on := make(map[string]int)
+	for _, date := range dates {
+		if len(view.naming(date, wanted)) > 0 {
+			on[date], _ = view.kept(date)
+		}
+	}
+	return on
 }
 
 // entering reports whether the digest holds an entry of each of the sessions
@@ -416,6 +439,9 @@ type judgement struct {
 // judgementOf returns the judgement of digest, its file as file looks at it.
 func judgementOf(digest Digest, file fs.FileInfo) judgement {
 	on := map[string]bool{digest.Head.Day: true}
+	for date := range digest.RestsOn {
+		on[date] = true
+	}
 	for _, e := range digest.Sessions {
 		for date := range e.RestsOn {
 			on[date] = true
@@ -464,7 +490,8 @@ func (d *digesting) forget(date string, was, is writtenDay) {
 // build builds the digest of the local day with the given date, the last of
 // dates, those from where the ledger begins, and its sessions' parts, as
 // digestOf does, view finding the days, and writes them, as writeDigest
-// does, judging the digest not due from then on. It writes none where ctx
+// does, judging the digest not due from then on; or, where no reader would
+// read it, an oversized day's in its place. It writes none where ctx
 // ended first, or the day's summary or its files look otherwise once it's
 // built than as view found them, as they changed while it was built, so it's
 // due again. Where it can't be built, or written, that's warned of, as
@@ -473,11 +500,15 @@ func (d *digesting) build(ctx context.Context, dates []string, view writerLook, 
 	date := dates[len(dates)-1]
 	looked := view.day(date).look
 	digest, parts, err := d.digestOf(ctx, dates, view, now)
+	head := digest.Head
 	switch {
 	case ctx.Err() != nil || !d.days.lookAt(date).same(looked):
 		return
 	case err == nil:
 		digest, err = d.days.writeDigest(digest, parts)
+	}
+	if errors.Is(err, errStoredTooLarge) {
+		digest, err = d.days.writeDigest(Digest{Head: head, Oversized: true, RestsOn: restsOnFor(dates, view)}, nil)
 	}
 	if err != nil {
 		d.warned.warn(d.days.logger, date, looked, "can't digest a day of the request ledger", "error", err)
@@ -487,7 +518,7 @@ func (d *digesting) build(ctx context.Context, dates []string, view writerLook, 
 	if file := d.days.digestInfo(date); file != nil {
 		d.judged[date] = judgementOf(digest, file)
 	}
-	d.days.logger.Info("digested a day of the request ledger", "day", date, "sessions", len(digest.Sessions))
+	d.days.logger.Info("digested a day of the request ledger", "day", date, "sessions", len(digest.Sessions), "oversized", digest.Oversized)
 }
 
 // digestOf returns the digest of the local day with the given date, the last
@@ -504,7 +535,8 @@ func (d *digesting) build(ctx context.Context, dates []string, view writerLook, 
 // pool can't be rested on, as foldApart has it, is handed again read whole,
 // so a spoiled state is folded past, not rested on day after day; one it
 // gives none of then has no entry. It fails where the day's files can't
-// be read, or the Digester fails.
+// be read, or the Digester fails; and with errStoredTooLarge, its head alone
+// given, where foldSome does.
 func (d *digesting) digestOf(ctx context.Context, dates []string, view writerLook, now time.Time) (Digest, map[stateKey]builtPart, error) {
 	date := dates[len(dates)-1]
 	day := view.day(date)
@@ -518,12 +550,12 @@ func (d *digesting) digestOf(ctx context.Context, dates []string, view writerLoo
 	lookup := newSessionsLookup(d.days, view)
 	sessions, folded, err := d.readFolded(ctx, lookup, head, dates, named, func(string) Rest { return RestToFold }, now)
 	if err != nil {
-		return Digest{}, nil, err
+		return Digest{Head: head}, nil, err
 	}
 	if spoiled := unfolded(sessions, folded); len(spoiled) > 0 {
 		whole, again, err := d.readFolded(ctx, lookup, head, dates, spoiled, func(string) Rest { return RestWhole }, now)
 		if err != nil {
-			return Digest{}, nil, err
+			return Digest{Head: head}, nil, err
 		}
 		for id, f := range again {
 			sessions[id], folded[id] = whole[id], f
@@ -581,16 +613,16 @@ type poolFolded struct {
 }
 
 // fold returns sessions folded as of the end of the day head is of, by their
-// ids: each build gives of those handed it, all but those resting on the
-// day's own digest still, its part on the date of the state it was handed
-// resting on, none where it rested on none, as builtPartOf makes it; and
-// each of those as it's folded there, as keptFolded keeps it. It gives none
-// of another, nor of one build gives none of. It fails where build fails, or
-// gives a part that isn't JSON.
+// ids: each build gives of those handed it, as foldSome hands them, all but
+// those resting on the day's own digest still, its part on the date of the
+// state it was handed resting on, none where it rested on none, as
+// builtPartOf makes it; and each of those as it's folded there, as
+// keptFolded keeps it. It gives none of another, nor of one build gives none
+// of. It fails as foldSome does, or where build gives a part that isn't JSON.
 func (d *digesting) fold(ctx context.Context, build DigestBuilder, head DigestHead, sessions map[string]SessionFrom) (map[string]sessionFolded, error) {
 	handing := maps.Clone(sessions)
 	maps.DeleteFunc(handing, func(_ string, s SessionFrom) bool { return s.restingOn(head.Day) })
-	given, err := build.Digest(ctx, DigestDay{Date: head.Day, Start: head.Start, End: head.End, Sessions: handing})
+	given, err := d.foldSome(ctx, build, head, handing)
 	if err != nil {
 		return nil, err
 	}
@@ -613,6 +645,36 @@ func (d *digesting) fold(ctx context.Context, build DigestBuilder, head DigestHe
 		folded[id] = sessionFolded{state: f.State, part: part}
 	}
 	return folded, nil
+}
+
+// foldAtOnce is how many sessions of a day are folded before their states are
+// weighed, as each fold reads every answer of the days its session ran on.
+const foldAtOnce = 256
+
+// foldSome returns what build gives of the sessions given, by their ids,
+// handed foldAtOnce at a time: failing with errStoredTooLarge, folding no
+// more, once their states alone are past what a digest holds.
+func (d *digesting) foldSome(ctx context.Context, build DigestBuilder, head DigestHead, sessions map[string]SessionFrom) (map[string]Folded, error) {
+	given := make(map[string]Folded, len(sessions))
+	var size int64
+	for ids := range slices.Chunk(slices.Sorted(maps.Keys(sessions)), foldAtOnce) {
+		some := make(map[string]SessionFrom, len(ids))
+		for _, id := range ids {
+			some[id] = sessions[id]
+		}
+		gave, err := build.Digest(ctx, DigestDay{Date: head.Day, Start: head.Start, End: head.End, Sessions: some})
+		if err != nil {
+			return nil, err
+		}
+		for id, f := range gave {
+			given[id] = f
+			size += int64(len(f.State))
+		}
+		if most := d.days.storedMost(); size > most {
+			return nil, tooLargeFor(most)
+		}
+	}
+	return given, nil
 }
 
 // keptFolded returns the session s, resting on the state the digest of the

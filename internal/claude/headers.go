@@ -26,6 +26,14 @@ var usageHeader = regexp.MustCompile(`^` + limitsPrefix + `(.+)-(utilization|res
 // though it isn't one.
 const overageKey = "overage"
 
+// isWindow reports whether key names a window: it starts with a length in
+// hours or days, as 5h and 7d_oi do. Claude Code names other keys the API may
+// send in the same form, as grace-5h and slow-budget, which are no windows.
+func isWindow(key string) bool {
+	unit := strings.TrimLeft(key, "0123456789")
+	return unit != key && (strings.HasPrefix(unit, "h") || strings.HasPrefix(unit, "d"))
+}
+
 // windowLabels are the human names of the windows Claude reports.
 var windowLabels = map[string]string{
 	"5h":        "Session",
@@ -62,7 +70,7 @@ func LimitWindows(limits map[string]string) []quota.Window {
 	var windows []quota.Window
 	for name, utilization := range limits {
 		key, ok := strings.CutSuffix(name, "-utilization")
-		if !ok || key == overageKey {
+		if !ok || !isWindow(key) {
 			continue
 		}
 		f := fields{utilization: utilization, reset: limits[key+"-reset"], status: limits[key+"-status"]}
@@ -248,6 +256,9 @@ func usageFields(h http.Header) (windows map[string]fields, overage fields) {
 		key, field := m[1], m[2]
 		if key == overageKey {
 			overage.set(field, values[0])
+			continue
+		}
+		if !isWindow(key) {
 			continue
 		}
 		f := windows[key]

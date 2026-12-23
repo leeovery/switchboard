@@ -74,7 +74,10 @@ func (s *scheduler) Choose(ctx context.Context, req Request) Choice {
 		attrs := []any{"id", req.ID, "pin", on.unpooled, "session", status.ShortID(req.Session)}
 		logger.Debug("pin ignored: account isn't in the request's pool", append(attrs, poolSaid(on.req.Pool)...)...)
 	}
-	c := Choice{Account: d.account, Reason: d.reason, Pool: on.req.Pool, NoRoom: d.noRoom, Reserved: d.reserved, Back: d.back, Closed: d.closed}
+	c := Choice{Account: d.account, Reason: d.reason, Pool: on.req.Pool, NoRoom: d.noRoom, Reserved: d.reserved, Closed: d.closed}
+	if d.noRoom {
+		c.Soonest = on.soonest()
+	}
 	if req.remembered(d.account) {
 		c.New, c.From = s.remember(on, d)
 	}
@@ -159,7 +162,6 @@ func (d decision) changes(was decision) []any {
 	note("reason", d.reason != was.reason, d.reason, was.reason)
 	note("no_room", d.noRoom != was.noRoom, d.noRoom, was.noRoom)
 	note("reserved", d.reserved != was.reserved, d.reserved, was.reserved)
-	note("back", !d.back.Equal(was.back), d.back, was.back)
 	note("closed", d.closed != was.closed, d.closed, was.closed)
 	note("held", d.held != was.held, d.held, was.held)
 	note("limit", d.limit != was.limit, d.limit, was.limit)
@@ -201,7 +203,7 @@ func (s *scheduler) autoOn(in sessionIn, model string, now time.Time, glance fun
 // view is what a choice for req knows at now, of the accounts in its pool:
 // an account the request has been tried on has no room for it.
 func (s *scheduler) view(req Request, now time.Time) view {
-	return s.state.view(req.Pool, req.Model, now).without(req.tried())
+	return s.state.view(req.Pool, req.Model, now).without(req.Tried)
 }
 
 // notePressure notes in the log the account the choice d passed over as under

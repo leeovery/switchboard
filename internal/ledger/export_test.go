@@ -13,6 +13,9 @@ import (
 // SummariseAtOnce is how many days a round summarises again at most.
 const SummariseAtOnce = summariseAtOnce
 
+// FoldAtOnce is how many of a day's sessions its Digester is handed at once.
+const FoldAtOnce = foldAtOnce
+
 // SetLooked has a round call looked with the date of each day it summarises
 // once it has looked at the day's files, before it reads them, for tests of
 // what comes between the two.
@@ -20,12 +23,25 @@ func (l *Ledger) SetLooked(looked func(date string)) {
 	l.looked = looked
 }
 
+// SetStoredMost has the ledger, and its digesting, keep the digests and day
+// heads they read and write to most bytes inflated, for tests of a day too
+// large to keep. The ledger must be opened Digesting.
+func (l *Ledger) SetStoredMost(most int64) {
+	l.days.most, l.digesting.days.most = most, most
+}
+
+// SetStoredMost has the follower read no digest, nor day head, inflating past
+// most bytes, as the ledger's.
+func (f *Follower) SetStoredMost(most int64) {
+	f.days.most = most
+}
+
 // WriteDigest writes digest as the ledger in dir holds the digest of its
 // day, its file alone, as one written by hand would be: its head, and its
 // entries' parts, as given, the day's parts file left as it is, for tests of
 // what passes over it.
 func WriteDigest(dir string, digest Digest) error {
-	data, err := gzippedJSON(storedOf(digest))
+	data, err := gzippedJSON(storedOf(digest), storedMax)
 	if err != nil {
 		return err
 	}
@@ -143,7 +159,7 @@ func WriteDigestWithParts(dir string, digest Digest, parts map[string]json.RawMe
 // its file alone, as one written by hand would be, pointing at its rows as
 // given, the day's rows file left as it is, for tests of what reads it.
 func WriteDayHead(dir string, head DayHead) error {
-	data, err := head.file()
+	data, err := head.file(storedMax)
 	if err != nil {
 		return err
 	}

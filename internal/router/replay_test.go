@@ -123,24 +123,34 @@ func TestAReplayedBodyGoesUpstreamByteForByte(t *testing.T) {
 	}
 }
 
-func TestWhenEveryAccountIsAtItsLimitTheLast429IsTheClients(t *testing.T) {
+func TestWhenEveryAccountIsAtItsLimitTheLast429TellsTheClientOfTheSoonestReset(t *testing.T) {
 	log := logstest.Capture(t)
 	r := newRouted(t, withPersonalToken)
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 3*24*time.Hour))
 	r.readsAs(personalToken, session, weekOf(0.5, 5*24*time.Hour))
-	for _, token := range []string{workToken, sideToken, personalToken} {
-		r.api.script(token, limitReached(accountOf(token)+" is at its limit", sessionSpent))
-	}
+	// Side, neither the first tried nor the last, is back first.
+	r.api.script(workToken, limitReached("work is at its limit", session, spentWeek()))
+	r.api.script(sideToken, limitReached("side is at its limit", sessionSpent, weekOf(0.5, 3*24*time.Hour)))
+	last := weekOf(1, 5*24*time.Hour)
+	last.Status = quota.StatusRejected
+	r.api.script(personalToken, limitReached("personal is at its limit", session, last))
 
 	resp := send(t, http.MethodPost, r.proxy+"/v1/messages", claudeCode(workToken), strings.NewReader(messages))
 	body := readAll(t, resp)
 	want := `{"type":"error","error":{"type":"rate_limit_error","message":"personal is at its limit"}}`
 	if resp.StatusCode != http.StatusTooManyRequests || body != want {
-		t.Errorf("answered %d %s, want the last account's 429 as it came: %s", resp.StatusCode, body, want)
+		t.Errorf("answered %d %s, want the last account's 429, saying what it said: %s", resp.StatusCode, body, want)
 	}
-	if got := resp.Header.Get("Anthropic-Ratelimit-Unified-5h-Status"); got != "rejected" {
-		t.Errorf("the 429's session status = %q, want its own headers as they came", got)
+	for name, want := range map[string]string{
+		"Reset":                strconv.FormatInt(sessionSpent.ResetsAt.Unix(), 10),
+		"Representative-Claim": "five_hour",
+		"5h-Status":            "rejected",
+		"7d-Status":            "allowed",
+	} {
+		if got := resp.Header.Get("Anthropic-Ratelimit-Unified-" + name); got != want {
+			t.Errorf("the 429's %s = %q, want %q, as side is back first, once its session resets", name, got, want)
+		}
 	}
 	if got := r.api.accounts(); !slices.Equal(got, []string{"work", "side", "personal"}) {
 		t.Errorf("the request went out on %q, want each account once, the one whose quota most needs using first", got)

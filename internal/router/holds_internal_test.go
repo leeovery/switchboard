@@ -276,6 +276,80 @@ func TestALimitLiftedEarlyEndsItsEventThen(t *testing.T) {
 	}
 }
 
+// A limit's event says when it lifts off each window it lifts off before its
+// end, as the latest it's told of, and as it's lifted early.
+func TestALimitsEventSaysWhenItLiftsOffEachWindow(t *testing.T) {
+	reached := func(until time.Time, resets map[string]time.Time, windows ...string) LimitReached {
+		return LimitReached{Account: "work", Windows: windows, Until: until, Resets: resets, Limit: 1}
+	}
+	sessionThenWeek := reached(weekEnds, map[string]time.Time{"5h": sessionEnds}, "5h", "7d_oi")
+	early := start.Add(time.Hour)
+	tests := []struct {
+		name string
+		// news is what's heard, each an hour after the last.
+		news []Event
+		want status.Event
+	}{
+		{
+			name: "as it's reached", news: []Event{sessionThenWeek},
+			want: status.Event{Windows: []string{"5h", "7d_oi"}, Until: weekEnds, Resets: map[string]time.Time{"5h": sessionEnds}},
+		},
+		{
+			name: "a window joining it, for longer", news: []Event{reached(sessionEnds, nil, "5h"), sessionThenWeek},
+			want: status.Event{
+				Windows: []string{"5h", "7d_oi"}, Until: weekEnds, Resets: map[string]time.Time{"5h": sessionEnds},
+				Joined: map[string]time.Time{"7d_oi": early},
+			},
+		},
+		{
+			name: "a window joining it, for less long", news: []Event{reached(weekEnds, nil, "7d_oi"), reached(sessionEnds, nil, "5h")},
+			want: status.Event{
+				Windows: []string{"7d_oi", "5h"}, Until: weekEnds, Resets: map[string]time.Time{"5h": sessionEnds},
+				Joined: map[string]time.Time{"5h": early},
+			},
+		},
+		{
+			name: "a window reached again, for longer", news: []Event{sessionThenWeek, reached(nextSession, nil, "5h")},
+			want: status.Event{Windows: []string{"5h", "7d_oi"}, Until: weekEnds, Resets: map[string]time.Time{"5h": nextSession}},
+		},
+		{
+			name: "the news of it coming after the news of it reached again", news: []Event{reached(nextSession, nil, "5h"), sessionThenWeek},
+			want: status.Event{
+				Windows: []string{"5h", "7d_oi"}, Until: weekEnds, Resets: map[string]time.Time{"5h": nextSession},
+				Joined: map[string]time.Time{"7d_oi": early},
+			},
+		},
+		{
+			name: "lifted before any window resets", news: []Event{sessionThenWeek, LimitLifted{Account: "work", Limit: 1}},
+			want: status.Event{Windows: []string{"5h", "7d_oi"}, Until: early},
+		},
+		{
+			name: "lifted once one has reset", news: []Event{sessionThenWeek, RestartDue{}, RestartDue{}, LimitLifted{Account: "work", Limit: 1}},
+			want: status.Event{Windows: []string{"5h", "7d_oi"}, Until: start.Add(3 * time.Hour), Resets: map[string]time.Time{"5h": sessionEnds}},
+		},
+		{
+			name: "reached again heard after its lift", news: []Event{sessionThenWeek, RestartDue{}, RestartDue{}, LimitLifted{Account: "work", Limit: 1}, sessionThenWeek},
+			want: status.Event{Windows: []string{"5h", "7d_oi"}, Until: start.Add(3 * time.Hour), Resets: map[string]time.Time{"5h": sessionEnds}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			k := newTelling(t)
+			for _, e := range tt.news {
+				k.hear(e)
+				k.after(time.Hour)
+			}
+
+			events := k.r.events()
+			got := events[len(events)-1]
+			tt.want.ID, tt.want.At, tt.want.Kind, tt.want.Account, tt.want.Limit = 1, start, status.EventLimit, "work", 1
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("the limit's event =\n%+v\nwant\n%+v", got, tt.want)
+			}
+		})
+	}
+}
+
 // The news of a limit reached heard after its lift, as emits from different
 // goroutines aren't ordered, is from before it, as a lifted limit's identity
 // is never reached again: reached again, its windows join the event as of
@@ -478,6 +552,23 @@ func TestRoomAgainSaysWhatHeldTheAccountBack(t *testing.T) {
 			name: "a limit, naming none",
 			hold: func(k *telling) { k.r.state.limit("work", nil, start.Add(time.Minute), k.r.state.mark()) },
 			free: func(k *telling) { k.after(time.Minute) },
+		},
+		{
+			name: "a limit in its session and its Fable week, which holds Fable's requests alone, as its session resets",
+			hold: func(k *telling) {
+				k.r.state.reachLimit("work", eachTill(map[string]time.Time{"5h": sessionEnds, "7d_oi": weekEnds}), k.r.state.mark())
+			},
+			free:        func(k *telling) { k.clock.now = sessionEnds },
+			wantWindows: []string{"5h"},
+		},
+		{
+			name: "a limit in its session and its week, first looked at as its session has reset",
+			hold: func(k *telling) {
+				k.r.state.reachLimit("work", eachTill(map[string]time.Time{"5h": sessionEnds, "7d": weekEnds}), k.r.state.mark())
+				k.clock.now = sessionEnds
+			},
+			free:        func(k *telling) { k.clock.now = weekEnds },
+			wantWindows: []string{"7d"},
 		},
 		{
 			name:        "a cap",

@@ -2,6 +2,7 @@ package claude_test
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"net/http"
 	"reflect"
@@ -321,6 +322,14 @@ func TestProviderClassify(t *testing.T) {
 	limitUntil := func(unix int64, rejected ...string) quota.Outcome {
 		return quota.Outcome{Verdict: quota.LimitReached, Rejected: rejected, LimitedUntil: time.Unix(unix, 0).UTC()}
 	}
+	// resetting is limit, its window with the given key resetting at the Unix
+	// time given.
+	resetting := func(key string, unix int64, limit quota.Outcome) quota.Outcome {
+		resets := map[string]time.Time{key: time.Unix(unix, 0).UTC()}
+		maps.Copy(resets, limit.Resets)
+		limit.Resets = resets
+		return limit
+	}
 	tests := []struct {
 		name   string
 		status int
@@ -373,7 +382,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-7d_oi-status", "rejected",
 				"anthropic-ratelimit-unified-7d_oi-reset", "1790974800",
 			),
-			want: limitUntil(1790974800, "7d_oi"),
+			want: resetting("7d_oi", 1790974800, limitUntil(1790974800, "7d_oi")),
 		},
 		{
 			name:   "a limit until the overall reset, the rejecting claim's, over any window's",
@@ -384,7 +393,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-5h-status", "rejected",
 				"anthropic-ratelimit-unified-5h-reset", "1790974800",
 			),
-			want: limitUntil(1790619000, "5h"),
+			want: resetting("5h", 1790974800, limitUntil(1790619000, "5h")),
 		},
 		{
 			name:   "a limit until the rejected window's reset, not those with room",
@@ -395,7 +404,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-7d-status", "allowed",
 				"anthropic-ratelimit-unified-7d-reset", "1790974800",
 			),
-			want: limitUntil(1790619000, "5h"),
+			want: resetting("5h", 1790619000, limitUntil(1790619000, "5h")),
 		},
 		{
 			name:   "a limit until the latest of the rejected windows' resets",
@@ -406,7 +415,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-5h-status", "rejected",
 				"anthropic-ratelimit-unified-5h-reset", "1790619000",
 			),
-			want: limitUntil(1790974800, "5h", "7d"),
+			want: resetting("7d", 1790974800, resetting("5h", 1790619000, limitUntil(1790974800, "5h", "7d"))),
 		},
 		{
 			name:   "a limit until the reset of the rejected window that gives one",
@@ -416,7 +425,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-7d-status", "rejected",
 				"anthropic-ratelimit-unified-7d-reset", "1790974800",
 			),
-			want: limitUntil(1790974800, "5h", "7d"),
+			want: resetting("7d", 1790974800, limitUntil(1790974800, "5h", "7d")),
 		},
 		{
 			name:   "a limit whose overall reset can't be read, until the windows'",
@@ -427,7 +436,7 @@ func TestProviderClassify(t *testing.T) {
 				"anthropic-ratelimit-unified-5h-status", "rejected",
 				"anthropic-ratelimit-unified-5h-reset", "1790619000",
 			),
-			want: limitUntil(1790619000, "5h"),
+			want: resetting("5h", 1790619000, limitUntil(1790619000, "5h")),
 		},
 		{
 			name:   "a 429 rejecting overage alone, which isn't a window",
@@ -440,6 +449,23 @@ func TestProviderClassify(t *testing.T) {
 				"retry-after", "7",
 			),
 			want: throttledAfter(7 * time.Second),
+		},
+		{
+			name:   "a 429 rejecting a key that isn't a window",
+			status: http.StatusTooManyRequests,
+			header: header("anthropic-ratelimit-unified-status", "allowed", "anthropic-ratelimit-unified-grace-5h-status", "rejected", "retry-after", "7"),
+			want:   throttledAfter(7 * time.Second),
+		},
+		{
+			name:   "a limit whose only rejected key isn't a window, naming none",
+			status: http.StatusTooManyRequests,
+			header: header(
+				"anthropic-ratelimit-unified-status", "rejected",
+				"anthropic-ratelimit-unified-reset", "1790619000",
+				"anthropic-ratelimit-unified-5h-status", "allowed",
+				"anthropic-ratelimit-unified-slow-budget-status", "rejected",
+			),
+			want: limitUntil(1790619000),
 		},
 		{name: "a 429 without headers", status: http.StatusTooManyRequests, want: quota.Outcome{Verdict: quota.Served}},
 		{
@@ -486,37 +512,118 @@ func TestProviderClassify(t *testing.T) {
 }
 
 func TestProviderMarkLimited(t *testing.T) {
-	until := time.Date(2026, 9, 28, 18, 10, 0, 0, time.UTC)
+	h := header("Content-Type", "application/json")
+	(claude.Provider{}).MarkLimited(h)
+
+	if want := header("Content-Type", "application/json", "anthropic-ratelimit-unified-status", "rejected"); !reflect.DeepEqual(h, want) {
+		t.Errorf("MarkLimited() left the headers %v, want %v", h, want)
+	}
+	if got, want := (claude.Provider{}).Classify(http.StatusTooManyRequests, h), (quota.Outcome{Verdict: quota.LimitReached}); !reflect.DeepEqual(got, want) {
+		t.Errorf("Classify() of a 429 with those headers = %+v, want %+v", got, want)
+	}
+}
+
+func TestProviderRestateLimit(t *testing.T) {
+	at := time.Date(2026, 9, 28, 13, 10, 0, 0, time.UTC)
+	until := at.Add(2 * time.Hour)
+	// The answering account's own limit: its Fable week, till days after.
+	answered := func(retryAfter string) http.Header {
+		h := header(
+			"content-type", "application/json",
+			"request-id", "req_test",
+			"anthropic-ratelimit-unified-status", "rejected",
+			"anthropic-ratelimit-unified-reset", "1791076200",
+			"anthropic-ratelimit-unified-representative-claim", "seven_day_overage_included",
+			"anthropic-ratelimit-unified-5h-utilization", "0.23",
+			"anthropic-ratelimit-unified-5h-reset", "1790619000",
+			"anthropic-ratelimit-unified-5h-status", "allowed",
+			"anthropic-ratelimit-unified-7d_oi-utilization", "1",
+			"anthropic-ratelimit-unified-7d_oi-reset", "1791076200",
+			"anthropic-ratelimit-unified-7d_oi-status", "rejected",
+			"anthropic-ratelimit-unified-7d_oi-surpassed-threshold", "1",
+			"anthropic-ratelimit-unified-overage-status", "rejected",
+			"anthropic-ratelimit-unified-overage-reset", "1790604000",
+			"anthropic-ratelimit-unified-overage-disabled-reason", "org_level_disabled",
+		)
+		if retryAfter != "" {
+			h.Set("retry-after", retryAfter)
+		}
+		return h
+	}
+	// restated is what's left of it, with the windows and the claim given,
+	// until until.
+	restated := func(claim, retryAfter string, windows ...string) http.Header {
+		h := header(append([]string{
+			"content-type", "application/json",
+			"request-id", "req_test",
+			"anthropic-ratelimit-unified-status", "rejected",
+			"anthropic-ratelimit-unified-reset", "1790608200",
+			"anthropic-ratelimit-unified-representative-claim", claim,
+			"anthropic-ratelimit-unified-overage-status", "rejected",
+			"anthropic-ratelimit-unified-overage-disabled-reason", "org_level_disabled",
+		}, windows...)...)
+		if retryAfter != "" {
+			h.Set("retry-after", retryAfter)
+		}
+		return h
+	}
+	spent := func(key string) quota.Window {
+		return quota.Window{Key: key, Utilization: 1, ResetsAt: until, Status: quota.StatusRejected}
+	}
+	spentHeaders := func(key string) []string {
+		prefix := "anthropic-ratelimit-unified-" + key + "-"
+		return []string{prefix + "utilization", "1", prefix + "reset", "1790608200", prefix + "status", "rejected"}
+	}
 	tests := []struct {
-		name  string
-		until time.Time
-		want  http.Header
-		// wantOutcome is what Classify reads off the headers of a 429.
-		wantOutcome quota.Outcome
+		name string
+		// retryAfter is the answer's own, "" for none.
+		retryAfter string
+		now        time.Time
+		limit      quota.Limit
+		want       http.Header
 	}{
 		{
-			name:        "until a reset",
-			until:       until,
-			want:        header("anthropic-ratelimit-unified-status", "rejected", "anthropic-ratelimit-unified-reset", "1790619000"),
-			wantOutcome: quota.Outcome{Verdict: quota.LimitReached, LimitedUntil: until},
+			name: "its session's", retryAfter: "460800", now: at,
+			limit: quota.Limit{Until: until, Window: "5h", Windows: []quota.Window{spent("5h"), {Key: "7d", Utilization: 0.625}}},
+			want:  restated("five_hour", "7200", append(spentHeaders("5h"), "anthropic-ratelimit-unified-7d-utilization", "0.625")...),
 		},
 		{
-			name:        "until a reset that isn't known",
-			want:        header("anthropic-ratelimit-unified-status", "rejected"),
-			wantOutcome: quota.Outcome{Verdict: quota.LimitReached},
+			name: "its week's", now: at,
+			limit: quota.Limit{Until: until, Window: "7d", Windows: []quota.Window{spent("7d")}},
+			want:  restated("seven_day", "", spentHeaders("7d")...),
+		},
+		{
+			name: "its Fable week's", now: at,
+			limit: quota.Limit{Until: until, Window: "7d_oi", Windows: []quota.Window{spent("7d_oi")}},
+			want:  restated("seven_day_overage_included", "", spentHeaders("7d_oi")...),
+		},
+		{
+			name: "a window's the API's claim isn't known for", now: at,
+			limit: quota.Limit{Until: until, Window: "30d", Windows: []quota.Window{spent("30d")}},
+			want:  restated("other", "", spentHeaders("30d")...),
+		},
+		{
+			name: "no window's", retryAfter: "460800", now: at.Add(500 * time.Millisecond),
+			limit: quota.Limit{Until: until},
+			want:  restated("other", "7200"),
+		},
+		{
+			name: "one that has just lifted", retryAfter: "460800", now: until.Add(time.Second),
+			limit: quota.Limit{Until: until},
+			want:  restated("other", "0"),
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := header("Content-Type", "application/json")
-			(claude.Provider{}).MarkLimited(h, tt.until)
+			h := answered(tt.retryAfter)
 
-			tt.want.Set("Content-Type", "application/json")
+			(claude.Provider{}).RestateLimit(h, tt.limit, tt.now)
+
 			if !reflect.DeepEqual(h, tt.want) {
-				t.Errorf("MarkLimited() left the headers %v, want %v", h, tt.want)
+				t.Errorf("RestateLimit() left the headers\n%v\nwant\n%v", h, tt.want)
 			}
-			if got := (claude.Provider{}).Classify(http.StatusTooManyRequests, h); !reflect.DeepEqual(got, tt.wantOutcome) {
-				t.Errorf("Classify() of a 429 with those headers = %+v, want %+v", got, tt.wantOutcome)
+			if got := (claude.Provider{}).Classify(http.StatusTooManyRequests, h); got.Verdict != quota.LimitReached || !got.LimitedUntil.Equal(until) {
+				t.Errorf("Classify() of a 429 with those headers = %+v, want a limit until %v", got, until)
 			}
 		})
 	}

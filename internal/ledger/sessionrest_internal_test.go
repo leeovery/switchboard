@@ -407,7 +407,7 @@ func writeNewer(t *testing.T, d days, digest *Digest, stored *storedDigest) {
 		}
 		return
 	}
-	data, err := gzippedJSON(*stored)
+	data, err := gzippedJSON(*stored, storedMax)
 	if err != nil {
 		t.Fatal(err)
 	}

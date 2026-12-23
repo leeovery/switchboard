@@ -232,17 +232,17 @@ func (l *limitNotices) remove(which func(g *gathering) bool) []*gathering {
 }
 
 // notice is the limit's notification, as the accounts stand at now: the
-// windows it was reached in; when the account is back, where that fits; and
-// where the sessions it moved went, or else, when it's so, that no other
-// account has room.
-func (g *gathering) notice(accounts standings, now time.Time) notify.Notice {
+// windows it was reached in; when the account is back, as shared says which
+// windows every model shares, where that fits; and where the sessions it moved
+// went, or else, when it's so, that no other account has room.
+func (g *gathering) notice(accounts standings, shared func(key string) bool, now time.Time) notify.Notice {
 	limited, _ := accounts.of(g.Account)
 	text := limitText{moved: len(g.sessions), to: g.to, full: accounts.fullBut(g.Account)}
 	for _, key := range g.Windows {
 		text.windows = append(text.windows, limited.windowName(key))
 	}
-	if g.Until.After(now) {
-		text.back = prose.Clock(now, g.Until)
+	if back := g.asLimit().Back(shared); back.After(now) {
+		text.back = prose.Clock(now, back)
 	}
 	message := func() string { return limited.led(accounts.title(g.Account) + " " + text.say(accounts.title)) }
 	if utf8.RuneCountInString(message()) > maxMessage {

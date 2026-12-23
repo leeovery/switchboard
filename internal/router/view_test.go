@@ -222,7 +222,7 @@ func TestALimitLiftsOnAReadingShowingItsWindowsWithRoom(t *testing.T) {
 			clock.now = start.Add(time.Minute)
 
 			s.recordProbe("work", quota.Probe{Windows: tt.reading}, nil, s.mark(), readings.FromProbe)
-			if lifted := s.usage["work"].limited.until.IsZero(); lifted != tt.want {
+			if lifted := s.usage["work"].limited.Until.IsZero(); lifted != tt.want {
 				t.Errorf("the limit lifted: %v, want %v", lifted, tt.want)
 			}
 		})
@@ -334,14 +334,14 @@ func TestAViewWithoutAccounts(t *testing.T) {
 	if got := v.full(); !slices.Equal(got, []string{"work"}) {
 		t.Errorf("full() = %q, want work, whose session is spent", got)
 	}
-	without := v.without([]string{"side"})
+	without := v.without([]Attempt{{Account: "side"}})
 	if without.room("side") || !without.has("side") {
 		t.Error("without side, side has room, or can't be gone out on, want neither")
 	}
 	if c, ok := without.pick(""); ok {
 		t.Errorf("without side, pick() = %q, want none: work has no room", c.ID)
 	}
-	if got := without.without([]string{"work"}).full(); len(got) > 0 {
+	if got := without.without([]Attempt{{Account: "work"}}).full(); len(got) > 0 {
 		t.Errorf("without either, full() = %q, want none: a probe finding room on either would be no use", got)
 	}
 	if !v.room("side") {

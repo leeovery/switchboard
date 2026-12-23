@@ -91,14 +91,17 @@ These come from the router only. A document built by probing leaves them out.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `limit` | object | A limit in force on the account, as `{id, windows, until}`. |
+| `limit` | object | A limit in force on the account, as `{id, windows, until, resets}`. |
 | `refused` | object | A refusal in force on the account, as `{until, status, family}`. |
 | `pressure` | object | How fast the pressure window is used, and where it's heading. |
 | `rates` | list of objects | How fast each window has been used lately. |
 | `sessions` | number | How many sessions went to the account in the last hour. |
 
-- **`limit.windows`** names the windows reached. If it names none, the limit keeps back every
-  request.
+- **`limit.windows`** names the windows the limit still holds. If it names none, the limit keeps
+  back every request.
+- **`limit.resets`** gives the time each window lets go, by key, if that comes before `until`. For
+  example, a limit on the 5-hour window and the Fable week lets other models go when the 5-hour
+  window resets.
 - **`refused.family`** is set if the refusal keeps back only the requests of one model family.
 - **`pressure`** holds `window`, `rate`, `recent`, `since`, `runs_out` and `under`. The account is
   under pressure while `under` is set: the window runs out before it resets.

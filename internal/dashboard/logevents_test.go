@@ -80,6 +80,31 @@ func TestTheEventsColumnsAreLaidOutAtEveryWidth(t *testing.T) {
 	}
 }
 
+// At 71 columns, where a limit's row is cut after its first time, that's when
+// its account is back: as the last of the windows every model shares resets.
+func TestALimitsRowSaysWhenItsAccountIsBackAt71Columns(t *testing.T) {
+	sat := time.Date(2026, time.October, 3, 14, 0, 0, 0, logDay.Location())
+	tests := []struct {
+		name    string
+		windows []string
+		want    string
+	}{
+		{name: "its session and its week", windows: []string{"5h", "7d"}, want: "■ 10:00:00  limit     work             its week window, till Sat 14:00…"},
+		{name: "its session and its Fable week", windows: []string{"5h", "7d_oi"}, want: "■ 10:00:00  limit     work             its 5-hour window, till 17:00,…"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := logFrameOf(eventsShown(status.Event{
+				ID: 1, At: logDay.Add(time.Hour), Kind: status.EventLimit, Account: "work", Windows: tt.windows,
+				Until: sat, Resets: map[string]time.Time{"5h": logDay.Add(8 * time.Hour)},
+			}), 71, 24)
+			if got := textOf(f.Draw(logAccounts(), logDayNoon))[f.top()+1]; got != tt.want {
+				t.Errorf("the row reads\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
 // The Events' account column takes the longest line a move can make: the
 // two widest names of the accounts configured, each counted labelMost at
 // the most, and the arrow between; the one name where there's one.

@@ -49,9 +49,9 @@ func (r *recent) reached(e LimitReached, now time.Time) {
 	lift, lifted := r.lifts[e.Limit]
 	if h, ok := r.limitEvent(e.Limit, now); ok {
 		if lifted {
-			r.join(h, e.Windows, h.Until, h.Until)
+			h.joinLimit(endedBy(e.asLimit(), h.Until), h.Until)
 		} else {
-			r.join(h, e.Windows, e.Until, now)
+			h.joinLimit(e.asLimit(), now)
 		}
 		return
 	}
@@ -59,7 +59,7 @@ func (r *recent) reached(e LimitReached, now time.Time) {
 		return
 	}
 	r.limits[e.Account] = e.Limit
-	h := r.keep(happening{Kind: status.EventLimit, Account: e.Account, Windows: slices.Clone(e.Windows), Until: e.Until, Limit: e.Limit}, now)
+	h := r.keep(happening{Kind: status.EventLimit, Account: e.Account, Windows: slices.Clone(e.Windows), Until: e.Until, Resets: maps.Clone(e.Resets), Limit: e.Limit}, now)
 	if lifted {
 		h.liftedAt(score.Later(lift, h.At))
 	}
@@ -76,7 +76,7 @@ func (r *recent) refused(e Refused, now time.Time) {
 	h, renewed := r.find(func(h *happening) bool { return holds(h) && h.Status == e.Status })
 	if renewed {
 		h.requests = append(h.requests, refusal)
-		r.join(h, nil, e.Until, now)
+		h.join(nil, e.Until, now)
 	} else {
 		h = r.keep(happening{Kind: status.EventRefused, Account: e.Account, Until: e.Until, Status: e.Status, Family: e.Family, requests: []refusedUntil{refusal}}, now)
 	}
@@ -159,7 +159,8 @@ func (h *happening) lift(request string, now time.Time) {
 // or not the account has room between.
 func (h *happening) liftedAt(until time.Time) {
 	if h.Until.After(until) {
-		h.Until = until
+		l := endedBy(h.AsLimit(), until)
+		h.Until, h.Resets = l.Until, l.Resets
 		h.mark()
 	}
 }
@@ -190,7 +191,7 @@ func (r *recent) capping(accounts []status.Account, pin status.Pin, now time.Tim
 		default:
 			is.event = was.event
 			if h, ok := r.capEvent(a.ID, now); ok {
-				r.join(h, is.windows, lastReset(a, is.windows), now)
+				h.join(is.windows, lastReset(a, is.windows), now)
 			}
 		}
 		r.caps[a.ID] = is
@@ -218,33 +219,37 @@ func lastReset(a status.Account, keys []string) time.Time {
 	return last
 }
 
-// join has the event of what holds an account back take in that reached
-// again at now while it holds, in more windows perhaps, and till later,
-// marking it where that changed it. Each window it didn't hold joins it at
-// now, as its Joined keeps: a window it names held it already, as did every
-// window where it names none, as a limit naming none holds them all.
-func (r *recent) join(h *happening, windows []string, until, now time.Time) {
+// join has the event of a cap or a refusal take in what holds its account
+// back, reached again at now while it holds, in more windows perhaps, and till
+// later.
+func (h *happening) join(windows []string, until, now time.Time) {
+	h.holdAs(status.Limit{Windows: withEach(h.Windows, windows...), Until: score.Later(h.Until, until)}, now)
+}
+
+// joinLimit has the event of a limit take in the limit reached again at now
+// while it holds, as l says, lifting off each window as the later of the two
+// does.
+func (h *happening) joinLimit(l status.Limit, now time.Time) {
+	h.holdAs(reachedToo(h.AsLimit(), l, score.Later), now)
+}
+
+// holdAs has the event of what holds an account back hold as l says from now
+// on, in the windows it does and more, perhaps, marking it where that changes
+// it. Each window it didn't hold joins it at now, as its Joined keeps: a
+// window it names held it already, as did every window where it names none,
+// as a limit naming none holds them all.
+func (h *happening) holdAs(l status.Limit, now time.Time) {
 	if len(h.Windows) > 0 {
-		for _, key := range windows {
+		for _, key := range l.Windows {
 			if !slices.Contains(h.Windows, key) {
-				h.Joined = withJoined(h.Joined, key, now)
+				h.Joined = withTime(h.Joined, key, now)
 			}
 		}
 	}
-	var changed bool
-	if h.Windows, h.Until, changed = widen(h.Windows, h.Until, windows, until); changed {
+	if len(l.Windows) != len(h.Windows) || !l.Until.Equal(h.Until) || !maps.EqualFunc(l.Resets, h.Resets, time.Time.Equal) {
 		h.mark()
 	}
-}
-
-// withJoined is joined, made where it's nil, with the window with the given
-// key joining at at.
-func withJoined(joined map[string]time.Time, key string, at time.Time) map[string]time.Time {
-	if joined == nil {
-		joined = make(map[string]time.Time)
-	}
-	joined[key] = at
-	return joined
+	h.Windows, h.Until, h.Resets = l.Windows, l.Until, l.Resets
 }
 
 // moved keeps a session's move at now, counting it among the sessions what

@@ -6,6 +6,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
+	"github.com/leeovery/switchboard/internal/status"
 )
 
 // Event is news from the router that something outside it may want to act
@@ -40,19 +41,27 @@ type SessionStarted struct {
 // holds, and a new limit takes afresh: one reached while none holds, or
 // naming windows the one that holds names none of. Again is set when it's
 // the limit that holds, reached again, which now holds as Windows and Until
-// say.
+// say. Resets is when it lifts off each window it lifts off before Until, by
+// key, as the status document's Limit gives them.
 type LimitReached struct {
 	Account string
 	Windows []string
 	Until   time.Time
+	Resets  map[string]time.Time
 	Limit   int
 	Again   bool
 }
 
+// asLimit is the limit reached, as the status document gives one.
+func (e LimitReached) asLimit() status.Limit {
+	return status.Limit{ID: e.Limit, Windows: e.Windows, Until: e.Until, Resets: e.Resets}
+}
+
 // LimitLifted is the limit an account reached lifting on Account before its
 // time, Limit its identity, as LimitReached gave it: the answer to a request
-// sent since, or a probe, read each window it was reached in with room, or,
-// of a limit reached in none named, the account took a request.
+// sent since, or a probe, read with room each window it was reached in, or
+// those it was to end with, or, of a limit last reached in none named, the
+// account took a request.
 type LimitLifted struct {
 	Account string
 	Limit   int
@@ -265,17 +274,49 @@ func newLimitMoves(e LimitReached) *limitMoves {
 // perhaps, and until later. The news of a limit can come after the news of
 // it reached again, so it holds until the latest it's told of.
 func (m *limitMoves) join(e LimitReached) {
-	m.Windows, m.Until, _ = widen(m.Windows, m.Until, e.Windows, e.Until)
+	l := reachedToo(m.asLimit(), e.asLimit(), score.Later)
+	m.Windows, m.Until, m.Resets = l.Windows, l.Until, l.Resets
 }
 
-// widen returns windows with each of more that isn't among them after them,
-// and the later of until and later, reporting whether that changed either:
-// what holds an account back, reached again while it holds, in more windows
-// perhaps, and till later.
-func widen(windows []string, until time.Time, more []string, later time.Time) ([]string, time.Time, bool) {
-	had, was := len(windows), until
-	windows, until = withEach(windows, more...), score.Later(until, later)
-	return windows, until, len(windows) != had || !until.Equal(was)
+// limitIn is the limit in windows which lifts off each as lifts says, and ends
+// as the last of them does: in none, as lifts says of "".
+func limitIn(windows []string, lifts func(key string) time.Time) status.Limit {
+	if len(windows) == 0 {
+		return status.Limit{Until: lifts("")}
+	}
+	l := status.Limit{Windows: windows}
+	for _, key := range windows {
+		l.Until = score.Later(l.Until, lifts(key))
+	}
+	for _, key := range windows {
+		if at := lifts(key); at.Before(l.Until) {
+			l.Resets = withTime(l.Resets, key, at)
+		}
+	}
+	return l
+}
+
+// reachedToo is l, reached again as more says while it holds: in the windows
+// of both, lifting off each as of says, given when l does and when more does,
+// zero for one that names others alone.
+func reachedToo(l, more status.Limit, of func(l, more time.Time) time.Time) status.Limit {
+	both := limitIn(withEach(l.Windows, more.Windows...), func(key string) time.Time { return of(l.LiftsOff(key), more.LiftsOff(key)) })
+	both.ID = l.ID
+	return both
+}
+
+// endedBy is l, ending at end where it would hold past it.
+func endedBy(l status.Limit, end time.Time) status.Limit {
+	return limitIn(l.Windows, func(key string) time.Time { return score.Earlier(l.LiftsOff(key), end) })
+}
+
+// withTime is times, made where it's nil, with at as key's.
+func withTime(times map[string]time.Time, key string, at time.Time) map[string]time.Time {
+	if times == nil {
+		times = make(map[string]time.Time)
+	}
+	times[key] = at
+	return times
 }
 
 // withEach returns keys with each of more that isn't among them after them.
