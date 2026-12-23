@@ -195,7 +195,8 @@ Each row under a period is one [asker](../glossary.md):
 
 - **`subagents`** are the agents Claude starts, those of a workflow among them.
 - **`conversations`** are your own turns with Claude.
-- **`side requests`** are ones Claude Code sends by itself, such as for a title or a summary.
+- **`side requests`** are ones Claude Code sends by itself: for example, to say what a subagent is
+  doing, to check an action in auto mode or to search the web.
 - **`compactions`** sum up a long conversation to make it shorter.
 - **`unknown`** covers requests from before mid-October 2026, and any since that didn't say who
   asked. It also covers a day known only by a summary from an older switchboard.

@@ -32,10 +32,10 @@ func tokensHelp() helpPart {
 			said("`v` splits each row by account, by model, each version at its own price, by both, by who asked, or not at " +
 				"all. The rows fill the screen to the footnote, scrolling a row at a time."),
 			said("Who asked is: subagents, the agents Claude starts, workflows' among them; conversations, your own turns; " +
-				"side requests, which Claude Code sends by itself, such as for a title or a summary; compactions, which sum up a " +
-				"long conversation to make it shorter; and unknown, requests from before mid-October 2026, and any since that " +
-				"didn't say. Under against its price, or under share where that doesn't fit, each asker has its share of the period's " +
-				"worth, counting only what has a price."),
+				"side requests, which Claude Code sends by itself, such as to say what a subagent is doing, to check an action in " +
+				"auto mode or to search the web; compactions, which sum up a long conversation to make it shorter; and unknown, " +
+				"requests from before mid-October 2026, and any since that didn't say. Under against its price, or under share " +
+				"where that doesn't fit, each asker has its share of the period's worth, counting only what has a price."),
 			said("Under the whole period's rows, a line says what its worth went on. The cache is the conversation so far, kept " +
 				"so Claude can read it again cheaply. Re-reading is the cache read column, the context Claude reads again on " +
 				"each request; cache writes are the cache write column, what's added to the cache; output is what Claude writes " +

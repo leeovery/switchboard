@@ -129,7 +129,7 @@ jq '.accounts[0].models[0].askers[-1]' \
 |---|---|---|
 | `compactions` | Compactions. | `compaction` |
 | `conversations` | The turns of your sessions. | `main` |
-| `side_requests` | What Claude Code asks for itself, such as a title. | `auxiliary` |
+| `side_requests` | What Claude Code asks for itself, such as what a subagent is doing, or whether auto mode should allow an action. | `auxiliary` |
 | `subagents` | Subagents, including the ones a workflow runs. | `subagent` or `workflow` |
 
 - **The unknown asker isn't stored.** Its use is what the model entry counts beyond its `askers`:

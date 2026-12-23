@@ -254,7 +254,7 @@ func TestAccountsHelpSaysWhatItsFiguresAre(t *testing.T) {
 		{"a part-way row priced by its days", "but for one that begins part-way through, as the oldest month at 12 months or the one the ledger began in, priced by its days from then"},
 		{"Tokens over today", "Today is the period's row alone."},
 		{"Tokens' splits", "v splits each row by account, by model, each version at its own price, by both, by who asked, or not at all"},
-		{"each asker", "subagents, the agents Claude starts, workflows' among them; conversations, your own turns; side requests, which Claude Code sends by itself, such as for a title or a summary; compactions, which sum up a long conversation to make it shorter"},
+		{"each asker", "subagents, the agents Claude starts, workflows' among them; conversations, your own turns; side requests, which Claude Code sends by itself, such as to say what a subagent is doing, to check an action in auto mode or to search the web; compactions, which sum up a long conversation to make it shorter"},
 		{"who is unknown", "unknown, requests from before mid-October 2026, and any since that didn't say"},
 		{"an asker's share", "Under against its price, or under share where that doesn't fit, each asker has its share of the period's worth, counting only what has a price"},
 		{"the worth line's place", "Under the whole period's rows, a line says what its worth went on"},
