@@ -15,11 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// ledgerIn files the moment's lines and summaries in the request ledger of
-// a state directory of the test's own, as the design lays its files out,
-// each line under the local day its request arrived on, and returns a
-// follower of it by a clock stopped at the moment's now, as the dashboard
-// reads it.
 func ledgerIn(t *testing.T, hm viewstest.DayMoment) *ledger.Follower {
 	t.Helper()
 	state := t.TempDir()
@@ -43,7 +38,6 @@ func ledgerIn(t *testing.T, hm viewstest.DayMoment) *ledger.Follower {
 	return ledger.NewFollower(state, func() time.Time { return hm.Now }, viewstest.Caps, views.DigestVersion, unheard)
 }
 
-// jsonLine is v as JSON.
 func jsonLine(t *testing.T, v any) []byte {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -53,8 +47,6 @@ func jsonLine(t *testing.T, v any) []byte {
 	return data
 }
 
-// writeIn writes data to the file with the given name in dir, the user's
-// alone.
 func writeIn(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
@@ -62,25 +54,15 @@ func writeIn(t *testing.T, dir, name string, data []byte) {
 	}
 }
 
-// figuresOf are a day's totals as viewstest has them.
 func figuresOf(d views.DayTotals) viewstest.DayFigures {
 	return viewstest.DayFigures{Date: d.Date, Requests: d.Requests, Sessions: d.Sessions, Limits: d.Limits, Worth: d.Amount}
 }
 
-// sameFigures reports whether a and b are the same figures, their worths
-// the same sum, or both none.
 func sameFigures(a, b viewstest.DayFigures) bool {
 	worthAlike := (a.Worth == nil) == (b.Worth == nil) && (a.Worth == nil || *a.Worth == *b.Worth)
 	return a.Date == b.Date && a.Requests == b.Requests && a.Sessions == b.Sessions && a.Limits == b.Limits && worthAlike
 }
 
-// At each hard moment, each day's figures are its summary's, as the ledger
-// reads its days: a summarised day's from its summary, the limits the
-// readings history told of among them; today's, and a day whose summary is
-// older than its last line, from its lines as they're read, knowing no less
-// than the summary held; none of a day with no lines; a request across
-// midnight on the day it arrived; and two at 01:30 as the clocks go back on
-// their one day.
 func TestEachDaysTotalsAreItsSummarysAsTheLedgerReadsItsDays(t *testing.T) {
 	for _, hm := range viewstest.DayMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -97,8 +79,6 @@ func TestEachDaysTotalsAreItsSummarysAsTheLedgerReadsItsDays(t *testing.T) {
 	}
 }
 
-// daysAsked reads a ledger's days, noting the dates of each read of them by
-// their dates.
 type daysAsked struct {
 	views.LedgerDates
 	on [][]string
@@ -109,9 +89,6 @@ func (d *daysAsked) DaysOn(dates []string) []ledger.Summary {
 	return d.LedgerDates.DaysOn(dates)
 }
 
-// The figures on a day given, at each hard moment, are its alone, as they
-// are among every day's, the ledger's days read once, that day's alone,
-// however long ago it was; none where none is given.
 func TestTheTotalsOnTheDaysGivenAreEachDaysAlone(t *testing.T) {
 	for _, hm := range viewstest.DayMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -134,8 +111,6 @@ func TestTheTotalsOnTheDaysGivenAreEachDaysAlone(t *testing.T) {
 	}
 }
 
-// dayAlone reads a ledger's days as days reads them from from, but gives the
-// day with the given date alone, as a History of that day reads it.
 type dayAlone struct {
 	days views.LedgerDays
 	from time.Time
@@ -151,8 +126,6 @@ func (d dayAlone) Days(time.Time) []ledger.Summary {
 	return nil
 }
 
-// A day's totals are History's every account's over that day alone, at each
-// hard moment: built on History's rules, never beside them.
 func TestADaysTotalsAreHistorysOfTheDayAlone(t *testing.T) {
 	for _, hm := range viewstest.DayMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -175,10 +148,6 @@ func TestADaysTotalsAreHistorysOfTheDayAlone(t *testing.T) {
 	}
 }
 
-// At each hard moment, the rows of a day whose lines the ledger keeps are
-// worth its totals' worth, summed, every kind of row shown: a quota check
-// worth nothing in either, whatever it spent, so a day of checks alone is
-// worth nothing.
 func TestADaysRowsInTheLogAreWorthItsTotals(t *testing.T) {
 	for _, hm := range viewstest.DayMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -206,7 +175,6 @@ func TestADaysRowsInTheLogAreWorthItsTotals(t *testing.T) {
 	}
 }
 
-// picodollarsRead reads a sum to the cent, "none" where there's none.
 func picodollarsRead(p *ledger.Picodollars) string {
 	if p == nil {
 		return "none"

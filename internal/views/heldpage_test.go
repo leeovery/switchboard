@@ -13,16 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// kept90 is how long the held pages' tests' ledger keeps a day's lines, as
-// pageOf keeps them.
 const kept90 = 90 * 24 * time.Hour
 
-// A held page says a read of the ledger's tail changed it where the read
-// gains a line it doesn't hold, the session's, or any account's on a day
-// the session made requests on, which its points hold, whether it ran on
-// the account yet or not, or the read rolls it on to a later day; and that
-// none did where every line was held already, or none is new, or the only
-// new is another's on a day before yesterday the session made no request on.
 func TestAHeldPageSaysWhetherAReadChangedIt(t *testing.T) {
 	fiveHour := local(15, 0, 0)
 	ours := limited(filedAs("p1", serving(p1, ledger.ClassMain, line(paged, opus, "work", "sticky", local(11, 0, 0), hourUsage))), "5h", "0.10", fiveHour)
@@ -64,13 +56,6 @@ func TestAHeldPageSaysWhetherAReadChangedIt(t *testing.T) {
 	}
 }
 
-// What a page is built of beside its lines builds the same page, but for
-// the clock, where the router lists the session alike, in a listing of its
-// own or not, and the stream tells the same rows, an answer streaming on
-// among them; it builds another where the listing moves a model, or sees it
-// later, or pins it, or none lists it, or no router lists the sessions, or
-// a request's row moves on. Kept, it's its own: the listing it was read from
-// changed in place changes not it.
 func TestWhatAPageIsBuiltOfIsTheSameAsItListsAndTellsTheSameRows(t *testing.T) {
 	answering := toldOf("r1", p1, ledger.ClassMain, opus, "side", now.Add(-10*time.Second))
 	answering.First = now.Add(-5 * time.Second)
@@ -113,14 +98,6 @@ func TestWhatAPageIsBuiltOfIsTheSameAsItListsAndTellsTheSameRows(t *testing.T) {
 	}
 }
 
-// A page built stands, by the clock alone, until the next minute, as its
-// story steps on a minute at a time and its words count whole minutes; or
-// sooner, until the first moment the clock changes it: as its model stops
-// running on its account, an idle hour after the router last saw it there;
-// as, no router listing the sessions, its last request lapses; as the
-// stream last told of it an idle hour since; or as its cache runs out, a
-// move no longer costing a write. Built at any moment before that, it's the
-// page built now.
 func TestABuiltPageStandsUntilTheClockWouldChangeIt(t *testing.T) {
 	soon := now.Add(20 * time.Second)
 	long := []ledger.Line{filedAs("r1", mainOn(p1, local(11, 0, 0), "end_turn"))}
@@ -172,10 +149,6 @@ func TestABuiltPageStandsUntilTheClockWouldChangeIt(t *testing.T) {
 	}
 }
 
-// A page built as its request answers counts what the answer has streamed
-// on as it's drawn, of the stream as it stands, as a row in flight does,
-// while what it was built of tells the same rows: an answer streaming on
-// builds no page again.
 func TestAPageCountsItsAnswerOnAsItsDrawn(t *testing.T) {
 	answering := toldOf("r2", p1, ledger.ClassMain, opus, "side", now.Add(-10*time.Second))
 	answering.First, answering.Chars = now.Add(-5*time.Second), 400
@@ -196,9 +169,6 @@ func TestAPageCountsItsAnswerOnAsItsDrawn(t *testing.T) {
 	}
 }
 
-// A page held at noon, then fed the lines its day gained since, the
-// session's and another's on its accounts, one it held already among them,
-// is the page built whole of every line at once.
 func TestAPageHeldThenFedWhatItsDayGainedIsThePageBuiltWhole(t *testing.T) {
 	fiveHour := local(15, 0, 0)
 	ours := func(id, account, reason, prompt string, at time.Time, use string) ledger.Line {
@@ -227,12 +197,6 @@ func TestAPageHeldThenFedWhatItsDayGainedIsThePageBuiltWhole(t *testing.T) {
 	}
 }
 
-// A page, its story and its turn open's requests built together, as Build
-// builds them, are each as built alone, of the stream whole or of what it
-// told of the session alone, as Of has it; and the three are built of one
-// working of what's held, its requests taken in and their turns tallied
-// once for them all, so building them together allocates less than
-// building each alone.
 func TestAPageItsStoryAndItsTurnsRequestsAreBuiltTogetherOfOneWorking(t *testing.T) {
 	main := func(id, prompt, account string, at time.Time) ledger.Line {
 		return filedAs(id, took(10*time.Second, serving(prompt, ledger.ClassMain, line(paged, opus, account, "sticky", at, hourUsage))))
@@ -271,33 +235,22 @@ func TestAPageItsStoryAndItsTurnsRequestsAreBuiltTogetherOfOneWorking(t *testing
 	}
 }
 
-// fedWith is the page h fed the lines given, those the day with the given
-// date gained since it was held, as the watch feeds it a read of the
-// ledger's tail at now: rolled on to the day, as On has it; and its session,
-// its points among it, held as the store fed them holds it, as Held has it,
-// the store reading whole through l what it can't place.
 func fedWith(h views.HeldPage, l views.LedgerSessions, date string, gained []ledger.Held, now time.Time) views.HeldPage {
 	store, _ := h.Found().Fed(l, views.Took(gained, nil), views.SessionsWanted{}.Paging(h, views.Stream{}), now)
 	h, _ = rolledTo(h, date).Held(store)
 	return h
 }
 
-// rolledTo is the page h holds, rolled on to the day with the given date, as
-// On has it.
 func rolledTo(h views.HeldPage, date string) views.HeldPage {
 	h, _ = h.On(date)
 	return h
 }
 
-// turnOpened is the page h with its turn numbered n open, the lines of its
-// requests read through l, as live builds the page, as the watch opens it.
 func turnOpened(h views.HeldPage, n int, l views.LedgerSession, live views.PageLive) views.HeldPage {
 	h = h.Opening(n, live)
 	return h.Turned(h.ReadTurn(l, live))
 }
 
-// A held page reads the ledger once, as it's held: each look after, and each
-// gain it takes, builds of what it holds.
 func TestAHeldPageReadsTheLedgerOnceHoweverOftenItsLookedAt(t *testing.T) {
 	counts := &readCounts{}
 	l := countedLedger{counts: counts, fakeLedger: summarisedLedger([]ledger.Line{filedAs("p1", mainOn(p1, local(12, 0, 0), "tool_use"))})}
@@ -314,9 +267,6 @@ func TestAHeldPageReadsTheLedgerOnceHoweverOftenItsLookedAt(t *testing.T) {
 	}
 }
 
-// A held page built at a day that has turned prices its requests at the new
-// day's prices, as a page built afresh then would: looked at then, or rolled
-// on to it as it takes in the new day's lines, none here.
 func TestAHeldPagePricesAfreshAsTheDayTurns(t *testing.T) {
 	lines := []ledger.Line{filedAs("p1", mainOn(p1, local(12, 0, 0), "end_turn"))}
 	tomorrow := now.AddDate(0, 0, 1)
@@ -330,12 +280,6 @@ func TestAHeldPagePricesAfreshAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// A held page awaits a line on the day it's filed on, where the stream told
-// its request ended, its line yet to come, before today: a line is filed
-// under the day its request arrived on, as Told.FiledOn has it, which
-// today's tail never reads, the day before for one sent as today began. It
-// awaits none once the line is taken, nor for a request in flight, one
-// lost, one sent and arrived today, or one the stream told no sending of.
 func TestAHeldPageAwaitsTheLineOfARequestThatEndedAcrossMidnight(t *testing.T) {
 	night := local(23, 59, 50)
 	morning := night.Add(10 * time.Minute)
@@ -370,9 +314,6 @@ func TestAHeldPageAwaitsTheLineOfARequestThatEndedAcrossMidnight(t *testing.T) {
 	}
 }
 
-// Of the days the ledger's tail followed no further, a held page reads
-// again whole only the day it's held at and those after it, as it holds
-// every line filed before it already.
 func TestAHeldPageReadsAgainTheDaysMissedFromTheDayItsHeldAt(t *testing.T) {
 	night := local(23, 59, 50)
 	first := []ledger.Line{filedAs("r1", mainOn(p1, local(23, 0, 0), "tool_use"))}
@@ -396,10 +337,6 @@ func TestAHeldPageReadsAgainTheDaysMissedFromTheDayItsHeldAt(t *testing.T) {
 	}
 }
 
-// turnRow is what a turn's request row holds that a frame draws: when it
-// came, its model and account, its status, its first byte and its end,
-// the tokens it read, wrote and put out, why its answer stopped and the
-// tool it called first.
 type turnRow struct {
 	at                 time.Time
 	model, account     string
@@ -409,10 +346,6 @@ type turnRow struct {
 	stop, tool         string
 }
 
-// requested is a request of paged's turn p1 of the model given on the
-// account given at at, its first byte and end after it as given, reading,
-// writing for an hour and putting out the tokens given, its answer stopping
-// as stop says after calling the tools given.
 func requested(id, model, account string, at time.Time, first, end time.Duration, read, written, out int, stop string, tools ...string) ledger.Line {
 	usage := `{"input_tokens":3,"cache_creation_input_tokens":` + strconv.Itoa(written) + `,"cache_read_input_tokens":` + strconv.Itoa(read) +
 		`,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":` + strconv.Itoa(written) + `},"output_tokens":` + strconv.Itoa(out) + `}`
@@ -423,9 +356,6 @@ func requested(id, model, account string, at time.Time, first, end time.Duration
 	return filedAs(id, stopped(stop, headersAfter(first, took(end, serving(p1, class, line(paged, model, account, "sticky", at, usage)))), tools...))
 }
 
-// The first five requests of d28c's turn 12, opened, are the frame's rows:
-// each its line's, the move at work's cap writing the context again on
-// side, at Claude Opus 5.5's price for an hour's write of its 182k tokens.
 func TestATurnOpenedIsTheFramesRowsOfItsRequests(t *testing.T) {
 	sec := func(tenths int) time.Duration { return time.Duration(tenths) * time.Second / 10 }
 	moved := requested("t3", opus, "side", local(14, 31, 13), sec(29), sec(146), 0, 182_000, 1200, "tool_use", "Bash")
@@ -462,7 +392,6 @@ func TestATurnOpenedIsTheFramesRowsOfItsRequests(t *testing.T) {
 	}
 }
 
-// turnRowsOf are the rows of a turn's Log lines given.
 func turnRowsOf(lines []views.LogLine) []views.RequestRow {
 	rows := make([]views.RequestRow, len(lines))
 	for i, l := range lines {
@@ -471,12 +400,6 @@ func turnRowsOf(lines []views.LogLine) []views.RequestRow {
 	return rows
 }
 
-// A turn opened shows its requests oldest first, each the Log's line of it
-// with no mark, its details the Log's: by its line, the one that wrote the
-// context again on the account it moved to saying so, and where it moved
-// from and what that cost; one sent again after a limit, as tried; a 429
-// every account refused, failed; and one in flight, as the stream tells it.
-// Another turn's requests are none of them.
 func TestATurnsRequestsAreTheLogsRowsOfThemOldestFirstWithNoMark(t *testing.T) {
 	main := func(id, account string, at time.Time) ledger.Line {
 		return filedAs(id, took(10*time.Second, serving(p1, ledger.ClassMain, line(paged, opus, account, "sticky", at, hourUsage))))
@@ -546,9 +469,6 @@ func TestATurnsRequestsAreTheLogsRowsOfThemOldestFirstWithNoMark(t *testing.T) {
 	}
 }
 
-// A turn's requests arriving at one moment are in the one order the store
-// tells its story in, whatever the order of their lines: the first ended
-// first, then by id.
 func TestATurnsRequestsArrivingTogetherAreInTheOneOrder(t *testing.T) {
 	at := local(12, 30, 0)
 	main := func(id string, d time.Duration) ledger.Line {
@@ -566,13 +486,6 @@ func TestATurnsRequestsArrivingTogetherAreInTheOneOrder(t *testing.T) {
 	}
 }
 
-// A page open across midnight, fed at each read of the ledger's tail as the
-// watch feeds it, while another session's request on its account is in
-// flight over midnight, its headers read before it and its line filed on
-// the day before after it, is never read whole: past midnight, the day
-// before read again for that line; the session's first request of the new
-// day; and an hour on, as what's sealed reaches midnight. At each it's the
-// page read whole at the same moment.
 func TestAPageOpenAcrossMidnightIsNeverReadWhole(t *testing.T) {
 	fiveHour := october(7, 3, 0)
 	ours := func(id string, at time.Time, use string) ledger.Line {
@@ -621,8 +534,6 @@ func TestAPageOpenAcrossMidnightIsNeverReadWhole(t *testing.T) {
 	}
 }
 
-// logDetailsOf are the details of the request with the given id, as the
-// Log's table holds its line, failing the test where it holds none.
 func logDetailsOf(t *testing.T, table views.LogTable, id string) views.RequestDetails {
 	t.Helper()
 	for _, l := range table.Lines() {
@@ -635,7 +546,6 @@ func logDetailsOf(t *testing.T, table views.LogTable, id string) views.RequestDe
 	return views.RequestDetails{}
 }
 
-// logRowsByID are the rows the Log's table holds, by their requests' ids.
 func logRowsByID(table views.LogTable) map[string]views.RequestRow {
 	rows := make(map[string]views.RequestRow)
 	for _, l := range table.Lines() {
@@ -646,12 +556,8 @@ func logRowsByID(table views.LogTable) map[string]views.RequestRow {
 	return rows
 }
 
-// While no router answers, a page reads its session as the router's last
-// listing had it, as the List draws it then, the owner's call of 14 October
-// 2026: running, idle counting on, though its last line came more than an
-// hour before, and its own pin standing, as it stands at the router all the
-// same; but not where auto would send it, which the router can't say then.
-// Listed by no router, it's as its lines say: ended an hour after the last.
+// While no router answers, the page reads the last listing, so it's running
+// though its last line is over an hour old.
 func TestAPageReadsTheLastListingWhileNoRouterAnswers(t *testing.T) {
 	lines := []ledger.Line{filedAs("p1", mainOn(p1, local(11, 50, 0), "end_turn"))}
 	held := views.HoldPage(paged, views.ReadSessions(summarisedLedger(lines), nil, now, paged), ledger.Pricing, kept90, now)
@@ -687,13 +593,6 @@ func TestAPageReadsTheLastListingWhileNoRouterAnswers(t *testing.T) {
 	}
 }
 
-// A session kept where it started says so on its page, sticky, or kept for
-// its thinking, whether the router answers or not: the router keeps the
-// reason the assignment came by, new, while it keeps a session where it is,
-// and its lines say each request kept it. One with no request since its
-// first says it started there alone, as does one the router lists, new, on
-// another account than a request kept it on. Its page reads the router's
-// last listing while the router doesn't answer, so says the same either way.
 func TestASessionKeptWhereItStartedSaysSoWhetherTheRouterAnswersOrNot(t *testing.T) {
 	asked := func(id, account, reason string, at time.Time) ledger.Line {
 		return filedAs(id, stopped("end_turn", took(time.Minute, serving(p1, ledger.ClassMain, line(paged, opus, account, reason, at, hourUsage)))))
@@ -760,9 +659,6 @@ func TestASessionKeptWhereItStartedSaysSoWhetherTheRouterAnswersOrNot(t *testing
 	}
 }
 
-// A session the router doesn't list gives why its model goes where it does
-// from its lines of an account alone: a request switchboard answered itself,
-// of none, as one refused as its token left its pool, says nothing of it.
 func TestASessionUnlistedSaysWhyItsModelGoesWhereItDoesFromItsLinesOfAnAccount(t *testing.T) {
 	moved := status.ReasonMovedOff + "work " + status.WhyNoRoom
 	asked := filedAs("p1", stopped("end_turn", took(time.Minute, serving(p1, ledger.ClassMain, line(paged, opus, "side", moved, local(12, 20, 0), hourUsage)))))
@@ -779,9 +675,6 @@ func TestASessionUnlistedSaysWhyItsModelGoesWhereItDoesFromItsLinesOfAnAccount(t
 	}
 }
 
-// A page whose store is fed after the clock is set back takes its session
-// as the store holds it then, as it did before: the store, dropped and its
-// session read whole, holds what the page shows from that feed on.
 func TestAPageTakesItsSessionFromTheStoreFedAfterTheClockIsSetBack(t *testing.T) {
 	first := filedAs("p1", mainOn(p1, local(12, 0, 0), "tool_use"))
 	page := views.ReadPage(summarisedLedger([]ledger.Line{first}), paged, views.Stream{}, ledger.Pricing, kept90, now)
@@ -797,9 +690,6 @@ func TestAPageTakesItsSessionFromTheStoreFedAfterTheClockIsSetBack(t *testing.T)
 	}
 }
 
-// A turn open, renumbered as the line of a request of another prompt sent
-// before it comes, stays open by its prompt: the page numbers it afresh,
-// its requests its own.
 func TestATurnOpenRenumberedStaysOpenByItsPrompt(t *testing.T) {
 	const p3 = "prompt-3"
 	r1 := filedAs("r1", mainOn(p1, local(12, 0, 0), "end_turn"))
@@ -820,9 +710,6 @@ func TestATurnOpenRenumberedStaysOpenByItsPrompt(t *testing.T) {
 	}
 }
 
-// A turn open shows a line without an id gained as its lines are read, the
-// read holding it too, once; and one the ledger's files hold twice, twice:
-// as a page read whole as the line came shows them.
 func TestATurnOpenShowsALineWithoutAnIDAsOftenAsTheLedgerHoldsIt(t *testing.T) {
 	r1 := filedAs("r1", mainOn(p1, local(12, 0, 0), "tool_use"))
 	idless := mainOn(p1, local(12, 5, 0), "end_turn")
@@ -841,9 +728,6 @@ func TestATurnOpenShowsALineWithoutAnIDAsOftenAsTheLedgerHoldsIt(t *testing.T) {
 	}
 }
 
-// A turn opened as the line of a request the stream told of has been filed,
-// the store yet to be fed it, shows the request once, as its line, as a
-// page read whole shows it.
 func TestATurnOpenedBetweenFeedsShowsARequestFiledSinceOnce(t *testing.T) {
 	r1 := filedAs("r1", mainOn(p1, local(12, 0, 0), "tool_use"))
 	r2 := filedAs("r2", mainOn(p1, local(13, 0, 0), "end_turn"))

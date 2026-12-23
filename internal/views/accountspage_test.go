@@ -15,19 +15,14 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// threeAccounts are work, personal and side, as Accounts' frames configure
-// them.
 var threeAccounts = config.Accounts{{ID: "work", Plan: "ultra"}, {ID: "personal", Primary: true, Plan: "ultra"}, {ID: "side", Plan: "ultra"}}
 
-// accountsPageOf is Accounts' page over this week of the days given, the
-// accounts configured as given, now Wednesday 7 October.
 func accountsPageOf(days []ledger.Summary, configured config.Accounts) views.AccountsPage {
 	in := input(days)
 	in.Accounts = configured
 	return views.NewPast(in, days).Accounts(views.LengthThisWeek.Now())
 }
 
-// shareRead reads a share as a whole percentage: "—" where it isn't known.
 func shareRead(share *float64) string {
 	if share == nil {
 		return "—"
@@ -35,8 +30,6 @@ func shareRead(share *float64) string {
 	return prose.Percent(*share)
 }
 
-// peaksRead reads weeks' peaks as Detail's WEEKS draws them: whole
-// percentages, this week's with … after it, and — where a peak isn't known.
 func peaksRead(peaks []views.WeekPeak) string {
 	read := make([]string, len(peaks))
 	for i, p := range peaks {
@@ -52,8 +45,6 @@ func peaksRead(peaks []views.WeekPeak) string {
 	return strings.Join(read, " ")
 }
 
-// verdictRead reads a verdict, its limits over its weeks and its share left
-// on average, as "ends most weeks with room 2/6 23%": "0 weeks" over none.
 func verdictRead(v views.AccountVerdict) string {
 	if v.Weeks == 0 {
 		return "0 weeks"
@@ -61,8 +52,6 @@ func verdictRead(v views.AccountVerdict) string {
 	return v.Verdict + " " + factsRead(v)
 }
 
-// factsRead reads a verdict's facts alone, its limits over its weeks and its
-// share left on average, as "2/6 23%": "0 weeks" over none.
 func factsRead(v views.AccountVerdict) string {
 	if v.Weeks == 0 {
 		return "0 weeks"
@@ -70,22 +59,12 @@ func factsRead(v views.AccountVerdict) string {
 	return fmt.Sprintf("%d/%d %s", v.Limits, v.Weeks, shareRead(v.LeftAtReset))
 }
 
-// weeksJudged are the weeks Weeks' own page shows, whose whole weeks its
-// verdict is over: this one and the seven before it.
 const weeksJudged = 8
 
-// lastOf are the last n of the things given, every one where there are
-// fewer.
 func lastOf[T any](all []T, n int) []T {
 	return all[max(len(all)-n, 0):]
 }
 
-// Detail's WEEKS and facts are the frames': each account's last six weeks'
-// peaks, this week's so far, and Weeks' facts on the last eight, Weeks' own,
-// over their 7 whole weeks, its limits and what it left at a reset, on
-// average; every account's, the mean of their peaks, the weeks some account
-// was short and what every account's weeks left. The page holds the weeks
-// of the last 12 months, the 52 to this one.
 func TestDetailsWeeksAndFactsAreTheFrames(t *testing.T) {
 	page := framesPage()
 	tests := []struct {
@@ -119,9 +98,6 @@ func TestDetailsWeeksAndFactsAreTheFrames(t *testing.T) {
 	}
 }
 
-// framesPage is Accounts' page over this week of the frames' weeks: work's,
-// personal's and side's last seven, and this week's so far, now Wednesday 7
-// October.
 func framesPage() views.AccountsPage {
 	days := peaking(map[string][]float64{
 		"work":     {0.72, 0.88, 1, 0.94, 1, 0.81, 1},
@@ -135,9 +111,6 @@ func framesPage() views.AccountsPage {
 	return accountsPageOf(days, threeAccounts)
 }
 
-// Weeks' facts on the last weeks asked for are on the whole weeks among
-// them alone, this week never one: the last four are the three before this
-// one; this week alone is none; and more than the page holds are every one.
 func TestFactsAreOnTheWholeWeeksAmongTheLastAsked(t *testing.T) {
 	page := framesPage()
 	tests := []struct {
@@ -159,10 +132,6 @@ func TestFactsAreOnTheWholeWeeksAmongTheLastAsked(t *testing.T) {
 	}
 }
 
-// Detail's weeks section reaches over the weeks that begin in the period,
-// this one last, but never fewer than six: six at today, this week and 30
-// days, 12 at 12 weeks and 52 at 12 months; and so it does at the fewest
-// whatever the day, before any page is read.
 func TestDetailReachesOverThePeriodsWeeksAtLeastSix(t *testing.T) {
 	want := map[views.Length]int{views.LengthToday: 6, views.LengthThisWeek: 6, views.LengthThirtyDays: 6, views.LengthTwelveWeeks: 12, views.LengthTwelveMonths: 52}
 	for _, period := range views.Lengths() {
@@ -175,8 +144,6 @@ func TestDetailReachesOverThePeriodsWeeksAtLeastSix(t *testing.T) {
 	}
 }
 
-// Each account's row carries its label as the config gives it, whatever its
-// id; every account's carries none.
 func TestEachRowCarriesItsAccountsLabel(t *testing.T) {
 	labelled := config.Accounts{{ID: "acct-1", Label: "work"}, {ID: "acct-2", Label: "side"}, {ID: "acct-3"}}
 	page := accountsPageOf(daysFrom("2026-10-07"), labelled)
@@ -189,10 +156,6 @@ func TestEachRowCarriesItsAccountsLabel(t *testing.T) {
 	}
 }
 
-// The versions any account used in the period are listed in the version
-// table's order, each as the table names and shades it, its ids with it, so
-// each row's shares can be found by it; one the table doesn't name, by its
-// id and its family alone.
 func TestThePeriodsVersionsAreTheTablesInItsOrder(t *testing.T) {
 	days := daysFrom("2026-10-05", day("2026-10-06",
 		account("side", sent("claude-haiku-4-5", 1, inputUsage), sent("claude-opus-9", 1, inputUsage)),
@@ -213,8 +176,6 @@ func TestThePeriodsVersionsAreTheTablesInItsOrder(t *testing.T) {
 	}
 }
 
-// The page's worth is priced as of the price table's date, as help gives it,
-// with nothing recorded as with days.
 func TestThePagesPricesAreAsOfThePriceTablesDate(t *testing.T) {
 	for _, days := range [][]ledger.Summary{nil, daysFrom("2026-10-07")} {
 		if got := accountsPageOf(days, threeAccounts).PricesAsOf; got != ledger.Pricing.AsOf {
@@ -223,11 +184,6 @@ func TestThePagesPricesAreAsOfThePriceTablesDate(t *testing.T) {
 	}
 }
 
-// BY DAY shades each account's days on its own scale, the quarters of its
-// own active days, where Days' BY ACCOUNT shades every account on one: so
-// side, which used a tenth of what work did each day, is shaded as work is.
-// Every account's days are their points together, on a scale of their own,
-// marked where any hit a 5-hour limit.
 func TestByDayShadesEachAccountOnItsOwnScale(t *testing.T) {
 	shaded := func(days []views.DayUsed) []views.StripDay { return views.ShadedDays(lastOf(days, 7*6))[:4] }
 	rises := []float64{0.04, 0.08, 0.12, 0.16}
@@ -269,10 +225,6 @@ func TestByDayShadesEachAccountOnItsOwnScale(t *testing.T) {
 	}
 }
 
-// BY DAY shades the days it draws against each other alone: days out of
-// view, as a heavy month a year back, dim none of them, so the last week's
-// four days of use are at levels 1 to 4, where shaded with the year they'd
-// be dimmed.
 func TestShadedDaysShadeTheDaysGivenAlone(t *testing.T) {
 	week := []views.DayUsed{{Used: 0.04}, {Used: 0.08}, {Used: 0.12}, {Used: 0.16, Limits: 1}, {}, {}, {}}
 	held := slices.Concat(slices.Repeat([]views.DayUsed{{Used: 0.9}}, 28), make([]views.DayUsed, 7*47), week)
@@ -291,10 +243,7 @@ func TestShadedDaysShadeTheDaysGivenAlone(t *testing.T) {
 	}
 }
 
-// BY DAY is the page's weeks to this one, those that begin in the last 12
-// months, 53 on the Monday a year back is one and 52 after, a day at a
-// time, its days to come counted, as many as are left of this week on each
-// of its days; a week of no use is its days at level 0.
+// A year back reaches 53 weeks on the Monday, and 52 after it.
 func TestByDayIsThePagesWeeksToThisOneItsDaysToComeCounted(t *testing.T) {
 	for i := range 7 {
 		now := on("2026-10-05").AddDate(0, 0, i).Add(13 * time.Hour)
@@ -320,9 +269,6 @@ func TestByDayIsThePagesWeeksToThisOneItsDaysToComeCounted(t *testing.T) {
 	}
 }
 
-// A period records anything where any account's days in it record a
-// request, a limit, or a minute at its cap or at a limit: windows read alone,
-// and minutes read as none, record nothing.
 func TestAPeriodRecordsARequestALimitOrAMinuteAtACapOrALimit(t *testing.T) {
 	minutes := func(atCap, atLimit int) ledger.AccountDay {
 		return ledger.AccountDay{Account: "side", MinutesAtCap: new(atCap), MinutesAtLimit: new(atLimit)}
@@ -349,10 +295,6 @@ func TestAPeriodRecordsARequestALimitOrAMinuteAtACapOrALimit(t *testing.T) {
 	}
 }
 
-// Left at its last reset is what an account's week had left as it last
-// reset, whatever the period, and the day its week ran out where it reached
-// its week's limit then: none of every account's, and none where none of
-// its weeks ended in the six weeks.
 func TestLeftAtItsLastResetIsItsLastWeeksWhateverThePeriod(t *testing.T) {
 	days := daysFrom("2026-09-20",
 		day("2026-09-23", windowsDay{limits: []ledger.Limit{limit("7d", "2026-09-23", "18:00"), limit("5h", "2026-09-27", "12:00")}}.of("work")),
@@ -373,11 +315,8 @@ func TestLeftAtItsLastResetIsItsLastWeeksWhateverThePeriod(t *testing.T) {
 	}
 }
 
-// Left at its last reset, and the day the week ran out, are of a week that
-// ended among the six weeks' days and the week before them, the days from
-// Monday 24 August: an account idle since one ended before, in the two weeks
-// before those that Weeks judges too, or the days read before them, has
-// neither, as Compare says "—".
+// The days read begin Monday 24 August, so a week that ended before it gives
+// neither.
 func TestLeftAtItsLastResetIsOfAWeekEndedInTheSixWeeksOrTheWeekBefore(t *testing.T) {
 	tests := []struct {
 		name, ended, left, ranOut string
@@ -400,9 +339,6 @@ func TestLeftAtItsLastResetIsOfAWeekEndedInTheSixWeeksOrTheWeekBefore(t *testing
 	}
 }
 
-// The widest name a version is given is the version table's widest, or the
-// id of a model the table prices and doesn't name, claude- taken off, as one
-// the config prices.
 func TestTheWidestVersionNameIsOfEveryModelTheTablePrices(t *testing.T) {
 	pricing := func(ids ...string) ledger.Table {
 		table := ledger.Pricing
@@ -435,8 +371,6 @@ func TestTheWidestVersionNameIsOfEveryModelTheTablePrices(t *testing.T) {
 	}
 }
 
-// The page's limited windows are every window any row records a limit of,
-// every account's among them, each once.
 func TestThePagesLimitedWindowsAreEveryRowsLimits(t *testing.T) {
 	page := views.AccountsPage{
 		Rows: []views.AccountsRow{
@@ -450,11 +384,7 @@ func TestThePagesLimitedWindowsAreEveryRowsLimits(t *testing.T) {
 	}
 }
 
-// Over the last 12 months, Accounts counts the days the Year counts as LAST
-// 12 MONTHS, and prices them alike, 12 months of plans whole, or from the
-// ledger's first day where it began part-way through them: every account's
-// requests, worth and against its price are the Year's, the day before the
-// 12 months left out of both. Work's Ultra and side's Pro cost $220 a month.
+// Work's Ultra and side's Pro are $220 a month.
 func TestAccountsOverTwelveMonthsAreTheYearsLastTwelveMonths(t *testing.T) {
 	requests := []ledger.Summary{
 		day("2025-10-07", account("work", sent("claude-opus-5-5", 5, inputUsage))),
@@ -497,11 +427,6 @@ func TestAccountsOverTwelveMonthsAreTheYearsLastTwelveMonths(t *testing.T) {
 	}
 }
 
-// The days read for the last 12 months reach back the week before any
-// period's first day, so Accounts' page over the last 12 months, built of
-// them, counts an account idle since its week reset on their first day as
-// history --since does, from the days before them too: the week it ran out
-// on Friday 3 October 2025, and had none left as it reset.
 func TestTwelveMonthsOfTheDaysReadTellARunBegunBeforeThem(t *testing.T) {
 	days := daysFrom("2025-09-01",
 		day("2025-10-03", windowsDay{limits: []ledger.Limit{limit("7d", "2025-10-03", "18:00")}}.of("work")),

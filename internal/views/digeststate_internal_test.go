@@ -15,12 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// digestWorlds are the generated worlds whose sessions are stored at the end
-// of each day they ran and restored onto each later day: those the stored
-// request's tests decode, a page's among other sessions', some of whose
-// lines have no id; a session whose requests never say their class, as a
-// Claude Code from before they did sends them; and one whose requests start
-// saying it on 8 October, its second day.
 var digestWorlds = append(slices.Clip(storedWorlds), []struct {
 	name  string
 	lines func(seed uint64) []ledger.Line
@@ -34,9 +28,6 @@ var digestWorlds = append(slices.Clip(storedWorlds), []struct {
 	}},
 }...)
 
-// unclassedWhere is lines, none of those unsaid reports true of saying its
-// class or its subagent, as a Claude Code from before requests said them
-// sends them.
 func unclassedWhere(lines []ledger.Line, unsaid func(l *ledger.Line) bool) []ledger.Line {
 	for i := range lines {
 		if unsaid(&lines[i]) {
@@ -46,22 +37,13 @@ func unclassedWhere(lines []ledger.Line, unsaid func(l *ledger.Line) bool) []led
 	return lines
 }
 
-// digestSeeds is how many seeds of each world the round trip runs.
 const digestSeeds = 30
 
-// pricedAs are the price tables a round trip's states are built with, and
-// those they're restored and read whole with, by a name for the moment they
-// make.
 type pricedAs struct {
 	name        string
 	built, read ledger.Table
 }
 
-// digestPrices are the tables the round trip runs with: dated, a dated
-// change of Claude Opus 5.5's writes to the cache, as changingPrices has it
-// from the worlds' second day, built and read with; and the built-in table,
-// read with the config's prices of those writes in place of its own, as an
-// override prices every day alike.
 func digestPrices(t *testing.T, dated ledger.Table) []pricedAs {
 	t.Helper()
 	overridden, passed := ledger.Pricing.With(config.Prices{Models: map[string]config.ModelPrices{foldOpus: {CacheWrite5m: new(7.5), CacheWrite1h: new(12.0)}}})
@@ -74,13 +56,6 @@ func digestPrices(t *testing.T, dated ledger.Table) []pricedAs {
 	}
 }
 
-// A session stored as it stands at the end of each day it ran, through the
-// bytes a digest holds, then restored onto each later day and told on with
-// its requests since, as the store tells them, is the session read whole on
-// that day, sealed at the same horizon on it: flights aside, as a restored
-// session holds none. Of generated worlds whose sessions run over several
-// days, built with one price table and read with another, meeting each of
-// the hard moments tripMoments names.
 func TestASessionRestoredFromItsStateIsTheSessionReadWhole(t *testing.T) {
 	met := make(map[string]bool)
 	prices := digestPrices(t, changingPrices())
@@ -111,7 +86,6 @@ func TestASessionRestoredFromItsStateIsTheSessionReadWhole(t *testing.T) {
 	}
 }
 
-// sessionsIn are the ids of the sessions of lines' requests, in order.
 func sessionsIn(lines []ledger.Line) []string {
 	var ids []string
 	for i := range lines {
@@ -122,10 +96,6 @@ func sessionsIn(lines []ledger.Line) []string {
 	return slices.Compact(slices.Sorted(slices.Values(ids)))
 }
 
-// restoring is a generated session as the round trip stores and restores
-// it: named by its world, seed, id and tables; its lines, as filed, and its
-// requests, decoded once, unpriced, in order; and the hard moments the round
-// trips met.
 type restoring struct {
 	t        *testing.T
 	name     string
@@ -136,18 +106,12 @@ type restoring struct {
 	met      map[string]bool
 }
 
-// dayState is a session's state at the end of the day it's of: the session
-// read whole on the day, sealed at its end, and the state a digest's bytes
-// of it give back.
 type dayState struct {
 	day    LedgerDay
 	held   *heldSession
 	stored storedSession
 }
 
-// roundTrips stores the session at the end of each day it ran, and holds it,
-// restored onto each later day through the third after its last, to the
-// session read whole on that day, sealed at a moment on it the seed gives.
 func (r *restoring) roundTrips() {
 	r.t.Helper()
 	rng := rand.New(rand.NewPCG(r.seed, 12))
@@ -165,8 +129,6 @@ func (r *restoring) roundTrips() {
 	}
 }
 
-// days are the days from the one the session's first request arrived on
-// through the third after the one its last did.
 func (r *restoring) days() []LedgerDay {
 	first, last := r.requests[0].arrived(), r.requests[len(r.requests)-1].arrived()
 	var days []LedgerDay
@@ -176,22 +138,14 @@ func (r *restoring) days() []LedgerDay {
 	return days
 }
 
-// arrived are the session's requests that arrived from from until until, in
-// order, afresh.
 func (r *restoring) arrived(from, until time.Time) []heldRequest {
 	return slices.DeleteFunc(slices.Clone(r.requests), func(q heldRequest) bool { return q.arrived().Before(from) || !q.arrived().Before(until) })
 }
 
-// readWhole is the session read whole on the day given, as readOf reads it:
-// of its requests that arrived before until, each once, as distinct has
-// them, priced by prices on the day, sealed behind the horizon given.
 func (r *restoring) readWhole(until time.Time, prices ledger.Table, day LedgerDay, horizon instant) *heldSession {
 	return heldSessionOf(pricedAt(distinct(r.arrived(time.Time{}, until)), prices, day.Date), nil, prices, day, horizon, false)
 }
 
-// stateAt is the session's state at the end of the day given, read whole
-// with the table it's built with, stored, written as a digest's bytes and
-// read back.
 func (r *restoring) stateAt(day LedgerDay) dayState {
 	r.t.Helper()
 	end := dayfile.DayStart(day.Start, 1)
@@ -211,10 +165,6 @@ func (r *restoring) stateAt(day LedgerDay) dayState {
 	return dayState{day: day, held: held, stored: back}
 }
 
-// roundTrip restores the session's state from onto the day given, tells it
-// on with its requests since, each once, as distinct has them, priced on the
-// day, sealing it at the horizon given, and holds it to whole, the session
-// read whole on the day, noting the hard moments it meets.
 func (r *restoring) roundTrip(from dayState, day LedgerDay, horizon instant, whole *heldSession) {
 	r.t.Helper()
 	got, err := from.stored.restored(r.prices.read, day)
@@ -232,33 +182,22 @@ func (r *restoring) roundTrip(from dayState, day LedgerDay, horizon instant, who
 	r.note(trip{r: r, from: from, on: day, whole: whole})
 }
 
-// sameHeld reports whether two sessions the store holds are the same, but
-// for the flights of their requests that arrived on the day with the given
-// date or before it, those a session restored from its state at that day's
-// end holds none of.
 func sameHeld(a, b *heldSession, through string) bool {
 	x, y := *a, *b
 	x.flights, y.flights = flightsAfter(a.flights, through), flightsAfter(b.flights, through)
 	return reflect.DeepEqual(x, y)
 }
 
-// flightsAfter are those of flights of the days after the one with the given
-// date, afresh.
 func flightsAfter(flights map[string]heldFlights, date string) map[string]heldFlights {
 	after := maps.Clone(flights)
 	maps.DeleteFunc(after, func(d string, _ heldFlights) bool { return d <= date })
 	return after
 }
 
-// heldSaid is what a session the store holds tells, asked q: its horizon,
-// its counts, its open requests, and its sealed story and its story of them
-// all, as toldOfHeld has them.
 func heldSaid(s *heldSession, q foldQuery) string {
 	return fmt.Sprintf("horizon %v, counts %v, open %v,\nsealed %+v,\ntold %+v", s.horizon.time(), s.counts, flightsOf(s.open), toldOfHeld(s.sealed, q), toldOfHeld(s.story, q))
 }
 
-// trip is a round trip of a session: its state from, restored on the day
-// on, and the session read whole there.
 type trip struct {
 	r     *restoring
 	from  dayState
@@ -266,24 +205,18 @@ type trip struct {
 	whole *heldSession
 }
 
-// next is the day after the one the trip's state is of.
 func (tr trip) next() LedgerDay {
 	return Today(dayfile.DayStart(tr.from.day.Start, 1))
 }
 
-// onDay are the session's requests that arrived on the day given, as
-// restoring's arrived has them.
 func (tr trip) onDay(day LedgerDay) []heldRequest {
 	return tr.r.arrived(day.Start, dayfile.DayStart(day.Start, 1))
 }
 
-// stateMoves are the moves of the story the trip's state was built of.
 func (tr trip) stateMoves() []move {
 	return tr.from.held.sealed.moves
 }
 
-// wholeMove is the move of the session read whole made by the request that
-// made m, nil where it holds none.
 func (tr trip) wholeMove(m move) *move {
 	i := slices.IndexFunc(tr.whole.story.moves, func(w move) bool { return w.by == m.by })
 	if i < 0 {
@@ -292,8 +225,6 @@ func (tr trip) wholeMove(m move) *move {
 	return &tr.whole.story.moves[i]
 }
 
-// The hard moments of a round trip that the reads over digests meet too, of
-// a session resting on its state of a day D, read on a day T.
 const (
 	settledAfter = "a move on D settled by a request after midnight"
 	flightAcross = "a request in flight across midnight, arrived on D and ended on D+1"
@@ -302,8 +233,6 @@ const (
 	idlessLater  = "a request without an id, told on after D"
 )
 
-// tripMoments are the hard moments a round trip meets, each with what tells
-// a trip met it, of its state of a day D restored on a day T.
 var tripMoments = map[string]func(tr trip) bool{
 	settledAfter: func(tr trip) bool {
 		return slices.ContainsFunc(tr.stateMoves(), func(m move) bool { w := tr.wholeMove(m); return !m.settled && w != nil && w.settled })
@@ -337,14 +266,10 @@ var tripMoments = map[string]func(tr trip) bool{
 	},
 }
 
-// costedOtherwise is the moment of a round trip with the tables named that
-// restores a move whose cost on its day T is otherwise than it was as built
-// on its state's day D.
 func costedOtherwise(prices string) string {
 	return prices + ": a move costing otherwise on T than as built on D"
 }
 
-// note notes the hard moments tr meets.
 func (r *restoring) note(tr trip) {
 	for moment, meets := range tripMoments {
 		r.met[moment] = r.met[moment] || meets(tr)
@@ -356,22 +281,15 @@ func (r *restoring) note(tr trip) {
 	})
 }
 
-// digestDay is the day the tests of a single state store it on, and the
-// start of the day after it.
 func digestDay() (day LedgerDay, end time.Time) {
 	day = Today(foldDays[0])
 	return day, dayfile.DayStart(day.Start, 1)
 }
 
-// arrivedBefore are those of lines that arrived before until.
 func arrivedBefore(lines []ledger.Line, until time.Time) []ledger.Line {
 	return slices.DeleteFunc(slices.Clone(lines), func(l ledger.Line) bool { return !l.At.Before(until) })
 }
 
-// A session's state is stored only as it stands at the end of its day:
-// sealed at the start of the day after its own, none of its requests open,
-// its page tallied or not, what the page carries stored where it is. Any
-// other is refused, as its caller's fault.
 func TestASessionsStateIsStoredOnlyAsItStandsAtItsDaysEnd(t *testing.T) {
 	lines := generatedSession(2)
 	day, end := digestDay()
@@ -405,8 +323,6 @@ func TestASessionsStateIsStoredOnlyAsItStandsAtItsDaysEnd(t *testing.T) {
 	}
 }
 
-// A session's state is restored only onto a later day than its own, of a
-// date that's one: on its own day, or an earlier one, it's refused.
 func TestASessionsStateIsRestoredOnlyOntoALaterDay(t *testing.T) {
 	day, end := digestDay()
 	tests := []struct {
@@ -431,13 +347,6 @@ func TestASessionsStateIsRestoredOnlyOntoALaterDay(t *testing.T) {
 	}
 }
 
-// A restored session holds none of the flights of its requests, so a line
-// of its state's day given again, which it can't know, has it read whole:
-// on the day after, as the line is behind its horizon; on a later one,
-// unless it's its state's day read again whole, as many requests as it
-// holds of that day, which it places, taking none in, as the store places
-// a day read again before the one before its own. Read whole, it's told of
-// its lines, so never wrong.
 func TestARestoredSessionGivenALineOfItsDayAgainIsReadWholeOrPlacedByItsCount(t *testing.T) {
 	lines := generatedSession(2)
 	day, end := digestDay()
@@ -478,11 +387,6 @@ func TestARestoredSessionGivenALineOfItsDayAgainIsReadWholeOrPlacedByItsCount(t 
 	}
 }
 
-// A session named only by a count of tokens, which is none of its requests,
-// restored from its state onto a later day, its page tallied or not, is the
-// session read whole there: holding none open, as a read of no request
-// holds none, where a session of requests, every one sealed, holds them
-// empty.
 func TestASessionOfNoRequestRestoredFromItsStateIsTheSessionReadWhole(t *testing.T) {
 	day, end := digestDay()
 	counted := generatedSession(2)[0]
@@ -511,11 +415,6 @@ func TestASessionOfNoRequestRestoredFromItsStateIsTheSessionReadWhole(t *testing
 	}
 }
 
-// A session's stored state is the date of its day, its horizon, its story
-// and how many of its requests arrived each day, by short keys, every zero
-// left out: each request its story holds as a stored request holds it, and
-// each move with what settled it; never a worth, a move's cost, nor its
-// requests on its day, though it's priced.
 func TestASessionsStoredStateIsItsStoryAndCountsNeverAWorth(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	request := func(id string, after time.Duration, model, account, from, class string, usage int) ledger.Line {

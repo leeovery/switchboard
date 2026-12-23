@@ -14,19 +14,16 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// doingNames name what's done, for the tests to say it.
 var doingNames = map[views.Doing]string{
 	views.Idle: "idle", views.Asking: "asking", views.Answering: "answering",
 	views.Throttled: "throttled", views.Refused: "refused", views.Ended: "ended",
 }
 
-// said says what a is doing, its times in UTC, for the tests to compare.
 func said(a views.Activity) string {
 	return fmt.Sprintf("%s, %d characters, status %d, since %s, seen %s",
 		doingNames[a.Doing], a.Chars, a.Status, a.Since.UTC().Format(time.TimeOnly), a.LastSeen.UTC().Format(time.TimeOnly))
 }
 
-// saidOn says what each activity is doing, by its account.
 func saidOn(on map[string]views.Activity) map[string]string {
 	says := make(map[string]string, len(on))
 	for account, a := range on {
@@ -85,9 +82,6 @@ func TestWhatEachSessionIsDoingAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// At each moment the views have to tell what a session is doing at, its page
-// says what the List says it's doing: one rule, the stream told and the
-// router gone or probing alike.
 func TestASessionsPageDoesAsTheListSaysAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.SessionMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -107,9 +101,6 @@ func TestASessionsPageDoesAsTheListSaysAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// A session as a whole does what the busiest of its models does: answering,
-// asking, throttled, refused, then idle, as it's seen as late as any of them,
-// and idle since the latest of them.
 func TestASessionDoesWhatItsBusiestModelDoes(t *testing.T) {
 	asked := now.Add(-5 * time.Second)
 	doing := map[views.Doing]views.Told{
@@ -166,8 +157,6 @@ func TestASessionIsBusyWithARequestInFlightOrSeenInTheLastMinute(t *testing.T) {
 	}
 }
 
-// A refused session works, its request to be sent again elsewhere, as the
-// Switchboard's call keeps its id bold and its cord lit while it shows ✕.
 func TestASessionWorksWhileItAsksAnswersIsThrottledOrRefused(t *testing.T) {
 	works := map[views.Doing]bool{views.Asking: true, views.Answering: true, views.Throttled: true, views.Refused: true}
 	for doing, name := range doingNames {
@@ -179,10 +168,6 @@ func TestASessionWorksWhileItAsksAnswersIsThrottledOrRefused(t *testing.T) {
 	}
 }
 
-// What's in flight as last known, the router no longer answering, is never
-// at work now: it doesn't work, and is busy only where it was seen in the
-// last minute. It's said in the words it was, every way a view says it:
-// under way and waiting as it was, and never idle.
 func TestWhatsInFlightAsLastKnownIsSaidAsItWasNeverAtWorkNow(t *testing.T) {
 	for doing, name := range doingNames {
 		known := views.Activity{Doing: doing, Status: 429, Chars: 4936, LastSeen: now.Add(-time.Hour)}
@@ -212,10 +197,6 @@ func TestWhatsInFlightAsLastKnownIsSaidAsItWasNeverAtWorkNow(t *testing.T) {
 	}
 }
 
-// Where no router lists the sessions, as while it doesn't answer, what its
-// last listing had in flight is as last known, on every view alike: the
-// rows SESSIONS and Detail list, the Switchboard's calls, the List and a
-// session's page. While the router lists them, it's at work.
 func TestWhatTheLastListingHadInFlightIsAsLastKnownWhileNoRouterListsTheSessions(t *testing.T) {
 	routed := status.Session{ID: asking, Assignments: []status.Assignment{seatOn(opus, "opus", "side", status.ReasonNew, 3*time.Minute, time.Minute, status.Answering)}}
 	listing := []status.Session{routed}
@@ -248,10 +229,6 @@ func TestAnAnswersTokensSoFarAreItsCharactersAtFourAToken(t *testing.T) {
 	}
 }
 
-// With no router to list them, a session is idle till the IdleHour after its
-// last request, since its answer ended, as the router would list it still,
-// and ended after that; with a router listing the sessions running, one it
-// doesn't list has ended, however lately its last request came.
 func TestWithNoRouterASessionIsIdleTillAnHourAfterItsLastRequest(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -281,10 +258,6 @@ func TestWithNoRouterASessionIsIdleTillAnHourAfterItsLastRequest(t *testing.T) {
 	}
 }
 
-// With a router listing the sessions running, one it doesn't list does as
-// the live stream tells, where that has seen it at work within the IdleHour,
-// as a new one, its first line read before the router's listing at the next
-// look; and it has ended where the live stream hasn't.
 func TestASessionTheRouterDoesntListDoesAsTheLiveStreamTellsTillItHasntSeenItForAnHour(t *testing.T) {
 	sent, answered := now.Add(-time.Minute), now.Add(-30*time.Second)
 	asked := views.Told{Request: "r1", Session: early, Model: opus, Account: "work", Sent: sent, Heard: sent}
@@ -292,7 +265,7 @@ func TestASessionTheRouterDoesntListDoesAsTheLiveStreamTellsTillItHasntSeenItFor
 	done.Ended, done.Heard, done.Status = answered, answered, 200
 	tests := []struct {
 		name string
-		// before is how long before a minute ago its request came.
+		// before is counted from a minute ago, not from now.
 		before time.Duration
 		told   []views.Told
 		live   bool

@@ -15,12 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// yearOfPeaks are 60 weeks of work's and side's own weeks, each ending as
-// its calendar week does, the last on Monday 5 October, now's: work's at
-// its limit in the week of each month's first Monday, at 60% in the rest;
-// side's a tenth and a hundredth for each day of the month its Monday is,
-// so each month's fullest is its last; and this week's so far, work's 34%
-// and side's 78%.
+// Side's peak rises with the day of the month, so each month's fullest week is
+// its last.
 func yearOfPeaks() []ledger.Summary {
 	peaks := map[string][]float64{"work": make([]float64, 60), "side": make([]float64, 60)}
 	for i := range 60 {
@@ -38,8 +34,6 @@ func yearOfPeaks() []ledger.Summary {
 	return days
 }
 
-// reachingPage is Accounts' page over the period given of yearOfPeaks, of
-// work and side.
 func reachingPage(period views.Period) views.AccountsPage {
 	days := yearOfPeaks()
 	in := input(days)
@@ -47,10 +41,6 @@ func reachingPage(period views.Period) views.AccountsPage {
 	return views.NewPast(in, days).Accounts(period)
 }
 
-// Compare's WEEKS reaches over the weeks that begin in the period, this one
-// last, but never fewer than eight: a column a week, named on the axis
-// where its month starts; and at 12 months, a column a month, the months
-// the period touches, each named.
 func TestCompareReachesOverThePeriodsWeeks(t *testing.T) {
 	tests := []struct {
 		period                  views.Period
@@ -83,11 +73,6 @@ func TestCompareReachesOverThePeriodsWeeks(t *testing.T) {
 	}
 }
 
-// Each row's peaks in the reach, and the facts WEEKS says under them, are
-// Weeks' over the reach's weeks, never worked out again: over this week's
-// eight, Weeks' own page's, peaks and verdicts alike; this week's column
-// so far, still running; every account's peaks the mean of theirs, and its
-// limits the weeks some account was short.
 func TestTheReachsPeaksAndFactsAreWeeks(t *testing.T) {
 	days := yearOfPeaks()
 	in := input(days)
@@ -118,10 +103,6 @@ func TestTheReachsPeaksAndFactsAreWeeks(t *testing.T) {
 	}
 }
 
-// Over 12 weeks and 12 months, the facts are over the whole weeks the reach
-// is of, the 11 and 51 before this one; and at 12 months each month's column
-// is its fullest week's of those that begin in it, the month this week
-// began in holding it so far, where it's the only one.
 func TestTheReachAt12WeeksAnd12MonthsIsTheirWeeks(t *testing.T) {
 	if work := reachingPage(views.LengthTwelveWeeks.Now()).Rows[0].Reaching; work.Weeks != 11 || work.Limits != 2 {
 		t.Errorf("work's facts over 12 weeks are %s, want its limit hit in 2 of 11 whole weeks", verdictRead(work))
@@ -138,9 +119,6 @@ func TestTheReachAt12WeeksAnd12MonthsIsTheirWeeks(t *testing.T) {
 	}
 }
 
-// At 12 months a month is as full as its fullest week, at its cap where any
-// of its weeks is: September's weeks are work at its limit, side and
-// personal at 40%, then all three at 80%, 75% and 75%, its fullest.
 func TestAMonthAt12MonthsIsAtItsCapWhereAnyOfItsWeeksIs(t *testing.T) {
 	days := peaking(map[string][]float64{"work": {1, 0.8}, "side": {0.4, 0.75}, "personal": {0.4, 0.75}})
 	in := input(days)
@@ -155,10 +133,6 @@ func TestAMonthAt12MonthsIsAtItsCapWhereAnyOfItsWeeksIs(t *testing.T) {
 	}
 }
 
-// At 12 months the month this week falls in is as full as this week so far,
-// its fullest, but marked at its cap, not open, where another of its weeks
-// was short: it's 20 October, and October's first week was whole and short,
-// work at its limit and the rest at 30%; this week so far, all three at 60%.
 func TestTheMonthThisWeekFallsInIsMarkedWhereAnotherOfItsWeeksWasShort(t *testing.T) {
 	today := on("2026-10-20").Add(14 * time.Hour)
 	ended := func(date string, peaks ...float64) ledger.Summary {
@@ -193,13 +167,6 @@ func TestTheMonthThisWeekFallsInIsMarkedWhereAnotherOfItsWeeksWasShort(t *testin
 	}
 }
 
-// What an account's requests were worth is charted in the buckets Projects
-// charts a project's in, the finest first, but today's by the day, till
-// Hourly charts it by the hour, as the summaries hold no hours: this week's
-// by day, 30 days' and 12 weeks' by day and by week, 12 months' by week and
-// by month, its peak month named with its year where the period touches
-// two of its name; each chart's buckets summing to the row's worth, every
-// account's to theirs.
 func TestAnAccountsWorthIsChartedAsProjectsChartAProjects(t *testing.T) {
 	days := daysFrom("2025-09-01",
 		day("2025-11-03", account("work", sent("claude-opus-5-5", 2, inputUsage))),
@@ -250,15 +217,12 @@ func TestAnAccountsWorthIsChartedAsProjectsChartAProjects(t *testing.T) {
 	}
 }
 
-// chartFrom is a chart of WORTH BY as where it begins tells it: its unit,
-// how many buckets it has, and the date its first starts on.
 type chartFrom struct {
 	unit    views.BucketUnit
 	buckets int
 	first   string
 }
 
-// chartsFrom are the charts given, as chartFrom has them.
 func chartsFrom(charts views.WorthCharts) []chartFrom {
 	var from []chartFrom
 	for _, by := range charts {
@@ -267,10 +231,6 @@ func chartsFrom(charts views.WorthCharts) []chartFrom {
 	return from
 }
 
-// Where the work began part-way through the period, as a young pool's did,
-// each account's worth is charted from the day it began, no bucket before
-// it as a day of none, its first week the one that day falls in; where it
-// began before the period, the whole period is charted.
 func TestAnAccountsWorthIsChartedFromTheDayTheWorkBegan(t *testing.T) {
 	days := daysFrom("2026-10-02",
 		day("2026-10-05", account("work", sent("claude-opus-5-5", 1, inputUsage))),
@@ -301,12 +261,6 @@ func TestAnAccountsWorthIsChartedFromTheDayTheWorkBegan(t *testing.T) {
 	}
 }
 
-// Accounts' today, fed the tail's fold of it, charts each account's worth by
-// the hour its requests arrived in, and by two hours, as Projects charts a
-// project's, a request of no session among them, all accounts' every
-// account's, a session's request answered by no account among them; a fold
-// of another day, or any other period, leaves the page by the day, as the
-// summaries have it.
 func TestAccountsTodayIsChartedByTheHourOfTheTailsFold(t *testing.T) {
 	lines := slices.Concat(
 		projectAsks(repoSession, "/code/switchboard", "", "work", times(october(7, 9, 0), 2)...),
@@ -383,9 +337,6 @@ func TestAccountsTodayIsChartedByTheHourOfTheTailsFold(t *testing.T) {
 	}
 }
 
-// Today's hours count every request, as the day's summary does, those of no
-// session among them, so each row's hours sum to its worth, all accounts'
-// to theirs.
 func TestAccountsTodaysHoursSumToItsWorth(t *testing.T) {
 	lines := slices.Concat(
 		projectAsks(repoSession, "/code/switchboard", "", "work", times(october(7, 9, 0), 2)...),
@@ -419,8 +370,6 @@ func TestAccountsTodaysHoursSumToItsWorth(t *testing.T) {
 	}
 }
 
-// A request of no session that a later read of the tail gives again counts
-// once in today's hours, as a session's does.
 func TestARequestOfNoSessionGivenAgainCountsOnce(t *testing.T) {
 	line := projectAsks("", "/code/switchboard", "", "work", october(7, 10, 0))
 	days := views.ReadSessionDays(ledgerOfLines(), now.AddDate(0, 0, -1), now, views.PoolRead{}).

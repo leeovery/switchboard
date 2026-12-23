@@ -6,35 +6,18 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// DayTotals are a day's figures, as the Log's day rule says them, as history
-// reads the day's summary: its every account's totals over the day alone.
 type DayTotals struct {
-	// Date is the local day's date.
-	Date string
-	// Requests are its requests, as the ledger counts them; Sessions its
-	// sessions, each once, however many accounts it ran on; and Limits the
-	// limits its accounts reached.
+	Date                       string
 	Requests, Sessions, Limits int
-	// Worth is what its requests were worth, at today's prices.
 	Worth
 }
 
-// LedgerDates reads the summaries of the request ledger's days by their
-// dates, as a ledger.Follower does.
 type LedgerDates interface {
-	// DaysOn gives the summaries of the local days with the dates given,
-	// oldest first, each once, as LedgerDays' Days gives them from the
-	// earliest: none of a date before the first day the ledger holds or
-	// after today's.
+	// DaysOn gives the summaries of the dates given, oldest first, each once,
+	// with none for a date before the ledger's first day or after today.
 	DaysOn(dates []string) []ledger.Summary
 }
 
-// TotalsOn are the figures of the local days with the dates given, oldest
-// first, of those days alone as days reads them: a day's summary where the
-// ledger holds one that stands, else, as of today, and of a day not
-// summarised since lines came to be filed under it, the day summarised from
-// its lines as it's read; none of a date it holds no day of. Each is worked
-// out as history's totals are, priced at the prices of now's day.
 func TotalsOn(days LedgerDates, dates []string, now time.Time, prices ledger.Table) []DayTotals {
 	if len(dates) == 0 {
 		return nil

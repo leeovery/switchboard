@@ -7,10 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Each thing a session does has its words in each form: Said, row 6's and
-// the Switchboard's; State, the List's, its in-flight arrows left to the
-// row's mark; Short, SESSIONS'; and WaitingSaid, what a session's page
-// ends its newest turn's row in while it waits.
 func TestWhatASessionIsDoingIsSaidInEachForm(t *testing.T) {
 	now := local(14, 42, 7)
 	tests := []struct {
@@ -61,8 +57,6 @@ func TestWhatASessionIsDoingIsSaidInEachForm(t *testing.T) {
 	}
 }
 
-// A session's state under its day's rule says when it ended by the clock
-// alone, whatever day, as its rule names the day; else as State says it.
 func TestADaysStateSaysWhenItEndedByTheClockAlone(t *testing.T) {
 	now := local(14, 42, 7)
 	tests := []struct {

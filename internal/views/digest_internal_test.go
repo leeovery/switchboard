@@ -21,26 +21,17 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// chainSeeds is how many seeds of each world the chained digests run.
 const chainSeeds = 8
 
-// chainWorlds are the generated worlds the chained digests run: those the
-// stored request's tests decode, and a session running every day for a
-// week, so a state rests on a chain of several before it.
 var chainWorlds = append(slices.Clip(storedWorlds), struct {
 	name  string
 	lines func(seed uint64) []ledger.Line
 }{name: "a week of days", lines: everyDay})
 
-// everyDay is a generated session's lines, as generatedSession makes them,
-// and again a day later, and so on four times more, as dayAfterDay has them.
 func everyDay(seed uint64) []ledger.Line {
 	return dayAfterDay(generatedSession(seed), 5)
 }
 
-// dayAfterDay are lines, and again a day later, as movedOn moves them, and
-// so on, on as many days in all as given, each request of each day's its
-// own, in the order the ledger files them.
 func dayAfterDay(lines []ledger.Line, days int) []ledger.Line {
 	all := slices.Clone(lines)
 	for day := 1; day < days; day++ {
@@ -54,21 +45,6 @@ func dayAfterDay(lines []ledger.Line, days int) []ledger.Line {
 	return all
 }
 
-// Digests built by a real ledger day by day, each session's state chained on
-// its state of the last day before that named it, its page's part on that
-// state's, as the ledger's files hold them, are the sessions read whole:
-// each state restored onto each later day, and told on with the session's
-// lines since, as heldAsOf tells them, is the session read whole on that
-// day, sealed at the same horizon, flights aside, as a restored session
-// holds none; each state's page, restored from it and its chain of parts,
-// is the page folded whole at its day's end; and each session as a Follower
-// of the files gives it, resting on its newest state, or on its page, its
-// points of every account's answers of the days read after it, is the
-// session read whole through the same Follower, its page tallied alike. A
-// page resting on a state is refused, by the Digests or held paged, only as
-// its points can't take the days since in, and only of the sessions the
-// worlds build so, as takesSplits names them. Of the generated worlds, read
-// with tables other than the one the states are built with.
 func TestChainedDigestsAreTheSessionsReadWhole(t *testing.T) {
 	t.Parallel()
 	prices := digestPrices(t, changingPrices())
@@ -117,25 +93,15 @@ func TestChainedDigestsAreTheSessionsReadWhole(t *testing.T) {
 	}
 }
 
-// chainChecked is a chain of a world's digests, as checked: the longest
-// chain of states it holds, and how many states it restored onto a later
-// day and pages from their chains.
 type chainChecked struct {
 	chain                    *digestChain
 	chained, restored, paged int
 }
 
-// takesSplits are the sessions of the chained worlds, by world and id, whose
-// pages' points can't take a day in on the state of a day before it, as
-// takes can't, a model first reading a window only some models share:
-// pagedRun dates that two hours after its session's first request, of the
-// chain's seeds 2 and 6; of 6, on the day after its first, while it runs; of
-// 2, after its every request.
+// takesSplits are the pages whose points can't take a day in: a model first
+// reads a window only some models share.
 var takesSplits = []string{"pagedRun 6, session s"}
 
-// A state the Digests can't restore, as one spoiled, is folded past: the day
-// after it the session is handed again read whole, so every later day's
-// digest holds its state, the session read whole, and no day stays due.
 func TestADigestPastASpoiledStateHoldsTheSessionReadWhole(t *testing.T) {
 	prices := digestPrices(t, changingPrices())
 	var lines []ledger.Line
@@ -169,15 +135,6 @@ func TestADigestPastASpoiledStateHoldsTheSessionReadWhole(t *testing.T) {
 	}
 }
 
-// digestChain is a generated world written as a real ledger, digested day by
-// day, as the router's ledger digests it, by the views' Digests, as
-// recordedDigests records them: named by its world and seed; its lines, in
-// the order filed; its state directory; the ledger, by the clock at; how
-// many sessions a Follower gave resting on a state, and on a page, and each
-// of those on a page refused held paged, as samePaged has them; and how many
-// states the Digests folded on another, and each session they gave no state
-// of resting on one, as checkChained has them: each session by its world
-// and id.
 type digestChain struct {
 	t             *testing.T
 	name          string
@@ -194,16 +151,6 @@ type digestChain struct {
 	refused       []string
 }
 
-// recordedDigests are the views' Digests, each day handed a builder of them
-// recorded, by its date: as last handed; the states and parts they gave of
-// it, and the parts' times, by session, each with the base it was folded on,
-// nil for none; the sessions handed that they gave none of, as refusal has
-// each; and how many times a builder was handed one. What they give of a
-// day is changed as alter changes it, where it's set, before it's recorded;
-// but of the day with the date spoiled, where it's set, they give
-// spoiledState of each session, recording none. A day's sessions handed in
-// a pool alone, as ledger.DigestDay's In has it, are folded as the views'
-// Digests fold them, none of it recorded.
 type recordedDigests struct {
 	Digests
 	handed  map[string]ledger.DigestDay
@@ -217,17 +164,12 @@ type recordedDigests struct {
 	spoiled string
 }
 
-// refusal is a session handed a builder that gave none of it: the date of
-// the state it was handed resting on, "" for none; and, of one resting on a
-// state, whether its page's points take in the answers the builder took of
-// the days since, as takesSince has it, or why its state won't restore.
 type refusal struct {
 	base      string
 	takes     bool
 	restoring error
 }
 
-// newRecordedDigests are the views' Digests, recording none yet.
 func newRecordedDigests() *recordedDigests {
 	return &recordedDigests{
 		handed: make(map[string]ledger.DigestDay), states: make(map[string]map[string]json.RawMessage), parts: make(map[string]map[string]json.RawMessage),
@@ -235,25 +177,18 @@ func newRecordedDigests() *recordedDigests {
 	}
 }
 
-// spoiledState is a state as one edited by hand might be: JSON, but of
-// another day than its digest's, so it won't restore.
+// A state of another day than its digest's won't restore.
 const spoiledState = `{"d":"2000-01-01"}`
 
-// Builder gives a builder of a day's digest as the views' Digests give one,
-// each day it's handed recorded, as recordedDay has it.
 func (r *recordedDigests) Builder() ledger.DigestBuilder {
 	return recordedDay{DigestBuilder: r.Digests.Builder(), r: r}
 }
 
-// recordedDay is a builder of a day's digest by the views' Digests, whose
-// day handed is recorded by r.
 type recordedDay struct {
 	ledger.DigestBuilder
 	r *recordedDigests
 }
 
-// Digest gives what the views' builder gives of day, recording both, or
-// spoiled states, of the day spoiled.
 func (b recordedDay) Digest(ctx context.Context, day ledger.DigestDay) (map[string]ledger.Folded, error) {
 	if day.In != nil {
 		return b.DigestBuilder.Digest(ctx, day)
@@ -284,9 +219,6 @@ func (b recordedDay) Digest(ctx context.Context, day ledger.DigestDay) (map[stri
 	return folded, err
 }
 
-// refusalOf is the session with the given id that from gives, which the
-// builder gave none of on day, as refusal has it, of the answers the builder
-// took.
 func (b recordedDay) refusalOf(id string, from ledger.SessionFrom, day ledger.DigestDay) refusal {
 	r := refusal{base: from.BaseDate()}
 	if from.Base != nil {
@@ -295,8 +227,6 @@ func (b recordedDay) refusalOf(id string, from ledger.SessionFrom, day ledger.Di
 	return r
 }
 
-// recorded is what byDate records of the day with the given date, by
-// session, made where it records none yet.
 func recorded[T any](byDate map[string]map[string]T, date string) map[string]T {
 	if byDate[date] == nil {
 		byDate[date] = make(map[string]T)
@@ -304,12 +234,8 @@ func recorded[T any](byDate map[string]map[string]T, date string) map[string]T {
 	return byDate[date]
 }
 
-// quiet is a logger of nothing.
 var quiet = slog.New(slog.DiscardHandler)
 
-// newDigestChain writes lines as the ledger files them, each under the day
-// it arrived on, in a state directory of the test's own, and opens the
-// ledger there, digesting with recordedDigests.
 func newDigestChain(t *testing.T, name string, seed uint64, lines []ledger.Line) *digestChain {
 	t.Helper()
 	c := &digestChain{t: t, name: name, seed: seed, lines: lines, state: t.TempDir(), digests: newRecordedDigests()}
@@ -330,17 +256,11 @@ func newDigestChain(t *testing.T, name string, seed uint64, lines []ledger.Line)
 	return c
 }
 
-// opened is the ledger in the chain's state directory, opened as the router
-// opens it, by the chain's clock, digesting with its recordedDigests.
 func (c *digestChain) opened() *ledger.Ledger {
 	return ledger.Open(ledger.Dir(c.state), 400*24*time.Hour, func() time.Time { return c.at }, ledger.HistoryIn(readings.Files(readings.Dir(c.state), quiet)),
 		ledger.CapsOf(nil, nil), quiet, ledger.Digesting(c.digests))
 }
 
-// cloned is a chain of c's lines, as the test given holds it, in a state
-// directory of its own holding a copy of c's files, its ledger opened
-// there afresh, its clock where c's is: so each of several tests upsets
-// the same days, built once.
 func (c *digestChain) cloned(t *testing.T) *digestChain {
 	t.Helper()
 	clone := &digestChain{t: t, name: c.name, seed: c.seed, lines: c.lines, state: t.TempDir(), at: c.at, digests: newRecordedDigests()}
@@ -351,8 +271,6 @@ func (c *digestChain) cloned(t *testing.T) *digestChain {
 	return clone
 }
 
-// file files lines, in their order, under the local day with the given
-// date, after those filed there before, whenever each arrived.
 func (c *digestChain) file(date string, lines ...ledger.Line) {
 	c.t.Helper()
 	var data []byte
@@ -376,19 +294,14 @@ func (c *digestChain) file(date string, lines ...ledger.Line) {
 	}
 }
 
-// dayPath is where the ledger files the lines of the local day with the
-// given date, as it names its plain file.
 func (c *digestChain) dayPath(date string) string {
 	return filepath.Join(ledger.Dir(c.state), "requests-"+date+".jsonl")
 }
 
-// digestPath is where the ledger keeps the digest of the local day with the
-// given date, as it names one.
 func (c *digestChain) digestPath(date string) string {
 	return filepath.Join(ledger.Dir(c.state), "digest-"+date+".json.gz")
 }
 
-// gunzipped is data inflated.
 func gunzipped(t *testing.T, data []byte) []byte {
 	t.Helper()
 	r, err := gzip.NewReader(bytes.NewReader(data))
@@ -402,7 +315,6 @@ func gunzipped(t *testing.T, data []byte) []byte {
 	return plain
 }
 
-// gzipped is data deflated, as the ledger writes a digest.
 func gzipped(t *testing.T, data []byte) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -417,8 +329,6 @@ func gzipped(t *testing.T, data []byte) []byte {
 	return b.Bytes()
 }
 
-// days are the days from the one after the first line arrived on through
-// the third after the one the last did.
 func (c *digestChain) days() []LedgerDay {
 	first := slices.MinFunc(c.lines, func(a, b ledger.Line) int { return a.At.Compare(b.At) }).At
 	last := slices.MaxFunc(c.lines, func(a, b ledger.Line) int { return a.At.Compare(b.At) }).At
@@ -429,19 +339,12 @@ func (c *digestChain) days() []LedgerDay {
 	return days
 }
 
-// by sets the world's clock to at, and has the router's round summarise,
-// and its digester digest, the days that have ended by then, as they would
-// have.
 func (c *digestChain) by(at time.Time) {
 	c.at = at
 	c.ledger.SummariseEnded(at)
 	c.ledger.DigestEnded(c.t.Context(), at)
 }
 
-// digestDayByDay has the ledger, at half past one of each day, summarise
-// and digest the days that have ended, as the router's round and its
-// digester do, so each day's digest is built once, the day after it, on the
-// one before it; then doing on each day what then does.
 func (c *digestChain) digestDayByDay(then func(day LedgerDay)) {
 	c.t.Helper()
 	for _, day := range c.days() {
@@ -454,21 +357,10 @@ func (c *digestChain) digestDayByDay(then func(day LedgerDay)) {
 	}
 }
 
-// filedOn reports whether a line is filed on the day with the given date.
 func (c *digestChain) filedOn(date string) bool {
 	return slices.ContainsFunc(c.lines, func(l ledger.Line) bool { return dayfile.DateOf(l.At) == date })
 }
 
-// checkChained checks the Digests gave each state of a session folded on the
-// state they gave of it on the last day before that named it, its bytes as
-// given, or on none where no day before named it; or, where they gave none
-// of the session handed resting on that state, only as its page's points
-// couldn't take the days since in, as takesSince has it, on none, the
-// session handed again read whole; and that they gave a state of every
-// session handed them, each with a part. It counts the states folded on
-// another, and names each session given none resting on a state by its
-// world and id, as refused has them. It returns how many states the
-// longest chain of them holds.
 func (c *digestChain) checkChained() int {
 	c.t.Helper()
 	last := make(map[string]string)
@@ -511,12 +403,6 @@ func (c *digestChain) checkChained() int {
 	return slices.Max(slices.Concat([]int{0}, slices.Collect(maps.Values(chains))))
 }
 
-// checkRestored checks each state the Digests gave, restored onto each later
-// day and told on with the session's lines filed since, as heldAsOf has it,
-// read with each of the tables given, is the session read whole on that
-// day, as readOf reads it, sealed at the same horizon, a moment on the day
-// the seed gives: flights aside, as sameHeld has them. It returns how many
-// it restored.
 func (c *digestChain) checkRestored(prices []pricedAs) int {
 	c.t.Helper()
 	rng := rand.New(rand.NewPCG(c.seed, 13))
@@ -544,12 +430,6 @@ func (c *digestChain) checkRestored(prices []pricedAs) int {
 	return restored
 }
 
-// checkPaged checks the page each state the Digests gave a part with holds,
-// restored with its chain of parts, as they gave each, from the part of a
-// state folded on none, onto the day after its own, as restoredFrom has it,
-// is the page folded whole at its day's end, of every line of the session's
-// by then, and every account's answers of the days through it. It returns
-// how many it restored.
 func (c *digestChain) checkPaged() int {
 	c.t.Helper()
 	restored := 0
@@ -576,10 +456,6 @@ func (c *digestChain) checkPaged() int {
 	return restored
 }
 
-// chainOf is the chain of parts of the state the Digests gave of the session
-// with the given id on the day with the given date, oldest first: from the
-// part of a state folded on none, then that of each folded on the one
-// before, each with its times, as they gave each.
 func (c *digestChain) chainOf(date, id string) []ledger.SessionPart {
 	var chain []ledger.SessionPart
 	for date != "" {
@@ -590,24 +466,16 @@ func (c *digestChain) chainOf(date, id string) []ledger.SessionPart {
 	return chain
 }
 
-// answers are every account's answers of the world's lines filed on the day
-// with the given date and before, by date, as answeredOf has each of the
-// page of the session with the given id.
 func (c *digestChain) answers(id, through string) map[string][]answered {
 	byDate := linesByDate(c.lines)
 	maps.DeleteFunc(byDate, func(date string, _ []ledger.Line) bool { return date > through })
 	return answersOf(byDate, id)
 }
 
-// baseOf is a base of the state given, as the digest of the local day with
-// the given date holds it.
 func baseOf(date string, state json.RawMessage) *ledger.SessionBase {
 	return &ledger.SessionBase{Date: date, State: state}
 }
 
-// filed are the lines of the session with the given id filed on the days
-// after the one with the date from through the one with the date through,
-// in the order filed.
 func (c *digestChain) filed(id, from, through string) []ledger.Line {
 	return slices.DeleteFunc(slices.Clone(c.lines), func(l ledger.Line) bool {
 		date := dayfile.DateOf(l.At)
@@ -615,16 +483,6 @@ func (c *digestChain) filed(id, from, through string) []ledger.Line {
 	})
 }
 
-// checkFollowed checks each session of the world as a Follower of the
-// ledger's files gives it at now, resting on the newest state that stands
-// for it, held as heldAsOf holds it on the day now falls on, priced as each
-// of the tables given reads, sealed at the horizon of now, is the session
-// the same Follower gives read whole, as readOf reads it: flights aside,
-// through the day of the state it rests on. And as it gives it resting on
-// its page, as RestOnPage has it, held paged, its points of every account's
-// answers the read took, is the session read whole, its page of every
-// account's answers that read took, as samePaged has them: priced as the
-// first of the tables reads, as a page holds nothing priced.
 func (c *digestChain) checkFollowed(now time.Time, prices []pricedAs) {
 	c.t.Helper()
 	ids := sessionsIn(c.lines)
@@ -655,14 +513,6 @@ func (c *digestChain) checkFollowed(now time.Time, prices []pricedAs) {
 	}
 }
 
-// samePaged checks from, the session with the given id resting on its page
-// as what names it says, held paged on the day given behind horizon, as
-// heldAsOf holds it, its points of the answers taken, is want, the session
-// read whole, its page tallied: flights aside, through the day of the state
-// it rests on, as sameHeld has them, and its page as samePage has it. Where
-// it rests on a state, but heldAsOf refuses it, it's refused only as its
-// points can't take the days since in, as takesSince has it, and named
-// among those refused.
 func (c *digestChain) samePaged(id, what string, from ledger.SessionFrom, answers takenAnswers, prices ledger.Table, day LedgerDay, horizon instant, want *heldSession) {
 	c.t.Helper()
 	through := from.BaseDate()
@@ -687,11 +537,6 @@ func (c *digestChain) samePaged(id, what string, from ledger.SessionFrom, answer
 	}
 }
 
-// takesSince reports whether the page from rests on, the page of the session
-// with the given id, its state restored onto the day d to fold, as
-// restoredFrom has it, whose points need none of its chain's times, takes in
-// the answers taken of each day after its state's, as tookDays has them; or
-// why it won't restore.
 func takesSince(id string, from ledger.SessionFrom, answers takenAnswers, d LedgerDay) (bool, error) {
 	s, err := restoredFrom(from, ledger.Pricing, d, pageToFold)
 	if err != nil {
@@ -701,9 +546,6 @@ func takesSince(id string, from ledger.SessionFrom, answers takenAnswers, d Ledg
 	return takes, nil
 }
 
-// same checks got, a session held as what names it says, is want, the
-// session read whole, as sameHeld has them, flights through the day with the
-// given date aside.
 func (c *digestChain) same(what string, got, want *heldSession, through string) {
 	c.t.Helper()
 	if !sameHeld(got, want, through) {
@@ -712,11 +554,6 @@ func (c *digestChain) same(what string, got, want *heldSession, through string) 
 	}
 }
 
-// A session as of a day is held as the store would hold it had it read
-// every line of it whole: resting on no base, of its lines; resting on its
-// state at an earlier day's end, of that and its lines since. Its page
-// tallied, it's the page read whole too: resting on its state, restored with
-// its part of that day, its points taking in the answers of the days since.
 func TestASessionAsOfADayIsHeldAsReadWhole(t *testing.T) {
 	lines := generatedSession(2)
 	day, end := digestDay()
@@ -767,9 +604,6 @@ func TestASessionAsOfADayIsHeldAsReadWhole(t *testing.T) {
 	}
 }
 
-// answersOf returns the answers byDate holds, by the date of the day whose
-// files hold them, each answered as answeredOf has it, those of the session
-// with the given id its own: as a read's takenAnswers give them of a page.
 func answersOf(byDate map[string][]ledger.Line, id string) map[string][]answered {
 	answers := make(map[string][]answered, len(byDate))
 	for date, lines := range byDate {
@@ -782,9 +616,6 @@ func answersOf(byDate map[string][]ledger.Line, id string) map[string][]answered
 	return answers
 }
 
-// answersTaken returns the answers a read of the lines byDate holds takes,
-// by the date of the day whose files hold them, each line taken as
-// takenAnswers takes it, in the order byDate holds them.
 func answersTaken(byDate map[string][]ledger.Line) takenAnswers {
 	taken := make(takenAnswers)
 	for date, lines := range byDate {
@@ -795,8 +626,6 @@ func answersTaken(byDate map[string][]ledger.Line) takenAnswers {
 	return taken
 }
 
-// linesByDate are lines by the date of the day each arrived on, as the
-// ledger files them, in their order.
 func linesByDate(lines []ledger.Line) map[string][]ledger.Line {
 	byDate := make(map[string][]ledger.Line)
 	for _, l := range lines {
@@ -806,8 +635,6 @@ func linesByDate(lines []ledger.Line) map[string][]ledger.Line {
 	return byDate
 }
 
-// stateOf is the state of the session of lines at the end of the day d, as
-// a day's digest keeps it, as foldedAsOf folds it, of its lines alone.
 func stateOf(t *testing.T, lines []ledger.Line, d LedgerDay) json.RawMessage {
 	t.Helper()
 	f, err := foldedAsOf(lines[0].Session, ledger.SessionFrom{Lines: lines}, nil, d)
@@ -817,10 +644,6 @@ func stateOf(t *testing.T, lines []ledger.Line, d LedgerDay) json.RawMessage {
 	return f.State
 }
 
-// A session resting on a base is held only behind a horizon at its base's
-// own, the end of its base's day, or after it, where it's held as read
-// whole: behind an earlier one, the base holds sealed what a whole read
-// holds open, so that's an error, for its caller to read it whole.
 func TestASessionAsOfADayIsHeldOnABaseOnlyFromTheBasesEnd(t *testing.T) {
 	lines := generatedSession(2)
 	day, end := digestDay()
@@ -861,8 +684,6 @@ func TestASessionAsOfADayIsHeldOnABaseOnlyFromTheBasesEnd(t *testing.T) {
 	}
 }
 
-// A session whose base won't decode, or restore onto the day it's held on,
-// isn't held: that's an error, for its caller to read it whole.
 func TestASessionAsOfADayIsntHeldOnABaseThatWontRestore(t *testing.T) {
 	day, end := digestDay()
 	state := stateOf(t, arrivedBefore(generatedSession(2), end), day)
@@ -888,11 +709,6 @@ func TestASessionAsOfADayIsntHeldOnABaseThatWontRestore(t *testing.T) {
 	}
 }
 
-// The Digests give a state of each session handed them but those they can't
-// hold as of the day's end: one whose base won't decode, or restore, or one
-// with a request arrived after the day, as a change of time zone files one.
-// Those are left out, for their readers to read whole, and no error is
-// given: the others' states are kept.
 func TestDigestsLeaveOutASessionTheyCantHoldAsOfTheDaysEnd(t *testing.T) {
 	day, end := digestDay()
 	lines := generatedSession(2)
@@ -920,7 +736,6 @@ func TestDigestsLeaveOutASessionTheyCantHoldAsOfTheDaysEnd(t *testing.T) {
 	}
 }
 
-// The Digests give no state once their context has ended, but its error.
 func TestDigestsFailOnceTheirContextEnds(t *testing.T) {
 	day, end := digestDay()
 	ctx, cancel := context.WithCancel(t.Context())

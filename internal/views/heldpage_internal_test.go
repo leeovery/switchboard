@@ -11,11 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// Past midnight, before a feed of the store rolls its session on, a held
-// page is built of its session rolled on to the new day as it's looked at,
-// as the store rolls a look at a later day: the page the feed then gives,
-// which rolls the session held, its prices alike on both days. A look of
-// the day before, as a ledger yet to turn gives, never rolls it back.
 func TestAHeldPagePastMidnightIsBuiltAsTheFeedThatRollsItGives(t *testing.T) {
 	before := time.Date(2026, 10, 7, 23, 50, 0, 0, time.Local)
 	after := before.Add(20 * time.Minute)
@@ -39,11 +34,6 @@ func TestAHeldPagePastMidnightIsBuiltAsTheFeedThatRollsItGives(t *testing.T) {
 	}
 }
 
-// A page's story tells when its sealed requests went upstream as they were
-// sealed, making only its open requests' times as it's built, copying none
-// sealed: built of 500 requests sealed and one open, its page allocates as
-// often as of 50, and less than a byte more for each sealed beyond them, and
-// tells each.
 func TestAPagesStoryMakesItsSealedRequestsTimesOnce(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 0, 0, 0, time.Local)
 	built := func(n int) (BuiltPage, func()) {
@@ -76,8 +66,6 @@ func TestAPagesStoryMakesItsSealedRequestsTimesOnce(t *testing.T) {
 	}
 }
 
-// bytesPerRun is how many bytes f allocates a run, the least of a few
-// tries, as what else runs meanwhile allocates too.
 func bytesPerRun(f func()) int64 {
 	least := int64(math.MaxInt64)
 	var before, after runtime.MemStats
@@ -92,12 +80,6 @@ func bytesPerRun(f func()) int64 {
 	return least
 }
 
-// A page's points of a run of days that ended before yesterday hold none of
-// its answers, those in flight at its last midnight among them: of a
-// session last run the day before yesterday, its answer read after that
-// midnight is taken in, its points as read whole, and let go. A request of
-// its own of yesterday, filed late, would have joined the run, so the
-// session is read whole again.
 func TestAPagesPointsOfARunEndedBeforeYesterdayHoldNoneOfItsAnswers(t *testing.T) {
 	last := time.Date(2026, 10, 4, 23, 50, 0, 0, time.Local)
 	reset := strconv.FormatInt(last.Add(3*time.Hour).Unix(), 10)
@@ -124,12 +106,9 @@ func TestAPagesPointsOfARunEndedBeforeYesterdayHoldNoneOfItsAnswers(t *testing.T
 	}
 }
 
-// A page's points take another session's answers in working out only what
-// isn't sealed: holding its session's every answer sealed, they let go of
-// them all, and take another's in allocating as much whether they sealed 50
-// or 500. Each rise is shared among the requests that ended before it, the
-// sealed among them: another's answer on work between the session's two
-// takes its share of work's 5-hour from 5 points to 3.
+// Each rise is shared among the requests ended before it, so another's answer
+// between the session's two takes its share of work's 5-hour from 5 points to
+// 3.
 func TestAPagesPointsTakeAReadInWorkingOutOnlyWhatsOpen(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	day := Today(at)

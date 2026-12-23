@@ -10,22 +10,9 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// storedPage is a page's tally as a day's digest carries it in its session's
-// state, sealed at the end of its day as the store seals it: all of it but
-// its turns, its agents first seen and when its requests went upstream,
-// which its parts hold, as storedPart and storedTimes have them; of each of
-// those, how many there are, for its parts to give exactly. Each of the rest
-// as the tally holds it: whether a request in none is in flight; whether
-// it's taken one in, its first and last; its idle gaps folded and when it
-// last came back after one; whether its own conversation tells its
-// stretches, and its stretches of every request and of its own
-// conversation's; where its models went last; its accounts, why each model
-// goes where it does, and its totals, each with what it spent in
-// ledger.Spent's own stored form; the requests that may still be in flight
-// as the next arrives; and its points, as storedPointing has them. Not its
-// prompts' turns, worked out of its turns as it's restored, nor what a copy
-// of it takes in. Its times are as storedTime has them. Its keys are short
-// and its zeros left out.
+// storedPage is a page's tally as stored in its session's state. Its turns,
+// agents and upstream times are in its parts, and only counted here. In all
+// these stored forms keys are short and zeros left out.
 type storedPage struct {
 	Turns     int                   `json:"tn,omitzero"`
 	Agents    int                   `json:"ag,omitzero"`
@@ -46,38 +33,26 @@ type storedPage struct {
 	Points    storedPointing        `json:"pt,omitzero"`
 }
 
-// storedFold is an idle gap a page's tally folded, as its stored form holds
-// it: from its last request before it to its first after.
 type storedFold struct {
 	From *storedInstant `json:"f,omitempty"`
 	To   *storedInstant `json:"t,omitempty"`
 }
 
-// storedStretching is a page's stretches as its stored form holds them, and
-// whether the last is still to be placed on an account.
 type storedStretching struct {
 	Stretches []storedStretch `json:"s,omitempty"`
 	Open      bool            `json:"o,omitzero"`
 }
 
-// storedStretch is a stretch as a page's stored form holds it: its account
-// and when it began.
 type storedStretch struct {
 	Account string         `json:"a,omitempty"`
 	From    *storedInstant `json:"f,omitempty"`
 }
 
-// storedGo is where a model of a page's went last, as its stored form holds
-// it: the model and the account. Why, and since when, are worked out as the
-// page is built.
 type storedGo struct {
 	Model   string `json:"m,omitempty"`
 	Account string `json:"a,omitempty"`
 }
 
-// storedAccountSums are what a page's lines that went to an account sum, as
-// its stored form holds them: the account, when the first and the last of
-// them arrived, how many there are, and what they spent.
 type storedAccountSums struct {
 	Account  string         `json:"ac,omitempty"`
 	From     *storedInstant `json:"f,omitempty"`
@@ -86,17 +61,12 @@ type storedAccountSums struct {
 	Spent    ledger.Spent   `json:"sp,omitzero"`
 }
 
-// storedKept is what a model's lines tell of why it goes where it does, as
-// a page's stored form holds it, as keptLines has it.
 type storedKept struct {
 	Account string `json:"a,omitempty"`
 	Came    string `json:"c,omitempty"`
 	Kept    string `json:"k,omitempty"`
 }
 
-// storedSums are a page's totals as its stored form holds them: how many
-// lines it has, what they spent, and the tokens they read from the cache,
-// and sent.
 type storedSums struct {
 	Requests int          `json:"r,omitzero"`
 	Spent    ledger.Spent `json:"sp,omitzero"`
@@ -104,24 +74,14 @@ type storedSums struct {
 	Sent     int          `json:"s,omitzero"`
 }
 
-// storedPart is what a fold of a page's day added to the tally it was
-// folded on, as the day's parts file keeps it: each turn it took a request
-// into, or began, as it is after, by its index; and each agent first seen,
-// with the prompt of its first request. When the requests it sealed went
-// upstream, oldest first, it keeps apart, as storedTimes has them, in a
-// member of their own after its own, as ledger.Folded's Times, so a fold
-// resting on the page reads none of them, as it needs only how many there
-// are, which the page's state carries. A fold on no tally adds all of it.
-// Not the date of the state it was folded on, which the digest pointing at
-// it names. Its keys are short and its zeros left out.
+// storedPart is what a fold of a day added to the tally it was folded on. The
+// times it sealed are a member of their own, so a fold resting on the page
+// reads none of them.
 type storedPart struct {
 	Turns  []storedTurn      `json:"t,omitempty"`
 	Agents map[string]string `json:"a,omitempty"`
 }
 
-// storedTurn is a turn as a page's part holds it: its index among the
-// page's turns, from 0 at its first, and all the turn holds, as turnTally
-// has it, what it spent in ledger.Spent's own stored form.
 type storedTurn struct {
 	Index        int            `json:"i,omitzero"`
 	Prompt       string         `json:"p,omitempty"`
@@ -140,32 +100,20 @@ type storedTurn struct {
 	MainPending  bool           `json:"mp,omitzero"`
 }
 
-// storedEnd is how a turn's request ended as a stored turn holds it, as
-// turnEnd has it: none of a turn none of whose requests set it.
 type storedEnd struct {
 	End   *storedInstant `json:"e,omitempty"`
 	Lined bool           `json:"l,omitzero"`
 	Stop  string         `json:"s,omitempty"`
 }
 
-// storedTimes are when requests went upstream, oldest first, as a page's
-// part keeps them, apart from it: as nanoseconds since the epoch, the first
-// whole and each after as how many after the one before, where every one of
-// them falls in the years those hold, as upstreamTimes has it, however its
-// tally holds those before them; else each as an instant. So a part is put
-// alike of a tally holding every time and of one counting those before it
-// unheld. Its keys are short and its zeros left out.
+// storedTimes are Unix nanoseconds, the first whole and each later one a delta.
+// If any time is outside the years those hold, all are instants instead, so a
+// part is put alike whether or not the tally holds the times before it.
 type storedTimes struct {
 	Nanos []int64         `json:"n,omitempty"`
 	Far   []storedInstant `json:"f,omitempty"`
 }
 
-// folded is s as a day's digest keeps it, folded at the end of its day:
-// its state, as stored has it, put as JSON; and, where that holds its page,
-// the part of its page the fold added to base, the tally of the state it
-// was folded on, and the part's times, as partOver has them, each put as
-// JSON, whole where base is nil, as of a fold on no state. It's refused as
-// stored refuses it.
 func (s *heldSession) folded(base *pageTally) (ledger.Folded, error) {
 	st, err := s.stored()
 	if err != nil {
@@ -189,9 +137,8 @@ func (s *heldSession) folded(base *pageTally) (ledger.Folded, error) {
 	return f, nil
 }
 
-// put is what p carries, as carried has it, put as JSON: none of a page
-// untallied, nor of one JSON can't carry, as one whose points hold a share
-// that isn't a finite number, for the page to be read whole.
+// put is nil if JSON can't carry the page, as with a share that isn't finite,
+// and the page is then read whole.
 func (p *pageTally) put() json.RawMessage {
 	if p == nil {
 		return nil
@@ -203,9 +150,7 @@ func (p *pageTally) put() json.RawMessage {
 	return data
 }
 
-// carried is p as a day's digest carries it in its session's state, as
-// storedPage has it. It shares its points' days and shares done, so it's
-// put as JSON at once.
+// carried shares the points' maps with p, so marshal it at once.
 func (p *pageTally) carried() storedPage {
 	st := storedPage{
 		Turns: len(p.turns), Agents: len(p.agents), Times: p.upstream.len(), InNone: p.inNone, Begun: p.begun,
@@ -236,13 +181,9 @@ func (p *pageTally) carried() storedPage {
 	return st
 }
 
-// partOver is what p's fold added to base, the tally it was folded on, as
-// storedPart has it, and its times, as storedTimes has them: each turn of p's
-// base doesn't hold, or holds otherwise, as a fold makes the turns it takes a
-// request into its own, as turnOwned has it, so base shares the rest with p;
-// each agent of p's base doesn't know; and p's times after base's. Of a base
-// of nil, all of p. It shares its turns' tools and accounts, so it's put as
-// JSON at once.
+// A fold copies a turn before changing it (turnOwned), so base shares each
+// unchanged turn by pointer. The result shares turns' tools and accounts with
+// p, so marshal it at once.
 func (p *pageTally) partOver(base *pageTally) (storedPart, storedTimes) {
 	if base == nil {
 		base = &pageTally{}
@@ -262,14 +203,6 @@ func (p *pageTally) partOver(base *pageTally) (storedPart, storedTimes) {
 	return part, p.upstream.storedFrom(base.upstream.len())
 }
 
-// pageOf is the page st carries, as its stored form put it, restored with
-// parts, the parts of the folds of the states it was folded on, oldest
-// first, from one folded on none, each as partOver put it, as storedPage's
-// restored has it; and, where times says, their times with them, as
-// timedBy has them, else as many as it counts, unheld, none of its parts'
-// times read. It's refused where st carries no page, as a session's state
-// whose page was left out, or its page or a part won't read, or won't
-// restore.
 func (st *storedSession) pageOf(parts []ledger.SessionPart, times bool) (*pageTally, error) {
 	if st.Page == nil {
 		return nil, fmt.Errorf("restore the page of a session of %s: none stored", st.Date)
@@ -294,10 +227,6 @@ func (st *storedSession) pageOf(parts []ledger.SessionPart, times bool) (*pageTa
 	return p, nil
 }
 
-// restoredPaged is the session st stores restored onto the day given, as
-// restored has it, its page tallied as st carries it with parts laid over
-// it, their times with them where times says, as pageOf has it. It's refused
-// as either refuses it.
 func (st *storedSession) restoredPaged(prices ledger.Table, day LedgerDay, parts []ledger.SessionPart, times bool) (*heldSession, error) {
 	page, err := st.pageOf(parts, times)
 	if err != nil {
@@ -311,19 +240,8 @@ func (st *storedSession) restoredPaged(prices ledger.Table, day LedgerDay, parts
 	return s, nil
 }
 
-// restored is the tally st carries with parts laid over it, the parts of
-// the folds of the states it was folded on, oldest first, from one folded
-// on none: each turn as the newest part holding it has it; and each agent
-// first seen as a part gives it. Its times are as many as st counts, unheld,
-// as a fold resting on it needs, until timedBy gives them. Its prompts'
-// turns are worked out of its turns, and it owns nothing a copy of it
-// shares, as told leaves a tally. It's refused where it counts more turns
-// than its parts hold together, before room is made for them, as a count no
-// fold made may be past any room there is, or fewer turns or times than
-// none; a part holds a turn beyond the count st carries, or leaves one below
-// it in none; two turns serve one prompt; its parts give other than as many
-// agents as it counts, as a chain short of a part would; or its points won't
-// restore, as storedPointing's restored has it.
+// restored leaves the times unheld, for timedBy to give. It checks the turn
+// count before making room, as a bad count may be past any room there is.
 func (st *storedPage) restored(parts []storedPart) (*pageTally, error) {
 	if held := turnsHeld(parts); st.Turns < 0 || st.Turns > held {
 		return nil, fmt.Errorf("%d turns, of parts holding %d", st.Turns, held)
@@ -355,14 +273,8 @@ func (st *storedPage) restored(parts []storedPart) (*pageTally, error) {
 	return p, nil
 }
 
-// timedBy has p, a tally restored as storedPage's restored has it, its times
-// counted unheld, hold in their place the times of parts, the parts it was
-// restored with, one part's after another's, each as its times member keeps
-// them, none of a part with none: taken in at once, as upstreamTimes' with
-// takes them in, so they're held as a fold of them all at once holds them,
-// and copied once, however many parts give them. It fails where a part's
-// times won't read, or they're other than as many as p counts, as a chain
-// short of a part's times would give, holding none of them.
+// The times are taken in all at once, so they're held as one fold of them would
+// hold them, and copied once.
 func (p *pageTally) timedBy(parts []ledger.SessionPart) error {
 	var sent []time.Time
 	for i, part := range parts {
@@ -386,7 +298,6 @@ func (p *pageTally) timedBy(parts []ledger.SessionPart) error {
 	return nil
 }
 
-// turnsHeld is how many turns parts hold together.
 func turnsHeld(parts []storedPart) int {
 	held := 0
 	for i := range parts {
@@ -395,9 +306,6 @@ func turnsHeld(parts []storedPart) int {
 	return held
 }
 
-// tally is the tally st carries, without its turns, its prompts' turns, its
-// points, or its agents and times, which its parts hold: its maps of its
-// own, as a tally told on writes them.
 func (st *storedPage) tally() *pageTally {
 	p := &pageTally{
 		agents: make(map[string]string), kept: make(map[string]keptLines, len(st.Kept)), inNone: st.InNone, begun: st.Begun,
@@ -426,9 +334,6 @@ func (st *storedPage) tally() *pageTally {
 	return p
 }
 
-// overlaid lays part over p, the newer: its turns in place of those p holds
-// at their indices, and its agents among p's. It fails where a turn's index
-// is beyond p's turns.
 func (p *pageTally) overlaid(part *storedPart) error {
 	for i := range part.Turns {
 		t := &part.Turns[i]
@@ -441,8 +346,6 @@ func (p *pageTally) overlaid(part *storedPart) error {
 	return nil
 }
 
-// prompted works out p's prompts' turns of its turns, failing where one is
-// in no part, or two serve one prompt.
 func (p *pageTally) prompted() error {
 	p.prompts = make(map[string]int, len(p.turns))
 	for i, t := range p.turns {
@@ -457,7 +360,6 @@ func (p *pageTally) prompted() error {
 	return nil
 }
 
-// stored is s as a page's stored form holds it.
 func (s stretching) stored() storedStretching {
 	st := storedStretching{Open: s.open}
 	for _, r := range s.stretches {
@@ -466,7 +368,6 @@ func (s stretching) stored() storedStretching {
 	return st
 }
 
-// stretching is the stretches st stores.
 func (st *storedStretching) stretching() stretching {
 	s := stretching{open: st.Open}
 	for _, r := range st.Stretches {
@@ -475,17 +376,14 @@ func (st *storedStretching) stretching() stretching {
 	return s
 }
 
-// stored is s as a page's stored form holds it.
 func (s sessionSums) stored() storedSums {
 	return storedSums{Requests: s.requests, Spent: s.spent, Read: s.read, Sent: s.sent}
 }
 
-// sums are the totals st stores.
 func (st storedSums) sums() sessionSums {
 	return sessionSums{requests: st.Requests, spent: st.Spent, read: st.Read, sent: st.Sent}
 }
 
-// stored is t as a page's part holds it, at the index given.
 func (t *turnTally) stored(index int) storedTurn {
 	return storedTurn{
 		Index: index, Prompt: t.prompt, Started: storedTime(t.started), Last: t.last.stored(), LastMain: t.lastMain.stored(), Requests: t.requests,
@@ -494,8 +392,6 @@ func (t *turnTally) stored(index int) storedTurn {
 	}
 }
 
-// restored is the turn st stores, its maps and lists its own, as a turn
-// begun has them, if empty.
 func (st *storedTurn) restored() *turnTally {
 	t := &turnTally{
 		prompt: st.Prompt, started: restoredTime(st.Started), last: st.Last.turnEnd(), lastMain: st.LastMain.turnEnd(), requests: st.Requests,
@@ -506,7 +402,6 @@ func (st *storedTurn) restored() *turnTally {
 	return t
 }
 
-// stored is e as a stored turn holds it: none where nothing set it.
 func (e turnEnd) stored() *storedEnd {
 	if !e.set {
 		return nil
@@ -514,7 +409,6 @@ func (e turnEnd) stored() *storedEnd {
 	return &storedEnd{End: storedTime(e.end), Lined: e.lined, Stop: e.stop}
 }
 
-// turnEnd is the end st stores: none set, of none.
 func (st *storedEnd) turnEnd() turnEnd {
 	if st == nil {
 		return turnEnd{}
@@ -522,10 +416,8 @@ func (st *storedEnd) turnEnd() turnEnd {
 	return turnEnd{end: restoredTime(st.End), lined: st.Lined, stop: st.Stop, set: true}
 }
 
-// storedTime is t as a page's stored forms hold a time: none of the zero
-// time, as a page not begun, or never come back after a gap, holds; else the
-// instant it is, the epoch's among them, which an instant of no seconds
-// stores, so none is the zero time alone.
+// The zero time is nil. The epoch is an instant of no seconds, so the two
+// stay apart.
 func storedTime(t time.Time) *storedInstant {
 	if t.IsZero() {
 		return nil
@@ -534,8 +426,6 @@ func storedTime(t time.Time) *storedInstant {
 	return &st
 }
 
-// restoredTime is the time st stores, as storedTime stores it, in UTC: the
-// zero time of none.
 func restoredTime(st *storedInstant) time.Time {
 	if st == nil {
 		return time.Time{}
@@ -543,9 +433,6 @@ func restoredTime(st *storedInstant) time.Time {
 	return st.instant().time()
 }
 
-// storedFrom are u's times from its ith on, none of those it counts unheld
-// among them, as a page's part holds them, as storedTimes has them: none
-// where it has none after its ith, however it holds those before.
 func (u upstreamTimes) storedFrom(i int) storedTimes {
 	i -= u.unheld
 	if u.far == nil {
@@ -561,8 +448,6 @@ func (u upstreamTimes) storedFrom(i int) storedTimes {
 	return storedTimes{Nanos: deltas(nanos)}
 }
 
-// deltas are nanos, each after the first as how many after the one before,
-// in place: none of none.
 func deltas(nanos []int64) []int64 {
 	if len(nanos) == 0 {
 		return nil
@@ -573,7 +458,6 @@ func deltas(nanos []int64) []int64 {
 	return nanos
 }
 
-// storedInstants are instants as a page's part holds them.
 func storedInstants(instants []instant) []storedInstant {
 	stored := make([]storedInstant, len(instants))
 	for k, t := range instants {
@@ -582,8 +466,6 @@ func storedInstants(instants []instant) []storedInstant {
 	return stored
 }
 
-// times are the times st stores, oldest first, in UTC. They're refused
-// where st holds both nanoseconds and instants, as no part is put so.
 func (st *storedTimes) times() ([]time.Time, error) {
 	if len(st.Nanos) > 0 && len(st.Far) > 0 {
 		return nil, fmt.Errorf("times as %d nanoseconds and %d instants at once", len(st.Nanos), len(st.Far))

@@ -7,9 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Each teller says the facts it's given of an event, never its own: given
-// facts an event's fields don't hold, the Log's Events and LATELY each say
-// those.
 func TestBothTellersSayTheFactsTheyreGivenRatherThanWorkThemOut(t *testing.T) {
 	now := time.Date(2026, 10, 7, 14, 0, 0, 0, time.UTC)
 	given := eventFact{runsOut: now.Add(70 * time.Minute), moved: 7, to: "elsewhere", windows: []string{"odd"}, lifts: []windowsLift{{windows: []string{"odd"}}}}

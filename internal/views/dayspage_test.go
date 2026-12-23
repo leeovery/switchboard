@@ -10,15 +10,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// daysOf is Days' page of the summaries given, as the views' tests' input
-// gives them, now Wednesday 7 October.
 func daysOf(days []ledger.Summary) views.DaysPage {
 	return views.NewPast(input(days), days).Days()
 }
 
-// stripDays are a strip's 56 days, those at the indexes given at their
-// levels, and those at the indexes limited given a 5-hour limit, the rest
-// at level 0.
 func stripDays(levels map[int]int, limited ...int) []views.StripDay {
 	days := make([]views.StripDay, 56)
 	for i, level := range levels {
@@ -30,8 +25,6 @@ func stripDays(levels map[int]int, limited ...int) []views.StripDay {
 	return days
 }
 
-// rose is an account's day on which its windows rose as given, by key, and
-// it hit the limits given.
 func rose(id string, rise map[string]float64, limits ...ledger.Limit) ledger.AccountDay {
 	return ledger.AccountDay{Account: id, Rise: rise, Limits: limits}
 }
@@ -70,10 +63,6 @@ func TestDaysIsTheWeekSoFarAndTheSevenBeforeIt(t *testing.T) {
 	}
 }
 
-// BY MODEL is a strip a family that had requests in the eight weeks, in the
-// version table's order, each day the family's worth, every account's, the
-// strips on one scale: the active days' quarters, over every family's. Each
-// has its share of the eight weeks' worth.
 func TestDaysByModelIsAStripAFamilyOnOneScaleOfWorth(t *testing.T) {
 	checked := ledger.ModelDay{Model: "claude-haiku-4-5", Checks: 1, Usage: []byte(inputUsage)}
 	days := daysFrom("2026-08-10",
@@ -122,8 +111,6 @@ func TestDaysSaysWhetherAnythingIsRecordedInItsWeeks(t *testing.T) {
 	}
 }
 
-// sharesNear reports whether two shares are both none, or within a
-// millionth of each other.
 func sharesNear(a, b *float64) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -131,7 +118,6 @@ func sharesNear(a, b *float64) bool {
 	return *a-*b < 1e-6 && *b-*a < 1e-6
 }
 
-// deref is a share, or nil.
 func deref(share *float64) any {
 	if share == nil {
 		return nil

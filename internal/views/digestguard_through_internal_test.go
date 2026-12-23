@@ -16,25 +16,9 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The filters' part of the reads over digests: the Log read back at each
-// moment through filters, as the watch reads it, each past day read through
-// the filter the page shows, as ThroughOn has it, by ReadDay through the
-// Follower resting on digests, held to the same read with every day read
-// whole from its lines, as Day gives them, as each shows through the
-// filter, as shownThrough has it: its lines, rules, the oldest day's line,
-// each row's details, today's count and the days its rows await a line on;
-// and when the ledger last wrote. Each filter is read three ways: its past
-// days read through it; read through a filter wider than it, which serves
-// it; and read through one crossing it, then read again where they don't
-// serve it through the join of the two, as the watch refilters them. The
-// Log's Events read only the days held whole, and once every day is read
-// again whole, all of them. What a read through a filter read is told by
-// what the ledger was asked, as daysAsked notes it, never by what it gave:
-// a day ruled out is asked for neither its rows nor its lines; a chunk
-// skipped is never read.
+// The Log read back through filters must show what it shows with every day read
+// whole. What was read is told by what the ledger was asked.
 
-// The hard moments the Log read back through filters meets, each met by
-// some spread world, judged from the reads compared.
 const (
 	filteredSkipped       = "a past day read through a filter from its rows, standing in more than one chunk, some read and others skipped by their metas"
 	filteredRuledOut      = "a past day of lines read through a filter its summaries and those beside it rule out, neither its rows nor its lines read"
@@ -56,22 +40,16 @@ const (
 	filteredCopyElsewhere = "a line given twice in a chunk, on one account and then another, read through a filter of the second's alone"
 )
 
-// filteredMoments are the hard moments the Log read back through filters
-// meets: §5's B moments of the read, but the filter's changes, the find
-// and today whole becoming yesterday whole, which the watch's tests hold;
-// and 23:59 and prices changed, at which every spread world reads.
+// Not the filter's changes or today becoming yesterday, which the watch's tests
+// hold.
 var filteredMoments = []string{
 	filteredSkipped, filteredRuledOut, filteredBeside, filteredToldHidden, filteredToldElsewhere, filteredToldAcross, filteredLate, filteredLateTold,
 	filteredYesterdayRaw, filteredYesterdayLate, filteredRowsAside, filteredOtherZone, filteredDamaged, filteredFacetsApart, filteredFailedAlone,
 	filteredIDAcross, filteredIdlessAcross, filteredCopyElsewhere,
 }
 
-// throughKind is a kind of filter the Log is read through: the filter
-// ticking what the kind ticks of a world's ids, as r draws them, ticking no
-// kind, which drawn draws.
 type throughKind func(r *rand.Rand, ids filterIDs) LogFilter
 
-// The kinds of filter the Log is read through.
 var (
 	ofASession throughKind = func(r *rand.Rand, ids filterIDs) LogFilter {
 		return LogFilter{Sessions: oneOf(r, ids.sessions)}
@@ -93,15 +71,8 @@ var (
 	}
 )
 
-// throughPairs are the pairs of kinds of filter the Log is read through, a
-// pair a spread world, in spreadSeeds' order: each of a pair ticks what the
-// other doesn't, so neither serves the other, as crossingOf draws them, and
-// a read through either is read again through their join for the other.
-// Two sessions join ticking both, so a day is read again through a join
-// that keeps fewer than every line. An account and the failed alone are
-// crowdedSeed's, as its crowded day's failures alone are read of its
-// chunks through the latter, and a line of it given again on another
-// account through the former.
+// Neither of a pair serves the other. An account with the failed alone is
+// crowdedSeed's, which gives a line again on another account.
 var throughPairs = [][2]throughKind{
 	{ofASession, ofASession},
 	{ofAnAccount, failedAlone},
@@ -109,23 +80,16 @@ var throughPairs = [][2]throughKind{
 	{ofAnAccountsModel, failedOfASession},
 }
 
-// oneOf is a choice ticking one of the ids given, as r draws it.
 func oneOf(r *rand.Rand, ids []string) []string {
 	return []string{ids[r.IntN(len(ids))]}
 }
 
-// drawn is a filter of the kind given as r draws it of the ids given, of
-// any kinds, as drawnFilter draws them.
 func (k throughKind) drawn(r *rand.Rand, ids filterIDs) LogFilter {
 	f := k(r, ids)
 	f.Kinds = slices.DeleteFunc(RowKinds(), func(RowKind) bool { return r.IntN(2) == 0 })
 	return f
 }
 
-// crossingOf is a filter of the kind given, as r draws it of the world's
-// ids, that crosses f: f doesn't serve it, nor it f, as serves has it.
-// It's drawn again till it is one, failing the test where a hundred draws
-// give none.
 func (b backThrough) crossingOf(r *rand.Rand, k throughKind, f LogFilter) LogFilter {
 	b.w.t.Helper()
 	ids := idsOf(b.w.lines)
@@ -138,10 +102,6 @@ func (b backThrough) crossingOf(r *rand.Rand, k throughKind, f LogFilter) LogFil
 	return LogFilter{}
 }
 
-// widerThan is a filter r draws that serves f, as widened draws one, but
-// that f doesn't serve: drawn again till it is one, failing the test where
-// a hundred draws give none, as of f keeping fewer than every line they
-// never should.
 func (b backThrough) widerThan(r *rand.Rand, f LogFilter, ids filterIDs) LogFilter {
 	b.w.t.Helper()
 	for range 100 {
@@ -153,28 +113,6 @@ func (b backThrough) widerThan(r *rand.Rand, f LogFilter, ids filterIDs) LogFilt
 	return LogFilter{}
 }
 
-// sameFiltered fails the test where the Log read back at the moment m
-// through the filters of the world's pair, as throughPairs has it, shows
-// through either otherwise than with every day read whole from its lines,
-// as Day gives them, as shownThrough has it, or tells otherwise when the
-// ledger last wrote, as sameWritten has it: read back to the day three
-// before, as threeBack has it, told what throughStream tells, each day's
-// lines, summaries and rows read once for every read, as readOnce has
-// them. One of the pair, in turn, is shown, drawn of the ids that ids
-// gives; the other crosses it, as crossingOf draws it. The one shown is
-// read three ways: its past days through it, its store holding none as it
-// begins; through a filter wider than it; and through the one crossing it,
-// which then serves it not, as
-// unserved holds it, then read again where they don't serve it through the
-// join of the two, as refiltered reads them, holding each day read again;
-// and where a late line was filed at m, read as before it was, then taken
-// in, as sameLate has it. Of its past days read through it, the Events are
-// held as sameEvents holds them, and the days a request told as sent just
-// after a midnight may be filed on, as toldHeld holds them. The first read
-// begins with a store holding none; the read with every day whole beside the
-// store it fed, and the rest beside the whole read's, as the dashboard's
-// store holds what a read before fed it. It notes the hard moments the reads
-// through each of the pair meet.
 func (w *spread) sameFiltered(m moment) {
 	w.t.Helper()
 	r := rand.New(rand.NewPCG(w.seed, uint64(m.i)))
@@ -202,10 +140,6 @@ func (w *spread) sameFiltered(m moment) {
 	b.sameEvents(read, f, held)
 }
 
-// unserved fails the test where fr's read, its past days read through the
-// filter crossing, holding a day through it, as filteredOn has it, serves f,
-// as Serves has it, or has the Requests shown f built through other than
-// crossing, which it served as they were last built, as Through has it.
 func (b backThrough) unserved(fr filteredRead, f, crossing LogFilter) {
 	w := b.w
 	w.t.Helper()
@@ -221,12 +155,6 @@ func (b backThrough) unserved(fr filteredRead, f, crossing LogFilter) {
 	}
 }
 
-// refiltered is fr's read, its past days read through the filter crossing,
-// with each day that doesn't serve f read again, as refilteredAll reads
-// them, failing the test where, after each, the day is held through a
-// filter that doesn't serve both, as serves has it, as their join does, or
-// the read doesn't serve the filter the Requests shown f are built through,
-// as Through has it, they last built through crossing.
 func (b backThrough) refiltered(fr filteredRead, f, crossing LogFilter) LogRead {
 	w := b.w
 	w.t.Helper()
@@ -248,12 +176,6 @@ func (b backThrough) refiltered(fr filteredRead, f, crossing LogFilter) LogRead 
 	return read
 }
 
-// sameNewSince fails the test where the Requests built of across, the read
-// with its past days read through the filter crossing, paused as they show
-// it, then built of refiltered, its days read again where they don't serve
-// f, through f, count rows come since they paused, as NewSince counts them,
-// other than those of the read with every day whole, paused and shown
-// alike: the days read again add none, as no line was taken in since.
 func (b backThrough) sameNewSince(across, refiltered LogRead, f, crossing LogFilter) {
 	b.w.t.Helper()
 	start, _, _ := dayfile.Day(b.from)
@@ -267,9 +189,6 @@ func (b backThrough) sameNewSince(across, refiltered LogRead, f, crossing LogFil
 	}
 }
 
-// filteredOn are the dates of the past days the Log read back through the
-// filter f, as b reads it, reads through a filter, as ThroughOn has it,
-// not whole, the newest first.
 func (b backThrough) filteredOn(f LogFilter) []string {
 	var dates []string
 	for day := dayfile.DayStart(b.now, -1); dayfile.DateOf(day) >= b.from; day = dayfile.DayStart(day, -1) {
@@ -280,13 +199,6 @@ func (b backThrough) filteredOn(f LogFilter) []string {
 	return dates
 }
 
-// ids are the ids the filter shown is drawn of: of the first chunk of a
-// past day's rows that b reads back to, spoiled, as spoilChunk spoils one,
-// those its meta counts, each choice of one or more, so a filter of any
-// kind but the failed alone chooses the chunk; else, where b's stream tells
-// of the request acrossMidnight gives, those of the row it tells of, so a
-// filter of its account chooses the row and rules out every past day; else
-// the world's, as idsOf has them.
 func (b backThrough) ids() filterIDs {
 	w := b.w
 	for _, date := range slices.Sorted(maps.Keys(w.spoiled)) {
@@ -313,15 +225,10 @@ func (b backThrough) ids() filterIDs {
 	return idsOf(w.lines)
 }
 
-// wholly is the filter every day is read whole through, whatever its date.
 func wholly(string) LogFilter {
 	return LogFilter{}
 }
 
-// backThrough is the Log read back through filters at a moment of the
-// world w's, as sameFiltered reads it: through l; at now; back to the day
-// with the date from; told what s tells, as throughStream has it; and the
-// read with every day whole from its lines, whole.
 type backThrough struct {
 	w     *spread
 	l     Ledger
@@ -331,40 +238,26 @@ type backThrough struct {
 	whole LogRead
 }
 
-// filteredRead is a read of the Log back through a filter: what it holds,
-// the store its rows are told by, and what it asked of the ledger, as
-// daysAsked notes it.
 type filteredRead struct {
 	read  LogRead
 	held  HeldSessions
 	asked *daysAsked
 }
 
-// read is the Log read back through b's ledger, each past day through the
-// filter f shows, as ThroughOn has it of the day, beside the store held, as
-// readBeside reads it, what it asks of the ledger noted.
 func (b backThrough) read(held HeldSessions, f LogFilter) filteredRead {
 	asked := askingDays(b.l)
 	return b.readOf(asked, asked, held, f)
 }
 
-// readOf is the Log read back as read reads it, but through l, which asks
-// of the ledger through asked, which notes it.
 func (b backThrough) readOf(l Ledger, asked *daysAsked, held HeldSessions, f LogFilter) filteredRead {
 	read, held := readBeside(l, held, func(date string) LogFilter { return f.ThroughOn(b.s, date) }, b.from, b.s, b.now)
 	return filteredRead{read: read, held: held, asked: asked}
 }
 
-// shown is what the Log shows of read through the filter f, as
-// shownThrough has it.
 func (b backThrough) shown(read LogRead, f LogFilter) []any {
 	return shownThrough(b.l, read, f, b.from, b.s, b.w.prices.read, b.now)
 }
 
-// alike fails the test where fr's read, read back as how says, doesn't
-// serve f, as Serves has it, shows through f otherwise than want, what the
-// read with every day whole shows through it, or tells otherwise when the
-// ledger last wrote, as sameWritten has it.
 func (b backThrough) alike(how string, f LogFilter, fr filteredRead, want []any) {
 	w := b.w
 	w.t.Helper()
@@ -379,10 +272,6 @@ func (b backThrough) alike(how string, f LogFilter, fr filteredRead, want []any)
 	b.sameWritten(said, fr)
 }
 
-// sameWritten fails the test where fr's read, as said, tells the ledger
-// last wrote otherwise than the latest end of the records it was handed,
-// as handedEnd has it: every one counted, kept or dropped, and none it
-// passed over unread, whose end no file stores.
 func (b backThrough) sameWritten(said string, fr filteredRead) {
 	b.w.t.Helper()
 	if wrote, want := fr.read.WrittenTo(), fr.asked.handedEnd(); !wrote.Equal(want) {
@@ -390,16 +279,6 @@ func (b backThrough) sameWritten(said string, fr filteredRead) {
 	}
 }
 
-// sameEvents fails the test where the Log's Events built of fr's read, its
-// past days read through the filter f, beside fr's store, show otherwise
-// than of the read with every day whole from the day after the newest it
-// reads through a filter, as filteredOn has them, the days before unread,
-// beside the same store; or,
-// each day it holds through a filter read again whole, as refilteredAll
-// reads them, beside the store held, which holds each session of the read
-// with every day whole, show otherwise than of that read, or tell
-// otherwise when the ledger last wrote, as sameWritten has it. Each shows
-// the events of eventsBy, as eventsShown has them.
 func (b backThrough) sameEvents(fr filteredRead, f LogFilter, held HeldSessions) {
 	w := b.w
 	w.t.Helper()
@@ -425,12 +304,6 @@ func (b backThrough) sameEvents(fr filteredRead, f LogFilter, held HeldSessions)
 	b.sameWritten(said+", each day held through a filter read again whole", filteredRead{read: refiltered, asked: fr.asked})
 }
 
-// eventsBy are the router's files of events as they stand at now: of each
-// day from the one with the date from, half a minute into it, where a
-// request arrived before then, the account the last that did went out on
-// reaching its cap, and its session moved from there to another account of
-// the world's, a second later. So a cap's card counts the sessions of the
-// day before's last hour.
 func (w *spread) eventsBy(from string, now time.Time) eventFiles {
 	run, accounts := dayOf(from).Start, idsOf(w.lines).accounts
 	var filed eventFiles
@@ -459,28 +332,10 @@ func (w *spread) eventsBy(from string, now time.Time) eventFiles {
 	}
 }
 
-// threeBack is the date of the day three before the one now falls on: as
-// far back as the Log is read through filters, so the day two before,
-// whose head and rows the upsets spoil, is read through one while the
-// stream tells of a line on the day before and on this one, as
-// throughStream has it, and a late line filed three days back, as lateOnto
-// files one, is taken in.
 func threeBack(now time.Time) string {
 	return dayfile.DateOf(dayfile.DayStart(now, -3))
 }
 
-// throughStream is what the stream tells the Log read through filters at
-// the moment m. On alternate days, by the world's seed, it tells only of a
-// request sent half a minute after a past day's midnight, its line filed
-// the day before, as acrossMidnight has it, where there's one: so the day
-// before now's is read through the filter as any other, unless it's one of
-// those two. Else it tells what the Log's stream tells, as logStream has
-// it, which reads the day before whole, and of the newest request with an
-// id that arrived on the day three before, ended, its line held, and one
-// sent as that day ended, its line yet to come, as toldBack tells of them:
-// so that day is read whole too, whatever the filter. It tells of each on
-// the next of the world's accounts after the one toldBack tells, as
-// nextAccount has it, as of a request moved after its line was filed.
 func (w *spread) throughStream(m moment) Stream {
 	if (m.i/4+int(w.seed))%2 == 0 {
 		if _, t, ok := w.acrossMidnight(m.now); ok {
@@ -498,14 +353,6 @@ func (w *spread) throughStream(m moment) Stream {
 	return s
 }
 
-// acrossMidnight is the line of a request with an id that arrived in the
-// ten minutes before a midnight and was in flight half a minute after it,
-// as again's is, and the stream's telling of it as sent then, ended, as
-// toldOf tells it, on spareAccount: as one sent within arrivesWithin after
-// midnight,
-// whose line may be filed on either day, as linedOn has them. It's the
-// first such that arrived from the day three before now's on, sent before
-// now's day, reporting false where none is.
 func (w *spread) acrossMidnight(now time.Time) (ledger.Line, Told, bool) {
 	from, today := threeBack(now), Today(now)
 	for _, l := range w.lines {
@@ -522,13 +369,6 @@ func (w *spread) acrossMidnight(now time.Time) (ledger.Line, Told, bool) {
 	return ledger.Line{}, Told{}, false
 }
 
-// toldHeld fails the test, where b's stream tells of the request
-// acrossMidnight gives, where fr's read, its past days read through f,
-// holds through a filter either day its line may be filed on, of those it
-// spans: the day before the one it was sent on, as it was sent within
-// arrivesWithin after midnight, and that day; or where the read with every
-// day whole holds its line, yet shows the row the stream tells of it as
-// though it held none, as ShowsTold has it.
 func (b backThrough) toldHeld(fr filteredRead, f LogFilter) {
 	w := b.w
 	w.t.Helper()
@@ -551,24 +391,15 @@ func (b backThrough) toldHeld(fr filteredRead, f LogFilter) {
 	}
 }
 
-// spareAccount is the account the stream tells of the request
-// acrossMidnight gives on, as of one moved to an account added since: one
-// no line of a spread world's names, so a filter of it rules out every
-// day by its summaries.
+// No line of a spread world names spare, so a filter of it rules out every day.
 const spareAccount = "spare"
 
-// toldAcrossMidnight is the request acrossMidnight gives at b's moment, its
-// line and the stream's telling of it, reporting false where b's stream
-// doesn't tell of it so.
 func (b backThrough) toldAcrossMidnight() (ledger.Line, Told, bool) {
 	l, t, ok := b.w.acrossMidnight(b.now)
 	told, tells := b.s.Requests[t.Request]
 	return l, t, ok && tells && told.Sent.Equal(t.Sent)
 }
 
-// nextAccount is the next of the world's accounts after the one given, as
-// idsOf orders them, the first after the last: the one given where the
-// world has none of it.
 func (w *spread) nextAccount(account string) string {
 	accounts := idsOf(w.lines).accounts
 	if i := slices.Index(accounts, account); i >= 0 {
@@ -577,14 +408,6 @@ func (w *spread) nextAccount(account string) string {
 	return account
 }
 
-// toldAcross reports whether, of the request acrossMidnight gives, where
-// b's stream tells of it, the line, filed the day before it was sent, is
-// held among that day's lines, f hiding it, that day and the next both
-// read whole, neither read so through f were the stream to tell of the
-// rest alone, as ThroughOn has it; and the former, read through f so, as
-// ReadDay reads it, would pass the line over, so it's the day read whole
-// that keeps it, f choosing the row the stream tells of, which would show
-// were the line passed over.
 func (b backThrough) toldAcross(read LogRead, f LogFilter) bool {
 	l, t, ok := b.toldAcrossMidnight()
 	if !ok {
@@ -612,19 +435,6 @@ func (b backThrough) toldAcross(read LogRead, f LogFilter) bool {
 	return false
 }
 
-// sameLate fails the test where the Log read back through the filter f, as
-// b reads it beside the store held, the late lines filed at its moment
-// aside, as unfiled has it, so it holds the days they're filed onto as it
-// did before they were, then taken in as the watch reads a late day again
-// whole, of each day one arrived on that the Log spans, as Day gives its
-// lines, shows otherwise than want, what the read with every day whole
-// shows through f. Where one of them is of a request with an id, on a day
-// the read held through a filter keeping none like it, the stream tells of
-// it as they're taken in, as toldLate has it, so the day keeps it, and the
-// read is held to the read with every day whole as the stream tells of it
-// too. It notes the moments met where the read held one of those days
-// through a filter, and where the stream told of a line such a day keeps
-// none like. None where no late line was filed then.
 func (w *spread) sameLate(b backThrough, held HeldSessions, f LogFilter, want []any) {
 	w.t.Helper()
 	var dates []string
@@ -655,10 +465,6 @@ func (w *spread) sameLate(b backThrough, held HeldSessions, f LogFilter, want []
 	b.alike(fmt.Sprintf("read before the late lines on %v were filed, then taken in", dates), f, filteredRead{read: read, asked: asked}, want)
 }
 
-// toldLate is s telling besides of the request of the first late line filed
-// at the moment, with an id, on a day read holds through a filter that
-// keeps none like it, as the stream tells of one ended, as toldOf tells it:
-// reporting false, s as it is, where none is.
 func (w *spread) toldLate(read LogRead, s Stream) (Stream, bool) {
 	for _, l := range w.filedLate {
 		i, held := read.dayAt(Today(l.At).Date)
@@ -676,12 +482,6 @@ func (w *spread) toldLate(read LogRead, s Stream) (Stream, bool) {
 	return s, false
 }
 
-// noteThrough notes the hard moments the Log read back through the filter
-// f at the moment m, as b reads it, meets, as fr asked the ledger: of each
-// past day, as noteDayThrough has them; of the failed alone, every past day
-// of lines read, its rows or its lines, and some day's chunk skipped; and a
-// day read whole, the stream telling of a request filed there whose line f
-// hides, as toldHidden has it.
 func (w *spread) noteThrough(m moment, b backThrough, f LogFilter, fr filteredRead) {
 	today := Today(m.now)
 	var past []string
@@ -703,17 +503,6 @@ func (w *spread) noteThrough(m moment, b backThrough, f LogFilter, fr filteredRe
 	w.met[filteredToldAcross] = w.met[filteredToldAcross] || b.toldAcross(fr.read, f)
 }
 
-// noteDayThrough notes the hard moments the past day with the given date,
-// held through the filter f at the moment m, as fr asked the ledger of it,
-// meets: some of its chunks read and others skipped; none of it read, a day
-// of lines; its own summary ruling it out, as b reads it, but not one
-// beside it, so it's read of its rows, none of their chunks; read from its
-// lines at 00:01 or 00:59, the day before, its head yet to be built; read
-// from its lines, another day, its head or rows not standing, its head
-// built in another time zone among them, or a chunk of its rows won't
-// read; a chunk read whose meta counts f's account and its model, though
-// none of its rows is of both, as keptApart has it; and a line given twice
-// across an edge of its chunks read, as givenAcross has it.
 func (w *spread) noteDayThrough(m moment, b backThrough, f LogFilter, fr filteredRead, date string) {
 	a := fr.asked
 	yesterday := date == yesterdayOf(Today(m.now))
@@ -741,9 +530,6 @@ func (w *spread) noteDayThrough(m moment, b backThrough, f LogFilter, fr filtere
 	}
 }
 
-// toldHidden reports whether, of the lines told on days read holds whole,
-// as toldOnWhole gives them, one is one whose row the filter f, keeping
-// fewer than every line, doesn't choose.
 func toldHidden(read LogRead, f LogFilter, s Stream, today LedgerDay) bool {
 	for l := range toldOnWhole(read, s, today) {
 		if !f.whole() && !f.chose(&l.row) {
@@ -753,9 +539,6 @@ func toldHidden(read LogRead, f LogFilter, s Stream, today LedgerDay) bool {
 	return false
 }
 
-// toldElsewhere reports whether, of the lines told on days read holds
-// whole, as toldOnWhole gives them, one is told of on another account than
-// its own, the filter f ticking an account.
 func toldElsewhere(read LogRead, f LogFilter, s Stream, today LedgerDay) bool {
 	for l, t := range toldOnWhole(read, s, today) {
 		if len(f.Accounts) > 0 && t.Account != l.row.Account {
@@ -765,9 +548,6 @@ func toldElsewhere(read LogRead, f LogFilter, s Stream, today LedgerDay) bool {
 	return false
 }
 
-// toldOnWhole are the lines read holds of the days before today it holds
-// whole, s telling of a request whose line may be filed there, as
-// ThroughOn has it, of the requests s tells of, each with what it tells.
 func toldOnWhole(read LogRead, s Stream, today LedgerDay) iter.Seq2[*loggedLine, Told] {
 	return func(yield func(*loggedLine, Told) bool) {
 		for _, d := range read.days {
@@ -783,11 +563,6 @@ func toldOnWhole(read LogRead, s Stream, today LedgerDay) iter.Seq2[*loggedLine,
 	}
 }
 
-// daysAsked is a ledger as the Log's read through a filter reads it,
-// noting, by date, the days whose rows DayRows was asked for, with the rows
-// it gave, none where they don't stand; what RowChunk gave of each chunk of
-// a day's rows, by the chunk's offset; and the lines Day gave of each day
-// whose lines it read.
 type daysAsked struct {
 	Ledger
 	rows   map[string]*ledger.DayRows
@@ -795,7 +570,6 @@ type daysAsked struct {
 	raw    map[string][]ledger.Held
 }
 
-// askingDays is l read as daysAsked notes it, nothing asked yet.
 func askingDays(l Ledger) *daysAsked {
 	return &daysAsked{
 		Ledger: l, rows: make(map[string]*ledger.DayRows), chunks: make(map[string]map[int64][]byte), raw: make(map[string][]ledger.Held),
@@ -826,38 +600,25 @@ func (a *daysAsked) Day(date string) []ledger.Held {
 	return lines
 }
 
-// ofLines reports whether the lines of the day with the given date were
-// read.
 func (a *daysAsked) ofLines(date string) bool {
 	_, read := a.raw[date]
 	return read
 }
 
-// unread reports whether neither the rows of the day with the given date
-// nor its lines were asked for.
 func (a *daysAsked) unread(date string) bool {
 	_, asked := a.rows[date]
 	return !asked && !a.ofLines(date)
 }
 
-// rowsAside reports whether the day with the given date was read from its
-// lines, its rows asked for and not standing.
 func (a *daysAsked) rowsAside(date string) bool {
 	rows, asked := a.rows[date]
 	return asked && rows == nil && a.ofLines(date)
 }
 
-// damaged reports whether the day with the given date was read from its
-// lines though its rows stood, as where a chunk of them read won't restore.
 func (a *daysAsked) damaged(date string) bool {
 	return a.rows[date] != nil && a.ofLines(date)
 }
 
-// fromRows are the records of the chunks of the rows of the day with the
-// given date that were read, by their offsets, each restored, as
-// restoredRows restores it, reporting false where the day was read from its
-// lines, its rows not standing, or a chunk won't restore, so ReadDay read
-// its lines instead.
 func (a *daysAsked) fromRows(date string) (map[int64][]lineRecord, bool) {
 	if a.rows[date] == nil || a.ofLines(date) {
 		return nil, false
@@ -873,13 +634,7 @@ func (a *daysAsked) fromRows(date string) (map[int64][]lineRecord, bool) {
 	return read, true
 }
 
-// handedEnd is when the ledger last wrote of what a read through a was
-// handed, as WrittenTo has it: the latest end of the records of each day
-// it read, those of the day's lines where it read them, else those of the
-// chunks of its rows it read, as fromRows has them, in order, but a copy of
-// one with an id given before it, which countedOnce passes over as given
-// again; zero where it was handed none. A copy without an id is counted as
-// it's given, as each ends as its first does in every world.
+// A copy without an id counts, as it ends as its first does in every world.
 func (a *daysAsked) handedEnd() time.Time {
 	var last time.Time
 	later := func(records []lineRecord) {
@@ -908,25 +663,16 @@ func (a *daysAsked) handedEnd() time.Time {
 	return last
 }
 
-// skipsAny reports whether the day with the given date was read from its
-// rows alone, which stood, some chunk of them never read.
 func (a *daysAsked) skipsAny(date string) bool {
 	rows := a.rows[date]
 	return rows != nil && !a.ofLines(date) && len(a.chunks[date]) < len(rows.Chunks)
 }
 
-// skipsSome reports whether the day with the given date was read from its
-// rows alone, which stood in more than one chunk, some of them read and
-// others never.
 func (a *daysAsked) skipsSome(date string) bool {
 	rows := a.rows[date]
 	return a.skipsAny(date) && len(rows.Chunks) > 1 && len(a.chunks[date]) > 0
 }
 
-// keptApart reports whether, of the day with the given date read from its
-// rows alone, a chunk was read through the filter f, which ticks both an
-// account and a model, its meta counting a row of each, none of its rows
-// one f keeps, as keeps has it.
 func (a *daysAsked) keptApart(date string, f LogFilter) bool {
 	read, ok := a.fromRows(date)
 	through := f.through()
@@ -935,10 +681,6 @@ func (a *daysAsked) keptApart(date string, f LogFilter) bool {
 	})
 }
 
-// keptSecond reports whether, of the day with the given date read from its
-// rows alone, a chunk read holds a line with an id given twice in a row,
-// its copies on two accounts, the filter f keeping the second's and not the
-// first's, as keeps has it.
 func (a *daysAsked) keptSecond(date string, f LogFilter) bool {
 	read, _ := a.fromRows(date)
 	through := f.through()
@@ -954,10 +696,6 @@ func (a *daysAsked) keptSecond(date string, f LogFilter) bool {
 	return false
 }
 
-// givenAcross reports, of the day with the given date read from its rows
-// alone, which stood, whether two chunks of them in a row were read, the
-// last row of the first the first of the second, a line given twice, which
-// the filter f keeps, as keeps has it: one with an id; and one without.
 func (a *daysAsked) givenAcross(date string, f LogFilter) (id, idless bool) {
 	read, ok := a.fromRows(date)
 	if !ok {
@@ -978,9 +716,6 @@ func (a *daysAsked) givenAcross(date string, f LogFilter) (id, idless bool) {
 	return id, idless
 }
 
-// readRaw reads through l as a Follower of a ledger holding no day's rows
-// does: every day's lines raw, as Day gives them, so a day read whole
-// through it is of its lines.
 type readRaw struct {
 	Ledger
 }
@@ -989,10 +724,6 @@ func (readRaw) DayRows(string, int) (ledger.DayRows, bool) {
 	return ledger.DayRows{}, false
 }
 
-// unfiled reads through l as it read before the lines given were filed:
-// each day's lines as Day gives them, theirs aside, known by their flights.
-// A day a line is filed onto late has rows that don't stand, so it's read
-// of its lines.
 type unfiled struct {
 	Ledger
 	lines []ledger.Line

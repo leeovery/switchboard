@@ -15,10 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// filtered are the events the filter's tests filter, one of each sort of
-// what an event names, by their ids: a session started and moved, a cap, the
-// global pin of three accounts set and cleared, a session's own pin, the
-// router's health and a restart.
 var filtered = []status.Event{
 	{ID: 1, At: october(7, 9, 0), Kind: status.EventStarted, Account: "side", Session: older, Reason: status.ReasonNew},
 	{ID: 2, At: october(7, 9, 30), Kind: status.EventMoved, Session: older, Model: opus, From: "side", To: "work", Reason: "moved: side is at its reserve"},
@@ -30,8 +26,6 @@ var filtered = []status.Event{
 	{ID: 8, At: october(7, 12, 30), Kind: status.EventRestart, Reason: status.RestartForConfig},
 }
 
-// filteredBy are the Log's Events of the filter's tests' events, today's,
-// as the filter given shows them.
 func filteredBy(f views.EventFilter) views.EventsTable {
 	newestFirst := slices.Clone(filtered)
 	slices.Reverse(newestFirst)
@@ -39,9 +33,6 @@ func filteredBy(f views.EventFilter) views.EventsTable {
 	return views.LogEvents(views.LogEventSources{From: now, Events: read, Filter: f, Now: now})
 }
 
-// Of each choice the filter makes, a choice ticked keeps the events of those
-// ticked, and none ticked is every one: an event of no session is kept only
-// where none is ticked, as is one naming no account.
 func TestTheEventFilterKeepsThoseTickedOrEveryOneWhereNoneIs(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -73,9 +64,6 @@ func TestTheEventFilterKeepsThoseTickedOrEveryOneWhereNoneIs(t *testing.T) {
 	}
 }
 
-// Today's events are counted every one, the filter's hidden among them: by
-// kind, by each account each names, and by session, by its whole id; those
-// shown the rows of today the filter keeps.
 func TestTodaysEventsAreCountedByKindAccountAndSession(t *testing.T) {
 	c := filteredBy(views.EventFilter{Accounts: []string{"personal"}}).Today
 	want := views.EventCount{
@@ -93,10 +81,6 @@ func TestTodaysEventsAreCountedByKindAccountAndSession(t *testing.T) {
 	}
 }
 
-// At each hard moment, today's count agrees with itself and with the rows:
-// every event today is the sum of the kinds' counts, and, with nothing
-// filtered, those shown, which are the rows of today; an event naming a
-// session counts under it once, and every account it names once.
 func TestTodaysEventsCountAsTheRowsOfTodayAtEachHardMoment(t *testing.T) {
 	for _, hm := range viewstest.EventMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -121,8 +105,6 @@ func TestTodaysEventsCountAsTheRowsOfTodayAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// An event-free today, its table filled from yesterday, shows yesterday's
-// events and counts none today.
 func TestAnEventFreeTodayCountsNoneThoughItShowsYesterdays(t *testing.T) {
 	hm := momentNamed(t, "an event-free today, filled from yesterday")
 	table := eventsOf(hm, eventsRead(hm, filedIn(t, hm)))
@@ -131,7 +113,6 @@ func TestAnEventFreeTodayCountsNoneThoughItShowsYesterdays(t *testing.T) {
 	}
 }
 
-// sum is the sum of the counts given.
 func sum(counts map[string]int) int {
 	n := 0
 	for _, c := range counts {
@@ -140,9 +121,6 @@ func sum(counts map[string]int) int {
 	return n
 }
 
-// The Events reach as far back as they read once their first day is the
-// first the router filed events on, or before it: the days before show none.
-// Where that day isn't known, they read none back.
 func TestTheEventsReachTheFirstDayTheRouterFiledEventsOn(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -165,8 +143,6 @@ func TestTheEventsReachTheFirstDayTheRouterFiledEventsOn(t *testing.T) {
 	}
 }
 
-// handedOn are the router's files of events holding those given, as
-// filedLines has them, counting the events they hand on.
 type handedOn struct {
 	filedLines
 	handed *int
@@ -183,11 +159,6 @@ func (f handedOn) Between(from, to time.Time) iter.Seq[events.Line] {
 	}
 }
 
-// A filter of the Events' kinds and accounts reaches back to the day of the
-// earliest event the router filed that it keeps, of every session, as Reach
-// bounds those, the files read the oldest first and no further than that
-// event; none where it filed none, or where there are no files. Only kinds
-// or accounts ticked bound it so.
 func TestAnEventFilterReachesTheEarliestEventItKeepsAsTheRouterFiledIt(t *testing.T) {
 	filed := filedLines{
 		{ID: 1, At: october(3, 9, 0), Kind: status.EventPin, Accounts: []string{"work"}},
@@ -231,11 +202,6 @@ func TestAnEventFilterReachesTheEarliestEventItKeepsAsTheRouterFiledIt(t *testin
 	}
 }
 
-// The Events' lines rule their days as the Requests' do: a row of each
-// event shown; a day's rule before the first of each day after the first
-// with one, saying the figures of the day that ended, none but its date
-// where they're not given; and, where the table reaches the oldest day the
-// ledger keeps, that day's line atop.
 func TestTheEventsLinesRuleTheirDaysAsTheRequestsDo(t *testing.T) {
 	from := october(5, 0, 0)
 	read := views.ReadEvents(nil, from, now).Look(liveAt([]status.Event{
