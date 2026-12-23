@@ -265,13 +265,10 @@ type Model struct {
 	mergedAny   bool
 	// Worked out once, in New: the accounts and prices don't change while it runs.
 	versionNameCells int
-	// plansAtMost are the configured accounts' plans at the most each has
-	// cost, as views.PlansAtMost has them, worked out as New makes the
-	// model: neither the accounts nor the prices change while it runs.
-	plansAtMost []views.PlanCost
-	runwayTab   runwayTab
-	graphsTab   graphsTab
-	trends      trendsPast
+	plansAtMost      []views.PlanCost
+	runwayTab        runwayTab
+	graphsTab        graphsTab
+	trends           trendsPast
 	// Pages open once their read lands, and only the last asked for: opening counts those
 	// asked for, and arrived is the last to land. pending is the id of one waiting on the
 	// tail's read.

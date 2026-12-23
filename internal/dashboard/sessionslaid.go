@@ -71,8 +71,9 @@ func boardParts(from int) []flex.Part {
 }
 
 // Under 100 columns they don't fit. Fit is reckoned with the from column at its
-// least, so a move never changes it. The plugs', jacks' and lines' columns are
-// each read off a neighbour's span.
+// least, so a move never changes it. Where they don't, the columns past the
+// bends' room mean nothing, as the board draws lanes. The plugs', jacks' and
+// lines' columns are each read off a neighbour's span.
 func boardColumnsOf(width, from int) (boardColumns, bool) {
 	s, _ := flex.Lay(width, boardParts(from)...)
 	_, fits := flex.Lay(width, boardParts(leastAccount)...)

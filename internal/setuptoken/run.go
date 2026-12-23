@@ -20,9 +20,12 @@ const (
 	lookEvery = 50 * time.Millisecond
 	drainFor  = 2 * time.Second
 	readSize  = 32 << 10
-	// So what draws as fast as Make reads can't hold it there.
+	// Bounds the reads once the drain is over, so what draws as fast as Make reads
+	// can't hold it.
 	readsAtDrain = 4
-	reportsHeld  = int(StepMade)
+	// One for each step, so StepMade must stay the last: a send then never waits on
+	// Report.
+	reportsHeld = int(StepMade)
 )
 
 type run struct {

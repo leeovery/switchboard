@@ -129,8 +129,10 @@ type Config struct {
 	HomeDir  func() (string, error)
 	Listen   string
 	StateDir string
-	// ConfigFile, Binary, From and Zone are watched before the config is read.
-	// The router restarts once any of them changes. The zero Watched is none.
+	// ConfigFile, Binary, From and Zone are each as Watch found them before the
+	// config was read. The router restarts for another valid config, another time
+	// zone, or a change to the binary it upgrades from: From, or Binary if From is
+	// none. The zero Watched is none.
 	ConfigFile Watched
 	// What the router was started as and restarts into: its own copy if From is
 	// set.

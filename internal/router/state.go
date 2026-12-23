@@ -436,8 +436,9 @@ func (u *usage) liftedSince(id string, was []limit, now time.Time) []LimitLifted
 
 // A probe on a token the account no longer holds still gives its usage, the
 // same on either token, and its end, for a prime's verdict. How it went says
-// nothing of the present token, so it starts no hold or backoff. A hold it does
-// start is saved at once, so a router stopped soon after never tells it twice.
+// nothing of the present token, so it starts no hold or backoff. A hold started
+// by a probe on the present token is saved at once, so a router stopped soon
+// after never tells it twice.
 func (s *state) recordProbe(id string, probed quota.Probe, err error, sent moment, from readings.Source) probeTaken {
 	at := s.now().UTC()
 	s.mu.Lock()

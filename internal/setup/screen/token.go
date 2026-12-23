@@ -122,6 +122,7 @@ func (t makingTold) next(ctx context.Context) tea.Msg {
 func (m Model) making(f setup.TokenFor) (Model, tea.Cmd) {
 	m.makings++
 	m.spins++
+	// One place for each step, so the making never waits on the screen.
 	told := makingTold{making: m.makings, steps: make(chan setup.Making, int(setup.CheckingToken)), ended: make(chan tea.Msg, 1), kept: make(chan tokenedMsg, 1)}
 	ctx, stop := context.WithCancel(m.jobs.ctx)
 	m.token = &tokenCard{f: f, told: told, stop: stop}

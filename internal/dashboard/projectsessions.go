@@ -28,8 +28,8 @@ type projectSessions struct {
 
 // SessionsMeasured holds the column widths of a page's ended sessions, whose
 // words hold still, so a frame measures only those running and not a long
-// period's every session. It holds for the page it measured, by pointer. name is the widest name plain, marked with Nerd
-// Font's marks.
+// period's every session. It holds for the page it measured, by pointer. name is
+// the widest name plain, marked with Nerd Font's marks.
 type SessionsMeasured struct {
 	of           *views.ProjectPage
 	widest       []int

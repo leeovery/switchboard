@@ -28,8 +28,8 @@ const (
 const seenFor = views.IdleHour
 
 // Earlier models share traffic's maps and moves, and views.Hearing knows a change by a
-// new map. So nothing changes them in place but a method that says it needs its own
-// copy. Copying every request for each batch is cheap: they're those in flight or
+// new map. So a pointer method changes them in place only on a copy its caller has made,
+// as took makes for every event. Copying every request for each batch is cheap: they're those in flight or
 // awaiting a line, tens, not the hour's.
 type traffic struct {
 	requests            map[string]views.Told

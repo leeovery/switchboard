@@ -290,6 +290,8 @@ func (f Frame) scrolls(doc status.Document, now time.Time) (x, y, width, rows in
 	return 0, f.top(), f.Width, f.viewRows()
 }
 
+// Read Shown, not View, for what's on screen: View is still the tab under a session's
+// page.
 func (f Frame) Shown() View {
 	if f.Session != nil {
 		return SessionPage
