@@ -52,10 +52,8 @@ func TestARouterToldToStopAsItRestartsLeavesNothingToConnectToAsItsControlAPIGoe
 	logstest.Capture(t)
 	h := newHolding(t)
 	proxySrv, controlSrv := newProxyServer(http.NotFoundHandler()), newControlServer(h.r.Control())
-	// The control API, as it goes, finds whether the proxy's address takes a
-	// connection, and whether its own socket is there to connect to; the
-	// proxy's listener is slow to close, as on a loaded machine, until the
-	// control API has gone or a while has passed.
+	// What's found as the control API goes. The proxy's listener is slow to
+	// close, as on a loaded machine, until that has gone or a while has passed.
 	type left struct{ proxy, socket bool }
 	going, gone := make(chan left, 1), make(chan struct{})
 	var serving sync.WaitGroup
@@ -78,7 +76,7 @@ func TestARouterToldToStopAsItRestartsLeavesNothingToConnectToAsItsControlAPIGoe
 			}
 		}})
 	})
-	// Both answer before the router is told to stop, as a router's do.
+	// Both have answered before the router is told to stop.
 	if _, err := NewClient(SocketPath(h.dir)).Health(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +141,6 @@ func TestARouterRestartingInPlaceStopsWhatItRunsBesideItsServersBeforeItsControl
 	h := newHolding(t)
 	proxySrv, controlSrv := newProxyServer(http.NotFoundHandler()), newControlServer(h.r.Control())
 	var stopped atomic.Bool
-	// stoppedFirst is whether the background had stopped as the control API
-	// closed.
 	stoppedFirst := make(chan bool, 1)
 	var serving sync.WaitGroup
 	serving.Go(func() {
@@ -172,10 +168,8 @@ func TestARouterRestartingInPlaceStopsWhatItRunsBesideItsServersBeforeItsControl
 	}
 }
 
-// holding is a router whose listeners are held to hand over, as one
-// restarting in place holds them: the proxy's, and the control API's, in its
-// state directory, dir, one of the test's, short enough for the control
-// socket.
+// holding is a router whose listeners are held, as one restarting in place
+// holds them.
 type holding struct {
 	r              *Router
 	dir            string
@@ -183,8 +177,6 @@ type holding struct {
 	held           *handover.Held
 }
 
-// newHolding returns a router of testConfigured's, holding its listeners, as
-// holding says.
 func newHolding(t *testing.T) holding {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "sb")
@@ -210,9 +202,8 @@ func newHolding(t *testing.T) holding {
 	return holding{r: r, dir: dir, proxy: proxy, control: control, held: held}
 }
 
-// unwinding is an upstream that holds the request sent to it until its
-// context ends, as when the router cuts it off, then gives it up once
-// release closes, telling of the request as it's sent, and as it's cut off.
+// unwinding holds its request until the router cuts it off, then gives it up
+// once release closes.
 type unwinding struct {
 	sent, cutOff, release chan struct{}
 }
@@ -226,7 +217,6 @@ func (u *unwinding) RoundTrip(r *http.Request) (*http.Response, error) {
 	return nil, r.Context().Err()
 }
 
-// hooked is a listener that does first as it's closed, then closes.
 type hooked struct {
 	net.Listener
 	first func()

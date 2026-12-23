@@ -20,11 +20,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// watchEvery is how often the routers these tests run look at what they were
-// started from.
 const watchEvery = 10 * time.Millisecond
 
-// Configs the tests' config file holds: two valid, and one that isn't.
 const (
 	oneAccount  = "[[account]]\nid = \"work\"\n"
 	twoAccounts = "[[account]]\nid = \"work\"\n\n[[account]]\nid = \"side\"\n"
@@ -33,8 +30,7 @@ const (
 
 func TestASupervisedRouterRestartsItself(t *testing.T) {
 	tests := []struct {
-		name string
-		// change changes what the router was started from.
+		name       string
 		change     func(t *testing.T, s *selfWatching)
 		wantReason string
 	}{
@@ -134,8 +130,7 @@ func TestARestartWaitsForTheRequestsInFlight(t *testing.T) {
 func TestARestartingRouterAsksItsBinaryWhetherItCouldStartFirst(t *testing.T) {
 	const silenceSaid = `msg="its binary couldn't answer whether it could start; restarting all the same"`
 	restarts := []struct {
-		name string
-		// restart has the router started from s restart.
+		name    string
 		restart func(t *testing.T, s *selfWatching)
 	}{
 		{name: "falling due", restart: func(t *testing.T, s *selfWatching) { s.upgrade(t) }},
@@ -150,8 +145,7 @@ func TestARestartingRouterAsksItsBinaryWhetherItCouldStartFirst(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// answer is how the binary answers, and silence why the log says it
-		// couldn't: "" where it answered.
+		// silence is why the log says the binary couldn't answer, "" if it did.
 		answer  checkAnswer
 		silence string
 	}{
@@ -169,8 +163,8 @@ func TestARestartingRouterAsksItsBinaryWhetherItCouldStartFirst(t *testing.T) {
 				log := logstest.Capture(t)
 				s := newSelfWatching(t, true)
 				execs := replacing(&s.cfg)
-				// The variable naming the listeners a router that restarted
-				// in place was handed stays in its environment.
+				// A router that restarted in place keeps this variable in its
+				// environment.
 				s.cfg.Environ = append(s.cfg.Environ, handover.Variable+"=control=9,proxy=8")
 				checks := checking(&s.cfg, tt.answer)
 				r := startRouter(t, s.cfg)
@@ -277,7 +271,7 @@ func TestTheRouterTakesUpTokenFilesAsTheyChange(t *testing.T) {
 	cfg.WatchEvery = watchEvery
 	prober := &fakeProber{}
 	cfg.Prober = prober
-	// Personal's quota, once it has a token, needs using first, then work's.
+	// personal's quota needs using first once it has a token, then work's.
 	for token, week := range map[string]quota.Window{
 		personalToken: weekOf(0.5, 24*time.Hour),
 		workToken:     weekOf(0.5, 2*24*time.Hour),
@@ -289,8 +283,7 @@ func TestTheRouterTakesUpTokenFilesAsTheyChange(t *testing.T) {
 	}
 	runRouter(t, cfg)
 	proxy := "http://" + cfg.Listen
-	// ask sends a request of the session given on token, and returns the
-	// token it went out on.
+	// It returns the token the request went out on.
 	ask := func(token, session string) string {
 		t.Helper()
 		readAll(t, send(t, http.MethodPost, proxy+"/v1/messages", with(claudeCode(token), claude.SessionHeader, session), strings.NewReader(messages)))
@@ -346,8 +339,7 @@ func TestTheSessionsOfAnAccountRemovedStayRoutedAsThePrimarys(t *testing.T) {
 	files(&s.cfg)
 	startRouter(t, s.cfg)
 
-	// Work, the primary, is removed as accounts remove removes it: its table
-	// from the config, which leaves side the primary, then its token file.
+	// As accounts remove does it, leaving side the primary.
 	writeFile(t, s.config, "[[account]]\nid = \"side\"\n\n[[account]]\nid = \"personal\"\n")
 	if _, err := store.Remove("work"); err != nil {
 		t.Fatal(err)
@@ -365,22 +357,14 @@ func TestTheSessionsOfAnAccountRemovedStayRoutedAsThePrimarys(t *testing.T) {
 	checkNoTokenIn(t, log, workToken, sideToken)
 }
 
-// selfWatching is what a router that looks after itself is started with: a
-// valid config file, its binary, a link to one version of it, and the time
-// zone's file, a link to one zone's.
 type selfWatching struct {
-	cfg router.Config
-	// config is the config file's path, binary the binary's, and zone the
-	// time zone's file's.
+	cfg                  router.Config
 	config, binary, zone string
-	// current is the binary's version its link leads to as it starts, and
-	// next its next, which an upgrade leads it to; and elsewhere another
-	// time zone's file, which travel leads zone's to.
+	// upgrade leads the binary's link from current to next, and travel leads
+	// the time zone's to elsewhere.
 	current, next, elsewhere string
 }
 
-// newSelfWatching returns what a router, supervised or not, is started with
-// to look after itself, looking every watchEvery.
 func newSelfWatching(t *testing.T, supervised bool) *selfWatching {
 	t.Helper()
 	dir := t.TempDir()
@@ -413,29 +397,23 @@ func newSelfWatching(t *testing.T, supervised bool) *selfWatching {
 	return s
 }
 
-// watched returns cfg with what the router is started from found as it
-// stands now, as switchboard serve finds it as it starts.
+// As switchboard serve finds them as it starts.
 func (s *selfWatching) watched(cfg router.Config) router.Config {
 	cfg.ConfigFile, cfg.Binary, cfg.Zone = router.Watch(s.config), router.Watch(s.binary), router.Watch(s.zone)
 	return cfg
 }
 
-// upgrade has the binary's link lead to its next version, as an upgrade
-// does.
 func (s *selfWatching) upgrade(t *testing.T) {
 	t.Helper()
 	relinkAt(t, s.binary, s.next)
 }
 
-// travel has the time zone's link lead to another zone's file, as the Mac
-// taken to another time zone does.
 func (s *selfWatching) travel(t *testing.T) {
 	t.Helper()
 	relinkAt(t, s.zone, s.elsewhere)
 }
 
-// relinkAt has the link at path lead to target from now on, replacing it in
-// one step.
+// In one step.
 func relinkAt(t *testing.T, path, target string) {
 	t.Helper()
 	moved := path + ".new"
@@ -447,8 +425,6 @@ func relinkAt(t *testing.T, path, target string) {
 	}
 }
 
-// writeFile writes content to the file at path, in place of what it held,
-// making its directory first.
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -459,20 +435,15 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// checkAnswer is how the router's binary answers whether it could start:
-// what it prints, and how it ends.
 type checkAnswer struct {
 	out string
 	err error
 }
 
-// refusing is the router's binary refusing to start, saying why.
 func refusing(why string) checkAnswer {
 	return checkAnswer{out: why + "\n", err: exited(handover.Refused)}
 }
 
-// exited is a program's exit with the status it gives, as *exec.ExitError
-// tells it.
 type exited int
 
 func (e exited) Error() string {
@@ -483,15 +454,13 @@ func (e exited) ExitCode() int {
 	return int(e)
 }
 
-// checkCall is the router's binary run to ask it whether it could start.
 type checkCall struct {
 	path      string
 	argv, env []string
 }
 
-// checks stands in for the router's binary, run to ask it whether it could
-// start, noting each time it's run, and answering each in turn as answers
-// says, and, past its end, as its last does: able to start, for none.
+// Each ask is answered in turn, and past the end as the last was. No answers
+// means it can start.
 type checks struct {
 	answers []checkAnswer
 
@@ -499,8 +468,6 @@ type checks struct {
 	asked []checkCall
 }
 
-// checking has a router run with cfg ask its binary through checks answering
-// as answers says.
 func checking(cfg *router.Config, answers ...checkAnswer) *checks {
 	c := &checks{answers: answers}
 	cfg.Check = c.run
@@ -518,20 +485,17 @@ func (c *checks) run(_ context.Context, path string, argv, env []string) ([]byte
 	return []byte(a.out), a.err
 }
 
-// count is how many times the binary has been asked.
 func (c *checks) count() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.asked)
 }
 
-// only returns the one time the binary was asked.
 func (c *checks) only(t *testing.T) checkCall {
 	t.Helper()
 	return c.last(t, 1)
 }
 
-// last returns the last of the n times the binary was asked.
 func (c *checks) last(t *testing.T, n int) checkCall {
 	t.Helper()
 	c.mu.Lock()
@@ -542,15 +506,11 @@ func (c *checks) last(t *testing.T, n int) checkCall {
 	return c.asked[n-1]
 }
 
-// startedRouter is a router Run runs in the background, until the test ends
-// or it stops by itself.
 type startedRouter struct {
 	finished chan struct{}
 	err      error
 }
 
-// startRouter runs a router with cfg, returning once its control socket
-// answers.
 func startRouter(t *testing.T, cfg router.Config) *startedRouter {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -576,8 +536,6 @@ func startRouter(t *testing.T, cfg router.Config) *startedRouter {
 	return r
 }
 
-// waitForExit waits a few seconds at most for Run to return by itself, as a
-// router restarting does, and checks it returned nil.
 func (r *startedRouter) waitForExit(t *testing.T) {
 	t.Helper()
 	select {
@@ -590,7 +548,6 @@ func (r *startedRouter) waitForExit(t *testing.T) {
 	}
 }
 
-// checkRunning checks Run hasn't returned.
 func (r *startedRouter) checkRunning(t *testing.T) {
 	t.Helper()
 	select {
@@ -600,7 +557,6 @@ func (r *startedRouter) checkRunning(t *testing.T) {
 	}
 }
 
-// checkNoTokenIn checks the log shows none of the tokens given.
 func checkNoTokenIn(t *testing.T, log *logstest.Log, tokens ...string) {
 	t.Helper()
 	for _, token := range tokens {

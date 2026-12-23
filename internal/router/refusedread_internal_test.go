@@ -18,10 +18,8 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// Why a probe read nothing, as the provider gives it: the API refusing an
-// ended subscription's login, and a token; a proxy between refusing a token
-// in the API's place, its text a refused token's, which says nothing of the
-// account; and a probe that wasn't answered.
+// errProxyRefused has a refused token's text, but came from a proxy, so says
+// nothing of the account.
 var (
 	errSubscriptionEnded = claudetest.ErrSubscriptionEnded
 	errTokenRefused      = claudetest.ErrTokenRefused
@@ -29,15 +27,12 @@ var (
 	errTimedOut          = errors.New("timed out after 5s")
 )
 
-// readFailures are the ways an account's probes end, in order, and why they
-// leave it held back from every request, as status.RefusedRead says, zero
-// where they don't: only the API refusing a read holds it, as the probe's
-// failure says, never its text, till a read comes back clean, however many
-// fail otherwise after, the last refusal saying why.
+// Only the API refusing a read holds the account, judged by the failure, never
+// its text. It lasts till a read comes back clean, with the last refusal saying
+// why.
 var readFailures = []struct {
 	name string
-	// reads are how the probes end, in order: each error why one read
-	// nothing, and nil one that came back clean.
+	// nil is a read that came back clean.
 	reads []error
 	held  status.StaleCause
 }{
@@ -54,16 +49,13 @@ var readFailures = []struct {
 	{name: "its subscription ended, then a read came back clean", reads: []error{errSubscriptionEnded, nil}},
 }
 
-// readWorkFirst has r read work's quota and side's, work's needing using
-// first, so a new session goes to work while it can take one.
+// work's quota needs using first, so a new session goes there while it can.
 func readWorkFirst(r *Router) {
 	r.state.record("work", []quota.Window{session, soonWeek}, r.state.mark())
 	r.state.record("side", []quota.Window{session, laterWeek}, r.state.mark())
 }
 
-// probesEnd has the probes of the account with the given id end as reads says,
-// in order: each error why one read nothing, and nil one that came back
-// clean, reading its windows as they stand.
+// nil is a read that came back clean.
 func probesEnd(s *state, id string, reads []error) {
 	for _, err := range reads {
 		var read quota.Probe
@@ -74,7 +66,6 @@ func probesEnd(s *state, id string, reads []error) {
 	}
 }
 
-// failWorksRead has a probe of work read nothing, as err says why.
 func failWorksRead(r *Router, err error) {
 	probesEnd(r.state, "work", []error{err})
 }
@@ -144,10 +135,8 @@ func TestAPinToAnAccountWhoseReadWasRefusedYieldsAsToOneWhoseTokenTheRouterRefus
 	}
 }
 
-// A session moves off an account whose read was refused saying so, whatever
-// else holds it back, as a limit reached before the request, which alone
-// would be no room: the refusal is said first, as status says it, and
-// lasts till a read comes back clean.
+// The refusal is said before the limit, which was reached first and would say
+// no room.
 func TestAMoveOffAnAccountWhoseReadWasRefusedSaysSoThoughALimitHoldsItToo(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -205,13 +194,9 @@ func TestACleanReadBringsAnAccountWhoseReadWasRefusedBack(t *testing.T) {
 	}
 }
 
-// A pool whose every account is held has no room: a request in it goes out on
-// the client's account, for the upstream to say why, as where its every
-// account is at a limit.
 func TestARequestInAPoolWhoseEveryAccountsReadWasRefusedGoesOutOnTheClientsWithNoRoom(t *testing.T) {
 	tests := []struct {
 		name string
-		// hold holds back personal, Acme's one account.
 		hold func(r *Router)
 	}{
 		{name: "personal at a limit", hold: func(r *Router) { r.state.limit("personal", nil, start.Add(time.Hour), r.state.mark()) }},
@@ -237,8 +222,8 @@ func TestARequestInAPoolWhoseEveryAccountsReadWasRefusedGoesOutOnTheClientsWithN
 }
 
 func TestARequestOnTheClientsAccountWhoseReadWasRefusedIsAnsweredWithTheUpstreamsRefusalAsA502(t *testing.T) {
-	// Personal, Acme's one account, the client's, was refused its read, its
-	// subscription ended, and the upstream refuses the request on it alike.
+	// personal, Acme's one account, had its read refused, and the API refuses
+	// the request on it alike.
 	r := newPoolsRouter(t, at(start), true)
 	readPersonalFirst(r)
 	probesEnd(r.state, "personal", []error{errSubscriptionEnded})
@@ -263,10 +248,9 @@ func TestAnAccountWhoseReadWasRefusedIsReadOnItsRoundsAndPrimed(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			clock := &testClock{now: onDay(1, 0, 20)}
 			r := newPrimingRouter(t, clock.read, &stubProber{}, daytime)
-			// Side's slot is 06:40. Its session, as last read at 00:20, ran
-			// till 00:30, and has lapsed since: a probe of it on the rounds
-			// within five hours of its slot would start its session off the
-			// schedule, but for one that can take no request anyway.
+			// side's session lapsed at 00:30, so a probe within five hours of
+			// its slot, 06:40, would start one off the schedule, unless it can
+			// take no request anyway.
 			lapsing := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 0, 30).UTC()}
 			r.state.record("side", []quota.Window{lapsing, week}, r.state.mark())
 			probesEnd(r.state, "side", tt.reads)
@@ -309,9 +293,6 @@ func TestTheRoutersDocumentSaysWhyItsReadWasRefusedAsTheLastRefusalDid(t *testin
 func TestAnAccountWhoseReadWasRefusedIsHeldTillItGoesOutOnAnotherToken(t *testing.T) {
 	for _, tt := range takeUps {
 		t.Run(tt.name, func(t *testing.T) {
-			// Side was never read: its first probe was refused, its
-			// subscription ended. A minute on, it takes up the token its
-			// file holds.
 			clock := &testClock{now: start}
 			files := &changingFiles{files: testTokens}
 			r := newTestRouterReading(t, clock.read, &stubProber{}, files.read)
@@ -385,9 +366,8 @@ func TestRefreshLeavesAnAccountWhoseReadWasRefusedToItsBackoffWhereSpaced(t *tes
 	}
 }
 
-// spacings are why three probes of an account in a row read nothing, and
-// whether that spaces off a choice's probes and its primes as its rounds'
-// backoff spaces theirs: only a read refused does.
+// Whether three failures in a row space off a choice's probes and the primes,
+// as they do the rounds'. Only a refused read does.
 var spacings = []struct {
 	name   string
 	err    error
@@ -432,8 +412,7 @@ func TestAPrimeOfAnAccountWhoseReadWasRefusedWaitsOutItsRoundsBackoff(t *testing
 		t.Run(tt.name, func(t *testing.T) {
 			clock := &testClock{now: onDay(1, 0, 20)}
 			r := newPrimingRouter(t, clock.read, &stubProber{}, daytime)
-			// Side's slot is 06:40, and its session, as last read at 00:20,
-			// ran till 00:30.
+			// side's slot is 06:40, and its session lapsed at 00:30.
 			lapsing := quota.Window{Key: "5h", Label: "Session", Utilization: 0.4, ResetsAt: onDay(1, 0, 30).UTC()}
 			r.state.record("side", []quota.Window{lapsing, week}, r.state.mark())
 			clock.now = afterResets(onDay(1, 6, 40), 1)
@@ -454,8 +433,7 @@ func TestAPrimeOfAnAccountWhoseReadWasRefusedWaitsOutItsRoundsBackoff(t *testing
 func TestARestartHoldsAnAccountByItsReadRefusedOnlyFromWhenItWasFirstRefused(t *testing.T) {
 	tests := []struct {
 		name string
-		// then is why work's probe an hour after its read was refused read
-		// nothing.
+		// An hour after its read was refused.
 		then error
 	}{
 		{name: "refused again", then: errSubscriptionEnded},
@@ -464,10 +442,9 @@ func TestARestartHoldsAnAccountByItsReadRefusedOnlyFromWhenItWasFirstRefused(t *
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Work keeps a tenth back, and nothing else is read: its week
-			// reads 50%, two hours on its subscription ends, and an hour
-			// after that its probe reads nothing again. Four hours on, the
-			// router restarts.
+			// work's week has room until its subscription ends two hours on. A
+			// probe reads nothing again at three hours, and the router restarts
+			// at four.
 			path := filepath.Join(t.TempDir(), "state.json")
 			clock := &testClock{now: start}
 			before := newTestFile(clock.read, resolve(workReserved(), testTokens.Read, unrecorded))
@@ -499,7 +476,6 @@ func TestARestartHoldsAnAccountByItsReadRefusedOnlyFromWhenItWasFirstRefused(t *
 func TestARestartWithoutItsTokenHoldsAnAccountWhoseReadWasRefusedTillAnotherTokenComes(t *testing.T) {
 	tests := []struct {
 		name string
-		// back is the token side's file holds once it's back.
 		back string
 		held bool
 	}{
@@ -508,9 +484,8 @@ func TestARestartWithoutItsTokenHoldsAnAccountWhoseReadWasRefusedTillAnotherToke
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Side's subscription ended, and the router restarts an hour on
-			// with side's token file holding none it can use; then the
-			// file holds a token again.
+			// The router restarts with no usable token in side's file, which
+			// then holds one again.
 			path := filepath.Join(t.TempDir(), "state.json")
 			first := newTestFile(at(start), testAccounts())
 			first.load(path)
@@ -543,9 +518,8 @@ func TestARestartWithoutItsTokenHoldsAnAccountWhoseReadWasRefusedTillAnotherToke
 }
 
 func TestARefusalKeptByARouterStartedWithoutItsTokenHoldsOnceItsBack(t *testing.T) {
-	// Side's subscription ended, and the router restarts an hour on with
-	// side's token file holding none it can use, saving the state file as
-	// work's read changes; then it restarts again, its same token back.
+	// The router saves its state while side has no usable token, then restarts
+	// with the same token back.
 	path := filepath.Join(t.TempDir(), "state.json")
 	first := newTestFile(at(start), testAccounts())
 	first.load(path)
@@ -567,20 +541,16 @@ func TestARefusalKeptByARouterStartedWithoutItsTokenHoldsOnceItsBack(t *testing.
 	}
 }
 
-// A read refused loads as the state file kept why: as a value, whatever its
-// error's text reads. A file from a router that judged the hold by the
-// error's text, keeping when the refusal began but not why, holds the account
-// as its text says, and is saved again with why. One from before the hold,
-// keeping no start, holds nothing, as its router held nothing, and neither
-// does a refusal this router doesn't know: the account's next read judges it.
-// A launch with the router down reads the file alike, as KeptHolds has it.
+// A file that kept when the refusal began but not why is judged by its text,
+// and saved again. One that kept neither, from before the hold, holds nothing,
+// nor does a refusal this router doesn't know. A launch with the router down
+// reads the file alike.
 func TestARefusedReadLoadsAsTheStateFileKeptIt(t *testing.T) {
 	probed, began := start.Add(2*time.Hour), start.Add(time.Hour)
 	tests := []struct {
 		name string
 		kept savedReading
-		// want is why work's read is refused once loaded, since when, and
-		// resaved whether the file is due to be saved again.
+		// resaved is whether the file is due to be saved again.
 		want    quota.ReadRefusal
 		since   time.Time
 		resaved bool
@@ -668,10 +638,7 @@ func TestARefusedReadLoadsAsTheStateFileKeptIt(t *testing.T) {
 	}
 }
 
-// A launch with the router down reads a read refused off the state file as a
-// router started again would hold the account back by it: on the token the
-// file kept it of alone, as a token replaced since starts afresh; of the
-// account it was refused alone; and never where there's no file.
+// A token replaced since starts afresh.
 func TestALaunchReadsARefusalTheStateFileKeepsOnItsTokenAlone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	saving := newTestFile(at(start), testAccounts())
@@ -701,10 +668,7 @@ func TestALaunchReadsARefusalTheStateFileKeepsOnItsTokenAlone(t *testing.T) {
 	}
 }
 
-// A launch with the router down reads a token kept as another
-// subscription's as the router, started again, takes it in: of the token the
-// file kept it of alone, as a token replaced since is the account's own till
-// a probe finds otherwise.
+// A token replaced since is the account's own till a probe finds otherwise.
 func TestALaunchReadsAForeignTokenTheStateFileKeepsAsTheRouterLoadsIt(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -736,8 +700,7 @@ func TestALaunchReadsAForeignTokenTheStateFileKeepsAsTheRouterLoadsIt(t *testing
 	}
 }
 
-// A state file a launch can't read keeps no refusal, and fails saying why,
-// left as it is: only the router, as it starts, sets a corrupt one aside.
+// Only the router sets a corrupt file aside, as it starts.
 func TestALaunchLeavesAStateFileItCantReadAsItIs(t *testing.T) {
 	tests := []struct {
 		name      string

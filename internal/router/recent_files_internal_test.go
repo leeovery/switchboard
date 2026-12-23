@@ -19,8 +19,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// startedAt is when the router that told the events in these tests started,
-// in a zone of its own, as a router's clock reads.
+// In a zone of its own, as a router's clock reads.
 var startedAt = start.Add(-time.Hour).In(time.FixedZone("BST", 3600))
 
 func TestEachEventIsFiledAsTheDocumentGivesIt(t *testing.T) {
@@ -43,8 +42,7 @@ func TestEachEventIsFiledAsTheDocumentGivesIt(t *testing.T) {
 	} {
 		r.hear(e)
 	}
-	// Work's session is used fast enough to run out before it resets, then
-	// side's limit lifts.
+	// work's session runs out before it resets.
 	opened := start.Add(-time.Hour)
 	r.state.record("work", []quota.Window{{Key: "5h", Label: "Session", Utilization: 0.1, ResetsAt: opened.Add(5 * time.Hour), Status: quota.StatusAllowed}, week}, r.state.mark())
 	r.state.record("side", []quota.Window{session, week}, r.state.mark())
@@ -76,9 +74,8 @@ func TestAnEventIsFiledAgainAsItChangesAndReadBackAsItLastStands(t *testing.T) {
 		return Refused{Account: account, Status: http.StatusForbidden, Family: "opus", Until: until, Request: request}
 	}
 	tests := []struct {
-		name  string
-		heard []Event
-		// versions are how many versions of each event are filed, by id.
+		name     string
+		heard    []Event
 		versions map[int]int
 	}{
 		{
@@ -172,17 +169,14 @@ func TestAnEventIsFiledAgainAsItChangesAndReadBackAsItLastStands(t *testing.T) {
 	}
 }
 
-// A move from before pools, waiting at take-up for the limit that forced
-// it, is filed once the limit's told naming the first pool, as the move to
-// pools gives the version filed before: the limit names none, as its
-// account's windows are its own, and a start naming a pool already keeps
-// it. Where the config has no pools to take up, the move names none.
+// The move to pools gives the version already filed the first pool, so the
+// later one must have it too. The limit names no pool, as an account's windows
+// are its own.
 func TestAMoveWaitingAsThePoolsAreTakenUpIsFiledInTheFirstPool(t *testing.T) {
 	tests := []struct {
 		name, config string
 		tookUp       bool
-		// want are the pools the events filed last name, by kind.
-		want map[string]string
+		want         map[string]string
 	}{
 		{
 			name:   "pools taken up",
@@ -245,14 +239,12 @@ func TestEventsKeptBeforeTheFilesAreGivenAreFiledAsTheyStand(t *testing.T) {
 	}
 }
 
-// again is limit reached again while it holds, in windows, till until.
 func again(limit LimitReached, windows []string, until time.Time) LimitReached {
 	limit.Windows, limit.Until, limit.Again = windows, until, true
 	return limit
 }
 
-// asFiled is the events the document gives, newest first, as the files read
-// them back: oldest first, told by the router that started at startedAt.
+// The files give them oldest first, the document newest first.
 func asFiled(given []status.Event) []events.Line {
 	var lines []events.Line
 	for _, e := range slices.Backward(given) {
@@ -261,16 +253,13 @@ func asFiled(given []status.Event) []events.Line {
 	return lines
 }
 
-// eventFiles are the files a test's events are filed in, in a state
-// directory of its own.
 type eventFiles struct {
 	t        *testing.T
 	stateDir string
 	stop     func()
 }
 
-// fileEvents has r file its events in a state directory of the test's, as
-// told by the router that started at startedAt, writing on start's day.
+// It writes on start's day.
 func fileEvents(t *testing.T, r *recent) *eventFiles {
 	t.Helper()
 	stateDir := t.TempDir()
@@ -290,17 +279,13 @@ func fileEvents(t *testing.T, r *recent) *eventFiles {
 	return &eventFiles{t: t, stateDir: stateDir, stop: stop}
 }
 
-// read stops the filing, once it has written what's noted, and returns the
-// events read back, each as it last stands: those of the ten days from the day
-// before start.
+// It stops the filing, and reads the ten days from the day before start.
 func (f *eventFiles) read() []events.Line {
 	f.stop()
 	reader := events.NewReader(f.stateDir, at(start.Add(10*day)), logger)
 	return slices.Collect(reader.Between(start.Add(-day), start.Add(10*day)))
 }
 
-// versions returns how many lines the files hold of each event, by its id,
-// once the filing has stopped.
 func (f *eventFiles) versions() map[int]int {
 	f.t.Helper()
 	f.stop()

@@ -92,8 +92,8 @@ func TestTwoRunsEventsAreReadBackApart(t *testing.T) {
 	up := newUpstream(t, answerOK)
 	cfg := runConfig(t, up.URL)
 	var runs []time.Time
-	// A session of its own starts in each run, as the next run remembers the
-	// first's.
+	// The second run remembers the first's sessions, so each needs its own to
+	// start.
 	for i, session := range []string{sessionID, "7e1d2c3b-4a59-4f68-8d7c-6b5a49382716"} {
 		started := now.Add(time.Duration(i) * time.Minute)
 		cfg.Now = func() time.Time { return started }
@@ -142,8 +142,6 @@ func TestARouterRestartingInPlaceFilesItsEventsFirst(t *testing.T) {
 	}
 }
 
-// readEvents reads back the events filed in the state directory stateDir,
-// each as it last stands, of the day either side of now.
 func readEvents(stateDir string) []events.Line {
 	reader := events.NewReader(stateDir, func() time.Time { return now.Add(24 * time.Hour) }, slog.New(slog.DiscardHandler))
 	return slices.Collect(reader.Between(now.Add(-24*time.Hour), now.Add(24*time.Hour)))

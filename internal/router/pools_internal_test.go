@@ -30,8 +30,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// The pools of the pools tests: work, the primary, and side in the first,
-// Default; personal in Acme, fenced to a directory.
 const (
 	defaultPool = "b2n8"
 	acmePool    = "q7mt"
@@ -42,8 +40,6 @@ var testPools = config.Pools{
 	{ID: acmePool, Label: "Acme", Dirs: []string{"/work/acme"}, WrittenDirs: []string{"/work/acme"}},
 }
 
-// What the router tells a client names a pool by its label as it shows,
-// else, where nothing of it shows, by its id.
 func TestAPoolIsShownToAClientByItsLabelAsItShowsElseItsID(t *testing.T) {
 	pools := config.Pools{{ID: defaultPool, Label: "Default"}, {ID: acmePool, Label: "\u200e"}, {ID: "x4pz", Label: "Spare\u2067 pool"}}
 	table := newPoolTable(pooledAccounts(), pools, "", sameID)
@@ -54,7 +50,6 @@ func TestAPoolIsShownToAClientByItsLabelAsItShowsElseItsID(t *testing.T) {
 	}
 }
 
-// pooledAccounts are testConfigured in testPools.
 func pooledAccounts() config.Accounts {
 	return config.Accounts{
 		{ID: "work", Label: "Work", Pool: defaultPool, Primary: true},
@@ -63,19 +58,14 @@ func pooledAccounts() config.Accounts {
 	}
 }
 
-// poolTokens has every account's token, personal's among them.
 var poolTokens = tokenstest.Files{"work": workToken, "personal": personalToken, "side": sideToken}
 
-// latestWeek is a week whose quota can wait longest: half used, resetting in
-// six days.
+// Its quota can wait longest.
 var latestWeek = quota.Window{Key: "7d", Label: "Week", Utilization: 0.5, ResetsAt: start.Add(6 * 24 * time.Hour)}
 
-// spentWeek is a week with no room left.
 var spentWeek = quota.Window{Key: "7d", Label: "Week", Utilization: 1, ResetsAt: start.Add(5 * 24 * time.Hour), Status: quota.StatusRejected}
 
-// newPoolsRouter builds a router on now's time of pooledAccounts in
-// testPools, or of testConfigured in no pools where pooled is unset, each
-// account with a token, serving every request on any account.
+// If pooled isn't set, testConfigured in no pools.
 func newPoolsRouter(t *testing.T, now func() time.Time, pooled bool) *Router {
 	t.Helper()
 	cfg := testConfig(now, &stubProber{}, poolTokens.Read)
@@ -87,28 +77,22 @@ func newPoolsRouter(t *testing.T, now func() time.Time, pooled bool) *Router {
 	return r
 }
 
-// servingAll is an upstream that answers work's requests, personal's and
-// side's as given.
 func servingAll(work, personal, side answer) *scriptedUpstream {
 	return &scriptedUpstream{answers: map[string][]answer{workToken: {work}, personalToken: {personal}, sideToken: {side}}}
 }
 
-// readPersonalFirst has r read the accounts' weeks as of now: personal's
-// quota needs using first, then work's, then side's.
+// personal's quota needs using first, then work's, then side's.
 func readPersonalFirst(r *Router) {
 	readWeeks(r, map[string]quota.Window{"personal": soonWeek, "work": laterWeek, "side": latestWeek})
 }
 
-// readWeeks has r read each account's week as given, by its id.
 func readWeeks(r *Router, weeks map[string]quota.Window) {
 	for id, w := range weeks {
 		r.state.record(id, []quota.Window{w}, r.state.mark())
 	}
 }
 
-// routeIn has r's proxy route a messages request of Opus, on token, of the
-// session given, "" for none, naming the pool given in its header, "" for
-// none, with headers beside, and returns its answer.
+// "" for session or pool names none.
 func routeIn(t testing.TB, r *Router, token, session, pool string, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"`+opus+`","max_tokens":1}`))
@@ -127,9 +111,6 @@ func routeIn(t testing.TB, r *Router, token, session, pool string, headers map[s
 	return w
 }
 
-// tokenIn returns the token a session started in the pool with the given id
-// holds, its primary's, as testPools have them: personal's in Acme, else
-// work's.
 func tokenIn(pool string) string {
 	if strings.EqualFold(pool, acmePool) {
 		return personalToken
@@ -137,11 +118,8 @@ func tokenIn(pool string) string {
 	return workToken
 }
 
-// leavingAsChosen has r's pools put the account with the given id in the pool
-// given as each request is checked, and as they stood before as its account
-// is chosen, as a change to the pools taken up between the two: a request
-// sent on the account's token passes the check, and finds the account outside
-// its pool as it's chosen.
+// As when the pools change between a request's check, which its token passes,
+// and its choice, which finds the account outside the pool.
 func leavingAsChosen(r *Router, id, pool string) {
 	was := r.proxy.pools.current()
 	checked := *was
@@ -151,7 +129,6 @@ func leavingAsChosen(r *Router, id, pool string) {
 	r.proxy.chooser = choosingAfter{Chooser: r.proxy.chooser, first: func() { r.proxy.pools.table.Store(was) }}
 }
 
-// choosingAfter is a Chooser that calls first before each choice.
 type choosingAfter struct {
 	Chooser
 	first func()
@@ -162,7 +139,7 @@ func (c choosingAfter) Choose(ctx context.Context, req Request) Choice {
 	return c.Chooser.Choose(ctx, req)
 }
 
-// forbidOpus has the upstream have refused Opus on each account given lately.
+// As though each had refused Opus lately.
 func forbidOpus(r *Router, ids ...string) {
 	for _, id := range ids {
 		r.state.forbid(id, claude.Provider{}.Family(opus), http.StatusForbidden, someRequest)
@@ -170,15 +147,11 @@ func forbidOpus(r *Router, ids ...string) {
 }
 
 func TestEachRequestIsRoutedWithinItsPool(t *testing.T) {
-	// Personal's quota needs using first, but it's in Acme alone.
+	// personal's quota needs using first, but it's in Acme.
 	tests := []struct {
-		name string
-		// pooled has the config put the accounts in pools: else it has none.
-		pooled bool
-		// pool is what the request's header names, "" for none.
-		pool string
-		// want is the account the request goes out on, and wantPool the pool
-		// its line in the ledger and in the log names, "" for none.
+		name           string
+		pooled         bool
+		pool           string
 		want, wantPool string
 	}{
 		{name: "in the first pool", pooled: true, pool: defaultPool, want: "work", wantPool: defaultPool},
@@ -215,19 +188,16 @@ func TestEachRequestIsRoutedWithinItsPool(t *testing.T) {
 }
 
 func TestAMoveIsLoggedWithThePoolItWasIn(t *testing.T) {
-	// sideInAcme has side join personal in Acme, so Acme has a move to make.
+	// With side in Acme, its sessions have an account to move to.
 	sideInAcme := pooledAccounts()
 	sideInAcme[2].Pool = acmePool
 	tests := []struct {
 		name string
-		// accounts are the accounts configured in testPools, none for a
-		// config from before pools.
-		accounts config.Accounts
-		// pool is what the requests' header names, "" for none, and token
-		// the token they carry.
+		// None for a config from before pools.
+		accounts    config.Accounts
 		pool, token string
-		// from is the account session one starts on, and wantPool the pool
-		// the move's line names, "" for none.
+		// from is the account session one starts on. wantPool is "" if the
+		// move's line names none.
 		from, wantPool string
 	}{
 		{name: "in the first pool", accounts: pooledAccounts(), pool: defaultPool, token: workToken, from: "work", wantPool: defaultPool},
@@ -261,11 +231,8 @@ func TestAMoveIsLoggedWithThePoolItWasIn(t *testing.T) {
 	}
 }
 
-// loggedPool is a line's pool attribute.
 var loggedPool = regexp.MustCompile(` pool=(\S+)`)
 
-// poolsLogged returns the pool each line of log holding msg names, in order,
-// "" for a line naming none.
 func poolsLogged(log *logstest.Log, msg string) []string {
 	var pools []string
 	for _, line := range log.Lines() {
@@ -309,22 +276,16 @@ func TestWithoutPoolsTheRoutedMovedAndPinDroppedLinesNameNoPool(t *testing.T) {
 }
 
 func TestARequestNeverGoesOutOnAnotherPoolsAccount(t *testing.T) {
-	// Personal, in Acme, is the account every choice would take, were the
-	// pools not there. Each request is in Default, of session one.
+	// Without pools, every choice would take personal, which is in Acme. Every
+	// request is in Default.
 	tests := []struct {
-		name string
-		// setUp readies the router beyond its readings.
+		name  string
 		setUp func(t *testing.T, r *Router)
-		// work and side are their answers, served where they're nil; token
-		// is the one the request carries, work's unless it says; headers are
-		// what it carries beside.
+		// nil answers are served. token is work's if it isn't set.
 		work, side answer
 		token      string
 		headers    map[string]string
-		// wantSent is where the request went out, in turn, wantCode what the
-		// client was answered, and wantReason why its line says it went
-		// where it did, where it's given; wantLog is a line the log has,
-		// where it's given.
+		// wantReason and wantLog are checked only if set.
 		wantSent   []string
 		wantCode   int
 		wantReason string
@@ -465,17 +426,14 @@ func TestARequestNeverGoesOutOnAnotherPoolsAccount(t *testing.T) {
 	}
 }
 
-// reasonsOf returns the reason each line gives, in order.
 func reasonsOf(lines []ledger.Line) []string {
 	return ofEachLine(lines, func(l ledger.Line) string { return l.Reason })
 }
 
-// poolsOf returns the pool each line names, in order.
 func poolsOf(lines []ledger.Line) []string {
 	return ofEachLine(lines, func(l ledger.Line) string { return l.Pool })
 }
 
-// ofEachLine returns what of gives of each line, in order.
 func ofEachLine(lines []ledger.Line, of func(ledger.Line) string) []string {
 	values := make([]string, len(lines))
 	for i, l := range lines {
@@ -484,7 +442,6 @@ func ofEachLine(lines []ledger.Line, of func(ledger.Line) string) []string {
 	return values
 }
 
-// orServed is a, else served where it's nil.
 func orServed(a answer) answer {
 	if a == nil {
 		return served
@@ -495,8 +452,8 @@ func orServed(a answer) answer {
 func TestAPoolWithNoAccountToTakeARequestIsAnsweredBySwitchboardWhileAnotherCarriesOn(t *testing.T) {
 	tests := []struct {
 		name string
-		// read reads the accounts' tokens; out puts Acme's accounts out; why
-		// is why switchboard says they are.
+		// out puts Acme's accounts out, and why is what switchboard says of
+		// them.
 		read func(id string) (tokens.Token, error)
 		out  func(r *Router)
 		why  string
@@ -554,9 +511,8 @@ func TestAPoolWithNoAccountToTakeARequestIsAnsweredBySwitchboardWhileAnotherCarr
 			r.proxy.transport = upstream
 			lines := keepingLedger(t, r)
 
-			// A session in Acme, holding work's token, which is Default's by
-			// the time the request is chosen, as a change to the pools taken
-			// up between its check and its choice can leave it.
+			// The session is in Acme, on work's token, which is Default's by
+			// the time the request is chosen.
 			w := routeIn(t, r, workToken, "one", acmePool, nil)
 
 			if w.Code != http.StatusTooManyRequests {
@@ -624,8 +580,6 @@ func TestALaunchPinOutsideItsPoolIsWarnedOfOnceForEachSession(t *testing.T) {
 	readPersonalFirst(r)
 	pinned := map[string]string{PinHeader: "personal"}
 
-	// Default's sessions one and two, launched pinned to personal, Acme's;
-	// Acme's session three, pinned to it in its own pool, between them.
 	for _, request := range []struct{ session, pool string }{
 		{"one", defaultPool}, {"three", acmePool}, {"one", defaultPool}, {"one", defaultPool}, {"two", defaultPool},
 	} {
@@ -649,9 +603,8 @@ func TestALaunchPinOutsideItsPoolIsWarnedOfAgainAfterASpellInside(t *testing.T) 
 	inDefault := pooledAccounts()
 	inDefault[1].Pool = defaultPool
 
-	// Default's session one, launched pinned to personal: outside its pool,
-	// then inside it once personal joins Default, then outside again as it
-	// goes back to Acme.
+	// personal is outside the session's pool, then joins it, then goes back to
+	// Acme.
 	for _, accounts := range []config.Accounts{pooledAccounts(), pooledAccounts(), inDefault, pooledAccounts(), pooledAccounts()} {
 		r.proxy.pools.follow(accounts, testPools)
 		routeIn(t, r, workToken, "one", defaultPool, pinned)
@@ -667,19 +620,17 @@ func TestALaunchPinOutsideItsPoolIsWarnedOfAgainAfterASpellInside(t *testing.T) 
 }
 
 func TestTheReserveThatHoldsARequestBackIsItsPools(t *testing.T) {
-	// The request is Default's, on work's token. atReserve is a week used
-	// past the 10% reserve of the account it's read of.
+	// The request is Default's, on work's token. atReserve is past the 10%
+	// reserve of the account it's read of.
 	atReserve := quota.Window{Key: "7d", Label: "Week", Utilization: 0.95, ResetsAt: start.Add(5 * 24 * time.Hour)}
 	tests := []struct {
 		name string
-		// reserved is the account with the reserve, whose week is atReserve.
+		// Its week is atReserve.
 		reserved string
-		// weeks are the other accounts' weeks, and refused those that have
-		// refused the request lately.
+		// refused are those that have refused the request lately.
 		weeks   map[string]quota.Window
 		refused []string
-		// wantSent is where the request went out, wantCode what it was
-		// answered, and wantBody what the answer says, where it's given.
+		// wantBody is checked only if set.
 		wantSent []string
 		wantCode int
 		wantBody string
@@ -721,9 +672,9 @@ func TestTheReserveThatHoldsARequestBackIsItsPools(t *testing.T) {
 }
 
 func TestACompactionNeverMovesASessionOutOfItsPool(t *testing.T) {
-	// The session is on work, whose week is 90% used, resetting in five
-	// days; personal's resets tomorrow, read rising at 0.6% an hour, its room
-	// at risk; side's resets in six days, later than work's.
+	// work's week is 90% used and resets in five days. personal's resets
+	// tomorrow with room at risk, read rising at 0.6% an hour. side's resets in
+	// six days, later than work's.
 	tests := []struct {
 		name   string
 		pooled bool
@@ -784,12 +735,12 @@ func TestTheProbesBeforeAChoiceReadThePoolsAccountsAlone(t *testing.T) {
 }
 
 func TestASessionsNextAccountIsJudgedWithinItsPool(t *testing.T) {
-	// Work's quota needs using first. Each session's cache has gone cold, so
-	// its next request would be chosen afresh.
+	// work's quota needs using first. Each session's cache has gone cold, so
+	// its next request is chosen afresh.
 	tests := []struct {
 		name string
-		// on is the account the session is on, and pool the pool its last
-		// request was routed within.
+		// on is the account the session is on, and pool the one its last
+		// request was in.
 		on, pool string
 		want     string
 	}{
@@ -818,8 +769,7 @@ func TestASessionsNextAccountIsJudgedWithinItsPool(t *testing.T) {
 func TestARequestNamingNoPoolIsInTheFirstAsTheAccountsRecordNotesIt(t *testing.T) {
 	tests := []struct {
 		name string
-		// first is the pool the accounts record notes as the first, "" for
-		// none.
+		// The accounts record's first pool, "" for none.
 		first string
 		want  string
 	}{
@@ -850,8 +800,6 @@ func TestARequestNamingNoPoolIsInTheFirstAsTheAccountsRecordNotesIt(t *testing.T
 	}
 }
 
-// noteFirstPool has the accounts record in stateDir note the pool with the
-// given id as the first, as the move to pools notes it.
 func noteFirstPool(t *testing.T, stateDir, id string) {
 	t.Helper()
 	err := identity.NewFile(stateDir).Update(func(r *identity.Record) error {
@@ -911,9 +859,7 @@ func TestEveryLineNamesItsRequestsPool(t *testing.T) {
 	}
 }
 
-// poolsTOML is a config file of pooledAccounts in testPools, but side in the
-// pool given, and left out where that's "", and with each pool given after
-// them as a table of its own.
+// side is left out if sidePool is "".
 func poolsTOML(sidePool string, pools ...string) string {
 	var b strings.Builder
 	b.WriteString("[[account]]\nid = \"work\"\nlabel = \"Work\"\npool = \"" + defaultPool + "\"\n")
@@ -927,21 +873,17 @@ func poolsTOML(sidePool string, pools ...string) string {
 	return b.String()
 }
 
-// The pools of the config file poolsTOML writes, as it is given them.
 const (
 	defaultTOML = "[[pool]]\nid = \"" + defaultPool + "\"\nlabel = \"Default\"\n"
 	acmeTOML    = "[[pool]]\nid = \"" + acmePool + "\"\nlabel = \"Acme\"\ndirs = [\"/work/acme\"]\n"
 )
 
-// sparePool is a pool with no accounts, labelled as given, as a config file
-// writes it.
 func sparePool(label string) string {
 	return "[[pool]]\nid = \"z5k2\"\nlabel = \"" + label + "\"\ndirs = [\"/work/spare\"]\n"
 }
 
-// writeConfigFile writes content to the config file at path, in place of
-// what it held, as a new file, so the router's look finds it changed however
-// soon after the last.
+// Written as a new file, so a look finds it changed however soon it comes after
+// the last.
 func writeConfigFile(t *testing.T, path, content string) {
 	t.Helper()
 	written := path + ".new"
@@ -951,10 +893,7 @@ func writeConfigFile(t *testing.T, path, content string) {
 	}
 }
 
-// newWatchingPoolsRouter builds a router of pooledAccounts in testPools, every
-// account with a token, started from a config file that makes them, which it
-// returns the path of, keeping its accounts record in stateDir, "" for none,
-// its config readied by each of configure.
+// stateDir is where the accounts record is, "" for none.
 func newWatchingPoolsRouter(t *testing.T, stateDir string, configure ...func(cfg *Config)) (*Router, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")
@@ -977,14 +916,11 @@ func TestTheRouterTakesUpAChangeToThePoolsAtOnce(t *testing.T) {
 	r.proxy.transport = upstream
 	routeIn(t, r, workToken, "one", defaultPool, nil)
 
-	// Side moves to Acme: Default's session on it moves off it at once, and
-	// Acme's sessions are routed to it.
 	writeConfigFile(t, path, poolsTOML(acmePool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 	routeIn(t, r, workToken, "one", defaultPool, nil)
 	routeIn(t, r, personalToken, "two", acmePool, nil)
 
-	// Side leaves the config: it's in no pool at once.
 	writeConfigFile(t, path, poolsTOML("", defaultTOML, acmeTOML))
 	r.upkeep.look()
 	routeIn(t, r, personalToken, "three", acmePool, nil)
@@ -994,8 +930,7 @@ func TestTheRouterTakesUpAChangeToThePoolsAtOnce(t *testing.T) {
 	}
 }
 
-// The detector is what holds this test: a request reads the pools whole, as
-// they stood as it read them, however they change under it.
+// The race detector holds this test.
 func TestAChangeToThePoolsRacesTheRequestsBeingRouted(t *testing.T) {
 	logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, "")
@@ -1043,8 +978,6 @@ func TestAChangeToThePoolsRacesTheRequestsBeingRouted(t *testing.T) {
 	}
 }
 
-// unpooledTOML is a config file of the accounts with the ids given in no
-// pools, as one put back from before pools.
 func unpooledTOML(ids ...string) string {
 	var b strings.Builder
 	for _, id := range ids {
@@ -1053,9 +986,8 @@ func unpooledTOML(ids ...string) string {
 	return b.String()
 }
 
-// movedWithoutRecord returns a state directory with the move to pools marked
-// done and no accounts record, so the pools of a config that loses them
-// stand as the router last routed within them.
+// The move to pools is marked done with no accounts record, so if the config
+// loses its pools they stand as the router last had them.
 func movedWithoutRecord(t *testing.T) string {
 	t.Helper()
 	stateDir := t.TempDir()
@@ -1066,7 +998,6 @@ func movedWithoutRecord(t *testing.T) string {
 func TestAConfigThatLosesItsPoolsWhileTheRouterRunsKeepsEachPoolsWorkInIt(t *testing.T) {
 	log := logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, movedWithoutRecord(t))
-	// Personal's quota needs using first, then side's, then work's.
 	readWeeks(r, map[string]quota.Window{"personal": soonWeek, "side": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -1075,8 +1006,8 @@ func TestAConfigThatLosesItsPoolsWhileTheRouterRunsKeepsEachPoolsWorkInIt(t *tes
 	r.upkeep.look()
 	routeIn(t, r, workToken, "one", defaultPool, nil)
 	routeIn(t, r, workToken, "two", "", nil)
-	// Personal refuses Acme's next request, work's quota still waiting, and
-	// side's, which is in no pool, having left the config.
+	// personal, Acme's one account, refuses the request. work still has quota
+	// waiting, as does side, which is in no pool.
 	forbidOpus(r, "personal")
 	routeIn(t, r, personalToken, "three", acmePool, nil)
 
@@ -1091,7 +1022,6 @@ func TestAConfigThatLosesItsPoolsWhileTheRouterRunsKeepsEachPoolsWorkInIt(t *tes
 func TestAConfigPutBackFromBeforeIDsAndPoolsKeepsEachPoolsWorkInIt(t *testing.T) {
 	logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, movedWithoutRecord(t), func(cfg *Config) { cfg.Formerly = formerlyOld })
-	// Personal's quota needs using first, then side's, then work's.
 	readWeeks(r, map[string]quota.Window{"personal": soonWeek, "side": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -1109,8 +1039,7 @@ func TestAConfigPutBackFromBeforeIDsAndPoolsKeepsEachPoolsWorkInIt(t *testing.T)
 	}
 }
 
-// formerlyOld gives each account's id by the one it had before switchboard
-// made ids: old-work's is work, and so on.
+// old-work's is work, and so on.
 func formerlyOld(id string) (string, bool) {
 	return strings.CutPrefix(id, "old-")
 }
@@ -1118,7 +1047,6 @@ func formerlyOld(id string) (string, bool) {
 func TestThePoolsComingBackToAConfigThatLostThemAreTakenUpAtOnce(t *testing.T) {
 	logstest.Capture(t)
 	r, path := newWatchingPoolsRouter(t, movedWithoutRecord(t))
-	// Side's quota needs using first, then personal's, then work's.
 	readWeeks(r, map[string]quota.Window{"side": soonWeek, "personal": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -1126,7 +1054,6 @@ func TestThePoolsComingBackToAConfigThatLostThemAreTakenUpAtOnce(t *testing.T) {
 	writeConfigFile(t, path, unpooledTOML("work", "personal", "side"))
 	r.upkeep.look()
 	routeIn(t, r, workToken, "one", defaultPool, nil)
-	// They come back, side moved to Acme.
 	writeConfigFile(t, path, poolsTOML(acmePool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 	routeIn(t, r, workToken, "two", defaultPool, nil)
@@ -1140,11 +1067,10 @@ func TestThePoolsComingBackToAConfigThatLostThemAreTakenUpAtOnce(t *testing.T) {
 func TestAConfigPutBackMidMoveKeepsThePoolsTheRouterRoutedWithin(t *testing.T) {
 	log := logstest.Capture(t)
 	stateDir := t.TempDir()
-	// The move under way: the first pool written to the config and taken
-	// up, the move not yet marked done.
+	// Mid-move: the first pool is in the config and taken up, but the move
+	// isn't marked done.
 	noteFirstPool(t, stateDir, defaultPool)
 	r, path := newWatchingPoolsRouter(t, stateDir)
-	// Side's quota needs using first, then personal's, then work's.
 	readWeeks(r, map[string]quota.Window{"side": soonWeek, "personal": laterWeek, "work": latestWeek})
 	upstream := servingAll(served, served, served)
 	r.proxy.transport = upstream
@@ -1165,8 +1091,7 @@ func TestAConfigPutBackMidMoveKeepsThePoolsTheRouterRoutedWithin(t *testing.T) {
 func TestARouterRoutesAConfigNamingNoPoolsAsBeforePoolsTillTheMoveToPoolsIsDone(t *testing.T) {
 	log := logstest.Capture(t)
 	stateDir := t.TempDir()
-	// The move under way: the record keeps the pools, the move not yet
-	// marked done.
+	// Mid-move: the record keeps the pools, but the move isn't marked done.
 	if err := identity.NewFile(stateDir).Update(func(rec *identity.Record) error {
 		*rec = recordOfThePools()
 		return nil
@@ -1190,7 +1115,6 @@ func TestARouterRoutesAConfigNamingNoPoolsAsBeforePoolsTillTheMoveToPoolsIsDone(
 		t.Errorf("before the move is done, the log says the config names no pools %d times, want never\n%s", n, log)
 	}
 
-	// Done: the next look keeps the pools the record does.
 	writeFile(t, filepath.Join(stateDir, "pools.moved"), "")
 	r.upkeep.look()
 	routeIn(t, r, workToken, "three", defaultPool, nil)
@@ -1212,8 +1136,7 @@ func TestTheMoveToPoolsKeepsEachRunningSessionWhereItRuns(t *testing.T) {
 	routeIn(t, r, workToken, "one", "", nil)
 	routeIn(t, r, workToken, "two", "", nil)
 	askedOK(t, r, http.MethodPost, "/sessions/two/pin", `{"account": "work"}`)
-	// Side's quota needs using first now, so a session chosen afresh goes
-	// there.
+	// A session chosen afresh now goes to side.
 	readWeeks(r, map[string]quota.Window{"side": soonWeek, "work": laterWeek})
 
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
@@ -1232,24 +1155,20 @@ func TestTheMoveToPoolsKeepsEachRunningSessionWhereItRuns(t *testing.T) {
 }
 
 func TestARequestSentAgainOnItsAccountGoesElsewhereOnceTheAccountHasLeftItsPool(t *testing.T) {
-	// The request is Default's, and work's quota needs using first. Work's
-	// answer would have the request sent on it again, but work moves to Acme
-	// meanwhile, or leaves the config where Default is the one pool. reset is
-	// the session as a reset by hand leaves it.
+	// The request is Default's, and work's quota needs using first. work's
+	// answer would have it sent there again, but work moves to Acme meanwhile,
+	// or leaves the config if Default is the one pool. reset is the session
+	// after a reset by hand.
 	reset := session
 	reset.Utilization = 0.02
 	tests := []struct {
 		name string
-		// first returns work's answer, given the router, what has work's file
-		// hold a new token, and what moves work; side is side's.
+		// renew has work's file hold a new token, and move moves work.
 		first func(r *Router, renew, move func()) answer
 		side  answer
-		// onePool has Default the one pool, which work leaves the config
-		// from, rather than moving to Acme.
+		// work then leaves the config, rather than moving to Acme.
 		onePool bool
-		// wantSent is where the request went out, and wantCode what it was
-		// answered; wantWhy is why it left work, "left the pool" where it's
-		// "".
+		// wantWhy is why it left work, "left the pool" if "".
 		wantSent []string
 		wantCode int
 		wantWhy  string
@@ -1344,8 +1263,7 @@ func TestARequestSentAgainOnItsAccountGoesElsewhereOnceTheAccountHasLeftItsPool(
 	}
 }
 
-// throttledThenMoving is work's answer that throttles the request, moving
-// work as given halfway through the wait.
+// It moves work halfway through the wait.
 func throttledThenMoving(_ *Router, _, move func()) answer {
 	return func(req *http.Request) *http.Response {
 		time.AfterFunc(throttleWait/2, move)
@@ -1354,14 +1272,11 @@ func throttledThenMoving(_ *Router, _, move func()) answer {
 }
 
 func TestARequestAndItsReplayEachFindItInThePoolsAsTheyStandAsTheyChoose(t *testing.T) {
-	// The config moves to pools as work answers the request at its limit:
-	// work's quota needed using first, then personal's.
+	// The move comes as work answers at its limit. work's quota needed using
+	// first, then personal's.
 	tests := []struct {
-		name string
-		// pool is what the request's header names, "" for none.
-		pool string
-		// wantSent is where it went out, in turn, and wantPool the pool its
-		// line names.
+		name     string
+		pool     string
 		wantSent []string
 		wantPool string
 	}{
@@ -1400,19 +1315,17 @@ func TestTheAccountsRecordIsKeptInStepWithAChangeToThePoolsAlone(t *testing.T) {
 	stateDir := t.TempDir()
 	r, path := newWatchingPoolsRouter(t, stateDir)
 	r.upkeep.keepRecord()
-	// The config file written again as it was, so upkeep has found it making
-	// the accounts it makes from here on.
+	// Written again unchanged, so upkeep has found the file making these
+	// accounts from here on.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
 	r.upkeep.look()
 
-	// A pool with no accounts added: the record has it.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML, sparePool("Spare")))
 	r.upkeep.look()
 	if p, ok := recordedPool(t, stateDir, "z5k2"); !ok || !p.Removed.IsZero() {
 		t.Fatalf("the record holds %+v, %v, want the pool added, as it was configured", p, ok)
 	}
 
-	// Relabelled, then removed: the record keeps the label it had last.
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML, sparePool("Spare room")))
 	r.upkeep.look()
 	writeConfigFile(t, path, poolsTOML(defaultPool, defaultTOML, acmeTOML))
@@ -1422,8 +1335,6 @@ func TestTheAccountsRecordIsKeptInStepWithAChangeToThePoolsAlone(t *testing.T) {
 	}
 }
 
-// recordedPool returns the pool with the given id as the accounts record in
-// stateDir holds it, reporting false where it holds none.
 func recordedPool(t *testing.T, stateDir, id string) (identity.PoolEntry, bool) {
 	t.Helper()
 	record, err := identity.NewFile(stateDir).Read()
@@ -1437,12 +1348,10 @@ func TestThePoolsARequestIsIn(t *testing.T) {
 	pools := newPoolTable(pooledAccounts(), testPools, "", sameID)
 	none := newPoolTable(config.Accounts(testConfigured), nil, "", sameID)
 	tests := []struct {
-		name  string
-		table *poolTable
-		// named is what the request's header names.
-		named string
-		want  string
-		// in and out are accounts the pool holds, and those it doesn't.
+		name    string
+		table   *poolTable
+		named   string
+		want    string
 		in, out []string
 	}{
 		{name: "the first", table: pools, named: defaultPool, want: defaultPool, in: []string{"work", "side"}, out: []string{"personal", "gone"}},
@@ -1494,14 +1403,12 @@ func TestThePoolsAreNamedOnlyWhereThereAreSeveral(t *testing.T) {
 	}
 }
 
-// readingRecord returns what reads the accounts record given.
 func readingRecord(record identity.Record) func() (identity.Record, bool) {
 	return func() (identity.Record, bool) { return record, true }
 }
 
-// recordOfThePools is the accounts record of a router that followed
-// pooledAccounts in testPools once the move to pools noted Default first:
-// each pool this Mac's, as written, and each account in its pool.
+// As the record of a router that followed pooledAccounts in testPools after the
+// move to pools.
 func recordOfThePools() identity.Record {
 	return identity.Record{
 		Accounts: []identity.Entry{{ID: "work", Added: start, Pool: defaultPool}, {ID: "personal", Added: start, Pool: acmePool}, {ID: "side", Added: start, Pool: defaultPool}},
@@ -1523,8 +1430,7 @@ func TestThePoolsAreFollowedAsTheyChangeTheFirstReadAfreshWithThem(t *testing.T)
 	if got := m.current().of(""); got != acmePool {
 		t.Errorf("a request naming none is in %q, want %s, as the record notes it", got, acmePool)
 	}
-	// The record comes to note Default first, the pools the same: they stand
-	// as they were made.
+	// The pools stay the same, so they stand as they were made.
 	first = defaultPool
 	m.follow(slices.Clone(accounts), slices.Clone(testPools))
 	if got := m.current().of(""); got != acmePool {
@@ -1563,21 +1469,17 @@ func TestThePoolsAreFollowedAsTheyChangeTheFirstReadAfreshWithThem(t *testing.T)
 }
 
 func TestAConfigThatLosesItsPoolsKeepsThemOnceTheMoveIsDone(t *testing.T) {
-	// The config loses its pools and side with them: work and personal are
-	// configured, in no pool.
+	// The config loses side along with the pools.
 	lost := config.Accounts{{ID: "work", Label: "Work"}, {ID: "personal", Label: "Personal"}}
 	tests := []struct {
 		name string
-		// recorded has the accounts record keep the pools, as
-		// recordOfThePools; pooled has the router follow the pools before
-		// they're lost; moved has the move to pools done.
+		// recorded has the accounts record keep the pools, pooled has the
+		// router follow them before they're lost, and moved has the move to
+		// pools done.
 		recorded, pooled, moved bool
-		// pool is what each account is in once the pools are lost, by id, ""
-		// for none, where a request naming pool goes.
-		pool string
-		want map[string]bool
-		// warned is whether the log says the config names no pools.
-		warned bool
+		pool                    string
+		want                    map[string]bool
+		warned                  bool
 	}{
 		{
 			name: "before the move: every account in the one pool there is, as before pools",
@@ -1683,15 +1585,11 @@ func TestAConfigThatLosesItsPoolsKnowsItsAccountsByTheirIDsNow(t *testing.T) {
 	idNow := func(id string) string { return strings.TrimPrefix(id, "old-") }
 	tests := []struct {
 		name string
-		// recorded has the accounts record keep the pools, as
-		// recordOfThePools; pooled has the router follow the pools before
-		// they're lost.
+		// recorded has the accounts record keep the pools, and pooled has the
+		// router follow them before they're lost.
 		recorded, pooled bool
-		// lost is the config without pools, by its accounts' ids.
-		lost []string
-		// want is the pool each account is in once it's followed, "" for
-		// none.
-		want map[string]string
+		lost             []string
+		want             map[string]string
 	}{
 		{
 			name:   "by the ids they had before switchboard made ids: each in its pool, side, left out, in none",
@@ -1761,7 +1659,6 @@ func TestAConfigWithPoolsKnowsItsAccountsByTheirIDsNow(t *testing.T) {
 	}
 }
 
-// alwaysMoved has the move to pools done.
 func alwaysMoved() bool { return true }
 
 func TestAConfigThatLosesItsPoolsOnceMovedWithNothingToTellThemByRoutesNothingSayingWhy(t *testing.T) {
@@ -1769,8 +1666,7 @@ func TestAConfigThatLosesItsPoolsOnceMovedWithNothingToTellThemByRoutesNothingSa
 	tests := []struct {
 		name   string
 		record func() (identity.Record, bool)
-		// why is what the pools are closed for.
-		why string
+		why    string
 	}{
 		{name: "the record unread", record: noRecord, why: "the accounts record can't be read"},
 		{
@@ -1817,9 +1713,8 @@ func TestAConfigPutBackWithAnAccountTheRouterLacksWakesNoReaderForNothingAndChan
 	m := newMembership(noRecord, alwaysMoved, sameID, nil)
 	m.follow(pooledAccounts(), testPools)
 
-	// The config is put back from before pools without side, still listing
-	// an account removed since, which the pools as last told don't have: it
-	// and side are in none.
+	// The config put back has no side, and still lists an account removed
+	// since, which the last pools don't have.
 	putBack := config.Accounts{{ID: "work", Label: "Work"}, {ID: "personal", Label: "Personal"}, {ID: "lapsed", Label: "Lapsed"}}
 	m.follow(putBack, nil)
 	kept := m.current()
@@ -1853,8 +1748,6 @@ func TestTheWholePoolsPutBackAfterTheyWereLostAreStoredAfreshAndReplacedSafely(t
 	m.follow(pooledAccounts(), testPools)
 	pooled := m.current()
 
-	// The config loses its pools and side with them, then has them back
-	// whole.
 	m.follow(config.Accounts{{ID: "work"}, {ID: "personal"}}, nil)
 	m.follow(pooledAccounts(), testPools)
 	whole := m.current()
@@ -1863,8 +1756,8 @@ func TestTheWholePoolsPutBackAfterTheyWereLostAreStoredAfreshAndReplacedSafely(t
 			whole, isClosed(whole.replaced), whole.serves(defaultPool, "side"), pooled)
 	}
 
-	// Lost again, still listing an account removed since: it and side in
-	// none, the same table followed again left standing.
+	// side is gone and lapsed was removed since, so both are in none. Following
+	// the same config again leaves the same table.
 	lostAgain := config.Accounts{{ID: "work"}, {ID: "personal"}, {ID: "lapsed"}}
 	m.follow(lostAgain, nil)
 	kept := m.current()
@@ -1875,8 +1768,8 @@ func TestTheWholePoolsPutBackAfterTheyWereLostAreStoredAfreshAndReplacedSafely(t
 }
 
 func TestTablesAreTheSameOnlyWhereEveryFieldRoutingReadsIs(t *testing.T) {
-	// made is the table every case changes one field of, which gone has left,
-	// and the record keeps lapsed in Acme.
+	// Each case changes one field of this. gone has left it, and the record
+	// keeps lapsed in Acme.
 	made := func() *poolTable {
 		gone := newPoolTable(config.Accounts{{ID: "gone", Pool: acmePool}}, testPools, defaultPool, sameID)
 		return newPoolTable(pooledAccounts(), testPools, defaultPool, sameID).after(gone, map[string]string{"lapsed": acmePool})
@@ -1928,7 +1821,6 @@ func TestAConfigNamingNoPoolsIsFollowedAfreshTillTheRecordTellsItsPools(t *testi
 	}
 }
 
-// isClosed reports whether ch is closed.
 func isClosed(ch chan struct{}) bool {
 	select {
 	case <-ch:
@@ -1938,11 +1830,8 @@ func isClosed(ch chan struct{}) bool {
 	}
 }
 
-// A request naming no pool, as one of a session started before pools does,
-// or naming its pool in another case, is done in the pool it's in, as one
-// naming the first pool is: a new session whose request is refused is
-// forgotten there, one answered is told of as started there, and an answer
-// is weighed by its session's time on its account there.
+// The session must be forgotten, told of as started, and weighed by its time
+// there in the pool it's really in.
 func TestARequestNamingNoPoolOrItsPoolInAnotherCaseIsDoneInThePoolItsIn(t *testing.T) {
 	for _, named := range []string{"", strings.ToUpper(defaultPool)} {
 		t.Run("naming "+cmp.Or(named, "none"), func(t *testing.T) {
@@ -1970,8 +1859,6 @@ func TestARequestNamingNoPoolOrItsPoolInAnotherCaseIsDoneInThePoolItsIn(t *testi
 	}
 }
 
-// startsOf returns the pool of each start of session one the router told
-// of, in turn.
 func startsOf(r *Router) []string {
 	var pools []string
 	for _, e := range r.recent.events() {

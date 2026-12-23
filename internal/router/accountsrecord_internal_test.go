@@ -17,12 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// livePersonal is personal as the accounts record keeps it while it's
-// configured, its organization not known.
 var livePersonal = identity.Entry{ID: "personal", Added: start}
 
-// entryOf is the router's accounts record's account with the given id,
-// failing the test where it has none.
 func entryOf(t *testing.T, r *Router, id string) identity.Entry {
 	t.Helper()
 	record, err := identity.NewFile(r.cfg.StateDir).Read()
@@ -36,19 +32,15 @@ func entryOf(t *testing.T, r *Router, id string) identity.Entry {
 	return e
 }
 
-// configure has the router's config file make a config of the accounts
-// given, as upkeep's look finds it, and upkeep keep the record in step.
 func configure(r *Router, accounts config.Accounts) {
 	r.upkeep.restarts.config.accounts, r.upkeep.restarts.config.changed = accounts, true
 	r.upkeep.keepRecord()
 }
 
-// withAccount is testConfigured with the account given after its own.
 func withAccount(a config.Account) config.Accounts {
 	return append(slices.Clone(config.Accounts(testConfigured)), a)
 }
 
-// without is testConfigured without the account with the given id.
 func without(id string) config.Accounts {
 	return slices.DeleteFunc(slices.Clone(config.Accounts(testConfigured)), func(a config.Account) bool { return a.ID == id })
 }
@@ -59,8 +51,6 @@ func TestAnAccountConfiguredIsRecordedAndItsTokenHeldToItsOrganization(t *testin
 	prober := &stubProber{readings: map[string]quota.Probe{sideToken: orgProbed("test-org-side")}}
 	r := newHeldRouter(t, clock, prober, testTokens.Read, heldWork)
 
-	// As the router starts: the accounts it's configured with that the
-	// record lacks are added, their organizations taken from their probes.
 	clock.now = start.Add(time.Minute)
 	r.upkeep.keepRecord()
 	for _, id := range []string{"personal", "side"} {
@@ -76,8 +66,6 @@ func TestAnAccountConfiguredIsRecordedAndItsTokenHeldToItsOrganization(t *testin
 		t.Errorf("the record holds side to %q, want test-org-side, as its probe named", got)
 	}
 
-	// Added to the config while the router runs, it's recorded at once, and
-	// the router restarting onto the config takes its organization.
 	clock.now = start.Add(2 * time.Minute)
 	added := withAccount(config.Account{ID: "n4p8", Label: "Team"})
 	configure(r, added)
@@ -96,9 +84,7 @@ func TestAnAccountConfiguredIsRecordedAndItsTokenHeldToItsOrganization(t *testin
 
 func TestAnAccountThatLeftTheConfigIsMarkedRemovedWithTheLabelItLastHad(t *testing.T) {
 	tests := []struct {
-		name string
-		// relabelled is side's label in a config made before the one without
-		// it: "" where none was.
+		name       string
 		relabelled string
 		want       string
 	}{
@@ -154,9 +140,6 @@ func TestThePoolsConfiguredAreRecordedAndOneThatLeftMarkedRemovedWithTheLabelItH
 		return record.Pools
 	}
 
-	// As the router starts: the pools the config file makes, a directory
-	// in the home among them, are added, this Mac's, as the config writes
-	// them with their primaries, and each account keeps its pool.
 	clock.now = start.Add(time.Minute)
 	r.upkeep.keepRecord()
 	client := identity.PoolWritten{Label: "Client", Dirs: []string{"~/Code/client"}, PrimaryKnown: true}
@@ -176,8 +159,6 @@ func TestThePoolsConfiguredAreRecordedAndOneThatLeftMarkedRemovedWithTheLabelItH
 		}
 	}
 
-	// The client's pool leaves the config: it's marked removed, labelled as
-	// it was there.
 	clock.now = start.Add(time.Hour)
 	writeFile(t, path, accounts+"\n[[pool]]\nid = \"b2n8\"\n")
 	configure(r, without("side"))
@@ -190,9 +171,6 @@ func TestThePoolsConfiguredAreRecordedAndOneThatLeftMarkedRemovedWithTheLabelItH
 	}
 }
 
-// A pool that leaves the config before the record is first kept in step,
-// as while the move holds that back, is labelled as the config the router
-// started from had it.
 func TestAPoolThatLeftTheConfigBeforeTheFirstLookIsLabelledAsTheRouterStartedWithIt(t *testing.T) {
 	clock := &testClock{now: start}
 	cfg := testConfig(clock.read, &stubProber{}, testTokens.Read)
@@ -231,7 +209,6 @@ func TestAnAccountPutBackInTheConfigIsLiveAgain(t *testing.T) {
 	removedSide.Label, removedSide.Removed = "Side", start.Add(-time.Hour)
 	r := newHeldRouter(t, clock, &stubProber{}, testTokens.Read, heldWork, livePersonal, removedSide)
 
-	// Configured as the router starts.
 	r.upkeep.keepRecord()
 	if e := entryOf(t, r, "side"); e != heldSide {
 		t.Errorf("the record holds %+v, want side live again, its organization kept", e)
@@ -240,7 +217,6 @@ func TestAnAccountPutBackInTheConfigIsLiveAgain(t *testing.T) {
 		t.Errorf("log reads\n%s\nwant side told configured again", log)
 	}
 
-	// Removed from the config, then put back, while the router runs.
 	configure(r, without("side"))
 	configure(r, config.Accounts(testConfigured))
 	if e := entryOf(t, r, "side"); e != heldSide {
@@ -264,7 +240,6 @@ func TestTheRecordIsKeptInStepWithTheConfigOnlyOnceTheMoveIsDone(t *testing.T) {
 		t.Fatalf("the record reads\n%s\nwant it as it was while the move is owed\n%s", after, before)
 	}
 
-	// The move done, the next look keeps it in step.
 	r.moving.stands.Store(nil)
 	r.upkeep.keepRecord()
 	for _, id := range []string{"personal", "n4p8"} {
@@ -277,7 +252,7 @@ func TestTheRecordIsKeptInStepWithTheConfigOnlyOnceTheMoveIsDone(t *testing.T) {
 func TestAnAccountConfiguredUnderAnIDTheRecordHoldsForAnotherIsLeftOut(t *testing.T) {
 	log := logstest.Capture(t)
 	clock := &testClock{now: start}
-	// An account moved onto its id from side, before side was configured.
+	// Moved onto its id from side, before side was configured.
 	movedFromSide := identity.Entry{ID: "h7c2", Label: "Spare", Added: start, Removed: start, Was: "side"}
 	r := newHeldRouter(t, clock, &stubProber{}, testTokens.Read, heldWork, livePersonal, movedFromSide)
 
@@ -298,8 +273,8 @@ func TestTheRecordIsKeptInStepWithTheConfigAsItStandsUnderTheRecordsLock(t *test
 	clock := &testClock{now: start}
 	cfg := testConfig(clock.read, &stubProber{}, testTokens.Read)
 	cfg.StateDir = t.TempDir()
-	// The config and the record as accounts remove side, then accounts add
-	// n4p8, left them, each under the record's lock.
+	// As accounts remove side, then accounts add n4p8, leave them, each under
+	// the record's lock.
 	path := filepath.Join(t.TempDir(), "config.toml")
 	writeFile(t, path, "[[account]]\nid = \"work\"\nlabel = \"Work\"\n\n[[account]]\nid = \"personal\"\nlabel = \"Personal\"\n\n[[account]]\nid = \"n4p8\"\nlabel = \"Team\"\n")
 	cfg.ConfigFile = Watch(path)
@@ -314,8 +289,8 @@ func TestTheRecordIsKeptInStepWithTheConfigAsItStandsUnderTheRecordsLock(t *test
 	}
 	r := newTestRouterOf(t, cfg)
 
-	// Upkeep's look read the config before either was saved, and keeps the
-	// record in step only once it holds the record's lock.
+	// Upkeep read the config before either was saved, and waits for the
+	// record's lock.
 	clock.now = start.Add(time.Minute)
 	configure(r, testConfigured)
 	for _, want := range []identity.Entry{removedSide, addedTeam} {
@@ -358,8 +333,7 @@ func TestAConfigPutBackOnTheIDsBeforeTheMoveChangesNothingTillItsHealed(t *testi
 		}
 	}
 
-	// A config from before the move, as another Mac sharing it might put
-	// back, while the router runs, looked at twice.
+	// Another Mac that shares the config can put back one from before the move.
 	clock.now = start.Add(time.Minute)
 	writeFile(t, path, "[[account]]\nid = \"work\"\nlabel = \"Work\"\n\n[[account]]\nid = \"personal\"\nlabel = \"Personal\"\n")
 	before := config.Accounts{{ID: "work", Label: "Work"}, {ID: "personal", Label: "Personal"}}
@@ -376,8 +350,6 @@ func TestAConfigPutBackOnTheIDsBeforeTheMoveChangesNothingTillItsHealed(t *testi
 		t.Errorf("log reads\n%s\nwant the heal owed told once, not %d times", log, told)
 	}
 
-	// The router restarting heals the config, and the look after changes
-	// nothing.
 	if healed, err := idmove.Heal(path, cfg.StateDir, noHome); err != nil || !healed {
 		t.Fatalf("Heal() = %v, %v; want the config healed", healed, err)
 	}

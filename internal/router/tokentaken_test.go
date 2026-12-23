@@ -13,8 +13,8 @@ func TestTheRoutersDocumentGivesWhenEachTokenWasTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTokenTaken(t, store, "work", workToken, taken)
-	// Side's file replaced by something else, its record of the token before,
-	// and personal's written by hand, with no record.
+	// side's record is of the token before, and personal's file was written by
+	// hand, with no record.
 	if err := os.WriteFile(store.Path("side"), []byte("test-token-side-renewed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

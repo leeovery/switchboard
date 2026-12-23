@@ -42,9 +42,8 @@ func TestARequestClosedUnansweredIsToldApart(t *testing.T) {
 }
 
 func TestAClientWhoseRequestTheRouterClosedUnreadFindsItNotRunning(t *testing.T) {
-	// The transport fails the request as net/http's does where the server
-	// closes the connection before reading the request, as a router from
-	// before cut those it had accepted as it stopped.
+	// A router from before cut the connections it had accepted this way as it
+	// stopped.
 	closedUnread := roundTripper(func(*http.Request) (*http.Response, error) { return nil, errors.New(serverClosedIdle) })
 	client := &Client{http: &http.Client{Transport: closedUnread}}
 
@@ -76,14 +75,10 @@ func TestARouterClosingEachConnectionAsItAcceptsItIsNotRunningToItsClient(t *tes
 		}
 	}()
 
-	// The close races the request's write and the transport's read, so it fails
-	// as each of them, by turns: net/http's own words for a close before the
-	// request was read come in about one ask in six to nine with several
-	// processors, but about one in 1,500 with one; a disconnected write, or a
-	// connection the transport has closed on its own side, only with several,
-	// the latter about one in 20,000. So it asks at least atLeast times, then
-	// on until those words have come, within atMost asks or the time it's
-	// given.
+	// The close races the request's write and the transport's read, so asks
+	// fail in different ways. net/http's own words for a close before the read
+	// come once in six to nine asks with several processors, but once in about
+	// 1,500 with one.
 	const atLeast, atMost, given = 300, 20_000, 10 * time.Second
 	client := NewClient(path)
 	closedIdle := false
@@ -100,7 +95,6 @@ func TestARouterClosingEachConnectionAsItAcceptsItIsNotRunningToItsClient(t *tes
 	}
 }
 
-// roundTripper is a transport that answers each request as it says.
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {

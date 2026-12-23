@@ -1,7 +1,6 @@
 package router
 
-// each returns the ids of the pools requests are routed within, in the
-// config's order: "", the one pool there is, in a config from before pools.
+// A config from before pools has one pool, "".
 func (t *poolTable) each() []string {
 	if !t.pooled() {
 		return []string{""}
@@ -13,10 +12,8 @@ func (t *poolTable) each() []string {
 	return ids
 }
 
-// in returns the id of the pool the account with the given id is in, one t
-// has, as configured says: "", the one pool there is, in a config from
-// before pools; reporting false where it's in none, as one that has left a
-// config with pools is, and every account of a closed table is.
+// It reports false for an account in no pool, and for every account of a closed
+// table.
 func (t *poolTable) in(id string) (string, bool) {
 	if !t.pooled() {
 		return "", t.closed == ""
@@ -25,9 +22,6 @@ func (t *poolTable) in(id string) (string, bool) {
 	return pool, ok && t.configured(pool)
 }
 
-// within reports whether requests can be routed within the pool with the
-// given id: one t has, as configured says, or, in a config from before
-// pools, "", the one pool there is; none in a closed table.
 func (t *poolTable) within(pool string) bool {
 	if !t.pooled() {
 		return pool == "" && t.closed == ""
@@ -35,12 +29,8 @@ func (t *poolTable) within(pool string) bool {
 	return t.configured(pool)
 }
 
-// standing returns the id of the pool that the pool with the given id, as it
-// was recorded, stands as in t: itself, where requests can be routed within
-// it, as within says, spelt as t spells it; or, where it's "", the one pool
-// of a config from before pools, and t has pools, the first, as all work
-// before pools was. It reports false where it stands as none, as a pool
-// since removed does.
+// All work from before pools belongs to the first pool. It reports false for a
+// pool that has been removed.
 func (t *poolTable) standing(pool string) (string, bool) {
 	if pool == "" && t.pooled() {
 		pool = t.first

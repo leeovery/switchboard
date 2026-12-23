@@ -11,7 +11,6 @@ import (
 )
 
 func TestAssess(t *testing.T) {
-	// answered are n requests answered ago before start, failed or not.
 	answered := func(n int, ago time.Duration, failed bool) []result {
 		return slices.Repeat([]result{{at: start.Add(-ago), failed: failed}}, n)
 	}

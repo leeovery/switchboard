@@ -11,71 +11,46 @@ import (
 )
 
 const (
-	// gatherFor is how long a limit's notification waits for the sessions
-	// the limit moves, each as its next request comes, to tell of them all
-	// at once.
+	// A limit moves each session as its next request comes, so its notification
+	// waits to tell of them together.
 	gatherFor = 5 * time.Second
-	// lookEvery is how often the accounts are looked at with no event to
-	// prompt it, so a bar lifting or a window resetting with no traffic is
-	// noticed.
+	// Without this, a limit lifting or a window resetting while there's no
+	// traffic would go unnoticed.
 	lookEvery = 15 * time.Second
-	// quietFor is how long after a notification about an account any other
-	// about it but a limit's is dropped.
+	// How long other news of an account is dropped after a notification about
+	// it. A limit's never is.
 	quietFor = time.Minute
-	// queueSize is how many events can wait to be dealt with. Past that, an
-	// event is dropped rather than hold the router up.
+	// Past this, an event is dropped rather than hold the router up.
 	queueSize = 256
-	// finishWait is how long, from the router's stop, what's still posting,
-	// the moves still queued and the limits still gathering have between
-	// them to post, unless the config says otherwise, so a post that hangs
-	// can't hold it up: one still going then is ended, and any after it fail
-	// at once.
+	// How long everything still to post has between it once the router stops,
+	// so a post that hangs can't hold the stop up.
 	finishWait = 3 * time.Second
 )
 
-// Notifier posts desktop notifications, readying what it posts through
-// first, as notify.Desktop does.
 type Notifier interface {
-	// Notify posts message, waiting while what it posts through is readied,
-	// and returns once it's posted, or once ctx ends, having ended what it
-	// ran to post it.
+	// Notify must return once ctx ends, having ended anything it ran.
 	Notify(ctx context.Context, message string) error
-	// Prepare readies what it posts through, until ctx ends.
 	Prepare(ctx context.Context)
 }
 
-// notifications posts desktop notifications of what befalls the accounts, as
-// settings asks: a limit reached, and the sessions it moved; a hold starting,
-// as limits are asked for; room again; a window passing its warning; and any
-// other move; and, whatever settings asks, a token's year ending. It hears
-// the router's events without ever holding it up: they queue for run's
-// goroutine, which deals with each, looks at the accounts afresh after each
-// and every lookEvery, and posts.
 type notifications struct {
 	settings config.Notifications
 	notifier Notifier
 	state    *state
-	// years holds what's been told of the accounts' tokens' years, which the
-	// state file keeps.
-	years *yearsTold
-	// now reads the router's clock, which the accounts are judged by. The
-	// waits notifications time for themselves run on time's own clock.
+	years    *yearsTold
+	// The router's clock, which the accounts are judged by. The notifications'
+	// own waits run on the system's.
 	now    func() time.Time
 	events chan Event
 
 	// Only run's goroutine touches what follows.
 	limits  *limitNotices
 	lookout *lookout
-	// posted holds, by account, when a notification about it last went out.
-	posted map[string]time.Time
-	// refused is whether the last notification sent wasn't allowed, as
-	// notify.ErrNotAllowed says, which is warned of once until one posts.
+	posted  map[string]time.Time
+	// The last notification wasn't allowed. It's warned of once until one
+	// posts.
 	refused bool
-	// ended is whether a post has been ended as the router stopped, which is
-	// warned of once.
-	ended bool
-	// postFor is how long, from the stop, what's still posting has to post,
-	// as finishWait says.
+	ended   bool
 	postFor time.Duration
 }
 
@@ -94,9 +69,6 @@ func newNotifications(settings config.Notifications, notifier Notifier, state *s
 	}
 }
 
-// hear queues an event for run to deal with, of the kinds take deals with: a
-// limit reached, a hold starting, and a move. It never waits: with the queue
-// full, the event is dropped.
 func (n *notifications) hear(e Event) {
 	switch e.(type) {
 	case LimitReached, ReadHeld, Moved:
@@ -110,19 +82,13 @@ func (n *notifications) hear(e Event) {
 	}
 }
 
-// prepare readies what the notifications are posted through as the router
-// starts, rather than at its first post, until ctx ends.
 func (n *notifications) prepare(ctx context.Context) {
 	n.notifier.Prepare(ctx)
 }
 
-// run deals with the events heard, and looks at the accounts, posting what
-// they call for, until ctx ends, when it finishes the round under way, starts
-// no other, and finishes. Its first look calls for no room again or warning,
-// as there's nothing yet to compare the accounts with, but tells of how the
-// tokens' years stand. Every post is made under one context, live while ctx
-// is and for postFor after, so what's posting as the router stops, and all
-// it posts after, share that deadline, and none outlives run.
+// The first look has nothing to compare with, so it can only tell of the
+// tokens' years. Every post shares one context, which ends postFor after ctx
+// does.
 func (n *notifications) run(ctx context.Context) {
 	posting, end := postingFor(ctx, n.postFor)
 	defer end()
@@ -133,8 +99,8 @@ func (n *notifications) run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 		case e := <-n.events:
-			// An event taken once the stop's seen is taken as finish takes
-			// those still queued, without a look.
+			// Like finish, it doesn't look at the accounts once the router is
+			// stopping.
 			stopped := ctx.Err() != nil
 			accounts, now := n.standings()
 			n.take(posting, e, accounts)
@@ -154,8 +120,6 @@ func (n *notifications) run(ctx context.Context) {
 	n.finish(posting)
 }
 
-// postingFor returns the context notifications are posted under: live while
-// ctx is, and for wait after it ends; and what ends it at once.
 func postingFor(ctx context.Context, wait time.Duration) (context.Context, context.CancelFunc) {
 	posting, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	startClock := context.AfterFunc(ctx, func() {
@@ -168,15 +132,12 @@ func postingFor(ctx context.Context, wait time.Duration) (context.Context, conte
 	}
 }
 
-// finish deals with the events still queued, as the router stops, and tells
-// of every limit still gathering at once: a limit's notification always goes
-// out. Its posts are made under posting, and share its deadline.
+// A limit's notification always goes out, even one still gathering.
 func (n *notifications) finish(posting context.Context) {
 	n.takeQueued(posting)
 	n.tell(posting, n.limits.all())
 }
 
-// takeQueued deals with each event still queued, as take does.
 func (n *notifications) takeQueued(ctx context.Context) {
 	for {
 		select {
@@ -189,17 +150,11 @@ func (n *notifications) takeQueued(ctx context.Context) {
 	}
 }
 
-// standings returns how the accounts stand now, and now.
 func (n *notifications) standings() (standings, time.Time) {
 	now := n.now()
 	return n.state.standings(now), now
 }
 
-// take deals with an event: a limit reached starts gathering the sessions it
-// moves; a hold starting is told of at once, as a limit is, whatever went
-// out just before, its sessions moving as their next requests come, each a
-// move of its own; and a move is told of on its own unless a limit told of
-// takes it.
 func (n *notifications) take(ctx context.Context, e Event, accounts standings) {
 	switch e := e.(type) {
 	case LimitReached:
@@ -220,9 +175,8 @@ func (n *notifications) take(ctx context.Context, e Event, accounts standings) {
 	}
 }
 
-// look posts what the accounts, as they stand at now, call for since the last
-// look: a token's year last, whatever went out just before, as no quiet
-// minute holds it back, so it quiets nothing due at the same look.
+// The years go last and are sent whatever went out just before, so they don't
+// quiet anything due at the same look.
 func (n *notifications) look(ctx context.Context, accounts standings, now time.Time) {
 	for _, notice := range n.lookout.look(accounts) {
 		n.post(ctx, notice)
@@ -232,14 +186,11 @@ func (n *notifications) look(ctx context.Context, accounts standings, now time.T
 	}
 }
 
-// lookAfresh looks at the accounts as they stand now, as look does.
 func (n *notifications) lookAfresh(ctx context.Context) {
 	accounts, now := n.standings()
 	n.look(ctx, accounts, now)
 }
 
-// wake delivers once the first limit gathering is due, or never, while none
-// is.
 func (n *notifications) wake() <-chan time.Time {
 	due, ok := n.limits.next()
 	if !ok {
@@ -248,9 +199,8 @@ func (n *notifications) wake() <-chan time.Time {
 	return time.After(time.Until(due))
 }
 
-// tell posts the notifications of the limits done gathering, whatever went
-// out before them: a limit is the most pressing news, and is told of once a
-// limit already.
+// These are sent whatever went out just before, as a limit is the most pressing
+// news.
 func (n *notifications) tell(ctx context.Context, done []*gathering) {
 	now := n.now()
 	accounts := n.state.standings(now)
@@ -259,8 +209,6 @@ func (n *notifications) tell(ctx context.Context, done []*gathering) {
 	}
 }
 
-// post posts a notice, unless another about its account went out within
-// quietFor.
 func (n *notifications) post(ctx context.Context, notice notify.Notice) {
 	if last, ok := n.posted[notice.Account]; ok && time.Since(last) < quietFor {
 		logger.Debug("notification dropped: too soon after the last about the account",
@@ -270,8 +218,6 @@ func (n *notifications) post(ctx context.Context, notice notify.Notice) {
 	n.send(ctx, notice)
 }
 
-// send posts a notice, which once it's out is the latest about its account,
-// and notes how that went in the log.
 func (n *notifications) send(ctx context.Context, notice notify.Notice) {
 	err := n.notifier.Notify(ctx, notice.Message)
 	switch {
@@ -292,8 +238,6 @@ func (n *notifications) send(ctx context.Context, notice notify.Notice) {
 	}
 }
 
-// endedByStop notes a notice whose post the deadline after the router's stop
-// ended, or that came after it: the first at warn, any after at debug.
 func (n *notifications) endedByStop(notice notify.Notice) {
 	if n.ended {
 		logger.Debug("notification ended as the router stopped", "account", notice.Account, "news", notice.News)

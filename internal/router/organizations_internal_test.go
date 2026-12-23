@@ -24,13 +24,9 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens/tokenstest"
 )
 
-// sideOwnToken is a token of side's own subscription, given in place of one
-// of another's.
 const sideOwnToken = "test-token-side-own"
 
-// The accounts as the accounts record keeps them: work and side, each held
-// to its organization; side, its organization not known; and an account
-// removed, held to its.
+// side's organization isn't known. One account has been removed.
 var (
 	heldWork    = identity.Entry{ID: "work", Organization: "test-org-work", Added: start}
 	heldSide    = identity.Entry{ID: "side", Organization: "test-org-side", Added: start}
@@ -38,16 +34,12 @@ var (
 	heldGone    = identity.Entry{ID: "gone", Organization: "test-org-gone", Label: "Gone", Added: start, Removed: start}
 )
 
-// orgProbed is a probe that read the session and the week, its answers
-// naming organization: none where it's "".
 func orgProbed(organization string) quota.Probe {
 	p := probed(nil, session, week)
 	p.Organization = organization
 	return p
 }
 
-// newHeldRouter builds a router as newTestRouterReading does, its state
-// directory holding an accounts record of the accounts given.
 func newHeldRouter(t *testing.T, clock *testClock, prober Prober, read func(id string) (tokens.Token, error), record ...identity.Entry) *Router {
 	t.Helper()
 	cfg := testConfig(clock.read, prober, read)
@@ -61,8 +53,6 @@ func newHeldRouter(t *testing.T, clock *testClock, prober Prober, read func(id s
 	return newTestRouterOf(t, cfg)
 }
 
-// recorded is the organization the router's accounts record holds the
-// account with the given id to: "" where it holds none.
 func recorded(t *testing.T, r *Router, id string) string {
 	t.Helper()
 	record, err := identity.NewFile(r.cfg.StateDir).Read()
@@ -73,16 +63,13 @@ func recorded(t *testing.T, r *Router, id string) string {
 	return e.Organization
 }
 
-// probeNow probes the account with the given id at once, whenever it was
-// last probed, and waits for the probe to end.
+// However lately it was probed.
 func probeNow(r *Router, id string) {
 	for _, u := range r.probes.start(r.accounts.only([]string{id}), func(string, time.Time) bool { return true }) {
 		<-u.done
 	}
 }
 
-// foreignEvents are the events the router keeps of an account's token found
-// another subscription's.
 func foreignEvents(r *Router) []status.Event {
 	var found []status.Event
 	for _, e := range r.recent.events() {
@@ -93,10 +80,6 @@ func foreignEvents(r *Router) []status.Event {
 	return found
 }
 
-// wantForeign fails the test unless side stands as foreign says: its token
-// another subscription's, so it takes no requests, its status saying so and
-// what puts it right, the one event of it kept; or its own, which it does,
-// its status saying nothing of it, with no such event.
 func wantForeign(t *testing.T, r *Router, foreign bool) {
 	t.Helper()
 	side, _ := r.accounts.byID("side")
@@ -122,15 +105,12 @@ func wantForeign(t *testing.T, r *Router, foreign bool) {
 
 func TestAProbesOrganizationIsHeldToItsAccounts(t *testing.T) {
 	tests := []struct {
-		name   string
-		record []identity.Entry
-		// damaged replaces the record with what isn't one.
+		name         string
+		record       []identity.Entry
 		damaged      bool
 		organization string
-		// foreign is whether side's token is found another subscription's,
-		// and recorded the organization the record holds side to after.
-		foreign  bool
-		recorded string
+		foreign      bool
+		recorded     string
 	}{
 		{name: "the account's own", record: []identity.Entry{heldWork, heldSide}, organization: "test-org-side", recorded: "test-org-side"},
 		{name: "another than the account's", record: []identity.Entry{heldWork, heldSide}, organization: "test-org-other", foreign: true, recorded: "test-org-side"},
@@ -238,9 +218,8 @@ func TestAnAccountWhoseTokenIsAnothersTakesNoRequestsTillItHasItsOwn(t *testing.
 		t.Errorf("a session's own pin to side is honoured as %q, want it ignored", got)
 	}
 
-	// Its own token given, as accounts token gives it, it takes requests at
-	// once, as the token found another's is no longer the one it holds, and
-	// the next round's probe on that token finds it its own, which is no news.
+	// The token found another's is no longer the one it holds. The next probe
+	// finds this one its own, which is no news.
 	files.set(tokenstest.Files{"work": workToken, "side": sideOwnToken})
 	r.upkeep.tokens.look()
 	wantSideTakes(t, r)
@@ -277,9 +256,8 @@ func TestAFindingOfAnothersTokenIsForgottenOnceTheAccountTakesUpAnother(t *testi
 	probeNow(r, "side")
 	wantForeign(t, r, true)
 
-	// Another taken up, then the one found another's put back by hand: each
-	// takes requests at once, as any token taken up does, till a probe finds
-	// otherwise.
+	// Any token taken up counts as the account's own until a probe finds
+	// otherwise, even one found another's before.
 	for _, token := range []string{sideOwnToken, sideToken} {
 		files.set(tokenstest.Files{"work": workToken, "side": token})
 		r.upkeep.tokens.look()
@@ -296,9 +274,6 @@ func TestAFindingOfAnothersTokenIsForgottenOnceTheAccountTakesUpAnother(t *testi
 	}
 }
 
-// wantSideTakes fails the test unless side takes requests, its token its own
-// as far as the router knows, its status saying nothing of another
-// subscription's.
 func wantSideTakes(t *testing.T, r *Router) {
 	t.Helper()
 	side, _ := r.accounts.byID("side")
@@ -321,7 +296,7 @@ func TestATokenTakenUpIsProbedOnTheNextRoundHoweverLatelyItsAccountWasRead(t *te
 		t.Fatal("side due on its rounds, read a minute before on its own token, want it not")
 	}
 
-	// Its token replaced by hand with another subscription's.
+	// By hand, with another subscription's.
 	files.set(testTokens)
 	r.upkeep.tokens.look()
 	if !due("side", clock.now) {
@@ -336,9 +311,8 @@ func TestATokenTakenUpIsProbedOnTheNextRoundHoweverLatelyItsAccountWasRead(t *te
 
 func TestAProbeOnTheTokenBeforeSaysNothingOfTheTokenHeld(t *testing.T) {
 	tests := []struct {
-		name   string
-		record []identity.Entry
-		// organization is what the probe on the token before names.
+		name         string
+		record       []identity.Entry
 		organization string
 	}{
 		{name: "another subscription's", record: []identity.Entry{heldWork, heldSide}, organization: "test-org-other"},
@@ -403,7 +377,7 @@ func TestATokenFoundAnothersIsProbedAgainOnlyOnceTheAccountTakesUpAnother(t *tes
 			probeNow(r, "side")
 			wantForeign(t, r, true)
 
-			// An hour on, unread since, its probes long past backing off.
+			// Long past backing off.
 			clock.now = start.Add(time.Hour)
 			tt.probe(t.Context(), r)
 			if n := prober.counts()[sideToken]; n != 1 {
@@ -430,8 +404,8 @@ func TestATokenTakenUpInPlaceOfOneFoundAnothersIsProbedOnItsRoundsAsAnyIs(t *tes
 	r.state.record("side", []quota.Window{session, week}, r.state.mark())
 	probeNow(r, "side")
 
-	// Hours on, its session lapsed, another taken up: a probe of it would
-	// start the session, so it's due only where that clears its next prime.
+	// Its session has lapsed, so a probe would start one, and it's due only if
+	// that clears its next prime.
 	clock.now = start.Add(6 * time.Hour)
 	files.set(tokenstest.Files{"work": workToken, "side": sideOwnToken})
 	r.upkeep.tokens.look()
@@ -444,16 +418,12 @@ func TestATokenTakenUpInPlaceOfOneFoundAnothersIsProbedOnItsRoundsAsAnyIs(t *tes
 
 func TestAProbeNotesWhatItFindsOfTheTokenTheAccountHoldsAloneAndOnlyAsItChanges(t *testing.T) {
 	tests := []struct {
-		name string
-		// foundBefore has side's token found another subscription's before
-		// the probe.
+		name        string
 		foundBefore bool
-		// probed is the token the probe went out on, and found whether it
-		// found it another subscription's.
-		probed string
-		found  bool
-		// changed is whether what's noted changes, and foreign whether side
-		// holds another subscription's token after.
+		probed      string
+		found       bool
+		// changed is whether the finding on record changes, and foreign whether
+		// side then holds another subscription's token.
 		changed, foreign bool
 	}{
 		{name: "another's, of the token it holds", probed: sideToken, found: true, changed: true, foreign: true},
@@ -479,8 +449,6 @@ func TestAProbeNotesWhatItFindsOfTheTokenTheAccountHoldsAloneAndOnlyAsItChanges(
 	}
 }
 
-// routeOn has the router's proxy route a messages request of the session
-// given on token, and returns what it answered.
 func routeOn(t *testing.T, r *Router, session, token string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"`+opus+`","max_tokens":1}`))
@@ -491,11 +459,8 @@ func routeOn(t *testing.T, r *Router, session, token string) *httptest.ResponseR
 	return rec
 }
 
-// sideBeforeToken is a token side had before the one it holds.
 const sideBeforeToken = "test-token-side-before"
 
-// everyToken is an upstream that serves a request on any token the tests
-// give, noting each it went out on.
 func everyToken() *scriptedUpstream {
 	return &scriptedUpstream{answers: map[string][]answer{
 		workToken: {served}, sideToken: {served}, sideOwnToken: {served}, sideBeforeToken: {served},
@@ -506,8 +471,8 @@ func TestAClientOfAnAccountWhoseTokenIsAnothersIsRoutedNeverSentOnThatToken(t *t
 	tests := []struct {
 		name  string
 		token string
-		// gone has side's token file hold none after the finding, for two
-		// looks, so side has no usable token at all.
+		// Whether side's file then holds no token for two looks, so it has none
+		// at all.
 		gone bool
 	}{
 		{name: "the token it holds", token: sideToken},
@@ -517,7 +482,7 @@ func TestAClientOfAnAccountWhoseTokenIsAnothersIsRoutedNeverSentOnThatToken(t *t
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			clock := &testClock{now: start}
-			// Side's own token replaced by hand with another subscription's.
+			// By hand, with another subscription's.
 			files := &changingFiles{files: tokenstest.Files{"work": workToken, "side": sideBeforeToken}}
 			prober := &stubProber{readings: map[string]quota.Probe{workToken: orgProbed("test-org-work"), sideToken: orgProbed("test-org-other")}}
 			r := newHeldRouter(t, clock, prober, files.read, heldWork, heldSide)
@@ -590,8 +555,8 @@ func TestARequestNoAccountItCanGoOutOnTakesLeavesItsSessionWhereItWas(t *testing
 	upstream := everyToken()
 	r.proxy.transport = upstream
 
-	// The session's next request carries side's token: work, its account,
-	// refused the model lately, and side can't be sent on.
+	// It carries side's token. work has refused the model lately, and nothing
+	// can go out on side.
 	rec := routeOn(t, r, "one", sideToken)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("answered %d, want 503", rec.Code)
@@ -613,9 +578,9 @@ func TestARequestNoAccountItCanGoOutOnTakesLeavesItsSessionWhereItWas(t *testing
 	checkNoToken(t, log)
 }
 
-// losingChooser is the router's chooser, but that the first time it chooses
-// the account lost, the account loses its token as soon as it's chosen, as
-// when a probe finds the token another subscription's just then.
+// losingChooser is the router's chooser, but the first time it chooses lost,
+// that account loses its token at once, as if a probe had just found it
+// another's.
 type losingChooser struct {
 	Chooser
 	lost account
@@ -635,7 +600,7 @@ func TestAnAccountAReplayMovesOnToThatLosesItsTokenBeforeTheRequestGoesOutIsChos
 	read := tokenstest.Files{"work": workToken, "personal": personalToken, "side": sideToken}.Read
 	r := newHeldRouter(t, clock, &stubProber{}, read, heldWork, heldSide)
 	defer r.probes.stop()
-	// Each has room, side's quota needing using sooner than personal's.
+	// side's quota needs using sooner than personal's.
 	r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 	r.state.record("personal", []quota.Window{session, laterWeek}, r.state.mark())
 	r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
@@ -646,8 +611,8 @@ func TestAnAccountAReplayMovesOnToThatLosesItsTokenBeforeTheRequestGoesOutIsChos
 	upstream := &scriptedUpstream{answers: map[string][]answer{workToken: {limitHit}, personalToken: {served}, sideToken: {served}}}
 	r.proxy.transport = upstream
 
-	// Work's limit moves the request on, to side, which loses its token as
-	// it's chosen.
+	// work's limit moves the request to side, which loses its token as it's
+	// chosen.
 	if rec := routeOn(t, r, "one", workToken); rec.Code != http.StatusOK {
 		t.Errorf("answered %d, want 200: personal has room", rec.Code)
 	}
@@ -662,9 +627,8 @@ func TestAnAccountAReplayMovesOnToThatLosesItsTokenBeforeTheRequestGoesOutIsChos
 func TestAClientIsTheAccountWhoseOwnTokenItSendsBeforeOneFoundHoldingIt(t *testing.T) {
 	tests := []struct {
 		name string
-		// side is the token side's file holds; work's holds side's, found
-		// another subscription's, and gone has it hold none since, for two
-		// looks.
+		// side is what side's file holds, and work's holds side's token. gone
+		// has side's hold none since, for two looks.
 		side string
 		gone bool
 		want string
@@ -693,9 +657,8 @@ func TestAClientIsTheAccountWhoseOwnTokenItSendsBeforeOneFoundHoldingIt(t *testi
 func TestAChoiceOfAnAccountThatLosesItsTokenBeforeTheRequestGoesOutIsMadeAgain(t *testing.T) {
 	tests := []struct {
 		name string
-		// onSide has the session on side before its request; else it's new.
-		onSide bool
-		// wantMoved are the moves the router keeps of the session.
+		// Whether the session is on side before its request, else it's new.
+		onSide    bool
 		wantMoved []string
 	}{
 		{name: "a session on it", onSide: true, wantMoved: []string{"side to work"}},
@@ -706,7 +669,7 @@ func TestAChoiceOfAnAccountThatLosesItsTokenBeforeTheRequestGoesOutIsMadeAgain(t
 			clock := &testClock{now: start}
 			r := newHeldRouter(t, clock, &stubProber{}, testTokens.Read, heldWork, heldSide)
 			defer r.probes.stop()
-			// Both have room, side's quota needing using sooner.
+			// side's quota needs using sooner.
 			r.state.record("work", []quota.Window{session, laterWeek}, r.state.mark())
 			r.state.record("side", []quota.Window{session, soonWeek}, r.state.mark())
 			one := key{session: "one", model: opus}
@@ -742,15 +705,12 @@ func TestAChoiceOfAnAccountThatLosesItsTokenBeforeTheRequestGoesOutIsMadeAgain(t
 
 func TestARestartKeepsAnAccountWhoseTokenIsAnothersHeldOutTillItTakesUpAnother(t *testing.T) {
 	tests := []struct {
-		name string
-		// files are the token files as the router restarts.
+		name  string
 		files tokenstest.Files
-		// fromBefore has the state file as a router from before kept it,
-		// which kept none found another subscription's.
+		// A router from before kept no such finding in the state file.
 		fromBefore bool
-		// foreign is whether side holds a token found another subscription's,
-		// and heldOut whether nothing goes out on the token found so, its
-		// file holding it or not, a client sending it routed elsewhere.
+		// heldOut is whether nothing goes out on the token found another's,
+		// whether or not its file still holds it.
 		foreign, heldOut bool
 	}{
 		{name: "holding the token found another's", files: testTokens, foreign: true, heldOut: true},
@@ -788,7 +748,6 @@ func TestARestartKeepsAnAccountWhoseTokenIsAnothersHeldOutTillItTakesUpAnother(t
 				}
 			}
 
-			// The router restarts a minute on.
 			clock.now = start.Add(time.Minute)
 			restartedProber := &stubProber{readings: map[string]quota.Probe{workToken: orgProbed("test-org-work")}}
 			cfg := testConfig(clock.read, restartedProber, tt.files.Read)
@@ -830,8 +789,6 @@ func TestATokenTakenUpWhileTheRouterWasAwayIsProbedOnItsFirstRound(t *testing.T)
 		before.state.record("side", []quota.Window{session, week}, before.state.mark())
 		kept := before.state.saved()
 
-		// The router restarts a minute on, side holding the token it held,
-		// or another taken up meanwhile.
 		clock.now = start.Add(roundEvery)
 		after := newTestRouter(t, clock.read, &stubProber{})
 		after.state.recall(kept, func(string) tokenKept { return tokenKept{same: held, usable: true} })

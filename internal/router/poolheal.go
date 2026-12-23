@@ -7,41 +7,22 @@ import (
 	"github.com/leeovery/switchboard/internal/idmove"
 )
 
-// healRetry is how long the router waits to try a heal again that didn't
-// give the config its pools back.
 const healRetry = time.Minute
 
-// poolHealer gives the config file its pools back, the accounts' ids first,
-// as idmove's HealConfig does, so the file it leaves is one the router reads
-// as written, while the config the router follows names none once the move
-// to pools is done, as one put back by hand or from a repository it's kept
-// in. It's a convenience for the owner's file, never what keeps the pools
-// apart: the router routes within the pools the accounts record keeps
-// meanwhile, as membership's kept says, whether or not the heal can be
-// written. While a heal doesn't write it, it's tried once a minute at most,
-// however the config changes meanwhile; and a failure is told of once, the
-// heal as the router started, which serve tries, among them, till a heal is
-// written or the config has its pools again.
+// poolHealer writes the pools back to a config file that names none though the
+// move to pools is done, as one put back by hand or from a repository does.
+// It's a convenience for the owner: meanwhile the router routes within the
+// pools the accounts record keeps.
 type poolHealer struct {
 	path, stateDir string
 	homeDir        func() (string, error)
 	now            func() time.Time
-	// triedAt is when a heal that didn't write the pools was last tried:
-	// zero since a heal written, or a config with pools.
+	// When a heal was last tried without writing the pools. Zero once one has,
+	// or the config has pools.
 	triedAt time.Time
-	// failing is set once a heal's failure is told of, till a heal is
-	// written, or a config has pools.
 	failing bool
 }
 
-// newPoolHealer returns the healer of the config file cfg gives, its home
-// directory as cfg's HomeDir returns it, which tells of cfg's Unhealed, where
-// it's set: as a heal of the config the router started on tried at once,
-// to be tried again, where the move to pools is done and that config names
-// no pools, as look tries one; else as no more than a heal that failed, as
-// no look tries one till it's needed. It's none where the router has no
-// config file, or no state directory, and so no accounts record to heal it
-// from.
 func newPoolHealer(cfg Config) *poolHealer {
 	if cfg.ConfigFile.path == "" || cfg.StateDir == "" {
 		return nil
@@ -57,9 +38,7 @@ func newPoolHealer(cfg Config) *poolHealer {
 	return h
 }
 
-// look heals the config file, as poolHealer says, where pools, those of the
-// config the router follows, are none once the move to pools is done. The
-// heal takes the accounts record's lock, so it's never called holding it.
+// The heal takes the accounts record's lock, so never call this holding it.
 func (h *poolHealer) look(pools config.Pools) {
 	if h == nil {
 		return
@@ -86,9 +65,6 @@ func (h *poolHealer) look(pools config.Pools) {
 	}
 }
 
-// failed notes that a heal failed, for the reason given, now, and tells of
-// it, where it hasn't told of a failure since a heal was written, or the
-// config had pools.
 func (h *poolHealer) failed(err error) {
 	h.triedAt = h.now()
 	if h.failing {

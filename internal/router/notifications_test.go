@@ -43,8 +43,8 @@ func TestAHangingNotifierNeverHoldsUpRouting(t *testing.T) {
 
 	routed := make(chan error, 1)
 	go func() {
-		// Every request but the first moves the session, and more move it
-		// than the notifications' queue holds.
+		// Every request but the first moves the session, more often than the
+		// notifications' queue holds.
 		for i := range router.NotificationQueue + 20 {
 			status, err := askPinned("http://"+cfg.Listen, []string{"work", "side"}[i%2])
 			if err == nil && status != http.StatusOK {
@@ -106,8 +106,6 @@ func TestAStoppingRouterEndsItsNotificationsReadyingAndThePostWaitingOnIt(t *tes
 	}
 }
 
-// askPinned sends a messages request of the tests' session through the proxy
-// at url, pinned to pin, and returns the status it's answered with.
 func askPinned(url, pin string) (int, error) {
 	req, err := http.NewRequest(http.MethodPost, url+"/v1/messages", strings.NewReader(messages))
 	if err != nil {
@@ -123,9 +121,8 @@ func askPinned(url, pin string) (int, error) {
 	return resp.StatusCode, err
 }
 
-// notes is a notifier that notes each message it's given. While hold is open,
-// each post waits for it to close, or for its context to end, failing then
-// with the context's error.
+// While hold is open, each post waits for it to close, or for its context to
+// end.
 type notes struct {
 	hold chan struct{}
 
@@ -148,23 +145,17 @@ func (n *notes) Notify(ctx context.Context, message string) error {
 	}
 }
 
-// Prepare readies nothing.
 func (n *notes) Prepare(context.Context) {}
 
-// posted returns the messages given so far.
 func (n *notes) posted() []string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return slices.Clone(n.messages)
 }
 
-// unanswered is a notifier readied as notify.Desktop is, asking a question
-// no one answers: its readying holds until its context ends, or the test
-// does, and each post waits on it, or until its own context ends, failing
-// with that context's error. It notes each message.
+// unanswered is readied as notify.Desktop is, by a question no one answers:
+// readying lasts until its context ends, and every post waits on it.
 type unanswered struct {
-	// asking is closed as the readying begins, readied as it ends, and
-	// testEnded as the test does.
 	asking, readied chan struct{}
 	testEnded       <-chan struct{}
 
@@ -209,7 +200,6 @@ func (u *unanswered) Notify(ctx context.Context, message string) error {
 	}
 }
 
-// readying reports whether the readying has begun.
 func (u *unanswered) readying() bool {
 	select {
 	case <-u.asking:
@@ -219,7 +209,6 @@ func (u *unanswered) readying() bool {
 	}
 }
 
-// done reports whether the readying has ended.
 func (u *unanswered) done() bool {
 	select {
 	case <-u.readied:
@@ -229,15 +218,12 @@ func (u *unanswered) done() bool {
 	}
 }
 
-// readyingCut reports whether the readying ended as its context did, having
-// begun once alone.
 func (u *unanswered) readyingCut() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.cut && u.prepared == 1
 }
 
-// posted returns the messages given so far.
 func (u *unanswered) posted() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()

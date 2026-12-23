@@ -18,11 +18,11 @@ import (
 func TestANewSessionIsToldOfAsStartedOnceItsAnswered(t *testing.T) {
 	r := newRouted(t)
 	control := serveControl(t, r.rt)
-	// Work's quota needs using first, so new sessions go there.
+	// work's quota needs using first, so new sessions go there.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
-	// The quota check Claude Code sends as it starts, which the API refuses
-	// with a 429 that says nothing of the account's quota.
+	// Claude Code sends a quota check as it starts. A 429 to it says nothing of
+	// the account's quota.
 	r.api.script(workToken, answerWith(http.StatusTooManyRequests))
 	r.ask(t, "check", opus, "")
 	r.ask(t, "one", opus, "")
@@ -39,8 +39,7 @@ func TestAQuotaCheckAnsweredWithSuccessStartsNoSession(t *testing.T) {
 	control := serveControl(t, r.rt)
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
-	// The quota check Claude Code sends as it starts, on Claude Haiku, which
-	// the API answers with success, under the session's own id.
+	// The check goes out under the session's own id, on Haiku.
 	if got := asking(r.proxy, "one", quotaCheck(haiku)); got != http.StatusOK {
 		t.Fatalf("the quota check was answered %d, want 200", got)
 	}
@@ -63,8 +62,8 @@ func TestAQuotaCheckSentAlongsideASessionsFirstRequestLeavesItToldOfAsStarted(t 
 	control := serveControl(t, r.rt)
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
-	// Work answers the session's quota check only once its first request, on
-	// the same model, has been answered.
+	// The check is answered only once the session's first request, on the same
+	// model, has been.
 	arrived, release := make(chan struct{}), make(chan struct{})
 	r.api.script(workToken, func(w http.ResponseWriter, req *http.Request) {
 		close(arrived)
@@ -102,7 +101,6 @@ func TestASessionIsToldOfAsStartedWhereTheAnswerThatStartedItCameFrom(t *testing
 	r := newRouted(t)
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
-	// Each account holds a request of one back until it's let go.
 	held := func(arrived, release chan struct{}, windows ...quota.Window) http.HandlerFunc {
 		return func(w http.ResponseWriter, req *http.Request) {
 			close(arrived)
@@ -116,9 +114,8 @@ func TestASessionIsToldOfAsStartedWhereTheAnswerThatStartedItCameFrom(t *testing
 	}
 	const hello = `{"model":"` + opus + `","max_tokens":1,"messages":[{"role":"user","content":"hello"}]}`
 
-	// One's first request goes to work, whose quota needs using first, and
-	// is held there while two's reaches work's limit, and one's next is
-	// moved to side.
+	// One's first request is held at work while two's reaches work's limit, and
+	// one's next is moved to side.
 	firstThere, letFirstGo := make(chan struct{}), make(chan struct{})
 	r.api.script(workToken, held(firstThere, letFirstGo, session, weekOf(0.5, 24*time.Hour)),
 		limitReached("You've hit your limit", sessionSpent, weekOf(0.5, 24*time.Hour)))
@@ -134,7 +131,6 @@ func TestASessionIsToldOfAsStartedWhereTheAnswerThatStartedItCameFrom(t *testing
 	go func() { next <- asking(r.proxy, "one", hello) }()
 	<-nextThere
 
-	// Work answers one's first request before side answers its next.
 	close(letFirstGo)
 	if got := <-first; got != http.StatusOK {
 		t.Fatalf("one's first request was answered %d, want 200", got)
@@ -159,8 +155,8 @@ func TestAQuotaCheckForcedOffALimitedAccountMovesNoSession(t *testing.T) {
 	r := newRouted(t)
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
-	// Work's quota needs using first, so a new session's check goes there,
-	// reaches work's limit, and goes again on side.
+	// work's quota needs using first, so the check goes there, reaches the
+	// limit, and goes again on side.
 	r.api.script(workToken, limitReached("You've hit your limit", sessionSpent, weekOf(0.5, 24*time.Hour)))
 
 	if got := asking(r.proxy, "one", quotaCheck(opus)); got != http.StatusOK {
@@ -179,15 +175,12 @@ func TestAQuotaCheckForcedOffALimitedAccountMovesNoSession(t *testing.T) {
 	}
 }
 
-// quotaCheck is the body of the quota check Claude Code sends as it starts,
-// on model, its main.
+// model is the session's main one.
 func quotaCheck(model string) string {
 	return `{"model":"` + model + `","max_tokens":1,"messages":[{"role":"user","content":"quota"}]}`
 }
 
-// asking posts a messages request of session, whose body is body, to the
-// proxy at proxy on work's token, and returns the status it's answered with,
-// or 0 when it isn't.
+// It returns 0 if there's no answer.
 func asking(proxy, session, body string) int {
 	req, err := http.NewRequest(http.MethodPost, proxy+"/v1/messages", strings.NewReader(body))
 	if err != nil {
@@ -206,8 +199,7 @@ func asking(proxy, session, body string) int {
 func TestALimitIsToldOfWithTheSessionsItMovedAndWhereTheyWent(t *testing.T) {
 	r := newRouted(t)
 	control := serveControl(t, r.rt)
-	// Work's quota needs using first, so sessions one and two start there,
-	// two on two models.
+	// work's quota needs using first, so both start there, two on two models.
 	r.readsAs(workToken, session, weekOf(0.5, 24*time.Hour))
 	r.readsAs(sideToken, session, weekOf(0.5, 5*24*time.Hour))
 	sessions := []struct{ id, model string }{{"one", opus}, {"two", opus}, {"two", haiku}}
@@ -216,8 +208,6 @@ func TestALimitIsToldOfWithTheSessionsItMovedAndWhereTheyWent(t *testing.T) {
 		waitForStatus(t, control, func(doc status.Document) bool { return len(doc.Events) == i+1 })
 	}
 
-	// One's next request reaches work's limit, and is replayed on side, and
-	// two's follow it there.
 	r.api.script(workToken, limitReached("You've hit your limit", sessionSpent, weekOf(0.5, 24*time.Hour)))
 	for _, s := range sessions {
 		if got := r.ask(t, s.id, s.model, ""); got != "side" {

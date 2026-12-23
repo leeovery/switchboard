@@ -14,18 +14,15 @@ import (
 func TestATokensDateIsReadAgainWithTheToken(t *testing.T) {
 	taken, renewedAt := start.Add(-90*24*time.Hour), start.Add(-time.Minute)
 	renewed := tokenstest.Files{"work": renewedToken, "side": sideToken}
-	// filesNow are what the token files hold at a look, and when each token
-	// was taken, by the token, as the records beside them say.
+	// taken is by token, as the records beside the files say.
 	type filesNow struct {
 		files   tokenstest.Files
 		records map[string]time.Time
 	}
 	tests := []struct {
-		name string
-		// first and then are what's there at a look, and at the next.
+		name        string
 		first, then filesNow
-		// want is when work's token was taken, as the router holds it after:
-		// zero where that isn't known.
+		// Zero if it isn't known.
 		want time.Time
 	}{
 		{
@@ -99,17 +96,13 @@ func TestATokensDateCountsOnlyForTheTokenItWasReadWith(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Replaced, as a 401 or a look replaces it, before its record is read.
+	// Replaced before its record is read, as after a 401 or at a look.
 	work.secret.replace(renewed, takenNote{}, start)
 	if at, _, ok := work.secret.tokenTaken(); ok {
 		t.Errorf("work's new token was taken at %v, want it not known: the date was its old token's", at)
 	}
 }
 
-// A note goes only to the token it was read with, as resolve and renewed
-// note it, by noteHeld, after the token's taken up: one of a token the
-// account no longer holds is passed over. A look's note is taken up with its
-// token, by reload, under the same hold.
 func TestANoteOfATokenNotHeldIsPassedOver(t *testing.T) {
 	renewedAt := start.Add(-time.Minute)
 	records := recordsOf(map[string]time.Time{workToken: start.Add(-90 * 24 * time.Hour), renewedToken: renewedAt})
@@ -119,8 +112,8 @@ func TestANoteOfATokenNotHeldIsPassedOver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The old token's date, read with it, and the new token taken up, with
-	// its own, before the old one's note is held.
+	// The old token's date is read, and the new token is taken up before that
+	// date is noted.
 	old := work.takenOf(work.token(), records)
 	work.secret.replace(renewed, work.takenOf(renewed, records), start)
 
@@ -156,8 +149,6 @@ func TestWhyARecordCantBeGoneByIsLoggedOnceUntilItChanges(t *testing.T) {
 	checkNoToken(t, log)
 }
 
-// recordsOf reads when each token was taken, by the token, as records has
-// it, failing with tokens.ErrUnrecorded of a token it hasn't.
 func recordsOf(records map[string]time.Time) TakenFunc {
 	return func(_ string, token tokens.Token) (time.Time, error) {
 		taken, ok := records[token.Reveal()]
