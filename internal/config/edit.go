@@ -58,6 +58,8 @@ func labelOf(id, given string) (string, error) {
 	return label, nil
 }
 
+// Draft edits the config file as text, so comments and layout stay. Each edit
+// is read back and must make exactly the change meant before it's taken.
 type Draft struct {
 	path    string
 	homeDir func() (string, error)
@@ -166,11 +168,13 @@ func (d *Draft) Upstream() (string, error) {
 	return d.file.Upstream, nil
 }
 
+// False for an account that's primary only as the first, none marked.
 func (d *Draft) MarksPrimaryOf(id string) bool {
 	i := d.index(id)
 	return i >= 0 && d.file.Accounts[i].Primary
 }
 
+// Whether a label is written, rather than the id standing in.
 func (d *Draft) Labelled(id string) bool {
 	i := d.index(id)
 	return i >= 0 && d.file.Accounts[i].Label != ""

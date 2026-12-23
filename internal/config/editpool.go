@@ -161,6 +161,8 @@ func (d *Draft) SetPoolDirs(id string, dirs []string) error {
 	return d.setPoolKey(i, "dirs", writtenDirs(dirs), func(p *filePool) { p.Dirs = dirs })
 }
 
+// FromHome returns dirs with those inside home written ~/, so fences hold on a
+// Mac with another home.
 func (d *Draft) FromHome(dirs []string) []string {
 	home, err := findHome(d.homeDir)
 	if err != nil || len(dirs) == 0 {

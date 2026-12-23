@@ -52,7 +52,9 @@ type Removal int
 const (
 	NotThere Removal = iota
 	Removed
+	// KeptFor: removed but for the folder kept and the way to it.
 	KeptFor
+	// The directory is the folder kept, left whole.
 	Kept
 )
 
