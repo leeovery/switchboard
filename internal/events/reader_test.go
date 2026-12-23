@@ -16,15 +16,12 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// filed are the lines a day's file holds, by the day of September it's of,
-// and whether it's compressed, a gzip member of them.
 type filed struct {
 	day        int
 	compressed bool
 	lines      []string
 }
 
-// fileDays writes each day's file in the ledger's directory of state.
 func fileDays(t *testing.T, state string, days ...filed) {
 	t.Helper()
 	for _, d := range days {
@@ -37,8 +34,6 @@ func fileDays(t *testing.T, state string, days ...filed) {
 	}
 }
 
-// between returns the events a reader of state, by now's clock, reads from
-// from up to to, as they're filed.
 func between(t *testing.T, state string, from, to time.Time) []string {
 	t.Helper()
 	var got []events.Line
@@ -212,8 +207,7 @@ func TestATailedDayIsReadThroughItsTailAloneAndNoDayAfterIt(t *testing.T) {
 	for held := range events.NewReader(state, func() time.Time { return now }, logs.For("cli")).HeldTailing(september(10, 0, 0), september(13, 0, 0), tailed) {
 		got = append(got, held.Line)
 	}
-	// The 11th's version of a is never read, as its tail hands on b alone,
-	// nor the 12th's lines, left to the follower whose tail it is.
+	// The 11th's version of a and the 12th's lines are left to the follower.
 	if want := jsonsOf(t, []events.Line{a(1), b(1)}); !slices.Equal(jsonsOf(t, got), want) {
 		t.Errorf("read\n%s\nwant the tailed day's lines as its tail read them, the days' before from their files, and none after\n%s",
 			strings.Join(jsonsOf(t, got), "\n"), strings.Join(want, "\n"))
@@ -247,9 +241,8 @@ func TestAnEventIsHandedOnOnceNoFileLeftCanHoldAVersionOfIt(t *testing.T) {
 		filed{day: 10, lines: []string{jsonOf(t, event)}},
 		filed{day: 18, lines: []string{jsonOf(t, limit(firstRun, 2, september(18, 9, 0), 1))}},
 	)
-	// The day after the last that can hold a version of the 10th's event,
-	// with a day for a change of time zone, which a read that has had enough
-	// by then has no need to open.
+	// A day past the last that can hold a version, allowing for time zones: a read
+	// that has had enough doesn't open it.
 	if err := os.WriteFile(filepath.Join(ledger.Dir(state), "events-"+dateOf(september(20, 12, 0))+".jsonl"), nil, 0o000); err != nil {
 		t.Fatal(err)
 	}
@@ -273,8 +266,6 @@ func TestNoEventsReadNothing(t *testing.T) {
 	}
 }
 
-// The first day the router filed events on is the oldest its files' names
-// give, plain or compressed; with none filed, or no directory, there's none.
 func TestTheFirstDayIsTheOldestFiled(t *testing.T) {
 	filedOn := filed{day: 12, lines: []string{`{"id":1}`}}
 	tests := []struct {

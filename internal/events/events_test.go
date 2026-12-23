@@ -19,39 +19,28 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// now is the time by the clock in tests.
 var now = time.Date(2026, 10, 1, 13, 12, 0, 0, time.Local)
 
-// keep is how long the tests' files are kept from the end of their day,
-// where a test doesn't say: as long as [ledger] keep keeps them unless it's
-// set.
+// Where a test doesn't say: the default [ledger] keep.
 const keep = 400 * 24 * time.Hour
 
-// runs are the times two routers started, as their events' runs.
 var (
 	firstRun  = time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
 	secondRun = time.Date(2026, 9, 11, 7, 30, 0, 0, time.UTC)
 )
 
-// september returns the time on the given day of September 2026, at
-// hour:minute local time.
 func september(day, hour, minute int) time.Time {
 	return time.Date(2026, 9, day, hour, minute, 0, 0, time.Local)
 }
 
-// dateOf is the date of the local day t falls on, as the files' names give
-// it.
 func dateOf(t time.Time) string {
 	return t.Local().Format(time.DateOnly)
 }
 
-// limit returns a version of the limit event of run with the given id, that
-// happened at at, having moved count sessions.
 func limit(run time.Time, id int, at time.Time, count int) events.Line {
 	return events.Line{ID: id, At: at, Kind: "limit", Account: "work", Windows: []string{"five_hour"}, Until: at.Add(3 * time.Hour), Count: count, Limit: 1, Run: run}
 }
 
-// jsonOf returns line as it's filed.
 func jsonOf(t *testing.T, line events.Line) string {
 	t.Helper()
 	data, err := json.Marshal(line)
@@ -61,7 +50,6 @@ func jsonOf(t *testing.T, line events.Line) string {
 	return string(data)
 }
 
-// jsonsOf returns lines as they're filed.
 func jsonsOf(t *testing.T, lines []events.Line) []string {
 	t.Helper()
 	jsons := make([]string, len(lines))
@@ -71,7 +59,6 @@ func jsonsOf(t *testing.T, lines []events.Line) []string {
 	return jsons
 }
 
-// linesOf returns texts as lines, a line each.
 func linesOf(texts ...string) string {
 	var lines strings.Builder
 	for _, text := range texts {
@@ -80,7 +67,6 @@ func linesOf(texts ...string) string {
 	return lines.String()
 }
 
-// gzipped returns texts compressed, a gzip member each, one after another.
 func gzipped(t *testing.T, texts ...string) []byte {
 	t.Helper()
 	var data bytes.Buffer
@@ -96,7 +82,6 @@ func gzipped(t *testing.T, texts ...string) []byte {
 	return data.Bytes()
 }
 
-// writeFile writes data to the file with the given name in dir, making dir.
 func writeFile(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -107,9 +92,6 @@ func writeFile(t *testing.T, dir, name string, data []byte) {
 	}
 }
 
-// write has a writer of the events' files in dir, kept for keep, by a clock
-// stopped at at, note lines, and returns once it has written every one it
-// can, as a router started at at and stopped at once has it.
 func write(t *testing.T, dir string, at time.Time, keep time.Duration, lines ...events.Line) {
 	t.Helper()
 	w := events.Open(dir, keep, func() time.Time { return at }, logs.For("router"))
@@ -121,7 +103,6 @@ func write(t *testing.T, dir string, at time.Time, keep time.Duration, lines ...
 	w.Run(ctx)
 }
 
-// fileLines returns the lines of the file with the given name in dir.
 func fileLines(t *testing.T, dir, name string) []string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, name))
@@ -261,7 +242,6 @@ func TestALineWithFieldsItDoesntKnowReads(t *testing.T) {
 
 func TestALineIsFiledInTheLedgersDirectoryUnderTheDayItsWrittenOn(t *testing.T) {
 	dir := ledger.Dir(t.TempDir())
-	// A version of an event of three days before.
 	line := limit(firstRun, 7, now.AddDate(0, 0, -3), 4)
 
 	write(t, dir, now, keep, line)
@@ -353,7 +333,7 @@ func TestTheWriterQueues1024LinesAndDropsThoseBeyond(t *testing.T) {
 func TestALineThatCantBeWrittenIsLoggedOnce(t *testing.T) {
 	log := logstest.Capture(t)
 	dir := ledger.Dir(t.TempDir())
-	// A time past the year 9999 can't be put as JSON.
+	// Past the year 9999, a time can't be put as JSON.
 	unwritable := now.AddDate(8000, 0, 0)
 
 	write(t, dir, now, keep, limit(firstRun, 1, unwritable, 1), limit(firstRun, 2, unwritable, 1), limit(firstRun, 3, now, 1))
@@ -387,7 +367,6 @@ func TestAnEventThatChangedBackIsReadAsItLastStandsOnceImported(t *testing.T) {
 	date := dateOf(at)
 	tests := []struct {
 		name string
-		// held are the day's files before the import, as fileDays files them.
 		held []filed
 	}{
 		{name: "a day the files don't hold"},
@@ -400,8 +379,7 @@ func TestAnEventThatChangedBackIsReadAsItLastStandsOnceImported(t *testing.T) {
 			fileDays(t, state, tt.held...)
 			staged := t.TempDir()
 			writeFile(t, staged, "events-"+date+".jsonl.gz", gzipped(t, linesOf(jsonsOf(t, []events.Line{first, changed, first})...)))
-			// The day isn't done with, so a day the files don't hold has its
-			// lines appended, line by line.
+			// The day isn't done with, so lines the files don't hold are appended.
 			w := events.Open(ledger.Dir(state), keep, func() time.Time { return september(10, 18, 0) }, logs.For("router"))
 			ctx, cancel := context.WithCancel(t.Context())
 			ran := make(chan struct{})
