@@ -20,23 +20,17 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// tabKey is tab, as the terminal sends it, and toSessions the tabs that show
-// Sessions from the Overview.
 var (
 	tabKey     = tea.KeyPressMsg{Code: tea.KeyTab}
 	toSessions = []tea.KeyPressMsg{tabKey, tabKey, tabKey}
 )
 
-// streamingHarness is a model of the router of three, d28c busy on work and
-// 7f3a idle there, in a terminal 160 columns wide and 40 tall, started on
-// the Overview, ROUTING hidden there, so the stream opens once Sessions
-// shows.
+// ROUTING is hidden, so the stream opens only once Sessions shows.
 func streamingHarness(t *testing.T) *harness {
 	t.Helper()
 	return streamingOn(t, dashboard.Sections{}.Toggled(dashboard.SectionRouting))
 }
 
-// streamingOn is streamingHarness, the Overview showing the sections given.
 func streamingOn(t *testing.T, sections dashboard.Sections) *harness {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -50,19 +44,15 @@ func streamingOn(t *testing.T, sections dashboard.Sections) *harness {
 	return h
 }
 
-// opened counts the times the request stream was opened.
 func (h *harness) opened() int {
 	return len(h.source.streams)
 }
 
-// closed reports whether the request stream opened n-th, from 1, was closed:
-// its context ended.
+// n counts from 1.
 func (h *harness) closed(n int) bool {
 	return h.source.contexts[n-1].Err() != nil
 }
 
-// pendingRejoin is the timer armed to ask for the stream again and not yet
-// fired, if any.
 func (h *harness) pendingRejoin() (*timer, bool) {
 	for _, tm := range slices.Backward(h.timers) {
 		if _, ok := tm.msg.(rejoinMsg); ok && !tm.fired {
@@ -76,9 +66,7 @@ func TestTheStreamIsReadWhileSessionsTheLogOrTheOverviewsROUTINGShows(t *testing
 	h := streamingOn(t, dashboard.Sections{})
 
 	steps := []struct {
-		key string
-		// opened is how many times the stream has been opened since the
-		// start, and open whether the last is open.
+		key    string
 		opened int
 		open   bool
 	}{
@@ -200,9 +188,6 @@ func TestTheStreamIsAskedForAgainOnceItEnds(t *testing.T) {
 	}
 }
 
-// A stream the watch closes tells nothing more of what each seat is doing, so
-// none is drawn doing anything until it opens again and tells afresh; the
-// requests it told of are kept, for its first look to settle.
 func TestOnceTheWatchClosesTheStreamNoSeatIsDrawnDoingAnything(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -262,9 +247,7 @@ func TestAStreamThatWontOpenIsAskedForLaterEachTime(t *testing.T) {
 	}
 }
 
-// A stream the router ends soon after it opens, time after time, is asked for
-// later each time, as one that won't open is; one that stays open
-// steadyAfter starts the waits afresh.
+// One that stays open steadyAfter starts the waits afresh.
 func TestAStreamThatKeepsEndingYoungIsAskedForLaterEachTime(t *testing.T) {
 	h := streamingHarness(t)
 	h.keys(toSessions...)
@@ -348,7 +331,7 @@ func TestAnotherRouterAnsweringForgetsWhatTheLastOnesStreamTold(t *testing.T) {
 	h.hear(told(router.StreamSent, "r1", "work", 0), told(router.StreamFirst, "r1", "work", time.Second))
 	h.endStream()
 
-	// It restarts: d28c's request went with the router it was on.
+	// It restarts, and d28c's request goes with the router it was on.
 	h.source.health = router.Health{OK: true, PID: 200, StartedAt: start.Add(time.Minute).UTC()}
 	h.tickUntilAsked()
 	h.tickUntil(past(3 * time.Minute))
@@ -370,11 +353,8 @@ func TestWhatTheStreamSawOfASessionOutlastsItsAnswer(t *testing.T) {
 	}
 }
 
-// d28c's answer, sent as the router listed it seen and ended four minutes
-// on, is let go once a read of the ledger's tail reads its line, its line
-// telling of it from then on; and SESSIONS has d28c idle three minutes
-// three minutes after it ended, as the stream saw it end, not seven, as the
-// router last saw it routed.
+// Idle counts from the answer's end, as the stream saw it, not from when the router
+// last saw it routed, four minutes before.
 func TestASessionsIdleCountsFromItsAnswersEndOnceItsLineTakesOver(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()
@@ -398,9 +378,7 @@ func TestASessionsIdleCountsFromItsAnswersEndOnceItsLineTakesOver(t *testing.T) 
 	}
 }
 
-// movedToSide is what the request stream tells of d28c's request r1, sent on
-// work d past when the clock starts and refused there by work's limit, as
-// the router moves d28c to side and sends it again there.
+// work's limit refuses r1, and the router sends it again on side.
 func movedToSide(d time.Duration) []router.StreamEvent {
 	return []router.StreamEvent{
 		told(router.StreamSent, "r1", "work", d),

@@ -78,8 +78,7 @@ func TestTabTurnsRoundTheSevenTabs(t *testing.T) {
 	for _, step := range []struct {
 		key  string
 		want dashboard.View
-		// wantShows is what the screen shows of the tab: "" for one not yet
-		// built, which shows none of the Overview's sections.
+		// "" for a tab that shows none of the Overview's sections.
 		wantShows string
 	}{
 		{key: "tab", want: dashboard.Accounts},
@@ -166,9 +165,7 @@ func TestHidingROUTINGAndSESSIONSClosesTheStreamAndShowingEitherOpensIt(t *testi
 	h := routedHarness(t, routerDocument(three()...))
 	h.start()
 	for _, step := range []struct {
-		key string
-		// opened is how many times the stream has been opened since the
-		// start, and open whether the last is open.
+		key    string
 		opened int
 		open   bool
 	}{
@@ -217,8 +214,6 @@ func TestBSwitchesHowTheWindowsAreGroupedAndKeepsIt(t *testing.T) {
 	}
 }
 
-// GRAPHS is gone from the Overview, and its keys with it: g and v change
-// nothing there, keep nothing, and neither the key line nor help names them.
 func TestGAndVDoNothingOnTheOverview(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	prefs := &fakePrefs{}
@@ -240,10 +235,8 @@ func TestGAndVDoNothingOnTheOverview(t *testing.T) {
 	}
 }
 
-// w does nothing where the page lists windows as they stand, as each model's
-// own shows by itself where an account has used it: the Overview, Accounts'
-// Detail, Sessions' Switchboard and a session's page draw alike after each
-// w, toggling nothing, keep nothing, and help lists no w there.
+// These pages show each model's own window by itself, if an account has used it, so w
+// has nothing to toggle.
 func TestWDoesNothingWhereThePageListsWindowsAsTheyStand(t *testing.T) {
 	tests := []struct {
 		name string
@@ -299,8 +292,7 @@ func TestTheSectionsOrGroupingThatCantBeKeptAreShownAllTheSame(t *testing.T) {
 	}
 }
 
-// fakePrefs keeps the preferences each update makes of them, or fails to with
-// err, counting the updates.
+// err fails an update.
 type fakePrefs struct {
 	kept    theme.Prefs
 	updates int

@@ -18,19 +18,15 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// countedFiles are the router's files of events, read as an events.Reader
-// reads them, a file a local day: every day's file from the day before a
-// read's from to the day after its to, events.ChangesFor days on, or now
-// on its clock where that's sooner, as an event's versions are filed on the
-// days after it; counting each day's file read by its date.
+// Reads each day's file as an events.Reader does: from the day before a read's from to
+// events.ChangesFor days after its to, or now if sooner, as an event's later versions
+// are filed on the days after it.
 type countedFiles struct {
 	lines []events.Line
 	clock *fakeClock
 	reads map[string]int
 }
 
-// filesOf are the router's files holding the lines given, none read yet,
-// read at the time the clock it's given tells.
 func filesOf(lines ...events.Line) *countedFiles {
 	return &countedFiles{lines: lines, reads: make(map[string]int)}
 }
@@ -60,7 +56,6 @@ func (c *countedFiles) FirstDay() (time.Time, error) {
 	return dayfile.DayStart(first.At.Local(), 0), nil
 }
 
-// readOnce reports whether each day's file read was read once alone.
 func (c *countedFiles) readOnce() bool {
 	for _, n := range c.reads {
 		if n != 1 {
@@ -70,17 +65,14 @@ func (c *countedFiles) readOnce() bool {
 	return true
 }
 
-// datesRead are the dates of the days' files read, the oldest first.
 func (c *countedFiles) datesRead() []string {
 	return slices.Sorted(maps.Keys(c.reads))
 }
 
-// limitAt is an account's 5-hour limit with the id given, at the time given.
 func limitAt(id int, at time.Time, account string) status.Event {
 	return status.Event{ID: id, At: at, Kind: status.EventLimit, Account: account, Windows: []string{"5h"}}
 }
 
-// latelySaid are the lines Runway's LATELY tells, in full.
 func latelySaid(m Model) []string {
 	var said []string
 	for _, s := range m.runwayTab.shown.Lately {
@@ -89,18 +81,12 @@ func latelySaid(m Model) []string {
 	return said
 }
 
-// runwayOfRun is Runway shown of the router's document giving the events
-// given, the router's run having begun at run, its files of events those
-// given, read at the harness's time, as runwayOfRunAt has it from when the
-// clock starts.
+// run is when the router's run began.
 func runwayOfRun(t *testing.T, run time.Time, files *countedFiles, given ...status.Event) *runwayed {
 	t.Helper()
 	return runwayOfRunAt(t, past(0), run, files, given...)
 }
 
-// runwayOfRunAt is Runway shown at now of the router's document giving the
-// events given, the router's run having begun at run, its files of events
-// those given, read at the harness's time.
 func runwayOfRunAt(t *testing.T, now, run time.Time, files *countedFiles, given ...status.Event) *runwayed {
 	t.Helper()
 	doc := routerDocument(three()...)
@@ -111,10 +97,8 @@ func runwayOfRunAt(t *testing.T, now, run time.Time, files *countedFiles, given 
 	})
 }
 
-// Runway's LATELY tells the events the router filed over the week, beyond
-// those its document gives, as a router keeps its newest 50 and forgets
-// them as it restarts; and a router restarted, its ids from 1 again, those
-// of the run before are kept.
+// A router keeps its newest 50 events, and starts their ids from 1 again as it
+// restarts.
 func TestRunwaysLATELYReachesBackPastTheDocumentAndAcrossARestart(t *testing.T) {
 	before, run := past(-5*day), past(-time.Hour)
 	filed, given := limitAt(1, past(-4*day), "side"), limitAt(1, past(-30*time.Minute), "work")
@@ -137,8 +121,6 @@ func TestRunwaysLATELYReachesBackPastTheDocumentAndAcrossARestart(t *testing.T) 
 	}
 }
 
-// Till the read of the router's files lands, LATELY tells the events the
-// document gives; as it lands, it fills back.
 func TestRunwaysLATELYTellsTheDocumentsEventsTillTheFilesAreRead(t *testing.T) {
 	before, run := past(-5*day), past(-time.Hour)
 	filed, given := limitAt(1, past(-4*day), "side"), limitAt(1, past(-30*time.Minute), "work")
@@ -160,11 +142,6 @@ func TestRunwaysLATELYTellsTheDocumentsEventsTillTheFilesAreRead(t *testing.T) {
 	}
 }
 
-// LATELY reads the files of the week it tells once, as an events.Reader
-// reads them, from the day before the week's to the day after today's: not
-// again as the document's read afresh, nor as midnight passes, as the day
-// that closed was read as it was today's; and tells none of the events
-// before the week.
 func TestRunwaysLATELYReadsItsWeekOnceAndTellsNoneBeforeIt(t *testing.T) {
 	run := past(-time.Hour)
 	files := filesOf(events.Line{Event: limitAt(1, past(-8*day), "work"), Run: past(-9 * day)})
@@ -183,8 +160,6 @@ func TestRunwaysLATELYReadsItsWeekOnceAndTellsNoneBeforeIt(t *testing.T) {
 	}
 }
 
-// LATELY and the Log hold the router's events in one read: where Runway
-// shows first, the Log, shown after, reads none of its days' files again.
 func TestRunwayAndTheLogReadEachDayOnce(t *testing.T) {
 	run := past(-time.Hour)
 	files := filesOf(events.Line{Event: limitAt(1, past(-30*time.Minute), "work"), Run: run})
@@ -201,11 +176,8 @@ func TestRunwayAndTheLogReadEachDayOnce(t *testing.T) {
 	}
 }
 
-// Where the Log read the router's events first, LATELY reads back its week
-// before them, as an events.Reader reads back: its files from the day
-// before the week's on to today's and the day after, as an event's versions
-// are filed on the days after it, so those the Log read are read again, the
-// rest once.
+// An event's versions are filed on the days after it, so reading back reads on to
+// today, and the Log's days are read twice.
 func TestLatelyReadsBackTheWeekBeforeTheLogsDays(t *testing.T) {
 	run := past(-time.Hour)
 	filed := limitAt(1, past(-3*day), "side")
@@ -236,7 +208,6 @@ func TestLatelyReadsBackTheWeekBeforeTheLogsDays(t *testing.T) {
 	}
 }
 
-// btoi is 1 where b is set, else 0.
 func btoi(b bool) int {
 	if b {
 		return 1
@@ -244,10 +215,6 @@ func btoi(b bool) int {
 	return 0
 }
 
-// The events held let go of those neither the Log nor Runway's LATELY
-// wants: as the Log lets go of the days its tables no longer show, those
-// before them, but none of LATELY's week where it wants them; and as
-// LATELY's week moves on, the day before it, a day at a time.
 func TestTheEventsHeldKeepWhatTheLogAndLATELYWant(t *testing.T) {
 	now := past(0)
 	later := now.Add(day)
@@ -279,9 +246,7 @@ func TestTheEventsHeldKeepWhatTheLogAndLATELYWant(t *testing.T) {
 	}
 }
 
-// Runway's LATELY is told afresh only as the events held change, the day
-// turns, as its words say a time beside it, or a line it told passes out of
-// its week: told again with none of those changed, it's as it was told.
+// The day turning retells it, as its words say a time beside a day.
 func TestRunwaysLATELYIsToldAfreshAsWhatItTellsOfChanges(t *testing.T) {
 	now := past(0)
 	edge := events.Line{Event: limitAt(1, views.RunwayLatelyFrom(now).Add(2*time.Minute), "side"), Run: past(-7 * day)}
@@ -316,12 +281,8 @@ func TestRunwaysLATELYIsToldAfreshAsWhatItTellsOfChanges(t *testing.T) {
 	}
 }
 
-// The Log reading back the day LATELY's week begins on as midnight passes,
-// the events held let go of none of that day while the read's under way: it
-// lands, the Log spans the day, and its Events show the day's events; and a
-// look after, letting go of what it held off, lets go of none the Log wants.
-// The clock is at noon, local, so the day's 13:00 falls in LATELY's week but
-// before the Log's reach for the day after's facts, in any time zone.
+// At noon, local, the day's 13:00 falls in LATELY's week but before the Log's reach
+// for the day after's facts, in any time zone.
 func TestALogReadBackUnderWayAcrossMidnightKeepsItsDaysEvents(t *testing.T) {
 	y, m, d := past(0).Local().Date()
 	now := time.Date(y, m, d, 12, 0, 0, 0, time.Local)
@@ -360,22 +321,15 @@ func TestALogReadBackUnderWayAcrossMidnightKeepsItsDaysEvents(t *testing.T) {
 	}
 }
 
-// latelyCut is where the events held for Runway's LATELY begin at now: the
-// start of the day its week begins on.
 func latelyCut(now time.Time) time.Time {
 	return dayfile.DayStart(views.RunwayLatelyFrom(now).Local(), 0)
 }
 
-// heldSince reports whether the events m holds begin at since, and hold
-// none from before it.
 func heldSince(m Model, since time.Time) bool {
 	read := m.events.read
 	return read.Since().Equal(since) && !slices.ContainsFunc(read.Events(), func(e views.Event) bool { return e.Event.At.Before(since) })
 }
 
-// A dashboard left on the Overview, once Runway's LATELY has read the week,
-// lets go of the events held as each look takes in more, day after day:
-// it holds no more than LATELY's week.
 func TestTheEventsHeldOffRunwayHoldNoMoreThanTheWeek(t *testing.T) {
 	run := past(-time.Hour)
 	r := runwayOfRun(t, run, filesOf(events.Line{Event: limitAt(1, past(-6*day), "side"), Run: past(-7 * day)}))
@@ -392,8 +346,6 @@ func TestTheEventsHeldOffRunwayHoldNoMoreThanTheWeek(t *testing.T) {
 	}
 }
 
-// A read of the files under way as midnight passes and the events held let
-// go of the day before LATELY's week claims none of it as it lands.
 func TestARefileUnderWayAcrossMidnightClaimsNoDayLetGo(t *testing.T) {
 	run := past(-time.Hour)
 	r := runwayOfRun(t, run, filesOf(events.Line{Event: limitAt(1, latelyCut(past(0)).Add(time.Hour), "side"), Run: past(-7 * day)}))

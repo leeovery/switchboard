@@ -19,9 +19,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The swarmed install: the busy install, with a script running Claude Code
-// headless on one account for the last two hours, a session of one request
-// each, swarmSessions of them, half within the last hour, so running.
+// A script running Claude Code headless on one account for two hours, a session of one
+// request each. The router lists all of them, as it keeps sessions for a week.
 const (
 	swarmSessions = 12000
 	swarmSpan     = 2 * time.Hour
@@ -29,20 +28,15 @@ const (
 	swarmDir      = 99
 )
 
-// swarmSession is the id of the swarm's ith session.
 func swarmSession(i int) string {
 	r := rand.New(rand.NewPCG(uint64(i), 11))
 	return fmt.Sprintf("%08x-%04x-4%03x-9%03x-%012x", r.Uint32(), r.Uint32()&0xffff, r.Uint32()&0xfff, r.Uint32()&0xfff, r.Uint64()&0xffffffffffff)
 }
 
-// swarmAt is when the swarm's ith session sent its one request.
 func swarmAt(now time.Time, i int) time.Time {
 	return now.Add(-swarmSpan + time.Duration(i+1)*swarmSpan/swarmSessions)
 }
 
-// newSwarmWorld is the busy world, its today's ledger and events gaining the
-// swarm's requests and its sessions' starts, as the router leaves it: every
-// day that has ended summarised, and its digest and head built.
 func newSwarmWorld(tb testing.TB, now time.Time) busyWorld {
 	tb.Helper()
 	w := writeBusyWorld(tb, now, unpooled)
@@ -67,7 +61,6 @@ func appendTo(tb testing.TB, path string, data []byte) {
 	}
 }
 
-// swarmLines are the swarm's requests' lines, one a session.
 func swarmLines(now time.Time) []byte {
 	r := rand.New(rand.NewPCG(99, 1))
 	var day bytes.Buffer
@@ -82,7 +75,6 @@ func swarmLines(now time.Time) []byte {
 	return day.Bytes()
 }
 
-// swarmEvents are the router's events of the swarm's sessions starting.
 func swarmEvents(tb testing.TB, now time.Time) []byte {
 	tb.Helper()
 	var day bytes.Buffer
@@ -99,9 +91,6 @@ func swarmEvents(tb testing.TB, now time.Time) []byte {
 	return day.Bytes()
 }
 
-// swarmRunning are the sessions the router lists at the swarmed world's
-// now: the busy world's, and every one of the swarm's, as the router keeps
-// them for a week.
 func (w busyWorld) swarmRunning() []status.Session {
 	sessions := w.running()
 	for i := range swarmSessions {
@@ -112,22 +101,16 @@ func (w busyWorld) swarmRunning() []status.Session {
 	return sessions
 }
 
-// swarmHarness is the swarmed world's harness, the router listing the
-// swarm's sessions.
 func (w busyWorld) swarmHarness(tb testing.TB) *harness {
 	tb.Helper()
 	return w.harnessListing(tb, views.PoolRead{}, w.swarmRunning())
 }
 
-// swarmLook has the model take in a look at the router's document, the
-// swarm's sessions listed.
 func (h *harness) swarmLook(w busyWorld, running []status.Session) {
 	h.t.Helper()
 	h.deliver(fetchedMsg{doc: busyDocument(), sessions: running, listed: true})
 }
 
-// swarmSent has the request stream tell of a request of one of the swarm's
-// sessions sent, a tenth of a second on.
 func (h *harness) swarmSent(n int) {
 	h.t.Helper()
 	h.clock.now = h.clock.now.Add(time.Second / 10)
@@ -135,17 +118,12 @@ func (h *harness) swarmSent(n int) {
 		Session: swarmSession(swarmSessions - 1 - n%100), Model: "claude-opus-5-5", Account: swarmAccount})
 }
 
-// swarmBetween is how many requests the swarm tells between two redraws in
-// its benchmarks, several a second.
+// Requests between two redraws, as a swarm tells several a second.
 const swarmBetween = 10
 
-// swarmSending has the request stream tell of a request of one of the
-// swarm's sessions sent at each turn of b's loop, as swarmSent does, the
-// screen drawn after each, as Bubble Tea draws it after every message. Every
-// swarmBetween turns the model and the clock go back to how they stood
-// before the first: none of the requests ends, so what each turn costs would
-// otherwise grow with b.N as they pile up, and the clock, moving on with no
-// input, would take a dashboard not calm into calm on a long run.
+// Every swarmBetween turns, the model and the clock go back. None of the requests
+// ends, so they'd pile up and each turn would cost more as b.N grows, and the clock,
+// moving on with no input, would bring calm on.
 func (h *harness) swarmSending(b *testing.B) {
 	on, at := h.model, h.clock.now
 	n := 0
@@ -158,8 +136,6 @@ func (h *harness) swarmSending(b *testing.B) {
 	}
 }
 
-// onTab is the swarmed world's harness on the tab given, its first look
-// taken and everything it starts delivered.
 func (w busyWorld) onTab(tb testing.TB, view dashboard.View, list bool) *harness {
 	tb.Helper()
 	h := w.swarmHarness(tb)
@@ -172,10 +148,6 @@ func (w busyWorld) onTab(tb testing.TB, view dashboard.View, list bool) *harness
 	return h
 }
 
-// BenchmarkTheSwarmedDashboard times the dashboard on the swarmed world:
-// the dashboard started, each tab opened and settled, a look on each, and
-// a request sent on each that reads the request stream, and on Sessions'
-// Switchboard while calm.
 func BenchmarkTheSwarmedDashboard(b *testing.B) {
 	w := newSwarmWorld(b, start)
 	running := w.swarmRunning()
@@ -229,10 +201,7 @@ func BenchmarkTheSwarmedDashboard(b *testing.B) {
 			h.swarmSending(b)
 		})
 	}
-	// While calm, each turn times a telling held, and its share of the one
-	// screen kept for every swarmBetween, as heldStill keeps it once a
-	// redraw; never the redraw itself, which builds Sessions as a request
-	// sent outside calm does.
+	// Times a telling held, and its share of the one screen kept, never the redraw itself.
 	b.Run("a request sent on Sessions' Switchboard while calm", func(b *testing.B) {
 		h := w.onTab(b, dashboard.Sessions, false)
 		h.swarmLook(w, running)

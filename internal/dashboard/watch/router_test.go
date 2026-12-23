@@ -13,15 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// threeKeys are the keys the Overview's key line lists of three accounts,
-// p among them, and oneKeys those it lists of one, which has none other to
-// pin to: each after tab views and the toggles.
 const (
-	toggles   = "tab views · u usage · r routing · s sessions · c coming up · l lately · b by: window · "
-	threeKeys = toggles + "p pin · ? help · q quit"
-	oneKeys   = toggles + "? help · q quit"
-	// unreadKeys are those listed before anything is read, p doing nothing
-	// till there are accounts to pin to.
+	toggles    = "tab views · u usage · r routing · s sessions · c coming up · l lately · b by: window · "
+	threeKeys  = toggles + "p pin · ? help · q quit"
+	oneKeys    = toggles + "? help · q quit"
 	unreadKeys = oneKeys
 )
 
@@ -265,10 +260,8 @@ func TestAReadThatFailsWhileTheRoutersDocumentShowsSaysTheRouterIsntAnswering(t 
 
 func TestAFirstReadThatFindsNoRouterSaysTheRouterIsntAnsweringTillAReadLands(t *testing.T) {
 	tests := []struct {
-		name string
-		// lands has a read land: probed, or the router's.
-		lands func(h *harness)
-		// wantStatus is how the status line then starts.
+		name       string
+		lands      func(h *harness)
 		wantStatus string
 	}{
 		{name: "probed", lands: func(h *harness) { h.tickUntilRead() }, wantStatus: "○ probed · router not running"},
@@ -305,7 +298,7 @@ func TestAFirstReadThatFailsOtherwiseSaysWhyTillAReadFindsTheRouterGone(t *testi
 	if got := strings.TrimSpace(strings.Split(h.view(), "\n")[2]); got != want || !h.model.lost.IsZero() {
 		t.Errorf("the status line reads %q, the router lost at %v; want %q, why and when it reads next, the router not lost", got, h.model.lost, want)
 	}
-	asked := h.tickUntilAsked() // A question after the router, which finds it gone.
+	asked := h.tickUntilAsked() // Finds the router gone.
 	want = "■ the router isn't answering  ·  since " + asked.Format("15:04:05")
 	if got := strings.TrimSpace(strings.Split(h.view(), "\n")[2]); got != want {
 		t.Errorf("once a question finds the router gone, the status line reads %q; want %q, what the latest read found", got, want)
@@ -323,7 +316,7 @@ func TestAFirstReadSaysTheLatestReadsNewsTheRouterGoneSinceFirstFoundOrAProbesOw
 	h := newHarness(t, probedWithoutTheRouter())
 	h.source.err = errors.New("the keychain is locked")
 	h.start()
-	asked := h.tickUntilAsked() // A question after the router, which finds it gone.
+	asked := h.tickUntilAsked() // Finds the router gone.
 	if got, want := strings.TrimSpace(strings.Split(h.view(), "\n")[2]), "■ the router isn't answering  ·  since "+asked.Format("15:04:05"); got != want {
 		t.Fatalf("once a question finds the router gone, the status line reads %q; want %q", got, want)
 	}
@@ -349,7 +342,7 @@ func TestAProbeThatFailsUnderAProbedDocumentSaysWhyThoughTheRouterIsFoundGone(t 
 	h.start()
 	h.source.err = errors.New("the keychain is locked")
 	h.tickUntilRead()
-	h.tickUntilAsked() // A question after the router, which finds it gone.
+	h.tickUntilAsked() // Finds the router gone.
 
 	want := "! couldn't read usage: the keychain is locked  ·  next "
 	if got := strings.TrimSpace(strings.Split(h.view(), "\n")[2]); !strings.HasPrefix(got, want) {
@@ -363,7 +356,7 @@ func TestProbingAsAskedAReadThatFailsSaysWhyAndNothingOfTheRouter(t *testing.T) 
 	h.source.probing = true
 	h.source.err = errors.New("connection refused")
 	h.start()
-	h.tickUntilAsked() // A question after the router, which a source probing as asked never reads.
+	h.tickUntilAsked() // A source probing as asked never reads the router.
 
 	want := "! couldn't read usage: connection refused  ·  next 13:14"
 	if got := strings.TrimSpace(strings.Split(h.view(), "\n")[2]); got != want || !h.model.lost.IsZero() {
@@ -420,8 +413,7 @@ func TestReadsTheRouterAgainOnceItAnswers(t *testing.T) {
 }
 
 func TestAsksAfterTheRouterOnceAMinuteAtMost(t *testing.T) {
-	// The session is back at 13:17, so until then a countdown ticks every
-	// second.
+	// The session is back at 13:17, so until then a countdown ticks every second.
 	h := newHarness(t, document(account("work", "Work", refused(session(1, 5*time.Minute)), week(0.5))))
 	h.start()
 
@@ -519,8 +511,7 @@ func TestPostsNothingWhileReadingTheRouter(t *testing.T) {
 
 func TestPostsNothingProbingWhileTheRouterAnswers(t *testing.T) {
 	tests := []struct {
-		name string
-		// fallback is why the source probes, as its documents say.
+		name     string
 		fallback status.Fallback
 	}{
 		{name: "probing as asked"},

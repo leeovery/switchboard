@@ -9,9 +9,7 @@ import (
 	"github.com/leeovery/switchboard/internal/router"
 )
 
-// busyHour is the traffic of a busy hour's requests, n of them, d28c's on
-// work, the last answered at now and each before it a second earlier, as
-// the traffic keeps them for seenFor.
+// One a second, the last answered at now.
 func busyHour(n int, now time.Time) traffic {
 	events := make([]router.StreamEvent, 0, 2*n)
 	for i := range n {
@@ -23,8 +21,6 @@ func busyHour(n int, now time.Time) traffic {
 	return traffic{live: true}.took(events, heldNowhere, now)
 }
 
-// A tick with nothing of the traffic's ended seenFor ago copies nothing of
-// it, however many requests it keeps; once the oldest has, it's let go.
 func TestATickWithNothingToLetGoCopiesNothing(t *testing.T) {
 	now := past(2 * time.Hour)
 	tr := busyHour(3600, now)
@@ -48,9 +44,6 @@ func TestATickWithNothingToLetGoCopiesNothing(t *testing.T) {
 	}
 }
 
-// A request lost as the stream is forgotten, or as it opens again without
-// telling of it, is let go seenFor after the stream last told of it, the
-// stream telling nothing since.
 func TestARequestLostIsLetGoWithNothingToldSince(t *testing.T) {
 	sent := traffic{live: true}.took([]router.StreamEvent{told(router.StreamSent, "r1", "work", 0)}, heldNowhere, past(0))
 	tests := []struct {
@@ -72,8 +65,6 @@ func TestARequestLostIsLetGoWithNothingToldSince(t *testing.T) {
 	}
 }
 
-// A tick lets go of each of a call's pulse home, a request and a move as
-// each is due, keeping the rest as they were.
 func TestATickLetsGoEachOfACallARequestAndAMoveAsItsDue(t *testing.T) {
 	tr := traffic{}.took([]router.StreamEvent{
 		told(router.StreamSent, "r1", "work", 0),
@@ -100,7 +91,6 @@ func TestATickLetsGoEachOfACallARequestAndAMoveAsItsDue(t *testing.T) {
 	}
 }
 
-// ids are the ids of the requests the traffic tells the views of, sorted.
 func ids(tr traffic) []string {
 	var got []string
 	for id := range tr.stream(start).Requests {
@@ -110,12 +100,8 @@ func ids(tr traffic) []string {
 	return got
 }
 
-// The traffic counts each change to its requests, and those that change a
-// request's row, as views.Told.SameRow compares it, for the Log to make
-// again what's made of them only as they change: an answer streaming on
-// changes a request but not its row; a request told of, lost or let go
-// changes its row; a move, or a tick with nothing to let go, changes
-// neither.
+// The Log makes its rows again only as the row count changes, so an answer streaming
+// on mustn't change it.
 func TestTheTrafficCountsTheChangesToItsRequestsAndTheirRows(t *testing.T) {
 	sent := traffic{live: true}.took([]router.StreamEvent{told(router.StreamSent, "r1", "work", 0)}, heldNowhere, past(0))
 	done := sent.took([]router.StreamEvent{alter(told(router.StreamDone, "r1", "work", time.Second), func(e *router.StreamEvent) { e.Status = 200 })}, heldNowhere, past(time.Second))

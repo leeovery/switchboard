@@ -19,20 +19,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayTab is what the watch holds of Runway: what it shows, its timeline,
-// lanes, COMING UP and LATELY as the last look built them; the lanes
-// themselves, which hold what they judged of the past till what that's
-// judged from changes, and the moment of the message they were built at, as
-// each is built once; LATELY as last told, as latelyTold has it; the
-// readings history's live tail, read for what it gained as readRunway has
-// it, which Graphs' lanes are judged by too, and the readings of each span
-// stepped back to before it, read once and held for the run; the readings
-// the watch read of the documents it read itself, which join them; the start
-// of the first day the history holds, as the live tail last asked it, zero
-// where it holds none, or failed to say; whether a look since asks what the
-// live tail gained; whether a read of the history is under way, one at a
-// time, and whether that's the live tail's; and whether a failure to say
-// where the history begins has been logged, the once.
+// builtAt has the lanes built once a message. back is held for the run. seen are
+// readings the watch probed itself, which the history lacks. kept is the start of the
+// history's first day, zero if it holds none or couldn't say. warned has a failure to
+// say it logged once.
 type runwayTab struct {
 	shown       dashboard.RunwayShown
 	lanes       views.Lanes
@@ -49,10 +39,8 @@ type runwayTab struct {
 	warned      bool
 }
 
-// readingsTail is a read of the readings history over a span, as
-// views.Readings' Tail reads it; what it read last, none before its first
-// read lands; and when that read was asked, so it holds every reading by
-// then, zero before the first lands.
+// through is when the last read was asked, so held has every reading by then. Zero
+// before one lands.
 type readingsTail struct {
 	span    readingsSpan
 	read    func() []readings.Reading
@@ -60,27 +48,22 @@ type readingsTail struct {
 	through time.Time
 }
 
-// heldSpan is what a read of the readings history over a span read.
 type heldSpan struct {
 	span readingsSpan
 	held []readings.Reading
 }
 
-// readingsSpan is the span of the readings history a tail reads: from start
-// up to end, each window's run from from up to start carried in.
+// Each window's run is carried in from from to start.
 type readingsSpan struct {
 	from, start, end time.Time
 }
 
-// is reports whether s and o are the one span, instant for instant.
 func (s readingsSpan) is(o readingsSpan) bool {
 	return s.from.Equal(o.from) && s.start.Equal(o.start) && s.end.Equal(o.end)
 }
 
-// runwayReadMsg is what a read of the readings history over the span read
-// found, and when it was asked; where it asked, the start of the first day
-// the history holds, zero where it holds none, or failed to say, and why;
-// and where the ledger began, where it asked that.
+// kept counts only if keptAsked is set. It's zero if the history holds no day, or on
+// keptErr.
 type runwayReadMsg struct {
 	span      readingsSpan
 	held      []readings.Reading
@@ -91,21 +74,14 @@ type runwayReadMsg struct {
 	beginning
 }
 
-// carriedFor is how far before a span a tail carries each window's run in
-// from, in days: a week, as a summary carries in the week before its day,
-// and as no window runs longer, so a run that holds at the span's start
-// began in it.
+// No window runs longer than a week, so a run that holds at a span's start began
+// within it.
 const carriedFor = 7
 
-// liveSpan is the span of the readings history the live tail reads at now:
-// from the start of the day a week before now's, or of the day a week back
-// from now falls on, where that's earlier, as it is in the hour after
-// midnight for a week after the clocks go forward, so the live views, today,
-// this week, whichever day it starts on, and GLANCE's pool, reaching a week
-// back from now, are each read of it, to a week on from now's day, each
-// window's run from a week before carried in. It moves as the day turns, and
-// as the day a week back from now falls on does, and the tail is read afresh
-// then, but only what the history gains at each look between.
+// The live span covers every live view: today, this week and GLANCE's pool, which
+// reaches a week back from now. In the hour after midnight, in the week after the
+// clocks go forward, that week starts a day earlier than seven days back. The tail is
+// read afresh only when the span moves.
 func liveSpan(now time.Time) readingsSpan {
 	start := dayfile.DayStart(now, -7)
 	if weekBack := dayfile.DayStart(now.Add(-7*quota.Day), 0); weekBack.Before(start) {
@@ -114,10 +90,8 @@ func liveSpan(now time.Time) readingsSpan {
 	return readingsSpan{from: dayfile.DayStart(start, -carriedFor), start: start, end: dayfile.DayStart(now, 7)}
 }
 
-// spanOf is the span of the readings history the lanes over the timeline tl
-// are judged by, the live tail's span being live: live, where tl starts in
-// it, as the live views, today and this week do; else tl's own, of a day or
-// a week gone, each window's run from a week before it carried in.
+// Today and this week are judged by the live tail, and a day or a week gone by its own
+// span.
 func spanOf(tl views.Timeline, live readingsSpan) readingsSpan {
 	if !tl.Start.Before(live.start) {
 		return live
@@ -125,9 +99,7 @@ func spanOf(tl views.Timeline, live readingsSpan) readingsSpan {
 	return readingsSpan{from: dayfile.DayStart(tl.Start, -carriedFor), start: tl.Start, end: tl.End}
 }
 
-// holds reports whether the tab holds the readings of the span s, as read
-// once of a span stepped back to before the live one, and the readings it
-// holds of it.
+// holds is only of spans before the live one.
 func (t runwayTab) holds(s readingsSpan) ([]readings.Reading, bool) {
 	i := slices.IndexFunc(t.back, func(h heldSpan) bool { return h.span.is(s) })
 	if i < 0 {
@@ -136,10 +108,6 @@ func (t runwayTab) holds(s readingsSpan) ([]readings.Reading, bool) {
 	return t.back[i].held, true
 }
 
-// readingsOf are the readings the lanes over the timeline of the span s are
-// judged by, the live span being live: the live tail's, or those read of the
-// span stepped back to, none till they're read; and the readings the watch
-// read of the documents it read itself, as views.RunwayReadings joins them.
 func (t runwayTab) readingsOf(s, live readingsSpan) []readings.Reading {
 	filed := t.live.held
 	if !s.is(live) {
@@ -148,25 +116,19 @@ func (t runwayTab) readingsOf(s, live readingsSpan) []readings.Reading {
 	return views.RunwayReadings(filed, t.seen.readings())
 }
 
-// seenReadings are the readings the watch read of the documents it read
-// itself, which the readings history holds none of: each account's windows,
-// as each look read them, in the order the looks joined them; and when each
-// account was last read so, by its id.
+// at is when each account was last read, by id.
 type seenReadings struct {
 	looks []seenLook
 	at    map[string]time.Time
 }
 
-// seenLook is an account's windows as a look read them, at at.
 type seenLook struct {
 	at   time.Time
 	read []readings.Reading
 }
 
-// saw is s, the readings of the document look is a moment of joined, where
-// the watch read it itself, as it does while the router doesn't answer, or
-// it probes: of each account read since it was last joined, its windows as
-// read, as ReadingsOf has them. The router's own it files in the history.
+// The router files its own readings in the history, so only a document the watch
+// probed is joined, each account's reading once.
 func (s seenReadings) saw(look status.Moment) seenReadings {
 	if look.Routed {
 		return s
@@ -185,14 +147,11 @@ func (s seenReadings) saw(look status.Moment) seenReadings {
 	return seenReadings{looks: looks, at: at}
 }
 
-// since is s with those read before t let go.
 func (s seenReadings) since(t time.Time) seenReadings {
 	s.looks = slices.DeleteFunc(slices.Clone(s.looks), func(l seenLook) bool { return l.at.Before(t) })
 	return s
 }
 
-// from is when the readings seen begin: the earliest look held, zero where
-// none is.
 func (s seenReadings) from() time.Time {
 	if len(s.looks) == 0 {
 		return time.Time{}
@@ -200,7 +159,6 @@ func (s seenReadings) from() time.Time {
 	return slices.MinFunc(s.looks, func(a, b seenLook) int { return a.at.Compare(b.at) }).at
 }
 
-// readings are every reading seen, in the order the looks joined them.
 func (s seenReadings) readings() []readings.Reading {
 	var read []readings.Reading
 	for _, l := range s.looks {
@@ -209,16 +167,12 @@ func (s seenReadings) readings() []readings.Reading {
 	return read
 }
 
-// runwayTimeline is the timeline Runway's lanes are drawn over at now, as
-// Runway shown has it, on the terminal drawn at.
 func (m Model) runwayTimeline(now time.Time) views.Timeline {
 	return m.runwayTab.shown.TimelineAt(now, m.cfg.WeekStarts, m.size.Width)
 }
 
-// runwayLooked is m with the lanes of the tab shown built at the look msg
-// takes, Runway's or Graphs', as lanesBuilt builds them, where nothing built
-// them at its moment already, as a read landing a document does for the
-// numbers its look compares. A frame takes nothing in, so builds nothing.
+// A read landing a document has built the lanes already, for the numbers it compares,
+// so they're not built twice.
 func (m Model) runwayLooked(msg tea.Msg) Model {
 	if _, frame := msg.(frameMsg); frame {
 		return m
@@ -226,23 +180,14 @@ func (m Model) runwayLooked(msg tea.Msg) Model {
 	return m.lanesBuilt()
 }
 
-// runwaySaw is m once the document look is a moment of lands: its accounts'
-// readings joined, as saw joins them; and the lanes of the tab shown built
-// at it, Runway's or Graphs', as lanesBuilt builds them, so the numbers the
-// look compares are drawn of the lanes of the document each is read of.
+// The lanes are built here, before the look's numbers are compared, so each number is
+// drawn from its own document.
 func (m Model) runwaySaw(look status.Moment) Model {
 	m.runwayTab.seen = m.runwayTab.seen.saw(look)
 	return m.lanesBuilt()
 }
 
-// runwayBuilt is m with Runway built afresh at the moment of the message
-// taken in, while it shows with no session's page over it, once a moment:
-// its labels' cells, expanded and collapsed, as Labelled sizes them, which
-// its timeline's columns are counted after; its timeline; its lanes, as
-// views.Lanes builds them from the last look's, of the readings and the
-// ledger's days they're judged by, as readingsOf and runwayDays have them;
-// COMING UP, as views.RunwayComing has it; and LATELY, as latelyTold has
-// it.
+// The labels are sized first, as the timeline's columns are counted after them.
 func (m Model) runwayBuilt() Model {
 	if m.view != dashboard.Runway || m.session != nil || m.runwayTab.builtAt != nil && m.runwayTab.builtAt == m.taking.moment {
 		return m
@@ -263,14 +208,9 @@ func (m Model) runwayBuilt() Model {
 	return m
 }
 
-// runwayWants are the days of the ledger the lanes over the timeline tl are
-// judged by, from the first to the last, as civilOf gives them: of a day or
-// a week stepped back to, today and this week among them, whose use under
-// each name is its highest, and whose resets its summaries give; and of a
-// timeline whose readings reach back before the first day the readings
-// history holds, a day before which is drawn from its summary. Each takes
-// the week before it, as its readings carry each window's run in. It
-// reports false where the lanes want none.
+// A day or a week by name is judged by the ledger's days, whose summaries give its
+// highest use and its resets. So is a timeline that reaches back before the readings
+// history's first day. Each takes the week before it too, as its readings do.
 func (m Model) runwayWants(tl views.Timeline) (first, last time.Time, ok bool) {
 	from := dayfile.DayStart(tl.Start, -carriedFor)
 	_, _, named := tl.Named()
@@ -280,18 +220,14 @@ func (m Model) runwayWants(tl views.Timeline) (first, last time.Time, ok bool) {
 	return civilOf(from), civilOf(tl.End.Add(-time.Nanosecond)), true
 }
 
-// civilOf is the day t falls on in its own time zone, as dayfile.Civil gives
-// a day, as a timeline names its days.
+// A dayfile.Civil day: t's date in its own zone, at midnight UTC.
 func civilOf(t time.Time) time.Time {
 	y, m, d := t.Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// runwayReach is the first day of the ledger's days readPast reads for lanes
-// that reach back to the day given, as dayfile.Civil gives one, at now,
-// weeks starting on the day given, as DaysFrom has it: the last 12 months',
-// where they reach it, else the calendar year's it falls in, so the lanes
-// stepped back a week at a time read back a year at a time.
+// Past the last 12 months, days are read a calendar year at a time, so stepping back
+// week by week doesn't read each week alone.
 func runwayReach(first, now time.Time, starts time.Weekday) time.Time {
 	year := 0
 	if first.Before(civilOf(views.DaysFrom(0, now, starts))) {
@@ -300,11 +236,7 @@ func runwayReach(first, now time.Time, starts time.Weekday) time.Time {
 	return views.DaysFrom(year, now, starts)
 }
 
-// runwayFrom is the first day of the ledger's days the lanes of the tab
-// shown want read at now, Runway's or Graphs', as lanesTimelines has them,
-// of those reaching back furthest, as runwayReach has it, reporting false
-// where they want none, as runwayWants says, or neither shows: readPast
-// reads back to it, and the lanes share what it holds, as Accounts does.
+// Of the tab's timelines, the one reaching back furthest decides.
 func (m Model) runwayFrom(now time.Time) (time.Time, bool) {
 	var first time.Time
 	wanted := false
@@ -319,9 +251,7 @@ func (m Model) runwayFrom(now time.Time) (time.Time, bool) {
 	return runwayReach(first, now, m.cfg.WeekStarts), true
 }
 
-// runwayDays are the summaries of the days the lanes over the timeline tl at
-// now want, as runwayWants has them, as readPast's reads hold them: none
-// where they want none, or till those reads hold them.
+// nil also until readPast has read them.
 func (m Model) runwayDays(tl views.Timeline, now time.Time) []ledger.Summary {
 	first, last, ok := m.runwayWants(tl)
 	if !ok {
@@ -334,15 +264,10 @@ func (m Model) runwayDays(tl views.Timeline, now time.Time) []ledger.Summary {
 	return past.Summaries(first, last)
 }
 
-// readRunway has the watch read the readings history for the lanes of the
-// tab shown, Runway's or Graphs', as lanesShown has it, as a command, once
-// no read of it is under way, as readingsRead reads it: a span of Runway's
-// stepped back to before the live one, of a week gone, once, its
-// readings held for the run; else the live tail, made afresh as its span
-// moves, as the day turns, and read at once, then at each look since, as due
-// says, for what it gained. A read of the live tail asks where the
-// history begins as its span moves, and at a look while that's unknown, as
-// on a fresh install, or after a failure to say. Without a reader, nothing.
+// One read of the history runs at a time. A span stepped back to is read once and held
+// for the run. The live tail is made again when its span moves, then read on at each
+// look for what the history gained. Where the history begins is asked when the span
+// moves, and at each look while it's unknown, as on a fresh install.
 func (m Model) readRunway() (Model, tea.Cmd) {
 	t := m.runwayTab
 	lanes := m.lanesShown()
@@ -378,9 +303,7 @@ func (m Model) readRunway() (Model, tea.Cmd) {
 	return m, read.cmd(now)
 }
 
-// historyRead is a read of the readings history for Runway: of the span
-// given, by its tail; where kept is given, the first day it holds, asked of
-// it; and where began is given, where the ledger began, asked of it.
+// kept and began are nil if the read doesn't ask them.
 type historyRead struct {
 	span  readingsSpan
 	tail  func() []readings.Reading
@@ -388,7 +311,6 @@ type historyRead struct {
 	began views.LedgerStart
 }
 
-// cmd is the read, at now, as a command.
 func (r historyRead) cmd(now time.Time) tea.Cmd {
 	return func() tea.Msg {
 		msg := runwayReadMsg{span: r.span, held: r.tail(), asked: now}
@@ -403,8 +325,6 @@ func (r historyRead) cmd(now time.Time) tea.Cmd {
 	}
 }
 
-// historyKept is the start of the first day the readings history given
-// holds: zero where it holds none, or fails to say, and why.
 func historyKept(history views.Readings) (time.Time, error) {
 	first, err := history.FirstDay()
 	switch {
@@ -416,12 +336,8 @@ func historyKept(history views.Readings) (time.Time, error) {
 	return first, nil
 }
 
-// runwayRead takes in what a read of the readings history found: the live
-// tail's, held in place of what it read last, read through when it was
-// asked; or a span's stepped back to, held for the run; the first day the
-// history holds, where the read asked, and where it couldn't be said,
-// logged, the first time alone; and where the ledger began, where it asked
-// that, as the ledger's days held learn it.
+// A read is of the live span or of one stepped back to. The live span can't move under
+// a read, as readRunway changes it only between reads.
 func (m Model) runwayRead(msg runwayReadMsg) Model {
 	t := m.runwayTab
 	t.reading = false
@@ -441,15 +357,8 @@ func (m Model) runwayRead(msg runwayReadMsg) Model {
 	return m.learned(msg.beginning)
 }
 
-// runwayStepKeys are the ways Runway's ← and → move: back through the weeks
-// and on.
 var runwayStepKeys = map[string]int{"left": -1, "right": 1}
 
-// runwayKey acts on a key of Runway's, reporting false for a key it doesn't
-// take, or on another tab: ← and → step back and on, as Stepped has it, ← no
-// further than runwayReaches says; and a collapses the account column, or
-// expands it, as Collapsing has it. A key that changes what's shown shows it
-// as showRunway has it.
 func (m Model) runwayKey(key string) (Model, bool) {
 	if m.view != dashboard.Runway {
 		return m, false
@@ -471,10 +380,7 @@ func (m Model) runwayKey(key string) (Model, bool) {
 	return m, true
 }
 
-// runwayReaches reports whether ← reaches Runway shown as r at now: live
-// and this week always, as the readings history's live tail draws them; a
-// week gone where the ledger holds a summary of a day of it, back to the
-// first it holds, as it tells where it began, none while that isn't known.
+// A week gone is reached only once the ledger has said where it began.
 func (m Model) runwayReaches(r dashboard.RunwayShown, now time.Time) bool {
 	tl := r.TimelineAt(now, m.cfg.WeekStarts, 0)
 	_, last, named := tl.Named()
@@ -482,9 +388,7 @@ func (m Model) runwayReaches(r dashboard.RunwayShown, now time.Time) bool {
 	return !named || !tl.Now.IsZero() || !began.IsZero() && !last.Before(civilOf(began))
 }
 
-// showRunway is m showing Runway as r has it, keeping its account column
-// collapsed or not where that changed, for the next watch to open with:
-// never a step back.
+// A step back is never kept.
 func (m Model) showRunway(r dashboard.RunwayShown) Model {
 	was := m.runwayTab.shown
 	m.runwayTab.shown = r

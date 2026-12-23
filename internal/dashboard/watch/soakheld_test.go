@@ -9,17 +9,14 @@ import (
 	"unsafe"
 )
 
-// heldDepth is how far into the model's fields heldOf breaks what they hold
-// down, and heldShown how many of the biggest it names.
+// How deep heldOf breaks fields down, and how many it names.
 const (
 	heldDepth = 3
 	heldShown = 14
 )
 
-// heldOf names what the model holds, the biggest first: the bytes of the
-// heap each of its fields, and their fields in turn, heldDepth deep, reaches
-// that none before it does, as reach counts them, and the total. The
-// harness's own fakes are passed over.
+// Bytes that several fields reach count for the first. The harness's fakes are passed
+// over.
 func heldOf(m Model) string {
 	r := reach{seen: make(map[uintptr]int64), walked: make(map[uintptr]int), pointers: make(map[reflect.Type]bool)}
 	var held []heldPath
@@ -36,19 +33,15 @@ func heldOf(m Model) string {
 	return strings.Join(words, ", ")
 }
 
-// heldPath is a field of the model's, by its path, and the bytes it reaches.
 type heldPath struct {
 	path  string
 	bytes int64
 }
 
-// reach counts the bytes of the heap values reach, each once: seen are the
-// bytes counted of what each pointer, slice's array, map and string's bytes
-// leads to, by address, the most of a pointer's targets where one leads to
-// the start of another's, as a pointer to a struct's first field does;
-// walked how far into each slice's array its elements have been walked; and
-// pointers whether a type holds any pointer, so a value of one that holds
-// none is counted without being walked.
+// seen is the most bytes counted at each address, as a pointer to a struct's first
+// field leads to the struct's own address. walked is how far into each array has been
+// walked. pointers is whether a type holds any, so values of one that doesn't are
+// counted, not walked.
 type reach struct {
 	seen     map[uintptr]int64
 	walked   map[uintptr]int
@@ -56,8 +49,7 @@ type reach struct {
 	bytes    int64
 }
 
-// counts counts n bytes at the address p, reporting whether they're more
-// than were counted there before, as only the more are counted.
+// Only what's more than was counted there before is counted.
 func (r *reach) counts(p uintptr, n int64) bool {
 	if r.seen[p] >= n {
 		return false
@@ -67,9 +59,6 @@ func (r *reach) counts(p uintptr, n int64) bool {
 	return true
 }
 
-// breakdown counts what v reaches under path, a field at a time where it's
-// a struct, or leads to one, short of heldDepth, adding each field it
-// counts whole to held.
 func (r *reach) breakdown(path string, v reflect.Value, depth int, held *[]heldPath) {
 	if skipped(v) {
 		return
@@ -95,8 +84,6 @@ func (r *reach) breakdown(path string, v reflect.Value, depth int, held *[]heldP
 	}
 }
 
-// skipped reports whether v is one of the harness's own fakes, which the
-// dashboard doesn't hold.
 func skipped(v reflect.Value) bool {
 	switch v.Type() {
 	case reflect.TypeFor[*fakeSource](), reflect.TypeFor[*fakeNotifier]():
@@ -108,9 +95,7 @@ func skipped(v reflect.Value) bool {
 	return false
 }
 
-// value counts what v reaches, each pointer's target, slice's array, map
-// and string's bytes once: funcs and channels, which reflection can't see
-// into, count nothing.
+// Reflection can't see into funcs and channels, so they count nothing.
 func (r *reach) value(v reflect.Value) {
 	if skipped(v) {
 		return
@@ -152,8 +137,6 @@ func (r *reach) value(v reflect.Value) {
 	}
 }
 
-// slice counts the array of the slice v, once, and walks its elements, each
-// once, as far as v reaches into it.
 func (r *reach) slice(v reflect.Value) {
 	if v.IsNil() || v.Cap() == 0 {
 		return
@@ -173,8 +156,7 @@ func (r *reach) slice(v reflect.Value) {
 	}
 }
 
-// mapped counts the map v, once, as its keys and values take a slot each of
-// a table filled seven parts in eight, and walks them.
+// An estimate: a slot for each key and value, in a table seven parts in eight full.
 func (r *reach) mapped(v reflect.Value) {
 	t := v.Type()
 	if v.IsNil() || !r.counts(v.Pointer(), int64(v.Len())*int64(t.Key().Size()+t.Elem().Size()+1)*8/7) {
@@ -189,7 +171,6 @@ func (r *reach) mapped(v reflect.Value) {
 	}
 }
 
-// text counts the bytes of s, once for every string sharing them.
 func (r *reach) text(s string) {
 	if s == "" {
 		return
@@ -197,8 +178,6 @@ func (r *reach) text(s string) {
 	r.counts(uintptr(unsafe.Pointer(unsafe.StringData(s))), int64(len(s)))
 }
 
-// holdsPointers reports whether a value of the type t holds a pointer of any
-// kind, a string's and a slice's among them.
 func (r *reach) holdsPointers(t reflect.Type) bool {
 	if holds, ok := r.pointers[t]; ok {
 		return holds

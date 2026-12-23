@@ -11,9 +11,7 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// opening is the tab a watch opens on: the one kept, where it's one there
-// is, as one an older or a later switchboard kept may not be, else the
-// Overview.
+// The tab kept may be one that only an older or a later switchboard has.
 func opening(kept dashboard.View) dashboard.View {
 	if slices.Contains(dashboard.Views(), kept) {
 		return kept
@@ -21,10 +19,8 @@ func opening(kept dashboard.View) dashboard.View {
 	return dashboard.Overview
 }
 
-// shownView is what the watch shows, as a frame's Shown has it: a session's
-// page, as dashboard.SessionPage, while one is open over its tab; else its
-// tab, the view, which a page open leaves under it. What acts on what's
-// shown reads it, so none passes over a page open.
+// What acts on what's shown reads shownView, not view, which is the tab under a
+// session's page.
 func (m Model) shownView() dashboard.View {
 	if m.session != nil {
 		return dashboard.SessionPage
@@ -32,17 +28,13 @@ func (m Model) shownView() dashboard.View {
 	return m.view
 }
 
-// turn shows the tab by places on from the one shown, round, as tab and
-// shift-tab move.
 func (m Model) turn(by int) (tea.Model, tea.Cmd) {
 	tabs := dashboard.Views()
 	i := slices.Index(tabs, m.view) + by
 	return m.showTab(tabs[(i%len(tabs)+len(tabs))%len(tabs)]), nil
 }
 
-// showTab shows the tab given, from its top, and keeps it, for the next watch
-// to open on, leaving a session's page open over the tab shown, or asked to
-// open, as closeSession has it. The tab shown already stays as it is.
+// A session's page is closed even if the tab is the one shown.
 func (m Model) showTab(tab dashboard.View) Model {
 	m = m.closeSession()
 	if tab == m.view {
@@ -52,27 +44,19 @@ func (m Model) showTab(tab dashboard.View) Model {
 	return m.keepPrefs("the view shown", func(p *theme.Prefs) { p.Tab = string(tab) }, "view", tab)
 }
 
-// toggle shows the Overview's section given where it's hidden, and hides it
-// where it shows, as its key does, and keeps the sections shown, for the next
-// watch to open with.
 func (m Model) toggle(section dashboard.Section) Model {
 	m.sections = m.sections.Toggled(section)
 	names := m.sections.Names()
 	return m.keepPrefs("the sections shown", func(p *theme.Prefs) { p.Sections = names }, "sections", strings.Join(names, ","))
 }
 
-// toggleGraphs shows Trends' section given where it's hidden, and hides it
-// where it shows, as its key does, and keeps the sections shown, for the
-// next watch to open with.
 func (m Model) toggleGraphs(section dashboard.GraphsSection) Model {
 	m.graphs = m.graphs.Toggled(section)
 	names := m.graphs.Names()
 	return m.keepPrefs("Trends' sections shown", func(p *theme.Prefs) { p.GraphsTab.Sections = names }, "sections", strings.Join(names, ","))
 }
 
-// keepGraphsShown keeps Trends as the tab shown, and its sections shown, as
-// its keys keep them, for the next watch to open with: as it opens in place
-// of a tab the preferences kept that's gone, so they keep it no longer.
+// Kept as the watch opens, as the tab the preferences named is gone.
 func (m Model) keepGraphsShown() Model {
 	names := m.graphs.Names()
 	return m.keepPrefs("Trends and its sections shown", func(p *theme.Prefs) {
@@ -80,9 +64,6 @@ func (m Model) keepGraphsShown() Model {
 	}, "view", dashboard.Graphs, "sections", strings.Join(names, ","))
 }
 
-// regroup switches how the Overview's windows are grouped, as b does, from by
-// window to by account, and back, and keeps it, for the next watch to open
-// with.
 func (m Model) regroup() Model {
 	if m.by == dashboard.ByAccount {
 		m.by = dashboard.ByWindow
@@ -93,8 +74,6 @@ func (m Model) regroup() Model {
 	return m.keepPrefs("how the windows are grouped", func(p *theme.Prefs) { p.By = layout }, "by", layout)
 }
 
-// layoutOf is the layout the config, and the preferences, name grouping by
-// by: window or account.
 func layoutOf(by dashboard.By) config.Layout {
 	if by == dashboard.ByAccount {
 		return config.ByAccount

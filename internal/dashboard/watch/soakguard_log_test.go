@@ -15,39 +15,19 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// logGuardPace is the Log's guarded world: busy enough that the new day's
-// rows fill the Log's view, drawn at logGuardSize, a few minutes after
+// Busy enough that the new day's rows fill the Log's view a few minutes after
 // midnight.
 var logGuardPace = soakPace{rate: 1000, step: 5 * time.Second, listed: 3 * time.Minute}
 
-// logGuardSize is the terminal the Log's guard draws at: short, so its view
-// holds a few rows.
+// Short, so its view holds a few rows.
 var logGuardSize = tea.WindowSizeMsg{Width: 160, Height: 12}
 
-// logGuardDays are the days the Log's guarded world has run as the guard
-// starts: the day before midnight alone, for the Log to read back to.
 const logGuardDays = 1
 
-// The Log's part: the Log open on its Requests across midnight, following,
-// read by read. Each read for the Log reads a day only before those its
-// tables span, as it reads back, or the day before today in the first
-// guardLateFor of the day, for the lines of the requests that ended across
-// midnight; and no session whole the store holds, but for a page's, as it
-// opens. Once the new day's rows fill its view, it lets go of the day
-// before. A while after, a line chosen, the page of its session is opened
-// over it, and closed, the Log following again: the page's session is read
-// whole once, as it opens, and at every read of the tail while it's open
-// the page holds what the page's part holds it to, once compared with a
-// page read whole. Filtered to the long session and paged back, the Log
-// reads the day before again through the filter, holding of its lines
-// those alone the filter keeps, or the stream tells of; following again,
-// the filter let go, it lets go of it again, its read holding today's lines
-// alone, its Events none before today's reach. As it lets go, under the
-// page, paged back, and at the end, following again, its Requests are those
-// of one read whole, from the day they span from, the store fed it whole,
-// through the filter shown, and nothing of the Log's reaches a day before
-// it; at the end, it spans from the day the same history read whole spans
-// from.
+// Guards that the Log reads and holds no more than it shows, and shows what one read
+// whole shows, as it follows across midnight, sits under a page, is filtered and paged
+// back, and follows again. A day before today is read only as it reads back, or in the
+// first guardLateFor of the day, for the lines of requests that ended across midnight.
 func TestTheLogHoldsOnlyWhatItShows(t *testing.T) {
 	t.Parallel()
 	midnight := dayfile.DayStart(guardStart, 1)
@@ -111,15 +91,13 @@ func TestTheLogHoldsOnlyWhatItShows(t *testing.T) {
 	sameLogAsReadWhole(t, m, whole.h.model, s.follower, m.now())
 }
 
-// logGuardAt are the times the Log's guard acts at, of the midnight given:
-// as the page opens over the Log, and closes; as the Requests are filtered
-// and paged back, and a while after, as what's held is judged; as they
-// follow again; and the end.
+// The page opens at covered and closes at uncovered. The Requests are filtered and
+// paged back at paged, what's held is judged at held, and they follow again at
+// followed.
 type logGuardAt struct {
 	covered, uncovered, paged, held, followed, end time.Time
 }
 
-// logGuardAtOf are the Log's guard's times of the midnight given.
 func logGuardAtOf(midnight time.Time) logGuardAt {
 	paged := midnight.Add(4 * time.Minute)
 	return logGuardAt{
@@ -128,12 +106,7 @@ func logGuardAtOf(midnight time.Time) logGuardAt {
 	}
 }
 
-// logGuardSchedule is what the Log's guard has s's schedule do, at the times
-// at gives: at covered, ↑, then the page of the line chosen's session opened
-// over the Log; at uncovered, esc and end; at paged, the Requests filtered
-// to the long session and paged back; at followed, end and esc. marked is
-// called with the time at covered after ↑, at paged and followed first, and
-// at held alone, for the guard to mark what it does then.
+// marked is called after ↑ at covered, first at paged and followed, and alone at held.
 func logGuardSchedule(s *soak, at logGuardAt, marked func(time.Time)) []soakAction {
 	return []soakAction{
 		{at: at.covered, do: func() {
@@ -159,19 +132,13 @@ func logGuardSchedule(s *soak, at logGuardAt, marked func(time.Time)) []soakActi
 	}
 }
 
-// filtered applies the Log's panel, as f and enter do, its filter of the
-// Requests changed as tick changes it, and takes in what it has the Log
-// read.
 func (s *soak) filtered(tick func(*views.LogFilter)) {
 	s.typed("f")
 	tick(&s.h.model.log.panel.Filter)
 	s.keyed(enter)
 }
 
-// heldThrough judges what the Log of m holds at now of the day with the
-// given date, read back through its Requests' filter: of its lines, those
-// alone the filter keeps, whatever their kind, or of a request the stream
-// tells of. It's how many it holds.
+// A line held but not kept by the filter must be of a request the stream tells of.
 func heldThrough(t *testing.T, m Model, date string, now time.Time) int {
 	t.Helper()
 	through := m.log.page.Filter
@@ -190,9 +157,7 @@ func heldThrough(t *testing.T, m Model, date string, now time.Time) int {
 	return len(held)
 }
 
-// rowsOn are the rows of the lines the Log of m holds of the day with the
-// given date, as its Requests table them at now through the filter given:
-// none the stream tells of alone.
+// None that only the stream tells of.
 func rowsOn(m Model, filter views.LogFilter, date string, now time.Time) []views.RequestRow {
 	src := m.logSources(filter, now)
 	src.Stream = views.Stream{}
@@ -205,9 +170,7 @@ func rowsOn(m Model, filter views.LogFilter, date string, now time.Time) []views
 	return rows
 }
 
-// unwantedHeld are the sessions the store m holds that nothing wants it to:
-// none of the Log's days' lines, nor running, as the router lists them. The
-// List isn't open, to want today's.
+// The List isn't open, so today's lines aren't wanted.
 func unwantedHeld(m Model) []string {
 	wanted := m.log.read.Wanted(views.Stream{})
 	for _, s := range m.sessions {
@@ -222,15 +185,8 @@ func unwantedHeld(m Model) []string {
 	return unwanted
 }
 
-// logGuard holds the Log to what it shows, read by read: s is the soak;
-// unjudged are the reads of the ledger's lines since a read last landed;
-// daysRead the dates of the days read whole, in turn; pagedFrom and
-// followedFrom how many had been read as the Log was paged back, and as it
-// followed again; letGo when the Log first let go of the day before; and
-// checks the moments still to hold its Requests to one read whole at, the
-// earliest first, the moment it let go among them, and whether one was held
-// under a page; and page the guard of the page opened over it, once it's
-// opened.
+// unjudged are the reads since one last landed. letGo is when the Log first let go of
+// the day before.
 type logGuard struct {
 	t            *testing.T
 	s            *soak
@@ -259,9 +215,7 @@ func (g *logGuard) reads(s *soak, l views.Ledger) views.Ledger {
 	}}
 }
 
-// pageOpening reports whether r is the read of the page opened over the Log
-// as it opens, its session read whole, as the page's part has it, whether or
-// not the store holds it; the page guard counts it.
+// The page guard counts this one.
 func (g *logGuard) pageOpening(r ledgerRead) bool {
 	return g.s.h.model.session == nil && slices.Equal(r.asked, []string{g.page.id})
 }
@@ -290,11 +244,6 @@ func (g *logGuard) took(msg tea.Msg, was Model) {
 	}
 }
 
-// judged judges the reads of the ledger's lines since a read last landed,
-// the model as it was before: a day read whole, of its lines or its rows
-// that stood, only before those the Log spans, or the day before today in
-// the first guardLateFor of the day; and no session read whole that the
-// store holds.
 func (g *logGuard) judged(was Model) {
 	g.t.Helper()
 	now := g.s.h.model.now()
@@ -320,30 +269,16 @@ func (g *logGuard) judged(was Model) {
 	g.unjudged = nil
 }
 
-// sameLogAsOneRead judges the Log's Requests of the model m at now, of the
-// lines it has tabled read by read, those of one read whole at now, as
-// shownOf has what each shows, each row's details among it: each day's
-// lines the ledger l holds, from the day the Log spans from, read raw, the
-// store fed them whole, through the same filter, of what the stream tells,
-// whatever filter the Log's read holds each day through; the Log reaching
-// nothing of a day before it spans from, by any path, as daysHeld finds;
-// and none of the readers holding what they decode once, as heldRaw has it.
+// The one read whole takes each day's lines raw, whatever filter the Log holds each
+// day through, from the day the Log spans from.
 func sameLogAsOneRead(t *testing.T, m Model, l views.Ledger, now time.Time) {
 	t.Helper()
 	sameLogThrough(t, m, l, m.log.page.Filter, now)
 }
 
-// sameLogAsReadWhole judges the Log of the model m at now as
-// sameLogAsOneRead does, and the day it spans from, which that judges them
-// from: whole's, the Log of the same history, each past day read whole, as
-// Config's readsWhole has it. So a Log that lets go of a day one read whole
-// holds, or reads back past one it doesn't, through what it read through
-// its filters, is caught, however its tables show from that day. Two
-// divergences are its own, each named: the find's pick landing later, as
-// pickLandedLater has it; and the Events showing letting go of the days
-// held through the Requests' filter, as eventsLetRequestsDaysGo has it. Its
-// Requests paused, they're held to whole's too in how many rows have come
-// since, as sameNewSince has it.
+// Beside sameLogAsOneRead, holds the day the Log spans from to that of whole, the same
+// history with each past day read whole. Only two differences are allowed,
+// pickLandedLater and eventsLetRequestsDaysGo.
 func sameLogAsReadWhole(t *testing.T, m, whole Model, l views.Ledger, now time.Time) {
 	t.Helper()
 	if !whole.cfg.readsWhole {
@@ -356,11 +291,7 @@ func sameLogAsReadWhole(t *testing.T, m, whole Model, l views.Ledger, now time.T
 	sameLogAsOneRead(t, m, l, now)
 }
 
-// sameNewSince fails the test where the Log's Requests of the model m at
-// now, paused, say a count of rows come since they paused other than
-// whole's, the same history read whole, as the state line counts them, as
-// LogPage's RequestsNew has it; or where either's are paused and the
-// other's follow.
+// Counted since the Requests paused.
 func sameNewSince(t *testing.T, m, whole Model, now time.Time) {
 	t.Helper()
 	got, paused := m.log.page.RequestsNew()
@@ -371,14 +302,8 @@ func sameNewSince(t *testing.T, m, whole Model, now time.Time) {
 	}
 }
 
-// pickLandedLater reports whether the Log of m spans from a later day than
-// whole, the same history read whole, as the find's pick landed: the page's
-// filter, in both, still keeping the session the find picked alone, as the
-// pick sets it; each paused at the same line, the newest of that session's
-// either holds, its Requests' last row; and m from that line's day. A pick
-// lets go first of the days held through the last pick's filter, as
-// goingFrom has it, then reads back through its own to its line; read
-// whole, the Log holds those days still, landing among them.
+// Allowed: a pick first lets go of the days held through the last pick's filter, then
+// reads back only to its own line. Read whole, the Log still holds those days.
 func pickLandedLater(m, whole Model) bool {
 	picked := m.log.find.picked
 	if picked == nil || !slices.Equal(m.log.page.Filter.Sessions, []string{picked.ID}) || !m.log.page.Filter.Equal(whole.log.page.Filter) ||
@@ -393,8 +318,6 @@ func pickLandedLater(m, whole Model) bool {
 		m.log.from.Date == views.Today(row.At).Date && whole.log.from.Date < m.log.from.Date
 }
 
-// lastRequest is the last row of the Log's Requests of m, the newest it
-// shows, reporting false where they show none.
 func lastRequest(m Model) (views.RequestRow, bool) {
 	var last views.RequestRow
 	found := false
@@ -406,19 +329,10 @@ func lastRequest(m Model) (views.RequestRow, bool) {
 	return last, found
 }
 
-// eventsLetRequestsDaysGo reports whether the Log of m spans from a later
-// day than whole, the same history read whole, as the Events showing let
-// go of the days its read held through the Requests' filter, as goingFrom
-// has it, where read whole the Log keeps them for the Requests hidden: the
-// Events shown in both, both following, through the same filters; m's
-// Events filling their view from its day on, their rows whole's from that
-// day on, as eventsFrom has them; whole holding every day between, as
-// heldBetween has it, and its tables spanning from a day before m's, as
-// KeptFrom has them, as its Requests need those days, its Events filling
-// theirs from m's; and the Requests' filter having reach and keeping some
-// lines alone, as keepsSome has it. Whether m held those days through that
-// filter is known no more once they're let go: those are the closest the
-// guard can say, as a day m held is held through the filter it served.
+// Allowed: the Events showing let go of the days held through the Requests' filter,
+// which a Log read whole keeps for the Requests hidden. Once let go, it can't be known
+// that they were held through that filter, so this checks as close to it as the guard
+// can.
 func eventsLetRequestsDaysGo(m, whole Model) bool {
 	p, w := m.log.page, whole.log.page
 	if p.Shown != dashboard.LogEvents || w.Shown != dashboard.LogEvents || !followingLog(m) || !followingLog(whole) || !p.Filter.Equal(w.Filter) ||
@@ -433,19 +347,14 @@ func eventsLetRequestsDaysGo(m, whole Model) bool {
 		kept.Date < from.Date && reaches && keepsSome(p.Filter)
 }
 
-// followingLog reports whether both of the Log's tables of m follow.
 func followingLog(m Model) bool {
 	return !m.log.page.Stands[dashboard.LogRequests].Paused() && !m.log.page.Stands[dashboard.LogEvents].Paused()
 }
 
-// eventsFrom are the events among rows that happened on the day given or
-// after, in order.
 func eventsFrom(rows []views.LogEvent, day views.LedgerDay) []views.LogEvent {
 	return slices.DeleteFunc(slices.Clone(rows), func(e views.LogEvent) bool { return e.At.Before(day.Start) })
 }
 
-// heldBetween reports whether the Log's read of m holds every day from the
-// one it spans from to the one before the day given.
 func heldBetween(m Model, before views.LedgerDay) bool {
 	held := daysHeld(m.log.read, before.Date)
 	for day := m.log.from; day.Date < before.Date; day = views.Today(dayfile.DayStart(day.Start, 1)) {
@@ -456,16 +365,12 @@ func heldBetween(m Model, before views.LedgerDay) bool {
 	return true
 }
 
-// keepsSome reports whether the filter f keeps some lines alone: of some
-// sessions, accounts or models, or those that failed.
 func keepsSome(f views.LogFilter) bool {
 	return len(f.Sessions)+len(f.Accounts)+len(f.Models) > 0 || f.Failed
 }
 
-// servedAsOneRead judges the Log's Requests of the model m at now as
-// sameLogAsOneRead does, through the filter their lines are tabled through,
-// whatever the page's: a filter every day the Log's read holds serves, so
-// no table is drawn through one its days don't.
+// Through the filter the lines are tabled through, not the page's, so no table is
+// drawn through one its days don't serve.
 func servedAsOneRead(t *testing.T, m Model, l views.Ledger, now time.Time) {
 	t.Helper()
 	tabled := m.log.lines.Filter()
@@ -476,8 +381,6 @@ func servedAsOneRead(t *testing.T, m Model, l views.Ledger, now time.Time) {
 	sameLogThrough(t, m, l, tabled, now)
 }
 
-// sameLogThrough judges the Log's Requests of the model m at now as
-// sameLogAsOneRead does, through the filter given.
 func sameLogThrough(t *testing.T, m Model, l views.Ledger, filter views.LogFilter, now time.Time) {
 	t.Helper()
 	heldRaw(t, m, now)
@@ -507,11 +410,8 @@ func sameLogThrough(t *testing.T, m Model, l views.Ledger, filter views.LogFilte
 	t.Errorf("at %s the Log's Requests, read by read, show %d lines, want the %d of one read whole, alike%s", now.Format(time.DateTime), len(got), len(want), first)
 }
 
-// shownOf is what a table of the Log's Requests shows, line by line: each
-// row, rule and oldest day's line, and of each row its details, as its card
-// opens on them; then what the lines of today, the day with the given date,
-// count, the one day's count drawn. A day before it held through a filter
-// counts the lines it holds alone, which none draws.
+// Only today's count is compared: a day held through a filter counts only the lines it
+// holds, which nothing draws.
 func shownOf(table views.LogTable, today string) []any {
 	var shown []any
 	for _, l := range table.All() {

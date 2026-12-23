@@ -13,9 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// runwayKeysHarness is a model of the router of the accounts given, the
-// readings history filed holding none, showing Runway in a terminal width
-// cells wide, or 160, and 37 tall, the keys given typed. It has started.
 func runwayKeysHarness(t *testing.T, doc status.Document, width int, keys string) *harness {
 	t.Helper()
 	h := routedHarness(t, doc)
@@ -26,13 +23,11 @@ func runwayKeysHarness(t *testing.T, doc status.Document, width int, keys string
 	return h
 }
 
-// scrolledSize is a terminal twelve accounts' lanes scroll in: short enough
-// that the legend and COMING UP have given way, and the lanes still don't
-// all fit.
+// Short enough that the legend and COMING UP have given way, and twelve lanes still
+// don't all fit.
 var scrolledSize = tea.WindowSizeMsg{Width: 160, Height: 30}
 
-// verifiedUltra are three's accounts as verified Ultra accounts read: their
-// weeks alone, with no 5-hour window.
+// Their weeks alone, with no 5-hour window.
 func verifiedUltra() []status.Account {
 	accounts := three()
 	for i := range accounts {
@@ -41,11 +36,6 @@ func verifiedUltra() []status.Account {
 	return accounts
 }
 
-// Runway's key lines are the design's: ←→ week, live or stepped back to, as
-// the key line stays the live view's, never < >, whatever windows the
-// accounts have; a collapse, its word faint while the labels are collapsed;
-// p pin where a pin can be set; and a phone's keeping ←→, tab views leading,
-// and leaving a to help.
 func TestRunwaysKeyLinesAreTheDesigns(t *testing.T) {
 	const (
 		week  = "tab views   ←→ week    a collapse    p pin    ? help  q quit"
@@ -90,9 +80,6 @@ func TestRunwaysKeyLinesAreTheDesigns(t *testing.T) {
 	}
 }
 
-// Runway's key line words a as collapse, its word faint while the labels are
-// collapsed, as a hidden section's is, and in colour while they're expanded,
-// collapsed and expanded again alike.
 func TestRunwaysCollapseKeyIsFaintWhileCollapsed(t *testing.T) {
 	for _, tt := range []struct {
 		keys      string
@@ -111,8 +98,6 @@ func TestRunwaysCollapseKeyIsFaintWhileCollapsed(t *testing.T) {
 	}
 }
 
-// Help over Runway lists its keys first, as the key line words them: tab,
-// ←→, a, p, t in colour, R, ? and q, never < >.
 func TestRunwaysHelpListsItsKeys(t *testing.T) {
 	want := []string{"tab views", "←→ week", "a collapse", "p pin", "t themes", "R refresh", "? help", "q quit"}
 	for _, tt := range []struct {
@@ -145,9 +130,6 @@ func TestRunwaysHelpListsItsKeys(t *testing.T) {
 	}
 }
 
-// Where Runway's lanes scroll, at the last step of its compaction, help
-// lists j and k, PgUp and PgDn, and the wheel, which the key line leaves to
-// it.
 func TestRunwaysHelpListsTheKeysThatScrollItsLanes(t *testing.T) {
 	h := runwayKeysHarness(t, twelve(), 160, "")
 	h.deliver(h.update(scrolledSize)...)

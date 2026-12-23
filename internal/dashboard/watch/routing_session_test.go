@@ -16,14 +16,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pagedID is the session whose page the session's card tests show.
 const pagedID = "9c2e47b1-0d5a-4e83-b6f2-8a1c3e9d0f57"
 
-// sessionPaged is the router of three, started, showing pagedID's page as
-// its lines and the router's listing build it: running on personal in
-// ~/Code/website, its own pin as given, the router naming side as where
-// auto would send it; its last request a minute ago wrote the cache for an
-// hour, so rebuilding it elsewhere costs $0.81.
+// d28c's last request, a minute ago, wrote the cache for an hour, so rebuilding it
+// elsewhere costs $0.81.
 func sessionPaged(t *testing.T, pin string) *harness {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -73,8 +69,7 @@ func TestEnterSendsTheSessionsPick(t *testing.T) {
 		name string
 		pin  string
 		keys string
-		// want is the order sent, as fakeSource notes it: none where
-		// nothing is sent.
+		// The order as fakeSource notes it, none if nothing is sent.
 		want []string
 	}{
 		{name: "an account", keys: "@3 enter", want: []string{pin}},
@@ -119,9 +114,6 @@ func TestARefusedSessionOrderKeepsItsCardOpenSayingWhy(t *testing.T) {
 	}
 }
 
-// A session's card closes once its session ends, as the router lists it no
-// more: in the Update that takes in the listing without it, as its page is
-// built afresh of it, sending nothing.
 func TestASessionsCardClosesOnceItsSessionEnds(t *testing.T) {
 	h := sessionPaged(t, "side")
 	h.keyed("p @0")
@@ -148,9 +140,6 @@ func TestASessionsCardClosesOnceItsSessionEnds(t *testing.T) {
 	}
 }
 
-// A session's page under its card stands still, as the card found it, while
-// the card's session follows each look: the account it runs on, and where
-// auto would send it, as the router lists them since.
 func TestASessionsPageUnderItsCardStandsStill(t *testing.T) {
 	h := sessionPaged(t, "")
 	h.keyed("p")

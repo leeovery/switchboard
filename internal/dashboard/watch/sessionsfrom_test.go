@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// fromOnSide is the account the Switchboard's call of d28c on side says it
-// came from, failing the test where it draws no such call.
 func fromOnSide(h *harness) string {
 	h.t.Helper()
 	for _, c := range h.model.sessionsTab.shown.Calls {
@@ -21,20 +19,15 @@ func fromOnSide(h *harness) string {
 	return ""
 }
 
-// A call says the account the move that brought it there left, ▸ from work,
-// while that move is its latest, from the moment it's told of: once a
-// listing shows it done, its cord faded or held by the limit that moved it,
-// as the ledger has no line of its yet, its request in flight, its page's
-// story telling the move all the while; then as its line lands, which tells
-// it the same, the stream's move let go seenFor on.
+// Listed done, the move is still the latest until the request's line lands and tells
+// the same.
 func TestACallSaysWhereItCameFromTillItsLineTakesOver(t *testing.T) {
 	onSide := []status.Session{sessionOn(idD28C, opus, "side", 0)}
 	pinnedAndSent := []router.StreamEvent{pinnedToSide(0), told(router.StreamSent, "r1", "side", 0)}
 	tests := []struct {
 		name  string
 		moved []router.StreamEvent
-		// shows is when the move shows, and listed whether a look lists
-		// d28c on side then, looseFor later.
+		// listed is whether a look lists d28c on side looseFor after the move shows.
 		shows  time.Duration
 		listed bool
 	}{
