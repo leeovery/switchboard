@@ -17,25 +17,17 @@ import (
 	switchstatus "github.com/leeovery/switchboard/internal/status"
 )
 
-// The rows of the Accounts page at 160×37: the first under its heading; the
-// first account's, each after it two apart; and the first note's.
 const (
 	firstUnderHeading = 6
 	firstRow          = 10
 	firstNotes        = 19
 )
 
-// readToken is a token read, not yet checked, and its year, 21 days left of
-// it at start.
 var (
 	readToken = setup.TokenStanding{State: setup.TokenRead}
 	endingIn  = switchstatus.TokenYear{Taken: start.AddDate(-1, 0, 21), GoodUntil: start.AddDate(0, 0, 21)}
 )
 
-// frame3Steps are the steps as frame 3 has them: work, the primary, its
-// token working, its year unknown; personal, no plan set, its token working,
-// 21 days left of its year; and side, its token refused; each read, then
-// checked.
 func frame3Steps() *fakeSteps {
 	steps := newFakeSteps()
 	steps.review = setup.Review{At: start, Accounts: []setup.Reviewed{
@@ -51,14 +43,11 @@ func frame3Steps() *fakeSteps {
 	return steps
 }
 
-// accountsHarness is a harness opening on Accounts, its steps as given.
 func accountsHarness(t *testing.T, steps *fakeSteps) *harness {
 	t.Helper()
 	return harnessOf(t, steps, dashboard.SetupAccounts)
 }
 
-// harnessOf is a harness opening on step, its steps as given, in a terminal
-// 160 cells wide and 37 tall. It hasn't started.
 func harnessOf(t *testing.T, steps *fakeSteps, step dashboard.SetupStep) *harness {
 	t.Helper()
 	h := newHarness(t, step)
@@ -69,8 +58,6 @@ func harnessOf(t *testing.T, steps *fakeSteps, step dashboard.SetupStep) *harnes
 	return h
 }
 
-// held starts the model, delivering every message its first commands send
-// back but the checks', which it returns, undelivered.
 func (h *harness) held() []tea.Msg {
 	h.t.Helper()
 	var checks []tea.Msg
@@ -278,8 +265,6 @@ func TestTheChosenRowIsKeptAmongTheAccountsReadAgain(t *testing.T) {
 	}
 }
 
-// reviewTillCancelled is setup's steps whose ReviewOf holds on until its
-// context is cancelled, saying when each has started and ended.
 type reviewTillCancelled struct {
 	*fakeSteps
 	started, ended chan string
@@ -359,9 +344,7 @@ func TestTheKeyLineFollowsTheRowChosen(t *testing.T) {
 
 func TestEnterAtAccounts(t *testing.T) {
 	tests := []struct {
-		name string
-		// unmarked has two accounts, none the primary; down is how many rows
-		// down to choose.
+		name     string
 		unmarked bool
 		down     int
 		want     dashboard.SetupStep
@@ -438,8 +421,6 @@ func TestAccountsThatCantBeReadStopSetupThere(t *testing.T) {
 	}
 }
 
-// manyAccounts are the steps of n accounts, each working, the first the
-// primary, each with a plan.
 func manyAccounts(n int) *fakeSteps {
 	steps := newFakeSteps()
 	steps.review.Accounts = nil

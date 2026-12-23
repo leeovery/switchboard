@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// noAccounts are the steps of a first run: no router running, and no
-// account.
 func noAccounts() *fakeSteps {
 	steps := newFakeSteps()
 	steps.standing = setup.RouterStanding{State: setup.RouterDown}
@@ -24,14 +22,11 @@ func noAccounts() *fakeSteps {
 	return steps
 }
 
-// choosingUltra chooses Ultra on the add card open, Label chosen, as it
-// opens: tab to Plan, then ← from none chosen to the last.
 func choosingUltra(h *harness) {
 	h.pressAndDeliver("tab")
 	h.pressAndDeliver("left")
 }
 
-// firstRun is a harness of a first run, started.
 func firstRun(t *testing.T) *harness {
 	t.Helper()
 	h := accountsHarness(t, noAccounts())
@@ -39,10 +34,6 @@ func firstRun(t *testing.T) *harness {
 	return h
 }
 
-// The add card, as it opens: its fields empty, no plan chosen, as it's the
-// user's to say, Label chosen, typed in; its plans a subscription's alone,
-// with no not set, as every account setup adds is on one. It has no ID, as the token's
-// organization decides the id, and no Pool in a config without pools.
 var addCardOpened = []string{
 	"",
 	"  Each account is one Claude subscription: a Pro, Max or Ultra plan.",
@@ -57,8 +48,6 @@ var addCardOpened = []string{
 	"                                  tab next   enter create token   esc cancel",
 }
 
-// checkAddCardOpened checks the card open is the add card, as it opens, the
-// key line empty.
 func checkAddCardOpened(t *testing.T, h *harness) {
 	t.Helper()
 	title, rows := h.card()
@@ -76,10 +65,6 @@ func checkAddCardOpened(t *testing.T, h *harness) {
 	}
 }
 
-// On a first run, the add card is open at once; esc leaves the page with no
-// account, saying so, + add an account chosen; and enter there opens the
-// card again, never moving on, as there's nothing to set up without an
-// account.
 func TestAFirstRunOpensTheAddCardAndWaitsForAnAccount(t *testing.T) {
 	h := firstRun(t)
 	checkAddCardOpened(t, h)
@@ -109,8 +94,6 @@ func TestAFirstRunOpensTheAddCardAndWaitsForAnAccount(t *testing.T) {
 	}
 }
 
-// On a first run, once there's an account, the page's line says what to add,
-// never that the tokens were checked, as a run again's does.
 func TestAFirstRunsLineOnceThereIsAnAccount(t *testing.T) {
 	h := firstRun(t)
 	h.pressAndDeliver("esc")
@@ -128,7 +111,6 @@ func TestAFirstRunsLineOnceThereIsAnAccount(t *testing.T) {
 	}
 }
 
-// On a run again, enter on + add an account opens the add card, as it opens.
 func TestEnterOnAddAnAccountOpensTheAddCard(t *testing.T) {
 	h := accountsHarness(t, frame3Steps())
 	h.start()
@@ -142,9 +124,6 @@ func TestEnterOnAddAnAccountOpensTheAddCard(t *testing.T) {
 	checkAddCardOpened(t, h)
 }
 
-// tab goes through Label and Plan, and round to Label; ← and → move Plan's
-// choice no further than its first or last, from none chosen ← to the last
-// and → to the first, and move a text field's cursor, never the plan.
 func TestTheAddCardsTabAndArrows(t *testing.T) {
 	h := firstRun(t)
 	for _, want := range []setup.Field{setup.PlanField, setup.LabelField} {
@@ -182,9 +161,6 @@ func TestTheAddCardsTabAndArrows(t *testing.T) {
 	}
 }
 
-// enter with no plan chosen is refused, as setup refuses it, saying so under
-// Plan, the card staying open and no token made; a plan chosen unsays it,
-// and enter goes on.
 func TestEnterWithNoPlanChosenIsRefusedUnderPlan(t *testing.T) {
 	h := firstRun(t)
 	h.typeIn("Work")
@@ -204,10 +180,6 @@ func TestEnterWithNoPlanChosenIsRefusedUnderPlan(t *testing.T) {
 	}
 }
 
-// enter with every field passing hands the account, as setup checked it, on
-// to have its token made: the add card gives way to the token card, which
-// makes the token to add the account with, compared with the accounts read,
-// adding nothing till it's saved.
 func TestEnterHandsTheAccountOnToHaveItsTokenMade(t *testing.T) {
 	h := firstRun(t)
 	h.typeIn("Work")
@@ -232,9 +204,6 @@ func TestEnterHandsTheAccountOnToHaveItsTokenMade(t *testing.T) {
 	}
 }
 
-// The card's keys alone act while it's open: q, j and k type into a text
-// field; the page's keys and the wheel do nothing; ctrl+c leaves; and a
-// paste goes into the field chosen.
 func TestTheAddCardTakesEveryKey(t *testing.T) {
 	h := firstRun(t)
 	for _, k := range []string{"q", "j", "k"} {
@@ -255,8 +224,6 @@ func TestTheAddCardTakesEveryKey(t *testing.T) {
 	}
 }
 
-// addingTo is a harness of setup's own steps, of the config given, its add
-// card open on + add an account, after its accounts.
 func addingTo(t *testing.T, cfg string, accounts int) (*harness, *registered) {
 	t.Helper()
 	steps := newRegistered(t, cfg)
@@ -271,10 +238,6 @@ func addingTo(t *testing.T, cfg string, accounts int) (*harness, *registered) {
 	return h, steps
 }
 
-// A label setup refuses, as accounts add would, is said under Label, why
-// alone, the card staying open and nothing written; and unsaid once the
-// label changes. Every account has a label, its own as it shows, ignoring
-// case.
 func TestTheAddCardsRefusals(t *testing.T) {
 	const two = "[[account]]\nid = \"work\"\nlabel = \"Work\"\nprimary = true\n\n[[account]]\nid = \"personal\"\nlabel = \"Personal\"\n"
 	tests := []struct {
@@ -313,8 +276,6 @@ func TestTheAddCardsRefusals(t *testing.T) {
 	}
 }
 
-// A failure of the check that's no refusal of a value fails the step, not
-// checked, as nothing was being saved, the card closed.
 func TestTheAddCardsCheckFailingFailsTheStep(t *testing.T) {
 	h := firstRun(t)
 	h.steps.addErr = errors.New("read config: the config doesn't parse")
@@ -331,9 +292,6 @@ func TestTheAddCardsCheckFailingFailsTheStep(t *testing.T) {
 	}
 }
 
-// While the card's account is being checked, the card takes no key: keys,
-// esc and a paste change nothing, the card open; once the check answers,
-// refusing it, it takes them again.
 func TestTheAddCardTakesNoKeyWhileItsChecked(t *testing.T) {
 	h := firstRun(t)
 	h.steps.addErr = &setup.Refused{Field: setup.LabelField, Why: "another account has that label already, ignoring case: give each its own"}
@@ -359,8 +317,6 @@ func TestTheAddCardTakesNoKeyWhileItsChecked(t *testing.T) {
 	}
 }
 
-// What CheckAdding answers once the card's gone is dropped: nothing opens,
-// fails or waits.
 func TestACheckAnsweredWithTheCardGoneIsDropped(t *testing.T) {
 	h := firstRun(t)
 	h.pressAndDeliver("esc")

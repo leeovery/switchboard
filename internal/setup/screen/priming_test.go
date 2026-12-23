@@ -14,24 +14,19 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// The rows of the Priming page at 160×37: its field's, and the one under it.
 const (
 	fieldRow = 9
 	underRow = 10
 )
 
-// workingDay is priming's day as a test sets it: 08:00-23:00.
 var workingDay = config.Day{Start: 8 * time.Hour, End: 23 * time.Hour}
 
-// errUnwritable is why SetDay fails, where a test has it.
 var errUnwritable = errors.New("save the config: permission denied")
 
-// notSet is the fact of a Priming step that failed as err says.
 func notSet(err error) setup.Said {
 	return setup.Said{Mark: setup.Failed, Label: "Not set", Detail: err.Error()}
 }
 
-// primingHarness is a harness opening on Priming, its day as given, started.
 func primingHarness(t *testing.T, day config.Day) *harness {
 	t.Helper()
 	h := newHarness(t, dashboard.SetupPriming)
@@ -40,7 +35,6 @@ func primingHarness(t *testing.T, day config.Day) *harness {
 	return h
 }
 
-// typedDay is what's typed in the Priming page's field.
 func (h *harness) typedDay() string {
 	h.t.Helper()
 	p := h.model.page().Priming
@@ -50,8 +44,6 @@ func (h *harness) typedDay() string {
 	return p.Day.Value
 }
 
-// clear takes out what's typed in the field, from its end, a backspace a
-// character.
 func (h *harness) clear() {
 	h.t.Helper()
 	h.pressAndDeliver("end")
@@ -137,8 +129,6 @@ func TestEnterAtPriming(t *testing.T) {
 	tests := []struct {
 		name string
 		day  config.Day
-		// edit is what's done in the field before enter; set the days SetDay
-		// is given.
 		edit func(h *harness)
 		set  []string
 	}{
@@ -177,7 +167,6 @@ func TestADayRefusedIsSaidAndSetupStaysOnThePage(t *testing.T) {
 	if got := h.model.page(); got.At != dashboard.SetupPriming || got.Failure != "" {
 		t.Fatalf("enter on a day refused shows %s, failed %v; want Priming, not failed", got.At.Title(), got.Failure != "")
 	}
-	// Why alone, as config says it, the day it quotes typed above it.
 	if got, want := h.rows()[underRow], strings.Repeat(" ", 12)+"must be two times of day, HH:MM, joined by -, such as 08:00-23:00"; got != want {
 		t.Errorf("the row under the field reads\n%q\nwant\n%q", got, want)
 	}
@@ -252,13 +241,11 @@ func TestBlanksRoundADayAreLeftOutOfTheDaySet(t *testing.T) {
 	}
 }
 
-// A refusal of 200 words, as only a test has, makes the Priming page taller
-// than it shows at 95×25, for it to scroll with its field typed in.
+// No real refusal is 200 words: it makes the page taller than 95×25 shows.
 func TestThePageScrollsWithItsFieldTypedInByPgDnPgUpAndTheWheel(t *testing.T) {
 	tests := []struct {
 		name string
 		do   func(h *harness)
-		// down is whether it's scrolled down after.
 		down bool
 	}{
 		{name: "pgdown", do: func(h *harness) { h.pressAndDeliver("pgdown") }, down: true},
@@ -298,7 +285,6 @@ func TestAPastedEscapeNeverReachesTheTerminal(t *testing.T) {
 func TestAPrimingStepThatFailsStopsSetupThere(t *testing.T) {
 	tests := []struct {
 		name string
-		// fail has the step fail, and edit is done before enter.
 		fail func(*fakeSteps)
 		edit func(*harness)
 		want error

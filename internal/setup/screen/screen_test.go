@@ -17,10 +17,8 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// Setup is the steps the screen calls.
 var _ Steps = (*setup.Setup)(nil)
 
-// The rows of the screen at 160×37.
 const (
 	titleRow  = 0
 	statusRow = 2
@@ -115,9 +113,7 @@ func TestEnterWaitsForTheStepShowingToBeDone(t *testing.T) {
 
 func TestLeaving(t *testing.T) {
 	tests := []struct {
-		name string
-		// at is the step the screen opens on; failing has Skill fail; keys are
-		// pressed in turn, the last leaving.
+		name    string
 		at      dashboard.SetupStep
 		failing bool
 		keys    []string
@@ -157,11 +153,9 @@ func TestLeaving(t *testing.T) {
 
 func TestTheSkillStepSaysWhatItDid(t *testing.T) {
 	tests := []struct {
-		name string
-		said setup.Said
-		err  error
-		// fact is what the fact's row says from its mark on, and keys what the
-		// key line's right says.
+		name       string
+		said       setup.Said
+		err        error
 		fact, keys string
 	}{
 		{name: "installed", said: installed, fact: factRowOf("✓", installed), keys: "enter finish   q quit"},
@@ -186,8 +180,6 @@ func TestTheSkillStepSaysWhatItDid(t *testing.T) {
 	}
 }
 
-// factRowOf is said's row, as a page draws it: from column 2, mark; from
-// column 5, its label; from column 26, its detail.
 func factRowOf(mark string, said setup.Said) string {
 	return fmt.Sprintf("  %-3s%-21s%s", mark, said.Label, said.Detail)
 }
@@ -310,8 +302,7 @@ func TestStandingFailingAsItsContextEndsIsDropped(t *testing.T) {
 	}
 }
 
-// tallSkill is a skill step's fact of 200 words of six cells, whose page at
-// setup's least, 95×25, scrolls 6 rows, 16 a page.
+// At setup's least size, 95×25, this page scrolls 6 rows, 16 a page.
 func tallSkill() setup.Said {
 	words := make([]string, 200)
 	for i := range words {

@@ -12,11 +12,8 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// overlap is how long a test gives a job it holds back to start all the
-// same, should nothing hold it.
 const overlap = 50 * time.Millisecond
 
-// done is a job's outcome.
 type done struct{ name string }
 
 func TestAJobsOutcomeComesBackAsAMessage(t *testing.T) {
@@ -30,9 +27,7 @@ func TestAJobsOutcomeComesBackAsAMessage(t *testing.T) {
 	}
 }
 
-// endedUnheard is a context that ends once end is called, but never says so
-// on Done, so a select waiting on it always takes what else comes: only Err
-// says it's ended.
+// endedUnheard never says so on Done, only on Err, so a select on it takes whatever else comes.
 type endedUnheard struct {
 	context.Context
 	ended atomic.Bool
@@ -69,8 +64,8 @@ func TestAWriteWaitingItsTurnAsTheContextEndsNeverRuns(t *testing.T) {
 		ran.Store(true)
 		return nil
 	})()
-	// Time for the write to reach the lock, so the context ends as it waits
-	// there: a check before the lock alone would let it run.
+	// Time for the write to reach the lock, so the context ends as it waits there: a check before
+	// the lock alone would let it run.
 	time.Sleep(overlap)
 	cancel()
 	<-js.writing
@@ -83,16 +78,13 @@ func TestAWriteWaitingItsTurnAsTheContextEndsNeverRuns(t *testing.T) {
 func TestAWriteWaitingItsTurnStopsWaitingAsTheContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	js := newJobs(ctx)
-	// The turn is taken and never given back, as by a writing action that
-	// hangs.
+	// The turn is never given back, as by a write that hangs.
 	js.writing <- struct{}{}
 	var ran atomic.Bool
 	go js.write(func(context.Context) tea.Msg {
 		ran.Store(true)
 		return nil
 	})()
-	// Time for the write to reach its turn, so the context ends as it waits
-	// there.
 	time.Sleep(overlap)
 	cancel()
 

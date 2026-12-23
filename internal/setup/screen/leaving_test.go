@@ -19,15 +19,11 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// how is how setup was left, its summary aside, for a test holding the rest
-// to what it wants.
 func how(left Left) Left {
 	left.Summary = setup.Summary{}
 	return left
 }
 
-// givenBack is what setup left gives back of a making that ended as unsaved
-// says: none where it's nil.
 func givenBack(unsaved *setup.Tokened) []setup.Tokened {
 	if unsaved == nil {
 		return nil
@@ -35,7 +31,6 @@ func givenBack(unsaved *setup.Tokened) []setup.Tokened {
 	return []setup.Tokened{*unsaved}
 }
 
-// tokeneds is how each of the makings left ended, without whose they are.
 func tokeneds(left []TokenLeft) []setup.Tokened {
 	var ended []setup.Tokened
 	for _, l := range left {
@@ -44,14 +39,10 @@ func tokeneds(left []TokenLeft) []setup.Tokened {
 	return ended
 }
 
-// sameLeft reports whether a and b say setup was left the same way.
 func sameLeft(a, b Left) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// read are lines as a test reads them, a line each: its mark, its label and
-// its detail, and under it, what it leaves to add by hand, where it leaves
-// anything.
 func read(lines []setup.StepLine) []string {
 	marks := map[setup.Mark]string{setup.Done: "✓", setup.Warning: "!", setup.Failed: "✗"}
 	var got []string
@@ -64,7 +55,6 @@ func read(lines []setup.StepLine) []string {
 	return got
 }
 
-// The lines each step leaves as fakeSteps answers.
 const (
 	accountsLine = "✓ Accounts 3, all working · primary: Work"
 	primingPast  = "✓ Priming "
@@ -73,8 +63,6 @@ const (
 	skillLine    = "✓ Skill installed"
 )
 
-// sawEach is a channel closed once the screen has taken in a message of each
-// kind given, as saw, for a terminal, tells it.
 func sawEach(kinds ...func(tea.Msg) bool) (<-chan struct{}, func(tea.Msg)) {
 	ready := make(chan struct{})
 	var mu sync.Mutex
@@ -90,7 +78,6 @@ func sawEach(kinds ...func(tea.Msg) bool) (<-chan struct{}, func(tea.Msg)) {
 	}
 }
 
-// kind reports whether a message is an M.
 func kind[M tea.Msg](msg tea.Msg) bool {
 	_, ok := msg.(M)
 	return ok
@@ -98,10 +85,8 @@ func kind[M tea.Msg](msg tea.Msg) bool {
 
 func TestRunGivesTheSummaryAsSetupIsLeft(t *testing.T) {
 	tests := []struct {
-		name string
-		at   dashboard.SetupStep
-		// failing has the skill step fail; keys are typed once the step's
-		// action has answered, and the accounts have been read.
+		name    string
+		at      dashboard.SetupStep
 		failing bool
 		keys    string
 		want    Left
@@ -122,8 +107,7 @@ func TestRunGivesTheSummaryAsSetupIsLeft(t *testing.T) {
 			if tt.failing {
 				steps.said, steps.skillErr = notWritten, errNoSkill
 			}
-			// The service step asks for the accounts again once it's done,
-			// and an answer to an ask before the last is dropped.
+			// The service step asks for the accounts again, and an answer to an earlier ask is dropped.
 			acted, asks := kind[servicedMsg], 2
 			if tt.at == dashboard.SetupSkill {
 				acted, asks = kind[skilledMsg], 1
@@ -182,30 +166,19 @@ func TestTheLinksLineAsSetupIsLeftSaysWhatsLeftToAddUnderIt(t *testing.T) {
 	}
 }
 
-// The service step's ends once setup's leaving has cut it short, as
-// setup.Service and service.Install end then.
 var (
-	// swappedThenCut is the swap done, Install then failing with ctx's
-	// cause, as it waited for the router.
 	swappedThenCut = func(ctx context.Context) (setup.Serviced, error) {
 		return setup.Serviced{Said: []setup.Said{serviceInstalled}, Swap: service.Swapped}, context.Cause(ctx)
 	}
-	// swapFailed is the swap begun, and failing at its end.
 	swapFailed = func(context.Context) (setup.Serviced, error) {
 		return setup.Serviced{Said: []setup.Said{notSetUp(errUnswapped)}, Swap: service.SwapFailed}, errUnswapped
 	}
-	// killedBeforeTheSwap is launchctl killed, as its context ended, as the
-	// step asked launchd how the service stands, before any swap.
 	killedBeforeTheSwap = func(context.Context) (setup.Serviced, error) {
 		return setup.Serviced{Said: []setup.Said{notSetUp(errKilled)}}, errKilled
 	}
-	// unansweredBeforeTheSwap is the router asked, its context ended, so it
-	// didn't answer, before any swap.
 	unansweredBeforeTheSwap = func(context.Context) (setup.Serviced, error) {
 		return setup.Serviced{Said: []setup.Said{routerUnanswered}}, errUnanswering
 	}
-	// interruptedThroughTheSwap is the swap done, an interrupt held through
-	// it, which cut the wait for the router short.
 	interruptedThroughTheSwap = func(context.Context) (setup.Serviced, error) {
 		return setup.Serviced{Said: []setup.Said{serviceInstalled}, Swap: service.Swapped}, errInterruptedSwap
 	}
@@ -219,15 +192,10 @@ var (
 	errInterruptedSwap = fmt.Errorf("the service is installed, but %w before its router answered", accounts.ErrInterrupted)
 )
 
-// notSetUp is the row the service step ends with where it failed with err,
-// with no row of its own saying why.
 func notSetUp(err error) setup.Said {
 	return setup.Said{Mark: setup.Failed, Label: "Not set up", Detail: err.Error()}
 }
 
-// serviceTillLeft is setup's steps whose Service says it's started, holds
-// till its context is done, as setup's leaving does, then ends as ends has
-// it.
 type serviceTillLeft struct {
 	*fakeSteps
 	started chan struct{}
@@ -293,8 +261,6 @@ func TestAnInterruptHeldThroughTheSwapIsNoFailureOfTheServiceStep(t *testing.T) 
 	}
 }
 
-// settingTillGone is setup's steps whose SetDay says it's started, and ends
-// only once it's let go.
 type settingTillGone struct {
 	*fakeSteps
 	started, release chan struct{}
@@ -323,9 +289,6 @@ func TestQWhileTheDayIsSetSaysTheDaySet(t *testing.T) {
 	}
 }
 
-// linkTillLeft is setup's steps whose Link says it's started, and ends only
-// once its context is done, as the asking stopped then ends: with what it
-// found, and no error, as setup's own Link does.
 type linkTillLeft struct {
 	*fakeSteps
 	started chan struct{}

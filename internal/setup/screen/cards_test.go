@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// card is the card open over the page, as it's drawn without colour: its
-// title, from its top edge, and each row inside its line, from the cell
-// after it, its blanks after trimmed; none where no card is open.
 func (h *harness) card() (title string, rows []string) {
 	h.t.Helper()
 	at, x := -1, 0
@@ -41,8 +38,6 @@ func (h *harness) card() (title string, rows []string) {
 	return title, rows
 }
 
-// cardRow is the card's row that starts with text, two cells in, as its
-// content does: "" where none does.
 func (h *harness) cardRow(text string) string {
 	h.t.Helper()
 	_, rows := h.card()
@@ -54,8 +49,6 @@ func (h *harness) cardRow(text string) string {
 	return ""
 }
 
-// editingPersonal is frame 3's accounts, personal chosen and its edit card
-// open.
 func editingPersonal(t *testing.T) *harness {
 	t.Helper()
 	h := accountsHarness(t, frame3Steps())
@@ -96,8 +89,6 @@ func TestEOpensTheChosenAccountsEditCard(t *testing.T) {
 	}
 }
 
-// An account's edit card opens with its plan chosen: work's, Ultra, with no
-// not set, as the config gives work a plan.
 func TestTheEditCardOpensWithTheAccountsPlanChosen(t *testing.T) {
 	h := accountsHarness(t, frame3Steps())
 	h.start()
@@ -107,8 +98,6 @@ func TestTheEditCardOpensWithTheAccountsPlanChosen(t *testing.T) {
 	}
 }
 
-// edited opens personal's edit card, presses keys, then enter, and returns
-// the edits EditAccount was given.
 func edited(t *testing.T, keys ...string) (*harness, []fakeEdit) {
 	t.Helper()
 	h := editingPersonal(t)
@@ -154,17 +143,12 @@ func TestEachFieldOfTheEditCardIsSaved(t *testing.T) {
 	}
 }
 
-// sameEdit reports whether two edits ask the same.
 func sameEdit(a, b setup.Edit) bool {
 	same := func(x, y *string) bool { return x == nil && y == nil || x != nil && y != nil && *x == *y }
 	return same(a.Label, b.Label) && same(a.Plan, b.Plan) && same(a.Reserve, b.Reserve) && same(a.Pool, b.Pool) &&
 		reflect.DeepEqual(a.NewPool, b.NewPool) && a.Primary == b.Primary
 }
 
-// The edit card offers not set only to an account whose config gives it no
-// plan, as one from before plans were recorded, which opens on it: one with
-// a plan can't be set to none, → stopping at Ultra, and enter saving
-// nothing.
 func TestOnlyAnAccountWithoutAPlanIsOfferedNotSet(t *testing.T) {
 	h := accountsHarness(t, frame3Steps())
 	h.start()
@@ -411,8 +395,6 @@ func TestPMovesThePrimarysMark(t *testing.T) {
 	}
 }
 
-// removing is frame 3's accounts, the account down rows from the first
-// chosen, and its remove card open.
 func removing(t *testing.T, steps *fakeSteps, down int) *harness {
 	t.Helper()
 	h := accountsHarness(t, steps)
@@ -505,10 +487,6 @@ func TestRemovingTheLastAccountIsRefusedSayingWhy(t *testing.T) {
 	}
 }
 
-// The chosen row follows the account it was on once the accounts are read
-// again: an account removed above it moves it, scrolled to it; a change that
-// leaves it where it is keeps a page scrolled past it, as to the notes,
-// where it is.
 func TestTheChosenRowFollowsItsAccount(t *testing.T) {
 	t.Run("an account removed above it", func(t *testing.T) {
 		h := accountsHarness(t, frame3Steps())
@@ -571,7 +549,6 @@ func TestTheChosenRowFollowsItsAccount(t *testing.T) {
 	})
 }
 
-// chosenRowOf is the row of rows ▌ leads: "" where none does.
 func chosenRowOf(rows []string) string {
 	for _, row := range rows {
 		if strings.HasPrefix(row, "▌") {

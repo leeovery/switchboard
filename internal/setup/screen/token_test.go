@@ -22,8 +22,6 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// tokening is a harness of frame 3's accounts, started, their tokens
-// checked, MakeToken making as given, t pressed on the row downs rows down.
 func tokening(t *testing.T, making fakeMaking, downs int) *harness {
 	t.Helper()
 	h := accountsHarness(t, frame3Steps())
@@ -36,8 +34,6 @@ func tokening(t *testing.T, making fakeMaking, downs int) *harness {
 	return h
 }
 
-// checkCard checks the card open is titled title and reads want, each row
-// inside its line, the key line empty.
 func checkCard(t *testing.T, h *harness, title string, want []string) {
 	t.Helper()
 	got, rows := h.card()
@@ -52,14 +48,10 @@ func checkCard(t *testing.T, h *harness, title string, want []string) {
 	}
 }
 
-// keysOf is the card's keys row, its keys ending where its content does.
 func keysOf(keys string) string {
 	return strings.Repeat(" ", 76-len([]rune(keys))) + keys
 }
 
-// t on an account's row makes its token, saved in its old one's place, the
-// token card opening on setup-token starting; compared with the
-// organizations of the accounts read, as setup has them.
 func TestTMakesTheChosenAccountsTokenInTheTokenCard(t *testing.T) {
 	steps := frame3Steps()
 	steps.checked["work"] = setup.TokenStanding{State: setup.TokenWorking, Organization: "org-work"}
@@ -83,10 +75,6 @@ func TestTMakesTheChosenAccountsTokenInTheTokenCard(t *testing.T) {
 	})
 }
 
-// The card waits on the approval in the browser as the address opened, the
-// time it's waited counted from when it opened, by the screen's clock: in a
-// private window, as frame 2 has it; as it is, saying nothing more; and not
-// opened, the address shown to paste, c copying it in o's place.
 func TestTheTokenCardWaitsAsTheAddressOpened(t *testing.T) {
 	asItIs := setup.Making{Step: setup.AddressReady, Address: signIn, Opened: setuptoken.OpenedInBrowser, For: "Personal"}
 	unopened := setup.Making{Step: setup.AddressReady, Address: signIn, Opened: setuptoken.NotOpened, Browser: "Safari", For: "Personal", SignedIn: "Work", Private: true}
@@ -131,9 +119,6 @@ func TestTheTokenCardWaitsAsTheAddressOpened(t *testing.T) {
 	}
 }
 
-// o opens the address again, the way it opened, where it opened, a failure
-// noted in the log, the card waiting on; c copies it, through the screen's
-// one copied, where it didn't open, and nothing opens it again.
 func TestOReopensTheAddressAndCCopiesItWhereItDidntOpen(t *testing.T) {
 	t.Run("opened", func(t *testing.T) {
 		log := logstest.Capture(t)
@@ -169,9 +154,6 @@ func TestOReopensTheAddressAndCCopiesItWhereItDidntOpen(t *testing.T) {
 	})
 }
 
-// esc before setup-token says it's made the token stops it: the card says
-// so, then closes once it's stopped, nothing saved nor read again; at its
-// start, and as it waits on the approval.
 func TestEscBeforeTheTokensMadeStopsItSavingNothing(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -200,11 +182,6 @@ func TestEscBeforeTheTokensMadeStopsItSavingNothing(t *testing.T) {
 	}
 }
 
-// Once setup-token says it's made the token, the card checks and saves it:
-// esc changes nothing it shows, nor stops the making, as the token lasts a
-// year on the account; once it's saved, the card closes, the accounts are
-// read again, and the row chosen stays on the account, its token a year
-// from today.
 func TestATokenMadeIsKeptThroughEsc(t *testing.T) {
 	release, ended := make(chan struct{}), make(chan bool, 1)
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving, madeIt}, release: release, ended: ended}, 1)
@@ -240,7 +217,6 @@ func TestATokenMadeIsKeptThroughEsc(t *testing.T) {
 	}
 }
 
-// sent is what was sent on ch, which must hold it already.
 func sent[T any](ch <-chan T) T {
 	select {
 	case v := <-ch:
@@ -250,12 +226,9 @@ func sent[T any](ch <-chan T) T {
 	}
 }
 
-// esc as a making waits its turn among setup's writing actions stops its
-// wait: the card closes, the making cancelled, never begun.
 func TestEscAsAMakingWaitsItsTurnStopsIt(t *testing.T) {
 	h := accountsHarness(t, frame3Steps())
 	h.start()
-	// A write holds the turn, as one that hangs would.
 	h.model.jobs.writing <- struct{}{}
 	defer func() { <-h.model.jobs.writing }()
 	h.pressAndDeliver("t")
@@ -274,14 +247,9 @@ func TestEscAsAMakingWaitsItsTurnStopsIt(t *testing.T) {
 	}
 }
 
-// While any account's token is still being checked, t and the add card's
-// enter wait, doing nothing, so a token made is compared with every
-// organization the run will know; once the checks are in, each makes the
-// token, compared with them all.
 func TestATokensMakingWaitsForTheAccountsChecks(t *testing.T) {
 	tests := []struct {
-		name string
-		// press presses the keys that make the token, from the first row.
+		name  string
 		press func(h *harness)
 		want  setup.TokenFor
 	}{
@@ -335,10 +303,6 @@ func TestATokensMakingWaitsForTheAccountsChecks(t *testing.T) {
 	}
 }
 
-// enter, trying again once a making saved nothing, waits as t does while any
-// account's check is out, doing nothing; once the checks are in, it makes
-// the token again, compared with every organization known then, not only
-// those the first try knew.
 func TestTryingAgainWaitsForTheAccountsChecks(t *testing.T) {
 	steps := frame3Steps()
 	steps.checked["work"] = setup.TokenStanding{State: setup.TokenWorking, Organization: "org-work"}
@@ -383,9 +347,6 @@ func TestTryingAgainWaitsForTheAccountsChecks(t *testing.T) {
 	}
 }
 
-// Once a saved token's accounts are read again, whatever came of it, the
-// account it was saved for is forgotten: a read that fails leaves the row
-// chosen where it is, and none after moves it there.
 func TestARereadThatFailsForgetsTheTokensAccount(t *testing.T) {
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving, madeIt, checkIt}, ends: &saved}, 1)
 	h.hearAll(4)
@@ -410,8 +371,6 @@ func TestARereadThatFailsForgetsTheTokensAccount(t *testing.T) {
 	}
 }
 
-// q, at any stage of the card, does nothing, the making carrying on; ctrl+c
-// leaves, as it always does.
 func TestQDoesNothingAtTheTokenCardAndCtrlCLeaves(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -430,12 +389,6 @@ func TestQDoesNothingAtTheTokenCardAndCtrlCLeaves(t *testing.T) {
 	}
 }
 
-// A making that saves nothing says why in the card, in its own words, laid
-// out as frame 10's: setup-token's error, what it showed last; a token the
-// API refuses; no Claude Code; another account's subscription, named; and a
-// token made but unread, all setup-token showed, the token in it, enter
-// making no other. enter tries again, making the token afresh for the same
-// account; esc closes the card, nothing saved.
 func TestAMakingThatSavedNothingSaysWhy(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -568,10 +521,6 @@ func TestAMakingThatSavedNothingSaysWhy(t *testing.T) {
 	}
 }
 
-// On a first run, the account added has its token made, then, once it's
-// saved, the card closes, the accounts are read again with it, its row
-// chosen, its token a year from today, and the page's line says what to add,
-// no account left to wait for.
 func TestATokenMadeAddsTheAccount(t *testing.T) {
 	h := firstRun(t)
 	h.steps.making = fakeMaking{steps: []setup.Making{{Step: setup.AddressReady, Opened: setuptoken.OpenedInBrowser, For: "Work"}, approving, madeIt, checkIt}, ends: &saved}
@@ -595,8 +544,6 @@ func TestATokenMadeAddsTheAccount(t *testing.T) {
 	}
 }
 
-// On a run again, an account added from + add an account has its row chosen
-// once its token's saved, never + add an account, chosen as the card opened.
 func TestTheRowChosenMovesToTheAccountAdded(t *testing.T) {
 	h := accountsHarness(t, frame3Steps())
 	h.steps.making = fakeMaking{steps: []setup.Making{privately, approving, madeIt, checkIt}, ends: &saved}
@@ -620,8 +567,6 @@ func TestTheRowChosenMovesToTheAccountAdded(t *testing.T) {
 	}
 }
 
-// A making that fails, as where the token can't be saved, fails the step,
-// not saved, the card closed.
 func TestAMakingThatFailsFailsTheStep(t *testing.T) {
 	errNotSaved := errors.New("save the token: write the token file: no space left on device")
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving, madeIt, checkIt}, err: errNotSaved}, 1)
@@ -637,8 +582,6 @@ func TestAMakingThatFailsFailsTheStep(t *testing.T) {
 	}
 }
 
-// What a making not the card's tells is dropped: a step, or how it ended,
-// of one before, or of one once the card's closed.
 func TestWhatAnotherMakingTellsIsDropped(t *testing.T) {
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately}}, 1)
 	h.hear()
@@ -655,8 +598,6 @@ func TestWhatAnotherMakingTellsIsDropped(t *testing.T) {
 	}
 }
 
-// While the token card is open, no page key acts, and a paste goes nowhere,
-// as the card has no field.
 func TestTheTokenCardTakesEveryKey(t *testing.T) {
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving}}, 1)
 	h.hearAll(2)
@@ -675,11 +616,6 @@ func TestTheTokenCardTakesEveryKey(t *testing.T) {
 	}
 }
 
-// However setup's screen is left as a token's made, Run returns only once
-// the making has ended: ctrl+c, or the screen's context ending, before
-// setup-token says it's made the token, stop it, nothing saved; once it has,
-// the token is saved, as it lasts a year on the account, before Run returns,
-// or, unread, given back by Run, for its caller to show.
 func TestRunReturnsOnceATokensMakingHasEndedItsTokenKept(t *testing.T) {
 	waiting, made := []setup.Making{privately, approving}, []setup.Making{privately, approving, madeIt}
 	unread := setup.Tokened{Result: setup.TokenUnread, Why: "setup-token showed an error", Shown: []string{"Your OAuth token (valid for 1 year):", "test-token-work"}}
@@ -688,9 +624,7 @@ func TestRunReturnsOnceATokensMakingHasEndedItsTokenKept(t *testing.T) {
 		name  string
 		steps []setup.Making
 		ctrlC bool
-		// kept is how the making ends once it's made, saved where it's nil;
-		// saved is how many times work's token is saved, unsaved what Run
-		// gives back, and interrupted whether it says an interrupt was held.
+		// A nil kept is saved.
 		kept        *setup.Tokened
 		saved       int
 		unsaved     *setup.Tokened
@@ -765,9 +699,6 @@ func TestRunReturnsOnceATokensMakingHasEndedItsTokenKept(t *testing.T) {
 	}
 }
 
-// An interrupt held as a token made is saved, as a pane closed at Checking,
-// which Bubble Tea doesn't watch, would send, has the screen leave once the
-// token's saved, nothing pressed, Run saying an interrupt was held.
 func TestTheScreenLeavesOnceATokenHeldThroughAnInterruptIsSaved(t *testing.T) {
 	steps := newFakeSteps()
 	heldThrough := setup.Tokened{Result: setup.TokenSaved, InterruptHeld: true}
@@ -802,11 +733,6 @@ func TestTheScreenLeavesOnceATokenHeldThroughAnInterruptIsSaved(t *testing.T) {
 	}
 }
 
-// A key queued ahead of the quit an interrupt held as a token was saved
-// sends does nothing: esc doesn't close the card that gives the token made
-// back, enter on a card that tries again doesn't start another making, nor
-// p open the paste card in the card's place, so the screen leaves with the
-// making's end for Run to give back.
 func TestKeysAfterAnInterruptHeldLeaveTheCardToGiveBack(t *testing.T) {
 	held := func(tokened setup.Tokened) setup.Tokened {
 		tokened.InterruptHeld = true
@@ -845,12 +771,9 @@ func TestKeysAfterAnInterruptHeldLeaveTheCardToGiveBack(t *testing.T) {
 	}
 }
 
-// endsWithin is how long a test waits on a context it holds to end, where it
-// wrongly would: a cancel can reach it on a goroutine of its own, as
-// context.AfterFunc runs one, a moment after what cancelled it returns.
+// A cancel can reach a context a moment late, as context.AfterFunc runs on its own goroutine.
 const endsWithin = 500 * time.Millisecond
 
-// endsSoon reports whether ctx ends within endsWithin.
 func endsSoon(ctx context.Context) bool {
 	select {
 	case <-ctx.Done():
@@ -860,12 +783,6 @@ func endsSoon(ctx context.Context) bool {
 	}
 }
 
-// heldOnceMade is setup-token, as setup's TokenMaker: it has the Opener it's
-// given open the sign-in address, reporting it, then its wait on the
-// approval, then that it's made the token, closing made; then holds till
-// released, telling ended whether what it reads under ends within
-// endsWithin, and gives token, or, where unread is set, fails as setup-token
-// does where it can't read the token off its screen.
 type heldOnceMade struct {
 	token          string
 	unread         bool
@@ -887,8 +804,6 @@ func (m heldOnceMade) Make(ctx context.Context, s setuptoken.Signing) (tokens.To
 	return tokens.Parse(m.token)
 }
 
-// unreadScreen is setup-token's own failure, as a *setuptoken.ScreenError
-// is, its screen showing the token made, which Make couldn't read.
 type unreadScreen struct{}
 
 func (unreadScreen) Error() string { return "setup-token showed a token Make couldn't read" }
@@ -897,8 +812,6 @@ func (unreadScreen) Screen() string {
 	return "Your OAuth token (valid for 1 year):\n\ntest-token-work\n"
 }
 
-// makingsGiven are steps that tell given the context each token's making is
-// begun under.
 type makingsGiven struct {
 	Steps
 	given chan context.Context
@@ -909,10 +822,6 @@ func (s makingsGiven) MakeToken(ctx context.Context, f setup.TokenFor, report fu
 	return s.Steps.MakeToken(ctx, f, report)
 }
 
-// Through setup's own steps, ctrl+c once setup-token says it's made the
-// token ends the screen's making, but not what setup-token is read under,
-// which reads on: Run returns once the token's saved, or, unread, gives it
-// back, for its caller to show.
 func TestCtrlCOnceATokensMadeLeavesItReadOn(t *testing.T) {
 	unread := setup.Tokened{Result: setup.TokenUnread, Why: unreadScreen{}.Error(), Shown: []string{"Your OAuth token (valid for 1 year):", "test-token-work"}}
 	tests := []struct {
@@ -981,10 +890,6 @@ func TestCtrlCOnceATokensMadeLeavesItReadOn(t *testing.T) {
 	}
 }
 
-// madeAs is setup-token, as setup's TokenMaker, making the token it is: it
-// has the Opener it's given open the sign-in address, reporting it, then
-// reports its wait on the approval, then that it's made the token, and
-// gives it.
 type madeAs string
 
 func (token madeAs) Make(ctx context.Context, s setuptoken.Signing) (tokens.Token, error) {
@@ -995,19 +900,14 @@ func (token madeAs) Make(ctx context.Context, s setuptoken.Signing) (tokens.Toke
 	return tokens.Parse(string(token))
 }
 
-// privateWindow opens nothing, answering that it opened the address in a
-// private Firefox window.
 type privateWindow struct{}
 
 func (privateWindow) Open(context.Context, setuptoken.Address) (setuptoken.Opening, error) {
 	return setuptoken.Opening{Opened: setuptoken.OpenedPrivately, Browser: "Firefox"}, nil
 }
 
-// refusedByAPI is the token the API refuses.
 const refusedByAPI = "test-token-refused"
 
-// tokenAPI checks a token as the API does: it refuses refusedByAPI, and
-// names each other test-token-<name>'s subscription org-<name>.
 type tokenAPI struct{}
 
 func (tokenAPI) Probe(_ context.Context, token string) (quota.Probe, error) {
@@ -1017,23 +917,17 @@ func (tokenAPI) Probe(_ context.Context, token string) (quota.Probe, error) {
 	return quota.Probe{Organization: "org-" + strings.TrimPrefix(token, "test-token-")}, nil
 }
 
-// refusedProbe is the API refusing a token.
 type refusedProbe struct{}
 
 func (refusedProbe) Error() string { return "HTTP 401 · Invalid bearer token" }
 
 func (refusedProbe) Refused() bool { return true }
 
-// Through setup's own steps, setup-token faked: t on side makes its token,
-// which, checked with the API, is saved with its year from today, the row
-// showing it; refused, or another account's subscription, it isn't saved,
-// the card saying why.
 func TestATokenMadeThroughSetupIsSavedOnlyOnceItsChecked(t *testing.T) {
 	tests := []struct {
 		name  string
 		token string
-		// says is the card's headline, where the token isn't saved.
-		says string
+		says  string
 	}{
 		{name: "saved", token: "test-token-side"},
 		{name: "refused", token: refusedByAPI, says: "The token was refused"},

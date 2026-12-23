@@ -17,31 +17,20 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// shellLine is switchboard's line for zsh, which the claude link step leaves
-// to add by hand, and binDir switchboard's bin directory, to put first on
-// PATH by hand.
 const (
 	shellLine = `if [ -r "$HOME/.local/share/switchboard/shell/init.zsh" ]; then . "$HOME/.local/share/switchboard/shell/init.zsh"; fi  # switchboard`
 	binDir    = "$HOME/.local/share/switchboard/bin"
 )
 
-// The claude link step's outcomes, as setup says them.
 var (
 	linkRow       = setup.Said{Mark: setup.Done, Label: "Link", Detail: "~/.local/share/switchboard/bin/claude → switchboard"}
 	shellThrough  = setup.Said{Mark: setup.Done, Label: "Your shell", Detail: "runs switchboard's claude: asked just now, as a new terminal starts it"}
 	hookInstalled = setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "Claude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json"}
-	// linkThrough is the link made, and the shell running it.
-	linkThrough = setup.LinkFound{Made: setup.LinkCreated, Said: []setup.Said{linkRow}, Shell: setup.ShellFound{Situation: setup.Through, Said: shellThrough}}
-	// linkLeft is the link made, and zsh running Claude Code's own claude,
-	// switchboard's line offered for ~/.zshrc.
-	linkLeft = situated(setup.OfferLine, "runs Claude Code's own claude, ~/.local/bin/claude, so its sessions aren't routed")
-	// errNoLink is why the claude link step fails, where a test has it.
-	errNoLink = errors.New("make switchboard's bin directory: mkdir ~/.local/share/switchboard: permission denied")
+	linkThrough   = setup.LinkFound{Made: setup.LinkCreated, Said: []setup.Said{linkRow}, Shell: setup.ShellFound{Situation: setup.Through, Said: shellThrough}}
+	linkLeft      = situated(setup.OfferLine, "runs Claude Code's own claude, ~/.local/bin/claude, so its sessions aren't routed")
+	errNoLink     = errors.New("make switchboard's bin directory: mkdir ~/.local/share/switchboard: permission denied")
 )
 
-// situated is the link made, and the shell leaving the situation given,
-// its row saying detail, with the line and the directory a shell setup
-// asks would leave.
 func situated(situation setup.Situation, detail string) setup.LinkFound {
 	found := setup.LinkFound{
 		Made: setup.LinkCreated,
@@ -64,8 +53,6 @@ func situated(situation setup.Situation, detail string) setup.LinkFound {
 	return found
 }
 
-// linkHarness is a harness opening on the claude link step, which finds
-// found, started.
 func linkHarness(t *testing.T, found setup.LinkFound) *harness {
 	t.Helper()
 	h := newHarness(t, dashboard.SetupLink)
@@ -74,9 +61,6 @@ func linkHarness(t *testing.T, found setup.LinkFound) *harness {
 	return h
 }
 
-// byHandHarness is a harness opening on the claude link step, which finds
-// found, started, at its by-hand page: where Link offers the line, the offer
-// declined with n.
 func byHandHarness(t *testing.T, found setup.LinkFound) *harness {
 	t.Helper()
 	h := linkHarness(t, found)
@@ -86,21 +70,15 @@ func byHandHarness(t *testing.T, found setup.LinkFound) *harness {
 	return h
 }
 
-// fact is a fact's row as the page draws it, without colour: its mark, its
-// label and what's said of it, in their columns.
 func fact(said setup.Said) string {
 	marks := map[setup.Mark]string{setup.Done: "✓", setup.Warning: "!", setup.Failed: "✗"}
 	return "  " + marks[said.Mark] + "  " + said.Label + strings.Repeat(" ", 21-len([]rune(said.Label))) + said.Detail
 }
 
-// keyLine is the key line, 160 cells wide: left at its left, and right
-// ending at its last column.
 func keyLine(left, right string) string {
 	return left + strings.Repeat(" ", 160-len([]rune(left))-len([]rune(right))) + right
 }
 
-// wantRows checks the screen's rows from the heading's down: each in want
-// reads as it says, and every other is blank.
 func wantRows(t *testing.T, rows []string, want map[int]string) {
 	t.Helper()
 	for y, w := range want {
@@ -115,8 +93,6 @@ func wantRows(t *testing.T, rows []string, want map[int]string) {
 	}
 }
 
-// The page's own words, as frames 11 and 12 have them, and setup's that it
-// shows to put the link right by hand.
 const (
 	linkPurpose = "  The claude command starts Claude Code through switchboard, so every session is routed."
 	asking      = "  ●∙∙  Asking your shell, as a new terminal starts it, which claude it runs"
@@ -375,14 +351,11 @@ func TestCAndDCopyTheLineAndTheDirectoryWhole(t *testing.T) {
 
 func TestEnterLeavesTheClaudeLinkStepInstallingTheSessionHookOnceBeforeTheSkill(t *testing.T) {
 	tests := []struct {
-		name string
-		// found is what Link finds, again what AskAgain finds, in turn, and
-		// keys are pressed before the enters that leave the step.
+		name  string
 		found setup.LinkFound
 		again []setup.LinkFound
 		keys  []string
-		// enters are the enters that reach the Skill: one where the step has
-		// ended, two where enter ends it first.
+		// One enter where the step has ended, two where enter ends it first.
 		enters int
 	}{
 		{name: "done", found: linkThrough, enters: 1},
@@ -500,8 +473,7 @@ func TestAskingAgainFailingFailsTheStep(t *testing.T) {
 
 func TestAnInterruptAsTheShellIsAskedLeavesSetupAsQDoes(t *testing.T) {
 	tests := []struct {
-		name string
-		// interrupt has the asking interrupted, Link's or AskAgain's.
+		name      string
 		interrupt func(h *harness) []tea.Msg
 	}{
 		{name: "as Link asks", interrupt: func(h *harness) []tea.Msg {
@@ -533,10 +505,6 @@ func TestAnInterruptAsTheShellIsAskedLeavesSetupAsQDoes(t *testing.T) {
 	}
 }
 
-// linkTillCancelled is setup's steps whose Link says it's started, then
-// holds on until its context is cancelled, saying so, and ends only once
-// it's let go, saying it has; or where interrupt is set, ends once it's
-// closed, interrupted, as at an interrupt from outside the terminal.
 type linkTillCancelled struct {
 	*fakeSteps
 	started, cancelled, release, ended, interrupt chan struct{}
@@ -555,8 +523,6 @@ func (s *linkTillCancelled) Link(ctx context.Context) (setup.LinkFound, error) {
 	return setup.LinkFound{}, ctx.Err()
 }
 
-// hookTillReleased is setup's steps whose SessionHook says it's started,
-// and ends only once it's let go, saying it has.
 type hookTillReleased struct {
 	*fakeSteps
 	started, release, ended chan struct{}
@@ -573,7 +539,6 @@ func TestLeavingAsTheSessionHookInstallsWaitsForIt(t *testing.T) {
 	tests := []struct {
 		name  string
 		found setup.LinkFound
-		// leave is the key that ends the step, where one must.
 		leave string
 		quit  string
 	}{

@@ -11,9 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// pooledSteps are frame 3's accounts, in Default, unfenced, with a second
-// pool, Acme, fenced to ~/Code/acme, holding Acme 1 and Acme 2, Acme 1
-// marked its primary: the pools' frames 5 to 7.
 func pooledSteps() *fakeSteps {
 	steps := frame3Steps()
 	steps.review.Pools = config.Pools{
@@ -34,8 +31,6 @@ func pooledSteps() *fakeSteps {
 	return steps
 }
 
-// addingPooled is a harness of pooledSteps, its add card open on + add an
-// account.
 func addingPooled(t *testing.T, steps *fakeSteps) *harness {
 	t.Helper()
 	h := accountsHarness(t, steps)
@@ -50,9 +45,6 @@ func addingPooled(t *testing.T, steps *fakeSteps) *harness {
 	return h
 }
 
-// The table groups the accounts by pool, once there's a second: each pool's
-// label over its accounts, with its directories, or everywhere else for the
-// unfenced; each pool's primary marked.
 func TestTheTableGroupsTheAccountsByPool(t *testing.T) {
 	h := accountsHarness(t, pooledSteps())
 	h.start()
@@ -75,16 +67,11 @@ func TestTheTableGroupsTheAccountsByPool(t *testing.T) {
 	}
 }
 
-// ansiCut is row's first cells, as many as given.
 func ansiCut(row string, cells int) string {
 	runes := []rune(row)
 	return string(runes[:min(cells, len(runes))])
 }
 
-// The add card's Pool, the third field, offers every pool by its label, in
-// the config's order, then new pool, the pool accounts add adds one to
-// without --pool chosen as it opens; its hint says which sessions use the
-// pool chosen; and the account checked goes in it.
 func TestTheAddCardsPool(t *testing.T) {
 	h := addingPooled(t, pooledSteps())
 	if got := h.cardRow("Pool"); got != "  Pool      ■ Default    □ Acme    □ new pool" {
@@ -109,14 +96,11 @@ func TestTheAddCardsPool(t *testing.T) {
 	}
 }
 
-// cardRows are the rows of the card open.
 func cardRows(h *harness) []string {
 	_, rows := h.card()
 	return rows
 }
 
-// Where every pool is fenced, the add card's Pool opens on the first; with
-// one pool, it offers it, then new pool, as it's where a second is made.
 func TestTheAddCardsPoolAsItOpens(t *testing.T) {
 	fenced := pooledSteps()
 	fenced.review.Pools[0].Dirs, fenced.review.Pools[0].WrittenDirs = []string{"/home/user/Code/work"}, []string{"~/Code/work"}
@@ -138,11 +122,6 @@ func TestTheAddCardsPoolAsItOpens(t *testing.T) {
 	}
 }
 
-// new pool, chosen on the add card, has enter open the new pool card, the
-// key line saying so; esc on it goes back to the add card, holding what it
-// held; + another directory adds one to type; and a pool CheckPool passes
-// closes it, the add card holding it among its pools, chosen, said as its
-// hint, and the account checked with it.
 func TestTheNewPoolCardFromTheAddCard(t *testing.T) {
 	h := addingPooled(t, pooledSteps())
 	h.typeIn("Client 1")
@@ -194,11 +173,6 @@ func TestTheNewPoolCardFromTheAddCard(t *testing.T) {
 	}
 }
 
-// A new pool with a directory that isn't on this Mac passes, the card that
-// opened it warning of it under Pool's hint while it's chosen, as pool add
-// warns of one, the account made with it all the same. One typed in full in
-// the home is held as the config writes it, from ~/, so the hint and the
-// warning name it alike.
 func TestTheAddCardWarnsOfANewPoolsDirectoryNotOnThisMac(t *testing.T) {
 	steps := pooledSteps()
 	steps.poolMissing = []string{"~/Code/cleint"}
@@ -231,9 +205,6 @@ func TestTheAddCardWarnsOfANewPoolsDirectoryNotOnThisMac(t *testing.T) {
 	}
 }
 
-// A pool setup refuses is said under the new pool card's field it's of, the
-// directory refused among them, the card staying open; unsaid once the
-// value changes.
 func TestTheNewPoolCardSaysWhyAPoolIsRefused(t *testing.T) {
 	steps := pooledSteps()
 	steps.poolErr = &setup.Refused{Field: setup.DirsField, Dir: 1, Why: "is inside Acme's ~/Code/acme"}
@@ -269,12 +240,6 @@ func TestTheNewPoolCardSaysWhyAPoolIsRefused(t *testing.T) {
 	}
 }
 
-// The edit card has a Pool once there's a second pool, its hint saying a
-// move takes the account's sessions off; Primary's hint names the pool
-// chosen. Moved, the edit asks for the pool, and the primary where yes is
-// chosen, never where no is; moved to a pool with no account, or a new one,
-// Primary shows yes, held, as it's the pool's first, which accounts marks it
-// without being asked.
 func TestTheEditCardsPoolAndPrimary(t *testing.T) {
 	steps := pooledSteps()
 	steps.review.Pools = append(steps.review.Pools, config.Pool{ID: "r2d4", Label: "Spare", Dirs: []string{"/x"}, WrittenDirs: []string{"/x"}})
@@ -319,9 +284,6 @@ func TestTheEditCardsPoolAndPrimary(t *testing.T) {
 	}
 }
 
-// Primary's and Reserve's hints are of the pool chosen: the Claude apps are
-// the first pool's alone, so of another, or of new pool, before it's made,
-// neither names them.
 func TestTheEditCardsHintsAreThePoolChosens(t *testing.T) {
 	h := accountsHarness(t, pooledSteps())
 	h.start()
@@ -356,8 +318,6 @@ func TestTheEditCardsHintsAreThePoolChosens(t *testing.T) {
 	}
 }
 
-// With one pool, the edit card has no Pool, as there's no other to move an
-// account to, and Primary's hint is as before pools.
 func TestTheEditCardWithOnePoolHasNoPool(t *testing.T) {
 	steps := frame3Steps()
 	steps.review.Pools = config.Pools{{ID: "b2n8", Label: "Default"}}
@@ -372,9 +332,6 @@ func TestTheEditCardWithOnePoolHasNoPool(t *testing.T) {
 	}
 }
 
-// With Pool on new pool, enter opens the new pool card from whichever field
-// is chosen, checking and saving nothing, as the account has no pool to go
-// in till one's made: on the add card, and on the edit card.
 func TestEnterWithNewPoolChosenOpensTheNewPoolCard(t *testing.T) {
 	h := addingPooled(t, pooledSteps())
 	h.typeIn("Client 1")

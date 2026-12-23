@@ -15,13 +15,9 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// madeWhole is a setup token as setup-token makes one, 108 characters, a
-// placeholder, its hyphens breaking it where the card wraps it.
+// 108 characters, with hyphens where the card wraps it.
 var madeWhole = "sk-ant-oat01-" + strings.Repeat("Ab3_x-Z9q", 11)[:93] + "AA"
 
-// pastedThroughSetup are steps that answer as fakeSteps does, but for
-// PasteToken, which setup's own answers, its accounts a config file and a
-// state directory of the test's, its check of a token the test's tokenAPI.
 type pastedThroughSetup struct {
 	*fakeSteps
 	setup *setup.Setup
@@ -31,10 +27,6 @@ func (s pastedThroughSetup) PasteToken(ctx context.Context, f setup.TokenFor, pa
 	return s.setup.PasteToken(ctx, f, pasted)
 }
 
-// cardOfMadeToken is frame 3's accounts, notes under their table, on a
-// terminal of the size given, t pressed on personal, its making ending as
-// ends has it, the card saying so, its token in what it shows; and the steps,
-// which save a pasted token as setup does.
 func cardOfMadeToken(t *testing.T, width, height int, ends setup.Tokened) (*harness, pastedThroughSetup) {
 	t.Helper()
 	fake := frame3Steps()
@@ -56,8 +48,6 @@ func cardOfMadeToken(t *testing.T, width, height int, ends setup.Tokened) (*harn
 	return h, steps
 }
 
-// screenRows are the screen as it's drawn, without colour, each row padded
-// with blanks to its width, as a terminal holds it.
 func screenRows(h *harness, width int) [][]rune {
 	var rows [][]rune
 	for row := range strings.SplitSeq(ansi.Strip(h.model.View().Content), "\n") {
@@ -67,23 +57,15 @@ func screenRows(h *harness, width int) [][]rune {
 	return rows
 }
 
-// tokenRunes are what a setup token is made of.
 func tokenRune(r rune) bool {
 	return r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
 }
 
-// tokenAt is where the card shows a token, broken across rows: its first
-// row and its last; the column it starts on, after the gutter, on each,
-// and the one after its last character, on its last; and the columns of the
-// card's left edge, its gutter and its right edge.
 type tokenAt struct {
 	first, last, from, to int
 	left, gutter, right   int
 }
 
-// locate is where rows show token, as the card shows it after its gutter,
-// failing the test where they don't show it whole. It says where, and how
-// much, never what's there.
 func locate(t *testing.T, rows [][]rune, token string) tokenAt {
 	t.Helper()
 	at := tokenAt{first: -1}
@@ -127,19 +109,12 @@ func locate(t *testing.T, rows [][]rune, token string) tokenAt {
 	return at
 }
 
-// drag is how a terminal copies rows over a token: a line at a time, from
-// its first character to its last, the first row from there to its end, the
-// rows between whole and the last from its start, or, whole, every row it's
-// on, whole; or, where block is set, the same columns of every row it's on,
-// from a to b, as block has them. Each row's trailing blanks are kept, as
-// some terminals keep them, or trimmed, as others do.
 type drag struct {
 	name           string
 	whole, trimmed bool
 	block          func(at tokenAt) (a, b int)
 }
 
-// copyOff is what d copies of rows over the token at.
 func (d drag) copyOff(rows [][]rune, at tokenAt) string {
 	var lines []string
 	for y := at.first; y <= at.last; y++ {
@@ -165,11 +140,6 @@ func (d drag) copyOff(rows [][]rune, at tokenAt) string {
 	return strings.Join(lines, "\n")
 }
 
-// drags are the ways a test copies the token off its card: a line at a
-// time, from its first character to its last, or its rows whole; and as a
-// block, inside the card, from its gutter to its right edge, from edge to
-// edge, and from just after its gutter; each trailing blanks kept and
-// trimmed.
 func drags() []drag {
 	ways := []drag{
 		{name: "start to end"},
@@ -188,16 +158,6 @@ func drags() []drag {
 	return all
 }
 
-// A token made but unsaved, copied off its card, is taken whole by the
-// paste card, whatever the page shows either side of the card, and whatever
-// the terminal's size: a line at a time, as a terminal copies by default,
-// from its first character to its last, or its rows whole; or a block,
-// inside the card, from its gutter to its right edge, from edge to edge, or
-// from just after its gutter; trailing blanks kept or trimmed; through the
-// paste card's field, which leaves the line breaks out, and given to setup
-// with them. A copy holding the token
-// twice is refused. On the phone's 73×61, setup says to make the terminal
-// larger, so there's no card to copy from.
 func TestATokenCopiedOffItsCardIsTakenWhole(t *testing.T) {
 	ends := map[string]setup.Tokened{
 		"unread":    {Result: setup.TokenUnread, Shown: []string{"Your OAuth token (valid for 1 year):", madeWhole, "Store this token securely. You won't be able to see it again."}},

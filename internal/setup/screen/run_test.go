@@ -26,9 +26,6 @@ func TestRunRefusesAnOutputThatIsntATerminal(t *testing.T) {
 	}
 }
 
-// standingTillCancelled is setup's steps whose Standing holds on until its
-// context is cancelled, saying it's started, and once it's cancelled, ends
-// only once it's let go.
 type standingTillCancelled struct {
 	*fakeSteps
 	started, cancelled, release chan struct{}
@@ -77,8 +74,6 @@ func TestRunEndsEveryJobBeforeItReturns(t *testing.T) {
 	}
 }
 
-// settingTillReleased is setup's steps whose SetDay says it's started, and
-// ends only once it's let go, saying it has.
 type settingTillReleased struct {
 	*fakeSteps
 	started, release, ended chan struct{}
@@ -141,9 +136,6 @@ func TestQWhileTheDayIsSetLeavesOnceTheWriteHasEnded(t *testing.T) {
 	}
 }
 
-// Left with q, setup's screen puts the terminal's background back, then,
-// once it has written its last, throws away what was typed and never read,
-// once.
 func TestRunPutsTheBackgroundBackAndSaysHowSetupWasLeft(t *testing.T) {
 	cfg := Config{Steps: newFakeSteps(), Step: dashboard.SetupService, Pair: nord(t)}
 	var unread []string
@@ -157,7 +149,6 @@ func TestRunPutsTheBackgroundBackAndSaysHowSetupWasLeft(t *testing.T) {
 	thrownAwayOnceLast(t, unread, out)
 }
 
-// skillPanicking is setup's steps whose Skill panics.
 type skillPanicking struct {
 	*fakeSteps
 }
@@ -166,9 +157,6 @@ func (skillPanicking) Skill() (setup.Said, error) {
 	panic("a bug")
 }
 
-// A step's panic stops setup's screen, which puts the terminal's background
-// back, then, once it has written its last, throws away what was typed and
-// never read, once.
 func TestAStepsPanicStopsTheScreenAndPutsTheBackgroundBack(t *testing.T) {
 	cfg := Config{Steps: skillPanicking{newFakeSteps()}, Step: dashboard.SetupLink, Pair: nord(t)}
 	hooked := make(chan struct{})
@@ -189,8 +177,6 @@ func TestAStepsPanicStopsTheScreenAndPutsTheBackgroundBack(t *testing.T) {
 	thrownAwayOnceLast(t, unread, out)
 }
 
-// thrownAwayOnceLast fails t unless what was typed unread was thrown away
-// once, the screen's output then out, all it wrote.
 func thrownAwayOnceLast(t *testing.T, unread []string, out string) {
 	t.Helper()
 	if len(unread) != 1 || unread[0] != out {
@@ -203,8 +189,6 @@ func thrownAwayOnceLast(t *testing.T, unread []string, out string) {
 	}
 }
 
-// reviewPanicking is setup's steps whose Review panics once the screen has
-// settled, so the background is set to be put back.
 type reviewPanicking struct {
 	*fakeSteps
 	settled chan struct{}
@@ -231,20 +215,10 @@ func TestAPanicAsTheScreenOpensIsLoggedAndPutsTheBackgroundBack(t *testing.T) {
 	}
 }
 
-// darkAnswer is a terminal's answer that its background is #1a1b26.
 const darkAnswer = "\x1b]11;rgb:1a1a/1b1b/2626\x07"
 
-// terminal is how a test's terminal acts as setup's screen runs on it: it
-// answers the screen's question of its background with answer, "" for
-// none, and once the screen has settled, closing settled, where it's set,
-// and once ready, where it's set, it types keys; then once thenReady, where
-// it's set, it types then; then once lastReady, where it's set, it types
-// last. It tells saw, where it's set, each message the screen takes in,
-// before it does. Once the screen has gone, the moment to say what setup's
-// finishing comes as moment, given the jobs run waits for, has it, never
-// where it's nil; wrote, where it's set, is told of each write to the
-// terminal; and unread, where it's set, notes what the screen had written
-// each time it threw away what was typed unread.
+// terminal types keys, then and last once ready, thenReady and lastReady close: a nil one
+// doesn't wait. A nil moment never says setup is finishing.
 type terminal struct {
 	answer, keys, then, last    string
 	ready, thenReady, lastReady <-chan struct{}
@@ -255,20 +229,15 @@ type terminal struct {
 	unread                      *[]string
 }
 
-// runUntil runs setup's screen of cfg on a terminal acting as term does,
-// until it stops, as runIn has it, under the test's context.
 func runUntil(t *testing.T, cfg Config, term terminal) (Left, string, error) {
 	t.Helper()
 	return runIn(t, t.Context(), cfg, term)
 }
 
-// runIn runs setup's screen of cfg under ctx on a terminal acting as term
-// does, until it stops. It returns how setup was left, what the screen
-// wrote, and how it stopped.
 func runIn(t *testing.T, ctx context.Context, cfg Config, term terminal) (Left, string, error) {
 	t.Helper()
-	// Bubble Tea reads these itself: set, they have it write a trace, or a
-	// log of a panic it recovers from in the working directory.
+	// Bubble Tea reads these itself: set, they have it write a trace, or a panic log in the working
+	// directory.
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
 	out := lockedBuffer{wrote: term.wrote}
@@ -323,8 +292,6 @@ func runIn(t *testing.T, ctx context.Context, cfg Config, term terminal) (Left, 
 	return left, out.String(), err
 }
 
-// lockedBuffer is a buffer Bubble Tea's goroutines can all write to,
-// telling wrote, where it's set, of each write.
 type lockedBuffer struct {
 	mu    sync.Mutex
 	buf   bytes.Buffer
@@ -346,9 +313,6 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// holdingTold notes what Holding is told: how many times, and whether it was
-// first told only once the screen had left the alternate screen, which
-// Bubble Tea does as it gives the terminal back.
 type holdingTold struct {
 	mu                sync.Mutex
 	told              int
@@ -376,17 +340,11 @@ func (h *holdingTold) state() (told int, leftAlt, lateTold bool) {
 	return h.told, h.leftAlt, h.lateTold
 }
 
-// Holding is told as the screen goes with a token's making in hand, which
-// Run may give back, before Bubble Tea gives the terminal back, where a
-// ctrl+c is an interrupt again; where Bubble Tea passes its filter by, as
-// the context ending does, as Run returns.
 func TestHoldingIsToldAsTheScreenGoesWithATokensMakingInHand(t *testing.T) {
 	tests := []struct {
-		name string
-		// ctrlC leaves by ctrl+c, else the context ends.
+		name  string
 		ctrlC bool
-		// late is whether Holding may first be told once the terminal is
-		// given back.
+		// late allows Holding to be first told after the terminal is given back.
 		late bool
 	}{
 		{name: "ctrl+c", ctrlC: true},
@@ -465,10 +423,6 @@ func TestATokensMakingIsInHandWhileItsCardIsOpenOrThePasteCardOpenedFromIt(t *te
 	}
 }
 
-// Bubble Tea's filter tells Holding of the screen quitting, or interrupted
-// from outside, as an interrupt sent to the process during the screen is,
-// with a token's making in hand, and of nothing else; and passes every
-// message on to heed.
 func TestTheFilterTellsHoldingOfAQuitOrAnInterruptWithATokensMakingInHand(t *testing.T) {
 	inHand := Model{token: &tokenCard{}}
 	tests := []struct {
