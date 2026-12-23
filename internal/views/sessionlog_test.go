@@ -12,10 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The log lists every session of the period, whatever its project: those
-// running first, then those ended, the latest ended first, each rowed as
-// its project's SESSIONS rows it, its project named as Projects names the
-// project's row, and every session's totals as Projects' every project's.
 func TestTheLogRowsEverySessionOfThePeriodAsItsProjectRowsIt(t *testing.T) {
 	in := projectsIn(views.LengthThisWeek.Now(), now, listedRunning(repoSession, "/code/switchboard", "/code/switchboard"))
 	days := heldDays(now, projectsWorld()...)
@@ -45,31 +41,20 @@ func TestTheLogRowsEverySessionOfThePeriodAsItsProjectRowsIt(t *testing.T) {
 	}
 }
 
-// The sessions of the log's tests beside the projects': one asked of across
-// midnight, one with requests yesterday and a token count alone today, and
-// one with a token count alone today.
 const (
 	overnightSession  = "0e000000-0000-4000-8000-000000000001"
 	yesterdaysSession = "0c000000-0000-4000-8000-000000000002"
 	countOnlySession  = "0d000000-0000-4000-8000-000000000003"
 )
 
-// counted is a token count of the session given, in dir, at at: a line of
-// no request.
 func counted(session, dir string, at time.Time) ledger.Line {
 	return ledger.Line{At: at.UTC(), Request: session + "-count-" + at.Format(time.TimeOnly), Session: session, Kind: ledger.KindCount, Dir: dir, Account: "work", Model: opus, Status: 200}
 }
 
-// routedOn is the session given as the router lists it, its Claude Opus 5.5
-// on work, in dir.
 func routedOn(id, dir string) status.Session {
 	return status.Session{ID: id, Assignments: []status.Assignment{{Model: opus, Account: "work", Dir: dir, Project: dir, Reason: "sticky", AssignedAt: now, LastSeen: now}}}
 }
 
-// todaysListAndLog are today's List of the lines given at now, as the verbs
-// build it, of the sessions running given, as the router lists them; and
-// today's log of the same lines, their days read as the watch reads them,
-// over that List.
 func todaysListAndLog(lines []ledger.Line, running ...status.Session) (views.SessionList, views.SessionLog) {
 	l := sessionsLedger(lines, now)
 	list := views.ListSessions(views.SessionSources{Running: running, Ledger: l, Prices: ledger.Pricing, Now: now})
@@ -77,7 +62,6 @@ func todaysListAndLog(lines []ledger.Line, running ...status.Session) (views.Ses
 	return list, days.SessionLog(projectsIn(views.LengthToday.Now(), now, list.Sessions...))
 }
 
-// linesOf are the lines the requests given hold.
 func linesOf(held ...ledger.Held) []ledger.Line {
 	lines := make([]ledger.Line, len(held))
 	for i, h := range held {
@@ -86,11 +70,7 @@ func linesOf(held ...ledger.Held) []ledger.Line {
 	return lines
 }
 
-// Today's log is today's List, row for row, built of the same lines: the
-// session running, then the one that ended today; none ended on a day gone;
-// none with no request today that the router doesn't list, as one whose
-// line today, after midnight, is a token count, its requests yesterday's,
-// which never shows as ended yesterday, nor one of a token count alone.
+// The token count after midnight must not show yesterday's session as ended yesterday.
 func TestTodaysLogIsTodaysList(t *testing.T) {
 	lines := slices.Concat(
 		linesOf(projectAsks(repoSession, "/code/switchboard", "/code/switchboard", "work", october(7, 10, 0), october(7, 11, 0))...),
@@ -117,9 +97,6 @@ func TestTodaysLogIsTodaysList(t *testing.T) {
 	}
 }
 
-// A session running across midnight starts at its first request, yesterday,
-// on the log and on its project's SESSIONS alike, the List listing it from
-// today's lines, not at today's first.
 func TestASessionAcrossMidnightStartsTheDayBefore(t *testing.T) {
 	lines := linesOf(projectAsks(overnightSession, "/code/switchboard", "/code/switchboard", "work", october(6, 23, 30), october(7, 0, 30))...)
 	list, log := todaysListAndLog(lines, routedOn(overnightSession, "/code/switchboard"))
@@ -135,10 +112,6 @@ func TestASessionAcrossMidnightStartsTheDayBefore(t *testing.T) {
 	}
 }
 
-// A session the List lists as neither running nor ended, as one the stream
-// told of before the router lists it, is ruled by the day of its last
-// request, yesterday's, among those of its day in the List's order, never
-// apart from them.
 func TestASessionNeitherRunningNorEndedIsRuledByItsLastRequestsDay(t *testing.T) {
 	asking := views.ListedSession{Session: yesterdaysSession, Dir: "/code/client", Activity: views.Activity{Doing: views.Asking}, Ended: october(6, 20, 0), Requests: 1}
 	days := heldDays(now, slices.Concat(
@@ -158,10 +131,6 @@ func TestASessionNeitherRunningNorEndedIsRuledByItsLastRequestsDay(t *testing.T)
 	}
 }
 
-// Projects, a project's SESSIONS and the log count the same sessions of the
-// period: each running now, whether or not it made a request in it, and
-// each with a request in it; never one that doesn't run whose lines in it
-// are all token counts. A project of such sessions alone has no row.
 func TestProjectsAndTheLogCountTheSameSessionsOfThePeriod(t *testing.T) {
 	days := heldDays(now, slices.Concat(
 		projectAsks(repoSession, "/code/switchboard", "/code/switchboard", "work", october(7, 9, 0)),
@@ -193,8 +162,6 @@ func TestProjectsAndTheLogCountTheSameSessionsOfThePeriod(t *testing.T) {
 	}
 }
 
-// relisted are the sessions given, the one with the given id doing as a
-// says.
 func relisted(listed []views.ListedSession, id string, a views.Activity) []views.ListedSession {
 	listed = slices.Clone(listed)
 	for i := range listed {
@@ -205,9 +172,6 @@ func relisted(listed []views.ListedSession, id string, a views.Activity) []views
 	return listed
 }
 
-// Live tells what a session running is doing as a build of the List afresh
-// would, on the page, a project's page and the log; and changes nothing
-// where the List tells alike of each, however far its answer has streamed.
 func TestLiveTellsWhatASessionRunningDoesAsABuildWould(t *testing.T) {
 	days := heldDays(now, projectsWorld()...)
 	listed := []views.ListedSession{listedRunning(repoSession, "/code/switchboard", "/code/switchboard"), listedRunning(ownSession, "/code/own/api", "/code/own/api")}

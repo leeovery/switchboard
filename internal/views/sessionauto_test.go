@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A session's auto is where the router would send its next request were its
-// own pin cleared, as it lists the session: of the model naming it, never
-// another model's; none where it lists the session not, or can't say.
 func TestASessionsAutoIsTheRoutersOfTheModelNamingIt(t *testing.T) {
 	seat := func(model, account, auto string, seen time.Duration) status.Assignment {
 		return status.Assignment{Model: model, Account: account, Auto: auto, Reason: "sticky", LastSeen: now.Add(-seen)}

@@ -12,40 +12,25 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// These tests read the module's source, so a drawing package can't add up
-// what views sums, rather than read the sum views gives, without failing
-// here. They hold the facts summed alone, never a sum in general: a width or
-// a row's place is the drawing's own arithmetic. They judge an operand, so a
-// sum over a range of what a function gives, as a trace's cells added column
-// by column, isn't caught.
+// A drawing package must read a sum from views, not add it up again. Only facts summed are held,
+// not arithmetic such as widths. It judges an operand, so a sum over a range of a function's
+// results isn't caught.
 
-// summedInViews are what views sums, by what's summed, each with the sum
-// that owns it: a drawing package adds none of them with + or +=.
 var summedInViews = map[string]string{
-	// An account's moves over a period, in and out together, or every
-	// account's.
-	"views.AccountTotals.MovedOn":  "views.AccountTotals.Moves",
-	"views.AccountTotals.MovedOff": "views.AccountTotals.Moves",
-	// The sessions on the pool's accounts, each counted as SessionsOn
-	// counts it, and as ROUTING holds each account's.
+	"views.AccountTotals.MovedOn":       "views.AccountTotals.Moves",
+	"views.AccountTotals.MovedOff":      "views.AccountTotals.Moves",
 	"views.SessionsOn":                  "views.PoolSessions",
 	"status.AccountNow.Sessions":        "views.PoolSessions",
 	"dashboard.accountRouting.sessions": "views.PoolSessions",
-	// The pool's requests, its accounts' together.
-	"views.Trace.Rate": "views.Traces.Pool",
+	"views.Trace.Rate":                  "views.Traces.Pool",
 }
 
-// summedSays says how adding up what's summed breaks the rule, and its owner.
 func summedSays(name, owner string) string {
 	return "adds up " + name + "; read " + owner + ", the sum's one owner"
 }
 
-// summedGoneFix says how to fix a name of summedInViews the module no longer
-// declares.
 const summedGoneFix = "name what took its place in summedInViews in internal/views/sumguard_test.go"
 
-// summedGoneSays says how a name of summedInViews that's gone breaks the
-// guard, which would pass whatever adds up what took its place.
 func summedGoneSays(name string) string {
 	return name + ": summedInViews names it, but the module declares no such field or function; " + summedGoneFix
 }
@@ -90,11 +75,6 @@ func TestTheSumsGuardFindsWhatItGuardsAgainst(t *testing.T) {
 	}
 }
 
-// sumsBreaches are where the non-test files of the packages in dirs, of the
-// module at root with the given path, add up one of summed, by Names' name,
-// with + or +=: an operand that reads the field named, through any struct
-// embedding its own, or calls the function named. An operand that's worked
-// out of one, as a call given it is, isn't adding it up.
 func sumsBreaches(t *testing.T, root, module string, dirs []string, summed map[string]string) []string {
 	t.Helper()
 	names := sourcecheck.NamesIn(module)
@@ -122,9 +102,6 @@ func sumsBreaches(t *testing.T, root, module string, dirs []string, summed map[s
 	return append(sourcecheck.Check(t, root, module, rule, dirs, sourcecheck.Allowance{}), summedGone(t, root, module, summed)...)
 }
 
-// summedGone are how each name of summed, and each owner, that the module at
-// root with the given path doesn't declare, as a field or a function of the
-// package it names, breaks the guard, in order.
 func summedGone(t *testing.T, root, module string, summed map[string]string) []string {
 	t.Helper()
 	named := make(map[string]bool)
@@ -147,9 +124,6 @@ func summedGone(t *testing.T, root, module string, summed map[string]string) []s
 	return gone
 }
 
-// summedNamed names what the operand e is, as Names names it, through any
-// conversion: the field it reads, by the type declaring it, or the function
-// it calls; "" where it's neither.
 func summedNamed(e ast.Expr, info *types.Info, names sourcecheck.Names) string {
 	if call, ok := ast.Unparen(e).(*ast.CallExpr); ok {
 		if info.Types[call.Fun].IsType() && len(call.Args) == 1 {
@@ -173,9 +147,6 @@ func summedNamed(e ast.Expr, info *types.Info, names sourcecheck.Names) string {
 	return ""
 }
 
-// fieldDeclared names the field sel reads by the type declaring it, as
-// "status.AccountNow.Sessions", through each struct embedded on the way: ""
-// where that's no named struct of the module's internal packages.
 func fieldDeclared(sel *types.Selection, names sourcecheck.Names) string {
 	t, path := sel.Recv(), sel.Index()
 	for _, index := range path[:len(path)-1] {
@@ -192,12 +163,6 @@ func fieldDeclared(sel *types.Selection, names sourcecheck.Names) string {
 	return ""
 }
 
-// sumsFixture is a module whose views sums moves and rates, and a dashboard
-// that adds them up itself each way the guard finds: a field with +, a
-// field promoted through an embedding struct with +=, a method's call, one
-// operand of three, a field and a call converted, and a field of the
-// dashboard's own the guard names; beside what keeps the rule: the sum views
-// gives, a width worked out of a field, and a field of its own of the name.
 var sumsFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/views/views.go": `package views

@@ -8,32 +8,19 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// ShownName is what names a session on Sessions and Projects, as ShownName
-// gives it: Name, cleaned, as what came from elsewhere is; Worktree, set
-// where it's the name of the worktree the session runs in, which the
-// dashboard marks; and ID, the session's id as status.ShownID gives it,
-// where another row of its list shows the same project and name, which the
-// dashboard sets after the name to tell the two apart: "" where none does.
+// ID is set only where another row of the list shows the same project and name, else "".
 type ShownName struct {
 	Name     string
 	Worktree bool
 	ID       string
 }
 
-// ShownName names the session, as Sessions' List and a project's SESSIONS
-// name one, as shownName has it.
 func (s ListedSession) ShownName() ShownName {
 	shown, _ := s.shownName()
 	return shown
 }
 
-// shownName names the session: by the name of the terminal session it was
-// started in; else, where it runs in a worktree Claude Code made, as
-// status.WorktreeName finds it, by the worktree's name; else by its id, as
-// status.ShownID gives it, as the rest of the dashboard names a session,
-// byID saying so. It never names a session by its directory: that's the
-// project's, which the List shows beside it, and a project's SESSIONS above
-// it.
+// It never names a session by its directory: that's the project's name, shown beside it already.
 func (s ListedSession) shownName() (shown ShownName, byID bool) {
 	if name := prose.Clean(s.Name); name != "" {
 		return ShownName{Name: name}, false
@@ -44,9 +31,6 @@ func (s ListedSession) shownName() (shown ShownName, byID bool) {
 	return ShownName{Name: status.ShownID(s.Session)}, true
 }
 
-// ShownName names the session as its ListedSession's ShownName does, its id
-// as long as IDCells says: as its name where it's named by its id, and after
-// its name where Twinned says another row of its list shows alike.
 func (s PeriodSession) ShownName() ShownName {
 	shown, byID := s.shownName()
 	id := prose.Truncate(prose.Clean(s.Session), max(s.IDCells, status.IDShown))
@@ -59,11 +43,6 @@ func (s PeriodSession) ShownName() ShownName {
 	return shown
 }
 
-// toldApart tells apart the rows given that would show alike: those that
-// show the same project and name as another, as their ProjectName and
-// ShownName show them, each marked Twinned, to show its id after its name;
-// and those of one project each named by its id. Each of either shows as
-// much of its id as tells it from the rest of them, as idCellsApart has it.
 func toldApart(rows []PeriodSession) {
 	type alike struct {
 		project, name string
@@ -92,10 +71,7 @@ func toldApart(rows []PeriodSession) {
 	}
 }
 
-// idCellsApart are how many characters of each of the ids given, cleaned,
-// tell it from every other: one past the longest start it shares with
-// another, status.IDShown at the least and the whole id at the most, as two
-// ids alike throughout can't be told apart.
+// Ids alike throughout can't be told apart, so each shows whole.
 func idCellsApart(ids []string) []int {
 	cleaned := make([][]rune, len(ids))
 	for i, id := range ids {
@@ -120,7 +96,6 @@ func idCellsApart(ids []string) []int {
 	return cells
 }
 
-// sharedStart is how many characters a and b start alike.
 func sharedStart(a, b []rune) int {
 	n := 0
 	for n < len(a) && n < len(b) && a[n] == b[n] {
@@ -129,9 +104,6 @@ func sharedStart(a, b []rune) int {
 	return n
 }
 
-// projectNamedAlone names the project with the given path as Projects names
-// one shown alone, uncut, as status.ProjectNames has it: none of temporary
-// folders, nor of "".
 func projectNamedAlone(project string) string {
 	if project == status.TemporaryFolders {
 		return ""
@@ -142,7 +114,6 @@ func projectNamedAlone(project string) string {
 	return ""
 }
 
-// place is where the session runs, as the List has it.
 func (s ListedSession) place() sessionPlace {
 	return sessionPlace{dir: s.Dir, project: s.Project, name: s.Name}
 }

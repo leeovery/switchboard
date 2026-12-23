@@ -11,29 +11,20 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// ultraAccount is the account with the given id read at stackAt as a
-// verified Ultra account reads: its week alone, a third used, no 5-hour
-// window.
 func ultraAccount(id string) status.Account {
 	return weekAccount(id, stackAt, 0.3, stackAt.Add(3*quota.Day))
 }
 
-// fiveHourAccount is the account with the given id read at stackAt with its
-// week and a 5-hour window, a fifth used, resetting in two hours.
 func fiveHourAccount(id string) status.Account {
 	return weekAccount(id, stackAt, 0.3, stackAt.Add(3*quota.Day), func(a *status.Account) {
 		a.Windows = append(a.Windows, quota.Window{Key: claude.FiveHourWindow, Label: "5-hour", Utilization: 0.2, ResetsAt: stackAt.Add(2 * time.Hour)})
 	})
 }
 
-// unreadAccount is the account with the given id, its token set, nothing
-// read of it yet.
 func unreadAccount(id string) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true}
 }
 
-// windowsMoment is the moment at stackAt of the router's document of the
-// accounts given, the global pin naming those pinned, where it names any.
 func windowsMoment(pinned []string, accounts ...status.Account) status.Moment {
 	doc := status.Document{GeneratedAt: stackAt, Source: status.SourceRouter, Router: status.Health{Healthy: true}, Accounts: accounts}
 	if len(pinned) > 0 {
@@ -42,8 +33,6 @@ func windowsMoment(pinned []string, accounts ...status.Account) status.Moment {
 	return doc.WorkedOut(claude.Policy()).At(stackAt, claude.Policy())
 }
 
-// Runway's lanes judge the week, the first window lasting longer than a day
-// that every model shares, whatever else the accounts have or lack.
 func TestRunwaysLanesJudgeTheWeek(t *testing.T) {
 	for _, accounts := range [][]status.Account{
 		{ultraAccount("work"), ultraAccount("personal")},
@@ -56,17 +45,6 @@ func TestRunwaysLanesJudgeTheWeek(t *testing.T) {
 	}
 }
 
-// Lanes judging the 5-hour have a lane for each account that has or may have
-// a 5-hour window, none for one that lacks it, as a verified Ultra account
-// does; judging the week, a lane for every account. The pool's lane is of the
-// window's Of, the pool's accounts that have it, where the pool keeps the
-// window, as a pin of one does; else, before any reports the window, of its
-// accounts with lanes, where the pool doesn't lack the window, as status's
-// PoolLacks has it, as a pin of one not read yet doesn't. It goes where
-// there's no pool, as with one account, or where the pool lacks the window,
-// as with a pin naming one account that has it and one that doesn't; never
-// for one lane alone, as a pin of the one account left with the window keeps
-// it.
 func TestLanesJudgingAWindowListOnlyTheAccountsThatHaveIt(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -7,11 +7,6 @@ import (
 	"time"
 )
 
-// A story's rates are counted of its columns' time, each a mean over the
-// minutes it spans, as counting every request into its minute counts them:
-// over stories of many idle gaps, their oldest merged at narrow widths so a
-// fold hides requests, sealed and open alike, some requests sent at the very
-// start of a minute, among them some a fold ends on.
 func TestAStorysRatesAreItsRequestsCountedIntoTheirMinutes(t *testing.T) {
 	onEdge, foldsOnEdge := 0, 0
 	for seed := range uint64(40) {
@@ -44,10 +39,6 @@ func TestAStorysRatesAreItsRequestsCountedIntoTheirMinutes(t *testing.T) {
 	}
 }
 
-// storyOfGaps is a story of bursts of requests drawn from r, some an idle
-// hour or more apart, folded where they are, each fold ending on the first
-// request after it, its oldest sealed and the rest open; now and then a
-// request is sent at the start of a minute, as onMinute has it.
 func storyOfGaps(r *rand.Rand) Story {
 	at := time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
 	var times []time.Time
@@ -72,8 +63,6 @@ func storyOfGaps(r *rand.Rand) Story {
 	}
 }
 
-// onMinute is t, or one time in four, as r draws it, the start of the
-// minute after the one t falls in.
 func onMinute(r *rand.Rand, t time.Time) time.Time {
 	if r.IntN(4) > 0 {
 		return t
@@ -81,9 +70,6 @@ func onMinute(r *rand.Rand, t time.Time) time.Time {
 	return t.Truncate(time.Minute).Add(time.Minute)
 }
 
-// ratesCounted are the rates of the columns sc lays, of the times given, as
-// counting each into the minute it falls in, but those a fold hides, and
-// each column's mean over the minutes it spans, counts them.
 func ratesCounted(sc storyScale, sent SentTimes) []float64 {
 	perMinute := make([]int, sc.total+1)
 	for t := range sent.All() {

@@ -14,16 +14,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Windows are each account's every window's readings over the days asked
-// for, as the readings history holds them: what Graphs, and a day Runway
-// steps back to, draw from.
 type Windows struct {
 	Windows []WindowReadings `json:"windows"`
 }
 
-// WindowReadings are an account's window's readings, in the order they were
-// read: one each time the window's use, its reset or its status changed, or
-// the reserve the router held its account to.
+// A reading is recorded each time a window's use, reset, status or held reserve changes.
 type WindowReadings struct {
 	Account string `json:"account"`
 	status.AccountName
@@ -31,9 +26,7 @@ type WindowReadings struct {
 	Readings []WindowReading `json:"readings"`
 }
 
-// WindowReading is a reading of a window as the readings history holds it,
-// but for the account and the window, which its WindowReadings name: its
-// Reserve nil where the history recorded none.
+// Nil where the history recorded none.
 type WindowReading struct {
 	At          time.Time       `json:"at"`
 	Utilization float64         `json:"utilization"`
@@ -43,11 +36,6 @@ type WindowReading struct {
 	Reserve     *float64        `json:"reserve,omitempty"`
 }
 
-// NewWindows builds the Windows of the local days from from's to today's,
-// now the time now, as history reads them: the configured accounts' first,
-// in the config's order, then any other's, by id, each one's windows in
-// quota's order, as history --json gives them; Listed has them as its text
-// lists them.
 func NewWindows(history Readings, accounts config.Accounts, from, now time.Time) Windows {
 	type window struct{ account, key string }
 	held := make(map[window][]WindowReading)
@@ -67,7 +55,6 @@ func NewWindows(history Readings, accounts config.Accounts, from, now time.Time)
 	return windows
 }
 
-// Named are the windows' readings, each account named as n names it.
 func (w Windows) Named(n status.Namer) Windows {
 	named := Windows{Windows: slices.Clone(w.Windows)}
 	for i, r := range named.Windows {
@@ -76,9 +63,6 @@ func (w Windows) Named(n status.Namer) Windows {
 	return named
 }
 
-// Listed are the windows' readings as the verbs' text lists them: each
-// account's together, the accounts in their order, each one's windows in the
-// order of care, as status.CompareWindows has it by Claude's policy.
 func (w Windows) Listed() []WindowReadings {
 	place := make(map[string]int)
 	for i, r := range w.Windows {
@@ -92,8 +76,6 @@ func (w Windows) Listed() []WindowReadings {
 	})
 }
 
-// byConfig orders accounts' ids as the config orders the accounts, those it
-// doesn't configure after, by id.
 func byConfig(accounts config.Accounts) func(a, b string) int {
 	place := func(id string) int {
 		if i := accounts.Index(id); i >= 0 {

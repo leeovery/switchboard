@@ -11,26 +11,18 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// tracedAt is when the traces' tests draw: the frames' moment, 14:42:07,
-// 7 seconds into a 30-second slice of a trace 60 cells wide, as at 160
-// columns.
+// 7 seconds into a 30-second slice of a trace 60 cells wide.
 var tracedAt = time.Date(2026, 10, 1, 14, 42, 7, 0, time.UTC)
 
-// The sample sessions the traces' tests count, each a Claude Code session's.
 const (
 	tracedC61B = "c61b2f0a-1d4e-4c8b-9a37-5e0f6b8d2c41"
 	tracedD28C = "d28c5e17-3a9b-4f60-8c21-7e4d9b0a6f13"
 )
 
-// sentAgo is a request of the session given going out on the account
-// given, ago before tracedAt.
 func sentAgo(request, session, account string, ago time.Duration) views.Told {
 	return views.Told{Request: request, Session: session, Account: account, Sent: tracedAt.Add(-ago)}
 }
 
-// requestLine is the ledger's line of a message of the session given, which
-// went upstream attempts times, the client getting its answer from the
-// account given, having arrived ago before tracedAt.
 func requestLine(request, session, account string, attempts int, ago time.Duration) ledger.Held {
 	return ledger.Held{
 		At: tracedAt.Add(-ago), Request: request, Kind: ledger.KindMessage, Session: session,
@@ -38,14 +30,11 @@ func requestLine(request, session, account string, attempts int, ago time.Durati
 	}
 }
 
-// kindOf is l, of the kind given.
 func kindOf(l ledger.Held, kind string) ledger.Held {
 	l.Kind = kind
 	return l
 }
 
-// sentTimes are the trace's requests, each as long before tracedAt as it
-// went.
 func sentTimes(t views.Trace) []time.Duration {
 	ago := make([]time.Duration, len(t.Sent))
 	for i, at := range t.Sent {
@@ -55,10 +44,8 @@ func sentTimes(t views.Trace) []time.Duration {
 }
 
 func TestEachCellIsTheMeanOfFourSamplesOfRequestsAMinuteAcrossItsSlice(t *testing.T) {
-	// 60 cells over 30 minutes are 30 seconds each, the clock's: the newest
-	// from 14:42:00, the one before from 14:41:30. Each sample counts the
-	// requests of the minute to it, itself included, at the end of each
-	// quarter of its cell's slice.
+	// 60 cells over 30 minutes are 30 seconds each, each sampled at the end of each quarter,
+	// counting the minute to the sample, itself included.
 	trace := views.Trace{Sent: []time.Time{
 		time.Date(2026, 10, 1, 14, 41, 0, 0, time.UTC),
 		time.Date(2026, 10, 1, 14, 41, 40, 0, time.UTC),
@@ -68,10 +55,8 @@ func TestEachCellIsTheMeanOfFourSamplesOfRequestsAMinuteAcrossItsSlice(t *testin
 	if len(cells) != 60 {
 		t.Fatalf("the trace 60 cells wide has %d, want 60", len(cells))
 	}
-	// 14:40:30 to 14:41:00 samples 14:41:00 alone after the first request;
-	// 14:41:00 to 14:41:30 has it at each sample; 14:41:30 to 14:42:00 has
-	// it at 37.5s, both at 45s and 52.5s, and the second alone at 14:42:00,
-	// the first a minute old; the newest, at 14:42:07, has the second.
+	// 14:41:00 samples only the first request; 14:41:00-30 has it at each sample; 14:41:30-42:00
+	// has it once, both twice, then the second alone, the first a minute old.
 	want := []float64{0, 0.25, 1, 1.5, 1}
 	if got := cells[55:]; !slices.Equal(got, want) {
 		t.Errorf("the trace's newest cells are %v, want %v", got, want)
@@ -82,8 +67,6 @@ func TestEachCellIsTheMeanOfFourSamplesOfRequestsAMinuteAcrossItsSlice(t *testin
 }
 
 func TestTheNewestCellsSamplesYetToComeAreTakenAtNow(t *testing.T) {
-	// Three requests in the minute to 14:42:07: the newest cell, of 14:42:00
-	// to 14:42:30, has its four samples at now, so it shows the rate.
 	trace := views.Trace{Sent: []time.Time{
 		tracedAt.Add(-50 * time.Second), tracedAt.Add(-5 * time.Second), tracedAt,
 	}}
@@ -109,9 +92,6 @@ func TestTheRateIsTheRequestsOfTheLastMinute(t *testing.T) {
 	}
 }
 
-// The pool's trace is its accounts' requests together, in the order sent,
-// so its rate and its cells are theirs added up: spare, left out of the
-// pool, counts for nothing.
 func TestThePoolsTraceIsItsAccountsTogether(t *testing.T) {
 	m := status.Moment{Accounts: []status.AccountNow{{ID: "work", InPool: true}, {ID: "side", InPool: true}, {ID: "spare", OutOfPool: true}}}
 	work := views.Trace{Sent: []time.Time{tracedAt.Add(-12 * time.Minute), tracedAt.Add(-2 * time.Minute), tracedAt.Add(-time.Second), tracedAt}}
@@ -137,7 +117,6 @@ func TestThePoolsTraceIsItsAccountsTogether(t *testing.T) {
 }
 
 func TestATraceStepsLeftACellAsItsSlicePasses(t *testing.T) {
-	// A request every 7 seconds, and a burst, over the last 40 minutes.
 	var trace views.Trace
 	for at := tracedAt.Add(-40 * time.Minute); !at.After(tracedAt); at = at.Add(7 * time.Second) {
 		trace.Sent = append(trace.Sent, at)
@@ -147,13 +126,10 @@ func TestATraceStepsLeftACellAsItsSlicePasses(t *testing.T) {
 	slices.SortFunc(trace.Sent, time.Time.Compare)
 
 	cells := trace.Cells(60, tracedAt)
-	// Within the slice, the cells stand still but the newest.
 	later := trace.Cells(60, tracedAt.Add(20*time.Second))
 	if !slices.Equal(later[:59], cells[:59]) {
 		t.Errorf("20 seconds on, within the newest's slice, the cells but the newest are\n%v\nwant them as they were\n%v", later[:59], cells[:59])
 	}
-	// A slice on, each cell has stepped left one, but the newest, whose
-	// slice has ended, filled in.
 	next := trace.Cells(60, tracedAt.Add(30*time.Second))
 	if !slices.Equal(next[:58], cells[1:59]) {
 		t.Errorf("a slice on, the cells are\n%v\nwant those before stepped left a cell\n%v", next[:58], cells[1:59])
@@ -161,10 +137,8 @@ func TestATraceStepsLeftACellAsItsSlicePasses(t *testing.T) {
 }
 
 func TestTheOldestCellCountsTheMinuteBeforeIt(t *testing.T) {
-	// The oldest cell's slice starts at 14:12:30, 30 minutes before the
-	// newest's ends: its samples at 14:12:37.5, 45 and 52.5 count a request
-	// at 14:12:00, 30 minutes and 7 seconds before now; its last, at
-	// 14:13:00, a minute after it, doesn't.
+	// The oldest slice starts at 14:12:30: its first three samples count the 14:12:00 request, the
+	// last, at 14:13:00, doesn't.
 	traces := views.Traces{}.Told([]views.Told{sentAgo("0a000001", tracedC61B, "side", 30*time.Minute+7*time.Second)}, tracedAt)
 	if got := traces.Accounts["side"].Cells(60, tracedAt)[0]; got != 0.75 {
 		t.Errorf("the oldest cell is %v, want 0.75", got)
@@ -176,9 +150,7 @@ func TestOnlyRequestsThatSpendQuotaAndWentUpstreamAreReadFromTheLines(t *testing
 		requestLine("0a000001", tracedC61B, "side", 1, 5*time.Minute),
 		kindOf(requestLine("0a000002", tracedC61B, "side", 1, 4*time.Minute), ledger.KindCheck),
 		kindOf(requestLine("0a000003", tracedC61B, "side", 1, 3*time.Minute), ledger.KindCount),
-		// The router answered it itself, as no account had room.
 		requestLine("0a000004", tracedC61B, "", 0, 2*time.Minute),
-		// Sent again on personal once work refused it.
 		requestLine("0a000005", tracedD28C, "personal", 2, time.Minute),
 		requestLine("0a000006", "", "side", 1, 30*time.Second),
 	}
@@ -218,7 +190,6 @@ func TestOnlyRequestsThatSpendQuotaAndWentUpstreamAreCountedFromTheStream(t *tes
 		sentAgo("0a000001", tracedC61B, "side", 5*time.Minute),
 		check,
 		count,
-		// Told of by an event that doesn't say it went upstream.
 		{Request: "0a000004", Session: tracedC61B, Account: "side", Heard: tracedAt},
 	}
 	traces := views.Traces{}.Told(told, tracedAt)
@@ -229,8 +200,6 @@ func TestOnlyRequestsThatSpendQuotaAndWentUpstreamAreCountedFromTheStream(t *tes
 
 func TestARequestIsCountedOnceWhicheverTellsOfItFirst(t *testing.T) {
 	sent := sentAgo("0a000001", tracedC61B, "side", 2*time.Minute)
-	// Its line says when it arrived, a moment before it went, and that it
-	// took 30 seconds.
 	written := requestLine("0a000001", tracedC61B, "side", 1, 2*time.Minute+200*time.Millisecond)
 	written.TotalMS = (30 * time.Second).Milliseconds()
 
@@ -264,10 +233,6 @@ func TestARequestIsCountedOnceWhicheverTellsOfItFirst(t *testing.T) {
 	}
 }
 
-// A router's ids are unique only while it runs: a line and a request the
-// stream told of are one request only where the stream's went out while the
-// line's was in flight, and two lines only where they're one line; another
-// run's request under the same id counts too.
 func TestARequestUnderTheIdOfAnotherRunsCountsToo(t *testing.T) {
 	earlier := requestLine("0a000001", tracedC61B, "side", 1, 20*time.Minute)
 	earlier.TotalMS = (30 * time.Second).Milliseconds()

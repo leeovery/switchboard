@@ -11,19 +11,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// A session's story holds the directory its last request to name one named,
-// and the project its last request to name either named, so its project is
-// always that of the directory named with it: a line from before run told a
-// project names none, and the session's project is then its directory's, as
-// status.ProjectOf has it.
 func TestAStoryHoldsTheProjectItsLastRequestToNameAPlaceNamed(t *testing.T) {
 	day := LedgerDay{Start: time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC), Date: "2026-10-07"}
 	steps := []struct {
-		name         string
-		dir, project string
-		// want are the story's directory and project once it has taken in
-		// the request, and wantProject the session's project, as
-		// status.ProjectOf finds it.
+		name                         string
+		dir, project                 string
 		wantDir, wantProject, wantOf string
 	}{
 		{
@@ -56,20 +48,14 @@ func TestAStoryHoldsTheProjectItsLastRequestToNameAPlaceNamed(t *testing.T) {
 	}
 }
 
-// A session's state a digest holds stores its project beside its directory,
-// and one stored before projects, holding none, restores with none: the
-// session's project is then its directory's, as status.ProjectOf has it, as
-// its lines, which named none, would give it read whole.
 func TestAStoredSessionKeepsItsProjectAndOneWithoutTakesItByTheDirectoryRule(t *testing.T) {
 	day := LedgerDay{Start: time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC), Date: "2026-10-07"}
 	next := LedgerDay{Start: day.Start.AddDate(0, 0, 1), Date: "2026-10-08"}
 	worktree := "~/Code/api/.claude/worktrees/fix-login"
 	tests := []struct {
 		name, project string
-		// wantKey is whether the stored state holds the project's key, and
-		// want the session's project once restored.
-		wantKey bool
-		want    string
+		wantKey       bool
+		want          string
 	}{
 		{name: "a project told", project: "~/Code/api", wantKey: true, want: "~/Code/api"},
 		{name: "none told, as before projects", want: "~/Code/api"},
@@ -111,11 +97,6 @@ func TestAStoredSessionKeepsItsProjectAndOneWithoutTakesItByTheDirectoryRule(t *
 	}
 }
 
-// A Log row names its session's directory and project from one place: the
-// event's, where it names a directory, its project with it, none where it
-// names none, as from a router before projects; else as the session's lines
-// last name them. A row never takes a project from the one and a directory
-// from the other.
 func TestALogRowsProjectComesFromWhereItsDirectoryDoes(t *testing.T) {
 	lines, web := place{dir: "~/Code/api/cmd", project: "~/Code/api"}, place{dir: "~/Code/web/.claude/worktrees/fix", project: "~/Code/web"}
 	tests := []struct {
@@ -140,7 +121,6 @@ func TestALogRowsProjectComesFromWhereItsDirectoryDoes(t *testing.T) {
 	}
 }
 
-// place is where a session ran: its directory and its project.
 type place struct {
 	dir, project string
 }

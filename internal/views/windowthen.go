@@ -8,21 +8,14 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// WindowThen is a window of an account as an answer read it, as the Log's
-// cards say one, a request's and an event's: its key; its name, as a
-// sentence has it, "5-hour" or "week"; its share used; and when it resets,
-// zero where that isn't known.
+// Resets is zero where unknown.
 type WindowThen struct {
 	Key, Name string
 	Use       float64
 	Resets    time.Time
 }
 
-// windowsThen are the windows an answer read, as claude.WindowsRead reads
-// them, each as WindowThen has it, named by names as an event's windows are,
-// or as status.NameOfKey names it where names is nil, in the order of care,
-// as status.CompareWindows has it by Claude's policy: none where it read
-// none.
+// A nil names falls back to status.NameOfKey.
 func windowsThen(windows []claude.WindowRead, names func(key string) string) []WindowThen {
 	named := eventFacts{name: names}
 	var then []WindowThen

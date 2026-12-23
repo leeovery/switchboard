@@ -9,10 +9,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// readLine is a line of a session as a turn's read gives it: its flight and
-// its turn facts, as mine reads them; and of a day read raw, the line,
-// decoded into its record only once the turn takes it, or of a day read
-// from its rows, its record, restored.
+// From a day read raw it carries the line, decoded only once the turn takes it; from a day's rows,
+// the record.
 type readLine struct {
 	flight
 	facts turnFacts
@@ -20,17 +18,14 @@ type readLine struct {
 	rec   *lineRecord
 }
 
-// rawLine is the line l, read raw.
 func rawLine(l ledger.Line) readLine {
 	return readLine{flight: flightOf(&l), facts: turnFactsOf(&l), line: l}
 }
 
-// restoredLine is the line r is the record of, restored from its day's rows.
 func restoredLine(r *lineRecord) readLine {
 	return readLine{flight: r.flight, facts: r.turnFacts(), rec: r}
 }
 
-// record is l's record: as it was restored, or decoded of its line.
 func (l *readLine) record() lineRecord {
 	if l.rec != nil {
 		return *l.rec
@@ -38,10 +33,7 @@ func (l *readLine) record() lineRecord {
 	return lineRecordOf(&l.line)
 }
 
-// linesOfTurn gives the lines of h's session that ReadTurn reads of the turn
-// t, through l, at w's now, newest first, as l's Session gives them: of
-// every day raw, where turnSpans gives no span; else of the turn's own days
-// and the horizon's, as turnDaysOf has them.
+// Newest first.
 func (w worked) linesOfTurn(l LedgerSession, t *turnTally) iter.Seq[readLine] {
 	spans := w.turnSpans(t)
 	if spans == nil {
@@ -51,21 +43,14 @@ func (w worked) linesOfTurn(l LedgerSession, t *turnTally) iter.Seq[readLine] {
 	return days.read(l.Session(w.h.id, days.rawSpans()...))
 }
 
-// turnDays are the days a turn's lines are read of: the turn's span and the
-// horizon's, as turnSpans has them; the days of the turn's span read from
-// their rows, the newest first; and the records of the session their rows
-// hold, newest first, as Session gives a session's lines.
 type turnDays struct {
 	turn, horizon ledger.Span
 	rowDays       []dayfile.Bounds
 	restored      []lineRecord
 }
 
-// turnDaysOf are the days the lines of a turn of the session with the given
-// id are read of, through l, its span turn and the horizon's given: each day
-// of the turn's before the one the horizon falls on from its rows, where
-// they stand, as rowsOfTurn reads them; the rest raw, the horizon's days,
-// today's among them, and those whose rows don't stand.
+// The turn's days before the horizon's are read from their rows where those stand. The horizon's
+// days, today's among them, and the rest are read raw.
 func turnDaysOf(l LedgerRows, id string, turn, horizon ledger.Span) turnDays {
 	d := turnDays{turn: turn, horizon: horizon}
 	before := dayfile.DateOf(horizon.From)
@@ -81,13 +66,7 @@ func turnDaysOf(l LedgerRows, id string, turn, horizon ledger.Span) turnDays {
 	return d
 }
 
-// rowsOfTurn are the records of the session with the given id the rows of
-// the local day with the given date hold, newest first, read of the chunks
-// whose meta says they may hold a line of the turn whose span is given, as
-// chunksMeeting chooses them by meets, and no other: reporting false, for
-// the day to be read raw, where its rows don't stand, as l's DayRows says, a
-// chunk's meta won't read, or a chunk read won't restore, as restoredChunks
-// has it.
+// Only chunks whose meta may hold a line of the turn are read. False has the day read raw.
 func rowsOfTurn(l LedgerRows, id, date string, turn ledger.Span) ([]lineRecord, bool) {
 	meeting, ok := chunksMeeting(l, date, func(m *chunkMeta) bool { return m.meets(id, turn) })
 	if !ok {
@@ -102,16 +81,12 @@ func rowsOfTurn(l LedgerRows, id, date string, turn ledger.Span) ([]lineRecord, 
 	return records, true
 }
 
-// rawSpans are the spans the lines of d's days not read from their rows are
-// read raw within, as Session reads them: the turn's, cut where each day
-// read from its rows falls, so none meets one, and the horizon's.
 func (d turnDays) rawSpans() []ledger.Span {
 	var spans []ledger.Span
 	from := d.turn.From
 	for _, day := range slices.Backward(d.rowDays) {
 		if from.Before(day.Start) {
-			// A span holds the instant it runs to, so this one ends an
-			// instant before the day starts.
+			// A span includes its end instant, so this one stops a nanosecond before the day.
 			spans = append(spans, ledger.Span{From: from, To: day.Start.Add(-time.Nanosecond)})
 		}
 		from = day.End
@@ -122,17 +97,11 @@ func (d turnDays) rawSpans() []ledger.Span {
 	return append(spans, d.horizon)
 }
 
-// read gives the lines of d's days, newest first, as Session gives them:
-// those raw gives, read within d's raw spans, as rawSpans has them, but of
-// the days read from their rows, whose records it gives in their place. So
-// each line is given once, by the day it arrived on, whatever day's file
-// holds it: one of a day read from its rows that raw gives, as the file of
-// a day beside it holds it, is passed over.
+// Each line is given once, by the day it arrived on: a raw line of a day read from rows, held in a
+// neighbouring day's file, is skipped.
 func (d turnDays) read(raw iter.Seq[ledger.Held]) iter.Seq[readLine] {
 	return func(yield func(readLine) bool) {
 		restored := d.restored
-		// restoredAfter gives those restored that arrived after at, reporting
-		// whether yield wanted more.
 		restoredAfter := func(at instant) bool {
 			for ; len(restored) > 0 && restored[0].at.compare(at) > 0; restored = restored[1:] {
 				if !yield(restoredLine(&restored[0])) {
@@ -153,8 +122,6 @@ func (d turnDays) read(raw iter.Seq[ledger.Held]) iter.Seq[readLine] {
 	}
 }
 
-// fromRows reports whether a line that arrived at at is of a day d reads
-// from its rows.
 func (d turnDays) fromRows(at time.Time) bool {
 	for _, day := range d.rowDays {
 		if day.Holds(at) {

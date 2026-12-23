@@ -7,13 +7,9 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// A line is of a request the stream told of, or another line, only by its id
-// and when: an id is unique only while the router that gave it runs, so the
-// same id at another time is another request. A held request's flight is
-// the same request as its line.
 func TestALineIsOfTheRequestWithItsIdWhileItWasInFlight(t *testing.T) {
 	arrived := time.Date(2026, 10, 7, 13, 0, 0, 0, time.UTC)
-	// It took 2.0009 seconds, which its line cuts to 2000 milliseconds.
+	// The line cuts 2.0009 s to 2000 ms.
 	l := ledger.Line{Request: "r1", At: arrived, TotalMS: 2000}
 	tests := []struct {
 		name string
@@ -40,10 +36,6 @@ func TestALineIsOfTheRequestWithItsIdWhileItWasInFlight(t *testing.T) {
 	}
 }
 
-// A line is its own request whenever it says it arrived, as a hand-edited
-// file may give one: at no time at all, or in a year nanoseconds since the
-// epoch can't hold. Its flight arrives and ends when its line does, and its
-// story tells it's the first request and the move it made.
 func TestALineIsItsOwnRequestWheneverItArrived(t *testing.T) {
 	for _, at := range []time.Time{
 		{}, time.Date(1600, 3, 1, 9, 0, 0, 0, time.UTC), time.Date(3000, 3, 1, 9, 0, 0, 1, time.UTC), time.Date(2026, 10, 7, 13, 0, 0, 0, time.UTC),

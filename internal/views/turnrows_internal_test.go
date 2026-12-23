@@ -17,14 +17,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// turnWorld are the lines a turn is read from rows over, of the seed given: a
-// page's run, as pagedRun makes it, each of its session's lines dressed as a
-// router's says, one in eight without an id, and of one seed in three, the
-// first of those given twice, as the ledger's files may hold one; one in
-// five followed a second on by a quota check of the session, which counts
-// toward none, and a count of its tokens, as checkAndCount has them; among
-// the lines of a crowd of other sessions, as crowdOf has them. In the order
-// the ledger files them.
+// One in eight lines has no id, and one seed in three gives its first line twice.
 func turnWorld(seed uint64) []ledger.Line {
 	lines, _ := pagedRun(seed)
 	r := rand.New(rand.NewPCG(seed, 15))
@@ -50,9 +43,6 @@ func turnWorld(seed uint64) []ledger.Line {
 	return lines
 }
 
-// checkAndCount are a quota check of the session of l's request, and a count
-// of its tokens, each its own, a second after l arrived: the check counts
-// toward no session, the count toward its own.
 func checkAndCount(l ledger.Line) []ledger.Line {
 	asides := make([]ledger.Line, 2)
 	for i, kind := range []string{ledger.KindCheck, ledger.KindCount} {
@@ -64,11 +54,8 @@ func checkAndCount(l ledger.Line) []ledger.Line {
 	return asides
 }
 
-// crowdOf are the lines of a crowd of other sessions on each day from the
-// one the first of lines arrived on to the one the last arrived on: a
-// request every two minutes from the day's start, each of its own, of three
-// sessions in turn. So a day holds rows of three chunks, and a chunk of them
-// may hold none of lines'.
+// A request every two minutes of three other sessions, so a day runs to three chunks, some holding
+// none of the lines'.
 func crowdOf(lines []ledger.Line) []ledger.Line {
 	arrival := func(a, b ledger.Line) int { return a.At.Compare(b.At) }
 	var crowd []ledger.Line
@@ -84,10 +71,6 @@ func crowdOf(lines []ledger.Line) []ledger.Line {
 	return crowd
 }
 
-// turnLater are the lines a turn world's session's later looks find, as
-// laterLines has them, the i'th at the moment given, after its run ended at
-// last, the last of them with a turn pending: each filed but the request in
-// flight for sixty days, which the stream tells of as it runs.
 func turnLater(last time.Time, moments []time.Time) (filed, flying []ledger.Line) {
 	for i, now := range moments {
 		for _, l := range laterLines(i, now, last.Add(time.Minute), i == len(moments)-1) {
@@ -101,10 +84,6 @@ func turnLater(last time.Time, moments []time.Time) (filed, flying []ledger.Line
 	return filed, flying
 }
 
-// toldInFlight is a stream telling of each of the session's requests lines
-// give that's in flight at now, sent moments after it arrived, as the
-// router's stream tells of one: but the one it never tells of, and none it
-// counts among no requests.
 func toldInFlight(lines []ledger.Line, now time.Time) Stream {
 	s := Stream{Live: true, Requests: make(map[string]Told)}
 	for _, l := range lines {
@@ -119,8 +98,6 @@ func toldInFlight(lines []ledger.Line, now time.Time) Stream {
 	return s
 }
 
-// rawOnly reads through l as a Follower of a ledger holding no day's rows
-// does: every day's lines raw, of the spans asked for.
 type rawOnly struct {
 	noRows
 	l LedgerSession
@@ -130,10 +107,6 @@ func (r rawOnly) Session(id string, within ...ledger.Span) iter.Seq[ledger.Held]
 	return r.l.Session(id, within...)
 }
 
-// turnReads is a ledger as a turn reads it through the one it holds, noting
-// the dates of the days DayRows was asked of, each with whether their rows
-// stood; the chunks RowChunk read, by the date of their day, each by its
-// member's offset; and the spans each read of a session's lines was given.
 type turnReads struct {
 	LedgerSession
 	asked  map[string]bool
@@ -141,7 +114,6 @@ type turnReads struct {
 	spans  [][]ledger.Span
 }
 
-// readingTurn is l read as turnReads notes it, nothing read yet.
 func readingTurn(l LedgerSession) *turnReads {
 	return &turnReads{LedgerSession: l, asked: make(map[string]bool), chunks: make(map[string][]int64)}
 }
@@ -162,8 +134,6 @@ func (r *turnReads) Session(id string, within ...ledger.Span) iter.Seq[ledger.He
 	return r.LedgerSession.Session(id, within...)
 }
 
-// rawMeets reports whether a read of a session's lines r noted was given a
-// span meeting the local day with the given date, or none, as of every day.
 func (r *turnReads) rawMeets(date string) bool {
 	start, end, _ := dayfile.Day(date)
 	return slices.ContainsFunc(r.spans, func(spans []ledger.Span) bool {
@@ -171,15 +141,11 @@ func (r *turnReads) rawMeets(date string) bool {
 	})
 }
 
-// openedTurn is a turn of a page opened through a ledger, as the watch opens
-// one: the read ReadTurn gave; and its requests, as TurnRequests gives them.
 type openedTurn struct {
 	read     HeldTurn
 	requests []LogLine
 }
 
-// openTurn is the turn numbered n of page opened through l, as live builds
-// the page, as openedTurn has it.
 func openTurn(page HeldPage, n int, l LedgerSession, live PageLive) openedTurn {
 	open := page.Opening(n, live)
 	o := openedTurn{read: open.ReadTurn(l, live)}
@@ -187,7 +153,6 @@ func openTurn(page HeldPage, n int, l LedgerSession, live PageLive) openedTurn {
 	return o
 }
 
-// shown is what o shows: each of its requests' row and its details.
 func (o openedTurn) shown() []any {
 	var shown []any
 	for _, l := range o.requests {
@@ -197,8 +162,6 @@ func (o openedTurn) shown() []any {
 	return shown
 }
 
-// within are the records of o's read that arrived within any of spans, in
-// the order read.
 func (o openedTurn) within(spans []ledger.Span) []lineRecord {
 	var records []lineRecord
 	for _, r := range o.read.lines {
@@ -210,11 +173,6 @@ func (o openedTurn) within(spans []ledger.Span) []lineRecord {
 	return records
 }
 
-// turnChecked is a turn of the session s opened at a moment, read through the
-// chain's Follower and raw, as sameTurns reads it: its number; whether it's
-// pending; its span and the horizon's, as turnSpans has them; the reads the
-// Follower noted; what each read gave and showed; and the records its read
-// gives of the days it reads from their rows, as turnDaysOf restores them.
 type turnChecked struct {
 	n             int
 	pending       bool
@@ -224,15 +182,6 @@ type turnChecked struct {
 	restored      []lineRecord
 }
 
-// sameTurns opens every turn of the session s at now, its page read seven
-// minutes before through the chain's Follower, as ReadPage reads it, of the
-// stream s tells, the ledger as the chain's last pass left it; then each
-// turn read as the watch reads it: through the Follower, as read reads it
-// where it's given, the days of its own whose rows stand read from them; and
-// raw, every day's lines read. It fails the test where a turn shows
-// otherwise read either way, or its read gives otherwise of the lines that
-// arrived within its span and the horizon's, each once, in the order read
-// raw; and gives each turn checked.
 func (c *digestChain) sameTurns(now time.Time, s Stream, read func(LedgerSession) LedgerSession) []turnChecked {
 	c.t.Helper()
 	f := c.follower()
@@ -263,8 +212,6 @@ func (c *digestChain) sameTurns(now time.Time, s Stream, read func(LedgerSession
 	return checked
 }
 
-// fromRows are the dates of the days of tc's turn read from their rows:
-// those its read found standing, of its own days before the horizon's.
 func (tc turnChecked) fromRows() []string {
 	var dates []string
 	for date, stood := range tc.reads.asked {
@@ -276,28 +223,21 @@ func (tc turnChecked) fromRows() []string {
 	return dates
 }
 
-// chunkOf is a chunk of a day's rows as the test reads it: its member's
-// offset, and the records of its rows.
 type chunkOf struct {
 	offset  int64
 	records []lineRecord
 }
 
-// dayChunks are the chunks of the rows f gives of each day, by its date, as
-// of reads them, each day's read once.
 type dayChunks struct {
 	t    *testing.T
 	f    *ledger.Follower
 	read map[string][]chunkOf
 }
 
-// chunksOf are the chunks of the rows f gives, none read yet.
 func chunksOf(t *testing.T, f *ledger.Follower) dayChunks {
 	return dayChunks{t: t, f: f, read: make(map[string][]chunkOf)}
 }
 
-// of are the chunks of the rows of the local day with the given date, as
-// rowsRead reads them, in order, failing the test where they don't stand.
 func (d dayChunks) of(date string) []chunkOf {
 	d.t.Helper()
 	if chunks, ok := d.read[date]; ok {
@@ -316,27 +256,16 @@ func (d dayChunks) of(date string) []chunkOf {
 	return chunks
 }
 
-// names reports whether c holds a row its session's id counts toward.
 func (c chunkOf) names(id string) bool {
 	return slices.ContainsFunc(c.records, func(r lineRecord) bool { return r.countedSession == id })
 }
 
-// meets reports whether c's rows arrived from no later than span's end to no
-// earlier than its start.
 func (c chunkOf) meets(span ledger.Span) bool {
 	arrival := func(a, b lineRecord) int { return a.at.compare(b.at) }
 	first, last := slices.MinFunc(c.records, arrival).at, slices.MaxFunc(c.records, arrival).at
 	return first.compare(instantOf(span.To)) <= 0 && last.compare(instantOf(span.From)) >= 0
 }
 
-// heldToItsRows fails the test where tc's turn, opened as sameTurns opens
-// it, read the rows of a day otherwise than the rule says: rows asked of a
-// day of its own, before the horizon's day, alone, every one asked; of each
-// that stood, the chunks read as heldToItsChunks has them, and the day never
-// read raw, each of its days read either way; and of those days, its read
-// giving the records of the session's lines of the chunks read alone, its
-// checks and counts among them, newest first, as Session gives a session's
-// lines. It notes in met the hard moments it meets.
 func (c *digestChain) heldToItsRows(tc turnChecked, chunks dayChunks, met map[string]bool) {
 	c.t.Helper()
 	before := dayfile.DateOf(tc.horizon.From)
@@ -369,12 +298,6 @@ func (c *digestChain) heldToItsRows(tc turnChecked, chunks dayChunks, met map[st
 	noteTurn(tc, own, met)
 }
 
-// heldToItsChunks fails the test where tc's turn, opened as sameTurns opens
-// it, read other chunks of the rows of the day with the given date, its rows
-// standing, than those whose rows name the session and meet the turn's span,
-// as chunks has them; and gives the records of the session's lines of those
-// chunks, newest first, those of its checks and counts among them. It notes
-// in met the hard moments it meets.
 func (c *digestChain) heldToItsChunks(tc turnChecked, date string, chunks dayChunks, met map[string]bool) []lineRecord {
 	c.t.Helper()
 	var want []int64
@@ -400,8 +323,6 @@ func (c *digestChain) heldToItsChunks(tc turnChecked, date string, chunks dayChu
 	return session
 }
 
-// noteTurn notes in met the hard moments tc's turn meets, own the dates of
-// its own days before the horizon's.
 func noteTurn(tc turnChecked, own []string, met map[string]bool) {
 	today, horizonDate := dayfile.DateOf(tc.horizon.To), dayfile.DateOf(tc.horizon.From)
 	if slices.ContainsFunc(dayfile.Span(tc.turn.From, tc.turn.To), func(date string) bool { return horizonDate <= date && date < today }) {
@@ -456,8 +377,6 @@ func noteTurn(tc turnChecked, own []string, met map[string]bool) {
 	}
 }
 
-// sessionSpan is when the first of the session s's requests lines give
-// arrived, and when the last ended.
 func sessionSpan(lines []ledger.Line) (first, last time.Time) {
 	for _, l := range lines {
 		if l.Session != "s" {
@@ -473,28 +392,8 @@ func sessionSpan(lines []ledger.Line) (first, last time.Time) {
 	return first, last
 }
 
-// turnSeeds is how many seeds of the turn world turns are read over.
 const turnSeeds = 3
 
-// Every turn of a generated session's page, its days crowded, opened at a
-// minute past local midnight, the day before's head yet to be built, and at
-// half past one, on each day from the one after its run began to the one
-// after it ended, and three hours, a week and a month after, as laterLines
-// has its requests then, shows what it shows read raw, read with the days of
-// its own before the horizon's whose rows stand read from them: every row
-// and its details, as sameTurns has it. Of the lines that arrived within its
-// span and the horizon's, the read gives each once, in the order read raw;
-// and it reads the rows of its own days before the horizon's alone, of each
-// the chunks naming its session and meeting its span alone, giving of them
-// the session's lines alone, and never a day raw whose rows it read, as
-// heldToItsRows has it. Among the turns: one across midnight, a subagent's
-// requests on two days, a turn pending, one a week back with a line since
-// the horizon, and lines without an id, one given twice, each read from
-// rows; a day of a turn's own read raw, as yesterday's is till its head is
-// built, beside one read from rows; one the horizon is pinned back over;
-// chunks passed over, of the session's and of none of its; and a check of
-// the session's given of a chunk read, so the session its line is of is
-// told apart from the one it counts toward.
 func TestATurnShowsFromItsDaysRowsWhatItShowsReadRaw(t *testing.T) {
 	t.Parallel()
 	met := metOfSeeds(t, turnSeeds, func(t *testing.T, seed uint64, met map[string]bool) {
@@ -533,18 +432,8 @@ func TestATurnShowsFromItsDaysRowsWhatItShowsReadRaw(t *testing.T) {
 	}
 }
 
-// upsetSeed is the seed of the turn world a day of whose turn is upset.
 const upsetSeed = 1
 
-// A day of a turn's own whose rows don't stand, or a chunk of which it needs
-// won't restore, or whose meta won't read, is read raw, never from its rows,
-// and the turn shows what it shows read raw, as sameTurns has it: a chunk it
-// needs damaged, its rows file as long; a chunk it needs restoring a row
-// fewer than its head counts; its head holding a meta of a chunk it needs
-// that isn't one, its JSON reading still; its rows file gone, its head
-// standing; its head of another version; and a late line filed onto it
-// after its head was built. Each is upset a week after the world's run, the
-// router's next pass yet to build it again.
 func TestATurnReadsADayRawWhoseRowsItNeedsDontStand(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -584,10 +473,6 @@ func TestATurnReadsADayRawWhoseRowsItNeedsDontStand(t *testing.T) {
 	}
 }
 
-// turnReadingRows is a turn of the session s, opened at now as sameTurns
-// opens it, that reads a chunk of the rows of a day of its own: its number,
-// the day's date, and the first chunk of it read, failing the test where
-// none does.
 func (c *digestChain) turnReadingRows(now time.Time) (n int, date string, chunk ledger.RowsChunk) {
 	c.t.Helper()
 	f := c.follower()
@@ -604,8 +489,6 @@ func (c *digestChain) turnReadingRows(now time.Time) (n int, date string, chunk 
 	return 0, "", ledger.RowsChunk{}
 }
 
-// damageChunk flips a byte in the middle of chunk, a chunk of the rows of the
-// local day with the given date, the rows file as long as it was.
 func (c *digestChain) damageChunk(date string, chunk ledger.RowsChunk) {
 	c.t.Helper()
 	data, err := os.ReadFile(c.rowsPath(date))
@@ -618,10 +501,6 @@ func (c *digestChain) damageChunk(date string, chunk ledger.RowsChunk) {
 	}
 }
 
-// spoilMeta has the head of the local day with the given date hold the meta
-// of chunk, a chunk of its rows as DayRows gives it, as a word, which is
-// JSON but no chunk's meta, the rest of the head as it was, failing the test
-// where the head holds no such meta.
 func (c *digestChain) spoilMeta(date string, chunk ledger.RowsChunk) {
 	c.t.Helper()
 	if !c.rewriteHead(date, [2][]byte{chunk.Meta, []byte(`"spoiled"`)}) {
@@ -629,13 +508,6 @@ func (c *digestChain) spoilMeta(date string, chunk ledger.RowsChunk) {
 	}
 }
 
-// A chunk's meta meets a turn of a session where it counts a row toward the
-// session, and its rows arrived from no later than the turn's span's end to
-// no earlier than its start, both held: a chunk whose last row arrived as
-// the span begins meets it, and whose first arrived as it ends, but not a
-// nanosecond outside either; nor one holding only a quota check of the
-// session, which counts toward none, or another session's rows alone,
-// within the span. Its meta is read as the chunk's builder stores it.
 func TestAChunksMetaMeetsATurnsSpanItsEndsHeld(t *testing.T) {
 	from := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	span := ledger.Span{From: from, To: from.Add(time.Hour)}
@@ -679,8 +551,6 @@ func TestAChunksMetaMeetsATurnsSpanItsEndsHeld(t *testing.T) {
 	}
 }
 
-// rowShort is a ledger whose chunk at offset reads a row fewer, its last,
-// than its head counts.
 type rowShort struct {
 	LedgerSession
 	offset int64

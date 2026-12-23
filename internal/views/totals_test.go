@@ -21,9 +21,6 @@ func TestTheLimitsHitAreSaidByWindowTheWeekFirst(t *testing.T) {
 	}
 }
 
-// The limits reached are counted every window's together, of an account's
-// totals and of a month alike, and the time at a cap or a limit is the two
-// together, known only where both are.
 func TestTheLimitsAreCountedAndTheTimeAtACapOrLimitIsTheTwoTogether(t *testing.T) {
 	limits := map[string]int{"5h": 3, "7d": 1}
 	if got := (views.AccountTotals{Limits: limits}).LimitCount(); got != 4 {
@@ -56,8 +53,6 @@ func TestTheLimitsAreCountedAndTheTimeAtACapOrLimitIsTheTwoTogether(t *testing.T
 	}
 }
 
-// An account's moves are those onto it and off it together; every
-// account's, each move once, as it came onto the account it went to.
 func TestTheMovesAreAnAccountsInAndOutOrEveryAccountsMovesOnce(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -78,7 +73,6 @@ func TestTheMovesAreAnAccountsInAndOutOrEveryAccountsMovesOnce(t *testing.T) {
 	}
 }
 
-// The sessions of the totals' tests.
 const (
 	sessionA = "aaaa1111"
 	sessionB = "bbbb2222"
@@ -87,10 +81,8 @@ const (
 	sessionE = "eeee5555"
 )
 
-// overFiveDays are the days from Saturday 3 October to today: work's on the
-// 3rd, then the 5th to today, a session of its, B, running across days and
-// onto side, which is used on the 3rd and today; the 4th of no requests; and
-// on the 5th, a request no account answered, of a session of its own.
+// B runs across days and onto side. The 4th has no requests, and the 5th has one no account
+// answered.
 var overFiveDays = daysFrom("2026-10-03",
 	day("2026-10-03",
 		ledger.AccountDay{Account: "side", Models: []ledger.ModelDay{sent("claude-sonnet-5-5", 1, inputUsage)},
@@ -114,9 +106,7 @@ var overFiveDays = daysFrom("2026-10-03",
 			Sessions: 1, SessionIDs: []string{sessionC}, MinutesAtCap: new(0), MinutesAtLimit: new(15)}),
 )
 
-// beforeAndSince are the days from 6 October, its summary of version 1, which
-// named no sessions and read no minutes, to today, on which side's windows
-// weren't read.
+// The 6th's summary is version 1, naming no sessions and reading no minutes.
 var beforeAndSince = []ledger.Summary{
 	{Version: 1, Day: "2026-10-06", Accounts: []ledger.AccountDay{
 		{Account: "side", Models: []ledger.ModelDay{sent("claude-sonnet-5-5", 1, inputUsage)}, Sessions: 1},
@@ -143,13 +133,8 @@ func TestTotalsCountEachAccountsDaysAndEveryAccounts(t *testing.T) {
 				`{"all":true,"requests":0,"sessions":0,"moved_on":0,"moved_off":0,"longest_run":0}]`,
 		},
 		{
-			// Work's requests are its messages, not its quota checks; its
-			// sessions are each counted once, however many days they ran on;
-			// its run is broken by the 4th; and what each window had left is
-			// at its last reset. Every account's counts session B once,
-			// though it ran on two accounts, and the request no account
-			// answered, but no minutes of its, as it has no windows, nor
-			// a share left at a reset.
+			// B counts once though it ran on two accounts, and the unanswered request has no
+			// minutes, as it has no windows.
 			name: "over days and accounts",
 			days: overFiveDays,
 			want: `[{"account":"work","label":"work","requests":7,"sessions":3,"moved_on":1,"moved_off":2,"limits":{"5h":1},"minutes_at_cap":15,"minutes_at_limit":35,` +
@@ -164,9 +149,6 @@ func TestTotalsCountEachAccountsDaysAndEveryAccounts(t *testing.T) {
 				`"busiest_day":"2026-10-05","longest_run":3}]`,
 		},
 		{
-			// A day of version 1 counts its sessions as distinct, and its
-			// minutes as never read: work's are partial, side's, never read
-			// on any day, not known.
 			name: "a day of a summary of version 1",
 			days: beforeAndSince,
 			want: `[{"account":"work","label":"work","requests":3,"sessions":3,"moved_on":0,"moved_off":0,"minutes_at_cap":10,"minutes_at_limit":5,` +
@@ -201,8 +183,6 @@ func TestAModelsShareOfUseIsLeftOutWhereItsWorthIsUnpriced(t *testing.T) {
 	}
 }
 
-// A version whose requests were sent upstream and answered without a usage,
-// none of its use priced, has no share of use.
 func TestAModelsShareOfUseIsLeftOutWhereNoneOfItsUseIsPriced(t *testing.T) {
 	unanswered := sent("claude-fable-5", 3, "")
 	unanswered.NoUsage = 3
@@ -215,8 +195,6 @@ func TestAModelsShareOfUseIsLeftOutWhereNoneOfItsUseIsPriced(t *testing.T) {
 	}
 }
 
-// A version's share of a row's use is said as a whole percentage, "<1%"
-// where it rounds to none, and not where it has none.
 func TestAModelsShareOfUseIsSaidAsAWholePercentage(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -240,8 +218,6 @@ func TestAModelsShareOfUseIsSaidAsAWholePercentage(t *testing.T) {
 }
 
 func TestAnAccountsDayOfNoRequestsCountsNone(t *testing.T) {
-	// Side's windows were read yesterday and today, and work's today, none
-	// of them used but work yesterday.
 	read := windowsDay{highest: map[string]float64{"5h": 0.2}}
 	days := daysFrom("2026-10-06",
 		day("2026-10-06", read.of("side"), account("work", sent("claude-opus-5-5", 1, inputUsage))),
@@ -262,11 +238,6 @@ func TestAnAccountsDayOfNoRequestsCountsNone(t *testing.T) {
 	}
 }
 
-// Each window's totals say what it had left at its last reset, and the day it
-// last reached its limit in the run that reset ended, by the window's key: a
-// run from the reset before, or from the window's length before its end
-// where none came within it, up to the instant it reset. Every account's say
-// neither.
 func TestTotalsSayTheDayEachWindowLastRanOutInTheRunItsLastResetEnded(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -309,10 +280,6 @@ func TestTotalsSayTheDayEachWindowLastRanOutInTheRunItsLastResetEnded(t *testing
 	}
 }
 
-// Asked for from a day after the run that last reset began, the totals say
-// the day it ran out all the same, from the days before those asked for, but
-// none of the run before it; and a window that reset only before them, they
-// say nothing of.
 func TestTotalsSayTheDayAWindowRanOutBeforeTheDaysAskedFor(t *testing.T) {
 	days := daysFrom("2026-09-27",
 		day("2026-09-27", windowsDay{limits: []ledger.Limit{limit("7d", "2026-09-27", "12:00"), limit("5h", "2026-09-27", "13:00")},

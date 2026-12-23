@@ -9,8 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// busy is the summary of the day with the given date, of n requests of
-// work's.
 func busy(date string, n int) ledger.Summary {
 	return day(date, account("work", sent("claude-opus-5-5", n, inputUsage)))
 }
@@ -59,8 +57,6 @@ func TestYearShadesEachDayByItsRequestsInQuarters(t *testing.T) {
 }
 
 func TestYearsCutsAreTheActiveDaysQuarters(t *testing.T) {
-	// Of n active days, 1 to n requests each, the cuts are the requests at
-	// n × q // 4, counting from none.
 	for n := 1; n <= 9; n++ {
 		var days []ledger.Summary
 		for i := range n {

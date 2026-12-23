@@ -8,7 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// figures are the figures among words, in order.
 func figures(w status.Words) []string {
 	var said []string
 	for _, p := range w {
@@ -19,9 +18,6 @@ func figures(w status.Words) []string {
 	return said
 }
 
-// Weeks' phrases are said once, for History's Weeks and history's text
-// alike: their counts figures, the dashboard's to draw as figures, and a
-// count of none in words.
 func TestWeeksPhrasesSayTheirCountsAsFigures(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -52,8 +48,6 @@ func TestWeeksPhrasesSayTheirCountsAsFigures(t *testing.T) {
 	}
 }
 
-// The busiest day is named by its date, and the longest run counted in
-// days, each nothing where there's none, for its reader to mark.
 func TestHistorysDayAndRunAreSaidOnceNothingWhereThereIsNone(t *testing.T) {
 	tests := []struct {
 		name, got, want string

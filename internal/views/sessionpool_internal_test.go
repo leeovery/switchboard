@@ -8,8 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// readBack is a ledger that reads a session's lines back, newest first, as
-// a follower's Session does, counting how often it's asked.
 type readBack struct {
 	LedgerRows
 	newest []ledger.Held
@@ -21,13 +19,10 @@ func (b *readBack) Session(string, ...ledger.Span) iter.Seq[ledger.Held] {
 	return slices.Values(b.newest)
 }
 
-// heldIn is a line read back of the pool with the given id, "" naming none.
 func heldIn(pool string) ledger.Held {
 	return ledger.Held{Pool: pool}
 }
 
-// restingOn is a session resting on a state folded from the pools given, as
-// a digest's entry stores them, none of its lines after it unless given.
 func restingOn(pools []string, after ...string) ledger.SessionFrom {
 	s := ledger.SessionFrom{Base: &ledger.SessionBase{Date: "2026-10-06", Pools: pools}}
 	for _, pool := range after {
@@ -36,14 +31,6 @@ func restingOn(pools []string, after ...string) ledger.SessionFrom {
 	return s
 }
 
-// A session read on a digested day is in the pool the newest of its lines
-// recorded, and split where its work is more than one pool's, told by the
-// state it rests on beside its lines after it, work in none the first
-// pool's: one resting on a state of both pools' work, and no lines after
-// it, read back to its newest line, else, its lines pruned, the first pool;
-// one resting on a state of one pool's work with lines of another after it,
-// by its last; and one of none and the first pool's, or of one pool alone,
-// in that pool, split in none, reading nothing back.
 func TestASessionOnADigestedDayIsInThePoolItsNewestLineRecorded(t *testing.T) {
 	const first = "b2n8"
 	tests := []struct {
@@ -73,7 +60,6 @@ func TestASessionOnADigestedDayIsInThePoolItsNewestLineRecorded(t *testing.T) {
 	}
 }
 
-// A session the read didn't read is in no pool, split in none.
 func TestASessionNotReadIsInNoPool(t *testing.T) {
 	back := &readBack{newest: []ledger.Held{heldIn("q7mt")}}
 	if pool, split := (SessionsRead{}).PoolNow(back, "s", "b2n8"); pool != "" || split || back.asked != 0 {

@@ -13,33 +13,25 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// filedAs returns l, the line of the request the router knows by the id
-// given.
 func filedAs(id string, l ledger.Line) ledger.Line {
 	l.Request = id
 	return l
 }
 
-// toldOf is a request of paged's the stream told of, by the id given: of the
-// class given, serving prompt, of model on account, sent at sent, and in
-// flight since.
 func toldOf(id, prompt, class, model, account string, sent time.Time) views.Told {
 	return views.Told{Request: id, Session: paged, Model: model, Account: account, Prompt: prompt, Class: class, Sent: sent, Heard: sent}
 }
 
-// endedAt returns t, ended at the time given, as the stream told.
 func endedAt(at time.Time, t views.Told) views.Told {
 	t.Ended, t.Heard, t.Status = at, at, 200
 	return t
 }
 
-// lostAt returns t, lost as the stream last told of it at the time given.
 func lostAt(at time.Time, t views.Told) views.Told {
 	t.Lost, t.Heard = true, at
 	return t
 }
 
-// heard is the request stream, live, telling of the requests given.
 func heard(requests ...views.Told) views.Stream {
 	s := views.Stream{Live: true, Requests: make(map[string]views.Told, len(requests))}
 	for _, r := range requests {
@@ -48,12 +40,6 @@ func heard(requests ...views.Told) views.Stream {
 	return s
 }
 
-// A request counts in its turn as it's sent, by what the stream told of it
-// till its line comes, by its line after: a turn goes on while a request of
-// its own conversation is in flight, or its answer is yet to be read from
-// its line, and following its own conversation, on the accounts that went
-// to; a request lost, with no line, counts, ended untold, keeping it going
-// no longer.
 func TestARequestCountsInItsTurnAsItsSent(t *testing.T) {
 	sideOnly, workOnly := []string{"side"}, []string{"work"}
 	first := filedAs("r1", mainOn(p1, local(10, 0, 0), "end_turn"))
@@ -194,9 +180,6 @@ func TestEachSessionsTurnsAtEachHardMoment(t *testing.T) {
 	}
 }
 
-// momentsPage is the page of the session with the given id at the moment hm,
-// as the router lists it, where it does, and its lines and the request stream
-// tell.
 func momentsPage(t *testing.T, hm viewstest.SessionMoment, id string) views.SessionPage {
 	t.Helper()
 	var routed *status.Session
@@ -213,8 +196,6 @@ func momentsPage(t *testing.T, hm viewstest.SessionMoment, id string) views.Sess
 	return page
 }
 
-// pageHearing builds paged's page as pageOf does, the request stream telling
-// what s told.
 func pageHearing(t *testing.T, lines []ledger.Line, routed *status.Session, s views.Stream) views.SessionPage {
 	t.Helper()
 	page, ok := views.SessionPageOf(paged, views.PageSources{Routed: routed, Read: readOf(summarisedLedger(lines), routed), Stream: s, Prices: ledger.Pricing,

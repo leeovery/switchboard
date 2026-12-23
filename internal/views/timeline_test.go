@@ -7,16 +7,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sameZoneNow is when the timelines are drawn in a zone an hour east of UTC:
-// 13:12 on Monday 28 September 2026.
 var sameZoneNow = time.Date(2026, 9, 28, 13, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 
-// clockOn is a time by sameZoneNow's clock, on its day.
 func clockOn(hour, minute int) time.Time {
 	return time.Date(2026, 9, 28, hour, minute, 0, 0, sameZoneNow.Location())
 }
 
-// loadZone is the time zone with the given name, as the tests' clocks change in.
 func loadZone(t *testing.T, name string) *time.Location {
 	t.Helper()
 	loc, err := time.LoadLocation(name)
@@ -26,7 +22,6 @@ func loadZone(t *testing.T, name string) *time.Location {
 	return loc
 }
 
-// civil is the day with the given date, as dayfile.Civil gives one.
 func civil(year int, month time.Month, day int) time.Time {
 	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
@@ -37,7 +32,6 @@ func TestTheLiveWeeksTimeline(t *testing.T) {
 		columns int
 		start   time.Time
 		step    time.Duration
-		// wantNow is the column now falls in.
 		wantNow int
 	}{
 		{name: "at 160 columns: from a day before now, on its ten minutes, its 10,080 minutes shared", columns: 136, start: clockOn(13, 10).AddDate(0, 0, -1), step: 7 * 24 * time.Hour / 136, wantNow: 19},
@@ -82,8 +76,8 @@ func TestTheLiveTimelineStartsOnTheTenMinutesOfItsClock(t *testing.T) {
 		want time.Time
 	}{
 		{
-			// Gaza's clocks went back from 01:00 to 00:00 on 24 October 2020:
-			// a day before now is 00:25 the second time.
+			// Gaza's clocks went back from 01:00 to 00:00 on 24 October 2020, so a day before now
+			// is 00:25 the second time.
 			name: "where midnight came twice", now: time.Date(2020, 10, 24, 22, 25, 0, 0, time.UTC).In(loadZone(t, "Asia/Gaza")),
 			want: time.Date(2020, 10, 23, 22, 20, 0, 0, time.UTC),
 		},
@@ -137,12 +131,8 @@ func TestATimelinesColumnsStandForTheirMiddlesButNowsForNow(t *testing.T) {
 	}
 }
 
-// weekSpan is how long the week's view spans.
 const weekSpan = 7 * 24 * time.Hour
 
-// The columns cut the span whole, each where the last ends, the first from
-// its start and the last to its end, none more than a nanosecond longer
-// than another; and each instant falls in the column whose bounds hold it.
 func TestATimelinesColumnsCutItsSpanEvenlyToTheNanosecond(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
@@ -247,7 +237,6 @@ func TestTheAxisTicksTheDaysWhereTheClocksPutTheirMidnights(t *testing.T) {
 		name string
 		zone string
 		day  time.Time
-		// want are the starts of the days ticked, by the clock in UTC.
 		want []time.Time
 	}{
 		{
@@ -259,8 +248,8 @@ func TestTheAxisTicksTheDaysWhereTheClocksPutTheirMidnights(t *testing.T) {
 			},
 		},
 		{
-			// Chile's clocks went from 00:00 to 01:00 on Sunday 6 September
-			// 2026: that day starts at 01:00.
+			// Chile's clocks went from 00:00 to 01:00 on 6 September 2026, so that day starts at
+			// 01:00.
 			name: "the clocks going forward at midnight", zone: "America/Santiago", day: civil(2026, time.September, 2),
 			want: []time.Time{
 				time.Date(2026, 8, 31, 4, 0, 0, 0, time.UTC), time.Date(2026, 9, 1, 4, 0, 0, 0, time.UTC), time.Date(2026, 9, 2, 4, 0, 0, 0, time.UTC),
@@ -295,11 +284,9 @@ func TestTheLiveWeeksAxisTicksTheDaysThatBeginInIt(t *testing.T) {
 func TestTheAxisTicksTheHoursTheClocksRead(t *testing.T) {
 	london := loadZone(t, "Europe/London")
 	tests := []struct {
-		name  string
-		day   time.Time
-		every int
-		// want are the first hours ticked, by the clock in London, and
-		// wantCount how many in the week.
+		name      string
+		day       time.Time
+		every     int
 		want      []int
 		wantCount int
 	}{
@@ -346,8 +333,6 @@ func TestTheHourTheClocksGoForwardToAtMidnightIsTheDaysStartNotAnHour(t *testing
 	}
 }
 
-// instantsEqual reports whether got and want are the same instants, in
-// order.
 func instantsEqual(got, want []time.Time) bool {
 	if len(got) != len(want) {
 		return false

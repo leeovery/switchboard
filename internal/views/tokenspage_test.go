@@ -11,10 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// usedAcrossTwoMonths are the days from Monday 28 September to today, used on
-// Tuesday 29 September, Saturday 3 October, Monday 5 October and today, the
-// 3rd by two versions, Claude Opus 5.5 and Claude Haiku 4.5, the rest by
-// Claude Opus 5.5.
 var usedAcrossTwoMonths = daysFrom("2026-09-28",
 	day("2026-09-29", account("work", sent("claude-opus-5-5", 1, inputUsage))),
 	day("2026-10-03", account("work", sent("claude-opus-5-5", 1, inputUsage), sent("claude-haiku-4-5", 1, inputUsage))),
@@ -22,10 +18,6 @@ var usedAcrossTwoMonths = daysFrom("2026-09-28",
 	day("2026-10-07", account("work", sent("claude-opus-5-5", 1, inputUsage))),
 )
 
-// Tokens' periods are by day, by week or by month, as the dial's period has
-// them, newest first, those with nothing recorded in them left out, each
-// named by its first day, or its month, with how many versions it used; and
-// the one today is in is so far.
 func TestTokensIsEachPeriodNewestFirstLeavingOutThoseWithNothingRecorded(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -63,9 +55,6 @@ func TestTokensIsEachPeriodNewestFirstLeavingOutThoseWithNothingRecorded(t *test
 	}
 }
 
-// A period with nothing recorded in it never shows, and today's shows only
-// once something is: a day used last month and not since shows that month
-// alone, not so far.
 func TestTokensLeavesOutTheRunningPeriodWithNothingRecordedYet(t *testing.T) {
 	days := daysFrom("2026-09-28", day("2026-09-29", account("work", sent("claude-opus-5-5", 1, inputUsage))))
 	page := views.NewPast(input(days), days).TokensOver(views.LengthTwelveMonths.Now())
@@ -74,11 +63,6 @@ func TestTokensLeavesOutTheRunningPeriodWithNothingRecordedYet(t *testing.T) {
 	}
 }
 
-// A day costs its plans 12/365 of a month, a week 12/52, and a calendar month
-// a month, each as of its first day, the period so far priced whole: work's
-// $200 and side's $20, spare's plan not known. One the ledger tells it began
-// part-way through costs its days from then alone; one whose days held begin
-// part-way through, the ledger's start not told, whole.
 func TestTokensPricesEachPeriodAgainstItsShareOfAMonth(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -111,9 +95,6 @@ func TestTokensPricesEachPeriodAgainstItsShareOfAMonth(t *testing.T) {
 	}
 }
 
-// The page says what every plan configured costs over a whole period of the
-// kind asked, at today's prices, whatever the days hold: work's $200 and
-// side's $20, spare's plan not known; none where no plan is known.
 func TestTokensPageSaysWhatAWholePeriodCostsThePlans(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -140,8 +121,6 @@ func TestTokensPageSaysWhatAWholePeriodCostsThePlans(t *testing.T) {
 	}
 }
 
-// Tokens' accounts are in the config's order, those it doesn't configure
-// after, by id, the requests no account answered among them.
 func TestTokensListsTheAccountsInTheConfigsOrder(t *testing.T) {
 	days := daysFrom("2026-10-07", day("2026-10-07",
 		account("", sent("claude-opus-5-5", 1, "")),
@@ -158,8 +137,6 @@ func TestTokensListsTheAccountsInTheConfigsOrder(t *testing.T) {
 	}
 }
 
-// Each of Tokens' accounts carries its label, as status's AccountName has it:
-// the config's, else its id, and none for the requests none answered.
 func TestTokensLabelsEachAccountAsTheConfigDoes(t *testing.T) {
 	days := daysFrom("2026-10-07", day("2026-10-07",
 		account("", sent("claude-opus-5-5", 1, "")),
@@ -178,7 +155,6 @@ func TestTokensLabelsEachAccountAsTheConfigDoes(t *testing.T) {
 	}
 }
 
-// A version's accounts are the one it was worth most on first, then by id.
 func TestAVersionsAccountsAreTheOneItWasWorthMostOnFirst(t *testing.T) {
 	twice := `{"input_tokens":2000000}`
 	days := daysFrom("2026-10-07", day("2026-10-07",
@@ -192,8 +168,6 @@ func TestAVersionsAccountsAreTheOneItWasWorthMostOnFirst(t *testing.T) {
 	}
 }
 
-// With nothing recorded, Tokens has no periods, and its prices are as of the
-// price table's date.
 func TestTokensOfNothingRecordedHasNoPeriods(t *testing.T) {
 	days := daysFrom("2026-10-01")
 	page := views.NewPast(input(days), days).TokensOver(views.LengthThisWeek.Now())
@@ -202,11 +176,6 @@ func TestTokensOfNothingRecordedHasNoPeriods(t *testing.T) {
 	}
 }
 
-// Over each of the dial's periods, Tokens' rows are the period's, newest
-// first, those with nothing recorded left out: a day over this week and 30
-// days, this week from the day weeks start on; a week over 12 weeks; a month
-// over 12 months. Over today, the period is a row alone, which its total
-// would only repeat, so there are none, the total standing alone.
 func TestTokensOverEachPeriodIsItsRowsNewestFirst(t *testing.T) {
 	tests := []struct {
 		period views.Period
@@ -240,9 +209,6 @@ func TestTokensOverEachPeriodIsItsRowsNewestFirst(t *testing.T) {
 	}
 }
 
-// The period's total is its rows' summed, their tokens and worth, by account
-// too, but its versions are those the period used, each once: over 30 days,
-// Claude Opus 5.5 and Claude Haiku 4.5, two, though the rows count five.
 func TestTokensOverTotalIsItsRowsSummedAndItsVersionsCountedOnce(t *testing.T) {
 	page := views.NewPast(input(usedAcrossTwoMonths), usedAcrossTwoMonths).TokensOver(views.LengthThirtyDays.Now())
 	var tokens views.Tokens
@@ -269,11 +235,7 @@ func TestTokensOverTotalIsItsRowsSummedAndItsVersionsCountedOnce(t *testing.T) {
 	}
 }
 
-// The period's total is set against what the plans cost over the period
-// whole, as Accounts' all accounts is, the two agreeing at every period,
-// now and a step back: the days usedAcrossTwoMonths holds, and before them
-// a request on Tuesday 6 October, 20 August, 5 May and 10 March 2025, one
-// in each period a step back.
+// The days before add one request to each period a step back.
 func TestTokensOverTotalIsAgainstItsPriceAsAccountsHasIt(t *testing.T) {
 	days := daysFrom("2024-10-01", slices.Concat(usedAcrossTwoMonths, []ledger.Summary{
 		day("2025-03-10", account("side", sent("claude-opus-5-5", 2, inputUsage))),
@@ -298,9 +260,7 @@ func TestTokensOverTotalIsAgainstItsPriceAsAccountsHasIt(t *testing.T) {
 	}
 }
 
-// Over 12 months, the oldest month begins part-way through, on the 12
-// months' first day, and costs its plans its days from then alone, as the
-// Year's BY MONTH has it: 24 days of October, from the 8th.
+// 24 days of October, from the 8th.
 func TestTokensOverTwelveMonthsPricesTheirPartMonthByItsDays(t *testing.T) {
 	in := input(overTheYear)
 	in.From = views.YearFrom(0, now, time.Monday)
@@ -320,7 +280,6 @@ func TestTokensOverTwelveMonthsPricesTheirPartMonthByItsDays(t *testing.T) {
 	}
 }
 
-// With nothing recorded over the period, there's no total, and no rows.
 func TestTokensOverNothingRecordedHasNoTotal(t *testing.T) {
 	days := daysFrom("2026-10-01")
 	page := views.NewPast(input(days), days).TokensOver(views.LengthThisWeek.Now())
@@ -329,9 +288,6 @@ func TestTokensOverNothingRecordedHasNoTotal(t *testing.T) {
 	}
 }
 
-// The period's total is over the days its rows hold: a day of checks alone,
-// as one recorded before the ledger's version 5 holds their usage, has no
-// row, so adds nothing to the total, its tokens and worth its rows' summed.
 func TestTokensOverTotalIsOfTheDaysItsRowsHold(t *testing.T) {
 	checked := ledger.Summary{Version: 4, Day: "2026-10-06", Accounts: []ledger.AccountDay{
 		account("work", ledger.ModelDay{Model: "claude-opus-5-5", Checks: 3, Usage: []byte(inputUsage)}),

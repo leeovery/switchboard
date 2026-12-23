@@ -9,10 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// usedBackFromTheFrames are the days from Tuesday 1 October 2024 to the
-// frames' today, Thursday 1 October 2026, work's use on each day given: the
-// first and last days of a past period one step back from today, and the
-// days either side of it, for each length but today, with a day between.
 var usedBackFromTheFrames = daysTo("2024-10-01", framesNow,
 	usedOn("2024-10-01"), usedOn("2024-10-02"), usedOn("2025-03-15"), usedOn("2025-10-01"), usedOn("2025-10-02"),
 	usedOn("2026-04-19"), usedOn("2026-04-20"), usedOn("2026-05-20"), usedOn("2026-07-12"), usedOn("2026-07-13"),
@@ -20,18 +16,12 @@ var usedBackFromTheFrames = daysTo("2024-10-01", framesNow,
 	usedOn("2026-09-20"), usedOn("2026-09-21"), usedOn("2026-09-27"), usedOn("2026-09-28"),
 )
 
-// usedOn is the day with the given date, work having used Claude Opus 5.5
-// on it, its input a million tokens.
 func usedOn(date string) ledger.Summary {
 	return day(date, account("work", sent("claude-opus-5-5", 1, inputUsage)))
 }
 
-// million is the input of a request of inputUsage.
 const million = 1_000_000
 
-// tokensRowsSaid are a Tokens page's rows as a test reads them: each row's
-// first day, or month, its input tokens, what its plans cost and whether
-// it's so far.
 type tokensRowsSaid struct {
 	first []string
 	input []int
@@ -39,7 +29,6 @@ type tokensRowsSaid struct {
 	soFar []bool
 }
 
-// tokensRowsSaidOf are the page's rows as a test reads them.
 func tokensRowsSaidOf(t *testing.T, page views.TokensPage) tokensRowsSaid {
 	t.Helper()
 	var said tokensRowsSaid
@@ -50,20 +39,12 @@ func tokensRowsSaidOf(t *testing.T, page views.TokensPage) tokensRowsSaid {
 	return said
 }
 
-// equal reports whether the rows read are those wanted, so far or not.
 func (s tokensRowsSaid) equal(want tokensRowsSaid) bool {
 	return slices.Equal(s.first, want.first) && slices.Equal(s.input, want.input) &&
 		slices.Equal(s.costs, want.costs) && slices.Equal(s.soFar, want.soFar)
 }
 
-// A past period's rows run over its own days, stopping at its last: a day
-// each over 30 days and last week, a week over 12 weeks, whole weeks to its
-// last, and a month over 12 months, each holding only the period's days, a
-// day's use each, and priced over its period as now prices it, work's $200
-// and side's $20. A past 12 months' oldest month is priced by its days from
-// its first, 30 of October 2024, and its last by its days to its last, 1 of
-// October 2025, never whole. Its total begins on its first day and holds its
-// rows' days alone, and nothing in it is so far, as it holds no today.
+// The oldest month is priced by its 30 days of October 2024, the last by 1 of October 2025.
 func TestTokensOverAPastPeriodAreItsOwnRowsNoneSoFar(t *testing.T) {
 	aDay, aWeek := "7.232876712328", "50.769230769231"
 	tests := []struct {
@@ -114,11 +95,6 @@ func TestTokensOverAPastPeriodAreItsOwnRowsNoneSoFar(t *testing.T) {
 	}
 }
 
-// A past 12 months' last month, the one its last day falls in, holds its
-// days to then alone and is priced by them, never whole and never so far,
-// even where it's the month today is in: whole where the period ends on the
-// month's last day, and from the ledger's first day where that's later
-// than the month's.
 func TestTokensOverAPastTwelveMonthsPricesItsLastMonthToItsLastDay(t *testing.T) {
 	tests := []struct {
 		name  string

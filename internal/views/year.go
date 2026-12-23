@@ -5,23 +5,17 @@ import (
 	"slices"
 )
 
-// Year is Year's grid over the days: each day's requests and the level its
-// shade is drawn at, and the cuts between the levels, which the key gives in
-// requests a day.
 type Year struct {
 	Cuts []int     `json:"cuts"`
 	Days []YearDay `json:"days"`
 }
 
-// YearDay is a day of Year's grid: its requests, and its level, 0 to 4.
 type YearDay struct {
 	Day      string `json:"day"`
 	Requests int    `json:"requests"`
 	Level    int    `json:"level"`
 }
 
-// yearOf is Year's grid over days, shaded by their requests, as quarterCuts
-// and shade say.
 func yearOf(days []Day) Year {
 	year := Year{Days: make([]YearDay, len(days))}
 	var active []int
@@ -39,9 +33,7 @@ func yearOf(days []Day) Year {
 	return year
 }
 
-// quarterCuts are the cuts that split the active days into quarters by
-// their values: of n, in order, those at n × q // 4, q from 1 to 3. None
-// where no day is active.
+// Of n values in order, the cuts are those at n*q//4 for q of 1 to 3.
 func quarterCuts[V cmp.Ordered](active []V) []V {
 	if len(active) == 0 {
 		return []V{}
@@ -54,8 +46,7 @@ func quarterCuts[V cmp.Ordered](active []V) []V {
 	return cuts
 }
 
-// shade is the level a day of the value given is drawn at: 0 for one with
-// nothing on it, else 1 more than the cuts it reaches.
+// 0 for nothing, else 1 plus the cuts reached.
 func shade[V cmp.Ordered](value V, cuts []V) int {
 	var none V
 	if value <= none {

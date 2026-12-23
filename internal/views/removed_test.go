@@ -10,14 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// removedTeam is an account removed on 4 September, labelled team.
 var removedTeam = status.RemovedAccount{ID: "h7c2", Label: "team", Removed: onAt("2026-09-04", "16:00").UTC()}
 
-// elsewhereHome is an account only another Mac configures, labelled home.
+// elsewhereHome is an account only another Mac configures.
 var elsewhereHome = status.RemovedAccount{ID: "p4m2", Label: "home"}
 
-// withRemoved is the input of the days given, work configured under the
-// label team since, and the removed accounts given.
 func withRemoved(days []ledger.Summary, removed ...status.RemovedAccount) views.HistoryInput {
 	in := input(days)
 	in.Accounts = config.Accounts{{ID: "work", Label: "team"}}
@@ -25,10 +22,6 @@ func withRemoved(days []ledger.Summary, removed ...status.RemovedAccount) views.
 	return in
 }
 
-// Tokens names an account removed by the label it showed last, set apart,
-// told apart from the configured account given that label since; one only
-// another Mac configures alike, by its label; and one neither configured nor
-// in the accounts record by its id.
 func TestTokensNamesAnAccountRemovedByItsLastLabel(t *testing.T) {
 	days := daysFrom("2026-10-05", day("2026-10-05",
 		account("work", sent("claude-opus-5-5", 1, inputUsage)),
@@ -48,10 +41,6 @@ func TestTokensNamesAnAccountRemovedByItsLastLabel(t *testing.T) {
 	}
 }
 
-// History's JSON gives each account removed that its days name by its id,
-// the label it showed last and when it was removed, one only another Mac
-// configures with no time removed, and none it doesn't name: an empty list
-// where its days name none.
 func TestHistorysJSONGivesTheAccountsRemovedItsDaysName(t *testing.T) {
 	spare := status.RemovedAccount{ID: "k3f9", Label: "spare", Removed: onAt("2026-08-01", "09:00").UTC()}
 	days := daysFrom("2026-10-05", day("2026-10-05",

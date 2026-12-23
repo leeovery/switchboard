@@ -10,18 +10,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// tooLargeAcrossDays are two days of work's, each worth $6 million of Claude
-// Opus 5.5's input, within what ledger.Picodollars hold, their sum of $12
-// million past it; and side's $2 of Claude Sonnet 5.5's.
+// $6 million a day fits ledger.Picodollars; the $12 million sum doesn't.
 var tooLargeAcrossDays = daysFrom("2026-10-01",
 	day("2026-10-06", account("work", sent("claude-opus-5-5", 1, `{"input_tokens":1500000000000}`))),
 	day("2026-10-07", account("side", sent("claude-sonnet-5-5", 1, inputUsage)), account("work", sent("claude-opus-5-5", 1, `{"input_tokens":1500000000000}`))),
 )
 
-// A sum of worth past what ledger.Picodollars hold reads as unpriced, never
-// wrapped round, in every sum of it: each day as it's read, priced alone,
-// stays priced; an account's over the days, every account's, a month's and
-// the plans' worth against them don't.
 func TestASumOfWorthPastWhatPicodollarsHoldReadsAsUnpriced(t *testing.T) {
 	h := views.NewHistory(input(tooLargeAcrossDays))
 	tooLarge := []string{ledger.TooLarge}
@@ -68,8 +62,6 @@ func TestASumOfWorthPastWhatPicodollarsHoldReadsAsUnpriced(t *testing.T) {
 	}
 }
 
-// A sum past what ledger.Picodollars hold stays unpriced whatever is added
-// after it, as it's taken in.
 func TestAWorthTooLargeStaysUnpricedWhateverComesAfter(t *testing.T) {
 	h := views.NewHistory(input(daysFrom("2026-10-01",
 		day("2026-10-05", account("work", sent("claude-opus-5-5", 1, `{"input_tokens":1500000000000}`))),
@@ -82,10 +74,7 @@ func TestAWorthTooLargeStaysUnpricedWhateverComesAfter(t *testing.T) {
 	}
 }
 
-// Plans' prices and costs that pass what ledger.Picodollars hold together
-// are left out, as where no plan is known, never wrapped round: ten accounts
-// on a plan the config prices at its most, $1,000,000 a month, cost $10
-// million a month together. Each one's own stands.
+// $1,000,000 a month is the most a plan can be priced, so ten pass what Picodollars hold.
 func TestPlansCostingMoreTogetherThanPicodollarsHoldAreLeftOut(t *testing.T) {
 	var many config.Accounts
 	for i := range 10 {
