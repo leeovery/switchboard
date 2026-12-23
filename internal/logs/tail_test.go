@@ -29,9 +29,8 @@ func TestDefaultPath(t *testing.T) {
 
 func TestTail(t *testing.T) {
 	tests := []struct {
-		name string
-		log  string
-		// rolled are the files the log rolled over to, newest first.
+		name   string
+		log    string
 		rolled []string
 		noLog  bool
 		n      int
@@ -85,7 +84,7 @@ func TestTail(t *testing.T) {
 }
 
 func TestTailOfALongLog(t *testing.T) {
-	// 220KB: Tail reads it back from the end in 64KB chunks.
+	// More than one of the 64KB chunks Tail reads back in.
 	const lines = 20000
 	path := writeLogs(t, numberedLines(0, lines))
 	for _, n := range []int{1, 3, 7000, lines, lines + 5000} {
@@ -116,8 +115,7 @@ func TestFollow(t *testing.T) {
 	appendTo(t, path, "three\n")
 	out.waitFor(t, "two\nthree\n")
 
-	// The log rolls over. A process still holding the old file adds a record
-	// to it before any goes to the new one.
+	// A process still holding the rolled file writes to it before any goes to the new one.
 	if err := os.Rename(path, path+".1"); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +123,6 @@ func TestFollow(t *testing.T) {
 	appendTo(t, path, "five\n")
 	out.waitFor(t, "two\nthree\nfour\nfive\n")
 
-	// It's truncated, and written again, shorter than it was.
 	if err := os.WriteFile(path, []byte("six\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -147,9 +144,6 @@ func TestFollowWaitsForALog(t *testing.T) {
 	}
 }
 
-// follow follows the log at path from its last n lines, looking for new ones
-// every few milliseconds. It returns what it has written, and what ends it,
-// returning its error.
 func follow(t *testing.T, path string, n int) (*syncBuffer, func() error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -169,8 +163,6 @@ func follow(t *testing.T, path string, n int) (*syncBuffer, func() error) {
 	return out, done
 }
 
-// writeLogs writes a log in a directory of the test's own, and the files it
-// rolled over to, newest first. It returns the log's path.
 func writeLogs(t *testing.T, log string, rolled ...string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "cli.log")
@@ -185,8 +177,6 @@ func writeLogs(t *testing.T, log string, rolled ...string) string {
 	return path
 }
 
-// numberedLines returns the lines numbered from first up to but not
-// including last, such as "line 00007".
 func numberedLines(first, last int) string {
 	var b strings.Builder
 	for i := first; i < last; i++ {
@@ -209,7 +199,6 @@ func appendTo(t *testing.T, path, content string) {
 	}
 }
 
-// syncBuffer is a buffer one goroutine can write while another reads it.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -227,7 +216,6 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// waitFor waits a few seconds at most for the buffer to hold exactly want.
 func (b *syncBuffer) waitFor(t *testing.T, want string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

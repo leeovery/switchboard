@@ -11,12 +11,9 @@ import (
 	"github.com/leeovery/switchboard/internal/redact"
 )
 
-// timeLayout shows a time to the millisecond with its zone's offset, which it
-// writes as +00:00 rather than Z, so every line reads alike.
+// -07:00 rather than Z07:00, so UTC reads +00:00 and every line is alike.
 const timeLayout = "2006-01-02T15:04:05.000-07:00"
 
-// newHandler writes each record from level up to w as a line of logfmt, with
-// its secrets hidden, or discards every record when w is nil.
 func newHandler(w io.Writer, level slog.Leveler) slog.Handler {
 	if w == nil {
 		return slog.DiscardHandler
@@ -24,8 +21,6 @@ func newHandler(w io.Writer, level slog.Leveler) slog.Handler {
 	return redactor{next: slog.NewTextHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: localTime})}
 }
 
-// localTime shows every time, the record's and any attribute's, in the local
-// zone and timeLayout.
 func localTime(_ []string, a slog.Attr) slog.Attr {
 	if a.Value.Kind() == slog.KindTime {
 		return slog.String(a.Key, a.Value.Time().Local().Format(timeLayout))
@@ -33,10 +28,7 @@ func localTime(_ []string, a slog.Attr) slog.Attr {
 	return a
 }
 
-// redactor hides secrets in every record on its way to the handler it wraps:
-// anything shaped like a Claude token, in the message or in the text of any
-// attribute, and the whole of any attribute keyed Authorization. The rest of
-// the code never logs a token; this catches one that slips through.
+// redactor catches a token that slips through: the rest of the code never logs one.
 type redactor struct {
 	next slog.Handler
 }
@@ -70,9 +62,6 @@ func redactAttrs(attrs []slog.Attr) []slog.Attr {
 	return clean
 }
 
-// redactAttr returns a with its value's secrets hidden. A value that isn't of
-// one of slog's own kinds, such as an error or a Stringer, becomes the text
-// the handler would have shown for it, redacted.
 func redactAttr(a slog.Attr) slog.Attr {
 	if strings.EqualFold(a.Key, "authorization") {
 		return slog.String(a.Key, redact.Placeholder)
@@ -91,8 +80,7 @@ func redactAttr(a slog.Attr) slog.Attr {
 	return slog.Attr{Key: a.Key, Value: v}
 }
 
-// text is how slog's text handler shows a value that isn't one of slog's own
-// kinds, such as an error or a Stringer.
+// text shows a value as slog's text handler would.
 func text(v any) string {
 	switch v := v.(type) {
 	case []byte:
@@ -105,8 +93,7 @@ func text(v any) string {
 	return fmt.Sprintf("%+v", v)
 }
 
-// marshalText guards against a MarshalText that panics, as one on a nil
-// pointer can: a record must never take the process down.
+// A MarshalText can panic, as on a nil pointer, and a record must never take the process down.
 func marshalText(m encoding.TextMarshaler) (data []byte, err error) {
 	defer func() {
 		if r := recover(); r != nil {
