@@ -173,5 +173,37 @@ const cacheLife = time.Hour
 func sessionsLines(now time.Time) []ledger.Line {
 	lines := slices.Concat(traffic(now), d28cPlan(now).lines(), quietPlan(now).lines(), endedPlan(now).lines())
 	slices.SortStableFunc(lines, func(a, b ledger.Line) int { return a.At.Compare(b.At) })
+	delegated(lines)
 	return lines
+}
+
+// delegated gives three in four of the requests that call a tool to subagents, one a turn, and one in
+// twelve to side requests, so today's are worth something. A turn's first stays its
+// conversation's, as it says the account the turn began on, and so does a session's newest, as what
+// a move would cost is priced from it, and any that moved.
+func delegated(lines []ledger.Line) {
+	newest, begun := make(map[string]int), make(map[string]bool)
+	for i, l := range lines {
+		if l.Class == classMain {
+			newest[l.Session] = i
+		}
+	}
+	calls := 0
+	for i := range lines {
+		l := &lines[i]
+		if l.Class != classMain {
+			continue
+		}
+		first := !begun[l.Prompt]
+		begun[l.Prompt] = true
+		if first || i == newest[l.Session] || l.From != "" || l.Answer.Stop != "tool_use" {
+			continue
+		}
+		switch calls++; {
+		case calls%12 == 3:
+			l.Class = classAuxiliary
+		case calls%6 != 0:
+			l.Class, l.AgentID = classSubagent, "agent-"+l.Prompt
+		}
+	}
 }

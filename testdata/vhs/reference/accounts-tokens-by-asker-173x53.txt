@@ -1,0 +1,53 @@
+ SWITCHBOARD    Overview   Accounts   Projects   Sessions   Runway   Trends   Log                                                                         Thu 1 Oct  14:42:07
+
+● healthy  ·  auto  ·  6 sessions  ·  new sessions → ▲ side
+
+ACCOUNTS    Compare  Detail  Tokens  [ ]  ─────────────────────────────────────────────────────────────────────────────────────────────────────────   - week +  < this week >
+
+day              models                 input      output cache write    cache read         total  worth     against its price
+
+this week        6 models                3.3M        3.4M       33.8M          618M          658M  $635      4.6× its $138 week
+└ subagents      6 models                2.1M        2.1M       21.0M          386M          412M  $395       62%
+└ conversations  6 models                0.9M        1.0M        9.7M          175M          186M  $182       29%
+└ side requests  6 models                0.2M        0.3M        2.4M         44.2M         47.1M  $45         7%
+└ compactions    6 models                0.1M        0.1M        0.8M         12.4M         13.3M  $13         2%
+
+worth  re-reading 49% · cache writes 35% · output 13% · new input 3%
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Thu 1 Oct        2 models                0.0M        1.2M        3.4M          125M          129M  $126      6.4× its $20 day
+└ subagents      1 model                 0.0M        0.7M        1.9M         77.0M         79.6M  $75        60%
+└ conversations  1 model                 0.0M        0.4M        1.3M         38.9M         40.6M  $42        33%
+└ side requests  2 models                0.0M        0.1M        0.2M          8.7M          9.0M  $9          7%
+
+Wed 30 Sep       6 models                1.4M        0.9M       12.7M          205M          220M  $212      10.7× its $20 day
+└ subagents      6 models                0.9M        0.6M        8.4M          135M          145M  $140       66%
+└ conversations  6 models                0.3M        0.2M        3.0M         49.0M         52.6M  $51        24%
+└ side requests  6 models                0.1M        0.1M        1.0M         16.0M         17.2M  $17         8%
+└ compactions    4 models                0.0M        0.0M        0.3M          5.2M          5.6M  $5          3%
+
+Tue 29 Sep       6 models                1.1M        0.7M       10.3M          167M          179M  $172      8.7× its $20 day
+└ subagents      6 models                0.7M        0.5M        6.4M          104M          112M  $108       63%
+└ conversations  6 models                0.3M        0.2M        2.9M         47.5M         51.0M  $49        29%
+└ side requests  6 models                0.1M        0.0M        0.7M         11.1M         11.9M  $11         7%
+└ compactions    5 models                0.0M        0.0M        0.2M          3.9M          4.2M  $4          2%
+
+Mon 28 Sep       6 models                0.8M        0.5M        7.5M          121M          130M  $125      6.3× its $20 day
+└ subagents      6 models                0.5M        0.3M        4.3M         70.1M         75.2M  $72        58%
+└ conversations  6 models                0.3M        0.2M        2.4M         39.4M         42.3M  $41        33%
+└ side requests  6 models                0.1M        0.0M        0.5M          8.4M          9.0M  $9          7%
+└ compactions    6 models                0.0M        0.0M        0.2M          3.2M          3.5M  $3          3%
+
+
+
+
+
+
+
+
+
+
+
+worth: what the same tokens would cost through the API, at its prices as of 1 Oct 2026
+
+tab views   [ ] view    v split: by who asked    p pin    ? help  q quit

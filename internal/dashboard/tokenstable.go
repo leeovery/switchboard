@@ -20,12 +20,13 @@ const (
 	TokensByAccount TokensSplit = iota
 	TokensByModel
 	TokensByAccountAndModel
+	TokensByAsker
 	TokensUnsplit
 )
 
 var (
-	tokensSplitNames = []string{"account", "model", "account+model", "none"}
-	tokensSplitWords = []string{"by account", "by model", "by account and model", "none"}
+	tokensSplitNames = []string{"account", "model", "account+model", "asker", "none"}
+	tokensSplitWords = []string{"by account", "by model", "by account and model", "by who asked", "none"}
 )
 
 const (
@@ -43,6 +44,7 @@ const (
 
 const (
 	ofLeaves = iota + 1
+	askersNarrow
 	cacheWriteLeaves
 	inputLeaves
 	outputLeaves
@@ -113,10 +115,19 @@ func (t tokensTable) columns() tokensColumns {
 	return tokensColumns{spans: spans, width: t.width}
 }
 
+// An asker's name runs on into the first count's cells once the split's column has left, so its
+// column may narrow then with nothing cut.
+func (t tokensTable) namesPart() flex.Part {
+	names := t.namesNatural()
+	if t.split == TokensByAsker {
+		return flex.Part{Least: tokensNamesCells, Natural: names, Narrows: askersNarrow}
+	}
+	return flex.Part{Least: labelsLeast(names), Natural: names, Narrows: namesNarrow}
+}
+
 func (t tokensTable) parts() []flex.Part {
 	parts := make([]flex.Part, tokensPartsCount)
-	names := t.namesNatural()
-	parts[tokensName] = flex.Part{Least: labelsLeast(names), Natural: names, Narrows: namesNarrow}
+	parts[tokensName] = t.namesPart()
 	parts[tokensOf] = flex.Part{Least: tokensOfCells, Natural: t.ofNatural(), Leaves: ofLeaves, Gap: tokensOfGap}
 	for _, count := range tokensCounts {
 		parts[count.part] = flex.Part{Least: count.cells + count.after, Natural: count.cells + count.after, Leaves: count.leaves}
@@ -132,6 +143,11 @@ func (t tokensTable) parts() []flex.Part {
 // hold still.
 func (t tokensTable) namesNatural() int {
 	natural := tokensNamesCells
+	if t.split == TokensByAsker {
+		for _, asker := range ledger.Askers() {
+			natural = max(natural, ansi.StringWidth(tokensBranch+askerNamed(asker)))
+		}
+	}
 	if t.split == TokensByAccountAndModel {
 		natural += ansi.StringWidth(tokensNested) - ansi.StringWidth(tokensBranch)
 	}
@@ -185,6 +201,7 @@ type tokensRow struct {
 	against           []part
 	lit, split, total bool
 	account, id       string
+	byAsker           bool
 }
 
 func (r tokensRow) number(column string) Number {
@@ -223,6 +240,9 @@ func (t tokensTable) blocks() []tokensBlock {
 
 func (t tokensTable) height(b tokensBlock) int {
 	h := tokensHeight(b.period, t.split)
+	if worth := t.worthRows(b); len(worth) > 0 {
+		h += worthLineGap + len(worth)
+	}
 	if b.ruled {
 		h++
 	}
@@ -264,8 +284,11 @@ func (t tokensTable) drawBlock(c *canvas, cols tokensColumns, y int, b tokensBlo
 	for i, r := range rows {
 		cols.draw(c, y+i, r)
 	}
+	for i, l := range t.worthRows(b) {
+		c.line(0, y+len(rows)+worthLineGap+i, l)
+	}
 	if b.ruled {
-		c.line(0, y+len(rows), line{{rule(cols.headsEnd()), borderInk}})
+		c.line(0, y+t.height(b)-1, line{{rule(cols.headsEnd()), borderInk}})
 	}
 }
 
@@ -322,16 +345,20 @@ func (cols tokensColumns) draw(c *canvas, y int, r tokensRow) {
 	}
 }
 
-// Once the split's column has left, the total's name may run on into the first
+// Once the split's column has left, the total's name and an asker's may run on into the first
 // count's cells, short of its figure.
 func (cols tokensColumns) nameCells(r tokensRow) int {
 	cells := cols.cells(tokensName)
-	if !r.total || r.split || cols.shows(tokensOf) {
+	if !r.runsOn() || cols.shows(tokensOf) {
 		return cells
 	}
 	first := cols.counts()[0]
 	figure := ansi.StringWidth(prose.Millions(first.count(r.tokens)))
 	return max(cells, min(cols.countEnd(first), cols.width)-figure-tokensNameGap)
+}
+
+func (r tokensRow) runsOn() bool {
+	return r.total && !r.split || r.byAsker
 }
 
 func (cols tokensColumns) shows(part int) bool {
@@ -411,6 +438,10 @@ func (t tokensTable) rowsOf(b tokensBlock) []tokensRow {
 				rows = append(rows, nested.ofModel(m, tokensNested))
 			}
 		}
+	case TokensByAsker:
+		for _, a := range p.ByAsker {
+			rows = append(rows, split.ofAsker(a))
+		}
 	}
 	return rows
 }
@@ -439,6 +470,18 @@ func (r tokensRow) ofModel(m views.ModelTokens, branch string) tokensRow {
 	r.name = []part{wordsPart(line{{branch, faintInk}, {modelNamed(m.Model), secondaryInk}})}
 	r.tokens, r.worth, r.id = m.Tokens, m.Worth, m.Model
 	return r
+}
+
+func (r tokensRow) ofAsker(a views.AskerTokens) tokensRow {
+	r.name = []part{wordsPart(line{{tokensBranch, faintInk}, {askerNamed(a.Asker), secondaryInk}})}
+	r.of, r.ofIs = countedParts(a.Versions, "model", dimInk), "models"
+	r.tokens, r.worth, r.id, r.byAsker = a.Tokens, a.Worth, string(a.Asker), true
+	r.against = shareUnderRatio(a.Share, r.ink)
+	return r
+}
+
+func askerNamed(asker ledger.Asker) string {
+	return prose.Asker(string(asker))
 }
 
 func (r tokensRow) on(accounts []string, named map[string]span) tokensRow {
@@ -508,6 +551,13 @@ func againstPriced(a views.Against, unit string) []part {
 		figurePart(line{{a.Cost.GroupedDollars(), dimInk}}, Number{}),
 		wordsPart(line{{" " + unit, dimInk}}),
 	}
+}
+
+// The share's % ends where the × of a ratio under 10 does, whatever the period's, so every
+// period's shares line up.
+func shareUnderRatio(share *float64, k ink) []part {
+	said := shareParts(share, k)
+	return append([]part{wordsPart(line{spaces(widestShare - partsWidth(said))})}, said...)
 }
 
 func pricedAgainst(a views.Against) bool {
@@ -608,6 +658,8 @@ func tokensHeight(t views.TokenPeriod, split TokensSplit) int {
 		return 1 + len(t.ByAccount)
 	case TokensByModel:
 		return 1 + len(t.ByModel)
+	case TokensByAsker:
+		return 1 + len(t.ByAsker)
 	case TokensByAccountAndModel:
 		n := 1
 		for _, a := range t.ByAccount {

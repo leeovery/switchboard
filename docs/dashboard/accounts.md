@@ -159,7 +159,49 @@ kind, and their worth at API prices against what the plans cost.
 - **An account you've removed** keeps its rows while the period holds its days, under the label it
   had, in faint text. That tells it apart from an account you've given the same label since.
 
-Press `v` to split each row by account, by model, by both, or not at all.
+Under the rows of the whole period, a line says what its worth went on:
+
+```text
+worth  re-reading 49% · cache writes 35%
+       output 13% · new input 3%
+```
+
+Claude keeps the conversation so far in a cache, so it can read it again cheaply. Most parts of the
+line are the worth of one column:
+
+- **Re-reading** is `cache read`: the context Claude reads again from the cache on each request.
+- **Cache writes** are `cache write`: what's added to the cache.
+- **Output** is `output`: what Claude writes back.
+- **New input** is `input`: what Claude reads that isn't in the cache.
+- **Web searches** have no column, because they're charged by the search. They join the line if they
+  come to 1% or more, on a screen at least 93 columns wide.
+
+From 73 columns wide, the line takes one row. If nothing in the period has a price, there's no line.
+
+Press `v` to change how each row is split: by account, by model, by both, by who asked, or not at
+all. Switchboard remembers the split.
+
+By who asked, a period reads like this:
+
+```text
+day             cache read         total  worth     against its price
+
+this week             618M          658M  $635      4.6× its $138 week
+└ subagents           386M          412M  $395       62%
+└ conversations       175M          186M  $182       29%
+```
+
+Each row under a period is one [asker](../glossary.md):
+
+- **`subagents`** are the agents Claude starts, those of a workflow among them.
+- **`conversations`** are your own turns with Claude.
+- **`side requests`** are ones Claude Code sends by itself, such as for a title or a summary.
+- **`compactions`** sum up a long conversation to make it shorter.
+- **`unknown`** covers requests from before mid-October 2026, and any since that didn't say who
+  asked.
+
+An asker with no use has no row. The `against its price` column gives each asker's share of the
+worth. The share counts only what has a price, and shows `—` if none of the asker's use has one.
 
 ## Room by width
 
@@ -184,7 +226,7 @@ a time, in this order:
 2. cache write;
 3. input;
 4. output;
-5. the worth against the price;
+5. `against its price`, which holds each asker's share too;
 6. cache read.
 
 Total and worth always show. The names stay whole until every other column has gone.
@@ -204,7 +246,7 @@ Total and worth always show. The names stay whole until every other column has g
 | `→` `←` | In Detail, `→` moves into the sessions of the chosen account, and `←` goes back to the list. |
 | `↑` `↓`, then `enter` | In the sessions on Detail, chooses a session, and opens its page. |
 | `enter` | In the list on Detail, opens the page of the session last chosen, or else of the first one running. |
-| `v` | On Tokens, splits each row by account, by model, by both, or not at all. |
+| `v` | On Tokens, splits each row by account, by model, by both, by who asked, or not at all. |
 | `j` `k` | Scroll Compare, Detail or Tokens, a row at a time. |
 
 The keys every page shares are on [Every page](every-page.md).

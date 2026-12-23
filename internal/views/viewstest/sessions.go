@@ -700,7 +700,7 @@ func probingWithinTheHour() SessionMoment {
 }
 
 func asSubagent(agent, prompt string, l ledger.Line) ledger.Line {
-	l.Prompt, l.Class, l.AgentID, l.Answer.Stop = prompt, "subagent", agent, "end_turn"
+	l.Prompt, l.Class, l.AgentID, l.Answer.Stop = prompt, ledger.ClassSubagent, agent, "end_turn"
 	return l
 }
 

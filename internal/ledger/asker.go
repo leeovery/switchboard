@@ -32,7 +32,7 @@ const (
 	ClassMain       = "main"
 	ClassCompaction = "compaction"
 	ClassAuxiliary  = "auxiliary"
-	classSubagent   = "subagent"
+	ClassSubagent   = "subagent"
 	classWorkflow   = "workflow"
 )
 
@@ -40,7 +40,7 @@ const (
 // unknown one may be given its own.
 func askerOf(class string) Asker {
 	switch class {
-	case classSubagent, classWorkflow:
+	case ClassSubagent, classWorkflow:
 		return AskerSubagents
 	case ClassMain:
 		return AskerConversations

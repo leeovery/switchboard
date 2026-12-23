@@ -87,11 +87,16 @@ type ModelShare struct {
 	Worth
 }
 
+// Under it, or nil, a share isn't worth naming among others.
+func AtLeastAPercent(share *float64) bool {
+	return share != nil && prose.WholePercent(*share) > 0
+}
+
 func ShareSaid(share *float64) (string, bool) {
 	switch {
 	case share == nil:
 		return "", false
-	case prose.WholePercent(*share) == 0:
+	case !AtLeastAPercent(share):
 		return "<1%", true
 	}
 	return prose.Percent(*share), true

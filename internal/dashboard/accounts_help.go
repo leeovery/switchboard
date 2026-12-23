@@ -29,8 +29,17 @@ func tokensHelp() helpPart {
 			said("Its columns are ccusage's: input; output; cache write, both lifetimes' writes together; cache read; and " +
 				"total, the four kinds. Worth and against its price are as VALUE has them, and against its price is over the " +
 				"plans known where some aren't, as it says. A model of quota checks alone wasn't used, so has no row."),
-			said("`v` splits each row by account, by model, each version at its own price, by both, or not at all. The rows " +
-				"fill the screen to the footnote, scrolling a row at a time."),
+			said("`v` splits each row by account, by model, each version at its own price, by both, by who asked, or not at " +
+				"all. The rows fill the screen to the footnote, scrolling a row at a time."),
+			said("Who asked is: subagents, the agents Claude starts, workflows' among them; conversations, your own turns; " +
+				"side requests, which Claude Code sends by itself, such as for a title or a summary; compactions, which sum up a " +
+				"long conversation to make it shorter; and unknown, requests from before mid-October 2026, and any since that " +
+				"didn't say. Under against its price, each asker has its share of the period's worth, counting only what has a price."),
+			said("Under the whole period's rows, a line says what its worth went on. The cache is the conversation so far, kept " +
+				"so Claude can read it again cheaply. Re-reading is the cache read column, the context Claude reads again on " +
+				"each request; cache writes are the cache write column, what's added to the cache; output is what Claude writes " +
+				"back; and new input is the input column, what Claude reads that isn't in the cache. Web searches, charged by the " +
+				"search, join them where they come to 1% or more and the line has room."),
 		},
 	}
 }

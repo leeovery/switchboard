@@ -600,7 +600,7 @@ func TestTokensCutsEachColumnAtTheWidth(t *testing.T) {
 
 var tokensLeaving = []int{tokensOf, tokensCacheWrite, tokensInput, tokensOutput, tokensAgainst, tokensCacheRead}
 
-var tokensSplits = []TokensSplit{TokensByAccount, TokensByModel, TokensByAccountAndModel, TokensUnsplit}
+var tokensSplits = []TokensSplit{TokensByAccount, TokensByModel, TokensByAccountAndModel, TokensByAsker, TokensUnsplit}
 
 var longTokensAccounts = config.Accounts{
 	{ID: "work", Label: "work-team-plan"}, {ID: "personal", Label: "personal-research"}, {ID: "side", Label: "side-hustle-consulting"},
@@ -641,7 +641,9 @@ func TestTokensColumnsLeaveOneAtATime(t *testing.T) {
 					t.Errorf("%s names, split %d, at %d columns, %d columns left at once", names, split, width, left-wasLeft)
 				case name > wasName:
 					t.Errorf("%s names, split %d, at %d columns, the names take %d cells, more than %d a column wider", names, split, width, name, wasName)
-				case left < len(tokensLeaving) && name != natural:
+				case split == TokensByAsker && left > 0 && name < tokensNamesCells:
+					t.Errorf("%s names, split %d, at %d columns, the names take %d cells, want no fewer than %d", names, split, width, name, tokensNamesCells)
+				case split != TokensByAsker && left < len(tokensLeaving) && name != natural:
 					t.Errorf("%s names, split %d, at %d columns, the names take %d cells with a detail column showing, want their natural %d", names, split, width, name, natural)
 				case !cols.shows(tokensTotal) || !cols.shows(tokensWorth):
 					t.Errorf("%s names, split %d, at %d columns, total or worth has left", names, split, width)
