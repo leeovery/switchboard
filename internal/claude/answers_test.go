@@ -25,16 +25,13 @@ func TestProviderCountsAStreamedAnswer(t *testing.T) {
 		stop  = claudetest.MessageStop
 	)
 	text := claudetest.TextDelta
-	// longest is a text whose delta's line runs to 1 MiB, its line ending
-	// included, the longest held.
+	// Its line, ending included, is exactly the longest held.
 	longest := textOfLine(1 << 20)
 	tests := []struct {
 		name   string
 		events []string
-		// broken is what the body fails with once its events are read, if it
-		// does.
-		broken error
-		// wantChars are the counts chars is called with, in turn.
+		// nil if the body doesn't fail.
+		broken     error
 		wantChars  []int
 		wantTokens *quota.Tokens
 	}{
@@ -163,8 +160,6 @@ func TestProviderCountsAMessageAnsweredWhole(t *testing.T) {
 }
 
 func TestProviderReadsAnAnswerForTheLedger(t *testing.T) {
-	// limited is an answer's header as the API gives it: its id, and its
-	// usage headers, beside one of another kind.
 	limited := http.Header{
 		"Request-Id":                                       {"req_011CTest"},
 		"Anthropic-Ratelimit-Unified-Status":               {"allowed"},
@@ -175,22 +170,16 @@ func TestProviderReadsAnAnswerForTheLedger(t *testing.T) {
 		"X-Should-Retry":                                   {"false"},
 	}
 	limits := map[string]string{"status": "allowed", "representative-claim": "five_hour", "5h-utilization": "0.23", "5h-reset": "1791320400", "7d-utilization": "0.41"}
-	// closing is the delta that closes a streamed answer that called tools:
-	// its usage gives no input of its own, as null, and counts it hasn't
-	// before, one of a kind switchboard has never heard of.
+	// Its usage gives input as null, and a kind of count switchboard doesn't know.
 	const closing = "event: message_delta\n" + `data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},` +
 		`"usage":{"input_tokens":null,"output_tokens":845,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":512},` +
 		`"server_tool_use":{"web_search_requests":1},"iterations_seen":7}}` + "\n\n"
-	// closed is the usage an answer that closing closes ends with.
 	closed := json.RawMessage(`{"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":512},"cache_creation_input_tokens":512,` +
 		`"cache_read_input_tokens":40000,"input_tokens":3,"iterations_seen":7,"output_tokens":845,"server_tool_use":{"web_search_requests":1}}`)
-	// fetched starts the block of a web fetch's result, given whole, as the
-	// API gives one: a PDF, base64-encoded, in a line over 1 MiB.
+	// As the API gives a fetched PDF: base64, in one line over 1 MiB.
 	fetched := claudetest.BlockStarting(`{"type":"web_fetch_tool_result","tool_use_id":"srvtoolu_test","content":{"type":"web_fetch_result",` +
 		`"url":"https://example.com/paper.pdf","content":{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"` +
 		strings.Repeat("JVBERi0xLjcK", 100_000) + `"}}}}`)
-	// fallback starts the block that marks where the API's server-side
-	// fallback hands a streamed answer off from one model to the next.
 	fallback := func(from, to string) string {
 		return claudetest.BlockStarting(`{"type":"fallback","from":{"model":"` + from + `"},"to":{"model":"` + to + `"}}`)
 	}
@@ -352,9 +341,7 @@ func TestProviderReadsAnAnswerForTheLedger(t *testing.T) {
 	}
 }
 
-// gunzipped returns a reader of text as the router decodes an answer it asked
-// for in gzip: compressed, then decompressed, its last data coming with its
-// end.
+// Its last data comes with its EOF, as the router's gzip decoding gives it.
 func gunzipped(t *testing.T, text string) io.Reader {
 	t.Helper()
 	var compressed bytes.Buffer
@@ -372,8 +359,6 @@ func gunzipped(t *testing.T, text string) io.Reader {
 	return decoded
 }
 
-// swapped is s with old swapped for with, failing t where s doesn't hold old,
-// so a fixture's change can't leave a test swapping nothing.
 func swapped(t *testing.T, s, old, with string) string {
 	t.Helper()
 	if !strings.Contains(s, old) {
@@ -382,19 +367,15 @@ func swapped(t *testing.T, s, old, with string) string {
 	return strings.Replace(s, old, with, 1)
 }
 
-// textOfLine is the text whose delta, as claudetest.TextDelta streams it, has
-// a data line of size bytes, its line ending included.
 func textOfLine(size int) string {
 	none := strings.TrimPrefix(claudetest.TextDelta(""), "event: content_block_delta\n")
 	return strings.Repeat("x", size-len(strings.TrimSuffix(none, "\n")))
 }
 
-// typed is the header of an answer of the content type given.
 func typed(contentType string) http.Header {
 	return http.Header{"Content-Type": {contentType}}
 }
 
-// with returns h with the header name set to value.
 func with(h http.Header, name, value string) http.Header {
 	h = h.Clone()
 	h.Set(name, value)

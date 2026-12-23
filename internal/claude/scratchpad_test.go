@@ -8,7 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/claude"
 )
 
-// Sessions' ids, as a scratchpad's folder is named by one.
 const (
 	scratchSession = "0b5c6f2e-6a1d-4c3e-9f7a-2b8d4e6f1a3c"
 	otherSession   = "7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b"
@@ -78,10 +77,8 @@ func TestAScratchpadIsKnownByItsShapeAndGivesItsSessionsSlug(t *testing.T) {
 	}
 }
 
-// home is a filesystem of a home's folders: two repositories, one with a
-// worktree Claude Code made and a folder whose name a dash ends the other's
-// in, a dotfolder, two folders whose names differ only in case, as a volume
-// that keeps case can hold, and a link.
+// Holds a folder whose name a dash ends another's in, and two differing only
+// in case.
 func home() fstest.MapFS {
 	dir := &fstest.MapFile{Mode: fs.ModeDir}
 	return fstest.MapFS{

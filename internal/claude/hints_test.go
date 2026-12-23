@@ -11,8 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// promptID is the prompt the hints' tests' requests serve, as Claude Code
-// names one.
 const promptID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b"
 
 func TestProviderHints(t *testing.T) {
@@ -61,7 +59,6 @@ func TestProviderHints(t *testing.T) {
 }
 
 func TestProviderHintsReadTheToolsTimes(t *testing.T) {
-	// many are more tools' times than a line holds.
 	many := make([]string, ledger.ListMost+8)
 	for i := range many {
 		many[i] = fmt.Sprintf("Tool%02d=%d", i, i)

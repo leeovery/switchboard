@@ -15,26 +15,20 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// limitsPrefix begins the name of each of the usage headers, lowercased.
 const limitsPrefix = "anthropic-ratelimit-unified-"
 
-// usageHeader matches a lowercased usage header: its window key, then its
-// field.
 var usageHeader = regexp.MustCompile(`^` + limitsPrefix + `(.+)-(utilization|reset|status)$`)
 
-// overageKey names extra usage, which the headers report like a window,
-// though it isn't one.
+// Extra usage, reported like a window though it isn't one.
 const overageKey = "overage"
 
-// isWindow reports whether key names a window: it starts with a length in
-// hours or days, as 5h and 7d_oi do. Claude Code names other keys the API may
-// send in the same form, as grace-5h and slow-budget, which are no windows.
+// A window's key starts with its length, as 5h and 7d_oi do. The API may send
+// others in the same form, such as grace-5h and slow-budget.
 func isWindow(key string) bool {
 	unit := strings.TrimLeft(key, "0123456789")
 	return unit != key && (strings.HasPrefix(unit, "h") || strings.HasPrefix(unit, "d"))
 }
 
-// windowLabels are the human names of the windows Claude reports.
 var windowLabels = map[string]string{
 	"5h":        "Session",
 	"7d":        "Week",
@@ -43,12 +37,7 @@ var windowLabels = map[string]string{
 	"7d_sonnet": "Sonnet week",
 }
 
-// ParseUsage reads an account's usage off a Claude API response's headers:
-// its windows, in quota.Sort's order, and its extra usage. It takes every
-// window the headers report rather than a fixed list, so a new cap shows up
-// without a code change. A window without a readable utilization is dropped,
-// and a field of extra usage missing or unreadable is left zero, the rest
-// read all the same.
+// Takes every window reported, so a new cap shows up without a code change.
 func ParseUsage(h http.Header) quota.Usage {
 	windows, overage := usageFields(h)
 	var usage quota.Usage
@@ -62,10 +51,7 @@ func ParseUsage(h http.Header) quota.Usage {
 	return usage
 }
 
-// LimitWindows returns the windows a request ledger's line gives in its
-// limits, the answer's usage headers as limitsOf kept them, each by its
-// <key>-utilization, <key>-reset and <key>-status, read as ParseUsage reads
-// them off the headers, in quota.Sort's order.
+// LimitWindows reads the windows from a request ledger line's limits.
 func LimitWindows(limits map[string]string) []quota.Window {
 	var windows []quota.Window
 	for name, utilization := range limits {
@@ -82,9 +68,7 @@ func LimitWindows(limits map[string]string) []quota.Window {
 	return windows
 }
 
-// WindowRead is a window as a past answer read it: its key; its share used;
-// when it resets, zero where the answer didn't say; and how far it held its
-// account back.
+// Resets is zero if the answer didn't say.
 type WindowRead struct {
 	Key    string
 	Use    float64
@@ -92,17 +76,10 @@ type WindowRead struct {
 	Held   score.Hold
 }
 
-// WindowsRead returns the windows a request ledger's line gives in its
-// limits, as LimitWindows reads them, in its order, each as WindowRead has
-// it: how far it held its account back as score.HoldOf judges it, the
-// account's reserve the one given.
 func WindowsRead(limits map[string]string, reserve float64) []WindowRead {
 	return windowsRead(LimitWindows(limits), reserve)
 }
 
-// WindowsReadOf returns the windows kept, as KeptWindows keeps them of a
-// line's limits, each as LimitWindows reads it, in their order, as
-// WindowsRead has them.
 func WindowsReadOf(kept []KeptWindow, reserve float64) []WindowRead {
 	windows := make([]quota.Window, len(kept))
 	for i, k := range kept {
@@ -111,8 +88,6 @@ func WindowsReadOf(kept []KeptWindow, reserve float64) []WindowRead {
 	return windowsRead(windows, reserve)
 }
 
-// windowsRead are the windows given, in their order, each as WindowRead has
-// it, the account's reserve the one given.
 func windowsRead(windows []quota.Window, reserve float64) []WindowRead {
 	var read []WindowRead
 	for _, w := range windows {
@@ -121,11 +96,7 @@ func windowsRead(windows []quota.Window, reserve float64) []WindowRead {
 	return read
 }
 
-// KeptWindow is a window a request ledger's line gives in its limits, as a
-// reader that holds the line keeps it, decoded once and small: its key and
-// status, interned, so every line's share one copy; its share used; and
-// when it resets, in seconds since the epoch, as the header gives it, the
-// zero time's where it didn't say.
+// Small, with strings interned, for a reader holding every line.
 type KeptWindow struct {
 	key    unique.Handle[string]
 	status unique.Handle[quota.Status]
@@ -133,9 +104,6 @@ type KeptWindow struct {
 	resets int64
 }
 
-// KeptWindows returns the windows a request ledger's line gives in its
-// limits, as LimitWindows reads them, in its order, each kept as KeptWindow
-// keeps it.
 func KeptWindows(limits map[string]string) []KeptWindow {
 	windows := LimitWindows(limits)
 	if len(windows) == 0 {
@@ -148,7 +116,6 @@ func KeptWindows(limits map[string]string) []KeptWindow {
 	return kept
 }
 
-// Window is the window k keeps, as LimitWindows reads it.
 func (k KeptWindow) Window() quota.Window {
 	key := k.key.Value()
 	w := quota.Window{Key: key, Label: WindowLabel(key), Utilization: k.use, Status: k.status.Value()}
@@ -158,14 +125,10 @@ func (k KeptWindow) Window() quota.Window {
 	return w
 }
 
-// unsaidReset is when a window resets, kept as KeptWindow keeps it, where
-// the header didn't say: the zero time's.
+// The zero time in Unix seconds.
 var unsaidReset = time.Time{}.Unix()
 
-// storedWindow is a window kept as a stored form holds it, as MarshalJSON
-// writes it and UnmarshalJSON reads it back: its key, its status, its share
-// used, and when it resets, in seconds since the epoch, none where the header
-// didn't say. Its keys are short and its zeros left out.
+// The stored form: short keys, zeros left out.
 type storedWindow struct {
 	Key    string       `json:"k,omitempty"`
 	Status quota.Status `json:"s,omitempty"`
@@ -173,7 +136,6 @@ type storedWindow struct {
 	Resets *int64       `json:"r,omitempty"`
 }
 
-// MarshalJSON writes k in its stored form.
 func (k KeptWindow) MarshalJSON() ([]byte, error) {
 	stored := storedWindow{Key: k.key.Value(), Status: k.status.Value(), Use: k.use}
 	if k.resets != unsaidReset {
@@ -186,8 +148,6 @@ func (k KeptWindow) MarshalJSON() ([]byte, error) {
 	return b, nil
 }
 
-// UnmarshalJSON reads k back from its stored form, as MarshalJSON wrote it:
-// the window kept it was, its key and status interned again.
 func (k *KeptWindow) UnmarshalJSON(b []byte) error {
 	var stored storedWindow
 	if err := json.Unmarshal(b, &stored); err != nil {
@@ -200,18 +160,11 @@ func (k *KeptWindow) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// LimitStatus returns the status a request ledger's line gives in its limits,
-// the answer's usage headers as limitsOf kept them: the API's verdict on the
-// request across every window, as the overall status gave it, "" where the
-// answer gave none.
 func LimitStatus(limits map[string]string) quota.Status {
 	return quota.Status(limits[strings.TrimPrefix(overallStatus, limitsPrefix)])
 }
 
-// limitsOf returns each of the usage headers h holds, by its name lowercased,
-// limitsPrefix taken off, and its value as given: of a window, as
-// 5h-utilization, and of the answer as a whole, as status. It's nil where h
-// holds none.
+// Names are lowercased with limitsPrefix taken off; nil if there are none.
 func limitsOf(h http.Header) map[string]string {
 	var limits map[string]string
 	for name, values := range h {
@@ -227,12 +180,10 @@ func limitsOf(h http.Header) map[string]string {
 	return limits
 }
 
-// fields are the usage headers of a window, or of extra usage, as given.
 type fields struct {
 	utilization, reset, status string
 }
 
-// set sets the field named to value.
 func (f *fields) set(field, value string) {
 	switch field {
 	case "utilization":
@@ -244,8 +195,6 @@ func (f *fields) set(field, value string) {
 	}
 }
 
-// usageFields groups the usage headers: the windows' by key, and extra
-// usage's.
 func usageFields(h http.Header) (windows map[string]fields, overage fields) {
 	windows = make(map[string]fields)
 	for name, values := range h {
@@ -268,14 +217,11 @@ func usageFields(h http.Header) (windows map[string]fields, overage fields) {
 	return windows, overage
 }
 
-// windowFields groups the windows' usage headers by key.
 func windowFields(h http.Header) map[string]fields {
 	windows, _ := usageFields(h)
 	return windows
 }
 
-// parseWindow reports false when the window's utilization is missing, or
-// can't be read, as parseFraction says.
 func parseWindow(key string, f fields) (quota.Window, bool) {
 	utilization, ok := parseFraction(f.utilization)
 	if !ok {
@@ -290,21 +236,17 @@ func parseWindow(key string, f fields) (quota.Window, bool) {
 	}, true
 }
 
-// parseExtra reads extra usage's fields, leaving out each that's missing or
-// can't be read.
 func parseExtra(f fields) quota.ExtraUsage {
 	extra := quota.ExtraUsage{Status: quota.Status(f.status), ResetsAt: parseReset(f.reset)}
 	if utilization, ok := parseFraction(f.utilization); ok {
-		// Copied, so the heap allocation its address costs, which escape
-		// analysis puts at the variable's declaration, comes only with a value.
+		// Copied, so the heap allocation for its address, which escape analysis puts at
+		// the variable's declaration, comes only with a value.
 		used := utilization
 		extra.Utilization = &used
 	}
 	return extra
 }
 
-// parseFraction reads a fraction used, reporting false when it's missing, or
-// isn't a finite number (which JSON couldn't carry).
 func parseFraction(value string) (float64, bool) {
 	if value == "" {
 		return 0, false
@@ -316,10 +258,8 @@ func parseFraction(value string) (float64, bool) {
 	return fraction, true
 }
 
-// parseReset reads a time given in Unix seconds, returning zero when it can't.
-// A missing value, as every answer without extra usage gives its overage, is
-// passed over before strconv, which allocates the error that fails it, on
-// every answer's path.
+// A missing value, as every answer without extra usage gives for overage, skips
+// strconv, which allocates its error on every answer's path.
 func parseReset(value string) time.Time {
 	if value == "" {
 		return time.Time{}
@@ -331,17 +271,12 @@ func parseReset(value string) time.Time {
 	return time.Unix(seconds, 0).UTC()
 }
 
-// organizationHeader names the organization an answer's account is in.
 const organizationHeader = "anthropic-organization-id"
 
-// organizationOf is the id of the organization a Claude API response's headers
-// name its account in: "" where they name none.
 func organizationOf(h http.Header) string {
 	return h.Get(organizationHeader)
 }
 
-// WindowLabel is the human name of the window Claude reports by the key
-// given, as Session is 5h's: the key itself for one it doesn't name.
 func WindowLabel(key string) string {
 	if label, ok := windowLabels[key]; ok {
 		return label

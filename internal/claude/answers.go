@@ -17,33 +17,18 @@ import (
 )
 
 const (
-	// maxEventLine is how much of a line of an answer's event stream is read
-	// at most, its line ending included: a line that runs to it without its
-	// ending, as a server tool's result given whole as its block starts can,
-	// is passed over without being held, and the lines after it read.
-	maxEventLine = 1 << 20
-	// maxMessage is the most of an answer that isn't streamed that's read for
-	// its usage.
-	maxMessage = 16 << 20
-	// requestIDHeader gives Anthropic's id for an answer.
+	// A line that reaches it without its ending, as a server tool's result given
+	// whole as its block starts can, is passed over unheld.
+	maxEventLine    = 1 << 20
+	maxMessage      = 16 << 20
 	requestIDHeader = "Request-Id"
 )
 
-// toolCalls are the kinds of block that call a tool, by its name: the
-// client's tools, those the API runs itself, and those of the MCP servers its
-// connector calls.
+// The client's tools, the API's own and its MCP connector's.
 var toolCalls = []string{"tool_use", "server_tool_use", "mcp_tool_use"}
 
-// Count reads an answer of the Messages API's, by its header, and its body,
-// decoded, as far as it needs, by its content type: a stream of events,
-// calling chars with how many characters of text, thinking and tools' input
-// it has streamed so far as each part of them comes, or a message whole. It
-// returns the tokens the answer's closing usage gives, nil when none came, as
-// for an answer cut short, an error, or an answer of another kind, such as a
-// count of tokens; and what the request ledger keeps of the answer: from its
-// header, Anthropic's id for it and its usage headers, and from its body, the
-// model that served it, why it stopped, its blocks, the tools it called, its
-// error and its closing usage, as the API gave it.
+// nil tokens when no closing usage came: a cut-short answer, an error, or
+// another kind, such as a count of tokens.
 func (Provider) Count(h http.Header, body io.Reader, chars func(int)) (*quota.Tokens, ledger.Reply) {
 	var t tally
 	media, _, _ := mime.ParseMediaType(h.Get("Content-Type"))
@@ -58,10 +43,6 @@ func (Provider) Count(h http.Header, body io.Reader, chars func(int)) (*quota.To
 	return t.closing(), reply
 }
 
-// event is what counting needs of one of the Messages API's stream events:
-// its type; the model its message names, and the usage its message starts
-// with, or brings up to date; the block it starts; what it adds to a block,
-// or why the message stopped; and the error it ends in.
 type event struct {
 	Type    string `json:"type"`
 	Message struct {
@@ -74,22 +55,16 @@ type event struct {
 	Error        ledger.Error `json:"error"`
 }
 
-// block is a block of an answer: its kind; the tool it calls, by name, where
-// it calls one; and, of a fallback, what it hands the answer off to.
 type block struct {
 	Type string  `json:"type"`
 	Name string  `json:"name"`
 	To   handoff `json:"to"`
 }
 
-// handoff is what a fallback hands an answer off to: the model that goes on
-// with it.
 type handoff struct {
 	Model string `json:"model"`
 }
 
-// delta is what an event adds to a block of the answer: text, thinking, or a
-// piece of the JSON of a tool's input; or, of the message, why it stopped.
 type delta struct {
 	Type        string `json:"type"`
 	Text        string `json:"text"`
@@ -98,8 +73,7 @@ type delta struct {
 	StopReason  string `json:"stop_reason"`
 }
 
-// chars is how many characters d adds to what the answer writes: of its text,
-// its thinking or a tool's input. A signature or a citation adds none.
+// A signature or a citation adds none.
 func (d delta) chars() int {
 	switch d.Type {
 	case "text_delta":
@@ -112,13 +86,10 @@ func (d delta) chars() int {
 	return 0
 }
 
-// usage is the usage an answer gives, as the API gives it, field for field,
-// so whatever it counts is kept as it is.
 type usage map[string]json.RawMessage
 
-// update brings u up to date with later, whose counts are its message's so
-// far: each field it gives replaces u's, but for one it gives as null, which
-// keeps a count u has.
+// Counts are the message's so far: each replaces u's, but a null keeps the
+// count u has.
 func (u *usage) update(later usage) {
 	for field, value := range later {
 		if _, has := (*u)[field]; has && string(value) == "null" {
@@ -131,22 +102,16 @@ func (u *usage) update(later usage) {
 	}
 }
 
-// tokens are the tokens u gives, none where it gives none.
 func (u usage) tokens() quota.Tokens {
 	return quota.Tokens{Input: u.count("input_tokens"), Output: u.count("output_tokens"),
 		CacheRead: u.count("cache_read_input_tokens"), CacheWrite: u.count("cache_creation_input_tokens")}
 }
 
-// count is the count u gives as field, 0 where it gives none.
 func (u usage) count(field string) int {
 	n, _ := strconv.Atoi(string(u[field]))
 	return n
 }
 
-// tally is what an answer has told so far: the characters of its text,
-// thinking and tools' input; its usage, as its start gives it and each delta
-// of the message brings it up to date, the last of which closes it; and what
-// it tells of itself.
 type tally struct {
 	chars  int
 	usage  usage
@@ -154,7 +119,6 @@ type tally struct {
 	answer ledger.Answer
 }
 
-// events reads a stream of the Messages API's events, as Count does.
 func (t *tally) events(body io.Reader, chars func(int)) {
 	lines := linescan.New(body, maxEventLine)
 	for lines.Scan() {
@@ -168,10 +132,7 @@ func (t *tally) events(body io.Reader, chars func(int)) {
 	}
 }
 
-// take takes in an event's data, and reports whether it brought characters
-// of the answer's text, thinking or tools' input. Data that isn't an event is
-// passed over, and a field of an event of another type than the API gives is
-// left unread, the rest of the event read all the same.
+// A field of the wrong type is left unread and the rest of the event is read.
 func (t *tally) take(data []byte) bool {
 	var e event
 	if !objectRead(json.Unmarshal(data, &e)) {
@@ -197,9 +158,6 @@ func (t *tally) take(data []byte) bool {
 	return false
 }
 
-// message reads a message the Messages API answered with whole, as Count
-// does, or the error it answered with: a field of another type than the API
-// gives is left unread, the rest read all the same.
 func (t *tally) message(body io.Reader) {
 	var message struct {
 		Type       string       `json:"type"`
@@ -225,10 +183,8 @@ func (t *tally) message(body io.Reader) {
 	}
 }
 
-// held notes a block the answer holds, and the tool it calls, by name, where
-// it calls one. The model a fallback hands the answer off to, where it gives
-// one, is the answer's from then on: the one a stream's start named is the
-// one that handed it off.
+// A fallback's model is the answer's from then on: the one the stream's start
+// named is the one that handed it off.
 func (t *tally) held(b block) {
 	if b.Type == "" {
 		return
@@ -245,8 +201,6 @@ func (t *tally) held(b block) {
 	}
 }
 
-// closing returns the tokens the answer's closing usage gave, nil when none
-// came.
 func (t *tally) closing() *quota.Tokens {
 	if !t.closed {
 		return nil
@@ -254,8 +208,6 @@ func (t *tally) closing() *quota.Tokens {
 	return new(t.usage.tokens())
 }
 
-// reply is what the request ledger keeps of what the answer's body told: of
-// the answer, and its closing usage, where it came.
 func (t *tally) reply() ledger.Reply {
 	reply := ledger.Reply{Answer: t.answer}
 	if t.closed && len(t.usage) > 0 {

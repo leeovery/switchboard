@@ -23,14 +23,13 @@ import (
 )
 
 const (
-	haiku       = "claude-haiku-4-5-20251001"
-	haikuNewer  = "claude-haiku-5-5"
-	fable       = "claude-fable-5-2"
-	fableOlder  = "claude-fable-5-1"
-	fableOldest = "claude-fable-5"
-	token       = "test-token-work"
-	version     = "2.1.300"
-	// organization is a placeholder organization id.
+	haiku        = "claude-haiku-4-5-20251001"
+	haikuNewer   = "claude-haiku-5-5"
+	fable        = "claude-fable-5-2"
+	fableOlder   = "claude-fable-5-1"
+	fableOldest  = "claude-fable-5"
+	token        = "test-token-work"
+	version      = "2.1.300"
 	organization = "test-org-work"
 )
 
@@ -154,8 +153,7 @@ func TestProbeModelFollowsNoRedirect(t *testing.T) {
 	tests := []struct {
 		name   string
 		status int
-		// elsewhere redirects to another server, rather than to another path
-		// on the upstream.
+		// A redirect to another server, not another path on the upstream.
 		elsewhere bool
 		transport http.RoundTripper
 	}{
@@ -194,8 +192,6 @@ func TestProbeModelFollowsNoRedirect(t *testing.T) {
 	}
 }
 
-// requestLog notes each request a server is sent: its method, host and path,
-// and whether it carried the token, never the token itself.
 type requestLog struct {
 	mu   sync.Mutex
 	sent []string
@@ -237,8 +233,6 @@ func TestProbeModelReportsTransportErrors(t *testing.T) {
 	}
 }
 
-// A probe's error, as of a request that fails, quotes the upstream with
-// whatever can carry a key hidden: its credentials, query and fragment.
 func TestProbeErrorsHideTheUpstreamsSecrets(t *testing.T) {
 	failing := roundTripper(func(*http.Request) (*http.Response, error) { return nil, errors.New("refused") })
 	prober := &claude.Prober{Upstream: "https://user:pw@gw.example.com/v1?key=k#f", Version: version, Transport: failing}
@@ -256,8 +250,7 @@ func TestProbeGoesOutOnTheTransportGiven(t *testing.T) {
 		answer := withUsage(http.StatusOK, session)
 		return &http.Response{StatusCode: answer.status, Header: answer.header, Body: io.NopCloser(strings.NewReader(answer.body)), Request: r}, nil
 	})
-	// Nothing listens upstream: a probe sent otherwise than on the transport
-	// given fails.
+	// Nothing listens upstream, so a probe sent without the transport fails.
 	upstream := closedServerURL(t)
 	prober := &claude.Prober{Upstream: upstream, Version: version, Transport: transport}
 
@@ -274,7 +267,6 @@ func TestProbeGoesOutOnTheTransportGiven(t *testing.T) {
 	}
 }
 
-// roundTripper is a transport that answers each request as it says.
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -609,22 +601,16 @@ func TestProbe(t *testing.T) {
 	}
 }
 
-// probed is a probe that read usage, a request of it answered with success,
-// with models naming, by window key, the models that reported each window.
 func probed(usage quota.Usage, models map[string][]string) quota.Probe {
 	return quota.Probe{Usage: usage, Models: models, Admitted: true}
 }
 
-// probedIn is a probe as probed has it, of an account in the organization
-// given.
 func probedIn(organization string, usage quota.Usage, models map[string][]string) quota.Probe {
 	p := probed(usage, models)
 	p.Organization = organization
 	return p
 }
 
-// An account's refusal is what its probe fails with, whichever of the base
-// family's models was given it, as it's what holds the account back.
 func TestAProbeFailsWithTheAccountsRefusalWhicheverModelWasGivenIt(t *testing.T) {
 	ended := apiError(http.StatusForbidden, endedSubscription)
 	overloaded := apiError(529, "Overloaded")
@@ -658,8 +644,8 @@ func TestAProbeFailsWithTheAccountsRefusalWhicheverModelWasGivenIt(t *testing.T)
 func TestProbeAsksTheFamiliesAtOnce(t *testing.T) {
 	nudged := session
 	nudged.Utilization = 0.24
-	// Each family's reply awaits the other family's request, which can only
-	// arrive in time if the families are probed at the same time.
+	// Each reply awaits the other family's request, so only concurrent probes get
+	// both.
 	base := withUsage(http.StatusOK, nudged, week)
 	base.awaits = fable
 	fableFamily := withUsage(http.StatusOK, session, week, fableWeek)
@@ -682,8 +668,8 @@ func TestProbeFallsBackFromAModelThatTimesOut(t *testing.T) {
 		fable:      {hang: true},
 		fableOlder: withUsage(http.StatusOK, session, week, fableWeek),
 	})
-	// Short enough to wait out, long enough for the answering models under the
-	// race detector.
+	// Short enough to wait out, long enough for answering models under the race
+	// detector.
 	prober := &claude.Prober{Upstream: api.URL, Version: version, Timeout: 250 * time.Millisecond}
 
 	got, err := prober.Probe(t.Context(), token)
@@ -748,7 +734,6 @@ func TestProbeErrorsNeverContainTheToken(t *testing.T) {
 	})
 }
 
-// sentRequest is what a probe sent the API.
 type sentRequest struct {
 	method string
 	url    *url.URL
@@ -756,18 +741,16 @@ type sentRequest struct {
 	body   []byte
 }
 
-// reply is how the fake API answers a request for one model.
 type reply struct {
 	status int
 	header http.Header
 	body   string
-	// hang leaves the request unanswered until the client gives up.
+	// The request goes unanswered until the client gives up.
 	hang bool
-	// awaits holds the reply until the API has been asked about that model too.
+	// Holds the reply until the API has been asked about that model too.
 	awaits string
 }
 
-// withUsage returns a reply whose headers carry windows.
 func withUsage(status int, windows ...quota.Window) reply {
 	h := http.Header{}
 	for _, w := range windows {
@@ -779,7 +762,6 @@ func withUsage(status int, windows ...quota.Window) reply {
 	return reply{status: status, header: h, body: `{"type":"message"}`}
 }
 
-// withExtra returns the reply with its headers carrying extra usage too.
 func (r reply) withExtra(e quota.ExtraUsage) reply {
 	h := http.Header{}
 	maps.Copy(h, r.header)
@@ -790,8 +772,6 @@ func (r reply) withExtra(e quota.ExtraUsage) reply {
 	return r
 }
 
-// withOrganization returns the reply with its headers naming the
-// organization given.
 func (r reply) withOrganization(id string) reply {
 	h := http.Header{}
 	maps.Copy(h, r.header)
@@ -800,17 +780,12 @@ func (r reply) withOrganization(id string) reply {
 	return r
 }
 
-// apiError returns a reply without usage headers, whose body is the API's
-// error carrying message, with Anthropic's id for it, as the API's own
-// answers carry.
 func apiError(status int, message string) reply {
 	return reply{status: status, header: http.Header{"Request-Id": {"req_test"}}, body: fmt.Sprintf(`{"type":"error","error":{"type":"api_error","message":%q}}`, message)}
 }
 
-// fakeAPI is a messages API that answers each model with its reply.
 type fakeAPI struct {
-	URL string
-	// arrived holds a channel per model, closed when the API is first asked about it.
+	URL     string
 	arrived map[string]chan struct{}
 
 	mu     sync.Mutex
@@ -845,8 +820,7 @@ func newFakeAPI(t *testing.T, replies map[string]reply) *fakeAPI {
 	return api
 }
 
-// record notes the model a request is for, and returns it. It reads the whole
-// body, which is what lets the server notice a client that gives up.
+// Reads the whole body: that lets the server notice a client that gives up.
 func (a *fakeAPI) record(t *testing.T, r *http.Request) string {
 	var req struct {
 		Model string `json:"model"`
@@ -867,8 +841,6 @@ func (a *fakeAPI) record(t *testing.T, r *http.Request) string {
 	return req.Model
 }
 
-// hold keeps back a reply that hangs or awaits another model, and reports
-// whether to send it after all.
 func (a *fakeAPI) hold(ctx context.Context, rep reply, released <-chan struct{}) bool {
 	var until chan struct{} // nil for a reply that hangs: it's held until abandoned
 	switch {
@@ -886,7 +858,6 @@ func (a *fakeAPI) hold(ctx context.Context, rep reply, released <-chan struct{})
 	return false
 }
 
-// asked returns the models the API was asked about, sorted.
 func (a *fakeAPI) asked() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -938,16 +909,8 @@ func TestProbeSaysWhetherTheAPIRefusedItAndWhatItAnswered(t *testing.T) {
 	})
 }
 
-// endedSubscription is how the API answers an ended subscription's probe, 403.
 const endedSubscription = "OAuth authentication is currently not allowed for this organization."
 
-// A probe's error says why the API refused the read, where the API itself
-// answered, carrying Anthropic's id for its answer in its Request-Id header
-// or its body's request_id: its token, answering 401, or the organization's
-// OAuth login, answering 403 with the message an ended subscription is
-// answered with, in any case. Never another 403, nor any answer a proxy
-// between gives in the API's place, which says nothing of the account, nor a
-// probe the API didn't answer.
 func TestAProbesErrorSaysWhetherTheAPIRefusedItsTokenOrItsLogin(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -985,31 +948,21 @@ func TestAProbesErrorSaysWhetherTheAPIRefusedItsTokenOrItsLogin(t *testing.T) {
 	}
 }
 
-// ownReply is a reply of status without a body, with Anthropic's id for it,
-// as the API's own answers carry.
 func ownReply(status int) reply {
 	return reply{status: status, header: http.Header{"Request-Id": {"req_test"}}}
 }
 
-// proxied is the reply as a proxy between gives it in the API's place:
-// without Anthropic's id for it.
 func proxied(r reply) reply {
 	r.header = nil
 	return r
 }
 
-// idInBody is the API's error reply with Anthropic's id for it in its body,
-// as request_id, rather than in its Request-Id header.
 func idInBody(r reply) reply {
 	r.header = nil
 	r.body = strings.TrimSuffix(r.body, "}") + `,"request_id":"req_test"}`
 	return r
 }
 
-// The text of a probe's error, read back as a router from before kept it,
-// alone, says the refusal it gives, whoever answered: its token, answering
-// 401, or the organization's login, answering 403 with the message an ended
-// subscription is answered with, in any case, as far as the error keeps it.
 func TestTheTextOfAProbesErrorSaysTheRefusalItGives(t *testing.T) {
 	tests := []struct {
 		name string
@@ -1035,8 +988,6 @@ func TestTheTextOfAProbesErrorSaysTheRefusalItGives(t *testing.T) {
 	}
 }
 
-// statusOf is the status a probe's error says the API answered with: 0 for
-// none.
 func statusOf(err error) int {
 	s, ok := errors.AsType[interface {
 		error
@@ -1048,7 +999,6 @@ func statusOf(err error) int {
 	return s.APIStatus()
 }
 
-// refused reports whether a probe's error says the API refused the probe.
 func refused(err error) bool {
 	r, ok := errors.AsType[interface {
 		error
@@ -1057,8 +1007,6 @@ func refused(err error) bool {
 	return ok && r.Refused()
 }
 
-// closedServerURL returns the URL of a server that has shut down, so
-// connecting to it fails.
 func closedServerURL(t *testing.T) string {
 	t.Helper()
 	srv := httptest.NewServer(http.NotFoundHandler())

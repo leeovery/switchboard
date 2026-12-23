@@ -100,8 +100,6 @@ func TestInstalledCLIVersion(t *testing.T) {
 					if !slices.Equal(args, []string{"--version"}) {
 						t.Errorf("ran %s with %q, want --version", path, args)
 					}
-					// Its output is waited for up to versionWaitDelay past the
-					// deadline, all of it within versionTimeout.
 					if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > versionTimeout-versionWaitDelay {
 						t.Errorf("ran %s without a deadline within %v, less %v for its output", path, versionTimeout, versionWaitDelay)
 					}
@@ -152,24 +150,19 @@ func TestTheCLIRunsWithoutTheTokens(t *testing.T) {
 	if _, err := cli.version(t.Context()); err != nil {
 		t.Fatalf("version() error = %v", err)
 	}
-	// PATH is its own directory, then PATH as it was.
 	if want := []string{"PATH=" + tmp + ":" + tmp, "HOME=/home/tester", "TMPDIR=" + tmp, "LANG=en_GB.UTF-8"}; !slices.Equal(env, want) {
 		t.Errorf("claude --version ran with the environment %q, want %q alone", env, want)
 	}
 }
 
 func TestTheCLIFindsTheInterpreterBesideIt(t *testing.T) {
-	// interpreter writes an interpreter at path that says it's a claude, and a
-	// script at script that it runs, as env finds it on PATH.
 	interpreter := func(path, script string) {
 		t.Helper()
 		writeScript(t, path, "#!/bin/sh\necho '2.1.303 (Claude Code)'\n")
 		writeScript(t, script, "#!/usr/bin/env "+filepath.Base(path)+"\n")
 	}
 	tests := []struct {
-		name string
-		// install puts claude at path, where its installer puts it, and what
-		// it runs by, under root.
+		name    string
 		install func(root, path string)
 	}{
 		{
@@ -199,7 +192,6 @@ func TestTheCLIFindsTheInterpreterBesideIt(t *testing.T) {
 			tt.install(t.TempDir(), filepath.Join(home, ".local", "bin", "claude"))
 			switchboard := filepath.Join(t.TempDir(), "switchboard")
 			writeScript(t, switchboard, "#!/bin/sh\n")
-			// A LaunchAgent's PATH, which holds the system's directories alone.
 			getenv := func(key string) string {
 				if key == "PATH" {
 					return "/usr/bin:/bin"
@@ -219,9 +211,6 @@ func TestTheCLIFindsTheInterpreterBesideIt(t *testing.T) {
 
 func TestTheCLIsOutputIsntWaitedForPastWhatItLeavesRunning(t *testing.T) {
 	dir := t.TempDir()
-	// A claude that answers, leaving running a program that holds its output
-	// open for a minute, whose process id it notes, and that makes a file as
-	// it exits.
 	claude, pidFile, exiting := filepath.Join(dir, "claude"), filepath.Join(dir, "left.pid"), filepath.Join(dir, "exiting")
 	writeScript(t, claude, "#!/bin/sh\n/bin/sleep 60 &\necho $! > '"+pidFile+"'\necho '2.1.303 (Claude Code)'\n: > '"+exiting+"'\n")
 	t.Cleanup(func() {
@@ -247,16 +236,12 @@ func TestTheCLIsOutputIsntWaitedForPastWhatItLeavesRunning(t *testing.T) {
 	if got.err != nil || string(got.out) != "2.1.303 (Claude Code)\n" {
 		t.Errorf("commandOutput() = %q, %v; want the version it printed", got.out, got.err)
 	}
-	// Timed from the CLI's exit, so however long it took to start, and with
-	// room for a slow machine, far short of the minute it leaves its output
-	// held open.
+	// Timed from the CLI's exit, so a slow start doesn't count.
 	if waited, within := got.at.Sub(exited), versionWaitDelay+2*time.Second; waited >= within {
 		t.Errorf("waited %v for the output once the CLI exited, want less than %v", waited, within)
 	}
 }
 
-// made returns when a file at path is first found, looking every few
-// milliseconds for standInTimeout at most.
 func made(t *testing.T, path string) time.Time {
 	t.Helper()
 	deadline := time.Now().Add(standInTimeout)
@@ -271,7 +256,6 @@ func made(t *testing.T, path string) time.Time {
 	}
 }
 
-// writeScript writes a program at path holding script, making its directory.
 func writeScript(t *testing.T, path, script string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -282,8 +266,6 @@ func writeScript(t *testing.T, path, script string) {
 	}
 }
 
-// link makes a symbolic link at path leading to target, making its
-// directory.
 func link(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -296,8 +278,6 @@ func link(t *testing.T, target, path string) {
 
 func TestVersionCache(t *testing.T) {
 	failed := errors.New("signal: killed")
-	// step is a call for the version some time after the first, and what the
-	// CLI answers if it's asked.
 	type step struct {
 		after    time.Duration
 		answer   string
@@ -368,11 +348,9 @@ func TestVersionCacheLogsEachAsk(t *testing.T) {
 	failed := errors.New(`exec: "claude": executable file not found in $PATH`)
 	start := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 	tests := []struct {
-		name string
-		// fails says whether each ask, an hour after the one before, fails.
+		name  string
 		fails []bool
-		// want is what the last ask's line says.
-		want []string
+		want  []string
 	}{
 		{
 			name:  "a version, at debug",
