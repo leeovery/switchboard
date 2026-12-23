@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -172,7 +173,7 @@ func TestWhatTheWorthWentOnIsNeverCut(t *testing.T) {
 	}{
 		{name: "the four", shares: usualKinds, want: "re-reading 49% cache writes 35% output 13% new input 3%"},
 		{name: "one worth all", shares: map[views.WorthKind]float64{views.WorthOfCacheWrites: 1}, want: "cache writes 100%"},
-		{name: "web searches at 1% or more, and an input under it", shares: with(0.07), want: "re-reading 48% cache writes 35% output 10% new input <1% web searches 7%"},
+		{name: "an input under 1%", shares: with(0), want: "re-reading 48% cache writes 35% output 10% new input <1%"},
 		{name: "web searches under 1% left out", shares: with(0.004), want: "re-reading 48% cache writes 35% output 10% new input <1%"},
 	}
 	for _, tt := range tests {
@@ -185,6 +186,36 @@ func TestWhatTheWorthWentOnIsNeverCut(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestWebSearchesAreNamedOnlyWhereTheyNeverTakeARowMore(t *testing.T) {
+	with := func(web float64) map[views.WorthKind]float64 {
+		shares := maps.Clone(usualKinds)
+		shares[views.WorthOfWebSearches] = web
+		return shares
+	}
+	height := func(width int, web float64) int {
+		f := accountsTokensFrame(width, 53, views.LengthThisWeek.Now(), TokensByAsker, askedTokens())
+		f.Accounts.Tokens.Total.ByKind = kindsWorth(with(web))
+		t := f.accountsTokens()
+		return t.height(t.blocks()[0])
+	}
+	const fitsFrom = 93
+	for width := 40; width <= 200; width++ {
+		for _, web := range []float64{0, 0.01, 0.3} {
+			if got, want := height(width, web), height(width, 0); got != want {
+				t.Errorf("at %d columns, web searches at %v make the period %d rows, want %d as without them", width, web, got, want)
+			}
+			said := strings.Join(worthLineRows(t, width, with(web)), " ")
+			if got, want := strings.Contains(said, "web searches"), web > 0 && width >= fitsFrom; got != want {
+				t.Errorf("at %d columns, web searches at %v are named: %t, want %t, in %q", width, web, got, want, said)
+			}
+		}
+	}
+	want := []string{"worth  re-reading 49% · cache writes 35% · output 13% · new input 3% · web searches 30%"}
+	if got := worthLineRows(t, fitsFrom, with(0.3)); !slices.Equal(got, want) {
+		t.Errorf("at %d columns, it reads %q, want %q", fitsFrom, got, want)
 	}
 }
 

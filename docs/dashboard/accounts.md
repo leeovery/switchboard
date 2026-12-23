@@ -170,7 +170,7 @@ worth  re-reading 49% · cache writes 35%
 - **Cache writes** are what Claude puts in that cache.
 - **Output** is what Claude writes back.
 - **New input** is what Claude reads without the cache.
-- **Web searches** join the line if they come to 1% or more.
+- **Web searches** join the line if they come to 1% or more, on a screen at least 93 columns wide.
 
 On a wider screen, the line takes one row. If nothing in the period has a price, there's no line.
 

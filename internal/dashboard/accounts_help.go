@@ -35,7 +35,8 @@ func tokensHelp() helpPart {
 				"Code sends by itself, such as for a title or a summary; compactions; and unknown, requests that didn't say, " +
 				"as before October 2026. Each has its share of the period's worth, of what's priced."),
 			said("Over the rule, a line says what the whole period's worth went on: re-reading, the context Claude reads again from its " +
-				"cache on each request; cache writes; output; new input; and web searches, where they come to 1% or more."),
+				"cache on each request; cache writes; output; new input; and web searches, where they come to 1% or more " +
+				"and the line has room for them."),
 		},
 	}
 }

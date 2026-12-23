@@ -19,6 +19,15 @@ const (
 // Each keeps its place even while the period has none of it, so the rows below never move.
 var worthAlways = []views.WorthKind{views.WorthOfCacheReads, views.WorthOfCacheWrites, views.WorthOfOutput, views.WorthOfInput}
 
+// Web searches come and go with their share, so they're named only where they never take a row more.
+func worthPlaced(width int) []views.WorthKind {
+	every := append(slices.Clone(worthAlways), views.WorthOfWebSearches)
+	if len(worthFolded(every, width)) == 1 {
+		return every
+	}
+	return worthAlways
+}
+
 func (t tokensTable) worthRows(b tokensBlock) []line {
 	if !b.total {
 		return nil
@@ -27,15 +36,12 @@ func (t tokensTable) worthRows(b tokensBlock) []line {
 }
 
 func worthWentOn(kinds []views.KindWorth, lit bool, width int) []line {
+	placed := worthPlaced(width)
 	named := slices.DeleteFunc(slices.Clone(kinds), func(k views.KindWorth) bool {
-		return k.Share == nil || k.Kind == views.WorthOfWebSearches && prose.WholePercent(*k.Share) < 1
+		return k.Share == nil || !slices.Contains(placed, k.Kind) || k.Kind == views.WorthOfWebSearches && prose.WholePercent(*k.Share) < 1
 	})
 	if len(named) == 0 {
 		return nil
-	}
-	placed := slices.Clone(worthAlways)
-	if slices.ContainsFunc(named, func(k views.KindWorth) bool { return k.Kind == views.WorthOfWebSearches }) {
-		placed = append(placed, views.WorthOfWebSearches)
 	}
 	var rows []line
 	lead := span{worthLead, dimInk}
