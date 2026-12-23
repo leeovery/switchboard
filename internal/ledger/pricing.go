@@ -2,31 +2,23 @@ package ledger
 
 import "slices"
 
-// Pricing is the price table switchboard carries: every model on Anthropic's
-// pricing page, https://platform.claude.com/docs/en/about-claude/pricing, as
-// read on 7 October 2026, the day the ledger began recording, and checked on
-// 11 October, 17 November and 22 December, but the Mythos models, open only to
-// verified organizations, and those the API had retired before the ledger
-// began, as no answer of theirs is in it to price. One retired since keeps its
-// rows, as Claude Sonnet 4.5 does, retired on 30 November 2026, for the
-// requests the ledger holds of it. Each model's prices are those it launched
-// with, on the day its release notes give, with a row more from each day one
-// of them changed, as Claude Sonnet 5.5's cache reads did on 7 October 2026. A
-// cache read is the page's own price, never worked out from the input's, as
-// its share of it differs from model to model. US-only inference costs a tenth
-// more on Claude 4.6 and later, and a web search $10 a thousand, beyond its
-// tokens, on every model. No long-context rate is kept: Claude 4.6 and later
-// price their whole context at their standard rates, but Claude Haiku 5.5,
-// which charges more for a prompt over 100,000 tokens, is priced at its lower
-// rate whatever a prompt's length; and the 1M-token beta that charged more on
-// Claude Sonnet 4 and 4.5 was retired on 30 April 2026.
+// From https://platform.claude.com/docs/en/about-claude/pricing, read on 7 October 2026 and checked
+// on 11 October, 17 November and 22 December. The Mythos models, open only to verified
+// organizations, and those retired before the ledger began on 7 October aren't in it. One retired
+// since keeps its row, as Claude Sonnet 4.5 does (retired 30 November 2026), for the requests
+// recorded of it.
 //
-// Beside the models, it prices the plans a subscription is on, a month, in US
-// dollars, each at the price it launched at, unchanged since: Pro on 7
-// September 2023, and Max and Ultra, launched as Max 5x and Max 20x, on 9
-// April 2025. And it names the models' versions, a row each, by family, in
-// the order Families gives, Opus, Sonnet, Fable, then Haiku, and within a
-// family newest first, by the day each launched.
+// A model's first row is dated its launch, by its release notes, with a row more from each day a
+// price changed, as Claude Sonnet 5.5's cache reads did on 7 October 2026. A cache read is the
+// page's own price: its share of the input's differs by model. US-only inference costs a tenth more
+// on Claude 4.6 and later, and a web search $10 a thousand on every model.
+//
+// Claude 4.6 and later price a long context at their standard rates, but Claude Haiku 5.5 charges
+// more for a prompt over 100,000 tokens, and is priced here at its lower rate. The 1M-token beta
+// that charged more on Claude Sonnet 4 and 4.5 was retired on 30 April 2026.
+//
+// The plans are in US dollars a month, at their launch prices, unchanged since: Pro on 7 September
+// 2023, and Max and Ultra, launched as Max 5x and Max 20x, on 9 April 2025.
 var Pricing = Table{AsOf: "2026-12-22", Plans: plans, Versions: versions, Models: []Model{
 	priced("2026-11-09", 8, 10, 16, 0.20, 40, usOnly, "claude-fable-5-2"),
 	priced("2026-09-01", 10, 12.50, 20, 0.25, 50, usOnly, "claude-fable-5-1"),
@@ -47,14 +39,13 @@ var Pricing = Table{AsOf: "2026-12-22", Plans: plans, Versions: versions, Models
 	priced("2025-10-15", 1, 1.25, 2, 0.10, 5, globalOnly, "claude-haiku-4-5-20251001", "claude-haiku-4-5"),
 }}
 
-// plans are the plans the price table prices.
 var plans = []Plan{
 	plan("pro", "Pro", 1, "2023-09-07", 20),
 	plan("max", "Max", 5, "2025-04-09", 100),
 	plan("ultra", "Ultra", 10, "2025-04-09", 200),
 }
 
-// versions are the version table's rows.
+// By family in the order Families gives, newest first within each.
 var versions = shaded([]Version{
 	version("Opus 5.6", "claude-opus-5-6"),
 	version("Opus 5.5", "claude-opus-5-5"),
@@ -76,34 +67,25 @@ var versions = shaded([]Version{
 })
 
 const (
-	// usOnly is what a token costs where a request asks for US-only
-	// inference, as a percentage of its price, on Claude 4.6 and later.
+	// A percentage of a token's price.
 	usOnly = 110
-	// globalOnly is a model that doesn't offer US-only inference, as those
-	// before Claude 4.6 don't.
+	// The model doesn't offer US-only inference: none before Claude 4.6 does.
 	globalOnly = 0
-	// webSearch is a web search's price, as dollars a thousand.
+	// Dollars a thousand.
 	webSearch = 10
 )
 
-// priced is the model the ids given name, priced from the day with the date
-// from on, each price given as dollars a million tokens: of input, of writing
-// the prompt cache for five minutes and for an hour, of reading it, and of
-// output, US-only inference costing usOnlyPercent of each.
+// Dollars a million tokens.
 func priced(from string, input, write5m, write1h, read, output float64, usOnlyPercent int64, ids ...string) Model {
 	return Model{IDs: ids, Prices: []Prices{prices(from, input, write5m, write1h, read, output, usOnlyPercent)}}
 }
 
-// then is the model with prices more, from the day with the date from on,
-// given as priced gives them, US-only inference costing as it did before.
 func (m Model) then(from string, input, write5m, write1h, read, output float64) Model {
 	before := m.Prices[len(m.Prices)-1]
 	m.Prices = append(slices.Clip(m.Prices), prices(from, input, write5m, write1h, read, output, before.USOnlyPercent))
 	return m
 }
 
-// prices are the prices, from the day with the date from on, that priced
-// gives.
 func prices(from string, input, write5m, write1h, read, output float64, usOnlyPercent int64) Prices {
 	return Prices{
 		From: from, Input: perMTok(input), CacheWrite5m: perMTok(write5m), CacheWrite1h: perMTok(write1h), CacheRead: perMTok(read),
@@ -111,15 +93,12 @@ func prices(from string, input, write5m, write1h, read, output float64, usOnlyPe
 	}
 }
 
-// plan is the plan the config names id, shown as name, of the size given in
-// Pro weeks, priced from the day with the date from on at monthly dollars a
-// month.
+// size is in Pro weeks, monthly in dollars.
 func plan(id, name string, size int64, from string, monthly float64) Plan {
 	return Plan{ID: id, Name: name, Size: size, Prices: []PlanPrice{{From: from, Monthly: inDollars(monthly)}}}
 }
 
-// version is the version the ids given name, shown as name, of the family
-// its first id names, as FamilyOf reads it.
+// The family is the first id's.
 func version(name string, ids ...string) Version {
 	return Version{IDs: ids, Name: name, Family: FamilyOf(ids[0])}
 }

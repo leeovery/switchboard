@@ -8,12 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// A summary counts the sessions its accounts' days count but don't name by
-// their ids, the sessions it might be of beyond those it names: every one of
-// a day summarised before version 2, which named none; none of one that names
-// them all; none of an account the readings history alone tells of, which
-// served no session; and those of an account kept as an older summary gave
-// it, beside one that names its own.
 func TestASummaryCountsTheSessionsItDoesntName(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -55,8 +49,6 @@ func TestASummaryCountsTheSessionsItDoesntName(t *testing.T) {
 	}
 }
 
-// A model's day counts the sessions it doesn't name as an account's does:
-// those it counts beyond its ids, not only every one where it names none.
 func TestAModelsDayCountsTheSessionsItDoesntName(t *testing.T) {
 	tests := []struct {
 		name string
@@ -75,10 +67,7 @@ func TestAModelsDayCountsTheSessionsItDoesntName(t *testing.T) {
 	}
 }
 
-// A session's lines are read of a day whose summary might be of it, and of
-// no other: a day before version 2 whose accounts served no session, its
-// readings alone telling of them, never is, so a quota check of the session's
-// there, which a summary counts toward no session, is passed over.
+// The session's quota check there is passed over, as a summary counts it toward no session.
 func TestASessionsLinesAreNotReadOfADayOfNoSessions(t *testing.T) {
 	state, dir, _ := stateDirs(t)
 	check := asked("1", on(-1, 9, 0))

@@ -18,11 +18,8 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// BenchmarkARoundOverAYearOfHeavyDays times a round of the ledger over 400
-// days that have ended, each summarised, as every round but the first after
-// a day ends finds them: each of 16,000 lines, some 30 MB of them, 1.4 MB
-// compressed, as heavy a day as a busy owner's, and its summary standing, as
-// the router leaves it. It writes some 570 MB.
+// Every day is summarised, as in all but a day's first round. Each has 16,000 lines, some 30 MB; it
+// writes some 570 MB.
 func BenchmarkARoundOverAYearOfHeavyDays(b *testing.B) {
 	const days, lines = 400, 16000
 	dir := b.TempDir()
@@ -53,16 +50,9 @@ func BenchmarkARoundOverAYearOfHeavyDays(b *testing.B) {
 	}
 }
 
-// BenchmarkSummarisingAYearOfHeavyDaysAgain times what a release that moves
-// the summaries' version on costs, once: the router's first rounds under it,
-// a part of the days each, as SummariseEnded makes them one after another,
-// over 400 days that have ended, the ledger's keep and the readings
-// history's, each a heavy day, as heavyDay gives it, with a day of the
-// history's readings beside it, as heavyReadings gives them, its summary of
-// the version before, as that release's router left it, so each is
-// summarised again from its lines and its readings; and a reader's read of
-// the days before that round, which summarises each again as it reads it, at
-// every read, as the router alone writes summaries. It writes some 600 MB.
+// What a new summary version costs, once: every day summarised again from its lines and readings;
+// and a reader's read of the days before that, which does as much at each read. It writes some 600
+// MB.
 func BenchmarkSummarisingAYearOfHeavyDaysAgain(b *testing.B) {
 	const days, lines, read = 400, 16000, 5000
 	now := time.Date(2026, 10, 7, 13, 12, 0, 0, time.Local)
@@ -80,8 +70,7 @@ func BenchmarkSummarisingAYearOfHeavyDaysAgain(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
-	// The readings of today, of each day, and of the week before the first
-	// and the day before that, as its summary reads them.
+	// Those of the days, and of the week and a day before the first.
 	for back := range days + 9 {
 		start := dayfile.DayStart(now, -back)
 		name := filepath.Join(history, "readings-"+start.Format(time.DateOnly)+".jsonl.gz")
@@ -112,9 +101,7 @@ func BenchmarkSummarisingAYearOfHeavyDaysAgain(b *testing.B) {
 	})
 }
 
-// olderSummaries returns what writes the summaries the ledger in dir holds
-// back as the release before version 7 wrote them, whole and marked: of
-// version 6, and stamped a second sooner, as that release stamped them.
+// Version 6, stamped a second sooner than version 7, as that release stamped them.
 func olderSummaries(tb testing.TB, dir string) (write func()) {
 	tb.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, "day-*.json"))
@@ -158,9 +145,8 @@ func olderSummaries(tb testing.TB, dir string) (write func()) {
 	}
 }
 
-// heavyLine is the format of a line of a heavy day: its date and time,
-// request's id, session, timings, size, answer's id, blocks and usage given,
-// then its limits.
+// The date and time, request, session, timings, size, answer's id, blocks and usage, then the
+// limits.
 const heavyLine = `{"at":"%sT%02d:%02d:%02d.%03dZ","request":"%08x","kind":"message","session":"%s","dir":"~/Code/project",` +
 	`"model":"claude-opus-5-5","account":"work","reason":"sticky","status":200,"attempts":1,"first_ms":%d,"total_ms":%d,` +
 	`"agent":"claude-cli/2.1.0 (external, sdk-cli)","betas":["claude-code-20250219","context-1m-2025-08-07","interleaved-thinking-2025-05-14",` +
@@ -172,8 +158,6 @@ const heavyLine = `{"at":"%sT%02d:%02d:%02d.%03dZ","request":"%08x","kind":"mess
 	`"output_tokens":%d,"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard"},"limits":{"status":"allowed",` +
 	`"fallback-percentage":"0.5","overage-status":"rejected","overage-disabled-reason":"org_level_disabled",%s}}` + "\n"
 
-// heavyDay returns a day of n of the ledger's lines, compressed, as
-// heavyLines gives them of 6 October 2026.
 func heavyDay(b *testing.B, n int) []byte {
 	b.Helper()
 	var day bytes.Buffer
@@ -187,10 +171,7 @@ func heavyDay(b *testing.B, n int) []byte {
 	return day.Bytes()
 }
 
-// heavyLines returns n of the ledger's lines of the day with the given date,
-// each of a long session's requests, as a heavy day's are: some 1.9 KB
-// apiece, of 40 sessions, their ids, timings and counts varied, the windows'
-// use rising through the day, and the same every run.
+// Some 1.9 KB a line, of 40 sessions, the same every run.
 func heavyLines(b *testing.B, date string, n int) []byte {
 	b.Helper()
 	random := rand.New(rand.NewPCG(1, 2))
@@ -209,9 +190,7 @@ func heavyLines(b *testing.B, date string, n int) []byte {
 	return day.Bytes()
 }
 
-// limitsOf returns the limits the ith of a heavy day's lines gives, but its
-// status: each window's use, rising through the day, reset, status and
-// threshold.
+// As a line's Limits, but for the overall status.
 func limitsOf(i int) string {
 	var limits []string
 	for k, window := range []string{"5h", "7d", "7d_oi", "7d_opus", "7d_sonnet"} {

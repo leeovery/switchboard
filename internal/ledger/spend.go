@@ -7,39 +7,27 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// Spend is what a line's request spent, its usage decoded once into what the
-// calls priced over it read: each gives exactly what the line's own call
-// gives, which decodes the usage every time. So a view that holds a request
-// holds none of its raw usage. Its zero value is the spend of a line without
-// usage, of a request that never went upstream and isn't a quota check.
+// A request's usage decoded once, so a view needn't hold the raw JSON. Each call must give exactly
+// what the Line's own gives. The zero value is a request with no usage that never went upstream.
 type Spend struct {
-	// all is its usage's bill, as Request prices it.
+	// The bill of all its usage, even a quota check's: worthy leaves that out.
 	all bill
-	// written is the count of the prompt cache's writes as a whole, and
-	// brokenDown the sum of those its cache_creation breaks down by how long
-	// each lasts, as CacheLife reads them.
+	// written are all the cache's writes, brokenDown those the usage gives a lifetime for.
 	written, brokenDown int64
-	// decoded is set where its usage decodes into tokens, as Reply.Tokens
-	// has it; costly where its usage holds a count that costs anything;
-	// check where it's a quota check's, whose usage worth prices as none, as
-	// worthUsage has it; and unmetered as Line.unmetered has it.
+	// costly is whether the usage holds a count that costs anything.
 	decoded, costly, check, unmetered bool
-	// odd is what its usage gives otherwise than all derives it, as few
-	// usages do: nil where none of it is.
+	// nil for nearly every usage.
 	odd *oddSpend
 }
 
-// oddSpend is what a usage gives otherwise than its bill derives it: its
-// tokens, where Reply.Tokens reads them otherwise than its counts, as of a
-// count named in capitals, which it takes for the API's own name; and the
-// bill of its writes to the cache alone, as CacheWrite prices them, where a
-// count beside cache_creation's names a path within it.
+// For a usage whose tokens or cache writes can't be worked out from its bill: a count named in
+// capitals, which encoding/json matches to the API's name, or one whose own name is a path within
+// cache_creation.
 type oddSpend struct {
 	tokens quota.Tokens
 	writes bill
 }
 
-// SpendOf returns what the line's request spent, its usage decoded once.
 func SpendOf(l *Line) Spend {
 	held := countsOf(l.Usage)
 	s := Spend{all: billOf(held), brokenDown: held.total(cacheTTLs), costly: held.costly(), check: l.Kind == KindCheck, unmetered: l.unmetered()}
@@ -52,8 +40,7 @@ func SpendOf(l *Line) Spend {
 	return s
 }
 
-// plainTokens are the tokens s's counts give, as nearly every usage gives
-// them: none where they don't decode.
+// What nearly every usage's tokens are, worked out from its bill.
 func (s Spend) plainTokens() quota.Tokens {
 	if !s.decoded {
 		return quota.Tokens{}
@@ -64,9 +51,7 @@ func (s Spend) plainTokens() quota.Tokens {
 	}
 }
 
-// plainWrites is the bill of s's writes to the cache alone as all gives it,
-// as nearly every usage gives it: its writes of each last, and what it leaves
-// unpriced of the cache's writes.
+// What nearly every usage's cache writes are, worked out from its bill.
 func (s Spend) plainWrites() bill {
 	var writes bill
 	writes.charged[chargeWrite5m], writes.charged[chargeWrite1h] = s.all.charged[chargeWrite5m], s.all.charged[chargeWrite1h]
@@ -78,13 +63,10 @@ func (s Spend) plainWrites() bill {
 	return writes
 }
 
-// ofCacheWrites reports whether the count at path is of the prompt cache's
-// writes: their count as a whole, or one within cache_creation.
 func ofCacheWrites(path string) bool {
 	return path == cacheWrites || path == cacheTTLs || strings.HasPrefix(path, cacheWrites+".") || strings.HasPrefix(path, cacheTTLs+".")
 }
 
-// Tokens returns the tokens s's usage counts, as Reply.Tokens gives them.
 func (s Spend) Tokens() (quota.Tokens, bool) {
 	if s.odd != nil {
 		return s.odd.tokens, s.decoded
@@ -92,8 +74,6 @@ func (s Spend) Tokens() (quota.Tokens, bool) {
 	return s.plainTokens(), s.decoded
 }
 
-// CacheLife returns how long the prompt cache's writes of s's usage last, as
-// Reply.CacheLife gives it.
 func (s Spend) CacheLife() (time.Duration, bool) {
 	short := s.all.charged[chargeWrite5m]
 	if s.odd != nil {
@@ -102,8 +82,6 @@ func (s Spend) CacheLife() (time.Duration, bool) {
 	return cacheLife(s.written, s.brokenDown, short)
 }
 
-// cacheWrites is the bill of s's writes to the cache alone, as CacheWrite
-// prices it.
 func (s Spend) cacheWrites() bill {
 	if s.odd != nil {
 		return s.odd.writes
@@ -111,8 +89,7 @@ func (s Spend) cacheWrites() bill {
 	return s.plainWrites()
 }
 
-// worthy is s as Request prices it: none of a quota check's usage, as
-// worthUsage has it.
+// A quota check's usage isn't priced.
 func (s Spend) worthy() Spend {
 	if s.check {
 		return Spend{}
@@ -120,24 +97,14 @@ func (s Spend) worthy() Spend {
 	return s
 }
 
-// SummedSpend returns what a request that spent s, of the model with the
-// given id that asked for the geo given, adds to a sum of requests' worth at
-// the prices in effect on the local day with the given date, as Summed gives
-// it of the request's line.
 func (t Table) SummedSpend(model, geo string, s Spend, date string) (Worth, bool) {
 	return t.summedOf(spentOf(model, geo, s), date)
 }
 
-// CacheWriteSpend returns what the writes to the prompt cache of a request
-// that spent s, of the model with the given id that asked for the geo given,
-// cost, as CacheWrite gives it of the request's line.
 func (t Table) CacheWriteSpend(model, geo string, s Spend, date string) (Worth, bool) {
 	return t.priced(model, geo, s.cacheWrites(), s.unmetered, date)
 }
 
-// RewriteSpend returns what writing the whole prompt of a request that spent
-// s, of the model with the given id that asked for the geo given, into the
-// prompt cache again would cost, as Rewrite gives it of the request's line.
 func (t Table) RewriteSpend(model, geo string, s Spend, life time.Duration, date string) (Picodollars, bool) {
 	tokens, metered := s.Tokens()
 	return t.rewrite(model, geo, tokens, metered, life, date)

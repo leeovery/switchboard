@@ -16,13 +16,9 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// oversizedMost is the most the oversized days' tests have a digest, or a day
-// head, inflate to: more than any of a few sessions, and less than that of
-// their crowded day.
+// More than a few sessions take, and less than the crowded day's.
 const oversizedMost = 2048
 
-// crowdedDays files the days sharedDays does, and forty sessions more on the
-// summaries' day, so its digest and its head are each past oversizedMost.
 func crowdedDays(w *lookupWorld) {
 	w.t.Helper()
 	crowd := make([]ledger.Line, 40)
@@ -33,23 +29,17 @@ func crowdedDays(w *lookupWorld) {
 	sharedDays(w)
 }
 
-// openedToMost returns the world's ledger, opened afresh, as opened has it,
-// its digests and day heads kept to oversizedMost.
 func (w *lookupWorld) openedToMost(fold ledger.Digester) *ledger.Ledger {
 	l := w.opened(fold)
 	l.SetStoredMost(oversizedMost)
 	return l
 }
 
-// digestAfresh has the world's ledger, opened afresh as after the router
-// restarts, digest each finished day due, its files kept to oversizedMost,
-// returning the dates of the days it digested, and how many heads it built.
 func (w *lookupWorld) digestAfresh() (digested []string, heads int) {
 	w.t.Helper()
 	return w.digestAfreshTo(oversizedMost)
 }
 
-// digestAfreshTo is digestAfresh, the ledger's files kept to most bytes.
 func (w *lookupWorld) digestAfreshTo(most int64) (digested []string, heads int) {
 	w.t.Helper()
 	fold := &folding{}
@@ -59,8 +49,6 @@ func (w *lookupWorld) digestAfreshTo(most int64) (digested []string, heads int) 
 	return datesOf(fold.days()), len(fold.sides())
 }
 
-// newCrowdedWorld returns a world of crowdedDays, digested by a ledger that
-// keeps its files to oversizedMost.
 func newCrowdedWorld(t *testing.T) *lookupWorld {
 	t.Helper()
 	w := newLookupWorld(t)
@@ -69,9 +57,6 @@ func newCrowdedWorld(t *testing.T) *lookupWorld {
 	return w
 }
 
-// isOversized fails t where the world's ledger holds anything of the crowded
-// day but a digest of none of its sessions and a head of neither side nor
-// rows, each saying so by a version no release before gave one.
 func (w *lookupWorld) isOversized(t *testing.T) {
 	t.Helper()
 	digest := w.digestOf(0)
@@ -83,8 +68,6 @@ func (w *lookupWorld) isOversized(t *testing.T) {
 	isSmall(t, logdayPath(w.dir, 0), rowsPath(w.dir, 0))
 }
 
-// isSmall fails t where the file at path, a digest's or a day head's, isn't
-// an oversized day's, or the one at beside, what it would point at, is held.
 func isSmall(t *testing.T, path, beside string) {
 	t.Helper()
 	if _, err := os.Stat(beside); !errors.Is(err, fs.ErrNotExist) {
@@ -100,7 +83,6 @@ func isSmall(t *testing.T, path, beside string) {
 	}
 }
 
-// storedAt is what the digest or day head at path holds, by its keys.
 func storedAt(t *testing.T, path string) map[string]json.RawMessage {
 	t.Helper()
 	var stored map[string]json.RawMessage
@@ -110,7 +92,6 @@ func storedAt(t *testing.T, path string) map[string]json.RawMessage {
 	return stored
 }
 
-// versionAt is the version the digest or day head at path names.
 func versionAt(t *testing.T, path string) int {
 	t.Helper()
 	version, err := strconv.Atoi(string(storedAt(t, path)["version"]))
@@ -120,9 +101,6 @@ func versionAt(t *testing.T, path string) int {
 	return version
 }
 
-// A day whose digest and head would inflate past what's read of one is built
-// once, and a small one of each written saying so: no ledger opened afresh
-// builds either again.
 func TestAnOversizedDayIsBuiltOnce(t *testing.T) {
 	w := newLookupWorld(t)
 	crowdedDays(w)
@@ -140,10 +118,7 @@ func TestAnOversizedDayIsBuiltOnce(t *testing.T) {
 	}
 }
 
-// A digest, or a day head, of exactly the most that's read of one is written
-// whole and read, and one of a byte more is written small, never as one its
-// reader refuses: so no ledger opened afresh builds either again. A digest's
-// states alone are within its most here, so the write itself tells it's past.
+// A digest's states alone fit within its most here, so only the write can tell it's past it.
 func TestADayIsOversizedFromTheByteItsReaderRefuses(t *testing.T) {
 	whole := newLookupWorld(t)
 	crowdedDays(whole)
@@ -194,8 +169,6 @@ func TestADayIsOversizedFromTheByteItsReaderRefuses(t *testing.T) {
 	}
 }
 
-// A day found too large only once a session is read again whole, its state
-// before the day not to be rested on, is written small as any other is.
 func TestADayTooLargeOnceASessionIsReadWholeIsOversized(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
@@ -224,14 +197,12 @@ func TestADayTooLargeOnceASessionIsReadWholeIsOversized(t *testing.T) {
 	}
 }
 
-// unfolding is the tests' Digester, giving nothing of the session with the
-// id without, however it's handed, as one whose requests its state can't hold.
+// It gives nothing of the session without, however it's handed.
 type unfolding struct {
 	*folding
 	without string
 }
 
-// Builder gives a builder of a day's digest, as folding's does.
 func (f unfolding) Builder() ledger.DigestBuilder {
 	return unfoldingDay{DigestBuilder: f.folding.Builder(), without: f.without}
 }
@@ -247,8 +218,6 @@ func (b unfoldingDay) Digest(ctx context.Context, day ledger.DigestDay) (map[str
 	return folded, err
 }
 
-// An oversized day a session of which can't be folded, the only one to run on
-// an earlier day, is built once too, as it holds no entry of any.
 func TestAnOversizedDayOfASessionThatCantBeFoldedIsBuiltOnce(t *testing.T) {
 	w := newLookupWorld(t)
 	crowdedDays(w)
@@ -260,9 +229,6 @@ func TestAnOversizedDayOfASessionThatCantBeFoldedIsBuiltOnce(t *testing.T) {
 	}
 }
 
-// An oversized day is built again, once, where what it was built from
-// changes, by the ledger that built it and by one opened afresh, and by
-// neither for a change after it, or its days compressed.
 func TestAnOversizedDayIsBuiltAgainOnlyOnceWhatItWasBuiltFromChanges(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -323,9 +289,6 @@ func TestAnOversizedDayIsBuiltAgainOnlyOnceWhatItWasBuiltFromChanges(t *testing.
 	}
 }
 
-// A day of more sessions than are folded at once is folded a batch at a time,
-// every session once; and one whose first batch is already too large to keep
-// is folded no further.
 func TestADaysSessionsAreFoldedInBatchesUntilTheyreTooLargeToKeep(t *testing.T) {
 	const sessions = 2*ledger.FoldAtOnce + 1
 	w := newLookupWorld(t)
@@ -360,8 +323,7 @@ func TestADaysSessionsAreFoldedInBatchesUntilTheyreTooLargeToKeep(t *testing.T) 
 	}
 }
 
-// The digest of an oversized day a release before wrote whole, which no
-// reader reads, is replaced once, its parts file with it.
+// As a release before oversized days wrote it, which no reader reads.
 func TestAnOversizedDaysDigestInTheFormBeforeIsReplacedOnce(t *testing.T) {
 	w := newLookupWorld(t)
 	crowdedDays(w)
@@ -379,10 +341,6 @@ func TestAnOversizedDaysDigestInTheFormBeforeIsReplacedOnce(t *testing.T) {
 	}
 }
 
-// Sessions that run across an oversized day are found as of each day after it
-// as the ledger's lines hold them: resting on their state before it, its own
-// lines read, on the day after; and from then on, on the states of that
-// day's digest, which stands as after any other day.
 func TestASessionAcrossAnOversizedDayIsReadAsItsLinesHoldIt(t *testing.T) {
 	w := newCrowdedWorld(t)
 	f := w.follower()
@@ -413,8 +371,6 @@ func TestASessionAcrossAnOversizedDayIsReadAsItsLinesHoldIt(t *testing.T) {
 	}
 }
 
-// An oversized day's head gives a reader neither a side of no sessions nor
-// rows of none: the day's lines are read, and hold every request.
 func TestAnOversizedDaysHeadIsReadAsNone(t *testing.T) {
 	w := newCrowdedWorld(t)
 	f := w.follower()

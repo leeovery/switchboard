@@ -13,11 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// filedUnder are lines, each filed under the date of the day its file is of.
 type filedUnder map[string][]ledger.Line
 
-// onArrival files each of lines under the local day its request arrived on,
-// as the ledger files them.
 func onArrival(lines ...ledger.Line) filedUnder {
 	filed := make(filedUnder)
 	for _, l := range lines {
@@ -27,24 +24,16 @@ func onArrival(lines ...ledger.Line) filedUnder {
 	return filed
 }
 
-// took is asked's request, arriving at at, ending as long after as given.
 func took(request string, at time.Time, d time.Duration) ledger.Line {
 	line := asked(request, at)
 	line.TotalMS = d.Milliseconds()
 	return line
 }
 
-// A day's lines are those that arrived on it, by now, oldest first by their
-// arrival, whichever of its files or its neighbours' holds them: a request
-// that ended after midnight its arrival day's, one a change of time zone
-// filed beside its own day its arrival day's, a day the clocks went back on
-// as long as it is, and a day with no files none.
 func TestADaysLinesAreThoseThatArrivedOnIt(t *testing.T) {
 	acrossMidnight := took("1", on(-1, 23, 59).Add(50*time.Second), 22*time.Second)
-	// London's clocks go back an hour at 02:00 on 25 October 2026, so its
-	// 01:30 comes twice and its day lasts 25 hours. The ledger's days are
-	// time.Local's, so in another zone the day is what that zone makes of the
-	// same instants.
+	// London's clocks go back at 02:00 on 25 October 2026, so 01:30 comes twice and the day lasts
+	// 25 hours. In another zone the day is what that zone makes of the same instants.
 	firstHalfPast := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC).Local()
 	fallingBack := onArrival(
 		asked("1", firstHalfPast),
@@ -56,8 +45,7 @@ func TestADaysLinesAreThoseThatArrivedOnIt(t *testing.T) {
 		name  string
 		filed filedUnder
 		now   time.Time
-		// want are the lines wanted of each day, by its date.
-		want filedUnder
+		want  filedUnder
 	}{
 		{
 			name:  "a request arriving at 23:59:50 and ending at 00:00:12, its arrival day's",
@@ -119,9 +107,6 @@ func TestADaysLinesAreThoseThatArrivedOnIt(t *testing.T) {
 	}
 }
 
-// FirstLinesDay tells the start of the first day the ledger holds lines of,
-// a summary of an earlier day, its lines pruned, aside, failing with
-// fs.ErrNotExist while it holds none.
 func TestTheFollowerTellsTheFirstDayTheLedgerHoldsLinesOf(t *testing.T) {
 	state, dir, _ := stateDirs(t)
 	at := on(0, 12, 0)

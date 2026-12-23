@@ -13,14 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// rowsPath is the path of the rows file of the local day days after the
-// summaries' day the ledger in dir holds.
 func rowsPath(dir string, days int) string {
 	return filepath.Join(dir, "rows-"+dayOf(days)+".gz")
 }
 
-// rowed reports whether the world's ledger holds a rows file of the local
-// day days after the summaries' day.
 func (w *lookupWorld) rowed(days int) bool {
 	w.t.Helper()
 	_, err := os.Stat(rowsPath(w.dir, days))
@@ -30,16 +26,12 @@ func (w *lookupWorld) rowed(days int) bool {
 	return err == nil
 }
 
-// chunkRead is a chunk of a day's rows as the tests read it: its rows, as
-// their builder gave them, how many they are, and its meta.
 type chunkRead struct {
 	rows  string
 	count int
 	meta  string
 }
 
-// builtRead is chunks, as their builder gives them, as chunkRead has each:
-// none of none.
 func builtRead(chunks []ledger.BuiltChunk) []chunkRead {
 	var read []chunkRead
 	for _, c := range chunks {
@@ -48,9 +40,6 @@ func builtRead(chunks []ledger.BuiltChunk) []chunkRead {
 	return read
 }
 
-// rowsRead returns each chunk of rows, the rows of the local day with the
-// given date, as f reads it, as RowChunk reads each, as chunkRead has it:
-// none of none, failing the test where one doesn't read.
 func rowsRead(t *testing.T, f *ledger.Follower, date string, rows ledger.DayRows) []chunkRead {
 	t.Helper()
 	var read []chunkRead
@@ -64,9 +53,6 @@ func rowsRead(t *testing.T, f *ledger.Follower, date string, rows ledger.DayRows
 	return read
 }
 
-// dayRows returns the rows f gives of the local day with the given date, as
-// DayRows gives them, of the sides and rows the tests' Digester gives, each
-// chunk read as rowsRead reads it: reporting false where DayRows gives none.
 func dayRows(t *testing.T, f *ledger.Follower, date string) ([]chunkRead, bool) {
 	t.Helper()
 	rows, ok := f.DayRows(date, sideBody)
@@ -76,12 +62,6 @@ func dayRows(t *testing.T, f *ledger.Follower, date string) ([]chunkRead, bool) 
 	return rowsRead(t, f, date, rows), true
 }
 
-// A finished day's rows are written beside its head, of the lines its day
-// gives, in its order, in the chunks their builder cut them into: each a
-// gzip member of its own, one after another, so the file reads whole as
-// their rows; the file the user's alone, the head recording its size, and
-// where each chunk lies in it, how many rows it holds, and its meta, as
-// built. A follower reads each chunk as it was built.
 func TestADaysRowsAreWrittenBesideItsHeadAChunkAMember(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(0, askedBy("3", "one", on(0, 11, 0)), askedBy("1", "one", on(0, 9, 0)), askedBy("2", "two", on(0, 10, 0)),
@@ -113,12 +93,6 @@ func TestADaysRowsAreWrittenBesideItsHeadAChunkAMember(t *testing.T) {
 	}
 }
 
-// A day whose rows file isn't as long as its head records, as one gone, or
-// written again by a build that stopped before its head, of other lines, has
-// its rows read as none, but its side as it was built, as the side stands
-// with the head alone; and its head and rows are built again at the next
-// pass, its rows then read as they were first written, and the pass after
-// builds nothing.
 func TestADaysRowsNotAsItsHeadRecordsAreBuiltAgain(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -164,18 +138,13 @@ func TestADaysRowsNotAsItsHeadRecordsAreBuiltAgain(t *testing.T) {
 	}
 }
 
-// A chunk damaged in its day's rows file, the file as long, as by a byte
-// flipped, or two chunks of one length swapped, each still a gzip member
-// whole, doesn't read, by its CRC, while the day's other chunks, and its
-// side, do. Its day isn't built again, by the digesting, or by a ledger
-// opened afresh, as the rows file is looked at, never read: its reader reads
-// the day's lines instead, until it's built again for another reason.
+// The rows file is only looked at, never read, so the damage doesn't make the day due.
 func TestAChunkDamagedDoesntReadButLeavesItsDayNotDue(t *testing.T) {
 	requests := []string{"a1", "a2", "a3", "a4", "a5"}
 	tests := []struct {
 		name   string
 		damage func(t *testing.T, path string, rows ledger.DayRows)
-		// damaged are the chunks the damage leaves unreadable.
+		// The chunks that no longer read.
 		damaged map[int]bool
 	}{
 		{name: "a byte of it flipped", damage: func(t *testing.T, path string, rows ledger.DayRows) {
@@ -241,14 +210,11 @@ func TestAChunkDamagedDoesntReadButLeavesItsDayNotDue(t *testing.T) {
 	}
 }
 
-// A day whose rows can't be written has no head written either, as a head
-// is written only once the rows it points at are: that's warned of once,
-// and both are written at a later pass once they can be.
 func TestAHeadIsWrittenOnlyOnceItsRowsAre(t *testing.T) {
 	log := logstest.Capture(t)
 	w := newLookupWorld(t)
 	sharedDays(w)
-	// The rows can't be written over a directory standing at their path.
+	// The rows can't be written over a directory at their path.
 	blocked := rowsPath(w.dir, 0)
 	if err := os.Mkdir(blocked, 0o700); err != nil {
 		t.Fatal(err)
@@ -272,15 +238,10 @@ func TestAHeadIsWrittenOnlyOnceItsRowsAre(t *testing.T) {
 	}
 }
 
-// A build that stops between writing a day's rows and its head, as one whose
-// head can't be written, leaves the rows file with no head pointing at it,
-// so neither the day's side nor its rows are read; once its head can be
-// written, the next pass writes the rows again, as they were, and the head
-// pointing at them.
 func TestABuildStoppedBeforeItsHeadLeavesItsRowsPointedAtByNone(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
-	// A head can't be written over a directory standing at its path.
+	// A head can't be written over a directory at its path.
 	blocked := logdayPath(w.dir, 0)
 	if err := os.Mkdir(blocked, 0o700); err != nil {
 		t.Fatal(err)
@@ -311,8 +272,6 @@ func TestABuildStoppedBeforeItsHeadLeavesItsRowsPointedAtByNone(t *testing.T) {
 	}
 }
 
-// A day's rows built again of the same lines are the same file, byte for
-// byte, and its head the same head: each chunk lies where it lay.
 func TestADaysRowsBuiltAgainAreTheSameFile(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -332,10 +291,6 @@ func TestADaysRowsBuiltAgainAreTheSameFile(t *testing.T) {
 	}
 }
 
-// A day of lines whose Digester builds other than a row of each of them, as
-// no rows at all, or chunks counting a row more, or fewer, has no head built:
-// that's warned of once over two passes, and neither its side nor its rows
-// read, a rows file a build before left pointed at by none.
 func TestADayBuiltOfOtherThanARowALineHasNoHead(t *testing.T) {
 	tests := []struct {
 		name string
@@ -379,9 +334,7 @@ func TestADayBuiltOfOtherThanARowALineHasNoHead(t *testing.T) {
 	}
 }
 
-// A day whose summary counts a line, but whose read gives none, as its one
-// line arrived on the day after, has a head of no rows: no rows file, and
-// its rows read as none, standing.
+// Its one line arrived on the day after.
 func TestADayGivingNoLinesHasAHeadOfNoRows(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -401,11 +354,6 @@ func TestADayGivingNoLinesHasAHeadOfNoRows(t *testing.T) {
 	}
 }
 
-// A day's rows are read only where its head's chunks count a row of each of
-// the lines it was built of, as built: not where a head changed by hand has
-// one chunk count a row more, as its chunks then count otherwise than its
-// rows in all, nor where it counts a line more than its rows. Its side reads
-// either way, as it stands with the head alone.
 func TestADaysRowsAreReadOnlyWhereItsChunksCountItsLines(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -443,27 +391,20 @@ func TestADaysRowsAreReadOnlyWhereItsChunksCountItsLines(t *testing.T) {
 	}
 }
 
-// rowsGiven is a Digester giving each day's side as the one it wraps gives
-// it, and its rows as rows gives them of those the wrapped one builds.
 type rowsGiven struct {
 	ledger.Digester
 	rows func(chunks []ledger.BuiltChunk) []ledger.BuiltChunk
 }
 
-// Day gives a builder of a day's side and rows as the wrapped Digester gives
-// one, its rows as rowsGivenDay has them.
 func (r rowsGiven) Day() ledger.DayBuilder {
 	return rowsGivenDay{DayBuilder: r.Digester.Day(), rows: r.rows}
 }
 
-// rowsGivenDay is a builder of a day's side as the one it wraps builds it,
-// its rows as rows gives them of those the wrapped one builds.
 type rowsGivenDay struct {
 	ledger.DayBuilder
 	rows func(chunks []ledger.BuiltChunk) []ledger.BuiltChunk
 }
 
-// Built gives the side the wrapped builder gives, and the rows rows gives.
 func (r rowsGivenDay) Built() (ledger.DayBuilt, error) {
 	built, err := r.DayBuilder.Built()
 	built.Chunks = r.rows(built.Chunks)

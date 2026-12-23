@@ -21,42 +21,31 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// The dates of the local days the digests' tests digest: digested, a
-// Monday; the days either side of it; and rested, a day before them its
-// sessions rest on.
+// digested is a Monday. Its sessions rest on rested.
 const (
 	digested      = "2026-10-05"
 	before, after = "2026-10-04", "2026-10-06"
 	rested        = "2026-10-02"
 )
 
-// statesVersion is the version of the sessions' states the digests' tests
-// digest, as their builder would give it.
 const statesVersion = 3
 
-// digestDays are the ledger's days in a directory of the test's own.
 func digestDays(t *testing.T) days {
 	t.Helper()
 	logger := logs.For("router")
 	return days{files: Files(t.TempDir(), logger), logger: logger}
 }
 
-// headOf is the head of a digest of the local day with the given date, of
-// states of statesVersion, as it was built against a summary of as many
-// lines as given, every one of them read, none arriving on another day.
 func headOf(date string, lines int) DigestHead {
 	start, end, _ := dayfile.Day(date)
 	return DigestHead{Body: statesVersion, Day: date, Start: start, End: end, SummaryLines: lines, Lines: lines}
 }
 
-// arriving is h holding as many lines that arrived before its day started,
-// early, and after it ended, late, as given.
 func arriving(h DigestHead, early, late int) DigestHead {
 	h.Early, h.Late = early, late
 	return h
 }
 
-// gunzipped returns what data, gzipped, holds.
 func gunzipped(t *testing.T, data []byte) []byte {
 	t.Helper()
 	r, err := gzip.NewReader(bytes.NewReader(data))
@@ -70,14 +59,6 @@ func gunzipped(t *testing.T, data []byte) []byte {
 	return plain
 }
 
-// A digest reads back as it was written, every field of it, a session's
-// state byte for byte, its characters unescaped, and the pools its lines
-// recorded, none among them; each session's entry is the
-// one written, whichever is asked for, pointing at its part, and its times
-// where it was given them, which each read back as they were given, but for
-// their insignificant spaces, on the date it was given, none pointing at one
-// of a session given none, nor at times of a part given none; and its head,
-// read alone, is the head written, recording its parts file's size.
 func TestADigestReadsBackAsItWasWritten(t *testing.T) {
 	every := arriving(headOf(digested, 42), 1, 2)
 	every.Lines = 41
@@ -141,15 +122,11 @@ func TestADigestReadsBackAsItWasWritten(t *testing.T) {
 	}
 }
 
-// givenPart is a session's part as a test gives it, to be built as
-// builtPartOf builds it: on, the date of the state it was folded on; and
-// its part's JSON and its times', "" for none.
+// on is the date of the state it was folded on, times "" for none.
 type givenPart struct {
 	on, part, times string
 }
 
-// builtOf returns parts, by their sessions' ids, each as builtPartOf builds
-// it, of each one's own state, failing the test where one doesn't build.
 func builtOf(t testing.TB, parts map[string]givenPart) map[stateKey]builtPart {
 	t.Helper()
 	built := make(map[stateKey]builtPart, len(parts))
@@ -163,11 +140,6 @@ func builtOf(t testing.TB, parts map[string]givenPart) map[stateKey]builtPart {
 	return built
 }
 
-// isPart fails t where ref, the part the entry of the session with the given
-// id points at in the digests' day's parts file, isn't of the part parts
-// gives it, and its times, each as it was given, but for its insignificant
-// spaces, on its date: or isn't none, where it gives none; or points at
-// times where it gives none.
 func isPart(t *testing.T, d days, id string, ref *PartRef, parts map[string]givenPart) {
 	t.Helper()
 	want, parted := parts[id]
@@ -191,7 +163,6 @@ func isPart(t *testing.T, d days, id string, ref *PartRef, parts map[string]give
 	}
 }
 
-// compacted is data, JSON, its insignificant spaces left out.
 func compacted(t *testing.T, data string) []byte {
 	t.Helper()
 	var compact bytes.Buffer
@@ -201,8 +172,6 @@ func compacted(t *testing.T, data string) []byte {
 	return compact.Bytes()
 }
 
-// partsSize is the size of the parts file of the digests' day, failing the
-// test where it can't be looked at: none where there's none.
 func partsSize(t *testing.T, d days) int64 {
 	t.Helper()
 	info, err := os.Stat(partsFile(d.files.Dir, digested))
@@ -215,8 +184,6 @@ func partsSize(t *testing.T, d days) int64 {
 	return info.Size()
 }
 
-// A digest's head is read by stopping at its sessions' entries: so they're
-// its stored form's last field, written after every field of its head.
 func TestADigestsSessionsAreItsStoredFormsLastField(t *testing.T) {
 	fields := reflect.VisibleFields(reflect.TypeFor[storedDigest]())
 	if name, _, _ := strings.Cut(fields[len(fields)-1].Tag.Get("json"), ","); name != digestSessions {
@@ -224,9 +191,6 @@ func TestADigestsSessionsAreItsStoredFormsLastField(t *testing.T) {
 	}
 }
 
-// A digest's head is read without its sessions' entries, which no damage to
-// them or its gzip trailer fails, as the whole read does, as none of them is
-// read.
 func TestADigestsHeadIsReadWithoutItsSessions(t *testing.T) {
 	head := fmt.Sprintf(`{"version":%d,"body":3,"day":"2026-10-05","from":1,"to":2,"summary_lines":40,"lines":40,"late":1,"parts_size":300,`, digestVersion)
 	whole := gzippedText(t, head+`"sessions":{"one":{"state":[1]}}}`)
@@ -258,8 +222,6 @@ func TestADigestsHeadIsReadWithoutItsSessions(t *testing.T) {
 	}
 }
 
-// A digest's head that doesn't read as the day's digest's, or reads as one of
-// another version, fails as the whole read fails.
 func TestADigestsHeadThatDoesntReadFailsAsTheWholeReadDoes(t *testing.T) {
 	stored := storedOf(Digest{Head: headOf(digested, 40)})
 	file := func(s storedDigest) []byte {
@@ -273,7 +235,7 @@ func TestADigestsHeadThatDoesntReadFailsAsTheWholeReadDoes(t *testing.T) {
 	envelope.Version, oversized.Version = digestVersion+1, -(digestVersion + 1)
 	tests := []struct {
 		name string
-		// file is what the ledger holds as the day's digest: nil for none.
+		// nil for none.
 		file []byte
 		body int
 		want error
@@ -309,13 +271,6 @@ func TestADigestsHeadThatDoesntReadFailsAsTheWholeReadDoes(t *testing.T) {
 	}
 }
 
-// A digest's file is its stored form, gzipped, the user's alone: its keys
-// short, its zeros left out, its day's bounds as nanoseconds since the Unix
-// epoch, its parts file's size, its sessions in the order of their ids, each
-// with the pools its lines recorded, left out where they named none, its
-// state as it was given, but for its insignificant spaces, its characters
-// unescaped, and where each part lies, a first at no offset, a whole one on
-// no day, and its times, where it has them.
 func TestADigestIsWrittenGzippedAsItsStoredFormTheUsersAlone(t *testing.T) {
 	d := digestDays(t)
 	digest := Digest{
@@ -350,8 +305,6 @@ func TestADigestIsWrittenGzippedAsItsStoredFormTheUsersAlone(t *testing.T) {
 	}
 }
 
-// An oversized day's digest is its head and what it rests on, its version the
-// digests' negated, and reads back as it was written.
 func TestAnOversizedDaysDigestIsStoredAsItsHeadAndWhatItRestsOn(t *testing.T) {
 	d := digestDays(t)
 	head := headOf(digested, 42)
@@ -375,12 +328,6 @@ func TestAnOversizedDaysDigestIsStoredAsItsHeadAndWhatItRestsOn(t *testing.T) {
 	}
 }
 
-// A day's parts file is a gzip member of each session's part, then one of
-// its times, where it has them, each as it was given, but for its
-// insignificant spaces, its characters unescaped, one session's after
-// another's in the order of their ids, from its start to its end, the
-// user's alone; and the same parts write the same file, byte for byte,
-// whatever order they're given in.
 func TestAPartsFileIsAMemberOfEachPartInTheOrderOfTheirIdsTheUsersAlone(t *testing.T) {
 	d := digestDays(t)
 	sessions := map[string]DigestEntry{"c": {}, "a": {}, "b": {}, "d": {}}
@@ -432,8 +379,6 @@ func TestAPartsFileIsAMemberOfEachPartInTheOrderOfTheirIdsTheUsersAlone(t *testi
 	}
 }
 
-// A digest written of no parts leaves its day no parts file, the one there
-// before removed, its head recording none.
 func TestADigestOfNoPartsLeavesItsDayNoPartsFile(t *testing.T) {
 	d := digestDays(t)
 	if _, err := d.writeDigest(Digest{Head: headOf(digested, 1), Sessions: map[string]DigestEntry{"one": {}}},
@@ -451,9 +396,6 @@ func TestADigestOfNoPartsLeavesItsDayNoPartsFile(t *testing.T) {
 	}
 }
 
-// A digest that can't be written whole, of a day that isn't one, or holding
-// a state that isn't JSON, isn't written at all, nor its parts file, failing
-// with an error that names the day.
 func TestADigestThatCantBeWrittenWholeIsntWritten(t *testing.T) {
 	cutShort := map[string]DigestEntry{"one": {State: json.RawMessage(`{"dir":"~/a`)}}
 	tests := []struct {
@@ -484,16 +426,13 @@ func TestADigestThatCantBeWrittenWholeIsntWritten(t *testing.T) {
 	}
 }
 
-// A digest whose parts file can't be written isn't written, as it would
-// point at parts that aren't there: the digest held before is left as it
-// was.
 func TestADigestWhosePartsCantBeWrittenIsntWritten(t *testing.T) {
 	d := digestDays(t)
 	was, err := d.writeDigest(Digest{Head: headOf(digested, 1), Sessions: map[string]DigestEntry{"one": {Pools: []string{""}, State: json.RawMessage(`[1]`)}}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A parts file can't be written over a directory standing at its path.
+	// A parts file can't be written over a directory at its path.
 	if err := os.Mkdir(partsFile(d.files.Dir, digested), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -506,11 +445,6 @@ func TestADigestWhosePartsCantBeWrittenIsntWritten(t *testing.T) {
 	}
 }
 
-// A part is built of what its Digester gives: its part and its times each a
-// member of its own, inflating to the JSON given, but for its insignificant
-// spaces; none of its times where they're empty; and nothing at all of a
-// part that's empty, whatever its times. A part, or its times, that isn't
-// JSON doesn't build.
 func TestAPartIsBuiltOfItsPartAndItsTimesEachAMemberOfItsOwn(t *testing.T) {
 	tests := []struct {
 		name, part, times string
@@ -534,8 +468,6 @@ func TestAPartIsBuiltOfItsPartAndItsTimesEachAMemberOfItsOwn(t *testing.T) {
 	}
 }
 
-// A digest held that doesn't read as the day's digest, or reads as one of
-// another version, fails as its reader can tell from there being none.
 func TestADigestThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	stored := storedOf(Digest{Head: headOf(digested, 40), Sessions: map[string]DigestEntry{"one": {State: json.RawMessage(`{"dir":"~/api"}`)}}})
 	file := func(s storedDigest) []byte {
@@ -553,7 +485,7 @@ func TestADigestThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	plain := gunzipped(t, whole)
 	tests := []struct {
 		name string
-		// file is what the ledger holds as the day's digest: nil for none.
+		// nil for none.
 		file []byte
 		body int
 		want error
@@ -591,11 +523,6 @@ func TestADigestThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	}
 }
 
-// A digest is judged by its head before its sessions' entries are read: one
-// of another version, of the envelope or of the states, as every one is
-// after a release raising either, fails as outdated whatever follows its
-// head, as none of its entries is read; and one of the version asked for
-// then has them read, failing where they don't.
 func TestADigestIsJudgedByItsHeadBeforeItsSessionsAreRead(t *testing.T) {
 	headed := func(version, body int) string {
 		return fmt.Sprintf(`{"version":%d,"body":%d,"day":"2026-10-05","from":1,"to":2,"summary_lines":40,"lines":40,`, version, body)
@@ -625,9 +552,7 @@ func TestADigestIsJudgedByItsHeadBeforeItsSessionsAreRead(t *testing.T) {
 	}
 }
 
-// A digest's file that inflates past storedMax, as one made by hand may,
-// fails as one that doesn't read as the day's, inflated no further: its
-// gzip trailer, cut short two megabytes past the most, is never reached.
+// The gzip trailer is cut short, so reading to the end would fail otherwise.
 func TestADigestInflatingPastItsMostFailsUnread(t *testing.T) {
 	d := digestDays(t)
 	var data bytes.Buffer
@@ -660,7 +585,6 @@ func TestADigestInflatingPastItsMostFailsUnread(t *testing.T) {
 	}
 }
 
-// gzippedText is text, gzipped.
 func gzippedText(t *testing.T, text string) []byte {
 	t.Helper()
 	var data bytes.Buffer
@@ -674,19 +598,12 @@ func gzippedText(t *testing.T, text string) []byte {
 	return data.Bytes()
 }
 
-// keptDay is what digestGrounds' kept gives of a day: its lines, as its
-// summary counts them, and whether that summary stands as held.
 type keptDay struct {
 	lines int
 	known bool
 }
 
-// keeping is the lines the ledger keeps of each day, as digestGrounds' kept
-// gives them, of the digests' day as it was built: its own, against a
-// summary of 40 lines; those of the day its sessions rest on; none of the
-// day before; and none summarised yet of the day after, as of today. over
-// gives other lines of the days it names, and unsettled the days whose
-// summaries don't stand as held, of the lines they count all the same.
+// over replaces the lines of the days it names. unsettled are days whose summaries don't stand.
 func keeping(over map[string]int, unsettled ...string) map[string]keptDay {
 	lines := map[string]int{rested: 12, before: 0, digested: 40}
 	maps.Copy(lines, over)
@@ -700,9 +617,6 @@ func keeping(over map[string]int, unsettled ...string) map[string]keptDay {
 	return kept
 }
 
-// groundsOf are the grounds of a ledger that keeps the lines of each day
-// kept gives, by its date, none summarised of a day it doesn't give, and
-// holds the digests whose heads are given, by their dates.
 func groundsOf(kept map[string]keptDay, heads map[string]DigestHead) digestGrounds {
 	return digestGrounds{
 		kept: func(date string) (int, bool) {
@@ -715,11 +629,6 @@ func groundsOf(kept map[string]keptDay, heads map[string]DigestHead) digestGroun
 	}
 }
 
-// A digest stands, and a session's entry in it, while what it was built from
-// does: its day in this time zone, keeping the lines its summary counted as
-// it was built, none of them of another day, and none of another's of its
-// own, as far as the days beside it tell; and each day the entry rests on
-// keeping the lines it did.
 func TestADigestStandsOnlyWhileWhatItWasBuiltFromDoes(t *testing.T) {
 	built := headOf(digested, 40)
 	entry := DigestEntry{RestsOn: map[string]int{rested: 12, digested: 40}, State: json.RawMessage(`{}`)}
@@ -732,8 +641,6 @@ func TestADigestStandsOnlyWhileWhatItWasBuiltFromDoes(t *testing.T) {
 		name  string
 		head  DigestHead
 		entry DigestEntry
-		// kept are the lines the ledger keeps of each day, as keeping gives
-		// them, and heads the heads of the digests it holds, by their dates.
 		kept  map[string]keptDay
 		heads map[string]DigestHead
 		want  bool

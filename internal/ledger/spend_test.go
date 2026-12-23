@@ -10,9 +10,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// spendUsages are the usages the Spend's tests decode, of every shape an
-// answer gives, and of shapes it never gives, which a line read from a file
-// could hold all the same.
+// Some no answer gives, but a file could hold.
 var spendUsages = []struct{ name, usage string }{
 	{name: "absent", usage: ""},
 	{name: "null", usage: `null`},
@@ -48,23 +46,17 @@ var spendUsages = []struct{ name, usage string }{
 	{name: "cut short", usage: `{"input_tokens":5,"output`},
 }
 
-// spendModels are the models the Spend's tests price a usage of, each in
-// the geo given: one the table prices; one whose price changes on the day
-// spendDates gives after the first; one in the US; one in a geo the table
-// doesn't price it in; one the table doesn't know; and none.
+// A priced model; one whose price changes between spendDates; US-only inference; a geo that isn't
+// priced; an unknown model; and none.
 var spendModels = []struct{ model, geo string }{
 	{model: opus}, {model: "claude-sonnet-5-5"}, {model: opus, geo: "us"}, {model: haiku, geo: "us"},
 	{model: "claude-opus-9"}, {model: ""},
 }
 
-// spendDates are the dates of the days the Spend's tests price on: the day
-// before Claude Sonnet 5.5's cache reads fell in price, and the day they did.
+// Claude Sonnet 5.5's cache reads fell in price on the 7th.
 var spendDates = []string{"2026-10-06", "2026-10-07"}
 
-// spendKinds are the lines the Spend's tests give a usage on: a request
-// answered; one cut off, which went upstream without usage where it gives
-// none; one the router answered itself; a quota check; a count of tokens;
-// and one of a kind a later router adds.
+// A later router may add a kind, so there's one of those.
 var spendKinds = []struct {
 	name string
 	edit func(l *ledger.Line)
@@ -77,8 +69,7 @@ var spendKinds = []struct {
 	{name: "of a later kind", edit: func(l *ledger.Line) { l.Kind = "batch" }},
 }
 
-// spendLine is a request's line of the kind given, its usage the one given,
-// none for "", as a line read back from its file leaves it out.
+// usage is "" for none.
 func spendLine(usage string, edit func(l *ledger.Line)) ledger.Line {
 	l := asked("1", on(0, 9, 0))
 	l.Usage = nil
@@ -89,10 +80,6 @@ func spendLine(usage string, edit func(l *ledger.Line)) ledger.Line {
 	return l
 }
 
-// Every call priced over a line's Spend gives exactly what the line's own
-// call gives, every usage on every kind of line, of every model, in every
-// geo, on each day: so a view that holds a request's Spend in place of its
-// line tells it alike.
 func TestASpendGivesWhatItsLineGives(t *testing.T) {
 	for _, u := range spendUsages {
 		for _, k := range spendKinds {
@@ -106,8 +93,6 @@ func TestASpendGivesWhatItsLineGives(t *testing.T) {
 	}
 }
 
-// Fuzzed, a Spend gives what its line gives whatever the usage, on each
-// kind of line.
 func FuzzASpendGivesWhatItsLineGives(f *testing.F) {
 	for _, u := range spendUsages {
 		for i := range spendKinds {
@@ -122,9 +107,6 @@ func FuzzASpendGivesWhatItsLineGives(f *testing.F) {
 	})
 }
 
-// spendDisagreements are where spend, the line l's, gives otherwise than the
-// line's own calls, priced at ledger.Pricing, of each of spendModels, on
-// each of spendDates: none where it agrees.
 func spendDisagreements(l *ledger.Line, spend ledger.Spend) []string {
 	var problems []string
 	differs := func(call string, got, want any) {
@@ -164,9 +146,7 @@ func spendDisagreements(l *ledger.Line, spend ledger.Spend) []string {
 	return problems
 }
 
-// A model costs alike on two days where the prices in effect on each are the
-// same, whenever each took effect, and otherwise not; a model the table
-// doesn't know costs alike, as none, on any day.
+// The day a price took effect doesn't count.
 func TestAModelCostsAlikeOnDaysItsPricesAreTheSame(t *testing.T) {
 	restated := ledger.Table{Models: []ledger.Model{{IDs: []string{"claude-test-1"}, Prices: []ledger.Prices{
 		{From: "2026-09-01", Output: dollars(20e-6)},
@@ -202,9 +182,6 @@ func TestAModelCostsAlikeOnDaysItsPricesAreTheSame(t *testing.T) {
 	}
 }
 
-// The zero Spend is the spend of a line without usage of a request that
-// never went upstream, and of no other: not of one that went and gave no
-// usage, whose spend is unknown, nor of a quota check.
 func TestTheZeroSpendIsALinesThatNeverWentUpstream(t *testing.T) {
 	tests := []struct {
 		name string
@@ -224,8 +201,6 @@ func TestTheZeroSpendIsALinesThatNeverWentUpstream(t *testing.T) {
 	}
 }
 
-// worthOn is what usage, of a request for the model with the given id, is
-// worth at table's prices on the day with the given date, priced or not.
 func worthOn(table ledger.Table, model string, usage json.RawMessage, date string) []any {
 	w, ok := table.Worth(model, "", usage, date)
 	return []any{w, ok}

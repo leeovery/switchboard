@@ -13,12 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// BenchmarkReadingAHeavyDayAsItGrows times a read of today, a heavy day of
-// 16,000 lines, some 30 MB, with a week of the readings history behind it,
-// 5,000 readings a day, some 6 MB, as a Reader reads it whole, and as a
-// Follower reads it after its first read: its summary, as Days gives it, and
-// its lines, as Today gives them. Before each read, a line and a reading are
-// written, as a look finds them every 5 seconds on a heavy day.
+// Today is 16,000 lines, some 30 MB, with a week of 5,000 readings a day behind it. A line and a
+// reading come before each read, as every 5 seconds on a heavy day.
 func BenchmarkReadingAHeavyDayAsItGrows(b *testing.B) {
 	now := time.Date(2026, 10, 6, 23, 30, 0, 0, time.Local)
 	state := heavyState(b, now)
@@ -59,10 +55,7 @@ func BenchmarkReadingAHeavyDayAsItGrows(b *testing.B) {
 	})
 }
 
-// heavyState returns a state directory of the benchmark's own, its ledger
-// holding a heavy day, the one now falls on, as heavyLines gives it, and its
-// readings history holding the week before it and the day, compressed but for
-// the two days before it, as the history keeps them.
+// The history is compressed but for the two days before today, as it's kept.
 func heavyState(b *testing.B, now time.Time) string {
 	b.Helper()
 	state := b.TempDir()
@@ -90,9 +83,6 @@ func heavyState(b *testing.B, now time.Time) string {
 	return state
 }
 
-// heavyReadings returns n of the readings history's lines of the day that
-// starts at start, spread through it: two accounts' session, week and Opus
-// week, their use rising and resetting as the day goes.
 func heavyReadings(b *testing.B, start time.Time, n int) []byte {
 	b.Helper()
 	accounts, windows := []string{"work", "personal"}, []string{"5h", "7d", "7d_opus"}

@@ -21,8 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// stateDirs returns a state directory of the test's own, and the ledger's
-// and the readings history's directories in it, both made.
 func stateDirs(t testing.TB) (state, ledgerDir, historyDir string) {
 	t.Helper()
 	state = t.TempDir()
@@ -35,12 +33,10 @@ func stateDirs(t testing.TB) (state, ledgerDir, historyDir string) {
 	return state, ledgerDir, historyDir
 }
 
-// readerAt returns a reader of the ledger in state, by a clock stopped at at.
 func readerAt(state string, at time.Time) *ledger.Reader {
 	return ledger.NewReader(state, func() time.Time { return at }, caps, logs.For("cli"))
 }
 
-// jsonOf returns line as the ledger writes it.
 func jsonOf(t *testing.T, line ledger.Line) string {
 	t.Helper()
 	data, err := json.Marshal(line)
@@ -50,7 +46,6 @@ func jsonOf(t *testing.T, line ledger.Line) string {
 	return string(data)
 }
 
-// writeFile writes data to the file with the given name in dir.
 func writeFile(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
@@ -58,7 +53,7 @@ func writeFile(t *testing.T, dir, name string, data []byte) {
 	}
 }
 
-// gzipped returns texts compressed, a gzip member each, one after another.
+// A gzip member for each text.
 func gzipped(t testing.TB, texts ...string) []byte {
 	t.Helper()
 	var data bytes.Buffer
@@ -74,7 +69,6 @@ func gzipped(t testing.TB, texts ...string) []byte {
 	return data.Bytes()
 }
 
-// heldJSON returns the JSON of each line held, as the reader read it.
 func heldJSON(held []ledger.Held) []string {
 	var lines []string
 	for _, h := range held {
@@ -87,16 +81,16 @@ func TestTheLinesOfARangeOfDaysAreReadBackOldestFirst(t *testing.T) {
 	log := logstest.Capture(t)
 	state, dir, _ := stateDirs(t)
 	before, first, second := jsonOf(t, asked("1", on(-1, 23, 0))), jsonOf(t, asked("2", on(0, 10, 0))), jsonOf(t, asked("3", on(0, 23, 59)))
-	// Yesterday's lines as their requests ended: the fourth arrived first, and
-	// ended after the fifth. The fifth holds a field a later release added.
+	// The fourth arrived first, and ended after the fifth. The fifth has a field a later release
+	// added.
 	fourth, fifth := jsonOf(t, asked("4", on(1, 14, 0))), strings.TrimSuffix(jsonOf(t, asked("5", on(1, 14, 1))), "}")+`,"later":true}`
 	sixth, future := jsonOf(t, asked("6", on(2, 9, 0))), jsonOf(t, asked("7", on(2, 13, 0)))
 	writeFile(t, dir, "requests-2026-10-04.jsonl.gz", gzipped(t, before+"\n"))
-	// The day the range starts on, compressed, its first line before it.
+	// Its first line is before the range starts.
 	writeFile(t, dir, "requests-2026-10-05.jsonl.gz", gzipped(t, jsonOf(t, asked("0", on(0, 9, 0)))+"\n"+first+"\n", second+"\n"))
 	writeFile(t, dir, "requests-2026-10-06.jsonl", []byte(fifth+"\nnot a line\n"+fourth+"\n"))
-	// Today's, the last line torn as a crash leaves it, and one of a time to
-	// come, as after the clock was set back.
+	// The last line is torn, as by a crash, and one is of a time to come, as after a clock is set
+	// back.
 	writeFile(t, dir, "requests-2026-10-07.jsonl", []byte(sixth+"\n"+future+"\n"+`{"at":"2026-10-07T11:00:00Z","requ`))
 
 	got := slices.Collect(readerAt(state, on(2, 12, 0)).Lines(on(0, 9, 30)))
@@ -143,8 +137,8 @@ func TestReadingLinesStopsWhenAsked(t *testing.T) {
 
 func TestLinesAreReadBackOldestFirstWhicheverDaysFileTheyreIn(t *testing.T) {
 	state, dir, _ := stateDirs(t)
-	// After a move east, a line of the 5th's evening is filed under the 6th,
-	// and after one back west, one of the 6th's first hour under the 5th.
+	// As after a move east: a line of the 5th's evening is filed under the 6th. After one back
+	// west: a line of the 6th's first hour is under the 5th.
 	first, second, third, fourth := asked("1", on(0, 22, 0)), asked("2", on(0, 23, 0)), asked("3", on(1, 0, 30)), asked("4", on(1, 9, 0))
 	holdLines(t, dir, date, first, third)
 	holdLines(t, dir, "2026-10-06", second, fourth)
@@ -155,14 +149,10 @@ func TestLinesAreReadBackOldestFirstWhicheverDaysFileTheyreIn(t *testing.T) {
 	}
 }
 
-// noRequests is the summary of the day with the given date of no requests,
-// made from as many lines as lines says.
 func noRequests(date string, lines int) string {
 	return fmt.Sprintf(`{"version":7,"day":"%s","lines":%d}`, date, lines)
 }
 
-// summariesJSON returns each of summaries as JSON, but for the sizes of its
-// day's files a summary is marked with.
 func summariesJSON(t *testing.T, summaries []ledger.Summary) []string {
 	t.Helper()
 	var all []string
@@ -179,7 +169,7 @@ func summariesJSON(t *testing.T, summaries []ledger.Summary) []string {
 func TestDaysAreEveryDayOfTheRangeTodaysLast(t *testing.T) {
 	state, dir, _ := stateDirs(t)
 	holdLines(t, dir, "2026-10-04", asked("1", on(-1, 9, 0)))
-	// A day whose only line was torn as it was written.
+	// Its only line was torn as it was written.
 	writeFile(t, dir, "requests-2026-10-06.jsonl", []byte(`{"at":"2026-10-06T09:00:00Z","requ`))
 
 	got := summariesJSON(t, readerAt(state, on(2, 12, 0)).Days(on(-1, 15, 0)))
@@ -194,9 +184,7 @@ func TestADayOfNoRequestsIsReadWithTheAccountsItsReadingsTellOf(t *testing.T) {
 		t.Run("by "+by, func(t *testing.T) {
 			state, dir, history := stateDirs(t)
 			holdLines(t, dir, "2026-10-04", asked("1", on(-1, 9, 0)))
-			// The 5th, of no requests, work's session read in it, not yet
-			// summarised, as when the router was stopped as it ended, the
-			// history covering it.
+			// As if the router stopped as the day ended. The history covers it.
 			holdReadings(t, history, "2026-09-26", historyBegan)
 			holdReadings(t, history, date, workRead(on(0, 10, 0), "5h", 0.3, on(0, 13, 0), quota.StatusAllowed))
 			days := readerAt(state, on(1, 12, 0)).Days
@@ -263,8 +251,7 @@ func TestADayIsReadWithItsReadingsWhereTheReadingsHistoryCantBeListed(t *testing
 		t.Run("by "+by, func(t *testing.T) {
 			state, dir, history := stateDirs(t)
 			holdLines(t, dir, "2026-10-04", asked("1", on(-1, 9, 0)))
-			// The 5th, of no requests, not yet summarised, the history covering
-			// it, but it can't be listed to tell.
+			// The history covers the day, but can't be listed to tell.
 			holdReadings(t, history, "2026-09-26", historyBegan)
 			holdReadings(t, history, date, workRead(on(0, 10, 0), "5h", 0.3, on(0, 13, 0), quota.StatusAllowed))
 			unlistable(t, history)
@@ -282,24 +269,16 @@ func TestADayIsReadWithItsReadingsWhereTheReadingsHistoryCantBeListed(t *testing
 	}
 }
 
-// A read of the ledger's days, a Reader's and a Follower's alike, starts
-// where the ledger begins, as Begins tells every reader of it, Accounts
-// pricing its plans from there too: at its first day, or today's where it
-// holds none before tomorrow, saying it holds none; or at the day asked
-// for, where that's later.
 func TestDaysStartWhereTheLedgerBegins(t *testing.T) {
 	today := on(2, 12, 0)
 	tests := []struct {
 		name string
-		// lay lays the ledger out in dir.
 		lay  func(t *testing.T, dir string)
 		from time.Time
-		// began and none are where the ledger begins, and whether it holds
-		// none yet.
+		// none is whether the ledger holds no day yet.
 		began string
 		none  bool
-		// want are the dates of the days given.
-		want []string
+		want  []string
 	}{
 		{
 			name:  "its first file of lines's, from a day before",
@@ -370,8 +349,6 @@ func TestDaysStartWhereTheLedgerBegins(t *testing.T) {
 	}
 }
 
-// Where the ledger can't be looked at to tell where it begins, Begins fails
-// as it did, but for its holding none.
 func TestALedgerThatCantBeLookedAtBeginsNowhere(t *testing.T) {
 	failed := errors.New("too many open files")
 	if began, none, err := ledger.Begins(time.Time{}, failed, on(0, 12, 0)); !errors.Is(err, failed) || !began.IsZero() || none {
@@ -381,29 +358,26 @@ func TestALedgerThatCantBeLookedAtBeginsNowhere(t *testing.T) {
 
 func TestDaysAreReadFromTheirSummariesWhileTheyStand(t *testing.T) {
 	state, dir, history := stateDirs(t)
-	// The 3rd's lines are gone, its summary, of version 1, kept for good.
+	// The 3rd's lines are gone, and its summary is of version 1.
 	keptAlone := `{"version":1,"day":"2026-10-03","lines":7,"accounts":[{"account":"side","models":[{"model":"claude-opus-5-5","upstream":7,"no_usage":0,` +
 		`"unsent":0,"checks":0,"counts":0,"sessions":2}],"sessions":2,"moved_on":0,"moved_off":0}]}`
 	writeFile(t, dir, "day-2026-10-03.json", []byte(keptAlone+"\n"))
-	// The 4th's summary, made from the line it holds, and one more since lost
-	// to damage, with the highest use the readings history gave as it was
-	// summarised, since pruned.
+	// It counts a line since lost to damage, and a use whose readings are since pruned.
 	standing := summaryOf("2026-10-04", 2, windowsRead{read: true, highest: `{"5h":0.9}`, rise: `{"5h":0.5}`}, on(-1, 9, 0), on(-1, 10, 0))
 	writeFile(t, dir, "day-2026-10-04.json", []byte(standing+"\n"))
 	holdLines(t, dir, "2026-10-04", asked("1", on(-1, 9, 0)))
-	// The 5th's summary, written before a line came to be filed under the day.
+	// From before a line was filed under the day.
 	written := summaryOf(date, 1, windowsRead{}, on(0, 9, 0)) + "\n"
 	writeFile(t, dir, "day-2026-10-05.json", []byte(written))
 	holdLines(t, dir, date, asked("2", on(0, 9, 0)), asked("3", on(0, 23, 59)))
-	// The 6th, not yet summarised, as when the router was stopped as it ended,
-	// and today.
+	// As if the router stopped as the 6th ended.
 	holdLines(t, dir, "2026-10-06", asked("4", on(1, 10, 0)))
 	holdLines(t, dir, "2026-10-07", asked("5", on(2, 9, 0)))
 	writeFile(t, history, "readings-2026-10-06.jsonl", []byte(readingJSON(t, workRead(on(1, 10, 0), "5h", 0.2, on(1, 14, 0), quota.StatusAllowed))+"\n"))
 	writeFile(t, history, "readings-2026-10-07.jsonl", []byte(readingJSON(t, workRead(on(2, 9, 0), "5h", 0.35, on(2, 13, 0), quota.StatusAllowed))+"\n"))
 
 	got := summariesJSON(t, readerAt(state, on(2, 12, 0)).Days(on(-2, 15, 0)))
-	// Today's session, read at 09:00, resets at 13:00, after now.
+	// The session resets at 13:00, which is still to come.
 	want := []string{keptAlone, standing, summaryOf(date, 2, windowsRead{}, on(0, 9, 0), on(0, 23, 59)),
 		summaryOf("2026-10-06", 1, windowsRead{read: true, highest: `{"5h":0.2}`, rise: `{"5h":0.2}`, resets: `[` + resetJSON("5h", on(1, 14, 0), 0.2) + `]`}, on(1, 10, 0)),
 		summaryOf("2026-10-07", 1, windowsRead{read: true, highest: `{"5h":0.35}`, rise: `{"5h":0.35}`, before: `["5h"]`}, on(2, 9, 0))}
@@ -425,7 +399,7 @@ func TestALedgerThatCantBeListedIsReadFromTheStartAskedFor(t *testing.T) {
 	log := logstest.Capture(t)
 	state, dir, _ := stateDirs(t)
 	holdLines(t, dir, "2026-10-06", asked("1", on(1, 9, 0)))
-	// Its files can be opened by name, but not listed.
+	// Its files open by name, but it can't be listed.
 	if err := os.Chmod(dir, 0o300); err != nil {
 		t.Fatal(err)
 	}
@@ -496,9 +470,7 @@ func TestASummaryDamagedInPlaceIsWarnedOfAsItsReadAndItsDaySummarisedFromItsLine
 		t.Run(tt.name, func(t *testing.T) {
 			log := logstest.Capture(t)
 			state, dir, _ := stateDirs(t)
-			// The day's lines, compressed, and its summary, marked, then
-			// damaged in place, as a restore or a copy that keeps its time
-			// leaves it, which a look at it and its day's files can't tell.
+			// The summary is damaged but keeps its time, so a look at the files can't tell.
 			writeFile(t, dir, "requests-"+date+".jsonl.gz", gzipped(t, jsonOf(t, asked("1", on(0, 9, 0)))+"\n"))
 			writeAt(t, dir, on(3, 10, 0), noReadings)
 			summary := summaryFile(dir, date)
@@ -525,9 +497,8 @@ func TestASummaryDamagedInPlaceIsWarnedOfAsItsReadAndItsDaySummarisedFromItsLine
 func TestADayIsSummarisedWithItsReadingsInTheOrderTheyWereRead(t *testing.T) {
 	state, dir, history := stateDirs(t)
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)))
-	// A change of time zone files a reading under the date beside its own:
-	// the 3rd's file holds the last of work's session before the day, and the
-	// 6th's the first of the two its week was read rejected at that day.
+	// The 3rd's file holds the last reading before the day, and the 6th's the first of the day's
+	// two rejected ones.
 	resets, weekResets := on(0, 3, 0), on(2, 10, 0)
 	for name, read := range map[string]readings.Reading{
 		"readings-2026-10-03.jsonl": workRead(on(-1, 23, 0), "5h", 0.8, resets, quota.StatusAllowed),
@@ -540,8 +511,8 @@ func TestADayIsSummarisedWithItsReadingsInTheOrderTheyWereRead(t *testing.T) {
 
 	got := summariesJSON(t, readerAt(state, on(0, 18, 0)).Days(on(0, 0, 0)))
 	limit := `{"window":"7d","at":"` + on(0, 14, 0).UTC().Format(time.RFC3339) + `","resets_at":"` + weekResets.UTC().Format(time.RFC3339) + `"}`
-	// Work's session reset at 03:00; its week, first read at its limit, at
-	// it until now, 18:00.
+	// It resets at 03:00. The week is first read at its limit, and stays there until now, 18:00:
+	// 240 minutes.
 	read := windowsRead{read: true, highest: `{"5h":0.8,"7d":1}`, rise: `{"5h":0,"7d":0}`, resets: `[` + resetJSON("5h", resets, 0.8) + `]`,
 		limits: `[` + limit + `]`, atLimit: 240, before: `["5h"]`}
 	if want := []string{summaryOf(date, 1, read, on(0, 9, 0))}; !slices.Equal(got, want) {
@@ -552,8 +523,7 @@ func TestADayIsSummarisedWithItsReadingsInTheOrderTheyWereRead(t *testing.T) {
 
 func TestTheLedgerPassesOverTheRoutersEventsBesideIt(t *testing.T) {
 	state, dir, _ := stateDirs(t)
-	// One past the ledger's keeping, and one of a day done with, which its
-	// round would remove and compress were they its own.
+	// One is past the ledger's keep and one due to be compressed, so a round would change both.
 	pruned, done := now.AddDate(0, 0, -100).Local().Format(time.DateOnly), now.AddDate(0, 0, -3).Local().Format(time.DateOnly)
 	files := map[string][]byte{}
 	for _, date := range []string{pruned, done} {
@@ -583,7 +553,6 @@ func TestTheLedgerPassesOverTheRoutersEventsBesideIt(t *testing.T) {
 	}
 }
 
-// readingJSON returns r as the readings history writes it.
 func readingJSON(t testing.TB, r readings.Reading) string {
 	t.Helper()
 	data, err := json.Marshal(r)

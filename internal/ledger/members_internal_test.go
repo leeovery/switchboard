@@ -13,14 +13,11 @@ import (
 	"testing"
 )
 
-// membersPath is where the members' tests keep their file of members: none
-// written there yet.
 func membersPath(t *testing.T) string {
 	t.Helper()
 	return filepath.Join(t.TempDir(), "members.gz")
 }
 
-// held writes data as the file at path, failing the test where it can't be.
 func held(t *testing.T, path string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -28,10 +25,6 @@ func held(t *testing.T, path string, data []byte) {
 	}
 }
 
-// A file of members holds each member given, one after another in the order
-// given, from its start to its end, each read back from where it lies as its
-// content was given, and its bytes as they were given; and the same members
-// make the same file, byte for byte.
 func TestAFileOfMembersHoldsEachInTheOrderGiven(t *testing.T) {
 	contents := [][]byte{[]byte(`{"turns":[1]}`), []byte(`[2]`), bytes.Repeat([]byte("3"), 4096)}
 	given := make([][]byte, len(contents))
@@ -66,28 +59,20 @@ func TestAFileOfMembersHoldsEachInTheOrderGiven(t *testing.T) {
 	}
 }
 
-// A file of no members is empty.
 func TestAFileOfNoMembersIsEmpty(t *testing.T) {
 	if file, members := membersOf(nil); len(file) > 0 || len(members) > 0 {
 		t.Errorf("membersOf(nil) = %d bytes, %v; want none", len(file), members)
 	}
 }
 
-// oneMember is a file of one member, of content.
 func oneMember(content string) []byte {
 	return memberOf([]byte(content))
 }
 
-// whole is a member pointed at as the whole of data, by data's CRC.
 func whole(data []byte) Member {
 	return Member{Length: int64(len(data)), CRC: crc32.ChecksumIEEE(data)}
 }
 
-// A member its file doesn't hold as it was written where it's pointed at
-// doesn't read, failing as its file being gone does, or as damaged: its
-// bytes there not those written, by their CRC; no bytes there; or bytes
-// whose CRC is right, but that aren't one gzip member, whole, which its
-// bytes alone, uninflated, read as, being as written.
 func TestAMemberNotHeldAsWrittenDoesntRead(t *testing.T) {
 	file, members := membersOf([][]byte{oneMember(`{"turns":[1,2,3]}`), oneMember(`[4]`)})
 	one, two := members[0], members[1]
@@ -98,12 +83,11 @@ func TestAMemberNotHeldAsWrittenDoesntRead(t *testing.T) {
 	notGzipped := []byte("not a member")
 	tests := []struct {
 		name string
-		// file is what the file pointed into holds: nil for none.
+		// nil for none.
 		file   []byte
 		member Member
 		want   error
-		// asWritten is whether the bytes pointed at are those written, as
-		// memberBytes reads them.
+		// The bytes are those written, though they aren't one whole member.
 		asWritten bool
 	}{
 		{name: "its file gone", member: two, want: fs.ErrNotExist},
@@ -139,8 +123,6 @@ func TestAMemberNotHeldAsWrittenDoesntRead(t *testing.T) {
 	}
 }
 
-// A member pointed past its file's end, as long as a member can be, fails as
-// damaged before room is made for its bytes.
 func TestAMemberPointedPastItsFilesEndIsRefusedBeforeItsRead(t *testing.T) {
 	path := membersPath(t)
 	held(t, path, oneMember(`[1]`))
@@ -156,8 +138,6 @@ func TestAMemberPointedPastItsFilesEndIsRefusedBeforeItsRead(t *testing.T) {
 	}
 }
 
-// A member, its bytes as written, that inflates past memberMax, as one
-// pointed at by hand may, fails as damaged, inflated no further.
 func TestAMemberInflatingPastItsMostDoesntRead(t *testing.T) {
 	var data bytes.Buffer
 	w, err := gzip.NewWriterLevel(&data, gzip.BestSpeed)

@@ -10,12 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// spendSeed seeds the sums the Spend's tests take.
 var spendSeed = maphash.MakeSeed()
 
-// A Spend read back from its stored form is the Spend written, every usage
-// on every kind of line: so every call priced over it gives what the line's
-// own call gives, and it sums as the Spend written did.
 func TestASpendReadBackFromItsStoredFormIsTheOneWritten(t *testing.T) {
 	for _, u := range spendUsages {
 		for _, k := range spendKinds {
@@ -29,8 +25,6 @@ func TestASpendReadBackFromItsStoredFormIsTheOneWritten(t *testing.T) {
 	}
 }
 
-// Fuzzed, a Spend read back from its stored form is the Spend written,
-// whatever the usage, on each kind of line.
 func FuzzASpendReadBackFromItsStoredFormIsTheOneWritten(f *testing.F) {
 	for _, u := range spendUsages {
 		for i := range spendKinds {
@@ -45,10 +39,6 @@ func FuzzASpendReadBackFromItsStoredFormIsTheOneWritten(f *testing.F) {
 	})
 }
 
-// storedSpendDisagreements are where the Spend of the line l, as SpendOf
-// decodes it, written in its stored form and read back, isn't the Spend
-// written, sums otherwise, or gives otherwise than the line's own calls, as
-// spendDisagreements has them: none where it agrees.
 func storedSpendDisagreements(l *ledger.Line) []string {
 	spend := ledger.SpendOf(l)
 	stored, err := json.Marshal(spend)
@@ -69,9 +59,6 @@ func storedSpendDisagreements(l *ledger.Line) []string {
 	return append(problems, spendDisagreements(l, back)...)
 }
 
-// Two spends sum alike where they're stored alike, and otherwise not, of
-// every usage on every kind of line: so a spend's sum stands for what's
-// stored of it.
 func TestSpendsSumAlikeWhereTheyreStoredAlike(t *testing.T) {
 	type summed struct {
 		name, stored string
@@ -98,9 +85,7 @@ func TestSpendsSumAlikeWhereTheyreStoredAlike(t *testing.T) {
 	}
 }
 
-// storedSpends are a Spend's stored forms, each holding one of its keys
-// alone, every key among them, and the paths it leaves unpriced parted
-// otherwise, and placed in its bill or in its writes' alone.
+// Each key alone, and unpriced paths that a sum could confuse if it ran them together.
 var storedSpends = []string{
 	`{}`,
 	`{"i":1}`, `{"5m":1}`, `{"1h":1}`, `{"r":1}`, `{"o":1}`, `{"s":1}`, `{"u":["a"]}`,
@@ -111,9 +96,6 @@ var storedSpends = []string{
 	`{"u":["a","b"]}`, `{"u":["ab"]}`, `{"u":[""]}`, `{"u":["a"],"x":{"b":{"u":["b"]}}}`, `{"u":["a","b"],"x":{}}`,
 }
 
-// Each key of a Spend's stored form reads back into a Spend that writes it
-// again as it was, and each sums otherwise than every other: so nothing
-// stored is lost between the file and the Spend, nor left out of its sum.
 func TestEachKeyOfASpendsStoredFormIsKept(t *testing.T) {
 	sums := make(map[uint64]string)
 	for _, stored := range storedSpends {
@@ -133,9 +115,6 @@ func TestEachKeyOfASpendsStoredFormIsKept(t *testing.T) {
 	}
 }
 
-// A Spend's stored form is the counts of its usage and its flags alone,
-// each by a short key, every zero left out, and never a price: so a typical
-// answer's is some seventy bytes.
 func TestASpendsStoredFormIsItsCountsAlone(t *testing.T) {
 	tests := []struct {
 		name, usage string
@@ -168,9 +147,6 @@ func TestASpendsStoredFormIsItsCountsAlone(t *testing.T) {
 	}
 }
 
-// A Spent read back from its stored form is the Spent written, of every
-// generated set of requests: so it prices as it did, and takes in more
-// alike.
 func TestASpentReadBackFromItsStoredFormIsTheOneWritten(t *testing.T) {
 	for seed := range uint64(spentSeeds) {
 		spent := spentOfLines(spentLines(seed))
@@ -188,9 +164,7 @@ func TestASpentReadBackFromItsStoredFormIsTheOneWritten(t *testing.T) {
 	}
 }
 
-// storedSpentForms are a Spent's stored forms: none; a model and geo
-// holding nothing but a request; each of its keys alone, every key among
-// them; and models and geos side by side, in order.
+// Each key alone, then several groups in order.
 var storedSpentForms = []string{
 	`[]`, `[{}]`,
 	`[{"m":"a"}]`, `[{"g":"us"}]`,
@@ -199,9 +173,6 @@ var storedSpentForms = []string{
 	`[{"u":["a","b"]}]`, `[{},{"g":"us"}]`, `[{"m":"a"},{"m":"b"}]`, `[{"m":"a","g":"us"},{"m":"b"}]`,
 }
 
-// Each key of a Spent's stored form reads back into a Spent that writes it
-// again as it was: so nothing stored is lost between the file and the
-// Spent.
 func TestEachKeyOfASpentsStoredFormIsKept(t *testing.T) {
 	for _, stored := range storedSpentForms {
 		var s ledger.Spent
@@ -215,8 +186,6 @@ func TestEachKeyOfASpentsStoredFormIsKept(t *testing.T) {
 	}
 }
 
-// Fuzzed, whatever a Spent's stored form holds that reads, it reads as a
-// Spent that writes, and reads back as itself.
 func FuzzASpentsStoredFormReadsAsOneThatReadsBackAsItself(f *testing.F) {
 	for _, stored := range storedSpentForms {
 		f.Add([]byte(stored))
@@ -238,10 +207,7 @@ func FuzzASpentsStoredFormReadsAsOneThatReadsBackAsItself(f *testing.F) {
 	})
 }
 
-// A Spent's stored form, of models and geos out of order or named more than
-// once, or naming a path unpriced out of order or more than once, as a file
-// edited by hand could, reads as the Spent Add would have made of the same
-// requests.
+// As a file edited by hand could be.
 func TestASpentStoredOutOfOrderReadsAsAddWouldHaveMadeIt(t *testing.T) {
 	tests := []struct {
 		name, stored, want string
@@ -266,8 +232,6 @@ func TestASpentStoredOutOfOrderReadsAsAddWouldHaveMadeIt(t *testing.T) {
 	}
 }
 
-// What isn't a list of models' and geos' spends, each count a number and
-// each path a string, isn't read as a Spent.
 func TestWhatIsntASpentsStoredFormIsntReadAsOne(t *testing.T) {
 	for _, stored := range []string{`{}`, `"x"`, `[1]`, `[{"i":"1"}]`, `[{"u":"a"}]`, `[{"m":1}]`, `[`} {
 		t.Run(stored, func(t *testing.T) {
@@ -279,8 +243,6 @@ func TestWhatIsntASpentsStoredFormIsntReadAsOne(t *testing.T) {
 	}
 }
 
-// A Spent's stored form is what it holds of each model and geo, in order,
-// each by short keys, every zero left out, and never a price.
 func TestASpentsStoredFormIsItsCountsAlone(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -308,8 +270,6 @@ func TestASpentsStoredFormIsItsCountsAlone(t *testing.T) {
 	}
 }
 
-// A Spent that holds no request is left out of a stored form that leaves
-// out its zeros, and so is one read back from its own stored form.
 func TestASpentOfNoRequestIsLeftOutWhereZerosAre(t *testing.T) {
 	type holding struct {
 		Spent ledger.Spent `json:"s,omitzero"`

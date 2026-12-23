@@ -2,12 +2,10 @@ package ledger
 
 import "testing"
 
-// A day's parts file is held as its digest's head records it where it's as
-// long as recorded, and where none is recorded, as none is there.
 func TestAPartsFileIsHeldWhereItsAsLongAsItsHeadRecords(t *testing.T) {
 	tests := []struct {
 		name string
-		// file is what the day's parts file holds: nil for none.
+		// nil for none.
 		file []byte
 		size int64
 		want bool

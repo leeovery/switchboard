@@ -14,8 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// inZone has the local time zone be the one with the given name until the
-// test ends, as a process started there has it.
 func inZone(t *testing.T, name string) {
 	t.Helper()
 	loc, err := time.LoadLocation(name)
@@ -27,7 +25,6 @@ func inZone(t *testing.T, name string) {
 	t.Cleanup(func() { time.Local = was })
 }
 
-// sum is the sum of hours.
 func sum(hours [24]int) int {
 	n := 0
 	for _, in := range hours {
@@ -39,9 +36,8 @@ func sum(hours [24]int) int {
 func TestEachRequestUpstreamIsCountedInTheLocalHourItArrivedIn(t *testing.T) {
 	tests := []struct {
 		name, zone, date string
-		// odd is the hour the clocks skip, or repeat, and in the requests
-		// counted in it, of one that arrived every half hour of the day: every
-		// other hour counts two.
+		// odd is the hour the clocks skip or repeat, in the requests counted in it. With one every
+		// half hour, any other counts two.
 		odd, in int
 	}{
 		{name: "a day of 24 hours", zone: "Europe/London", date: "2026-10-05", odd: 1, in: 2},
@@ -78,8 +74,6 @@ func TestEachRequestUpstreamIsCountedInTheLocalHourItArrivedIn(t *testing.T) {
 	}
 }
 
-// modelsOf returns work's models in a summary, as its JSON gives it, by
-// their names.
 func modelsOf(t *testing.T, summary string) map[string]ledger.ModelDay {
 	t.Helper()
 	var s ledger.Summary
@@ -97,9 +91,6 @@ func modelsOf(t *testing.T, summary string) map[string]ledger.ModelDay {
 	return models
 }
 
-// heldWith is the summaries' day as a release of the version given summarised
-// it, made from as many lines as lines says: work's requests of the models
-// given, of session one.
 func heldWith(t *testing.T, version, lines int, models ...ledger.ModelDay) string {
 	t.Helper()
 	for i := range models {
@@ -114,30 +105,22 @@ func heldWith(t *testing.T, version, lines int, models ...ledger.ModelDay) strin
 	return string(data)
 }
 
-// ofModel is l, asking for the model given.
 func ofModel(l ledger.Line, model string) ledger.Line {
 	l.Model = model
 	return l
 }
 
-// A model's hours, written again, go whole with the count upstream they sum
-// to, the more of the summary made afresh's and the one it replaces': never
-// the more of each hour, which would sum past it, as the requests lost since
-// can't be told from those filed since. Of two counting as many, those
-// counted afresh, unless only the summary before's were counted; and none
-// where the count is of a summary that never counted them.
 func TestAModelsHoursGoWithTheCountUpstreamTheySumTo(t *testing.T) {
 	check := asked("c", on(0, 11, 0))
 	check.Kind = ledger.KindCheck
-	// upstream is a model's requests upstream, as a summary counts them, and
-	// hours its hours, nil where they're never counted.
+	// hours is nil if never counted.
 	type upstream struct {
 		count int
 		hours *[24]int
 	}
 	tests := []struct {
 		name string
-		// held is the day's summary before, and lines its files' lines now.
+		// lines are what the day's files hold now.
 		held  string
 		lines []ledger.Line
 		want  map[string]upstream
@@ -203,21 +186,14 @@ func TestAModelsHoursGoWithTheCountUpstreamTheySumTo(t *testing.T) {
 	}
 }
 
-// sameHours reports whether a and b are the same hours, or both never
-// counted.
 func sameHours(a, b *[24]int) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-// A day whose hours were never counted, as one summarised before version 6
-// whose lines are gone, has none, never as many of none: kept as it is, by
-// the router and a reader alike, or summarised again from its readings, its
-// models kept as it gave them.
 func TestHoursNeverCountedAreLeftOutNeverGivenAsNone(t *testing.T) {
 	held := ofVersion(summaryOf(date, 2, windowsRead{}, theTwo...), 5)
 	tests := []struct {
 		name string
-		// kept are the readings the readings history keeps of the day.
 		kept []readings.Reading
 	}{
 		{name: "its readings gone too, kept as it is"},

@@ -14,38 +14,27 @@ import (
 	"github.com/leeovery/switchboard/internal/dayfile"
 )
 
-// Files are the ledger's files of lines, which the ledger's writer appends
-// to, holding them as dayfile.Files says: one who rewrites them as it runs
-// holds them alike.
+// They're the ones its writer appends to: rewrite them only through these, which hold the same
+// lock.
 func (l *Ledger) Files() *dayfile.Files {
 	return l.days.files
 }
 
-// Renaming is how RenameDay and RenameSummary rename a day's summary: each
-// account's id as Account gives it, nil leaving every one as it is; each
-// pool's id as Pool gives it, nil leaving every one as it is, as an import
-// gives another Mac's pool the pool here holding its accounts; and the work
-// of the requests that named no pool given the pool Unpooled, by its id, as
-// the pool they were in after all, "" leaving it in none.
+// A nil Account or Pool leaves every id as it is. Unpooled is the pool given to work in none, "" to
+// leave it.
 type Renaming struct {
 	Account  func(id string) string
 	Pool     func(id string) string
 	Unpooled string
 }
 
-// Changes reports whether r, renaming summary, a day's as it's written, as
-// RenameDay and RenameSummary rename one, changes it: where it names an
-// account or a pool r renames, or holds an account's work in no pool, which
-// r gives one. One that doesn't read as a summary changes nothing, as those
-// leave it as it is.
+// false too for one that doesn't read as a summary, as the renames leave that alone.
 func (r Renaming) Changes(summary []byte) bool {
 	_, changed, err := renamedSummary(summary, r, dayfile.Rewritten{})
 	return err == nil && changed
 }
 
-// pooling is how r gives each pool of an account's day its id: work in no
-// pool the pool Unpooled names, and each pool's as Pool gives it; nil where
-// it gives none another.
+// nil if it changes no pool.
 func (r Renaming) pooling() func(id string) string {
 	if r.Unpooled == "" && r.Pool == nil {
 		return nil
@@ -61,14 +50,8 @@ func (r Renaming) pooling() func(id string) string {
 	}
 }
 
-// RenameDay renames the local day with the given date: each of its lines as
-// line makes it, its files rewritten as dayfile's Rewrite rewrites them,
-// then its summary, as rename has it, as renameSummary renames it. It holds
-// summarising throughout, so no round summarises the day from lines of one
-// form, knowing no less than a summary of the other, which would count its
-// work twice; and the day's files only as Rewrite holds them. A summary that
-// doesn't read as one is left as it is, for a round to summarise again, as
-// it would.
+// summarising is held throughout: a round between the lines and the summary would count the day's
+// work twice, under both ids.
 func (l *Ledger) RenameDay(date string, line func([]byte) []byte, rename Renaming) error {
 	l.summarising.Lock()
 	defer l.summarising.Unlock()
@@ -79,23 +62,15 @@ func (l *Ledger) RenameDay(date string, line func([]byte) []byte, rename Renamin
 	return l.days.renameSummary(date, rename, rewritten)
 }
 
-// RenameSummary renames the summary of the local day with the given date
-// alone, as RenameDay renames it, its day's files left as they are, as of a
-// day whose files read none of their lines. It holds summarising
-// throughout, as RenameDay does.
+// For a day whose files can't be read.
 func (l *Ledger) RenameSummary(date string, rename Renaming) error {
 	l.summarising.Lock()
 	defer l.summarising.Unlock()
 	return l.days.renameSummary(date, rename, dayfile.Rewritten{})
 }
 
-// Rebuild deletes what the ledger built of its days' lines, their digests,
-// parts files, heads and rows files, so each is built afresh from the lines
-// as they stand, as once they're rewritten: they'd stand on lines whose count
-// hasn't changed, holding what the lines held before. Where the ledger
-// digests its days, it holds its digesting's passes off meanwhile, so none
-// builds one from lines read before, lets go of what they held of the days,
-// and kicks it to build them again.
+// Call it once lines are rewritten: what's built of them would still stand, as their count hasn't
+// changed. Digesting is held off meanwhile, then started again.
 func (l *Ledger) Rebuild() error {
 	if l.digesting == nil {
 		return removeBuilt(l.days.files.Dir)
@@ -103,8 +78,6 @@ func (l *Ledger) Rebuild() error {
 	return l.digesting.rebuild()
 }
 
-// rebuild deletes what the digesting built of the days' lines, holding its
-// passes off, lets go of what they held of the days, and kicks it.
 func (d *digesting) rebuild() error {
 	d.passing.Lock()
 	err := removeBuilt(d.days.files.Dir)
@@ -115,8 +88,6 @@ func (d *digesting) rebuild() error {
 	return err
 }
 
-// removeBuilt deletes every file in dir built of a day's lines, as builtName
-// names them: none where dir isn't there.
 func removeBuilt(dir string) error {
 	entries, err := os.ReadDir(dir)
 	switch {
@@ -137,19 +108,8 @@ func removeBuilt(dir string) error {
 	return nil
 }
 
-// renameSummary renames the summary of the local day with the given date,
-// where there's one, as rename has it: each account's id, its accounts' days
-// kept in the order of their ids, and each one's work in no pool given the
-// pool rename names, as unpooledIn gives it, every other field as it's
-// written; and, where its day's files were rewritten as rewritten says, and
-// it was marked with them as they were, marks it with them as they are, so
-// its lines aren't counted again to tell it stands. It's written only where
-// that changed it, stamped as mark stamps one where it's marked with its
-// day's files as they now stand. One that doesn't read as a summary is left
-// as it is, which is logged. Where two of its accounts' days, renamed, are
-// of one account, as of two ids an account had in two cases, they're merged
-// into one, as mergedDays merges them, so its totals stand whether or not
-// its lines are still there.
+// If the summary was marked with the files as they were, it's marked with them as rewritten, so its
+// lines aren't counted again. Two days that become one account's are merged.
 func (d days) renameSummary(date string, rename Renaming, rewritten dayfile.Rewritten) error {
 	path := SummaryFile(d.files.Dir, date)
 	data, err := os.ReadFile(path)
@@ -174,11 +134,7 @@ func (d days) renameSummary(date string, rename Renaming, rewritten dayfile.Rewr
 	return nil
 }
 
-// stampMarked stamps the summary of the local day with the given date, as
-// written, as mark stamps one, where it's marked with its day's files as
-// they now stand, none of them there among it: as of its own version, so a
-// look still tells one of an older version than the ledger writes, which is
-// summarised again from its lines while they're kept.
+// It uses the summary's own version, so an older one still shows as older and is summarised again.
 func (d days) stampMarked(date string, written []byte) {
 	var summary Summary
 	if json.Unmarshal(written, &summary) != nil {
@@ -193,9 +149,6 @@ func (d days) stampMarked(date string, written []byte) {
 	}
 }
 
-// renamedSummary returns summary, as it's written, with its accounts' days
-// renamed and its bytes marked as renameSummary says, and reports whether
-// that changed it, failing where it doesn't read as a summary.
 func renamedSummary(summary []byte, rename Renaming, rewritten dayfile.Rewritten) ([]byte, bool, error) {
 	fields, err := fieldsOf(summary)
 	if err != nil {
@@ -221,17 +174,12 @@ func renamedSummary(summary []byte, rename Renaming, rewritten dayfile.Rewritten
 	return remarked, true, err
 }
 
-// accountDay is an account's day as a summary writes it, and the id of its
-// account, renamed.
+// account is the renamed id.
 type accountDay struct {
 	account string
 	written json.RawMessage
 }
 
-// renamedAccounts returns accounts, a summary's accounts' days as they're
-// written, each renamed as renamedDay renames it, in the order of their ids,
-// as a summary keeps them, two of one account merged into one, as mergedDays
-// merges them; and reports whether that changed them.
 func renamedAccounts(accounts json.RawMessage, rename Renaming) (json.RawMessage, bool, error) {
 	var written []json.RawMessage
 	if err := json.Unmarshal(accounts, &written); err != nil {
@@ -267,9 +215,6 @@ func renamedAccounts(accounts json.RawMessage, rename Renaming) (json.RawMessage
 	return out, true, err
 }
 
-// renamedDay returns an account's day as a summary writes it, renamed as
-// rename has it: its account, as renamedAccount renames it, then its pools,
-// as pooledDay gives them theirs; and reports whether that changed it.
 func renamedDay(written json.RawMessage, rename Renaming) (accountDay, bool, error) {
 	id := rename.Account
 	if id == nil {
@@ -284,11 +229,7 @@ func renamedDay(written json.RawMessage, rename Renaming) (accountDay, bool, err
 	return day, renamed || pooled, err
 }
 
-// pooledDay returns an account's day as a summary writes it, each pool's
-// work in the pool pool gives its id, as repooled gives it, and reports
-// whether that changed it: written anew, where it did, as an AccountDay
-// marshals, so a field it doesn't know of, as a later version wrote it,
-// isn't kept.
+// The day is written anew, so a field a later version added isn't kept.
 func pooledDay(day accountDay, pool func(id string) string) (accountDay, bool, error) {
 	var a AccountDay
 	if err := json.Unmarshal(day.written, &a); err != nil {
@@ -302,10 +243,7 @@ func pooledDay(day accountDay, pool func(id string) string) (accountDay, bool, e
 	return accountDay{account: day.account, written: written}, true, err
 }
 
-// renamedAccount returns an account's day as a summary writes it, its
-// account renamed as id gives it, and reports whether that changed it. One
-// of no account, the requests the router answered itself, has none to
-// rename.
+// A day with no account, the router's own answers, has none to rename.
 func renamedAccount(written json.RawMessage, id func(string) string) (accountDay, bool, error) {
 	fields, err := fieldsOf(written)
 	if err != nil {

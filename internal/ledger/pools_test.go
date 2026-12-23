@@ -11,13 +11,11 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// The pools the tests' requests are routed in, by their ids.
 const (
 	acme  = "q7mt"
 	first = "b2n8"
 )
 
-// inPool is l, routed in the pool with the given id.
 func inPool(l ledger.Line, pool string) ledger.Line {
 	l.Pool = pool
 	return l
@@ -37,9 +35,6 @@ func TestALineIsReadBackNamingThePoolItWasRoutedInOrNone(t *testing.T) {
 	}
 }
 
-// A request is of the pool it recorded, ids compared ignoring case; one
-// naming none is the first pool's once the move to pools is done, and
-// before, of no pool but none.
 func TestARequestIsOfThePoolItRecordedAndOneNamingNoneTheFirsts(t *testing.T) {
 	tests := []struct {
 		name                  string
@@ -64,10 +59,6 @@ func TestARequestIsOfThePoolItRecordedAndOneNamingNoneTheFirsts(t *testing.T) {
 	}
 }
 
-// A request's points are its session's own where it was routed in the pool
-// read or folded in, and of no session where it was routed in another, as
-// RecordedIn tells it, one naming none the first pool's; its session's own,
-// whatever pool it was routed in, of every pool's.
 func TestARequestsPointsAreItsSessionsOwnInThePoolAlone(t *testing.T) {
 	inAcme := ledger.RoutedIn(func(recorded string) bool { return ledger.RecordedIn(recorded, acme, first) })
 	inFirst := ledger.RoutedIn(func(recorded string) bool { return ledger.RecordedIn(recorded, first, first) })
@@ -91,12 +82,9 @@ func TestARequestsPointsAreItsSessionsOwnInThePoolAlone(t *testing.T) {
 	}
 }
 
-// A follower finds a session's lines on a day it hasn't summarised by the
-// sessions its lines name, whatever pools they were routed in.
 func TestAFollowerFindsTheSessionsOfADaysLinesInEveryPoolTheyNamed(t *testing.T) {
 	tests := []struct {
-		name string
-		// pools are the pools of session one's request and session two's.
+		name  string
 		pools [2]string
 	}{
 		{name: "in one pool", pools: [2]string{acme, acme}},
@@ -125,8 +113,7 @@ func TestAnAccountsDayNamesThePoolItsWorkWasInOrListsItsPoolsWhereItWasInMore(t 
 	tests := []struct {
 		name  string
 		lines []ledger.Line
-		// want is work's day, as its JSON gives it.
-		want string
+		want  string
 	}{
 		{
 			name:  "every request in no pool, as before pools: as before them",
@@ -161,12 +148,8 @@ func TestAnAccountsDayNamesThePoolItsWorkWasInOrListsItsPoolsWhereItWasInMore(t 
 	}
 }
 
-// busyDay is a day of every kind of line a summary counts: requests of two
-// models and an inference geo, a quota check and a count of tokens, one the
-// router answered itself and one whose body couldn't be read, of no account,
-// one whose answer gave no usage, and sessions moved from one account to
-// another, and from an account that answered nothing that day; with work's
-// window read through it, and reset in it.
+// It has every kind of line a summary counts: checks, counts, requests the router answered itself,
+// ones without usage, and moves, one from an account that answered nothing.
 func busyDay() ([]ledger.Line, heldReadings) {
 	answered := func(request, session, account, model string, at time.Time) ledger.Line {
 		return ledger.Line{At: at, Request: request, Kind: ledger.KindMessage, Session: session, Model: model, Account: account, Reason: "sticky",
@@ -201,7 +184,6 @@ func busyDay() ([]ledger.Line, heldReadings) {
 	return lines, history
 }
 
-// pooled is lines, each routed in the pool pool gives it, by its place.
 func pooled(lines []ledger.Line, pool func(i int) string) []ledger.Line {
 	routed := make([]ledger.Line, len(lines))
 	for i, l := range lines {
@@ -210,8 +192,7 @@ func pooled(lines []ledger.Line, pool func(i int) string) []ledger.Line {
 	return routed
 }
 
-// unsplit is s, its accounts' days without their pools, as a summary before
-// pools gave them.
+// As a summary before pools gave it.
 func unsplit(s ledger.Summary) ledger.Summary {
 	accounts := make([]ledger.AccountDay, len(s.Accounts))
 	for i, a := range s.Accounts {
@@ -222,8 +203,6 @@ func unsplit(s ledger.Summary) ledger.Summary {
 	return s
 }
 
-// splits are ways the lines of busyDay can be routed in pools, each line's
-// pool by its place.
 var splits = []struct {
 	name string
 	pool func(i int) string
@@ -273,8 +252,6 @@ func TestEachPoolsWorkIsThatOfTheLinesThatNamedItAloneAndItsWindowsItsAccounts(t
 	}
 }
 
-// poolsOf are the pools lines were routed in, by their ids, each once, in
-// order.
 func poolsOf(lines []ledger.Line) []string {
 	var pools []string
 	for _, l := range lines {
@@ -284,9 +261,7 @@ func poolsOf(lines []ledger.Line) []string {
 	return slices.Compact(pools)
 }
 
-// workOf is the work of the account with the given id in alone, a day's
-// summary of some of its lines: none where it has none there, its sessions
-// named as whole, the day's summary of every line, names its.
+// With no work there, its sessions are nil or empty as the whole's are.
 func workOf(alone, whole ledger.Summary, account string) ledger.Work {
 	if a, ok := find(alone, account); ok {
 		return a.Work
@@ -297,14 +272,11 @@ func workOf(alone, whole ledger.Summary, account string) ledger.Work {
 	return ledger.Work{}
 }
 
-// accountOf is the day of the account with the given id in s.
 func accountOf(s ledger.Summary, account string) ledger.AccountDay {
 	a, _ := find(s, account)
 	return a
 }
 
-// find returns the day of the account with the given id in s, reporting
-// whether it holds one.
 func find(s ledger.Summary, account string) (ledger.AccountDay, bool) {
 	i := slices.IndexFunc(s.Accounts, func(a ledger.AccountDay) bool { return a.Account == account })
 	if i < 0 {
@@ -313,16 +285,12 @@ func find(s ledger.Summary, account string) (ledger.AccountDay, bool) {
 	return s.Accounts[i], true
 }
 
-// sameWindows reports whether a and b hold the same of their accounts'
-// windows.
 func sameWindows(a, b ledger.AccountDay) bool {
 	a.Work, a.Pool, a.Pools = ledger.Work{}, "", nil
 	b.Work, b.Pool, b.Pools = ledger.Work{}, "", nil
 	return reflect.DeepEqual(a, b)
 }
 
-// noWork is the work of an account's day in a pool it did none in, its
-// sessions named, as a summary names them since version 2.
 var noWork = ledger.Work{SessionIDs: []string{}}
 
 func TestTheDayOfTheRequestsNoAccountAnsweredSplitsByPoolToo(t *testing.T) {
@@ -368,9 +336,6 @@ func TestASummaryBeforePoolsReadsAsItDidAndAsOneOfNoPool(t *testing.T) {
 	}
 }
 
-// Once the move to pools is done, work in no pool left in a summary, as one
-// of a day whose lines are gone, is the first pool's: counted in it,
-// alongside the first's own, and in no pool of its own.
 func TestASummarysWorkInNoPoolIsTheFirstPoolsOnceTheMoveIsDone(t *testing.T) {
 	day := summarised(t, noReadings, asked("1", on(0, 9, 0)), inPool(asked("2", on(0, 10, 0)), first), inPool(asked("3", on(0, 11, 0)), acme))
 
@@ -385,10 +350,6 @@ func TestASummarysWorkInNoPoolIsTheFirstPoolsOnceTheMoveIsDone(t *testing.T) {
 	}
 }
 
-// A pool's work in a summary is found by its id in any case, as the config
-// compares pool ids: lines recording one pool's id in two cases, as before
-// and after its id was written again in capitals, are its work together, in
-// the first pool too, as work naming no pool is the first's.
 func TestAPoolsWorkInASummaryIsFoundByItsIDInAnyCase(t *testing.T) {
 	day := summarised(t, noReadings, inPool(asked("1", on(0, 9, 0)), acme), inPool(asked("2", on(0, 10, 0)), "Q7MT"),
 		asked("3", on(0, 11, 0)), inPool(asked("4", on(0, 12, 0)), "B2N8"))
@@ -408,7 +369,7 @@ func TestAPoolsWorkInASummaryIsFoundByItsIDInAnyCase(t *testing.T) {
 }
 
 func TestAPoolsWorkKnowsNoLessWhenItsDayIsSummarisedAgain(t *testing.T) {
-	// The day's summary before, of work's three requests in acme.
+	// Three requests, all in acme.
 	held := `{"version":7,"day":"2026-10-05","lines":3,"accounts":[{"account":"work","pool":"` + acme + `",` +
 		workJSON(on(0, 9, 0), on(0, 10, 0), on(0, 11, 0)) + `}]}`
 	inFirst := func(request string, minute int) ledger.Line { return inPool(asked(request, on(0, 14, minute)), first) }
@@ -420,8 +381,7 @@ func TestAPoolsWorkKnowsNoLessWhenItsDayIsSummarisedAgain(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []ledger.Line
-		// want are work's requests upstream in every pool together, and in
-		// each.
+		// want is work's requests upstream in every pool.
 		want  int
 		pools map[string]int
 	}{
@@ -436,8 +396,7 @@ func TestAPoolsWorkKnowsNoLessWhenItsDayIsSummarisedAgain(t *testing.T) {
 			want:  7, pools: map[string]int{acme: 3, first: 4},
 		},
 		{
-			// The checks have its lines number more than held's: fewer, the
-			// summary stands, as to a damaged file.
+			// The checks give it more lines than held: with fewer, the held summary would stand.
 			name:  "two of the pool's requests lost since, and one in another filed since, with two checks: each pool's the more of the two, the whole their sum",
 			lines: []ledger.Line{inPool(asked("1", on(0, 9, 0)), acme), inFirst("4", 0), checkInFirst("5", 1), checkInFirst("6", 2)},
 			want:  4, pools: map[string]int{acme: 3, first: 1},

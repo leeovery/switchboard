@@ -19,8 +19,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// digestsIn returns what each file in dir whose name holds "digest",
-// "parts", "logday" or "rows" holds, by its name.
 func digestsIn(t *testing.T, dir string) map[string][]byte {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -40,18 +38,10 @@ func digestsIn(t *testing.T, dir string) map[string][]byte {
 	return held
 }
 
-// The ledger's reads, and its rounds, pass over the digests beside its days,
-// their parts files, their heads and their rows files: those it writes, and
-// a stray one, of a day before the first it holds, one named for no day, and
-// one left half written. Where it begins, its days and its lines are as
-// they'd be without them, nothing warned of; and a round summarises,
-// compresses and prunes its days' lines, leaving every digest, parts file,
-// head and rows file, as it was.
 func TestTheLedgersReadsAndRoundsPassOverItsDigests(t *testing.T) {
 	log := logstest.Capture(t)
 	state, dir, history := stateDirs(t)
-	// The 8th is done with by the 11th, so compressed, and the 5th past
-	// keeping, kept three days once it ends, so pruned once summarised.
+	// By the 11th the 8th is compressed, and the 5th, past its three days' keep, is pruned.
 	const done = "2026-10-08"
 	at := on(6, 10, 0)
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)))

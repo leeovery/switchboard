@@ -18,13 +18,9 @@ import (
 	"github.com/leeovery/switchboard/internal/dayfile"
 )
 
-// sideVersion is the version of the days' sides the day heads' tests keep,
-// as their builder would give it.
 const sideVersion = 7
 
-// dayHeadOf is the head of the local day with the given date, of a side of
-// sideVersion, as it was built against a summary of as many lines as given,
-// every one of them given by the day's read, of the side given: none of "".
+// side is "" for none.
 func dayHeadOf(date string, lines int, side string) DayHead {
 	start, end, _ := dayfile.Day(date)
 	head := DayHead{Body: sideVersion, Day: date, Start: start, End: end, SummaryLines: lines, Lines: lines}
@@ -34,9 +30,7 @@ func dayHeadOf(date string, lines int, side string) DayHead {
 	return head
 }
 
-// chunksGiven are the chunks of a day's rows the day heads' tests write: two,
-// the first's meta holding characters JSON may escape for HTML, and the
-// second of no meta.
+// The first's meta holds characters JSON may escape for HTML, and the second has none.
 func chunksGiven() []BuiltChunk {
 	return []BuiltChunk{
 		{Rows: []byte("r1\nr2\n"), Count: 2, Meta: json.RawMessage(`{"sessions":{"<one>":2}}`)},
@@ -44,17 +38,12 @@ func chunksGiven() []BuiltChunk {
 	}
 }
 
-// spacedChunks are chunksGiven, the first's meta given with spaces.
 func spacedChunks() []BuiltChunk {
 	chunks := chunksGiven()
 	chunks[0].Meta = json.RawMessage(`{ "sessions": {"<one>": 2} }`)
 	return chunks
 }
 
-// A day head reads back as it was written, every field of it, its side byte
-// for byte but for its insignificant spaces, its characters unescaped, and
-// its rows as written beside it, each chunk's meta as its side is; and one
-// of no side, or no rows, reads back of none.
 func TestADayHeadReadsBackAsItWasWritten(t *testing.T) {
 	every := dayHeadOf(digested, 42, `[{"id":"one","dir":"~/Code/<api> & co"},{"id":"two","named":"café"}]`)
 	every.Lines, every.RestsOn = 41, map[string]int{before: untold, after: 30}
@@ -94,8 +83,6 @@ func TestADayHeadReadsBackAsItWasWritten(t *testing.T) {
 	}
 }
 
-// A day head's side is stored as it was given but for its insignificant
-// spaces, as a JSON value of its builder's; and so is each chunk's meta.
 func TestADayHeadsSideIsStoredAsItWasGiven(t *testing.T) {
 	d := digestDays(t)
 	if _, err := d.writeDay(dayHeadOf(digested, 1, `{ "sessions": [ "<one>" ] }`), spacedChunks()); err != nil {
@@ -112,9 +99,6 @@ func TestADayHeadsSideIsStoredAsItWasGiven(t *testing.T) {
 	}
 }
 
-// A day head's fields but its side and its rows' chunks are read by stopping
-// at the first of those: so they're its stored form's last fields, written
-// after every other.
 func TestADayHeadsSideAndChunksAreItsStoredFormsLastFields(t *testing.T) {
 	fields := reflect.VisibleFields(reflect.TypeFor[storedDayHead]())
 	var last []string
@@ -127,13 +111,6 @@ func TestADayHeadsSideAndChunksAreItsStoredFormsLastFields(t *testing.T) {
 	}
 }
 
-// A day head's file is its stored form, gzipped, the user's alone: its keys
-// short, its zeros left out, its day's bounds as nanoseconds since the Unix
-// epoch, the days it rests on, its rows file's size and how many rows its
-// chunks hold in all; then its side, and its rows' chunks, each where it
-// lies in the rows file, how many rows it holds, and its meta, as they were
-// given but for their insignificant spaces, their characters unescaped. Its
-// rows file is the user's alone too.
 func TestADayHeadIsWrittenGzippedAsItsStoredFormTheUsersAlone(t *testing.T) {
 	d := digestDays(t)
 	head := DayHead{Body: sideVersion, Day: digested, Start: time.Date(2026, 10, 4, 23, 0, 0, 0, time.UTC),
@@ -164,9 +141,6 @@ func TestADayHeadIsWrittenGzippedAsItsStoredFormTheUsersAlone(t *testing.T) {
 	}
 }
 
-// A day head that can't be written whole, of a day that isn't one, of a side
-// that isn't JSON, or of a chunk whose meta isn't, isn't written at all, nor
-// its rows, failing with an error that names the day.
 func TestADayHeadThatCantBeWrittenWholeIsntWritten(t *testing.T) {
 	unmeant := chunksGiven()
 	unmeant[1].Meta = json.RawMessage(`{"first":"r`)
@@ -196,8 +170,6 @@ func TestADayHeadThatCantBeWrittenWholeIsntWritten(t *testing.T) {
 	}
 }
 
-// A day head held that doesn't read as the day's head, or reads as one of
-// another version, fails as its reader can tell from there being none.
 func TestADayHeadThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	stored := dayHeadOf(digested, 40, `[{"id":"one"}]`).stored()
 	file := func(s storedDayHead) []byte {
@@ -214,7 +186,7 @@ func TestADayHeadThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	damaged[len(damaged)/2] ^= 0xff
 	tests := []struct {
 		name string
-		// file is what the ledger holds as the day's head: nil for none.
+		// nil for none.
 		file []byte
 		body int
 		want error
@@ -252,11 +224,6 @@ func TestADayHeadThatDoesntReadAsTheDaysFailsSoItsReaderCanTell(t *testing.T) {
 	}
 }
 
-// A day head is judged by its other fields before its side is read: one of
-// another version, of the envelope or of the side, as every one is after a
-// release raising either, fails as outdated whatever its side holds, as it
-// isn't read; and one of the version asked for then has it read, failing
-// where it doesn't.
 func TestADayHeadIsJudgedBeforeItsSideIsRead(t *testing.T) {
 	headed := func(version, body int) string {
 		return fmt.Sprintf(`{"version":%d,"body":%d,"day":"2026-10-05","from":1,"to":2,"summary_lines":40,"lines":40,`, version, body)
@@ -286,10 +253,6 @@ func TestADayHeadIsJudgedBeforeItsSideIsRead(t *testing.T) {
 	}
 }
 
-// A day head's fields but its side and its rows' chunks are read without
-// either, which no damage to them or its gzip trailer fails, as the whole
-// read does, as none of them is read: so judging a head inflates none of its
-// side, nor of its chunks, whichever comes first.
 func TestADayHeadsFieldsAreReadWithoutItsSide(t *testing.T) {
 	fields := fmt.Sprintf(`{"version":%d,"body":%d,"day":"2026-10-05","from":1,"to":2,"summary_lines":40,"lines":39,"rests_on":{"2026-10-04":9},"rows_size":90,`,
 		logdayVersion, sideVersion)
@@ -325,9 +288,6 @@ func TestADayHeadsFieldsAreReadWithoutItsSide(t *testing.T) {
 	}
 }
 
-// A day head's fields read without its side fail as the whole read fails,
-// where they don't read as the day's head's, or read as one of another
-// version.
 func TestADayHeadsFieldsThatDontReadFailAsTheWholeReadDoes(t *testing.T) {
 	stored := dayHeadOf(digested, 40, `[]`).stored()
 	envelope, oversized := stored, stored
@@ -341,7 +301,7 @@ func TestADayHeadsFieldsThatDontReadFailAsTheWholeReadDoes(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		// file is what the ledger holds as the day's head: nil for none.
+		// nil for none.
 		file []byte
 		body int
 		want error
@@ -375,14 +335,6 @@ func TestADayHeadsFieldsThatDontReadFailAsTheWholeReadDoes(t *testing.T) {
 	}
 }
 
-// A day head stands, and its side with it, while what it was built from
-// does: its day in this time zone, keeping the lines its summary counted as
-// it was built; none of the lines of the days either side of it arriving on
-// it, as far as their digests tell, as a digest's day must be alone; and
-// each day beside it whose files gave it a line keeping the lines it did as
-// it was built, as a digest's entry rests on its days, which no day whose
-// lines couldn't be told then does. A day it rests on pruned since, which
-// alone passes, gives its day's read none of its lines.
 func TestADayHeadStandsOnlyWhileWhatItWasBuiltFromDoes(t *testing.T) {
 	built := dayHeadOf(digested, 40, `[]`)
 	_, offset := built.Start.Zone()
@@ -393,10 +345,8 @@ func TestADayHeadStandsOnlyWhileWhatItWasBuiltFromDoes(t *testing.T) {
 	onBefore, onAfter, onUntold := built, built, built
 	onBefore.RestsOn, onAfter.RestsOn, onUntold.RestsOn = map[string]int{before: 9}, map[string]int{after: 30}, map[string]int{before: untold}
 	tests := []struct {
-		name string
-		head DayHead
-		// kept are the lines the ledger keeps of each day, as keeping gives
-		// them, and heads the heads of the digests it holds, by their dates.
+		name  string
+		head  DayHead
 		kept  map[string]keptDay
 		heads map[string]DigestHead
 		want  bool
@@ -462,17 +412,9 @@ func TestADayHeadStandsOnlyWhileWhatItWasBuiltFromDoes(t *testing.T) {
 	}
 }
 
-// A day head is built to rest on each day beside its own whose files give it
-// a line, of the lines the ledger keeps of it: the day before untold where
-// they can't be told, so the head doesn't stand once that day is pruned, as
-// alone would have it; the day after not at all, as while it's today, so the
-// head stands meanwhile, as alone has it while that day's digest isn't
-// current.
 func TestAHeadRestsOnTheDaysBesideItsOwnAsTheirLinesAreTold(t *testing.T) {
 	tests := []struct {
 		name string
-		// kept are the lines the ledger keeps of each day, as keeping gives
-		// them.
 		kept map[string]keptDay
 		want map[string]int
 	}{
@@ -490,18 +432,11 @@ func TestAHeadRestsOnTheDaysBesideItsOwnAsTheirLinesAreTold(t *testing.T) {
 	}
 }
 
-// A day head rests only on the days beside its own whose files gave it a
-// line, of the lines kept of each as it was built, its own day's lines
-// resting it on none; and on one kept at none untold, as a day of no files,
-// or of a summary of none, gave no line: its files were written after it was
-// looked at, and a head resting on none of its lines would stand once it's
-// pruned, kept at none again.
 func TestAHeadRestsOnlyOnTheDaysBesideThatGaveItALine(t *testing.T) {
 	tests := []struct {
 		name string
-		// kept are the lines kept of the days beside the head's, as
-		// keptBeside gives them, and gave the dates of the days whose files
-		// gave it a line.
+		// kept are the lines of the neighbouring days, and gave those whose files gave the head a
+		// line.
 		kept map[string]int
 		gave []string
 		want map[string]int

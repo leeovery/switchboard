@@ -21,20 +21,14 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// importedOn is the clock of the tests of taking a staged day in: a Monday,
-// 13:12 UTC.
+// A Monday.
 var importedOn = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
-// runningLedger opens a ledger in a directory of the test's own, keeping a
-// day's lines a year, by a clock stopped at importedOn, its days summarised
-// with no readings, and runs it until the test ends, returning once its
-// first round is done.
 func runningLedger(t *testing.T) *Ledger {
 	t.Helper()
 	return runningLedgerOf(t, &asking{})
 }
 
-// runningLedgerOf is runningLedger, its days summarised with history.
 func runningLedgerOf(t *testing.T, history History) *Ledger {
 	t.Helper()
 	l := Open(t.TempDir(), 365*24*time.Hour, func() time.Time { return importedOn }, history, Caps{}, logs.For("router"))
@@ -52,7 +46,6 @@ func runningLedgerOf(t *testing.T, history History) *Ledger {
 	return l
 }
 
-// settled returns once the ledger's writer has done all handed to it before.
 func settled(t *testing.T, l *Ledger) {
 	t.Helper()
 	if err := l.writer.Do(t.Context(), func() {}); err != nil {
@@ -60,8 +53,6 @@ func settled(t *testing.T, l *Ledger) {
 	}
 }
 
-// staged stages a day of a line, done with, ten days before importedOn, and
-// its summary, in a directory of the test's own, and returns it.
 func staged(t *testing.T) StagedDay {
 	t.Helper()
 	dir := t.TempDir()
@@ -83,18 +74,13 @@ func staged(t *testing.T) StagedDay {
 	return day
 }
 
-// holding reports whether l holds the day's lines, and its summary.
 func holding(l *Ledger, day StagedDay) (lines, summary bool) {
 	_, err := l.days.files.Stat(day.Date)
 	_, summaryErr := os.Stat(SummaryFile(l.days.files.Dir, day.Date))
 	return err == nil, summaryErr == nil
 }
 
-// inRound starts taking day in as a round holds l's summaries, as the
-// readings history's summarising of the days before its prune does, and
-// returns once l's writer has taken the take up, waiting on the round, with
-// what Import fails with once it returns, what cuts it short, and what ends
-// the round, as the test's end does too.
+// It returns once the import is waiting on the round.
 func inRound(t *testing.T, l *Ledger, day StagedDay) (imported <-chan error, cancel, endRound func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -112,18 +98,13 @@ func inRound(t *testing.T, l *Ledger, day StagedDay) (imported <-chan error, can
 	return answered, cancel, endRound
 }
 
-// importsUnderWay has l tell of an import taking its summaries, on its
-// writer's goroutine, before it waits for them, and returns what's closed
-// once one does. It's to be called before the import is asked for.
+// Call it before asking for the import.
 func importsUnderWay(l *Ledger) <-chan struct{} {
 	importing := make(chan struct{})
 	l.importing = sync.OnceFunc(func() { close(importing) })
 	return importing
 }
 
-// takenUp returns once an import is under way, as importing, from
-// importsUnderWay, tells, failing the test where it isn't within a few
-// seconds.
 func takenUp(t *testing.T, importing <-chan struct{}) {
 	t.Helper()
 	select {
@@ -139,7 +120,7 @@ func TestADaysLinesAndSummaryAreTakenInOnlyOnceARoundUnderWayIsDone(t *testing.T
 	day := staged(t)
 	imported, _, endRound := inRound(t, l, day)
 
-	// A take that didn't wait on the round would be done well within this.
+	// An import that didn't wait on the round would be done well within this.
 	time.Sleep(50 * time.Millisecond)
 	if lines, summary := holding(l, day); lines || summary {
 		t.Errorf("as a round held the summaries, the day's lines were taken in %v, its summary %v; want neither till the round is done", lines, summary)
@@ -153,10 +134,8 @@ func TestADaysLinesAndSummaryAreTakenInOnlyOnceARoundUnderWayIsDone(t *testing.T
 	}
 }
 
-// listingHeld is a readings history of none whose listing, once holding is
-// set, waits until let is closed, closing held as it starts to: so a round
-// summarising before the history's prune, which lists it first, holds the
-// ledger's summaries with its listing of the ledger's own days still to come.
+// Its listing waits until let is closed, so the round holds summarising with the ledger's own days
+// still to be listed.
 type listingHeld struct {
 	asking
 	holding   atomic.Bool
@@ -171,10 +150,6 @@ func (h *listingHeld) Dates() ([]string, error) {
 	return nil, nil
 }
 
-// The readings history's round, summarising before its prune, holds the
-// summaries before the day's lines are taken in, so the take waits for it:
-// the round never summarises the day between its take and the look at its
-// summary, and the day's lines and the summary staged are taken in after.
 func TestADayIsTakenInWholeOnceTheReadingsHistorysRoundIsDone(t *testing.T) {
 	logstest.Capture(t)
 	history := &listingHeld{held: make(chan struct{}), let: make(chan struct{})}
@@ -186,9 +161,6 @@ func TestADayIsTakenInWholeOnceTheReadingsHistorysRoundIsDone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The round, summarising before its prune, as on its first round as the
-	// router starts and on its first of each day, holds the summaries as the
-	// day is to be taken in.
 	history.holding.Store(true)
 	rounded := make(chan struct{})
 	go func() {
@@ -268,7 +240,6 @@ func TestTheLedgerHoldsNoLineOfADayAsItsTakeOrElseItsFilesTell(t *testing.T) {
 	tests := []struct {
 		name string
 		took dayfile.Taken
-		// held reports whether the ledger holds a file of the day's lines.
 		held bool
 		want bool
 	}{
@@ -297,9 +268,6 @@ func TestTheLedgerHoldsNoLineOfADayAsItsTakeOrElseItsFilesTell(t *testing.T) {
 	}
 }
 
-// A day whose lines an import merged, of which the ledger holds no summary,
-// can neither have the summary staged copied in nor carried from: so it's
-// left unread, and one that can't be read fails nothing.
 func TestASummaryStagedThatCanBeNeitherCopiedNorCarriedFromIsLeftUnread(t *testing.T) {
 	logger := logs.For("router")
 	d := days{files: Files(t.TempDir(), logger), logger: logger}
@@ -315,9 +283,9 @@ func TestASummaryGivesWayWhereItsNoneOrOfTheReadingsAloneAndTheOneStagedCountsAL
 	date := dayfile.DateOf(importedOn.AddDate(0, 0, -10))
 	tests := []struct {
 		name string
-		// summary is the ledger's summary of the day, none where it's "".
+		// "" for none.
 		summary string
-		// staged is how many lines the summary staged counts.
+		// How many lines the staged summary counts.
 		staged int
 		want   bool
 	}{
@@ -347,10 +315,6 @@ func TestASummaryGivesWayWhereItsNoneOrOfTheReadingsAloneAndTheOneStagedCountsAL
 	}
 }
 
-// stagedSummaryAlone stages the summary of a day ten days before importedOn,
-// counting the given number of lines, modified at stamp, and no file of the
-// day's lines, as a day past keeping where it was exported is staged, in a
-// directory of the test's own, and returns it.
 func stagedSummaryAlone(t *testing.T, lines int, stamp time.Time) StagedDay {
 	t.Helper()
 	date := dayfile.DateOf(importedOn.AddDate(0, 0, -10))
@@ -391,7 +355,7 @@ func TestASummaryStagedAloneOfADayTheLedgerHoldsLinesOfIsntCopiedIn(t *testing.T
 	date := dayfile.DateOf(importedOn.AddDate(0, 0, -10))
 	tests := []struct {
 		name string
-		// held is the ledger's summary of the day, none where it's "".
+		// "" for none.
 		held string
 	}{
 		{name: "of no summary"},
@@ -436,8 +400,7 @@ func TestADayACompressStoppedPartwayLeftSummarisesEachLineOnceImported(t *testin
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// A compress stopped once it had written the compressed file, its last
-	// member the plain file's lines, before it removed the plain file.
+	// As a compress stopped before it removed the plain file leaves it: line two is in both.
 	held(t, filepath.Join(dir, "requests-"+date+".jsonl.gz"), append(gzippedText(t, line("one")), gzippedText(t, line("two"))...))
 	held(t, filepath.Join(dir, "requests-"+date+".jsonl"), []byte(line("two")))
 	staged := filepath.Join(t.TempDir(), "requests-"+date+".jsonl.gz")
@@ -447,20 +410,12 @@ func TestADayACompressStoppedPartwayLeftSummarisesEachLineOnceImported(t *testin
 	if err != nil || got != (ImportedDay{Lines: dayfile.Imported{Taken: dayfile.Merged, Lines: 1}}) {
 		t.Fatalf("Import() = %+v, %v; want the day merged, gaining the one line it didn't hold", got, err)
 	}
-	// The readings history's writer summarises before its prune, which the
-	// day's next compress comes after.
 	l.SummariseEnded(importedOn)
 	if summary, err := l.days.held(date); err != nil || summary.Lines != 3 {
 		t.Errorf("summarised before its next compress, the day's summary counts %d lines (%v), want its 3, each once", summary.Lines, err)
 	}
 }
 
-// A summary given another's days of no work takes in each that names a pool:
-// whole, of an account it holds no day of, in the order of their ids; or its
-// pool alone, into a day of no work naming none. A worked day, or one naming
-// a pool, stands. Every other field, and every account's day it held, those
-// a later release added among them, is kept as written, byte for byte; where
-// it takes none, it's itself.
 func TestDaysOfNoWorkCarriedIntoASummaryKeepEveryFieldAsWritten(t *testing.T) {
 	const (
 		head    = `{"version":7,"day":"2026-10-05","lines":1,"later":{"kept":true},"accounts":`
