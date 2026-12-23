@@ -240,6 +240,22 @@ func TestALimitIsToldOfOnce(t *testing.T) {
 	})
 }
 
+// The news of a limit reached can come after the news of it reached again.
+func TestALimitsNotificationSaysTheLatestItsToldOf(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newNotifying(t, config.Notifications{Limits: true})
+		h.start()
+
+		h.hear(
+			LimitReached{Account: "2", Windows: []string{"5h"}, Until: h.began.Add(3 * time.Hour), Limit: 1, Again: true},
+			LimitReached{Account: "2", Windows: []string{"5h"}, Until: h.began.Add(time.Hour), Limit: 1},
+		)
+		h.after(gatherFor)
+
+		h.expect("2 · two hit its 5-hour limit, back at Sat 03:00")
+	})
+}
+
 func TestALimitThatDoesntSayWhenItLiftsIsToldOfOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newNotifying(t, config.Notifications{Limits: true})
