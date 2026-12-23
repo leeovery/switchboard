@@ -7,11 +7,8 @@ import (
 	"testing"
 )
 
-// madeToken is a placeholder token, shaped as setup-token's are.
 var madeToken = "sk-ant-oat01-test-token-work-" + strings.Repeat("0123456789", 8)
 
-// drawn returns a drawing of lines, each character written after the one
-// before it, as a frame is drawn.
 func drawn(lines ...string) drawing {
 	d := make(drawing, len(lines))
 	writes := 0
@@ -24,7 +21,6 @@ func drawn(lines ...string) drawing {
 	return d
 }
 
-// writtenAt returns a line of text, each of its characters written at at.
 func writtenAt(text string, at int) line {
 	var l line
 	for _, r := range text {
@@ -33,7 +29,6 @@ func writtenAt(text string, at int) line {
 	return l
 }
 
-// texts returns the text of each of d's lines.
 func texts(d drawing) []string {
 	if d == nil {
 		return nil
@@ -41,8 +36,6 @@ func texts(d drawing) []string {
 	return strings.Split(d.text(), "\n")
 }
 
-// madeRows are the rows of setup-token's frame once it has made a token, the
-// token's own row for each of token's lines.
 func madeRows(token string) []string {
 	return slices.Concat(
 		[]string{" ✓ Long-lived authentication token created", "", " Your OAuth token (valid for 1 year):", ""},
@@ -55,15 +48,12 @@ func madeRows(token string) []string {
 	)
 }
 
-// madeScreen is setup-token's screen once it has made a token, drawn as
-// madeRows has it.
 func madeScreen(token string) drawing {
 	return drawn(madeRows(token)...)
 }
 
-// waitingRows are the rows of setup-token's frame as it waits on the sign-in:
-// text on each row the token's frame draws the token, and the line below it,
-// on, the last of which shares characters, in place, with the line below.
+// These rows have text where the made frame draws the token and below. The last
+// shares characters, in place, with the line below the token.
 var waitingRows = []string{
 	" Opening browser to sign in…",
 	"",
@@ -75,25 +65,16 @@ var waitingRows = []string{
 	" Waiting for the sign-in…",
 }
 
-// frame returns rows drawn as lines, from the cursor down.
 func frame(rows []string) string {
 	return strings.Join(rows, "\r\n") + "\r\n"
 }
 
-// madeFrame is setup-token's frame once it has made madeToken, drawn below
-// the last.
 func madeFrame() string {
 	return frame(madeRows(" " + madeToken))
 }
 
-// A renderer draws the frame of rows over the frame of was on the screen's
-// first rows, as a terminal program redraws its frame.
 type renderer func(was, rows []string) string
 
-// The ways renderers draw: below the last frame; over it, erasing it first;
-// over it in place, erasing each row as it's drawn; over it a row at a time,
-// the rows that changed; and over it a character at a time, those that
-// changed.
 var renderers = map[string]renderer{
 	"below": func(_, rows []string) string { return frame(rows) },
 	"erasing first": func(_, rows []string) string {
@@ -126,7 +107,6 @@ var renderers = map[string]renderer{
 	},
 }
 
-// at returns rows' row i, "" past their end.
 func at(rows []string, i int) string {
 	if i < len(rows) {
 		return rows[i]
@@ -134,7 +114,6 @@ func at(rows []string, i int) string {
 	return ""
 }
 
-// runeAt returns row's character at column j, a blank past its end.
 func runeAt(row []rune, j int) rune {
 	if j < len(row) {
 		return row[j]
@@ -157,8 +136,7 @@ func TestDrawingTakesNoTokenItCantReadWhole(t *testing.T) {
 	tests := []struct {
 		name    string
 		drawing drawing
-		// final says it's no token where setup-token has finished drawing.
-		final bool
+		final   bool
 	}{
 		{name: "none made", drawing: drawn(" Opening browser to sign in…", " "+madeToken), final: true},
 		{name: "one shown before the line saying it's made", drawing: drawn(append([]string{" " + madeToken}, madeRows(" <token>")...)...), final: true},
@@ -185,8 +163,8 @@ func TestDrawingTakesNoTokenItCantReadWhole(t *testing.T) {
 	}
 }
 
-// A renderer that writes only the characters that changed leaves the S of
-// the line before in place.
+// A renderer that writes only changed characters leaves the S of the line before
+// in place.
 func TestDrawingTakesTheTokenWithTheLineSetupTokenDrawsBelowIt(t *testing.T) {
 	below := append(writtenAt(" S", 1), writtenAt("tore this token securely. You won't be able to see it again.", 1000)...)
 	d := append(madeScreen(" " + madeToken)[:5:5], nil, below)
@@ -215,9 +193,7 @@ func TestDrawingTakesTheTokenSetupTokenFinishedDrawingWhereNothingBelowIsTheRest
 	}
 }
 
-// Each renderer draws the made frame over the waiting one, the token whole on
-// a row, or broken across two over a row that held other text, and the
-// drawing's read after every byte, as a read can end anywhere.
+// The screen is read after every byte, as a read can end anywhere.
 func TestDrawingReadsATokenOnlyOnceItsFrameIsDrawnPastIt(t *testing.T) {
 	for name, render := range renderers {
 		for _, broken := range []bool{false, true} {
@@ -242,9 +218,7 @@ func TestDrawingReadsATokenOnlyOnceItsFrameIsDrawnPastIt(t *testing.T) {
 	}
 }
 
-// Each renderer draws the token into the made frame drawn before it, without
-// one, the line below it on the screen already, and the drawing's read after
-// every byte.
+// The line below the token is on the screen before the token is.
 func TestDrawingTakesNoTokenCutShortAboveTheLineSetupTokenDrewBeforeIt(t *testing.T) {
 	for name, render := range renderers {
 		t.Run(name, func(t *testing.T) {

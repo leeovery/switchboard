@@ -13,9 +13,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// openTerminal opens a pseudo-terminal, columns wide and rows high: its
-// master, which setup-token's drawing is read from, and the terminal
-// setup-token runs on.
 func openTerminal(columns, rows uint16) (master, tty *os.File, err error) {
 	master, err = os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
 	if err != nil {
@@ -23,8 +20,7 @@ func openTerminal(columns, rows uint16) (master, tty *os.File, err error) {
 	}
 	tty, err = openItsTerminal(master, unlock)
 	if err == nil {
-		// Darwin sizes a pseudo-terminal by its terminal alone: its master
-		// refuses the request.
+		// Darwin sizes a pseudo-terminal by its terminal alone: its master refuses.
 		err = unix.IoctlSetWinsize(int(tty.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Col: columns, Row: rows})
 	}
 	if err != nil {
@@ -37,10 +33,6 @@ func openTerminal(columns, rows uint16) (master, tty *os.File, err error) {
 	return master, tty, nil
 }
 
-// openItsTerminal grants master's terminal, as grantpt does, makes it its
-// owner's alone, has unlock unlock it, and opens it. The terminal opened is
-// checked to be a character device of the minor number terminalName names it
-// by.
 func openItsTerminal(master *os.File, unlock func(master *os.File) error) (*os.File, error) {
 	name, minor, err := terminalName(master)
 	if err != nil {
@@ -49,9 +41,9 @@ func openItsTerminal(master *os.File, unlock func(master *os.File) error) (*os.F
 	if err := request(master, unix.TIOCPTYGRANT); err != nil {
 		return nil, err
 	}
-	// Granting leaves the terminal writable by group tty, which write(1) runs
-	// as, so anyone could draw a token on it: it's made its owner's alone
-	// while it's still locked, so nothing can have opened it first.
+	// Granting leaves the terminal writable by group tty, which write(1) runs as, so
+	// anyone could draw a token on it. It's made its owner's alone while still locked,
+	// so nothing can have opened it first.
 	if err := os.Chmod(name, 0o600); err != nil {
 		return nil, err
 	}
@@ -69,9 +61,8 @@ func openItsTerminal(master *os.File, unlock func(master *os.File) error) (*os.F
 	return tty, nil
 }
 
-// terminalName returns the name of master's terminal, and the minor number
-// the two share, which darwin names it by: ptsname asks for the name by a
-// request only a direct system call can make.
+// ptsname's request needs a direct system call, so the name is made from the minor
+// number, which darwin names it by.
 func terminalName(master *os.File) (string, uint32, error) {
 	minor, err := deviceMinor(master)
 	if err != nil {
@@ -80,12 +71,10 @@ func terminalName(master *os.File) (string, uint32, error) {
 	return fmt.Sprintf("/dev/ttys%03d", minor), minor, nil
 }
 
-// unlock unlocks master's terminal, as unlockpt does.
 func unlock(master *os.File) error {
 	return request(master, unix.TIOCPTYUNLK)
 }
 
-// request makes a request of master's that takes no argument.
 func request(master *os.File, req uint) error {
 	conn, err := master.SyscallConn()
 	if err != nil {
@@ -96,7 +85,6 @@ func request(master *os.File, req uint) error {
 	return errors.Join(err, reqErr)
 }
 
-// deviceMinor returns the minor number of the device f is.
 func deviceMinor(f *os.File) (uint32, error) {
 	info, err := f.Stat()
 	if err != nil {
@@ -109,10 +97,6 @@ func deviceMinor(f *os.File) (uint32, error) {
 	return unix.Minor(uint64(stat.Rdev)), nil
 }
 
-// start starts the program at path, run as argv, with env, on tty: its
-// standard streams, and its controlling terminal, in a session of its own, so
-// it draws as at a terminal, and its process group, which it leads, is killed
-// when ctx ends, all it started on tty with it.
 func start(ctx context.Context, path string, argv, env []string, tty *os.File) (*exec.Cmd, error) {
 	cmd := exec.CommandContext(ctx, path)
 	cmd.Args = argv
@@ -126,7 +110,6 @@ func start(ctx context.Context, path string, argv, env []string, tty *os.File) (
 	return cmd, nil
 }
 
-// killGroup kills the process group leader leads.
 func killGroup(leader int) error {
 	err := syscall.Kill(-leader, syscall.SIGKILL)
 	if errors.Is(err, syscall.ESRCH) {

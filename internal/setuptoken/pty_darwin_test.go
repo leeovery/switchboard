@@ -31,8 +31,6 @@ func TestOpenTerminalOpensAPseudoTerminalOfTheSizeAsked(t *testing.T) {
 	}
 }
 
-// As the terminal's unlocked, it's its owner's alone already, and it was
-// locked till then, so nothing opened it before it was made so.
 func TestOpenTerminalMakesItsTerminalItsOwnersAloneWhileItsLocked(t *testing.T) {
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
 	if err != nil {
