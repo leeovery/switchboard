@@ -198,10 +198,11 @@ Each row under a period is one [asker](../glossary.md):
 - **`side requests`** are ones Claude Code sends by itself, such as for a title or a summary.
 - **`compactions`** sum up a long conversation to make it shorter.
 - **`unknown`** covers requests from before mid-October 2026, and any since that didn't say who
-  asked.
+  asked. It also covers a day known only by a summary from an older switchboard.
 
 An asker with no use has no row. The `against its price` column gives each asker's share of the
-worth. The share counts only what has a price, and shows `—` if none of the asker's use has one.
+worth. If that column doesn't fit, a narrow `share` column takes its place. The share counts only
+what has a price, and shows `—` if none of the asker's use has one.
 
 ## Room by width
 
@@ -226,10 +227,11 @@ a time, in this order:
 2. cache write;
 3. input;
 4. output;
-5. `against its price`, which holds each asker's share too;
+5. `against its price`;
 6. cache read.
 
-Total and worth always show. The names stay whole until every other column has gone.
+Total and worth always show. By who asked, so does each asker's share. The names stay whole until
+every other column has gone.
 
 ## Keys on Accounts
 

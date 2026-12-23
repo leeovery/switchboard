@@ -34,7 +34,8 @@ func tokensHelp() helpPart {
 			said("Who asked is: subagents, the agents Claude starts, workflows' among them; conversations, your own turns; " +
 				"side requests, which Claude Code sends by itself, such as for a title or a summary; compactions, which sum up a " +
 				"long conversation to make it shorter; and unknown, requests from before mid-October 2026, and any since that " +
-				"didn't say. Under against its price, each asker has its share of the period's worth, counting only what has a price."),
+				"didn't say. Under against its price, or under share where that doesn't fit, each asker has its share of the period's " +
+				"worth, counting only what has a price."),
 			said("Under the whole period's rows, a line says what its worth went on. The cache is the conversation so far, kept " +
 				"so Claude can read it again cheaply. Re-reading is the cache read column, the context Claude reads again on " +
 				"each request; cache writes are the cache write column, what's added to the cache; output is what Claude writes " +

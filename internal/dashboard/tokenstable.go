@@ -63,6 +63,7 @@ const (
 	tokensWorthGap   = 2
 	tokensAgainstGap = 1
 	tokensNameGap    = 1
+	tokensShareCells = len(shareHead)
 )
 
 // 99.9× is the widest prose.Ratio writes below 10000×: from 100× it writes whole.
@@ -111,7 +112,15 @@ type tokensTable struct {
 }
 
 func (t tokensTable) columns() tokensColumns {
-	spans, _ := flex.Lay(t.width, t.parts()...)
+	parts := t.parts()
+	if t.split == TokensByAsker {
+		parts[tokensAgainst].Kept = tokensShareCells
+	}
+	spans, fits := flex.Lay(t.width, parts...)
+	if !fits {
+		parts[tokensAgainst].Kept = 0
+		spans, _ = flex.Lay(t.width, parts...)
+	}
 	return tokensColumns{spans: spans, width: t.width}
 }
 
@@ -198,7 +207,7 @@ type tokensRow struct {
 	tokens            views.Tokens
 	worth             views.Worth
 	ink               ink
-	against           []part
+	against, share    []part
 	lit, split, total bool
 	account, id       string
 	byAsker           bool
@@ -308,11 +317,15 @@ func (t tokensTable) heads(c *canvas, y int, cols tokensColumns) {
 	if cols.shows(tokensAgainst) {
 		c.line(cols.at(tokensAgainst), y, line{{againstHead, dimInk}}.fit(cols.cells(tokensAgainst)))
 	}
+	if cols.sharesAlone() {
+		c.line(cols.at(tokensAgainst), y, line{{shareHead, dimInk}})
+	}
 }
 
 const (
 	worthHead   = "worth"
 	againstHead = "against its price"
+	shareHead   = "share"
 )
 
 // The date is a figure, so it's never cut or broken across rows.
@@ -343,6 +356,9 @@ func (cols tokensColumns) draw(c *canvas, y int, r tokensRow) {
 	if cols.shows(tokensAgainst) && r.against != nil {
 		c.line(cols.at(tokensAgainst), y, fitParts(cols.cells(tokensAgainst), r.numbered("against", r.against...)...))
 	}
+	if cols.sharesAlone() && r.share != nil {
+		c.rightFit(cols.end(tokensAgainst), cols.width, y, r.numbered("against", r.share...)...)
+	}
 }
 
 // Once the split's column has left, the total's name and an asker's may run on into the first
@@ -363,6 +379,11 @@ func (r tokensRow) runsOn() bool {
 
 func (cols tokensColumns) shows(part int) bool {
 	return !cols.spans[part].Left
+}
+
+// By who asked, against its price keeps cells for each asker's share where its phrase doesn't fit.
+func (cols tokensColumns) sharesAlone() bool {
+	return !cols.shows(tokensAgainst) && cols.spans[tokensAgainst].Size > 0
 }
 
 func (cols tokensColumns) at(part int) int {
@@ -386,11 +407,14 @@ func (cols tokensColumns) headsEnd() int {
 	if cols.shows(tokensAgainst) {
 		end = cols.at(tokensAgainst) + ansi.StringWidth(againstHead)
 	}
+	if cols.sharesAlone() {
+		end = cols.end(tokensAgainst)
+	}
 	return min(end, cols.width)
 }
 
 func (cols tokensColumns) worthCells() int {
-	if cols.shows(tokensAgainst) {
+	if cols.shows(tokensAgainst) || cols.sharesAlone() {
 		return cols.cells(tokensWorth)
 	}
 	return max(cols.width-cols.at(tokensWorth), 0)
@@ -476,7 +500,8 @@ func (r tokensRow) ofAsker(a views.AskerTokens) tokensRow {
 	r.name = []part{wordsPart(line{{tokensBranch, faintInk}, {askerNamed(a.Asker), secondaryInk}})}
 	r.of, r.ofIs = countedParts(a.Versions, "model", dimInk), "models"
 	r.tokens, r.worth, r.id, r.byAsker = a.Tokens, a.Worth, string(a.Asker), true
-	r.against = shareUnderRatio(a.Share, r.ink)
+	r.share = shareParts(a.Share, r.ink)
+	r.against = underRatio(r.share)
 	return r
 }
 
@@ -555,9 +580,8 @@ func againstPriced(a views.Against, unit string) []part {
 
 // The share's % ends where the × of a ratio under 10 does, whatever the period's, so every
 // period's shares line up.
-func shareUnderRatio(share *float64, k ink) []part {
-	said := shareParts(share, k)
-	return append([]part{wordsPart(line{spaces(widestShare - partsWidth(said))})}, said...)
+func underRatio(share []part) []part {
+	return append([]part{wordsPart(line{spaces(widestShare - partsWidth(share))})}, share...)
 }
 
 func pricedAgainst(a views.Against) bool {

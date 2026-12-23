@@ -102,11 +102,18 @@ func TestTokensSplitByWhoAskedGivesEachAskerItsShare(t *testing.T) {
 			"└ conversations       134M          142M  $132       21%",
 		}},
 		{width: 52, want: []string{
-			"day             cache read         total  worth",
+			"day               total  worth     share",
 			"",
-			"this week             615M          660M  $635+",
-			"└ subagents           355M          378M  $359+",
-			"└ conversations       134M          142M  $132",
+			"this week          660M  $635+",
+			"└ subagents        378M  $359+       57%",
+			"└ conversations    142M  $132        21%",
+			"└ side requests   48.5M  $51          8%",
+			"└ compactions      4.1M  $0          <1%",
+			"└ unknown         86.8M  $93         15%",
+			"",
+			"worth  re-reading 49% · cache writes 35%",
+			"       output 13% · new input 3%",
+			rule(40),
 		}},
 	}
 	for _, tt := range tests {
@@ -125,6 +132,85 @@ func TestTokensNamesEveryAskerWholeAtEveryWidth(t *testing.T) {
 			if want := "└ " + name + " "; !strings.HasPrefix(rows[3+i], want) {
 				t.Errorf("at %d columns, row %d reads %q, want it to start %q", width, 3+i, rows[3+i], want)
 			}
+		}
+	}
+}
+
+var everyLength = []views.Length{views.LengthToday, views.LengthThisWeek, views.LengthThirtyDays, views.LengthTwelveWeeks, views.LengthTwelveMonths}
+
+func TestEveryAskerGivesItsShareAtEveryWidth(t *testing.T) {
+	shares := []string{"57%", "21%", "8%", "<1%", "15%"}
+	for _, length := range everyLength {
+		t.Run(length.Name(), func(t *testing.T) {
+			for width := 40; width <= 200; width++ {
+				page := askedTokens()
+				if length == views.LengthToday {
+					page.Periods = nil
+				}
+				rows := accountsTokensRows(accountsTokensFrame(width, 53, length.Now(), TokensByAsker, page))
+				for i, share := range shares {
+					if row := rows[3+i]; !strings.HasSuffix(row, " "+share) {
+						t.Errorf("at %d columns, an asker reads %q, want its share, %s, at the end", width, row, share)
+					}
+				}
+				for _, row := range rows[:12] {
+					if strings.Contains(row, "…") {
+						t.Errorf("at %d columns, %q is cut", width, row)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestTheColumnsByWhoAskedLeaveInOrderTheSharesLast(t *testing.T) {
+	page := askedTokens()
+	page.Total.Against = againstAt(5, 7200)
+	was := len(tokensLeaving) + 1
+	shown := func(cols tokensColumns) int {
+		n := 0
+		for _, part := range tokensLeaving {
+			if cols.shows(part) {
+				n++
+			}
+		}
+		if cols.shows(tokensAgainst) || cols.sharesAlone() {
+			n++
+		}
+		return n
+	}
+	for width := 200; width >= 34; width-- {
+		cols := accountsTokensFrame(width, 53, views.LengthTwelveMonths.Now(), TokensByAsker, page).accountsTokens().columns()
+		left, inOrder := tokensLeft(cols)
+		n := shown(cols)
+		switch {
+		case !inOrder || n > was || n < was-1:
+			t.Errorf("at %d columns, %d have left, in order: %t, with %d of them and the shares showing after %d", width, left, inOrder, n, was)
+		case cols.sharesAlone() != (width >= 40 && !cols.shows(tokensAgainst)):
+			t.Errorf("at %d columns, the shares have a column of their own: %t", width, cols.sharesAlone())
+		}
+		was = n
+	}
+}
+
+func TestOnlyTheSplitByWhoAskedHasAColumnOfShares(t *testing.T) {
+	for _, split := range tokensSplits {
+		cols := accountsTokensFrame(52, 53, views.LengthThisWeek.Now(), split, askedTokens()).accountsTokens().columns()
+		if got := cols.sharesAlone(); got != (split == TokensByAsker) {
+			t.Errorf("%s at 52 columns has a column of shares: %t", tokensSplitWords[split], got)
+		}
+	}
+}
+
+func TestWhetherTheSharesStandAloneIsNeverTheFiguresToSay(t *testing.T) {
+	huge := askedTokens()
+	huge.Total.Ratio, huge.Total.Worth, huge.Total.ByAsker[0].Share = new(1234.5), worthIn(123456), new(1.0)
+	for width := 40; width <= 200; width++ {
+		of := func(page *views.TokensPage) tokensColumns {
+			return accountsTokensFrame(width, 53, views.LengthThisWeek.Now(), TokensByAsker, page).accountsTokens().columns()
+		}
+		if got, want := of(huge), of(askedTokens()); !slices.Equal(got.spans, want.spans) {
+			t.Errorf("at %d columns, larger figures lay the columns %+v, want %+v", width, got.spans, want.spans)
 		}
 	}
 }
