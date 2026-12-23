@@ -1443,13 +1443,14 @@ func (u *usage) take(windows []quota.Window, at time.Time, sent, taken moment) (
 	return changed, risen, true
 }
 
-// liftReached lifts each limit the account reached but the one it holds, one
-// a later limit took the place of, or what's left of one that lifted off the
-// windows its latest answer named, that windows, read at at off the answer to
-// a request sent at sent, show lifted, as liftedBy says. It holds no request
-// back, the one it holds doing that, so lifting it changes nothing the
-// router routes by; but lifted, it's never reached again, as lift has the one
-// it holds, so its lifting is news, and a limit reached after it another.
+// liftReached lifts each limit the account reached but the one it holds, that
+// windows, read at at off the answer to a request sent at sent, show lifted, as
+// liftedBy says: one a later limit took the place of, what's left of one that
+// lifted off the windows its latest answer named, or one whose latest answer
+// is over while its own windows run on. It holds no request back, the one it
+// holds doing that, so lifting it changes nothing the router routes by; but
+// lifted, it's never reached again, as lift has the one it holds, so its
+// lifting is news, and a limit reached after it another.
 func (u *usage) liftReached(windows []quota.Window, at time.Time, sent moment) {
 	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool {
 		held := l.ID == u.limited.ID && u.limited.inForce(at)

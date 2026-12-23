@@ -59,8 +59,9 @@ func (e LimitReached) asLimit() status.Limit {
 
 // LimitLifted is the limit an account reached lifting on Account before its
 // time, Limit its identity, as LimitReached gave it: the answer to a request
-// sent since, or a probe, read each window it was reached in with room, or,
-// of a limit reached in none named, the account took a request.
+// sent since, or a probe, read with room each window it was reached in, or
+// those it was to end with, or, of a limit last reached in none named, the
+// account took a request.
 type LimitLifted struct {
 	Account string
 	Limit   int

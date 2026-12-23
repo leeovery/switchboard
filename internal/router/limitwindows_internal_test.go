@@ -397,6 +397,25 @@ func TestALimitReachedAgainInNoWindowHoldsItsOwnStill(t *testing.T) {
 	}
 }
 
+// The five minutes a 429 naming no window holds an account for can outlast the
+// window the account was at its limit in.
+func TestALimitReachedAgainInNoWindowHoldsPastItsOwn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		k := newLimitTelling(t)
+		session := k.session(1, 2*time.Minute)
+		k.read("2", session)
+		k.start()
+		k.reach(reachingEach(session.ResetsAt, session))
+		k.reach(quota.Outcome{Verdict: quota.LimitReached})
+		k.after(3 * time.Minute)
+		until := time.Now().Add(5 * time.Minute).UTC()
+
+		k.reach(quota.Outcome{Verdict: quota.LimitReached})
+
+		k.expectEvents(status.Event{At: k.began.UTC(), Windows: []string{"5h"}, Until: until})
+	})
+}
+
 func TestALimitInNoWindowEndsAsItsLatestAnswerSays(t *testing.T) {
 	clock := &testClock{now: start}
 	s := newTestState(clock)
