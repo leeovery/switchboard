@@ -14,13 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/setuptoken"
 )
 
-// acmeMade is a new pool, Acme, fenced to /Code/acme, as the new pool card
-// gives one.
 var acmeMade = accounts.NewPool{Label: "Acme", Dirs: []string{"/Code/acme"}}
 
-// An account added in a new pool is checked with it before any token's made,
-// writing nothing; the pool's written with it, in the one edit that adds it,
-// once its token's saved, the account its first, so marked its primary.
 func TestSetupAddsAnAccountInTheNewPoolItMakes(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -53,8 +48,6 @@ func TestSetupAddsAnAccountInTheNewPoolItMakes(t *testing.T) {
 	}
 }
 
-// A token not saved leaves no new pool: an empty fenced pool would stop every
-// session started in its directories.
 func TestATokenNotSavedLeavesNoNewPool(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -69,10 +62,6 @@ func TestATokenNotSavedLeavesNoNewPool(t *testing.T) {
 	w.checkUnchanged(t, before)
 }
 
-// A new pool config's rules refuse is a Refused of the new pool card's field
-// it's of, why alone: its label, none or another pool's; its directories,
-// the one refused, or the first, where it would be a second pool unfenced.
-// Nothing is written.
 func TestCheckPoolRefusesAsTheConfigsRulesDo(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -115,9 +104,6 @@ func TestCheckPoolRefusesAsTheConfigsRulesDo(t *testing.T) {
 	}
 }
 
-// A new pool that passes its check is warned of each directory that isn't
-// on this Mac, as the config writes it, as pool add warns of it, the pool
-// passing all the same; none where the filesystem isn't looked in.
 func TestCheckPoolFindsTheDirectoriesNotOnThisMac(t *testing.T) {
 	machine := fstest.MapFS{"Code/client": &fstest.MapFile{Mode: fs.ModeDir}}
 	pool := accounts.NewPool{Label: "Client", Dirs: []string{"/Code/client", "/Code/cleint"}}
@@ -148,9 +134,6 @@ func TestCheckPoolFindsTheDirectoriesNotOnThisMac(t *testing.T) {
 	}
 }
 
-// A new pool passing is given its directories as the config would write
-// them, one typed in full in the home from ~/, so the card's hint and its
-// warning name it alike.
 func TestCheckPoolGivesTheDirectoriesAsTheConfigWouldWriteThem(t *testing.T) {
 	w := newWorld(t)
 	w.writeConfig(t, doneInPools(defaultPool+"\n"+acmePool))
@@ -164,12 +147,8 @@ func TestCheckPoolGivesTheDirectoriesAsTheConfigWouldWriteThem(t *testing.T) {
 	}
 }
 
-// acmePool is a second pool, Acme, fenced to /Code/acme, with no account.
 const acmePool = "[[pool]]\nid    = \"q7mt\"\nlabel = \"Acme\"\ndirs  = [\"/Code/acme\"]\n"
 
-// The pool chosen, or new, on the add card or the edit card, refused is a
-// Refused of Pool: one config no longer has, or a new pool its rules refuse,
-// its label among them, though config refuses it as it would an account's.
 func TestThePoolChosenRefusedIsARefusedOfPool(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -203,8 +182,6 @@ func TestThePoolChosenRefusedIsARefusedOfPool(t *testing.T) {
 	}
 }
 
-// An account edited that's no longer configured fails the edit, as no field
-// of the card can put it right.
 func TestEditAccountOfAnAccountNoLongerConfiguredIsNoRefusal(t *testing.T) {
 	w := newWorld(t)
 	w.writeConfig(t, doneInPools(defaultPool))
@@ -215,14 +192,10 @@ func TestEditAccountOfAnAccountNoLongerConfiguredIsNoRefusal(t *testing.T) {
 	}
 }
 
-// second is the error of a call that returns a value and an error.
 func second[V any](_ V, err error) error {
 	return err
 }
 
-// Editing an account moves it into the pool chosen, or a new pool made for
-// it in the same edit, through accounts.Registry.Edit; a new pool refused
-// is a Refused of Pool, nothing written.
 func TestEditAccountMovesItIntoAPool(t *testing.T) {
 	w := newWorld(t)
 	w.writeConfig(t, doneInPools(defaultPool+"\n"+acmePool))
@@ -252,9 +225,6 @@ func TestEditAccountMovesItIntoAPool(t *testing.T) {
 	}
 }
 
-// A pool's marked primary moved leaves its first account the pool's primary;
-// an account moved, not made the primary, into a pool with one keeps that
-// pool's primary as it is.
 func TestEditAccountMovingAPoolsPrimaryLeavesThePoolItLeftOne(t *testing.T) {
 	w := newWorld(t)
 	w.writeConfig(t, doneInPools(defaultPool+"\n"+acmePool)+"\n[[account]]\nid    = \"spare\"\nlabel = \"Spare\"\npool  = \"b2n8\"\n")
@@ -279,18 +249,11 @@ func TestEditAccountMovingAPoolsPrimaryLeavesThePoolItLeftOne(t *testing.T) {
 	}
 }
 
-// isRefusedOf reports whether err is a Refused of field.
 func isRefusedOf(err error, field setup.Field) bool {
 	refused, ok := errors.AsType[*setup.Refused](err)
 	return ok && refused.Field == field
 }
 
-// The review has the config's pools, in its order, and the accounts by pool,
-// each pool's in the config's order, each pool's primary its own: the one
-// marked, else one alone; a pool of two or more, none marked, has none, and
-// a note says so, led by its label, the review waiting for one, the Claude
-// apps signing in to the first pool's alone, the one the accounts record
-// notes, else the config's first.
 func TestTheReviewGroupsTheAccountsByPool(t *testing.T) {
 	w := newWorld(t)
 	w.writeConfig(t, "[[account]]\nid = \"work\"\nlabel = \"Work\"\nprimary = true\npool = \"b2n8\"\n\n"+
@@ -332,10 +295,6 @@ func TestTheReviewGroupsTheAccountsByPool(t *testing.T) {
 	}
 }
 
-// Which sessions use a pool, as the add card's hint says it: a fenced pool's
-// started in its directories alone; the unfenced pool, every session where
-// it's the only one, else those started everywhere else. Its heading over
-// its accounts says its directories, or everywhere else.
 func TestWhichSessionsUseAPool(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -361,8 +320,6 @@ func TestWhichSessionsUseAPool(t *testing.T) {
 	}
 }
 
-// A new pool's directories that aren't on this Mac are warned of, each as
-// the config writes it, one or several; none, nothing.
 func TestANewPoolWarnsOfItsDirectoriesNotOnThisMac(t *testing.T) {
 	tests := []struct {
 		missing []string
@@ -379,15 +336,12 @@ func TestANewPoolWarnsOfItsDirectoriesNotOnThisMac(t *testing.T) {
 	}
 }
 
-// A Refused without config's error, as a fake's, says why alone.
 func TestARefusedWithoutAnErrorSaysWhy(t *testing.T) {
 	if got := (&setup.Refused{Field: setup.PlanField, Why: setup.PlanUnchosen}).Error(); got != setup.PlanUnchosen {
 		t.Errorf("Error() = %q, want %q", got, setup.PlanUnchosen)
 	}
 }
 
-// The add card offers a subscription's plans alone, never none; the edit
-// card offers none only to an account the config gives no plan.
 func TestThePlansACardOffers(t *testing.T) {
 	plans := []string{"pro", "max", "ultra"}
 	if got := setup.AddPlans(); !slices.Equal(got, plans) {
@@ -401,25 +355,18 @@ func TestThePlansACardOffers(t *testing.T) {
 	}
 }
 
-// The browser is signed in to the first pool's primary, as the Claude apps
-// are, the first pool the one the accounts record notes, else the config's
-// first: another pool's marked primary is never taken for it, though it's
-// the first account marked. A token for any other account, or for every one
-// where the first pool has none, opens in a private window.
 func TestTheOpenerRuleTakesTheFirstPoolsPrimaryForTheBrowsers(t *testing.T) {
 	const (
-		// acmeFirst has an unmarked Default account and Acme's marked one,
-		// Acme the config's first pool.
+		// Acme is the config's first pool, and its account is the marked one.
 		acmeFirst = "[[account]]\nid      = \"side\"\nlabel   = \"Side\"\nprimary = true\npool    = \"q7mt\"\n\n" +
 			"[[account]]\nid    = \"work\"\nlabel = \"Work\"\npool  = \"b2n8\"\n\n" + acmePool + "\n" + defaultPool
-		// noFirstAccount has every account in Acme, Default the first.
+		// Default, the first pool, has no account.
 		noFirstAccount = "[[account]]\nid      = \"work\"\nlabel   = \"Work\"\nprimary = true\npool    = \"q7mt\"\n\n" +
 			"[[account]]\nid    = \"side\"\nlabel = \"Side\"\npool  = \"q7mt\"\n\n" + defaultPool + "\n" + acmePool
 	)
 	tests := []struct {
 		name   string
 		config string
-		// noted is the first pool the accounts record notes.
 		noted  string
 		f      setup.TokenFor
 		asItIs bool

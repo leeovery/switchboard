@@ -7,21 +7,16 @@ import (
 
 func TestTheClaudeLinksLineInEverySituation(t *testing.T) {
 	const (
-		line = "<line>"
-		dir  = "$HOME/.local/share/switchboard/bin"
-		// front is what an alias in front runs, and how to put it right, as
-		// the step words it.
-		front = "zsh's claude is alias claude=~/bin/claude, which runs ~/bin/claude, not switchboard's claude: removing the alias, or pointing it at claude, puts it right"
-		// repaired is the line's start, where the step repaired a link that
-		// led to ~/go/bin/switchboard.
+		line     = "<line>"
+		dir      = "$HOME/.local/share/switchboard/bin"
+		front    = "zsh's claude is alias claude=~/bin/claude, which runs ~/bin/claude, not switchboard's claude: removing the alias, or pointing it at claude, puts it right"
 		repaired = "repaired: it led to ~/go/bin/switchboard"
 	)
 	made := []Said{{Mark: Done, Label: "Link", Detail: "~/.local/share/switchboard/bin/claude → switchboard"}}
 	notMade := []Said{{Mark: Warning, Label: "Link", Detail: "not made: ~/.local/share/switchboard/bin/claude is there already, and isn't a link, so it's left alone: move it aside, then run setup again"}}
 	tests := []struct {
 		situation Situation
-		// made is what the step did to the link: created, where it's not
-		// set, but where said is set, the link not made.
+		// made unset is a link created, or not made where said is set.
 		made      LinkMade
 		unasked   bool
 		last      bool

@@ -13,10 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// An account to add that config takes is given as MakeToken adds it, its
-// plan read as config.ParsePlan reads it, without an id, which the token's
-// organization decides, and nothing is written: to the config of a run
-// again, or, on a first run, to none at all.
 func TestCheckAddingWritesNothing(t *testing.T) {
 	t.Run("a run again", func(t *testing.T) {
 		w := frame3(t)
@@ -46,10 +42,6 @@ func TestCheckAddingWritesNothing(t *testing.T) {
 	})
 }
 
-// A value refused is a Refused, of its field, saying why alone, the label
-// held to accounts add's rules: required, as config takes it, and no other
-// configured account's, ignoring case; the plan one, and chosen, its being
-// none said once the rest passes; and nothing is written.
 func TestCheckAddingRefuses(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -82,8 +74,6 @@ func TestCheckAddingRefuses(t *testing.T) {
 	}
 }
 
-// A config that can't be read fails CheckAdding as config.Edit does, never
-// as a refusal of a value.
 func TestCheckAddingOfAConfigThatCantBeRead(t *testing.T) {
 	w := newWorld(t)
 	w.writeConfig(t, "[[account]]\nid = \"work\"\n\n[[account]]\nid = \"Work\"\n")
@@ -93,8 +83,6 @@ func TestCheckAddingOfAConfigThatCantBeRead(t *testing.T) {
 	}
 }
 
-// doneInPools is doneConfig's accounts once the move to pools, in Default,
-// b2n8, and the pools given after them, as [[pool]] tables are written.
 func doneInPools(pools string) string {
 	return "[[account]]\nid      = \"work\"\nlabel   = \"Work\"\nprimary = true\npool    = \"b2n8\"\n\n" +
 		"[[account]]\nid    = \"side\"\nlabel = \"Side\"\npool  = \"b2n8\"\n\n" + pools
@@ -105,10 +93,6 @@ const (
 	fencedPools = "[[pool]]\nid    = \"b2n8\"\nlabel = \"Default\"\ndirs  = [\"/Code/work\"]\n\n[[pool]]\nid    = \"q7mt\"\nlabel = \"Acme\"\ndirs  = [\"/Code/acme\"]\n"
 )
 
-// Setup adds an account to a config with pools in the pool accounts add adds
-// one to without --pool, the one the verbs act on, as it asks for none:
-// CheckAdding gives it in that pool, and MakeToken adds it there once its
-// token's made.
 func TestSetupAddsAnAccountInThePoolTheVerbsActOn(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -133,11 +117,6 @@ func TestSetupAddsAnAccountInThePoolTheVerbsActOn(t *testing.T) {
 	}
 }
 
-// Where every pool is fenced, there's no pool the verbs act on for setup to
-// add an account to, so it refuses before any token is made, which would
-// last a year on the account, saying to add it with accounts add --pool:
-// CheckAdding fails as the step does, not as a value refused, and MakeToken
-// makes nothing.
 func TestSetupRefusesToAddAnAccountWhereEveryPoolIsFenced(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)

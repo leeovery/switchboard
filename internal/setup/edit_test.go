@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// Each value an edit card saves is written as accounts edit writes it, the
-// config the same, byte for byte, as Registry.Edit leaves it given the
-// change the command would read from its flags.
 func TestEditAccountWritesAsAccountsEditDoes(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -52,8 +49,6 @@ func TestEditAccountWritesAsAccountsEditDoes(t *testing.T) {
 	}
 }
 
-// A value config refuses is a Refused, of its field, saying why alone, as
-// config words it, and nothing is written.
 func TestEditAccountRefuses(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -84,10 +79,6 @@ func TestEditAccountRefuses(t *testing.T) {
 	}
 }
 
-// Made the primary where two accounts are configured and none is marked,
-// the first, the primary only for want of a mark, is marked so, as p and the
-// edit card's Primary make it, through the registry: so the review has it
-// the primary, and no longer unmarked.
 func TestEditAccountMarksTheFirstThePrimaryWhereNoneIsMarked(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -119,8 +110,6 @@ func TestEditAccountMarksTheFirstThePrimaryWhereNoneIsMarked(t *testing.T) {
 	}
 }
 
-// An edit of an account no account has fails as Registry.Edit does, never
-// as a refusal of a value.
 func TestEditAccountOfAnAccountGone(t *testing.T) {
 	_, err := frame3(t).setup(t).EditAccount("gone", setup.Edit{Plan: new("pro")})
 	if _, refused := errors.AsType[*setup.Refused](err); refused || !errors.Is(err, config.ErrNotConfigured) {
@@ -128,12 +117,10 @@ func TestEditAccountOfAnAccountGone(t *testing.T) {
 	}
 }
 
-// Removing an account is as accounts remove does: its table and its token
-// file gone; the primary removed, none marked of the two left.
 func TestRemoveAccount(t *testing.T) {
 	for _, tt := range []struct {
 		id string
-		// primary is the primary once it's removed: "" for none marked.
+		// primary is "" if none is marked.
 		primary string
 	}{{id: "side", primary: "work"}, {id: "work"}} {
 		id := tt.id
@@ -176,9 +163,6 @@ func TestRemoveAccount(t *testing.T) {
 	}
 }
 
-// A removal that takes the account out of the config but can't delete its
-// token file fails as Registry.Remove does, saying so, never as a refusal;
-// the review read again is without it.
 func TestRemoveAccountThatLeavesItsTokenFile(t *testing.T) {
 	w := frame3(t)
 	w.removeToken(t, "side")
@@ -198,8 +182,6 @@ func TestRemoveAccountThatLeavesItsTokenFile(t *testing.T) {
 	}
 }
 
-// Removing the only account is a Refused of no field, saying why as config
-// does, and removes nothing.
 func TestRemoveAccountRefusesTheOnlyOne(t *testing.T) {
 	w := newWorld(t)
 	const only = "[[account]]\nid = \"work\"\n"
@@ -219,8 +201,6 @@ func TestRemoveAccountRefusesTheOnlyOne(t *testing.T) {
 	w.checkToken(t, "work", workToken)
 }
 
-// An account's reserve as its edit card types it: the percentage it was
-// set, or none.
 func TestReserveTyped(t *testing.T) {
 	for _, tt := range []struct {
 		reserve float64
@@ -232,10 +212,6 @@ func TestReserveTyped(t *testing.T) {
 	}
 }
 
-// A reserve typed in an edit changes it only where it differs from the
-// account's: typed as it was, none in any case, or left empty, of an
-// account with none, changes nothing; anything else is given as typed, for
-// EditAccount to read or refuse.
 func TestReserveChange(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
@@ -263,7 +239,6 @@ func TestReserveChange(t *testing.T) {
 	}
 }
 
-// deref is what s points to, or nil.
 func deref(s *string) any {
 	if s == nil {
 		return nil
@@ -271,8 +246,6 @@ func deref(s *string) any {
 	return *s
 }
 
-// The primary's reserve card says what the primary is, by its id, and what
-// its reserve is, what its field takes, and where other reserves are set.
 func TestAskingReserve(t *testing.T) {
 	want := setup.ReserveAsk{
 		Says: []string{
@@ -287,8 +260,6 @@ func TestAskingReserve(t *testing.T) {
 	}
 }
 
-// An account's plan as its edit card chooses it: its own, or none, among
-// config.PlanChoices.
 func TestPlanChosen(t *testing.T) {
 	for _, tt := range []struct{ plan, want string }{{"", "none"}, {"max", "max"}} {
 		got := (setup.Reviewed{Plan: tt.plan}).PlanChosen()

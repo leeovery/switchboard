@@ -12,46 +12,27 @@ import (
 	"github.com/leeovery/switchboard/internal/claude"
 )
 
-// LinkFound is what the claude link step found, with no question asked.
 type LinkFound struct {
-	// Said is what the step told before it asked the login shell: the claude
-	// link.
-	Said []Said
-	// Shell is the situation the login shell's answer leaves.
+	Said  []Said
 	Shell ShellFound
-	// Made is what the step did to the claude link, and Led, where it
-	// repaired one, where it led before, from the home.
-	Made LinkMade
-	Led  string
-	// claudeCode is Claude Code's own claude, as claude.Find found it.
+	// Led is from the home.
+	Made       LinkMade
+	Led        string
 	claudeCode string
 }
 
-// LinkMade is what the claude link step did to the claude link.
 type LinkMade int
 
 const (
-	// LinkNotMade is the link not made, as something else is in its place,
-	// left alone.
+	// LinkNotMade means something else is in the link's place, left alone.
 	LinkNotMade LinkMade = iota
-	// LinkCreated is the link made where there was none.
 	LinkCreated
-	// LinkInPlace is the link found leading to switchboard already.
 	LinkInPlace
-	// LinkRepaired is the link made in place of one leading elsewhere.
 	LinkRepaired
 )
 
-// Link has every claude a new terminal starts go through switchboard, as far
-// as it can without asking the user anything, and returns what it found. It
-// makes switchboard's claude link, in switchboard's own directory, leading
-// to switchboard by the path it was run by, so an upgrade moves it on, or
-// repairs one there leading anywhere else: the directory is switchboard's.
-// Anything in the link's place that isn't a link is left alone, and said to
-// be. Then it writes switchboard's files for the shells, and asks the user's
-// login shell which claude it runs. It fails as the step does, and with
-// accounts.ErrInterrupted where the user interrupts the asking, returning
-// what it said, and the zero ShellFound.
+// Link links to switchboard by the path it was run by, so an upgrade moves the link on. It fails
+// with accounts.ErrInterrupted if the user interrupts it.
 func (s *Setup) Link(ctx context.Context) (LinkFound, error) {
 	switchboard, err := s.Binary()
 	if err != nil {
@@ -64,11 +45,6 @@ func (s *Setup) Link(ctx context.Context) (LinkFound, error) {
 	return found, err
 }
 
-// linkClaude makes switchboard's claude link, writes switchboard's files for
-// the shells, and asks the user's login shell which claude it runs, as Link
-// says, returning the situation its answer leaves: Unreached, the shell's
-// row saying why it wasn't asked, where the link is blocked, or there's no
-// Claude Code for it to start.
 func (r *run) linkClaude(ctx context.Context) (ShellFound, error) {
 	if err := r.makeLink(); err != nil {
 		return ShellFound{}, err
@@ -91,9 +67,6 @@ func (r *run) linkClaude(ctx context.Context) (ShellFound, error) {
 	return r.onPath(answer), nil
 }
 
-// makeLink makes switchboard's claude link, or repairs one leading anywhere
-// else, keeping what it did in made, and where a link it repaired led in
-// led. Anything else in its place is left alone, and said to be.
 func (r *run) makeLink() error {
 	link := r.claudeLink()
 	leads := r.fromHome(link) + " → switchboard"
@@ -124,10 +97,8 @@ func (r *run) makeLink() error {
 	return r.putLink(link, LinkRepaired, Said{Mark: Done, Label: "Link", Detail: leads + " · repaired: it led to " + r.led})
 }
 
-// putLink puts the link at link to switchboard, making its directory, and
-// once it's there, keeps did as what the step did, and tells done. It's made
-// beside where it goes, then renamed there, so a claude run meanwhile finds
-// the one there before, or this one.
+// The link is made beside its place and renamed there, so a claude run meanwhile finds one or
+// the other.
 func (r *run) putLink(link string, did LinkMade, done Said) error {
 	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 		return fmt.Errorf("make switchboard's bin directory: %w", err)
@@ -146,28 +117,18 @@ func (r *run) putLink(link string, did LinkMade, done Said) error {
 	return nil
 }
 
-// LinkRemoval is what RemoveLink did to the claude link.
 type LinkRemoval int
 
 const (
-	// NoLink is nothing named claude in switchboard's bin directory.
 	NoLink LinkRemoval = iota
-	// LinkRemoved is switchboard's claude link, removed.
 	LinkRemoved
-	// LinkNotOurs is something named claude that isn't switchboard's link,
-	// left alone.
 	LinkNotOurs
 )
 
-// switchboardName is the name of the binary switchboard's claude link leads
-// to, by whatever path.
 const switchboardName = "switchboard"
 
-// RemoveLink removes switchboard's claude link from bin, switchboard's bin
-// directory, where it's switchboard's own: a link leading to a binary named
-// switchboard, as Link makes it, wherever that is now. Anything else named
-// claude there is left alone, as someone else's. Then it removes bin, once
-// nothing else is in it.
+// RemoveLink takes any link to a binary named switchboard as switchboard's own, wherever that
+// binary is now.
 func RemoveLink(bin string) (LinkRemoval, error) {
 	removal, err := removeLink(ClaudeLink(bin))
 	if err != nil {
@@ -179,8 +140,6 @@ func RemoveLink(bin string) (LinkRemoval, error) {
 	return removal, nil
 }
 
-// removeLink removes the claude link at link where it's switchboard's own,
-// as RemoveLink says.
 func removeLink(link string) (LinkRemoval, error) {
 	info, err := os.Lstat(link)
 	switch {

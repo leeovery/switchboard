@@ -13,14 +13,11 @@ func TestServiceSaysHowFarItsSwapGotWhereItsContextEnds(t *testing.T) {
 	killed := errors.New("signal: killed")
 	tests := []struct {
 		name string
-		// lay sets the world up past the service step's own; at is the
-		// launchctl run the context ends as, which fails with killed where
-		// it's set, as launchctl killed by its context does.
-		lay    func(w *world)
-		at     string
-		killed bool
-		want   service.Swap
-		// wantLabels are the rows said, in turn, by their marks and labels.
+		// at is the launchctl run the context ends at, which fails with killed if it's set.
+		lay        func(w *world)
+		at         string
+		killed     bool
+		want       service.Swap
 		wantLabels []string
 	}{
 		{

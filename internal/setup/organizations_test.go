@@ -14,10 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// A token made or pasted for an account is compared with every other
-// account's organization, as the API names it checking each one's token:
-// never the account's own, which isn't asked about, nor one the API refuses,
-// doesn't answer for, or has no token to ask about.
 func TestOtherOrganizationsAreTheOtherAccountsAsTheAPINamesThem(t *testing.T) {
 	tests := []struct {
 		id        string
@@ -48,8 +44,6 @@ func TestOtherOrganizationsAreTheOtherAccountsAsTheAPINamesThem(t *testing.T) {
 	}
 }
 
-// The other accounts' tokens are checked all at once, so the wait is the
-// slowest check's, not their sum.
 func TestOtherOrganizationsChecksTheTokensAllAtOnce(t *testing.T) {
 	w := frame3(t)
 	api := &meetingAPI{all: 2, met: make(chan struct{})}
@@ -72,9 +66,7 @@ func TestOtherOrganizationsFailsOnceItsContextIsDone(t *testing.T) {
 	}
 }
 
-// meetingAPI names every token's organization "org", but only once all its
-// checks have come, so a check made while another waits for it to end waits
-// out endsWithin, and the API doesn't answer for it.
+// meetingAPI answers only once every check has come, so checks run one at a time time out.
 type meetingAPI struct {
 	all int
 	met chan struct{}

@@ -16,11 +16,10 @@ func TestSessionHookSays(t *testing.T) {
 	const without = "setup carries on without it, so a session that doesn't go through switchboard won't say so: "
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, before the session hook.
+		// lay changes a world that's done.
 		lay  func(t *testing.T, w *world)
 		want setup.Said
-		// wantWritten is set where the settings file is written; wantLeft
-		// where it's left as it was, though not as it should be.
+		// wantLeft is a file left as it was, though not as it should be.
 		wantWritten, wantLeft bool
 	}{
 		{
