@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A session's page scrolls its turns a row at a time, in the rows its
-// layout gives them, whatever tab it's open over; and what's under the
-// pointer scrolls over those rows alone.
 func TestASessionsPageScrollsItsTurnsInTheirRows(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -66,15 +63,6 @@ func TestRevealingScrollsNoFurtherThanItMustToShowTheAccount(t *testing.T) {
 	}
 }
 
-// Each scroll line the design gives is a form of outOfView, said in the inks
-// the design gives it, else in text.subtle, as a scroll line is (~991):
-// USAGE's rows (~1564), the Switchboard's accounts, SESSIONS' sessions
-// (~1685, ~1917), Days' accounts (~2162), Tokens' periods (~2191) and the
-// routing card's rows (~3671), as they're drawn, SESSIONS' leading with + in
-// place of its mark; and
-// Compare's accounts on a phone (~1838), a session's turns (~3383), a turn's
-// requests (~3403) and the Log's sessions to pick from (~3004), in forms of
-// their own.
 func TestEachScrollLineTheDesignGivesIsAFormOfOutOfView(t *testing.T) {
 	key, words, apart, keys, subtle := ink{token: theme.AccentKey}, ink{token: theme.TextMuted}, ink{token: theme.TextFaint}, ink{token: theme.AccentKey, bold: true}, ink{token: theme.TextSubtle}
 	page := outInks{mark: keyMarkInk, space: mutedInk, count: mutedInk, gap: mutedInk, keys: keyInk, does: mutedInk}
@@ -122,7 +110,6 @@ func TestEachScrollLineTheDesignGivesIsAFormOfOutOfView(t *testing.T) {
 	}
 }
 
-// Where nothing is out of view, outOfView says nothing, in any form.
 func TestOutOfViewSaysNothingWhereNothingIsOutOfView(t *testing.T) {
 	for _, forms := range [][]outForm{rowsOutOfView, {usageRowsOut}, {boardOut}, {runningOut}, {cardOut}} {
 		if got := outOfView(0, 0, 160, forms...); got != nil {
@@ -131,11 +118,6 @@ func TestOutOfViewSaysNothingWhereNothingIsOutOfView(t *testing.T) {
 	}
 }
 
-// Every scroll line says what's out of view by one rule, at every width
-// from 20 columns to 220: both counts wherever both fit, the keys only where
-// they fit beside both, else one count, with its keys where they fit; cut
-// only where no form fits whole; and never saying less as the width grows.
-// Forms without a gap between their counts only ever count one way.
 func TestEveryScrollLineCountsBothWaysWhereverBothFit(t *testing.T) {
 	callers := []struct {
 		name   string
@@ -171,8 +153,6 @@ func TestEveryScrollLineCountsBothWaysWhereverBothFit(t *testing.T) {
 	}
 }
 
-// holdsOutOfViewsRule checks what outOfView says of above and below in the
-// forms given, at every width from 20 to 220.
 func holdsOutOfViewsRule(t *testing.T, forms []outForm, above, below int) {
 	t.Helper()
 	whole := wholeOutForms(forms, above, below)
@@ -197,14 +177,8 @@ func holdsOutOfViewsRule(t *testing.T, forms []outForm, above, below int) {
 	}
 }
 
-// outWhole are the lines a scroll line's forms say whole: with both counts,
-// those of them with keys among them; and with one count, below where any
-// are, else above, those with keys among them. Where only one way has any
-// out of view, both and one are alike.
 type outWhole struct{ both, bothKeyed, one, oneKeyed []line }
 
-// wholeOutForms are the lines the forms say whole, with their keys and
-// without, of above and below.
 func wholeOutForms(forms []outForm, above, below int) outWhole {
 	alone := [2]int{0, below}
 	if below == 0 {
@@ -223,8 +197,6 @@ func wholeOutForms(forms []outForm, above, below int) outWhole {
 	return w
 }
 
-// keysFit is whether the keys fit width cells beside both counts, or where
-// both counts don't fit, beside one.
 func (w outWhole) keysFit(width int) bool {
 	if narrowest(w.both) <= width {
 		return narrowest(w.bothKeyed) <= width
@@ -232,8 +204,6 @@ func (w outWhole) keysFit(width int) bool {
 	return narrowest(w.oneKeyed) <= width
 }
 
-// narrowest is how many cells the narrowest of the lines takes, more than
-// any width where there are none.
 func narrowest(lines []line) int {
 	n := math.MaxInt
 	for _, l := range lines {
@@ -242,15 +212,12 @@ func narrowest(lines []line) int {
 	return n
 }
 
-// outSays is what a scroll line says: how many counts, whether its keys, and
-// whether it's whole, one of the lines its forms say, rather than cut.
 type outSays struct {
 	said        string
 	counts      int
 	keys, whole bool
 }
 
-// saysOf is what the scroll line said says, its forms' keys being keys.
 func saysOf(said, keys string, whole outWhole) outSays {
 	s := outSays{said: said, counts: strings.Count(said, "▲") + strings.Count(said, "▼") + strings.Count(said, "+")}
 	s.keys = keys != "" && strings.Contains(said, keys)
@@ -258,8 +225,6 @@ func saysOf(said, keys string, whole outWhole) outSays {
 	return s
 }
 
-// less is whether s says less than was: fewer counts, else without the keys
-// was gave, else cut where was is whole.
 func (s outSays) less(was outSays) bool {
 	if was.said == "" || s.counts != was.counts {
 		return s.counts < was.counts
@@ -270,10 +235,6 @@ func (s outSays) less(was outSays) bool {
 	return was.whole && !s.whole
 }
 
-// A view paged a row at a time reaches every row it draws, a heading marked
-// over nothing at its end included: such a heading has no row to be shown
-// with, so the last page keeps it rather than ending over it, and over every
-// heading whose first row it is.
 func TestAHeadingOverNothingAtTheEndLeavesNoRowOutOfReach(t *testing.T) {
 	tests := []struct {
 		name  string

@@ -10,15 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// widenedNames are the names a stacked card's sweeps are of: the sample's,
-// and a first name of 11, 24 and 30 cells.
 var widenedNames = map[string]string{
 	"the sample's names": "work", "a name of 11": "engineering",
 	"a name of 24": "a-very-long-account-name", "a name of 30": "a-very-long-account-name-extra",
 }
 
-// accountsCard is the routing card given, of n accounts: the first named as
-// given, then personal and side, then team-4 on, as namedCard has them.
 func accountsCard(r RoutingCard, first string, n int) RoutingCard {
 	names := []string{first, "personal", "side"}
 	for i := 3; i < n; i++ {
@@ -27,9 +23,6 @@ func accountsCard(r RoutingCard, first string, n int) RoutingCard {
 	return namedCard(r, names[:n]...)
 }
 
-// namedCard is the routing card given, of an account each of the names
-// given, each as the card's row a third of the way along, its end as that
-// row's.
 func namedCard(r RoutingCard, names ...string) RoutingCard {
 	rows := []RoutingRow{r.Rows[0]}
 	for i, name := range names {
@@ -41,10 +34,6 @@ func namedCard(r RoutingCard, names ...string) RoutingCard {
 	return r
 }
 
-// No name column is wider than its names, auto's among them, and none of 8
-// cells or fewer is cut; and each row's end is whole wherever the name at
-// its least, gaps of 1, the state and the end at its least fit: names all
-// under 8 cells as well as longer ones.
 func TestAStackedNameColumnIsNeverWiderThanItsNames(t *testing.T) {
 	configs := map[string][]string{
 		"a name shorter than auto's": {"ab"}, "work alone": {"work"}, "work and side": {"work", "side"},
@@ -78,8 +67,6 @@ func TestAStackedNameColumnIsNeverWiderThanItsNames(t *testing.T) {
 	}
 }
 
-// Stacked, where its row fits with them, its gaps are 2: the state starts 2
-// after the name's column, and auto's description with it.
 func TestAStackedRowsGapsAreTwoWhereTheyFit(t *testing.T) {
 	r := sessionCard(nil)
 	body := strings.Join(plains(r.card(frameOf(70, 60)).body), "\n")
@@ -90,8 +77,6 @@ func TestAStackedRowsGapsAreTwoWhereTheyFit(t *testing.T) {
 	}
 }
 
-// shownRows are how many characters of each account's row's name and end
-// the card shows on the frame, as its choice lays the row out.
 func shownRows(r RoutingCard, f Frame) (names, ends []int) {
 	content := r.card(f).width - 2*cardInset
 	at := r.columns(content)
@@ -103,9 +88,6 @@ func shownRows(r RoutingCard, f Frame) (names, ends []int) {
 	return names, ends
 }
 
-// Stacked, whitespace gives way before words: as the frame widens, no
-// account's name shows fewer cells, and no row's end says less, whatever
-// the names and however many accounts there are.
 func TestAsTheStackedCardWidensNoNameNorEndSaysLess(t *testing.T) {
 	t.Parallel()
 	for name, first := range widenedNames {
@@ -132,9 +114,6 @@ func TestAsTheStackedCardWidensNoNameNorEndSaysLess(t *testing.T) {
 	}
 }
 
-// Where gaps of 1 leave it the room, a stacked row keeps its name and its
-// end whole: engineering's at 57 columns, as the base's column of 11 draws
-// it.
 func TestAStackedRowsGapsNarrowBeforeItsName(t *testing.T) {
 	r := routedCard(func(r *RoutingCard) {
 		r.Rows[1].Name = "engineering"
@@ -146,16 +125,10 @@ func TestAStackedRowsGapsNarrowBeforeItsName(t *testing.T) {
 	}
 }
 
-// describedOf is how many characters of its words a description says, of the
-// forms autoForms gives, each the start of the one before it: its own, but
-// the ellipsis a cut ends with.
 func describedOf(said string) int {
 	return utf8.RuneCountInString(strings.TrimSuffix(strings.TrimRight(said, " "), prose.Ellipsis))
 }
 
-// Auto's description is a part of its row: the gaps and then the name give
-// way before it's cut, so it never says less than the base's, its names in
-// a column of 11, from column 16.
 func TestAutosDescriptionNeverSaysLessThanBefore(t *testing.T) {
 	for name, first := range widenedNames {
 		for _, auto := range []string{"account-1", "account-2"} {
@@ -173,9 +146,6 @@ func TestAutosDescriptionNeverSaysLessThanBefore(t *testing.T) {
 	}
 }
 
-// Auto's row, and a session's where it runs, name an account as a label's
-// column does, 24 cells at the most, so a longer name lays the rows out as
-// one of 24, and the card names it alike in both.
 func TestAutoNamesAnAccountAsALabelsColumnDoes(t *testing.T) {
 	named := func(name string) RoutingCard {
 		return sessionCard(func(r *RoutingCard) { r.Rows[1].Name = name })
@@ -195,9 +165,6 @@ func TestAutoNamesAnAccountAsALabelsColumnDoes(t *testing.T) {
 	}
 }
 
-// Where the rows lie is a fact of the card and its configuration, never of
-// which account the router would choose: the columns are the same whatever
-// auto's row names, any account configured or none, whatever their names.
 func TestTheColumnsHoldWhateverTheRouterChooses(t *testing.T) {
 	for name, first := range widenedNames {
 		r := sessionCard(func(r *RoutingCard) { r.Rows[1].Name = first })

@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayFrame is a frame showing Runway's live view at routedAt, of a
-// terminal 160 columns wide and as tall as given, in nord, of lanes as
-// given, and COMING UP's lines.
 func runwayFrame(t *testing.T, height int, lanes *views.Lanes, coming []status.Upcoming) Frame {
 	t.Helper()
 	tl := views.LiveTimeline(routedAt, RunwayShown{}.Columns(160))
@@ -24,8 +21,6 @@ func runwayFrame(t *testing.T, height int, lanes *views.Lanes, coming []status.U
 	}
 }
 
-// lanesOf are lanes of n accounts, and the pool's lane, of all of them, but
-// with one account, which has none.
 func lanesOf(n int) *views.Lanes {
 	lanes := &views.Lanes{Accounts: make([]views.Lane, n)}
 	if n > 1 {
@@ -34,7 +29,6 @@ func lanesOf(n int) *views.Lanes {
 	return lanes
 }
 
-// thingsComing are as many things coming up as given, for COMING UP to list.
 func thingsComing(n int) []status.Upcoming {
 	coming := make([]status.Upcoming, n)
 	for i := range coming {
@@ -43,17 +37,12 @@ func thingsComing(n int) []status.Upcoming {
 	return coming
 }
 
-// runwayDrawn is the canvas of f's Runway of doc at routedAt alone, drawn
-// from the view's top.
 func runwayDrawn(f Frame, doc status.Document) *canvas {
 	c := newCanvas(f.Width, f.Height)
 	f.runway(c, doc, routedAt, f.top())
 	return c
 }
 
-// runwayFitted is what of Runway a fit draws, for a test to hold: the step
-// it takes, how many lanes it shows, the blank rows between the axis and the
-// lanes, whether the legend and COMING UP show, and whether anything does.
 type runwayFitted struct {
 	step           runwayStep
 	shown, axisGap int
@@ -61,7 +50,6 @@ type runwayFitted struct {
 	fits           bool
 }
 
-// fittedOf is what of Runway the fit draws, as runwayFitted has it.
 func fittedOf(fit runwayFit) runwayFitted {
 	if !fit.fits {
 		return runwayFitted{}
@@ -69,21 +57,14 @@ func fittedOf(fit runwayFit) runwayFitted {
 	return runwayFitted{fit.step, fit.shown, fit.lanes - fit.axis - runwayAxisRows, fit.draws(fit.legend), fit.draws(fit.coming), fit.fits}
 }
 
-// fittedWhole is Runway fitted at the step given, shown lanes shown, the
-// blank row under the axis, and the legend and COMING UP both shown.
 func fittedWhole(step runwayStep, shown int) runwayFitted {
 	return runwayFitted{step: step, shown: shown, axisGap: 1, legend: true, coming: true, fits: true}
 }
 
-// fittedNoLegend is Runway fitted at (c), shown lanes shown, the blank row
-// under the axis, the legend given way and COMING UP shown.
 func fittedNoLegend(shown int) runwayFitted {
 	return runwayFitted{step: runwayComingCut, shown: shown, axisGap: 1, coming: true, fits: true}
 }
 
-// fittedBare is Runway fitted at the step given, shown lanes shown, neither
-// the legend nor COMING UP shown: at (c), the blank row under the axis
-// kept, and at (f), not.
 func fittedBare(step runwayStep, shown int) runwayFitted {
 	fitted := runwayFitted{step: step, shown: shown, fits: true}
 	if step == runwayComingCut {
@@ -92,15 +73,10 @@ func fittedBare(step runwayStep, shown int) runwayFitted {
 	return fitted
 }
 
-// fittedClosed is Runway fitted at (c), shown lanes shown, the legend,
-// COMING UP and the blank row under the axis all given way.
 func fittedClosed(shown int) runwayFitted {
 	return runwayFitted{step: runwayComingCut, shown: shown, fits: true}
 }
 
-// holdsTheLegendOverTheKeyLine fails the test where the fit draws the legend
-// anywhere but on the rows ending on the one over the key line of a frame
-// rows tall, legend rows of it.
 func holdsTheLegendOverTheKeyLine(t *testing.T, fit runwayFit, rows, legend int) {
 	t.Helper()
 	if fit.draws(fit.legend) && fit.legend+legend-1 != rows-underView {
@@ -108,10 +84,6 @@ func holdsTheLegendOverTheKeyLine(t *testing.T, fit runwayFit, rows, legend int)
 	}
 }
 
-// holdsTheOrder fails the test where a lane of the accounts given is out of
-// view while the legend or COMING UP shows, or where a frame a row shorter
-// than the one before it, fitted as taller was, shows more lanes, or the
-// legend or COMING UP where the taller doesn't.
 func holdsTheOrder(t *testing.T, rows, accounts int, fit runwayFitted, taller *runwayFitted) {
 	t.Helper()
 	if fit.fits && fit.shown < accounts && (fit.legend || fit.coming) {
@@ -123,15 +95,9 @@ func holdsTheOrder(t *testing.T, rows, accounts int, fit runwayFitted, taller *r
 	*taller = fit
 }
 
-// Runway takes the first step of its compaction whose parts fit, its legend
-// over the key line, at 120 by 36 with N accounts and K lines of COMING UP,
-// in one column: three rows an account while 3N + K ≤ 19; (a) while
-// 2N + K ≤ 19; (b) while 2N + K ≤ 21; (c), COMING UP cut to a line and how
-// many more, while 2N ≤ 19; (d), the legend given way while 2N ≤ 20, and
-// COMING UP too while 2N ≤ 23; (e) a row on; and only then its lanes
-// scrolling, as many shown as fit; and the week frame's three as rows run
-// short. At 160, COMING UP's lines in two columns take half the rows, so the
-// same accounts keep roomier steps.
+// At 120 by 36 with N accounts and K lines of COMING UP, the fit is three rows
+// each while 3N+K ≤ 19, (a) while 2N+K ≤ 19, (b) while 2N+K ≤ 21, (c) while
+// 2N ≤ 19, (d) while 2N ≤ 20 for the legend and 2N ≤ 23 for COMING UP.
 func TestRunwayTakesTheFirstOfItsStepsThatFits(t *testing.T) {
 	tests := []struct {
 		name                         string
@@ -174,14 +140,6 @@ func TestRunwayTakesTheFirstOfItsStepsThatFits(t *testing.T) {
 	}
 }
 
-// The 5-hour frame's three accounts, with three lines of COMING UP in one
-// column at 120, take each step as rows run short, a row at a time from 36
-// to 13: three rows each to 29; (a) to 26; (b) to 24; (c) at 23; (d), the
-// legend given way at 22, and COMING UP too from 21 to 19; (e) at 18; and
-// only then their lanes scrolling, two in view to 16 and one to 14, where
-// the axis, the lane and the pool's lane and room fill the view; and under
-// that, nothing but the page's chrome. No lane is ever out of view while the
-// legend or COMING UP shows, and no row less shows more.
 func TestRunwayFitsAtEveryHeightDownTo13Rows(t *testing.T) {
 	want := map[int]runwayFitted{
 		36: fittedWhole(runwayRoomy, 3), 35: fittedWhole(runwayRoomy, 3), 34: fittedWhole(runwayRoomy, 3), 33: fittedWhole(runwayRoomy, 3),
@@ -207,10 +165,6 @@ func TestRunwayFitsAtEveryHeightDownTo13Rows(t *testing.T) {
 	}
 }
 
-// Where not even (f)'s least, a lane in view and the pool's lane and its
-// room under it, fits, as under 14 rows with a pool's lane, or before the
-// lanes are built, Runway draws nothing but the page's chrome; one account,
-// with no pool's lane, fits shorter.
 func TestRunwayDrawsThePagesChromeAloneWhereNotOneLaneFits(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -250,16 +204,6 @@ func TestRunwayDrawsThePagesChromeAloneWhereNotOneLaneFits(t *testing.T) {
 	}
 }
 
-// Each of Runway's parts lies on the row its step gives it, from the axis at
-// the view's top: three rows an account, the pool's lane after the last
-// one's blank row, no rule over it, its room on a row of its own under it,
-// COMING UP after a blank row, every line of it, and the legend over the key
-// line, the rows spare between them, as the 5-hour frame lays them out; a
-// day stepped back to with neither COMING UP nor the room; ten at (c),
-// COMING UP cut to a line and how many more, and a row shorter at (d), the
-// legend given way; one account,
-// its last blank row the one before COMING UP; and on a phone alike, its
-// legend of two.
 func TestRunwaysPartsLieOnTheRowsItsStepGivesThem(t *testing.T) {
 	type rows struct{ lanes, apart, pool, room, legend, coming, lines int }
 	tests := []struct {
@@ -320,10 +264,6 @@ func TestRunwaysPartsLieOnTheRowsItsStepGivesThem(t *testing.T) {
 	}
 }
 
-// COMING UP takes its heading and every line, filled down its columns, until
-// (c); from (c), from its heading and two rows of lines, so its first row is
-// always lines and its last place says how many more; with nothing coming
-// up, its heading alone; and stepped back, nothing.
 func TestComingUpTakesEveryLineThenFromTwoRowsOfThem(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -351,11 +291,6 @@ func TestComingUpTakesEveryLineThenFromTwoRowsOfThem(t *testing.T) {
 	}
 }
 
-// At (f), Runway's lanes scroll an account at a time, no further than shows
-// the last, the axis and the pool's foot holding; and on the pool's room's
-// row, it says what's out of view, right-aligned, in text.subtle, as a
-// scroll line is: above and below, or where that doesn't fit beside the
-// room, the counts alone.
 func TestRunwaysLanesScrollAnAccountAtATimeAndSayWhatsOutOfView(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -407,7 +342,6 @@ func TestRunwaysLanesScrollAnAccountAtATimeAndSayWhatsOutOfView(t *testing.T) {
 	}
 }
 
-// Short of (f), nothing's out of view, so nothing says so.
 func TestRunwaySaysNothingIsOutOfViewWhereEveryLaneShows(t *testing.T) {
 	f := runwayFrame(t, 37, lanesOf(10), thingsComing(3))
 	if fit := f.runwayFitted(f.top()); fit.draws(fit.out) {
@@ -420,18 +354,12 @@ func TestRunwaySaysNothingIsOutOfViewWhereEveryLaneShows(t *testing.T) {
 	}
 }
 
-// learningLanes are lanesOf(n), the forecast learning, or not.
 func learningLanes(n int, learning bool) *views.Lanes {
 	lanes := lanesOf(n)
 	lanes.Learning = learning
 	return lanes
 }
 
-// While the forecast is learning, Runway says so on the view's top row, a
-// blank row between it and the axis, where its rows fit at the roomiest with
-// it and its words across the frame: rows running short, it goes before any
-// part compacts, and a frame narrower than its words, as 52 columns, drops
-// it, while a phone's 73 keeps it. Once the forecast is measured, it's gone.
 func TestRunwaySaysTheForecastIsLearningFirstToGoAsRowsRunShort(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -474,8 +402,6 @@ func TestRunwaySaysTheForecastIsLearningFirstToGoAsRowsRunShort(t *testing.T) {
 	}
 }
 
-// runwayDoc is the router's document at routedAt of n accounts, a1 and on,
-// each read, its 5-hour at a tenth used.
 func runwayDoc(n int) status.Document {
 	accounts := make([]status.Account, n)
 	for i := range accounts {
@@ -484,9 +410,6 @@ func runwayDoc(n int) status.Document {
 	return status.Document{GeneratedAt: routedAt, Source: status.SourceRouter, Best: "a1", Router: status.Health{Healthy: true}, Accounts: accounts}.WorkedOut(claudeLike)
 }
 
-// At (f), the axis and the pool's foot hold, the lanes shown between them:
-// the pool's lane on the row after the last lane shown's words, its room on
-// the row under it; and neither the legend nor COMING UP.
 func TestRunwaysPoolsFootHoldsUnderTheLanesShownAtF(t *testing.T) {
 	f := runwayFrame(t, 27, lanesOf(10), thingsComing(3))
 	f.Scroll = 2
@@ -498,14 +421,6 @@ func TestRunwaysPoolsFootHoldsUnderTheLanesShownAtF(t *testing.T) {
 	}
 }
 
-// On a phone, Runway takes the first step of its compaction whose parts fit,
-// as it does at every width, its legend of two: three accounts with three
-// lines of COMING UP, as the phone's frame, a row at a time from 38 to 16:
-// three rows each to 33; (a) to 30; (b) to 28; (c) at 27; (d), the legend
-// given way to 25, and COMING UP too to 22; (e) at 21; then their lanes
-// scrolling, two in view to 19 and one to 17; and none under it; and ten,
-// nine in view at 33, its lanes scrolling an account at a time. No lane is
-// ever out of view while the legend or COMING UP shows.
 func TestOnAPhoneRunwayTakesTheFirstOfItsStepsThatFits(t *testing.T) {
 	three := map[int]runwayFitted{
 		38: fittedWhole(runwayRoomy, 3), 37: fittedWhole(runwayRoomy, 3), 36: fittedWhole(runwayRoomy, 3), 35: fittedWhole(runwayRoomy, 3),
@@ -555,8 +470,6 @@ func TestOnAPhoneRunwayTakesTheFirstOfItsStepsThatFits(t *testing.T) {
 	}
 }
 
-// phoneRunwayLive is Runway's live view at routedAt on a phone width
-// columns wide.
 func phoneRunwayLive(width int) RunwayShown {
 	return RunwayShown{Timeline: views.LiveTimeline(routedAt, RunwayShown{}.Columns(width))}
 }

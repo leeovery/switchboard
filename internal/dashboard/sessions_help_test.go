@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionsHelping is Sessions' help on the sub-tab given, open at width
-// columns, tall enough to show it whole, listing keys.
 func sessionsHelping(width int, shown SessionsView, keys ...Key) Card {
 	f := frameOf(width, 400)
 	f.View, f.SessionsTab = Sessions, SessionsShown{Shown: shown}
@@ -36,10 +34,6 @@ func TestSessionsHelpListsItsKeysThenEachPartInTheDesignsOrder(t *testing.T) {
 	}
 }
 
-// The marks help explains are the design's, each drawn as the Switchboard
-// draws it: a session's cord, plug to jack, in accent.key; a free jack in
-// text.faint; a cord a limit let go in state.destructive; and what a request
-// is doing, ↑ and ↓ bold accent.key, ✕ bold state.destructive.
 func TestSessionsHelpDrawsEachMarkAsTheSwitchboardDoes(t *testing.T) {
 	type drawn struct {
 		glyph string
@@ -110,11 +104,8 @@ func TestSessionsHelpSaysWhatEachPartShows(t *testing.T) {
 	}
 }
 
-// Each mark help explains is drawn on the Switchboard in help's ink, so the
-// two never part: ↑ and ↓ where calls ask and answer, ✕ where one is
-// refused, a working call's plug, cord and jack, a free jack, and a cord a
-// limit let go. The lines, right of the jacks, are passed over, as their
-// own marks are the Overview's.
+// The lines, right of the jacks, are passed over, as their marks are the
+// Overview's.
 func TestTheSwitchboardDrawsEachMarkInHelpsInk(t *testing.T) {
 	explained := map[string]ink{}
 	for _, part := range (Frame{View: Sessions}).sessionsHelp() {

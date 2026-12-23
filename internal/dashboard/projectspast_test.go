@@ -11,16 +11,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// projectsWidths are the widths Projects' rules of a period gone are held
-// at: a phone's, Blink's, an iPad's, a wide terminal's and a MacBook's.
 var projectsWidths = []int{52, 73, 108, 160, 173}
 
-// projectsTall is a height that leaves Projects' SESSIONS room for every
-// line its tests draw, at every width.
 const projectsTall = 90
 
-// overGone is f over the period given, its dial as the watch builds it at
-// routedAt, which the test holds to being gone.
 func overGone(t *testing.T, f Frame, period views.Period) Frame {
 	t.Helper()
 	f.Period, f.Dial = period, views.DialOf(period, routedAt, time.Monday, time.Time{})
@@ -30,19 +24,15 @@ func overGone(t *testing.T, f Frame, period views.Period) Frame {
 	return f
 }
 
-// weekBack is the period a week back from routedAt's.
 func weekBack(t *testing.T) views.Period {
 	t.Helper()
 	return listStepsBack(t, views.LengthThisWeek, 1)
 }
 
-// projectsColumnsOf are Projects' list's columns as f lays them out at routedAt.
 func projectsColumnsOf(f Frame) []projectColumn {
 	return projectsListOf(f, len(f.Projects.rows()), true, routedAt).columns
 }
 
-// projectsColumn is the list's column of the part given among those given,
-// reporting false where it isn't among them.
 func projectsColumn(columns []projectColumn, p projectsPart) (projectColumn, bool) {
 	i := slices.IndexFunc(columns, func(c projectColumn) bool { return c.part == p })
 	if i < 0 {
@@ -51,9 +41,6 @@ func projectsColumn(columns []projectColumn, p projectsPart) (projectColumn, boo
 	return columns[i], true
 }
 
-// The list of a period gone has no live column, as no session of it runs
-// now, its other columns all there as at now, taking the room, so the list
-// still ends at the frame's edge; at now live shows. So at every width.
 func TestTheProjectsListOfAPeriodGoneHasNoLiveColumn(t *testing.T) {
 	for _, width := range projectsWidths {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
@@ -85,12 +72,7 @@ func TestTheProjectsListOfAPeriodGoneHasNoLiveColumn(t *testing.T) {
 	}
 }
 
-// A project's last in a period gone is when its last request came within
-// it: over one day by its time alone; over more, with its weekday in the
-// period's last seven days, else with its date, its year where it isn't
-// now's. Its column is as wide as what it says, and leaves as the list
-// narrows, shown from lastFrom. At now, a busy project's last is
-// now. Each time is told in the local zone, as the period's days are.
+// Each time is built in the local zone, as the period's days are.
 func TestTheLastOfAPeriodGoneIsATimeOfThePeriod(t *testing.T) {
 	const lastFrom = 73
 	today := routedAt.Local()
@@ -144,16 +126,11 @@ func TestTheLastOfAPeriodGoneIsATimeOfThePeriod(t *testing.T) {
 	}
 }
 
-// trimmedCells are the cells of the row from x, n of them, trimmed.
 func trimmedCells(row string, x, n int) string {
 	r := []rune(row)
 	return strings.TrimSpace(string(r[min(x, len(r)):min(x+n, len(r))]))
 }
 
-// pastDayPage is the chosen project's page over yesterday, as views gives
-// it of a period gone: none of its sessions running, so no count of them;
-// WORTH BY by the hour of that day's lines, 14:00 its peak, none of its
-// hours now's nor to come; and its sessions as given.
 func pastDayPage(sessions []views.PeriodSession) views.ProjectPage {
 	page := chosenPage(sessions)
 	by := views.WorthBy{Unit: views.ByHour, Peak: 14, Gone: true}
@@ -167,10 +144,6 @@ func pastDayPage(sessions []views.PeriodSession) views.ProjectPage {
 	return page
 }
 
-// The chosen project's head over a period gone counts no session running,
-// as its page has none; WORTH BY charts the day by the hour, no hour of its
-// axis bold as now's. At now the head counts those running and the axis
-// marks now's hour. So at every width.
 func TestTheChosenProjectOverADayGoneMarksNothingAsNow(t *testing.T) {
 	doc := framedDoc(nil, nil)
 	for _, width := range projectsWidths {
@@ -202,8 +175,6 @@ func TestTheChosenProjectOverADayGoneMarksNothingAsNow(t *testing.T) {
 	}
 }
 
-// axisBold is what WORTH BY's axis draws bold, as now's bucket's name is,
-// between its heading and its peak: "" where nothing is.
 func axisBold(t *testing.T, c *canvas, text []string) string {
 	t.Helper()
 	from, to := rowWith(text, "WORTH BY HOUR"), rowWith(text, "peak ")
@@ -221,8 +192,6 @@ func axisBold(t *testing.T, c *canvas, text []string) string {
 	return bold.String()
 }
 
-// projectSessionsDrawn are SESSIONS' lines as f draws them at routedAt, under its
-// heads, and its columns.
 func projectSessionsDrawn(f Frame) ([]string, []listColumn, *canvas, int) {
 	doc := framedDoc(nil, nil)
 	s := f.projectsLaying(doc, routedAt).sessions
@@ -234,12 +203,6 @@ func projectSessionsDrawn(f Frame) ([]string, []listColumn, *canvas, int) {
 	return lines, s.columns, c, s.top + 2
 }
 
-// SESSIONS over a period gone lists as the List does then: the session that
-// went on after it first, under no rule, its state "went on" in text.muted;
-// the rest under the rules of the days they ended; a start on its rule's day
-// by the clock alone, else as prose.PastAt dates it; and once, after its
-// last row, in text.subtle, where the period reaches back before the first
-// day whose sessions are kept. So at every width.
 func TestSessionsOfAPeriodGoneListAsTheListDoes(t *testing.T) {
 	type row struct {
 		line, state, started string
@@ -287,9 +250,6 @@ func TestSessionsOfAPeriodGoneListAsTheListDoes(t *testing.T) {
 	}
 }
 
-// SESSIONS over a period gone with no session kept of the project says so
-// in place of its rows, as the List does: the period had none, by the
-// dial's words, or every day of it is no longer kept; in text.subtle.
 func TestSessionsOfAPeriodGoneWithNoSessionSaysSoAsTheListDoes(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -320,10 +280,6 @@ func TestSessionsOfAPeriodGoneWithNoSessionSaysSoAsTheListDoes(t *testing.T) {
 	}
 }
 
-// SESSIONS' sessions that hold still are measured as the watch builds the
-// page, their starts said as the dial's period has them: of a period gone,
-// as prose.PastAt dates them, 3b17's "23 Sep 23:47" the widest; at now, as
-// the rules name days, "Wed 23 Sep 23:47".
 func TestSessionsAreMeasuredAsTheDialsPeriodSaysTheirStarts(t *testing.T) {
 	page := pastDayPage(lastWeeksLog().Sessions)
 	m := frameOf(173, 53).Moment(framedDoc(nil, nil), routedAt)
@@ -342,11 +298,6 @@ func TestSessionsAreMeasuredAsTheDialsPeriodSaysTheirStarts(t *testing.T) {
 	}
 }
 
-// With no project of a period gone, the list says what the List says in
-// place of its rows, a row each, from column 2, in text.subtle: the period
-// had no session, by the dial's words; then, where some of its days are no
-// longer kept, so; and where every one is, so, in place of the empty
-// period's words. So at every width.
 func TestTheEmptyListOfAPeriodGoneSaysWhatTheListSays(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -378,9 +329,6 @@ func TestTheEmptyListOfAPeriodGoneSaysWhatTheListSays(t *testing.T) {
 	}
 }
 
-// ON ACCOUNTS over a period gone names each account without ▲ and without
-// the marks of one out of the pool, as both tell now; at now it names it as
-// the moment does, both marks kept.
 func TestOnAccountsOverAPeriodGoneNamesNoMarkOfNow(t *testing.T) {
 	m := status.Moment{Accounts: []status.AccountNow{{ID: "side", Label: "side", Primary: true, Next: true, OutOfPool: true}}}
 	share := views.AccountShare{Account: "side"}

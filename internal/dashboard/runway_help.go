@@ -7,12 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayHelp are Runway's parts as help explains them, after its keys, in
-// the design's order: the lanes, their marks and colours and the words under
-// them; the pool's lane and its room; stepping back and how far it
-// reaches; how long a column is; COMING UP; and LATELY. Where there's no
-// pool's lane, as with one account, the pool's part goes, as it does from
-// the page.
 func (f Frame) runwayHelp() []helpPart {
 	parts := []helpPart{f.lanesHelp()}
 	if lanes := f.Runway.Lanes; lanes == nil || lanes.Pool.Of > 0 {
@@ -21,13 +15,6 @@ func (f Frame) runwayHelp() []helpPart {
 	return append(parts, steppingBackHelp(), f.columnsHelp(), runwayComingHelp(), runwayLatelyHelp())
 }
 
-// lanesHelp is the lanes as help explains them: what a column is drawn by,
-// and, where the look blends, that the past is dimmed; the label and the use
-// beside each, and the label collapsed on a; the words under each; what each
-// column is read from, a cap by the reserve each reading recorded, today's
-// only where a line recorded none, so a reserve changed leaves the caps of
-// days gone as they were; how the page compacts; and a key to the lanes'
-// marks, each drawn as a lane draws it.
 func (f Frame) lanesHelp() helpPart {
 	dimmed := ""
 	if f.Look.blends() {
@@ -84,9 +71,6 @@ func (f Frame) lanesHelp() helpPart {
 	}
 }
 
-// poolHelp is the pool's lane as help explains it: its columns, how they're
-// counted and coloured; its room under Σ pool, or collapsed, under its start;
-// its margin after the room; and which accounts the pool is.
 func poolHelp() helpPart {
 	return helpPart{
 		heading: "POOL",
@@ -108,9 +92,6 @@ func poolHelp() helpPart {
 	}
 }
 
-// steppingBackHelp is stepping back as help explains it: what ← and → step
-// to; how far back ← reaches; how a week stepped back to is drawn; and that
-// a step back is never kept.
 func steppingBackHelp() helpPart {
 	return helpPart{
 		heading: "STEPPING BACK",
@@ -126,9 +107,6 @@ func steppingBackHelp() helpPart {
 	}
 }
 
-// columnsHelp is how long a column is as help explains it: the week cut
-// evenly among the lanes' columns, so a column's length follows the width;
-// and how long it is at the frame's width, as columnLength says it.
 func (f Frame) columnsHelp() helpPart {
 	return helpPart{
 		heading: "COLUMNS",
@@ -139,16 +117,11 @@ func (f Frame) columnsHelp() helpPart {
 	}
 }
 
-// columnLength is how long a column of the live week is across the columns
-// given, as the legend says it.
 func columnLength(columns int) string {
 	// A live week's span is the same at any moment: the Unix epoch serves.
 	return prose.ColumnLength(views.LiveTimeline(time.Unix(0, 0).UTC(), columns).Step())
 }
 
-// runwayComingHelp is Runway's COMING UP as help explains it: what it lists,
-// and what it leaves out; where it sits and how it cuts its lines; and that
-// a step back shows none.
 func runwayComingHelp() helpPart {
 	return helpPart{
 		heading: SectionComing.heading(),
@@ -162,9 +135,6 @@ func runwayComingHelp() helpPart {
 	}
 }
 
-// runwayLatelyHelp is Runway's LATELY as help explains it: what it tells, and
-// what it leaves out; how a line reads; where it sits at each width; and that
-// a step back shows none.
 func runwayLatelyHelp() helpPart {
 	return helpPart{
 		heading: SectionLately.heading(),

@@ -6,10 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionsHelp are Sessions' parts as help explains them, after its keys, in
-// the page's order, on both sub-tabs alike: the Switchboard's calls, with
-// what a request is doing; its cords, with their marks; its lines; and the
-// List.
 func (f Frame) sessionsHelp() []helpPart {
 	return []helpPart{
 		{

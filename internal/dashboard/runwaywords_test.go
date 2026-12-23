@@ -14,37 +14,26 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayLive is Runway's live view at routedAt, 136 columns from Wednesday
-// 14:40, about 74 minutes each, now's the 19th.
+// runwayLive's columns are about 74 minutes each, now's the 19th.
 func runwayLive() RunwayShown {
 	return RunwayShown{Timeline: views.LiveTimeline(routedAt, 136)}
 }
 
-// runwayHours is Runway's live view at routedAt over a timeline the test
-// builds of hours: columns across the 22 hours and 40 minutes from 13:40,
-// ten minutes each at 136, now's the sixth. The words under a lane are
-// placed alike over any span, and ten-minute columns place them to the
-// minute.
+// The words are placed alike over any span, and ten-minute columns place them
+// to the minute.
 func runwayHours(columns int) RunwayShown {
 	start := time.Date(2026, 10, 1, 13, 40, 0, 0, time.UTC)
 	return RunwayShown{Timeline: views.Timeline{Start: start, End: start.Add(136 * 10 * time.Minute), Columns: columns, Now: routedAt}}
 }
 
-// runwayBack is Runway stepped back to the week of the day given, as
-// dayfile.Civil gives one, at routedAt, 136 columns, weeks starting on
-// Monday.
 func runwayBack(day time.Time) RunwayShown {
 	return RunwayShown{Back: day, Timeline: views.Stepped(day, routedAt, time.Monday, 136)}
 }
 
-// runwayShowing is a frame 160 wide showing Runway as r.
 func runwayShowing(r RunwayShown) Frame {
 	return Frame{Width: 160, Height: 37, View: Runway, Policy: claudeLike, Runway: r}
 }
 
-// stretchOf is a stretch held as cell over the columns from first to last of
-// the timeline tl, from start, zero for one from before the timeline, back at
-// back, its words from the column its start falls in, not over.
 func stretchOf(tl views.Timeline, cell views.Cell, start, back time.Time, first, last int) views.LaneStretch {
 	s := views.LaneStretch{Cell: cell, Start: start, Back: back, Column: first, First: first, Last: last}
 	if !start.IsZero() {
@@ -53,26 +42,19 @@ func stretchOf(tl views.Timeline, cell views.Cell, start, back time.Time, first,
 	return s
 }
 
-// stretchBetween is a stretch held as cell from start till back on the
-// timeline tl, over the columns they fall in.
 func stretchBetween(tl views.Timeline, cell views.Cell, start, back time.Time) views.LaneStretch {
 	return stretchOf(tl, cell, start, back, tl.Column(start), tl.Column(back))
 }
 
-// heldOn is the stretch s held on by the stretch after it: lifting as it
-// was back, the run back at back.
 func heldOn(s views.LaneStretch, back time.Time) views.LaneStretch {
 	s.Lifts, s.Back = s.Back, back
 	return s
 }
 
-// laneWith is work's lane, read, with room but for the stretches given.
 func laneWith(stretches ...views.LaneStretch) laidLane {
 	return laidLane{ID: "work", Cells: make([]views.Cell, 136), Stretches: stretches, account: status.AccountNow{ID: "work", Read: true}, row: 10}
 }
 
-// wordsRead is what the words placed say, read off a row of the lanes' columns,
-// as a terminal shows them.
 func wordsRead(words []placed) string {
 	var row []rune
 	for _, w := range words {
@@ -192,11 +174,6 @@ func TestTheWordsUnderALaneSayEachStretchFromItsStart(t *testing.T) {
 	}
 }
 
-// This week stepped back to is drawn as a week stepped back to, its lanes as
-// views build them from the readings and the router's events: the words
-// under a lane say each stretch it held, those over before now's column among
-// them, the status its token was refused with only of the refusal holding it
-// now.
 func TestThisWeekSteppedBackToSaysEachStretchOverBeforeNow(t *testing.T) {
 	at := func(hour, minute int) time.Time { return routedClock(1, hour, minute) }
 	monday := func(hour, minute int) time.Time { return time.Date(2026, 9, 28, hour, minute, 0, 0, time.UTC) }
@@ -253,10 +230,6 @@ func TestThisWeekSteppedBackToSaysEachStretchOverBeforeNow(t *testing.T) {
 	}
 }
 
-// A hold outlasted by what holds its account back after it has words of its
-// own, before that hold's: each stretch said from its own start; the hold
-// outlasted said to lift as it does, and only the run's last back, as the
-// account next has room.
 func TestAHoldOutlastedIsSaidFromItsStartAndOnlyTheLastIsBack(t *testing.T) {
 	tests := []struct {
 		moment string
@@ -403,7 +376,6 @@ func TestALaneSaysWhenItsWeekResetsEndingAtItsMarkWhereThatClearsTheWordsBefore(
 	}
 }
 
-// withResets is the lane ln marking the resets given.
 func withResets(ln laidLane, resets ...views.Reset) laidLane {
 	ln.Resets = resets
 	return ln
@@ -417,8 +389,6 @@ func TestALaneWithNothingElseToSaySaysWhatItHas(t *testing.T) {
 		ID: "work", TokenSet: true, Error: "HTTP 529 · Overloaded",
 		Routing: status.Routing{Kind: status.RoutingUnreadable, Says: "can't read it", Clauses: []string{"HTTP 529 · Overloaded"}},
 	}}
-	// lapsed is an account added with its subscription already ended: its
-	// first read refused, ROUTING says why, nothing of it read.
 	lapsed := laidLane{ID: "work", Cells: make([]views.Cell, 136), Use: views.Use{Unread: true}, account: status.AccountNow{
 		ID: "work", TokenSet: true, Error: "HTTP 403 · OAuth authentication is currently not allowed for this organ",
 		Routing: status.Routing{Kind: status.RoutingLapsed, Says: "subscription lapsed", Clauses: []string{"its subscription needs renewing"}},
@@ -463,14 +433,11 @@ func TestALaneWithNothingElseToSaySaysWhatItHas(t *testing.T) {
 	}
 }
 
-// withRoom is the lane ln with room in every column.
 func withRoom(ln laidLane) laidLane {
 	ln.Cells = slices.Repeat([]views.Cell{views.CellRoom}, len(ln.Cells))
 	return ln
 }
 
-// A lane's times are told against now, live and stepped back alike: today's
-// times of day, any other day's with its weekday.
 func TestALanesTimesAreToldAgainstNow(t *testing.T) {
 	gone := runwayBack(civilDay(9, 21))
 	in := func(day, hour, minute int) time.Time { return time.Date(2026, 9, day, hour, minute, 0, 0, time.UTC) }
@@ -533,9 +500,6 @@ func TestALanesWordsAreCuedAsItsAccountNewlyStandsSo(t *testing.T) {
 	}
 }
 
-// The words under a lane are drawn on the row under it, from the lanes'
-// first column, and cued, every cell from the first word to the last, on
-// bg.attention as far faded as the cue has.
 func TestTheWordsUnderALaneAreDrawnOnTheRowUnderItCuedWhereTheyAre(t *testing.T) {
 	hours := runwayHours(136)
 	tl := hours.Timeline
@@ -561,13 +525,6 @@ func TestTheWordsUnderALaneAreDrawnOnTheRowUnderItCuedWhereTheyAre(t *testing.T)
 	}
 }
 
-// With the account column collapsed, the words under a lane share their row
-// with its use, from column 0: each still starts under its stretch, but where
-// that falls in the use or within phraseGap cells of its end, phraseGap after
-// it instead, as after the words before; words starting further on keep
-// their column. Words that don't fit from where they start drop whole parts
-// from the end, and a reset that can't end at its mark clear of the use goes
-// unsaid, as one that can't clear the words before.
 func TestCollapsedTheWordsUnderALaneStartTwoCellsAfterItsUseOnlyWhereTheyWouldMeetIt(t *testing.T) {
 	hours, week := runwayHours(136), runwayLive()
 	read := func(used float64) views.Use { return views.Use{Key: "7d", Used: used, Read: true} }
@@ -615,8 +572,6 @@ func TestCollapsedTheWordsUnderALaneStartTwoCellsAfterItsUseOnlyWhereTheyWouldMe
 	}
 }
 
-// Expanded, the words under a lane start under their stretch, from the
-// lanes' first column, as its use is under its name.
 func TestExpandedTheWordsUnderALaneStartUnderTheirStretch(t *testing.T) {
 	hours := runwayHours(136)
 	ln := laneWith(stretchOf(hours.Timeline, views.CellLimited, routedClock(1, 13, 40), routedClock(1, 15, 30), 0, 10))
