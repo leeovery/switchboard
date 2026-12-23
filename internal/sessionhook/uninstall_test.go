@@ -13,9 +13,9 @@ import (
 func TestUninstall(t *testing.T) {
 	tests := []struct {
 		name string
-		// before is the settings file before Uninstall, or missing where nil.
+		// nil means no file.
 		before *string
-		// want is the file Uninstall leaves, or missing where nil.
+		// nil means no file.
 		want        *string
 		wantRemoved bool
 	}{
@@ -162,7 +162,6 @@ func TestUninstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 	sessionhook.SetReadFile(t, func(name string) ([]byte, error) {
 		reads++
 		if reads == 2 {
-			// Claude Code writes the file between Uninstall's read and its write.
 			writeFile(t, path, "{\n  \"model\": \"sonnet\",\n"+strings.TrimPrefix(onlyOurs, "{\n"), 0o644)
 		}
 		return os.ReadFile(name)

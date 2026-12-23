@@ -9,23 +9,19 @@ import (
 	"slices"
 )
 
-// What a part of the settings is, where Claude Code reads another shape.
 var (
 	errNotObject = errors.New("not a JSON object")
 	errNotArray  = errors.New("not a JSON array")
 )
 
-// member is a key of a JSON object, and its value as it's written.
 type member struct {
 	key   string
 	value json.RawMessage
 }
 
-// object is a JSON object, its members in the order they're written, so
-// one written again keeps the user's order, where a map would sort it.
+// object is a JSON object in the order it's written, which a map would lose.
 type object []member
 
-// parseObject reads data, a JSON object.
 func parseObject(data []byte) (object, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := expectDelim(dec, '{'); err != nil {
@@ -56,7 +52,6 @@ func parseObject(data []byte) (object, error) {
 	return o, nil
 }
 
-// expectDelim reads dec's next token, failing unless it's delim.
 func expectDelim(dec *json.Decoder, delim json.Delim) error {
 	token, err := dec.Token()
 	if err != nil {
@@ -68,8 +63,8 @@ func expectDelim(dec *json.Decoder, delim json.Delim) error {
 	return nil
 }
 
-// parseArray reads data, a JSON array, an item each as it's written.
 func parseArray(data json.RawMessage) ([]json.RawMessage, error) {
+	// Unmarshal alone would take null for an array.
 	if trimmed := bytes.TrimLeft(data, " \t\r\n"); len(trimmed) == 0 || trimmed[0] != '[' {
 		return nil, errNotArray
 	}
@@ -80,8 +75,7 @@ func parseArray(data json.RawMessage) ([]json.RawMessage, error) {
 	return items, nil
 }
 
-// get returns key's value, and whether o has it. Of a key written twice, the
-// last counts, as Claude Code reads it.
+// A key written twice takes its last value, as Claude Code reads it.
 func (o object) get(key string) (json.RawMessage, bool) {
 	if i := o.index(key); i >= 0 {
 		return o[i].value, true
@@ -89,7 +83,6 @@ func (o object) get(key string) (json.RawMessage, bool) {
 	return nil, false
 }
 
-// set gives key value, where get finds it, or as a member added at the end.
 func (o *object) set(key string, value json.RawMessage) {
 	if i := o.index(key); i >= 0 {
 		(*o)[i].value = value
@@ -98,12 +91,10 @@ func (o *object) set(key string, value json.RawMessage) {
 	*o = append(*o, member{key: key, value: value})
 }
 
-// remove takes every member named key out of o.
 func (o *object) remove(key string) {
 	*o = slices.DeleteFunc(*o, func(m member) bool { return m.key == key })
 }
 
-// index is where get finds key among o's members, or -1.
 func (o object) index(key string) int {
 	for i, m := range slices.Backward(o) {
 		if m.key == key {
@@ -113,7 +104,6 @@ func (o object) index(key string) int {
 	return -1
 }
 
-// encode writes o as JSON, each value as it was written.
 func (o object) encode() json.RawMessage {
 	var b bytes.Buffer
 	b.WriteByte('{')
@@ -129,7 +119,6 @@ func (o object) encode() json.RawMessage {
 	return b.Bytes()
 }
 
-// encodeArray writes items as a JSON array, each as it was written.
 func encodeArray(items []json.RawMessage) json.RawMessage {
 	var b bytes.Buffer
 	b.WriteByte('[')
@@ -143,8 +132,7 @@ func encodeArray(items []json.RawMessage) json.RawMessage {
 	return b.Bytes()
 }
 
-// encodeString writes s as a JSON string, leaving <, > and & as they are, as
-// Claude Code does, where json.Marshal would escape them.
+// Claude Code leaves <, > and & unescaped, which json.Marshal wouldn't.
 func encodeString(s string) json.RawMessage {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
