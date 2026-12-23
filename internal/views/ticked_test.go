@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// A choice ticks those ticked, or every one where none is; toggling one
-// flips its tick, and a choice that would tick every one, or none, is none,
-// which ticks every one.
 func TestTogglingAChoiceFlipsOneTickAndTicksEveryOneAsNone(t *testing.T) {
 	every := []string{"work", "personal", "side"}
 	tests := []struct {

@@ -18,13 +18,8 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// unpricedModel is the id of a model no price knows.
 const unpricedModel = "claude-unknown-1"
 
-// oddUsages are usages the ledger reads otherwise than their counts derive,
-// or with a count no price knows: a count named in capitals; writes named
-// beside cache_creation; writes of a last the prices don't know; and a
-// server tool the prices don't know.
 var oddUsages = []string{
 	`{"Input_Tokens":12,"output_tokens":10}`,
 	`{"cache_creation_input_tokens":100,"cache_creation.ephemeral_5m_input_tokens":40,"cache_creation":{"ephemeral_1h_input_tokens":60},"cache_creation.unknown":3}`,
@@ -32,21 +27,12 @@ var oddUsages = []string{
 	`{"output_tokens":5,"server_tool_use":{"code_execution_requests":1}}`,
 }
 
-// oddKinds, oddStatuses and limitStatuses are what a line may say it asked,
-// as Line.Kind has it, of every kind a row tells, a kind a later router may
-// add and none among them; what it was answered, nothing among it; and its
-// answer's status across its windows, none among them.
 var (
 	oddKinds      = []string{ledger.KindMessage, ledger.KindCheck, ledger.KindCount, "batch", ""}
 	oddStatuses   = []int{0, 200, 400, 429, 500, 529}
 	limitStatuses = []quota.Status{"", quota.StatusAllowed, quota.StatusAllowedWarning, quota.StatusRejected}
 )
 
-// oddly has l say, now and then as r draws it, what a router's line seldom
-// says, or one edited by hand may: no id; a usage as oddUsages has them; a
-// model no price knows; no usage, though it went upstream; what it asked, as
-// oddKinds has it; what it was answered, as oddStatuses has it; and its
-// answer's status across its windows, as limitStatuses has it.
 func oddly(r *rand.Rand, l *ledger.Line) {
 	switch r.IntN(10) {
 	case 0:
@@ -76,17 +62,11 @@ func oddly(r *rand.Rand, l *ledger.Line) {
 	l.Limits = limits
 }
 
-// eastward and westward are zones a line's arrival may be given in, as a
-// line read back gives it in UTC and a line made in memory needn't.
 var (
 	eastward = time.FixedZone("eastward", 5*60*60+30*60)
 	westward = time.FixedZone("westward", -7*60*60)
 )
 
-// oddlyTimed has l arrive, now and then as r draws it, otherwise than a
-// router's line does: to the nanosecond, in another zone than UTC; or, as a
-// line edited by hand may, at no time at all, or beyond the years
-// nanoseconds since the epoch hold.
 func oddlyTimed(r *rand.Rand, l *ledger.Line) {
 	switch p := r.IntN(20); {
 	case p == 0:
@@ -98,8 +78,6 @@ func oddlyTimed(r *rand.Rand, l *ledger.Line) {
 	}
 }
 
-// odds are what a line may say that its record, restored, must hold
-// exactly, each by its name, judged of the line and its record.
 var odds = []struct {
 	name string
 	says func(l *ledger.Line, r *lineRecord) bool
@@ -128,9 +106,6 @@ var odds = []struct {
 	{"a pool", func(_ *ledger.Line, r *lineRecord) bool { return r.pool != "" }},
 }
 
-// oddsOf are the names of what the line l, of the record rec, says, as
-// odds judge it, and of its kind, its status and its answer's status across
-// its windows.
 func oddsOf(l *ledger.Line, rec *lineRecord) []string {
 	said := []string{fmt.Sprintf("kind %d", rec.kind), fmt.Sprintf("status %d", rec.status), fmt.Sprintf("limit %q", rec.limit)}
 	for _, odd := range odds {
@@ -141,9 +116,6 @@ func oddsOf(l *ledger.Line, rec *lineRecord) []string {
 	return said
 }
 
-// oddsWanted are the names of what the lines a property's runs are of must
-// say between them, as oddsOf names them: each of odds, every kind, every
-// status oddStatuses has and every status limitStatuses has.
 func oddsWanted() []string {
 	var wanted []string
 	for _, odd := range odds {
@@ -161,10 +133,6 @@ func oddsWanted() []string {
 	return wanted
 }
 
-// oddRun is the lines of the run the seed given makes, as pagedRun makes
-// them, and of the spread world's, as spreadWorld makes it, each dressed in
-// all a router's line says, as dressed has it, and said oddly, as oddly and
-// oddlyTimed have it.
 func oddRun(seed uint64) []ledger.Line {
 	paged, _ := pagedRun(seed)
 	spread, early, late := spreadWorld(seed)
@@ -178,8 +146,6 @@ func oddRun(seed uint64) []ledger.Line {
 	return lines
 }
 
-// encodedChunk is the chunk of records, as rowsChunk encodes them, taken in
-// order: as it's built, and its meta as it took them.
 func encodedChunk(t *testing.T, records []lineRecord) (builtChunk, chunkMeta) {
 	t.Helper()
 	var c rowsChunk
@@ -195,13 +161,6 @@ func encodedChunk(t *testing.T, records []lineRecord) (builtChunk, chunkMeta) {
 	return built, c.meta
 }
 
-// A record stored as a chunk's row is restored exactly as it was decoded of
-// its line, of every line a run gives, among them lines without ids, odd
-// usages, a model no price knows, lines gone upstream without usage, checks
-// and counts, windows read, accounts tried, betas, geos, and arrivals to
-// the nanosecond, in other zones, at no time at all and beyond the years
-// nanoseconds hold: and of every kind and status, each of those met by some
-// run. And the chunk's meta is restored exactly as it was built.
 func TestARecordIsRestoredFromItsStoredRowExactly(t *testing.T) {
 	met := make(map[string]bool)
 	for seed := range uint64(30) {
@@ -237,17 +196,12 @@ func TestARecordIsRestoredFromItsStoredRowExactly(t *testing.T) {
 	}
 }
 
-// fieldStored is a fact of a record, set alone on the zero record: the
-// record's field it's held in, and its row's JSON, as storedRow gives it.
 type fieldStored struct {
 	field string
 	set   func(r *lineRecord)
 	want  string
 }
 
-// fieldsStored are a case of each fact a record holds, by its field, the
-// kinds of what a request asked each a case of their own: so each key a
-// row stores by, and how it stores what it holds, is pinned.
 var fieldsStored = []fieldStored{
 	{field: "request", set: func(r *lineRecord) { r.request = "r1" }, want: `{"r":"r1"}`},
 	{field: "at", set: func(r *lineRecord) { r.at = instant{sec: 1791450000, nsec: 123_456_789} }, want: `{"a":{"s":1791450000,"n":123456789}}`},
@@ -315,12 +269,6 @@ var fieldsStored = []fieldStored{
 	{field: "pool", set: func(r *lineRecord) { r.pool = "q7mt" }, want: `{"pl":"q7mt"}`},
 }
 
-// Each fact a record holds is stored by its own key, as the case of its
-// field says, set alone on the zero record, which is stored as nothing at
-// all; and restored exactly as it was set. Every field a record holds has
-// its case here, so a fact added to it is stored; and every key a row
-// declares is a case's, so a row stores nothing but the facts its record
-// holds: never a price, nor what a story tells.
 func TestEachFactOfARecordIsStoredByItsOwnKey(t *testing.T) {
 	var fields, keys []string
 	for _, c := range fieldsStored {
@@ -353,12 +301,6 @@ func TestEachFactOfARecordIsStoredByItsOwnKey(t *testing.T) {
 	}
 }
 
-// Each kind of what a request asked is stored by its own code, as
-// storedKinds has it, and restored as that kind; a code none is stored by,
-// as a row of a later release may give, is refused, as is a line that isn't
-// a row: so no row is restored as another kind than it was stored. A chunk
-// refused hands on no records, neither those restored before it nor its
-// rows before the one refused, and names that one.
 func TestEachKindIsStoredByItsOwnCode(t *testing.T) {
 	codes := make(map[string]RowKind)
 	for _, k := range RowKinds() {
@@ -390,10 +332,6 @@ func TestEachKindIsStoredByItsOwnCode(t *testing.T) {
 	}
 }
 
-// A chunk's rows are the stored rows of the records it took, a JSON line
-// each, in the order it took them, each ending in a newline, and it counts
-// them; and they're restored after the records already restored, as a day's
-// chunks are, one after another.
 func TestAChunksRowsAreItsRecordsStoredRowsALineEach(t *testing.T) {
 	records := recordsOfLines(goldenRows())
 	built, _ := encodedChunk(t, records)
@@ -423,12 +361,7 @@ func TestAChunksRowsAreItsRecordsStoredRowsALineEach(t *testing.T) {
 	}
 }
 
-// Of a day that gives no request's id twice, as the generated days give
-// none, a chunk's meta counts its rows as the Log counts the day's lines
-// whatever its filter, as LogCount has it: summed over the chunks the day's
-// lines are cut into, of whatever size, it's the count the Log's table gives
-// of the day, but those its filter shows. And it gives when the first and
-// the last of its rows arrived, whatever order it took them in.
+// A day giving no request's id twice.
 func TestAChunksMetaCountsADayGivingNoIdTwiceAsTheLogCountsIt(t *testing.T) {
 	for seed := range uint64(20) {
 		lines, _ := pagedRun(seed)
@@ -470,8 +403,6 @@ func TestAChunksMetaCountsADayGivingNoIdTwiceAsTheLogCountsIt(t *testing.T) {
 	}
 }
 
-// givenTwice reports the first request's id records give twice, as its key
-// knows it, reporting false where they give none twice.
 func givenTwice(records []lineRecord) (string, bool) {
 	given := make(map[lineKey]bool)
 	for i := range records {
@@ -484,11 +415,7 @@ func givenTwice(records []lineRecord) (string, bool) {
 	return "", false
 }
 
-// A chunk's meta counts each of its rows as often as the day gives its
-// line, as the rows hold them: a request's line given twice, as a day's file
-// copied into another may give it, twice, though the Log takes it in once.
-// So a day's count summed of its chunks' metas is the Log's only of a day
-// that gives no request's id twice.
+// A day's file copied into another gives a line twice; the Log takes it once.
 func TestAChunksMetaCountsALineGivenTwiceTwice(t *testing.T) {
 	records := recordsOfLines(goldenRows())
 	_, once := encodedChunk(t, records)
@@ -501,14 +428,6 @@ func TestAChunksMetaCountsALineGivenTwiceTwice(t *testing.T) {
 	}
 }
 
-// A chunk's meta may keep a row a filter keeps where each of the filter's
-// choices ticks none, or an id it counts a row of, and of those that failed
-// alone, it counts a failure, whatever kinds the filter ticks: each choice
-// judged apart, so it may keep where no row is of both an account and a
-// model ticked, or of a session ticked and failed; and never where a choice
-// ticks only ids it counts none of, as of a session whose one row is a
-// quota check, which counts toward none. Its meta is read as the chunk's
-// builder stores it.
 func TestAChunksMetaMayKeepWhereEachChoiceCountsARowOfOne(t *testing.T) {
 	at := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	line := func(request, kind, session, account, model string, status int) ledger.Line {
@@ -551,10 +470,6 @@ func TestAChunksMetaMayKeepWhereEachChoiceCountsARowOfOne(t *testing.T) {
 	}
 }
 
-// endings are the ways a request may end, each by its name, and whether it
-// failed: answered 400 or over, or nothing; or broken off or cut off after
-// its answer began, whatever its status; but never given up by its client,
-// answered or not.
 var endings = []struct {
 	name   string
 	ending ledger.Ending
@@ -570,7 +485,6 @@ var endings = []struct {
 	{"broken off as it was answered", ledger.Ending{Status: 200, Broken: true}, true},
 }
 
-// endedLine is a request of session s on work, ended as given.
 func endedLine(request string, end ledger.Ending) ledger.Line {
 	return ledger.Line{
 		At: time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC), Request: request, Kind: ledger.KindMessage, Session: "s", Model: foldOpus, Account: "work",
@@ -578,11 +492,6 @@ func endedLine(request string, end ledger.Ending) ledger.Line {
 	}
 }
 
-// A request failed alike however its row is read: its line read whole, as
-// ledger.Line.Failed and its row have it; its record restored from a day's
-// stored rows, as the failed alone keep it; and its chunk's meta, read as its
-// builder stores it, counting it and so kept by the failed alone, beside a
-// request answered.
 func TestARequestFailedAlikeWhetherItsLineOrItsStoredRowIsRead(t *testing.T) {
 	failed := LogFilter{Failed: true}
 	for _, e := range endings {
@@ -622,10 +531,6 @@ func TestARequestFailedAlikeWhetherItsLineOrItsStoredRowIsRead(t *testing.T) {
 	}
 }
 
-// A chunk's meta gives when the first and the last of its rows arrived,
-// whatever year they arrived in: before 1970, as a line edited by hand may
-// say, among them, and at no time at all; and of a chunk of one row, its
-// arrival as both.
 func TestAChunksMetaGivesItsFirstAndLastArrivalsOfAnyYear(t *testing.T) {
 	at := func(year int) lineRecord {
 		return lineRecord{at: instantOf(time.Date(year, 3, 1, 0, 0, 0, 7, time.UTC))}
@@ -642,7 +547,6 @@ func TestAChunksMetaGivesItsFirstAndLastArrivalsOfAnyYear(t *testing.T) {
 	}
 }
 
-// arrivalTimes are when each of records arrived, in order.
 func arrivalTimes(records []lineRecord) []time.Time {
 	times := make([]time.Time, len(records))
 	for i := range records {
@@ -651,8 +555,6 @@ func arrivalTimes(records []lineRecord) []time.Time {
 	return times
 }
 
-// summedCounts is what a and b count together, as their day's lines count
-// whatever the filter.
 func summedCounts(a, b LogCount) LogCount {
 	return LogCount{
 		Requests: a.Requests + b.Requests, Checks: a.Checks + b.Checks, Counts: a.Counts + b.Counts, Failed: a.Failed + b.Failed,
@@ -660,8 +562,6 @@ func summedCounts(a, b LogCount) LogCount {
 	}
 }
 
-// summedTallies are what a and b tally together, by id: none where neither
-// tallies any.
 func summedTallies(a, b map[string]int) map[string]int {
 	var sum map[string]int
 	for _, tallied := range []map[string]int{a, b} {
@@ -675,7 +575,6 @@ func summedTallies(a, b map[string]int) map[string]int {
 	return sum
 }
 
-// arrivalsOf are when the first and the last of records arrived.
 func arrivalsOf(records []lineRecord) (first, last instant) {
 	first, last = records[0].at, records[0].at
 	for i := range records {
@@ -689,8 +588,6 @@ func arrivalsOf(records []lineRecord) (first, last instant) {
 	return first, last
 }
 
-// jsonKeys are the keys of the JSON of the struct type t, as encoding/json
-// gives them, those of the structs it embeds untagged in place of them.
 func jsonKeys(t reflect.Type) []string {
 	var keys []string
 	for f := range t.Fields() {

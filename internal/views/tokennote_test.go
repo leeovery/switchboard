@@ -11,8 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// tokenNoteOf is what Accounts tells of work's token's year, good until
-// until, at now, its document built a day before now, in UTC.
 func tokenNoteOf(t *testing.T, until, now time.Time) (views.TokenNote, bool) {
 	t.Helper()
 	doc := status.Document{
@@ -26,11 +24,6 @@ func tokenNoteOf(t *testing.T, until, now time.Time) (views.TokenNote, bool) {
 	return views.TokenNoteOf(work)
 }
 
-// Accounts tells of a token's year ending within 30 days, or up: Detail in
-// full, the notification's words, Compare short, each with its warning, the
-// nearest warning's days it ends within, 30 or 7. The days are counted at
-// the moment's now, in its time zone, never the document's time or UTC. A
-// year further off, or not known, is told of nowhere.
 func TestAccountsTellsOfATokensYearEndingWithin30DaysOrUp(t *testing.T) {
 	now := time.Date(2026, 10, 27, 0, 30, 0, 0, zone)
 	until := func(days int) time.Time { return now.AddDate(0, 0, days).Add(time.Hour).UTC() }
@@ -86,8 +79,6 @@ func TestAccountsTellsOfATokensYearEndingWithin30DaysOrUp(t *testing.T) {
 	}
 }
 
-// What warns, the days left or that the year's up, and the command that
-// makes a new token, are parts of their own, for a drawing to colour.
 func TestATokenNotesWarningAndCommandArePartsOfTheirOwn(t *testing.T) {
 	now := time.Date(2026, 10, 27, 12, 0, 0, 0, zone)
 	for _, tt := range []struct {

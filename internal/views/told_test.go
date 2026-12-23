@@ -29,11 +29,6 @@ func TestARequestToldOfIsInFlightTillItEndsOrIsLost(t *testing.T) {
 	}
 }
 
-// A request told of is filed on the day it arrived, which the stream doesn't
-// tell: the day it was first sent, but the day before where it was sent
-// within moments of midnight, as one arriving at 23:59:58 and sent at
-// 00:00:01 is; none where the stream told of no sending. It's surely filed
-// there where it was sent on that day.
 func TestARequestToldOfIsFiledOnTheDayItMayHaveArrived(t *testing.T) {
 	midnight := october(7, 0, 0)
 	tests := []struct {
@@ -61,13 +56,7 @@ func TestARequestToldOfIsFiledOnTheDayItMayHaveArrived(t *testing.T) {
 	}
 }
 
-// TestWhatOfARequestIsInFlightIsUnknownWhileTheStreamIsntLive holds each
-// view that reads the stream to the one rule of what of it they may trust,
-// the Log's at each of its hard moments: the List's naming and doing, and a
-// session's turns.
 func TestWhatOfARequestIsInFlightIsUnknownWhileTheStreamIsntLive(t *testing.T) {
-	// mover's last line, on work, served the first prompt; the stream told of
-	// its next, the second's, gone out on side and answering as it closed.
 	last := withID("r1", of(ledger.ClassMain, line(mover, opus, "work", "new", october(7, 13, 0), hourUsage)))
 	last.Prompt, last.TotalMS = "p1", 5000
 	sent := october(7, 13, 10)

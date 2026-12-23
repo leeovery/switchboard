@@ -14,9 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// swarmLines are the lines of a day of a great many short sessions, as a
-// swarm of agents makes: two requests each, turn about on four accounts,
-// their answers reading the account's windows as they fill.
 func swarmLines(start time.Time, sessions int) []ledger.Line {
 	first, status := int64(900), 200
 	lines := make([]ledger.Line, 0, 2*sessions)
@@ -40,9 +37,8 @@ func swarmLines(start time.Time, sessions int) []ledger.Line {
 	return lines
 }
 
-// BenchmarkDigestingASwarmsDay times the digest and the head of a finished
-// day of a great many short sessions. Twice the sessions take near four times
-// as long: each one's page shares out its points over the day's every answer.
+// Twice the sessions take near four times as long, as each one's page shares its points over the
+// day's every answer.
 func BenchmarkDigestingASwarmsDay(b *testing.B) {
 	for _, sessions := range []int{1000, 2000, 4000} {
 		b.Run(fmt.Sprintf("%d sessions", sessions), func(b *testing.B) {

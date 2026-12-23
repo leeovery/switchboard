@@ -11,23 +11,17 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// windowsDay is an account's day, of no requests, as a summary of version 2
-// that read its windows gives it: each window's highest use and how far it
-// rose, by key, and its resets and limits.
 type windowsDay struct {
 	highest, rise map[string]float64
 	resets        []ledger.Reset
 	limits        []ledger.Limit
 }
 
-// of is the day as the account's with the given id.
 func (w windowsDay) of(id string) ledger.AccountDay {
 	return ledger.AccountDay{Account: id, Highest: w.highest, Rise: w.rise, Resets: w.resets, Limits: w.limits,
 		SessionIDs: []string{}, MinutesAtCap: new(0), MinutesAtLimit: new(0)}
 }
 
-// worksDays are the summaries of each day from the one with the date first
-// to today's, work's windows as given, by the days' dates.
 func worksDays(first string, given map[string]windowsDay) []ledger.Summary {
 	var days []ledger.Summary
 	for date, w := range given {
@@ -36,10 +30,6 @@ func worksDays(first string, given map[string]windowsDay) []ledger.Summary {
 	return daysFrom(first, days...)
 }
 
-// onThursdays are work's days from Monday 14 September, its week resetting
-// at 10:00 each Thursday: it hit its week's limit on the 30th, the week
-// ending on 1 October, a 5-hour limit on the 15th, and this week's use has
-// reached 25%.
 var onThursdays = worksDays("2026-09-14", map[string]windowsDay{
 	"2026-09-15": {limits: []ledger.Limit{limit("5h", "2026-09-15", "16:00")}},
 	"2026-09-17": {resets: []ledger.Reset{reset("7d", "2026-09-17", "10:00", 0.3)}},
@@ -57,13 +47,9 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 		want       string
 	}{
 		{
-			// A week from a Thursday is nearer the Monday before it. The
-			// first, whose start the days don't give, began a week before
-			// its end, so under the week before the 14th, with the 5-hour
-			// limit in it; the limit of the week is in the week it was
-			// reached in, though the calendar's next began before it. The
-			// week still running, begun on the 1st, is under this week, so
-			// the 28th has none until it ends.
+			// The first week, whose start the days don't give, began a week before its end, so
+			// falls before the 14th. The week begun on the 1st is this week's, so the 28th has
+			// none.
 			name: "weeks from Monday", days: onThursdays, weekStarts: time.Monday,
 			want: `[{"week":"2026-09-14","accounts":[{"account":"work","label":"work","peaks":{"7d":0.6}},{"account":"side","label":"side"},{"all":true,"peaks":{"7d":0.6}}]},` +
 				`{"week":"2026-09-21","accounts":[{"account":"work","label":"work","peaks":{"7d":1},"limits":{"7d":1}},{"account":"side","label":"side"},{"all":true,"peaks":{"7d":1}}]},` +
@@ -72,7 +58,6 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 				`{"all":true,"peaks":{"7d":0.25},"open":["7d"]}]}]`,
 		},
 		{
-			// A week from a Thursday is nearer the Sunday after it.
 			name: "weeks from Sunday", days: onThursdays, weekStarts: time.Sunday,
 			want: `[{"week":"2026-09-13","accounts":[{"account":"work","label":"work","peaks":{"7d":0.3},"limits":{"5h":1}},{"account":"side","label":"side"},{"all":true,"peaks":{"7d":0.3}}]},` +
 				`{"week":"2026-09-20","accounts":[{"account":"work","label":"work","peaks":{"7d":0.6}},{"account":"side","label":"side"},{"all":true,"peaks":{"7d":0.6}}]},` +
@@ -81,10 +66,8 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 				`{"all":true,"peaks":{"7d":0.25},"open":["7d"]}]}]`,
 		},
 		{
-			// Reset by hand on Wednesday the 23rd, the week begun on the
-			// Monday ended then, though a week before its end is nearer the
-			// 14th, and the next began then, ending a week after: two weeks
-			// under the 21st, its peak the higher.
+			// Reset by hand on Wednesday the 23rd: two weeks fall under the 21st, and its peak is
+			// the higher.
 			name: "a week reset by hand", weekStarts: time.Monday,
 			days: worksDays("2026-09-14", map[string]windowsDay{
 				"2026-09-21": {resets: []ledger.Reset{reset("7d", "2026-09-21", "00:30", 0.5)}},
@@ -99,13 +82,8 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 				`{"all":true,"peaks":{"7d":0.1},"open":["7d"]}]}]`,
 		},
 		{
-			// Fable's week resets on Thursdays, the account's on Mondays: a
-			// limit of Fable's is in its own week, under the 21st, though
-			// the account's week it fell in is under the 28th. A 5-hour
-			// window has no weeks, so its limit is in the account's week,
-			// under the 28th, though it fell on the 5th. Both weeks still
-			// running are under this week, neither read since it began, so
-			// neither's peak is known.
+			// Fable's week resets on Thursdays, so its limit is under the 21st though the account's
+			// week it fell in is under the 28th. A 5-hour window has no weeks.
 			name: "a model's own week", weekStarts: time.Monday,
 			days: worksDays("2026-09-21", map[string]windowsDay{
 				"2026-09-21": {resets: []ledger.Reset{reset("7d", "2026-09-21", "00:30", 0.5)}},
@@ -122,10 +100,7 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 				`{"week":"2026-10-05","accounts":[{"account":"work","label":"work","open":["7d","7d_oi"]},{"account":"side","label":"side"},{"all":true,"open":["7d","7d_oi"]}]}]`,
 		},
 		{
-			// The week that reset on the 24th, a day of no requests a summary
-			// of version 2 gave no account, isn't taken for part of the next:
-			// that began a week before its end, and the week before it isn't
-			// known.
+			// The week reset on the 24th isn't part of the next, which began a week before its end.
 			name: "a reset the days don't give", weekStarts: time.Monday,
 			days: worksDays("2026-09-14", map[string]windowsDay{
 				"2026-09-17": {resets: []ledger.Reset{reset("7d", "2026-09-17", "10:00", 0.3)}},
@@ -139,10 +114,8 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 				`{"all":true,"peaks":{"7d":0.2},"open":["7d"]}]}]`,
 		},
 		{
-			// Today's highest is the week before's, 80%: the week begun at
-			// 09:00 rose 15% less the 10% it rose to 80% from yesterday's
-			// 70%. The week that ended is placed under the week before these
-			// days.
+			// Today's highest, 80%, is the ended week's: this one rose 15% less the 10% that week
+			// rose from yesterday's 70%.
 			name: "this week, begun today", weekStarts: time.Monday,
 			days: worksDays("2026-10-05", map[string]windowsDay{
 				"2026-10-06": {highest: map[string]float64{"7d": 0.7}, rise: map[string]float64{"7d": 0.1}},
@@ -170,9 +143,6 @@ func TestWeeksPlaceEachAccountsOwnWeeksUnderTheWeekTheyBeganNearest(t *testing.T
 	}
 }
 
-// summarised are the days from the one with the date first to today's, as
-// the ledger summarises them: of a request of work's at noon on each day with
-// one of the dates requested, and of the readings history read holds.
 func summarised(t *testing.T, first string, requested []string, read historyOf) []ledger.Summary {
 	t.Helper()
 	var days []ledger.Summary
@@ -193,15 +163,12 @@ func summarised(t *testing.T, first string, requested []string, read historyOf) 
 }
 
 func TestAWeekThatResetOnADayOfNoRequestsHasItsPeakFromItsSummary(t *testing.T) {
-	// Work's week resets at 10:00 each Thursday, on the 24th and the 1st, days
-	// it served no request, its use last read the evening before each.
+	// The 24th and the 1st served no request; each was last read the evening before.
 	days := summarised(t, "2026-09-14", []string{"2026-09-21", "2026-09-23", "2026-09-28", "2026-09-30", "2026-10-05"}, historyOf{
 		weekRead("2026-09-21", 0.2, "2026-09-24"), weekRead("2026-09-23", 0.7, "2026-09-24"),
 		weekRead("2026-09-28", 0.3, "2026-10-01"), weekRead("2026-09-30", 0.55, "2026-10-01"),
 		weekRead("2026-10-05", 0.1, "2026-10-08"),
 	})
-	// quiet is the days as version 2 summarised them: those of no requests of
-	// no accounts.
 	quiet := slices.Clone(days)
 	for i, d := range quiet {
 		if !slices.ContainsFunc(d.Accounts, func(a ledger.AccountDay) bool { return len(a.Models) > 0 }) {
@@ -214,8 +181,6 @@ func TestAWeekThatResetOnADayOfNoRequestsHasItsPeakFromItsSummary(t *testing.T) 
 		want string
 	}{
 		{
-			// The week that ended on the 24th began a week before, under the
-			// 14th; the one that ended on the 1st, under the 21st.
 			name: "each reset, and the peak before it, from the quiet day's summary", days: days,
 			want: `[{"week":"2026-09-14","accounts":[{"account":"work","label":"work","peaks":{"7d":0.7}},{"all":true,"peaks":{"7d":0.7}}]},` +
 				`{"week":"2026-09-21","accounts":[{"account":"work","label":"work","peaks":{"7d":0.55}},{"all":true,"peaks":{"7d":0.55}}]},` +
@@ -240,9 +205,6 @@ func TestAWeekThatResetOnADayOfNoRequestsHasItsPeakFromItsSummary(t *testing.T) 
 	}
 }
 
-// weekRead is a reading of work's week at 18:00 on the day with the given
-// date, its use the one given, to reset at 10:00 on the day with the date
-// resets.
 func weekRead(date string, use float64, resets string) readings.Reading {
 	r := reading("work", "7d", date, "18:00", use)
 	r.ResetsAt = onAt(resets, "10:00").UTC()
@@ -250,17 +212,13 @@ func weekRead(date string, use float64, resets string) readings.Reading {
 }
 
 func TestAWeekBegunAfterADipHasItsPeakSoFarFromWhatItRoseToSinceIt(t *testing.T) {
-	// read is a reading of work's week at the clock given on the date given,
-	// to reset on the date resets at the clock given.
 	read := func(date, clock string, use float64, resets, at string) readings.Reading {
 		r := reading("work", "7d", date, clock, use)
 		r.ResetsAt = onAt(resets, at).UTC()
 		return r
 	}
-	// Work's week read 5% yesterday, dipped to nothing this morning, short
-	// of a reset by hand, and began again at noon, at 3% since: this week's
-	// peak so far is yesterday's 5% and today's 3% rise, less the 5% the week
-	// that ended rose to, not the nothing it last read.
+	// This week so far is yesterday's 5% plus today's 3% rise less the 5% the ended week rose to,
+	// not the nothing it last read.
 	days := summarised(t, "2026-10-05", nil, historyOf{
 		read("2026-10-06", "18:00", 0.05, "2026-10-08", "10:00"), read("2026-10-07", "09:00", 0, "2026-10-08", "10:00"),
 		read("2026-10-07", "12:00", 0.03, "2026-10-14", "12:00"),
@@ -275,24 +233,19 @@ func TestAWeekBegunAfterADipHasItsPeakSoFarFromWhatItRoseToSinceIt(t *testing.T)
 
 func TestAWeekStillRunningIsUnderThisWeekAndNeverReplayed(t *testing.T) {
 	saturday := time.Date(2026, 10, 10, 12, 0, 0, 0, time.Local)
-	// worksReset is work's day on which its week reset at the clock given, its
-	// peak the one given.
 	worksReset := func(date, clock string, before float64) ledger.Summary {
 		return day(date, windowsDay{resets: []ledger.Reset{reset("7d", date, clock, before)}}.of("work"))
 	}
 	tests := []struct {
-		name  string
-		now   time.Time
-		days  []ledger.Summary
-		weeks string
-		// replayed is how many weeks the replay judges, and short of them.
+		name            string
+		now             time.Time
+		days            []ledger.Summary
+		weeks           string
 		replayed, short int
 	}{
 		{
-			// Work's week resets at 00:30 each Thursday. The week begun on
-			// the 1st is nearer the 28th, but runs until tomorrow, so it's
-			// this week's, at its limit so far, and the 28th's is to come:
-			// the 21st's alone is replayed.
+			// Resetting at 00:30 on Thursdays: the week begun on the 1st is nearer the 28th but
+			// still running, so only the 21st's is replayed.
 			name: "begun early in its calendar week", now: now,
 			days: daysTo("2026-09-21", now,
 				worksReset("2026-09-24", "00:30", 0.5), worksReset("2026-10-01", "00:30", 1),
@@ -303,11 +256,6 @@ func TestAWeekStillRunningIsUnderThisWeekAndNeverReplayed(t *testing.T) {
 			replayed: 1, short: 1,
 		},
 		{
-			// Read on Saturday the 10th, work's week reset at 18:00 on the
-			// Friday. The week begun then is nearer next week, which these
-			// days don't reach, but it's this week's, in place of the week
-			// that ended then, which shows under this week once it's last
-			// week.
 			name: "begun late in its calendar week, read on a Saturday", now: saturday,
 			days: daysTo("2026-09-28", saturday,
 				worksReset("2026-10-02", "18:00", 0.6), worksReset("2026-10-09", "18:00", 0.8),
@@ -333,9 +281,6 @@ func TestAWeekStillRunningIsUnderThisWeekAndNeverReplayed(t *testing.T) {
 }
 
 func TestTheWeekBeforeTheDaysAskedForGivesTheirWeeksResetsAlone(t *testing.T) {
-	// Work's week reset at 18:00 each Saturday, and it hit a 5-hour limit
-	// and made a request on Friday the 2nd. The days are asked for from
-	// Sunday the 4th, the ledger holding them from the 24th.
 	days := daysFrom("2026-09-24",
 		day("2026-09-26", windowsDay{resets: []ledger.Reset{reset("7d", "2026-09-26", "18:00", 0.5)}}.of("work")),
 		day("2026-10-02", account("work", sent("claude-opus-5-5", 1, inputUsage)),
@@ -347,9 +292,6 @@ func TestTheWeekBeforeTheDaysAskedForGivesTheirWeeksResetsAlone(t *testing.T) {
 	in.From, in.Accounts = on("2026-10-04"), config.Accounts{{ID: "work"}, {ID: "side"}}
 	history := views.NewHistory(in)
 
-	// This week's so far is the week begun on the 3rd's; the week that ended
-	// then, under the 28th, ended before the days asked for, as did side's
-	// limit, and work's request is none of theirs.
 	want := `[{"week":"2026-09-28","accounts":[{"account":"work","label":"work"},{"account":"side","label":"side"},{"all":true}]},` +
 		`{"week":"2026-10-05","accounts":[{"account":"work","label":"work","peaks":{"7d":0.2},"open":["7d"]},{"account":"side","label":"side"},` +
 		`{"all":true,"peaks":{"7d":0.2},"open":["7d"]}]}]`
@@ -366,8 +308,7 @@ func TestAWeekIsPlacedByTheDateItBeganOnAcrossAClockChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Work's week resets at 11:30 UTC each Thursday: 12:30 by London's
-	// clocks in summer time, 11:30 once they go back, on Sunday 25 October.
+	// 11:30 UTC is 12:30 in London's summer time, 11:30 from 25 October.
 	worksReset := func(date string, before float64) ledger.Summary {
 		midnight, _ := time.Parse(time.DateOnly, date)
 		return day(date, windowsDay{resets: []ledger.Reset{{Window: "7d", At: midnight.Add(11*time.Hour + 30*time.Minute), Before: before}}}.of("work"))
@@ -377,8 +318,6 @@ func TestAWeekIsPlacedByTheDateItBeganOnAcrossAClockChange(t *testing.T) {
 		worksReset("2026-10-22", 0.3), worksReset("2026-10-29", 0.6), worksReset("2026-11-05", 0.8)))
 	in.Now, in.Accounts = thursday, config.Accounts{{ID: "work"}}
 
-	// Each Thursday's week is its own calendar week's, either side of the
-	// change, never the one before it under the next.
 	want := `[{"week":"2026-10-19","accounts":[{"account":"work","label":"work","peaks":{"7d":0.6}},{"all":true,"peaks":{"7d":0.6}}]},` +
 		`{"week":"2026-10-26","accounts":[{"account":"work","label":"work","peaks":{"7d":0.8}},{"all":true,"peaks":{"7d":0.8}}]},` +
 		`{"week":"2026-11-02","accounts":[{"account":"work","label":"work","open":["7d"]},{"all":true,"open":["7d"]}]}]`
@@ -393,7 +332,6 @@ func TestEveryAccountsPeakIsTheMeanOfThoseThatHaveOne(t *testing.T) {
 		windowsDay{resets: []ledger.Reset{reset("7d", "2026-10-05", "00:30", 0.6)}}.of("work"),
 	))
 
-	// Spare's week isn't known: it's no peak of none.
 	want := `{"week":"2026-09-28","accounts":[{"account":"work","label":"work","peaks":{"7d":0.6}},{"account":"side","label":"side","peaks":{"7d":0.3}},{"account":"spare","label":"spare"},` +
 		`{"all":true,"peaks":{"7d":0.45}}]}`
 	if got := jsonOf(t, views.NewHistory(input(days)).Weeks[0]); got != want {

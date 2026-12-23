@@ -11,17 +11,9 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// SessionDays are the sessions of each day from the first read to today, as
-// Projects reads them: each day before today's as its head's side holds its
-// sessions, else as its lines fold them, as DaySessionsOn reads a day, read
-// once; and today's folded from its lines as the ledger's tail gives them,
-// what each session spent by the hour too, and how many times the fold took
-// lines in or began afresh. first is the date of the first day
-// ReadSessionDays read, and begun are the first requests of the sessions
-// that ran into it, by their ids, as it walks back for them; lines, where
-// the ledger's lines began as it read, as linesBegunIn has it, a day's
-// sessions kept only as long as its lines. It's a value: each change gives
-// another, sharing nothing it changes with it.
+// SessionDays are each day's sessions from the first day read to today: days gone from a head's
+// side or their lines, read once, and today folded from the ledger's tail. It's a value: each
+// change shares nothing it changes with the last.
 type SessionDays struct {
 	days  []sessionDay
 	today LedgerDay
@@ -32,10 +24,8 @@ type SessionDays struct {
 	lines Begun
 }
 
-// sessionDay is a day gone's sessions, by its date, and when they were read
-// whole; owed where they're what the tail gave of it before the day turned,
-// its lines after the tail's last read unread, till they're read again
-// whole, as Owed has it, read whole at no time.
+// owed marks a day holding only what the tail gave before the day turned, its later lines unread,
+// till Tailed gets it read again whole. Its at is zero.
 type sessionDay struct {
 	date     string
 	sessions []DaySession
@@ -43,27 +33,17 @@ type sessionDay struct {
 	owed     bool
 }
 
-// todaysSessions is a fold of today's sessions of no line yet, as
-// hourlySessions has it, as the List tells today's, keeping the keys of the
-// lines it takes, as it takes a read of the tail at a time.
 func todaysSessions() daySessions {
 	d := hourlySessions()
 	d.keys = make(map[turnKey]int)
 	return d
 }
 
-// startedBack is how many days before the first it reads ReadSessionDays
-// walks back, at most, for when a session running into it began.
+// startedBack caps how many days ReadSessionDays walks back for when a session began.
 const startedBack = 31
 
-// ReadSessionDays reads the sessions of each day from from's to the day
-// before now's in the pool read p, oldest first, as DaySessionsOn reads
-// each: of today's none yet, for the ledger's tail to give, as Tailed takes
-// them, or as Joined joins the days read to those the tail fed. It walks
-// back from the day before from's, as begunBefore has it, for when the
-// sessions running into the first day began, so a session's start is its
-// first request in the pool wherever it fell. Each day is read whole at
-// now, and where the ledger's lines begin, as linesBegunIn has it.
+// Today is left empty, for Tailed or Joined to fill. It walks back before from's day so a session's
+// start is its first request in the pool, wherever that fell.
 func ReadSessionDays(l Ledger, from, now time.Time, p PoolRead) SessionDays {
 	d := SessionDays{today: Today(now), held: todaysSessions(), first: dayfile.DateOf(from)}
 	for _, date := range dayfile.Span(from, dayfile.DayStart(now.Local(), -1)) {
@@ -78,12 +58,8 @@ func ReadSessionDays(l Ledger, from, now time.Time, p PoolRead) SessionDays {
 	return d
 }
 
-// begunBefore are the first requests in the pool read p of the sessions
-// that ran into the day after the one day starts, by their ids, as
-// DaySessionsOn reads each day from day's back, while any of them ran on the
-// day after it, startedBack days at most: those of the sessions given where
-// some are, as of a day read, else of every session of day's, as of today,
-// whose sessions the tail gives.
+// While read is false, after is unused and every session of the day is followed, as for today,
+// whose sessions only the tail gives.
 func begunBefore(l Ledger, p PoolRead, day time.Time, after []DaySession, read bool) map[string]time.Time {
 	var running map[string]bool
 	if read {
@@ -111,14 +87,10 @@ func begunBefore(l Ledger, p PoolRead, day time.Time, after []DaySession, read b
 	return begun
 }
 
-// Owed are the dates of the days before now's d needs read again whole,
-// oldest first: each it holds owed, as sessionDay's owed has it; and where
-// the day has turned since d's today, the day it followed then, its lines
-// after the tail's last read unread, and each after it before now's, none
-// of whose lines it read. The caller reads each, and hands Tailed every
-// date it read, as read, with the lines of each, as late, a day of no lines
-// read none, so a day read stops being owed whatever it held. A watch doing
-// so for each read of the tail loses no line of a day that turns.
+// Owed are the days gone to read again whole: those held owed, and, once the day has turned, the
+// day followed till then and each after it. The caller hands Tailed every date it read as read, a
+// day with no lines too, so it stops being owed. Done at each read of the tail, no line of a day
+// that turns is lost.
 func (d SessionDays) Owed(now time.Time) []string {
 	var owed []string
 	for _, day := range d.days {
@@ -133,18 +105,9 @@ func (d SessionDays) Owed(now time.Time) []string {
 	return slices.Compact(owed)
 }
 
-// Tailed is d at now, given what the ledger's tail read, of which it takes
-// the lines of the pool read p alone, as p's Held has them: gained, today's
-// lines gained since its mark, every one of today's where afresh says, as
-// Ledger's Today gives them; read, the dates of the days before today it
-// read again whole, as Owed names the days d needs; and late, their lines,
-// by their dates, none of a day of none. Where the day has turned since d's
-// today, what d folded of it is kept as that day's, owed, so none of its
-// lines is lost or taken twice, and each day after it before today's is
-// owed too; and each day read, or late gives, is folded afresh of its
-// lines, whole, read at now, in place of what d held of it, owed no more,
-// whatever it held. Lines gained that arrived on another day than today are
-// the late read's of their day, and are passed over.
+// When the day has turned, today's fold is kept as that day's, owed, so no line is lost or taken
+// twice. A day read again replaces what was held. Gained lines that arrived on another day are
+// dropped, as that day's late read gives them.
 func (d SessionDays) Tailed(gained []ledger.Held, afresh bool, read []string, late map[string][]ledger.Held, now time.Time, p PoolRead) SessionDays {
 	today := Today(now)
 	switch {
@@ -171,27 +134,16 @@ func (d SessionDays) Tailed(gained []ledger.Held, afresh bool, read []string, la
 	return d
 }
 
-// Told reports whether d tells otherwise of the sessions than was, the days
-// it was fed from: today another day, or its fold having taken lines in or
-// begun afresh since, or a day gone held of another read, or another day
-// held, or one let go of.
 func (d SessionDays) Told(was SessionDays) bool {
 	return d.today.Date != was.today.Date || d.folds != was.folds || !slices.EqualFunc(d.days, was.days, sameRead)
 }
 
-// sameRead reports whether a and b are the same read of the same day.
 func sameRead(a, b sessionDay) bool {
 	return a.date == b.date && a.at.Equal(b.at) && a.owed == b.owed
 }
 
-// Joined is the days read, as ReadSessionDays reads them, joined to d, the
-// days the ledger's tail fed, as Tailed takes its reads: of each day either
-// holds, the copy read later, d's where they were read alike, an owed day
-// read whole at no time; today's sessions d's, never read's; and the first
-// requests of the sessions running into the first day read read's, as it
-// walked back for them. So a read landing after a read of the tail never
-// stands for what the tail gave meanwhile, nor the tail's copy of a day
-// for a read of it since.
+// Of each day the copy read later wins, and today is always the tail's. So a full read landing
+// after a read of the tail never undoes what the tail gave meanwhile.
 func (d SessionDays) Joined(read SessionDays) SessionDays {
 	joined := read
 	joined.today, joined.held = d.today, d.held
@@ -203,25 +155,15 @@ func (d SessionDays) Joined(read SessionDays) SessionDays {
 	return joined
 }
 
-// Without is d, the days the ledger's tail fed, without those read stands
-// for, as Joined joins them: each day before the first read reads, and each
-// read holds of a later read.
 func (d SessionDays) Without(read SessionDays) SessionDays {
 	d.days = slices.DeleteFunc(slices.Clone(d.days), func(day sessionDay) bool { return day.date < read.first || read.readLater(day) })
 	return d
 }
 
-// From is d, the days read, as ReadSessionDays reads them, first reading
-// from's day, where that's later than the first d reads: none of the days
-// before it held, and begun the first requests of the sessions that ran on
-// the day before it, as d and tailed, the days the ledger's tail fed,
-// joined hold that day, each the earliest the joined days hold before it
-// or d's walk back found, as startedBefore has them, so a session running
-// into the first day still starts at its first request. That can be
-// earlier than a read from from's day finds, which walks back 31 days at
-// most, and no further than a session ran every day: the truer start, so
-// it's kept. d as it is otherwise. tailed lets go of the days before it
-// once Without is given the result.
+// From drops the days before from's, keeping the starts of sessions that run into it from the
+// joined days and d's walk back. That start can be earlier than a fresh read's, which walks back
+// startedBack days at most, and it's the truer one. Call Without with the result before tailed
+// drops those days.
 func (d SessionDays) From(from time.Time, tailed SessionDays) SessionDays {
 	first := dayfile.DateOf(from)
 	if first <= d.first {
@@ -240,9 +182,6 @@ func (d SessionDays) From(from time.Time, tailed SessionDays) SessionDays {
 	return d
 }
 
-// ranOn are the ids of the sessions d holds of the day with the given date:
-// of the day its fold of the tail is of, as the fold holds them, else of a
-// day gone, as its records hold them.
 func (d SessionDays) ranOn(date string) []string {
 	if date == d.today.Date {
 		return slices.Collect(maps.Keys(d.held.held))
@@ -258,7 +197,6 @@ func (d SessionDays) ranOn(date string) []string {
 	return ids
 }
 
-// Dates are the dates of the days gone d holds, oldest first.
 func (d SessionDays) Dates() []string {
 	dates := make([]string, len(d.days))
 	for i, day := range d.days {
@@ -267,30 +205,21 @@ func (d SessionDays) Dates() []string {
 	return dates
 }
 
-// readLater reports whether d holds the day of day's date read whole later
-// than day was.
 func (d SessionDays) readLater(day sessionDay) bool {
 	i, found := dayAt(d.days, day.date)
 	return found && d.days[i].at.After(day.at)
 }
 
-// TodayAlone is d's fold of today's sessions alone, and how many times it
-// took lines in or began afresh, so Told sees each; the days gone it holds
-// let go of, so it owes none of them a read.
 func (d SessionDays) TodayAlone() SessionDays {
 	return SessionDays{today: d.today, held: d.held, folds: d.folds}
 }
 
-// turned reports whether the day has turned at now since d's today, the
-// day its fold of the tail is of: never of d read of no day, nor where the
-// clock was set back, where Tailed folds today afresh.
+// A clock set back doesn't count as a turn: Tailed just folds today afresh.
 func (d SessionDays) turned(now time.Time) bool {
 	return d.today.Date != "" && d.today.Date < Today(now).Date
 }
 
-// withDay is days, oldest first, with day in place of the one of its date,
-// or among them where they hold none: afresh, so days, and any copy of
-// them, never see it.
+// It returns a copy, so no earlier value sees the change.
 func withDay(days []sessionDay, day sessionDay) []sessionDay {
 	i, found := dayAt(days, day.date)
 	days = slices.Clone(days)
@@ -301,8 +230,6 @@ func withDay(days []sessionDay, day sessionDay) []sessionDay {
 	return slices.Insert(days, i, day)
 }
 
-// dayAt is where the day with the given date is among days, oldest first,
-// or would be, reporting whether it is.
 func dayAt(days []sessionDay, date string) (int, bool) {
 	return slices.BinarySearchFunc(days, date, func(d sessionDay, date string) int { return strings.Compare(d.date, date) })
 }

@@ -12,8 +12,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The ids sessions are named among in the naming's tests: the first three
-// start 5b0e, and the third is that whole.
+// The first three start 5b0e, and the third is that whole.
 const startsFirst, startsSecond, startsWhole, startsNone = "5b0e7c1a", "5b0e9d33", "5b0e", "18bb2c41"
 
 func TestASessionIsNamedByAsMuchOfItsIdAsIsUnique(t *testing.T) {
@@ -64,12 +63,8 @@ func TestASessionTheRouterListsIsNamedAmongThemListedAsStatusListsThem(t *testin
 
 func TestTheLinesOfASessionNamedAreHeldOneSessionAtMost(t *testing.T) {
 	tests := []struct {
-		name string
-		// sessions are the sessions of the lines read, in order, each line's
-		// request its index.
-		sessions []string
-		// held are the requests whose lines are the session's, once every
-		// line is read, and several those it starts, where it starts several.
+		name          string
+		sessions      []string
 		held, several []string
 	}{
 		{name: "the first session's whose id it starts, while it starts no other's", sessions: []string{startsFirst, startsNone, startsFirst}, held: []string{"0", "2"}},

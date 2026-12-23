@@ -11,10 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Runway's COMING UP is the moment's, filtered: an account back from every
-// request, never from a model's own window; the run-outs and resets of the
-// windows every model shares, the 5-hour's and the weeks'; and no prime.
-// What it keeps stays in the moment's order.
 func TestRunwaysComingUpIsTheMomentsBacksAndItsSharedWindows(t *testing.T) {
 	at := func(minutes int) time.Time { return statustest.Built.Add(time.Duration(minutes) * time.Minute) }
 	back := status.Upcoming{At: at(10), Account: "work", Kind: status.UpcomingBack}

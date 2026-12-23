@@ -6,11 +6,6 @@ import (
 	"time"
 )
 
-// A request told of may have its line filed on the day FiledOn gives, and
-// on the day it was sent on where that's another: so of one sent within
-// moments after midnight, the day before and the day; of one sent at any
-// other time, the day it was sent on alone; none where the stream told of
-// no sending.
 func TestARequestsLineMayBeFiledOnTheDayItArrivedOrWasSentOn(t *testing.T) {
 	midnight := time.Date(2026, 10, 7, 0, 0, 0, 0, time.Local)
 	tests := []struct {

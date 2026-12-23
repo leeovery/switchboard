@@ -20,15 +20,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// liveOf is what the look gives the List beside its lines.
 func liveOf(look viewstest.SessionsLook) views.ListLive {
 	return views.ListLive{Running: look.Sessions, Unlisted: look.Unlisted, Stream: look.Stream, Now: look.Now}
 }
 
-// walked is a look as the watch takes it, after the looks before it: its
-// moment; the store holding the List, as its first look read it, fed since
-// as the ledger's tail grows; the sessions read whole at the look; its
-// calls; and the board kept.
 type walked struct {
 	look  viewstest.SessionsLook
 	m     status.Moment
@@ -38,11 +33,6 @@ type walked struct {
 	board views.Patched
 }
 
-// walk takes the moment's looks in turn, as the watch does: the store
-// holding the List as its first look reads the ledger, then fed what the
-// ledger gained by each look, as tailed feeds it, reading whole the sessions
-// it wants that it doesn't hold; the calls built of what it holds; and the
-// board patched from the last look's.
 func walk(t *testing.T, sm viewstest.SessionsMoment) []walked {
 	t.Helper()
 	first := sm.Looks[0]
@@ -70,8 +60,6 @@ func walk(t *testing.T, sm viewstest.SessionsMoment) []walked {
 	return walks
 }
 
-// idsAsked is a ledger that notes the ids of the sessions each read of them
-// whole asks for, or, of one that reads today's too, gives.
 type idsAsked struct {
 	views.LedgerSessions
 	asked []string
@@ -88,10 +76,6 @@ func (l *idsAsked) SessionsOf(in ledger.RoutedIn, ids []string, rest func(string
 	return l.LedgerSessions.SessionsOf(in, ids, rest, take)
 }
 
-// tailed is held fed, through l, at the look, the lines gained since the
-// last, as a read of the ledger's tail at its now gives them: today's
-// gained, and each day before today's that gained lines read again whole,
-// as the tail reads a late day, as the List wants them.
 func tailed(held views.HeldSessions, l views.LedgerSessions, look viewstest.SessionsLook, gained []ledger.Line) views.HeldSessions {
 	today := views.Today(look.Now)
 	var gainedToday []ledger.Held
@@ -112,7 +96,6 @@ func tailed(held views.HeldSessions, l views.LedgerSessions, look viewstest.Sess
 	return held
 }
 
-// boardSaid says an account's line as SessionsLook's Board says it.
 func boardSaid(l views.PatchedLine) string {
 	var said []string
 	for _, c := range l.Calls {
@@ -124,7 +107,6 @@ func boardSaid(l views.PatchedLine) string {
 	return strings.Join(said, " ")
 }
 
-// callSaid says a call at now as SessionsLook's Calls say it.
 func callSaid(c views.Call, now time.Time) string {
 	said := c.Activity.Said(now)
 	if c.From != "" {
@@ -140,8 +122,6 @@ func callSaid(c views.Call, now time.Time) string {
 	return said + " · " + cmp.Or(c.Dir, "no dir") + " · " + works
 }
 
-// callsSaid say each call at now, by its session's shown id and its
-// account.
 func callsSaid(calls []views.Call, now time.Time) map[string]string {
 	said := make(map[string]string, len(calls))
 	for _, c := range calls {
@@ -150,8 +130,6 @@ func callsSaid(calls []views.Call, now time.Time) map[string]string {
 	return said
 }
 
-// listSaid says the List's sessions at now as SessionsLook's List says
-// them.
 func listSaid(list views.SessionList, now time.Time) []string {
 	said := []string{}
 	for _, s := range list.Sessions {
@@ -164,13 +142,10 @@ func listSaid(list views.SessionList, now time.Time) []string {
 	return said
 }
 
-// todaySaid says the List's today line as SessionsLook's Today says it.
 func todaySaid(today views.SessionsToday) string {
 	return fmt.Sprintf("%d sessions · %d requests", today.Sessions, today.Requests)
 }
 
-// eachLook runs check at each look of each of Sessions' hard moments, as
-// walk takes them, a subtest a look.
 func eachLook(t *testing.T, check func(t *testing.T, w walked)) {
 	for _, sm := range viewstest.SessionsMoments() {
 		t.Run(sm.Name, func(t *testing.T) {
@@ -201,7 +176,6 @@ func TestTheCallsAtEachOfSessionsHardMoments(t *testing.T) {
 	})
 }
 
-// byKey says what each key says, a line each, in the order of the keys.
 func byKey(said map[string]string) string {
 	var lines []string
 	for _, key := range slices.Sorted(maps.Keys(said)) {
@@ -226,10 +200,6 @@ func TestTheListAtEachOfSessionsHardMoments(t *testing.T) {
 	})
 }
 
-// The List of the store, fed each look's gain as the tail gives it, is the
-// List of a store fed every line whole, as ListSessions builds it, at every
-// look: midnight, a session started yesterday with no line today, and
-// probing among them.
 func TestTheListHeldIsTheListBuiltAfreshOfTheSameLinesAtEveryLook(t *testing.T) {
 	eachLook(t, func(t *testing.T, w walked) {
 		got := w.held.List(liveOf(w.look))
@@ -241,9 +211,6 @@ func TestTheListHeldIsTheListBuiltAfreshOfTheSameLinesAtEveryLook(t *testing.T) 
 	})
 }
 
-// The calls are RunningOf's rows, each session's on each account its models
-// go to, in its order, so SESSIONS, Detail and the Switchboard never
-// disagree; and each line holds a call for each row ROUTING counts.
 func TestTheCallsAreRunningOfsRowsAndTheBoardROUTINGsCounts(t *testing.T) {
 	eachLook(t, func(t *testing.T, w walked) {
 		running := views.RunningOf(w.m, views.ListLive{Running: w.look.Sessions, Unlisted: w.look.Unlisted, Stream: w.look.Stream}, w.held)
@@ -263,12 +230,6 @@ func TestTheCallsAreRunningOfsRowsAndTheBoardROUTINGsCounts(t *testing.T) {
 	})
 }
 
-// The List's running are the sessions the calls name, each once; and of a
-// session on one account, the List and its call agree: the account it's
-// on, the model it's named by, and why that model is there, as the List
-// gives its reason and since when, what it's doing, and the move that
-// brought it there, where the List's lines tell of it, or else the stream
-// alone told of it, its line yet to come.
 func TestTheListAndTheCallsAgreeOnTheSessionsRunning(t *testing.T) {
 	eachLook(t, func(t *testing.T, w walked) {
 		list := w.held.List(liveOf(w.look))
@@ -312,10 +273,6 @@ func TestTheListAndTheCallsAgreeOnTheSessionsRunning(t *testing.T) {
 	})
 }
 
-// Each session the List lists runs on its page as it does on the List, and
-// as the Switchboard has a call of it, and is doing what the List says, as
-// last known where the List says so, whether the router lists it, or, while
-// it doesn't answer, its last listing did, however long ago.
 func TestASessionsPageRunsAsTheListAndTheSwitchboardHaveIt(t *testing.T) {
 	eachLook(t, func(t *testing.T, w walked) {
 		for _, s := range w.held.List(liveOf(w.look)).Sessions {
@@ -331,9 +288,6 @@ func TestASessionsPageRunsAsTheListAndTheSwitchboardHaveIt(t *testing.T) {
 	})
 }
 
-// A session running by its listing names every model the listing gives it,
-// cold ones too, on the List and its page, as the router lists a session:
-// whether the router answers, or the listing is the last it gave.
 func TestARunningSessionKeepsEveryModelItsListingGives(t *testing.T) {
 	modelsOf := func(models []views.SessionModel) []string {
 		var named []string
@@ -363,15 +317,10 @@ func TestARunningSessionKeepsEveryModelItsListingGives(t *testing.T) {
 	})
 }
 
-// toldMoved reports whether the stream s told of the session with the
-// given id moving from one account to another.
 func toldMoved(s views.Stream, session, from, to string) bool {
 	return slices.ContainsFunc(s.Moves, func(m views.Moved) bool { return m.Session == session && m.From == from && m.To == to })
 }
 
-// logPanelOf are the sessions the Log's panel lists at now, its read of the
-// lines given, oldest first, holding today's, of the sessions the router
-// lists, running, unlisted saying none does, and what the stream told.
 func logPanelOf(lines []ledger.Line, running []status.Session, unlisted bool, stream views.Stream, now time.Time) []views.LogSession {
 	today := views.Today(now)
 	var todays []ledger.Held
@@ -387,8 +336,6 @@ func logPanelOf(lines []ledger.Line, running []status.Session, unlisted bool, st
 	})
 }
 
-// The Log's panel lists today's sessions as the List does: each it lists is
-// the List's, and the List's others run with no request today.
 func TestTheLogsSessionsAreTheListsOfToday(t *testing.T) {
 	eachLook(t, func(t *testing.T, w walked) {
 		logged := logPanelOf(w.look.Lines, w.look.Sessions, w.look.Unlisted, w.look.Stream, w.look.Now)
@@ -409,8 +356,6 @@ func TestTheLogsSessionsAreTheListsOfToday(t *testing.T) {
 	})
 }
 
-// Each session is read whole once, as the List first lists it, its start
-// found then, and never again, the lines of each look all placed.
 func TestEachSessionTheListHoldsIsReadWholeOnce(t *testing.T) {
 	for _, sm := range viewstest.SessionsMoments() {
 		t.Run(sm.Name, func(t *testing.T) {

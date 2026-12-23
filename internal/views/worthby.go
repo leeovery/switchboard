@@ -8,37 +8,25 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// BucketUnit is what a bucket of a chart over a period spans: an hour, two
-// hours, a day, a week or a month.
 type BucketUnit int
 
 const (
-	// ByHour is an hour of today, by the local clock.
 	ByHour BucketUnit = iota
-	// ByTwoHours is two hours of today, by the local clock, from midnight.
 	ByTwoHours
-	// ByDay is a local day.
 	ByDay
-	// ByWeek is a calendar week, from the day weeks start on.
 	ByWeek
-	// ByMonth is a calendar month.
 	ByMonth
 )
 
-// Bucket is a span a chart's column is of: when it starts, as dayfile.Civil
-// gives a day, or of an hour's, as hourBuckets has it; its name, as "14",
-// "Wed", "17 Aug" or "Sep"; and what its axis names it, "" where nothing.
+// Start is as dayfile.Civil gives a day, or for an hour, as hourBuckets gives it.
 type Bucket struct {
 	Start time.Time
 	Label string
 	Axis  string
 }
 
-// WorthBy is worth over a period in buckets, oldest first, as WORTH BY
-// draws it: what each spans; each bucket; the index of the one worth most,
-// the first of any that tie, -1 where none is worth anything; how many of
-// the last are still to come, as a week's days after today are; and whether
-// the period is gone, ending before today, so none is now's.
+// Peak is -1 where nothing is worth anything. ToCome counts the last buckets still to come. A gone
+// period has none that is now's.
 type WorthBy struct {
 	Unit    BucketUnit
 	Buckets []WorthBucket
@@ -47,18 +35,11 @@ type WorthBy struct {
 	Gone    bool
 }
 
-// WorthBucket is a bucket of WORTH BY, and what the requests in it were
-// worth.
 type WorthBucket struct {
 	Bucket
 	Worth
 }
 
-// PeakNamed names WORTH BY's peak bucket, as the line under it says it: an
-// hour by its start, "14:00"; two hours by their span, "14:00–16:00"; a day
-// by its name, "Wed"; a week by its first day, "week of 17 Aug"; a month by
-// its name, "Sep", or with its year, "Oct 2026", where another bucket has
-// its name; "" where there's no peak.
 func (by WorthBy) PeakNamed() string {
 	if by.Peak < 0 {
 		return ""
@@ -80,7 +61,6 @@ func (by WorthBy) PeakNamed() string {
 	return b.Label
 }
 
-// named is how many of the buckets have the name given.
 func (by WorthBy) named(label string) int {
 	n := 0
 	for _, b := range by.Buckets {
@@ -91,9 +71,6 @@ func (by WorthBy) named(label string) int {
 	return n
 }
 
-// Now is the index of the bucket now falls in, the last of those not still
-// to come, as the axis picks its name out: -1 where all are to come, or
-// the period is gone, as none of its buckets is now's.
 func (by WorthBy) Now() int {
 	if by.Gone {
 		return -1
@@ -101,14 +78,9 @@ func (by WorthBy) Now() int {
 	return len(by.Buckets) - 1 - by.ToCome
 }
 
-// WorthCharts are worth over a period in each bucket WORTH BY may chart it
-// in, as worthCharts has them, the finest first, for a drawing to take the
-// finest that fits it.
+// The finest first.
 type WorthCharts []WorthBy
 
-// Fitting is the finest of the charts whose count of buckets fits reports
-// fits, else the coarsest: the zero WorthBy, with no peak, where there are
-// none.
 func (c WorthCharts) Fitting(fits func(buckets int) bool) WorthBy {
 	for _, by := range c {
 		if fits(len(by.Buckets)) {
@@ -118,8 +90,6 @@ func (c WorthCharts) Fitting(fits func(buckets int) bool) WorthBy {
 	return c.Coarsest()
 }
 
-// Coarsest is the coarsest of the charts: the zero WorthBy, with no peak,
-// where there are none.
 func (c WorthCharts) Coarsest() WorthBy {
 	if len(c) == 0 {
 		return WorthBy{Peak: -1}
@@ -127,44 +97,26 @@ func (c WorthCharts) Coarsest() WorthBy {
 	return c[len(c)-1]
 }
 
-// dayWorths are what requests were worth each local day, by its date.
 type dayWorths map[string]Worth
 
-// add adds w to the day with the given date's worth.
 func (d dayWorths) add(date string, w Worth) {
 	day := d[date]
 	day.add(w)
 	d[date] = day
 }
 
-// BucketsMost are the most buckets the coarsest of any period's charts has,
-// as worthCharts has them, so a drawing that fits so many fits every
-// period's: the last 12 weeks' weeks, or the last 12 months' months, where
-// either begins partway through its first.
+// The most a coarsest chart has: 12 weeks or 12 months begun part-way through the first.
 const BucketsMost = 13
 
-// hoursSpanned are the hours a bucket ByTwoHours spans.
 const hoursSpanned = 2
 
-// hourWorths are what a local day's requests were worth each hour, as a
-// fold of its lines has them: the day's date, and each local hour's worth,
-// from midnight.
 type hourWorths struct {
 	date  string
 	worth [24]Worth
 }
 
-// worthCharts are the worth of days, and of a day's hours, where they're
-// given, over the period at now, weeks starting on the day given, from the
-// day the work they're of began at began, where that's within it, as
-// begunFrom has it, so no chart shows days before it as days of none, in
-// the buckets WORTH BY may chart it in, the finest first, the coarsest of
-// no more than BucketsMost: a day's by hour and by two hours, where the
-// hours given are its own, as hourly has it, and the work had begun by it,
-// else by the day, as of a day before the work, none of whose hours are
-// counted; this week's by day; 30 days' and 12 weeks' by day and by week;
-// and 12 months' by week and by month. A period gone's charts are gone, so
-// none of their buckets is now's, and none is to come.
+// Days before the work began aren't charted, so they don't read as days of nothing. A day is
+// charted by hours only if the hours are its own and the work had begun by it.
 func worthCharts(period Period, now time.Time, starts time.Weekday, began time.Time, days dayWorths, hours *hourWorths) WorthCharts {
 	today := dayfile.CivilOf(now)
 	span := period.spanAt(today, starts)
@@ -187,18 +139,11 @@ func worthCharts(period Period, now time.Time, starts time.Weekday, began time.T
 	return charts
 }
 
-// hourly reports whether the period's worth is charted by the hour of the
-// day with the date given, at now, weeks starting on the day given: where
-// the period is that day, today or a day gone, as Day has it, as a day's
-// hours are its own alone, so today's hours never chart a day gone.
 func (p Period) hourly(date string, now time.Time, starts time.Weekday) bool {
 	day, _, ok := p.Day(now, starts)
 	return ok && day == date
 }
 
-// byHour is a day's worth by the local hour, as hours hold it, as
-// hourBuckets names them, now given: those starting after now still to
-// come, as today's are, and none of a day gone.
 func byHour(hours hourWorths, now time.Time) WorthBy {
 	on, _, _ := dayfile.Day(hours.date)
 	heads := hourBuckets(on)
@@ -212,9 +157,6 @@ func byHour(hours hourWorths, now time.Time) WorthBy {
 	return peaked(by)
 }
 
-// byTwoHours is a day's worth by hour, as byHour has it, by two hours from
-// midnight: each pair's worth together, starting as its first hour does
-// and named as it is.
 func byTwoHours(hourly WorthBy) WorthBy {
 	by := WorthBy{Unit: ByTwoHours, Buckets: make([]WorthBucket, len(hourly.Buckets)/hoursSpanned), ToCome: hourly.ToCome / hoursSpanned}
 	for h, b := range hourly.Buckets {
@@ -227,10 +169,6 @@ func byTwoHours(hourly WorthBy) WorthBy {
 	return peaked(by)
 }
 
-// by is the worth of the days from first to last, each as dayfile.Civil
-// gives a day, today given, in the buckets given, oldest first, each of the
-// unit given: each bucket's the worth of its days from first, up to the next
-// bucket's start, and to last; those starting after today still to come.
 func (d dayWorths) by(unit BucketUnit, heads []Bucket, first, last, today time.Time) WorthBy {
 	by := WorthBy{Unit: unit, Buckets: make([]WorthBucket, len(heads))}
 	for i, b := range heads {
@@ -249,8 +187,6 @@ func (d dayWorths) by(unit BucketUnit, heads []Bucket, first, last, today time.T
 	return peaked(by)
 }
 
-// peaked is by with its peak found: the first of the buckets worth most,
-// -1 where none is worth anything.
 func peaked(by WorthBy) WorthBy {
 	by.Peak = -1
 	for i, b := range by.Buckets {
@@ -261,10 +197,7 @@ func peaked(by WorthBy) WorthBy {
 	return by
 }
 
-// hourBuckets are the hours of the local day t falls on, each named, on the
-// axis too, "00" to "23", each starting as the day's clocks first read it,
-// or went forward over it, as dayfile.TimeOfDay has it, so an hour a clock
-// change repeats is one bucket, and one it skips starts with the next.
+// An hour a clock change repeats is one bucket, and one it skips starts with the next.
 func hourBuckets(t time.Time) []Bucket {
 	heads := make([]Bucket, 24)
 	for h := range heads {
@@ -274,9 +207,6 @@ func hourBuckets(t time.Time) []Bucket {
 	return heads
 }
 
-// dayBuckets are the days from first to last, each as dayfile.Civil gives a
-// day: each named, on the axis too, by its weekday where they're a week or
-// fewer, else by its date, as "21 Sep".
 func dayBuckets(first, last time.Time) []Bucket {
 	named := prose.DayMonth
 	if last.Sub(first) < 7*24*time.Hour {
@@ -289,11 +219,6 @@ func dayBuckets(first, last time.Time) []Bucket {
 	return heads
 }
 
-// weekBuckets are the calendar weeks from the one first falls in to the one
-// last does, each as dayfile.Civil gives a day, weeks starting on the day
-// given: each named by its first day's date, as "17 Aug", the axis naming
-// the month of the first of its days from first, as "Aug", where it's
-// another than the week before's.
 func weekBuckets(first, last time.Time, starts time.Weekday) []Bucket {
 	var heads []Bucket
 	month := ""
@@ -307,9 +232,6 @@ func weekBuckets(first, last time.Time, starts time.Weekday) []Bucket {
 	return heads
 }
 
-// monthBuckets are the calendar months from the one first falls in to the
-// one last does, each as dayfile.Civil gives a day, each starting on its
-// first day and named, on the axis too, as "Sep".
 func monthBuckets(first, last time.Time) []Bucket {
 	var heads []Bucket
 	for month := first.AddDate(0, 0, 1-first.Day()); !month.After(last); month = month.AddDate(0, 1, 0) {

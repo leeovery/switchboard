@@ -7,10 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dayfile"
 )
 
-// Every period's coarsest chart has no more than BucketsMost buckets, on
-// any day of the year, weeks starting on any day, today's with its hours
-// given or not, so a drawing that fits so many fits every period's; and it
-// reaches BucketsMost, as the constant says.
 func TestEveryPeriodsCoarsestChartHoldsBucketsMostAtMost(t *testing.T) {
 	most := 0
 	for day := range 366 {

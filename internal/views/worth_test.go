@@ -8,15 +8,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// usd is an amount of dollars, as the ledger counts money.
 func usd(dollars float64) *ledger.Picodollars {
 	p := ledger.Picodollars(math.Round(dollars * 1e12))
 	return &p
 }
 
-// A worth to the cent is the Log's: under half a cent but more than none
-// reads "<$0.01", not as nothing; unpriced where all is; a + after it where
-// part is.
 func TestAWorthIsSaidToTheCent(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -43,8 +39,6 @@ func TestAWorthIsSaidToTheCent(t *testing.T) {
 	}
 }
 
-// A worth to the cent summed over a period sets its thousands apart, and
-// says the rest as Cents does.
 func TestAWorthIsSaidToTheCentItsThousandsSetApart(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -66,9 +60,6 @@ func TestAWorthIsSaidToTheCentItsThousandsSetApart(t *testing.T) {
 	}
 }
 
-// A worth to the dollar is History's: its thousands set apart, a + after it
-// where part is unpriced, unpriced where all is, and nothing for none, which
-// each surface says its own way.
 func TestAWorthIsSaidToTheDollar(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -90,8 +81,6 @@ func TestAWorthIsSaidToTheDollar(t *testing.T) {
 	}
 }
 
-// A worth rounded is to the cent under $100, as $48.20, and to the dollar
-// from it, as $239, a + where part is unpriced either way.
 func TestAWorthRoundedIsToTheCentUnderAHundredDollars(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -115,8 +104,6 @@ func TestAWorthRoundedIsToTheCentUnderAHundredDollars(t *testing.T) {
 	}
 }
 
-// A plan's price a month is to the dollar, its thousands set apart; a plan
-// whose price isn't known says none.
 func TestAPlansPriceAMonthSetsItsThousandsApart(t *testing.T) {
 	tests := []struct {
 		name string
@@ -139,8 +126,6 @@ func TestAPlansPriceAMonthSetsItsThousandsApart(t *testing.T) {
 	}
 }
 
-// A week's peak is a whole percentage, a week still running's marked as so
-// far.
 func TestAWeeksPeakIsMarkedSoFarWhileItsWeekRuns(t *testing.T) {
 	tests := []struct {
 		share float64

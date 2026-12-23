@@ -13,9 +13,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Tokens are tokens by kind, as ccusage counts them: CacheWrite is the
-// cache's writes for five minutes and for an hour together, and Total the
-// four kinds.
+// As ccusage counts them: CacheWrite is the five-minute and hour writes together.
 type Tokens struct {
 	Input      int `json:"input"`
 	Output     int `json:"output"`
@@ -24,7 +22,6 @@ type Tokens struct {
 	Total      int `json:"total"`
 }
 
-// count adds the tokens given.
 func (t *Tokens) count(given quota.Tokens) {
 	t.Input += given.Input
 	t.Output += given.Output
@@ -33,10 +30,6 @@ func (t *Tokens) count(given quota.Tokens) {
 	t.Total += given.Input + given.Output + given.CacheWrite + given.CacheRead
 }
 
-// TokenWeek is a row of Tokens, a calendar week, by its first day: its
-// tokens and their worth, what the plans cost that week and the worth
-// against it; then by account, in the config's order, each by model version
-// too, and by model version, with the accounts it ran on.
 type TokenWeek struct {
 	Week string `json:"week"`
 	Tokens
@@ -46,13 +39,9 @@ type TokenWeek struct {
 	ByModel   []ModelTokens   `json:"by_model,omitempty"`
 }
 
-// NoAccount is what a row names the account of the requests none answered,
-// whose account is "".
+// Its account is "".
 const NoAccount = "no account"
 
-// AccountTokens are an account's tokens in a week, and their worth, then by
-// model version. The account is left out of those the router answered with
-// none. Its AccountName names it.
 type AccountTokens struct {
 	Account string `json:"account,omitempty"`
 	status.AccountName
@@ -61,22 +50,16 @@ type AccountTokens struct {
 	ByModel []ModelTokens `json:"by_model,omitempty"`
 }
 
-// ModelTokens are a model version's tokens in a week, by the shortest id the
-// version table names it by, or its own where the table doesn't, and their
-// worth, each of its ids at its own prices. On, of every account's, are the
-// accounts it ran on, the one it was worth most on first.
+// Model is the version table's shortest id, or its own where the table has none. On is by worth,
+// most first.
 type ModelTokens struct {
-	Model string   `json:"model"`
-	On    []string `json:"on,omitempty"`
-	// OnLabels are On's labels, in their order.
+	Model    string   `json:"model"`
+	On       []string `json:"on,omitempty"`
 	OnLabels []string `json:"on_labels,omitempty"`
 	Tokens
 	Worth
 }
 
-// tokensOf are Tokens' rows over days, counted from the day with the date
-// from, a calendar week each, weeks starting on the day given, as
-// tokenPeriodsOf gives them.
 func tokensOf(days []Day, p plans, names status.Names, v versions, from string, weekStarts time.Weekday) []TokenWeek {
 	periods := tokenPeriodsOf(days, p, names, v, from, TokensByWeek.shape(weekStarts))
 	weeks := make([]TokenWeek, len(periods))
@@ -86,13 +69,6 @@ func tokensOf(days []Day, p plans, names status.Names, v versions, from string, 
 	return weeks
 }
 
-// tokenPeriodsOf are Tokens' rows over days, counted from the day with the
-// date from, a period each, as the shape given makes them, oldest first,
-// each costing its plans its share of a month as of its first day, the
-// period so far whole, but for the one the days counted begin part-way
-// through, as the one a young ledger began in, and the one the shape's end
-// cuts, as the shape's priced prices them. Its accounts are named as names
-// name them.
 func tokenPeriodsOf(days []Day, p plans, names status.Names, v versions, from string, by periodShape) []TokenPeriod {
 	periods := []TokenPeriod{}
 	for _, s := range spansOf(days, by.key) {
@@ -103,12 +79,7 @@ func tokenPeriodsOf(days []Day, p plans, names status.Names, v versions, from st
 	return periods
 }
 
-// tokenPeriodOf is the period the span's days make: their tokens and worth,
-// by account, in the config's order, those it doesn't configure after, each
-// as names name it, and by model version, and how many versions they were
-// of. An account whose days hold no model used, as used says, as one whose
-// windows were read but that wasn't used, or that sent quota checks alone,
-// has none.
+// An account with no model used (windows only, or quota checks only) gets no row.
 func tokenPeriodOf(s span, p plans, names status.Names, v versions) TokenPeriod {
 	period := TokenPeriod{First: s.key}
 	models, accounts := modelTally{}, accountTally{}
@@ -134,17 +105,13 @@ func tokenPeriodOf(s span, p plans, names status.Names, v versions) TokenPeriod 
 	return period
 }
 
-// accountTally is accounts' tokens and worth, by account, and by model
-// version within each.
 type accountTally map[string]*talliedAccount
 
-// talliedAccount is an account's tokens and worth, and by model version.
 type talliedAccount struct {
 	AccountTokens
 	models modelTally
 }
 
-// of returns the account's tally, begun where there's none.
 func (t accountTally) of(id string) *talliedAccount {
 	account, ok := t[id]
 	if !ok {
@@ -154,8 +121,6 @@ func (t accountTally) of(id string) *talliedAccount {
 	return account
 }
 
-// list lists the accounts in the config's order, those it doesn't configure
-// after, by id, each named as names name it, and with its model versions.
 func (t accountTally) list(configured config.Accounts, names status.Namer) []AccountTokens {
 	listed := make([]AccountTokens, 0, len(t))
 	for _, id := range slices.SortedFunc(maps.Keys(t), byConfig(configured)) {
@@ -167,16 +132,11 @@ func (t accountTally) list(configured config.Accounts, names status.Namer) []Acc
 	return listed
 }
 
-// weekKey is a key giving the first day of the week a day falls in, weeks
-// starting on the day given.
 func weekKey(starts time.Weekday) func(Day) (string, bool) {
 	week := weekDate(starts)
 	return func(d Day) (string, bool) { return week(d.Day) }
 }
 
-// weekDate gives the date of the first day of the week the day with the
-// date given falls in, weeks starting on the day given, reporting false for
-// a date that isn't one.
 func weekDate(starts time.Weekday) func(date string) (string, bool) {
 	return func(date string) (string, bool) {
 		day, ok := dayfile.Civil(date)
@@ -184,23 +144,15 @@ func weekDate(starts time.Weekday) func(date string) (string, bool) {
 	}
 }
 
-// modelTally is model versions' tokens and worth, by the version's id, as
-// versions.of gives it, with where the version table places it.
 type modelTally map[string]*rankedModel
 
-// rankedModel is a model version's tokens and worth, where the version table
-// places it, and what it was worth on each account it ran on, by the
-// account's id.
 type rankedModel struct {
 	ModelTokens
 	rank int
 	on   map[string]Worth
 }
 
-// add adds a model's day, its tokens given, to its version's, and what it
-// was worth on the account it ran on, where one's given, to the version's
-// there: none of the requests whose bodies couldn't be read, which name no
-// model, and so spent nothing, nor of a model not used, as used says.
+// A request whose body couldn't be read names no model and spent nothing.
 func (t modelTally) add(v versions, m ledger.PricedModel, tokens quota.Tokens, account string) {
 	if m.Model == "" || !used(m.ModelDay) {
 		return
@@ -210,10 +162,6 @@ func (t modelTally) add(v versions, m ledger.PricedModel, tokens quota.Tokens, a
 	t.worth(v, m.Model, w, tokens, account)
 }
 
-// worth adds what requests of the model with the given id were worth, w,
-// their tokens given, to its version's, and to the version's on the account
-// they ran on, where one's given: none of requests that name no model, as
-// their bodies couldn't be read, so they spent nothing.
 func (t modelTally) worth(v versions, model string, w Worth, tokens quota.Tokens, account string) {
 	if model == "" {
 		return
@@ -233,9 +181,6 @@ func (t modelTally) worth(v versions, model string, w Worth, tokens quota.Tokens
 	}
 }
 
-// list lists the versions in the version table's order, those it doesn't
-// name after, by id, each with the accounts it ran on, as onByWorth orders
-// them, labelled as n names them.
 func (t modelTally) list(n status.Namer) []ModelTokens {
 	ranked := slices.SortedFunc(maps.Values(t), func(a, b *rankedModel) int {
 		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.Model, b.Model))
@@ -251,8 +196,6 @@ func (t modelTally) list(n status.Namer) []ModelTokens {
 	return listed
 }
 
-// onByWorth are the accounts the version ran on, the one it was worth most
-// on first, then by id: nil where it ran on none it was told of.
 func (m *rankedModel) onByWorth() []string {
 	if len(m.on) == 0 {
 		return nil

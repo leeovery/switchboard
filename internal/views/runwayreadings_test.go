@@ -10,10 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Runway's past is judged by the readings history's readings, then those the
-// watch read of the documents it read itself, the history holding none of
-// them, all of them oldest first: each in its place by when it was read,
-// those read at one time in the order given, the history's first.
 func TestRunwaysReadingsAreTheHistorysAndThoseTheWatchReadInTheOrderRead(t *testing.T) {
 	carried := reading("work", "5h", "2026-10-06", "22:00", 0.1)
 	filed := []readings.Reading{carried, reading("work", "5h", "2026-10-07", "09:00", 0.2), reading("side", "5h", "2026-10-07", "11:00", 0.3)}
@@ -44,9 +40,6 @@ func TestRunwaysReadingsAreTheHistorysAndThoseTheWatchReadInTheOrderRead(t *test
 	}
 }
 
-// The summaries a Past holds of a span of days are those of its days from
-// the first to the last, oldest first, as the ledger gave them: none of a
-// span it holds no day of.
 func TestAPastsSummariesOfASpanAreItsDaysFromTheFirstToTheLast(t *testing.T) {
 	past := views.NewPast(input(overTheYear), overTheYear)
 	tests := []struct {
@@ -74,7 +67,6 @@ func TestAPastsSummariesOfASpanAreItsDaysFromTheFirstToTheLast(t *testing.T) {
 	}
 }
 
-// summariesBetween are the dates of the days given from first to last.
 func summariesBetween(days []ledger.Summary, first, last string) []string {
 	var dates []string
 	for _, d := range days {
@@ -85,13 +77,10 @@ func summariesBetween(days []ledger.Summary, first, last string) []string {
 	return dates
 }
 
-// summaryOn is the day of those given with the given date.
 func summaryOn(days []ledger.Summary, date string) ledger.Summary {
 	return days[slices.IndexFunc(days, func(d ledger.Summary) bool { return d.Day == date })]
 }
 
-// sameSummary reports whether a and b are the one day's summary, its
-// accounts' days alike.
 func sameSummary(a, b ledger.Summary) bool {
 	return a.Day == b.Day && a.Lines == b.Lines && slices.EqualFunc(a.Accounts, b.Accounts, func(x, y ledger.AccountDay) bool {
 		return x.Account == y.Account && len(x.Models) == len(y.Models) && x.Sessions == y.Sessions

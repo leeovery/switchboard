@@ -10,14 +10,11 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// runwayLately are doc's events, held as told by one run, as Runway's LATELY
-// tells them at now.
 func runwayLately(doc status.Document, now time.Time) []views.Sentence {
 	m := doc.At(now, claude.Policy())
 	return views.RunwayLately(m, views.EventsSince(time.Time{}, m, at(9, 0), nil))
 }
 
-// fullOf are the sentences given in full.
 func fullOf(told []views.Sentence) []string {
 	var full []string
 	for _, s := range told {
@@ -71,9 +68,6 @@ func TestRunwaysLATELYReachesBackAWeekFromNow(t *testing.T) {
 	}
 }
 
-// A time in LATELY's words a week back, on now's weekday, says its date, as
-// its weekday alone would read as today's, on Runway and on the Overview
-// alike; a time on another day its weekday.
 func TestLATELYsWordsSayAWeekBacksTimeByItsDate(t *testing.T) {
 	now, yesterday, week := at(16, 0), 24*time.Hour, 7*24*time.Hour
 	doc := latelyOf(
@@ -111,10 +105,6 @@ func TestRunwaysLATELYFoldsTheMovesALimitACapARefusalOrAHoldForcedIntoItsLine(t 
 	}
 }
 
-// Runway's LATELY tells the events held, as the router's files and every
-// look gave them, not the document's alone: a router keeps its newest 50,
-// and a router restarted tells its own afresh, its ids from 1 again, each
-// event told of its own run.
 func TestRunwaysLATELYTellsTheEventsHeldOfEveryRun(t *testing.T) {
 	now := at(16, 0)
 	before, after := at(8, 0), at(12, 0)

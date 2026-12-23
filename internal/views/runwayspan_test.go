@@ -14,17 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// What Runway's lanes say is the same whatever span of the readings history
-// Runway's tail reads, so long as it covers the timeline's days, as the
-// watch's tail does: at every hard moment, live judging either window, and at every
-// moment Runway has to get right, each figure of the lanes judged by what a
-// tail reads, as the watch's does, from the start of the timeline's first
-// day, and from three days before, each window's run before it carried in
-// from a week before, is that of the lanes judged by every reading up to the
-// tail's end, a week on from now's day. A tail from the timeline's own start
-// would carry in each window's last run before it alone, and not the run of
-// another window that began a hold one carried in took over, which the
-// readings tell where they hold it.
+// A tail from the timeline's own start would carry in each window's last run alone, and not the run
+// of another window that began a hold the carried one took over.
 func TestRunwaysLanesAreTheSameWhateverSpanTheTailReads(t *testing.T) {
 	for _, c := range spanCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -49,17 +40,12 @@ func TestRunwaysLanesAreTheSameWhateverSpanTheTailReads(t *testing.T) {
 	}
 }
 
-// spanCase is what the lanes at a moment are built from, named, and every
-// reading of the readings history then, oldest first.
 type spanCase struct {
 	name string
 	from views.LanesFrom
 	read []readings.Reading
 }
 
-// spanCases are the lanes the test builds: of each hard moment, live in
-// judging either window, its readings those its document read; and of each moment
-// Runway has to get right, as it's shown.
 func spanCases() []spanCase {
 	var cases []spanCase
 	for _, hm := range statustest.HardMoments(claude.Policy()) {
@@ -74,9 +60,6 @@ func spanCases() []spanCase {
 	return cases
 }
 
-// tailRead is what Runway's tail reads of the readings given, from start up
-// to end, each window's run from a week before start carried in, as the
-// watch's tail reads them: every one before end where start is zero.
 func tailRead(read []readings.Reading, start, end time.Time) []readings.Reading {
 	from := dayfile.DayStart(start, -7)
 	if start.IsZero() {

@@ -15,14 +15,11 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// rowsNoted is a ledger as a day back reads it, noting the dates of the days
-// whose rows DayRows gave, standing, and of those whose lines Day read.
 type rowsNoted struct {
 	Ledger
 	rows, raw map[string]bool
 }
 
-// readingRows is l read as rowsNoted notes it, nothing read yet.
 func readingRows(l Ledger) *rowsNoted {
 	return &rowsNoted{Ledger: l, rows: make(map[string]bool), raw: make(map[string]bool)}
 }
@@ -40,21 +37,16 @@ func (r *rowsNoted) Day(date string) []ledger.Held {
 	return r.Ledger.Day(date)
 }
 
-// fromRows reports whether the day with the given date was read from its
-// rows alone: they stood, and its lines were never read.
 func (r *rowsNoted) fromRows(date string) bool {
 	return r.rows[date] && !r.raw[date]
 }
 
-// How a day back was read, as readAs tells it.
 const (
 	readFromRows = "from its rows alone"
 	readNothing  = "reading nothing"
 	readLines    = "reading its lines"
 )
 
-// readAs tells how the day with the given date was read: from its rows
-// alone, reading nothing of it, or reading its lines.
 func (r *rowsNoted) readAs(date string) string {
 	switch {
 	case r.fromRows(date):
@@ -65,30 +57,16 @@ func (r *rowsNoted) readAs(date string) string {
 	return readLines
 }
 
-// rawDay is the LogDay of the local day with the given date read raw,
-// through l, as ReadDay reads a day whose rows don't stand: of its lines, as
-// Day gives them, holding the day's date.
 func rawDay(l Ledger, date string) LogDay {
 	day := RecordsOf(l.Day(date))
 	day.date = date
 	return day
 }
 
-// wholeDay is the LogDay of the local day with the given date read back
-// whole through l, as ReadDay reads it through the zero LogFilter.
 func wholeDay(l Ledger, date string) LogDay {
 	return ReadDay(l, date, LogFilter{}, PoolRead{})
 }
 
-// logBack is what the Log's Requests show at now, read through l as the
-// watch reads them: today's lines as it opens, then each day before, newest
-// first, back to the local day with the given date, as read reads it, each
-// taken in as TakenBack takes a day back, the store it reads fresh taken
-// into the one held, as the watch takes it in. What it shows is the table's
-// lines, each row with what its day's lines count, as shownLines has them,
-// each day's rule with its figures, as TotalsOn gives them; every row's
-// details; what each day's lines count; and the days its rows await a line
-// on.
 func logBack(l Ledger, read func(Ledger, string) LogDay, from string, s Stream, prices ledger.Table, now time.Time) []any {
 	today := Today(now)
 	days, dates := []LogDay{rawDay(l, today.Date)}, []string{today.Date}
@@ -116,11 +94,6 @@ func logBack(l Ledger, read func(Ledger, string) LogDay, from string, s Stream, 
 	return append(shown, table.Awaited(today))
 }
 
-// toldBack is a stream telling of the last request with an id that arrived
-// on each of the local days with the given dates, as lines have them, ended,
-// so its line is held as its row; and of one sent a second before the first
-// of them ended, ended, its line yet to come, so the Log's rows await it on
-// that day.
 func toldBack(lines []ledger.Line, dates []string) Stream {
 	s := Stream{Requests: make(map[string]Told)}
 	for _, date := range dates {
@@ -143,8 +116,6 @@ func toldBack(lines []ledger.Line, dates []string) Stream {
 	return s
 }
 
-// toldOf is what the stream tells of l's request, ended, its line held: sent
-// as it arrived, and heard as it ended.
 func toldOf(l *ledger.Line) Told {
 	return Told{
 		Request: l.Request, Session: l.Session, Model: l.Model, Account: l.Account, Class: l.Class, Sent: l.At, Ended: ended(l), Status: l.Status,
@@ -152,17 +123,10 @@ func toldOf(l *ledger.Line) Told {
 	}
 }
 
-// follower is a Follower of the chain's ledger, by its clock, resting on
-// its digests.
 func (c *digestChain) follower() *ledger.Follower {
 	return ledger.NewFollower(c.state, func() time.Time { return c.at }, ledger.CapsOf(nil, nil), DigestVersion, quiet)
 }
 
-// sameDay fails the test where the day with the given date, read back
-// through l as ReadDay reads it, at the chain's clock, is read from its rows
-// alone otherwise than rows says, its lines read where it isn't; or where
-// its records are otherwise than read raw through f, as Day gives its lines.
-// It reports whether it was read from its rows alone.
 func (c *digestChain) sameDay(l Ledger, f *ledger.Follower, date string, rows bool) bool {
 	c.t.Helper()
 	noted := readingRows(l)
@@ -176,22 +140,12 @@ func (c *digestChain) sameDay(l Ledger, f *ledger.Follower, date string, rows bo
 	return noted.fromRows(date)
 }
 
-// sameDayBack fails the test as sameDay does of the day with the given
-// date; and where what the Log read back to it through l shows, as logBack
-// has it, of a stream telling of the day's requests, as toldBack has it, is
-// otherwise than read back through f over the days read raw.
 func (c *digestChain) sameDayBack(l Ledger, f *ledger.Follower, date string, rows bool) {
 	c.t.Helper()
 	c.sameDay(l, f, date, rows)
 	c.sameLogBack(l, f, date, toldBack(c.lines, []string{date}))
 }
 
-// sameLogBack fails the test where what the Log read back through l, at the
-// chain's clock, to the day with the given date, each day as ReadDay reads
-// it, shows, as logBack has it, of what the stream s tells, is otherwise
-// than read back through f over the days read raw; or where its rows await
-// no line on that day, as the stream's request whose line is yet to come,
-// as toldBack tells it, has them.
 func (c *digestChain) sameLogBack(l Ledger, f *ledger.Follower, from string, s Stream) {
 	c.t.Helper()
 	got, want := logBack(l, wholeDay, from, s, changingPrices(), c.at), logBack(f, rawDay, from, s, changingPrices(), c.at)
@@ -203,25 +157,15 @@ func (c *digestChain) sameLogBack(l Ledger, f *ledger.Follower, from string, s S
 	}
 }
 
-// readBackSeeds is how many seeds of each of readBackWorlds the Log is read
-// back over: fewer than the chained digests', whose rows' tests hold each
-// day's rows to its lines over every one, as the Log is built of the day's
-// records alone. Among them, the busy days' of 1 and 2 run to more than one
-// chunk a day.
+// Fewer seeds than the digests' tests take, as their rows' tests already hold each day's rows to
+// its lines over every one. Seeds 1 and 2 of the busy days run past one chunk a day.
 const readBackSeeds = 3
 
-// readBackWorlds are the worlds the Log is read back over: the rows', and a
-// generated session's run again three days on, so the Log reads back across
-// a day of no lines, which has no head.
 var readBackWorlds = append(slices.Clip(rowsWorlds), struct {
 	name  string
 	lines func(seed uint64) []ledger.Line
 }{name: "three days apart", lines: threeDaysApart})
 
-// threeDaysApart is a generated session's lines, as generatedSession makes
-// them, and again three days on, as movedOn moves them, each request of its
-// own, in the order the ledger files them: a session runs for less than a
-// day, so a day or more between the two holds no lines.
 func threeDaysApart(seed uint64) []ledger.Line {
 	lines := generatedSession(seed)
 	for _, l := range slices.Clone(lines) {
@@ -234,19 +178,6 @@ func threeDaysApart(seed uint64) []ledger.Line {
 	return lines
 }
 
-// The Log read back over a real ledger's days, each past day read as
-// ReadDay reads it, shows what it shows read back over the same days raw,
-// as Day gives their lines: its table, each day's rule with its figures and
-// what its lines count, every row's details, and the days its rows await a
-// line on, of a stream telling of a request of each day, its line held, and
-// one whose line is yet to come. The ledger digested day by day, the Log is
-// read back half an hour past the midnight after the last day the worlds
-// file lines on, that day read from its lines, its head yet to be built;
-// and at half past one, read from its rows; every day before it from its
-// rows, never its lines, the busy days' in more than one chunk, but a day
-// of no lines, which has no head, from its lines, as none; each day's
-// records those of its lines read raw. Today, the last day as it runs, is
-// read from its lines.
 func TestTheLogReadBackOverRowsIsTheLogReadRaw(t *testing.T) {
 	t.Parallel()
 	var lastRaw, lastRows, cut, lineless int
@@ -295,17 +226,9 @@ func TestTheLogReadBackOverRowsIsTheLogReadRaw(t *testing.T) {
 	}
 }
 
-// busySeed is the seed of the busy days' world a day back is read of, as
-// each kind of day upsets it: its busiest day's rows run to two chunks.
+// Its busiest day's rows run to two chunks.
 const busySeed = 6
 
-// A day back reads the day's rows where they stand and every chunk of them
-// restores as many rows as its head counts it, else its lines, as Day gives
-// them, never part of a day from its rows: of the busy days' busiest, its
-// rows in more than one chunk, read at the chain's end, its head built, and
-// upset as each kind of day says. Either way the day's records are those of
-// its lines read raw, and the Log read back to it shows what it shows over
-// the days read raw, as sameDayBack has it.
 func TestADayBackReadsItsRowsOnlyWhereTheyStandWhole(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -343,9 +266,6 @@ func TestADayBackReadsItsRowsOnlyWhereTheyStandWhole(t *testing.T) {
 	}
 }
 
-// busiest is the date of the day f gives the most chunks of rows of, of
-// those the chain's lines are filed on, failing the test where none runs to
-// more than one.
 func (c *digestChain) busiest(f *ledger.Follower) string {
 	c.t.Helper()
 	var busiest string
@@ -361,21 +281,12 @@ func (c *digestChain) busiest(f *ledger.Follower) string {
 	return busiest
 }
 
-// fileLateOnto files a late line onto the local day with the given date, its
-// head built: a request of its own, arriving as the day's first request
-// did, a copy of it otherwise.
 func (c *digestChain) fileLateOnto(date string) {
 	l := c.firstRequestOn(date)
 	l.Request = "late-" + date
 	c.file(date, l)
 }
 
-// fileBesideAfter files a line that arrived on the local day with the given
-// date under the day after, as a change of time zone files one: a request
-// of its own, arriving as the day's first request did, a copy of it
-// otherwise; then has the router's round summarise and digest the day after
-// again, as its digest then tells of the line, so the day's head, built
-// again, isn't alone.
 func (c *digestChain) fileBesideAfter(date string) {
 	l := c.firstRequestOn(date)
 	l.Request = "beside-" + date
@@ -384,9 +295,6 @@ func (c *digestChain) fileBesideAfter(date string) {
 	c.by(c.at)
 }
 
-// firstRequestOn is the first request with an id the chain's lines give
-// that arrived on the local day with the given date, failing the test
-// where none did.
 func (c *digestChain) firstRequestOn(date string) ledger.Line {
 	c.t.Helper()
 	i := slices.IndexFunc(c.lines, func(l ledger.Line) bool { return l.Request != "" && isRequest(&l) && dayfile.DateOf(l.At) == date })
@@ -396,14 +304,10 @@ func (c *digestChain) firstRequestOn(date string) ledger.Line {
 	return c.lines[i]
 }
 
-// rowsPath is where the ledger keeps the rows of the local day with the
-// given date, as it names them.
 func (c *digestChain) rowsPath(date string) string {
 	return filepath.Join(ledger.Dir(c.state), "rows-"+date+".gz")
 }
 
-// damageAChunk damages the second chunk of the rows of the local day with
-// the given date, as its head points at it, as damageChunk damages one.
 func (c *digestChain) damageAChunk(date string) {
 	c.t.Helper()
 	rows, ok := c.follower().DayRows(date, RowsVersion)
@@ -413,16 +317,12 @@ func (c *digestChain) damageAChunk(date string) {
 	c.damageChunk(date, rows.Chunks[1])
 }
 
-// removeRows removes the rows file of the local day with the given date,
-// its head left as it is.
 func (c *digestChain) removeRows(date string) {
 	if err := os.Remove(c.rowsPath(date)); err != nil {
 		c.t.Fatal(err)
 	}
 }
 
-// rowCut is a ledger whose rows read a row fewer, the last, of each chunk
-// after a day's first than its head counts.
 type rowCut struct {
 	Ledger
 }
@@ -435,8 +335,6 @@ func (r rowCut) RowChunk(date string, chunk ledger.RowsChunk) ([]byte, error) {
 	return rows[:bytes.LastIndexByte(rows[:len(rows)-1], '\n')+1], nil
 }
 
-// recounted is a ledger whose day's rows count a row more in their first
-// chunk, and one fewer in their second, than they hold: as many in all.
 type recounted struct {
 	Ledger
 }
@@ -451,10 +349,6 @@ func (r recounted) DayRows(date string, body int) (ledger.DayRows, bool) {
 	return rows, ok
 }
 
-// A day of no lines, its file holding only a line that arrived on the day
-// before, as a change of time zone files one, reads back from its rows,
-// which stand, holding none: the same day as of its lines read raw, as Day
-// gives none, its records none, not nil.
 func TestADayOfNoLinesReadsBackFromItsRowsAsOfItsLines(t *testing.T) {
 	before := time.Date(2026, 10, 7, 12, 0, 0, 0, time.Local)
 	lines := []ledger.Line{
@@ -478,15 +372,11 @@ func TestADayOfNoLinesReadsBackFromItsRowsAsOfItsLines(t *testing.T) {
 	c.sameDayBack(f, f, empty, true)
 }
 
-// readsCounted is a ledger as a day read back reads it, counting its reads,
-// as reads has them.
 type readsCounted struct {
 	Ledger
 	reads
 }
 
-// reads count a day's reads: of the days' summaries, of its rows, of their
-// chunks, and of its lines.
 type reads struct {
 	summaries, rows, chunks, raw int
 }
@@ -511,7 +401,6 @@ func (r *readsCounted) Day(date string) []ledger.Held {
 	return r.Ledger.Day(date)
 }
 
-// keptBy are those of records f keeps, as chose keeps their rows, in order.
 func keptBy(records []lineRecord, f LogFilter) []lineRecord {
 	var kept []lineRecord
 	for i := range records {
@@ -523,7 +412,6 @@ func keptBy(records []lineRecord, f LogFilter) []lineRecord {
 	return kept
 }
 
-// among reports whether records are some of all, in all's order.
 func among(records, all []lineRecord) bool {
 	for i := range all {
 		if len(records) > 0 && reflect.DeepEqual(records[0], all[i]) {
@@ -533,12 +421,6 @@ func among(records, all []lineRecord) bool {
 	return len(records) == 0
 }
 
-// throughWorlds are the worlds a day is read back through filters over: the
-// busy days', whose rows run to more than one chunk a day, their sessions
-// beginning hours apart; spread worlds, their sessions on days of their own,
-// a zone change's lines filed under days beside those they arrived on, as
-// newSpread files them; and a session run again three days on, so the days
-// between hold no lines.
 var throughWorlds = []struct {
 	name  string
 	chain func(t *testing.T) *digestChain
@@ -551,36 +433,19 @@ var throughWorlds = []struct {
 	{name: "three days apart", chain: func(t *testing.T) *digestChain { return newDigestChain(t, "three days apart 0", 0, threeDaysApart(0)) }},
 }
 
-// spreadChain is the chain of the spread world of the seed given, as
-// newSpread writes it.
 func spreadChain(t *testing.T, seed uint64) *digestChain {
 	t.Helper()
 	return newSpread(t, seed, pricedAs{name: "the built-in table", built: ledger.Pricing, read: ledger.Pricing}, make(map[string]bool)).digestChain
 }
 
-// The moments a day read back through a filter meets, each met by some of
-// throughWorlds.
 const (
 	throughRuledOut = "a day its summaries and those beside it rule out, unread"
 	throughSkipped  = "a day whose rows stand, read of some of their chunks, others skipped"
 	throughRaw      = "a day whose rows don't stand, its lines read"
 )
 
-// throughFilters is how many filters each day is read back through at each
-// moment, as drawnFilter draws them.
 const throughFilters = 6
 
-// A past day read back through a filter, as ReadDay reads it, gives every
-// record of the day's lines read raw that the filter keeps, as chose keeps
-// its row, in order, among others of them alone, in their order; and holds
-// the filter with every kind as its through. Of throughWorlds, through
-// throughFilters filters a day, as drawnFilter draws them, half an hour past
-// the midnight after the last day lines arrived on, that day's head yet to
-// be built, and at half past one, its head built: of days ruled out by their
-// summaries and those beside them, unread; of days whose rows stand, read
-// of the chunks whose meta may keep a line alone, some skipped; and of days
-// read raw. Through the Log's opening filter, which keeps every line of its
-// kinds, it's the day read whole, reading no summary.
 func TestADayReadBackThroughAFilterGivesEveryRecordItKeeps(t *testing.T) {
 	t.Parallel()
 	met := make(map[string]bool)
@@ -609,11 +474,6 @@ func TestADayReadBackThroughAFilterGivesEveryRecordItKeeps(t *testing.T) {
 	}
 }
 
-// readBackThrough reads each past day of the chain's lines back through f, at
-// the chain's clock, through throughFilters filters r draws of the ids its
-// lines give, as sameThrough has each; and through the Log's opening
-// filter, failing the test where that's otherwise than the day read whole,
-// or reads a summary. It notes in met the moments the reads meet.
 func (c *digestChain) readBackThrough(f *ledger.Follower, r *rand.Rand, met map[string]bool) {
 	c.t.Helper()
 	first, _, _ := dayfile.Day(filedDates(c.lines)[0])
@@ -631,12 +491,6 @@ func (c *digestChain) readBackThrough(f *ledger.Follower, r *rand.Rand, met map[
 	}
 }
 
-// sameThrough fails the test where the day with the given date, read back
-// through f as ReadDay reads it through the filter given, at the chain's
-// clock, gives otherwise than raw, its lines read raw, of the records the
-// filter keeps; gives a record raw doesn't, or out of raw's order; or holds
-// other than the filter with every kind as its through. It notes in met the
-// moments the read meets.
 func (c *digestChain) sameThrough(f *ledger.Follower, date string, filter LogFilter, raw LogDay, met map[string]bool) {
 	c.t.Helper()
 	counted := &readsCounted{Ledger: f}
@@ -663,14 +517,6 @@ func (c *digestChain) sameThrough(f *ledger.Follower, date string, filter LogFil
 	}
 }
 
-// A day read back through a filter its own summary rules out, but not that
-// of a day beside it, as Day reads a day's lines of those days' files too,
-// is read of its rows, of none of their chunks, as no meta meets the
-// filter, nor of its lines: of a session's, the day after the last it ran
-// on. The day after that, the summaries of it and the days beside it ruling
-// it out, is never read. And as no summary counts a day's failures, the
-// failed alone rule out no day of lines, whose rows are read of the chunks
-// counting a failure alone: none, of a day none failed on.
 func TestADayBesideOneAFilterKeepsALineOnIsReadOfItsRowsAlone(t *testing.T) {
 	at := func(day, hour int) time.Time { return time.Date(2026, 10, 7+day, hour, 0, 0, 0, time.Local) }
 	line := func(request, session string, at time.Time, status int) ledger.Line {

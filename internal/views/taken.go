@@ -6,42 +6,27 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// Taken is a read of the ledger's tail as the store takes it in, each line
-// decoded once, as Took decodes it: the requests among today's lines it
-// gained, and among the lines of each day before today it read again whole,
-// by its date; and the lines read, as tailRead has them, for the points of
-// the session whose page is open, decoded only where the store holds it.
+// read keeps the raw lines for the open session's page, which decodes them only if the store holds
+// it.
 type Taken struct {
 	gained takenLines
 	days   map[string]takenLines
 	read   tailRead
 }
 
-// tailRead are the lines of a read of the ledger's tail: today's it gained,
-// and those of each day before today it read again whole, by its date.
 type tailRead struct {
 	gained []ledger.Held
 	days   map[string][]ledger.Held
 }
 
-// takenLines are the requests among a read's lines, by their sessions' ids,
-// each session's in the order every story takes them in, as inOrder has it,
-// each once, as distinct has it, unpriced.
+// Each session's requests are in inOrder's order, each once and unpriced.
 type takenLines map[string][]heldRequest
 
-// Took decodes a read of the ledger's tail for the store, off the event
-// loop: gained, today's lines read since the tail's mark, as Ledger's Today
-// gives them; and days, the lines of the days before today read again
-// whole, by their dates, as Ledger's Day gives them. Each line is decoded
-// once, and only a session's request kept, as isRequest says, each once;
-// the lines given are the read's, kept as Taken's read for a page's points.
-// Every pool's are taken: a PoolRead's Took takes one pool's.
+// Took decodes a read off the event loop.
 func Took(gained []ledger.Held, days map[string][]ledger.Held) Taken {
 	return PoolRead{}.Took(gained, days)
 }
 
-// takenOf is the requests among lines, by their sessions' ids, as
-// takenLines has them.
 func takenOf(lines []ledger.Held) takenLines {
 	taken := make(takenLines)
 	for i := range lines {
@@ -55,13 +40,9 @@ func takenOf(lines []ledger.Held) takenLines {
 	return taken
 }
 
-// distinct are requests, a session's, as a read gives them, each once, in
-// the order every story takes them in, as inOrder has it: each given again,
-// as countedOnce tells it of a read holding none, by its id and when it
-// arrived, as its flight's idKey has it, passed over, even where it says
-// otherwise of its request: the first given is kept, as the store, given
-// the other in a read of its own, reads the session whole to keep it too,
-// as gained has it. Requests without ids are each kept.
+// Of a request given twice the first is kept, whatever the second says: the store, given the second
+// in a later read, reads the session whole to keep it too (gained). Requests without ids are all
+// kept.
 func distinct(requests []heldRequest) []heldRequest {
 	read := countedOnceOf(len(requests))
 	kept := slices.DeleteFunc(requests, func(r heldRequest) bool {

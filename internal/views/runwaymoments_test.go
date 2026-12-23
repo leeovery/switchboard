@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// Runway's lanes have, at every moment Runway has to get right, each figure
-// the moment wants of them.
 func TestRunwaysLanesAtTheMomentsItHasToGetRight(t *testing.T) {
 	for _, rm := range viewstest.RunwayMoments() {
 		t.Run(rm.Name, func(t *testing.T) {
@@ -30,8 +28,6 @@ func TestRunwaysLanesAtTheMomentsItHasToGetRight(t *testing.T) {
 	}
 }
 
-// laneNamed names the lane of the account with the given id, as a test's
-// failure says it: the view as a whole, "".
 func laneNamed(id string) string {
 	if id == "" {
 		return "the view"
@@ -39,8 +35,6 @@ func laneNamed(id string) string {
 	return id
 }
 
-// runwayFigures are the figures of the lanes built from what's given, as
-// viewstest's Runway figures name and write them.
 func runwayFigures(l views.Lanes, from views.LanesFrom) map[string]viewstest.Figures {
 	now := from.Moment.Now
 	figures := map[string]viewstest.Figures{"": {
@@ -62,7 +56,6 @@ func runwayFigures(l views.Lanes, from views.LanesFrom) map[string]viewstest.Fig
 	return figures
 }
 
-// nowColumn is the timeline's now's column, "none" where it has no now.
 func nowColumn(tl views.Timeline) string {
 	if c := tl.NowColumn(); c >= 0 {
 		return strconv.Itoa(c)
@@ -70,13 +63,11 @@ func nowColumn(tl views.Timeline) string {
 	return "none"
 }
 
-// cellWords are each cell's words, as the figures write it.
 var cellWords = map[views.Cell]string{
 	views.CellUnknown: "blank", views.CellRoom: "room", views.CellRunsOut: "runs out", views.CellCapped: "capped",
 	views.CellLimited: "limited", views.CellRefused: "refused", views.CellTokenless: "no token",
 }
 
-// cellRuns are the cells as runs of like ones, as the figures write them.
 func cellRuns(cells []views.Cell) string {
 	words := make([]string, len(cells))
 	for i, c := range cells {
@@ -85,8 +76,6 @@ func cellRuns(cells []views.Cell) string {
 	return runsOf(words)
 }
 
-// poolRuns are the pool's columns as runs of like ones, as the figures write
-// them.
 func poolRuns(p views.Pool) string {
 	words := make([]string, len(p.Columns))
 	for i, c := range p.Columns {
@@ -98,8 +87,6 @@ func poolRuns(p views.Pool) string {
 	return runsOf(words)
 }
 
-// runsOf are the words given, a column's each, as runs of like ones: each
-// its words and its columns, ", " between.
 func runsOf(words []string) string {
 	var runs []string
 	for first := 0; first < len(words); {
@@ -113,7 +100,6 @@ func runsOf(words []string) string {
 	return strings.Join(runs, ", ")
 }
 
-// columnsSaid are the columns from first to last, as "5-20", or "7" for one.
 func columnsSaid(first, last int) string {
 	if first == last {
 		return strconv.Itoa(first)
@@ -121,7 +107,6 @@ func columnsSaid(first, last int) string {
 	return fmt.Sprintf("%d-%d", first, last)
 }
 
-// stretchesSaid are the stretches as the figures write them.
 func stretchesSaid(stretches []views.LaneStretch, now time.Time) string {
 	said := make([]string, len(stretches))
 	for i, s := range stretches {
@@ -140,7 +125,6 @@ func stretchesSaid(stretches []views.LaneStretch, now time.Time) string {
 	return strings.Join(said, "; ")
 }
 
-// resetsSaid are the resets as the figures write them.
 func resetsSaid(resets []views.Reset, now time.Time) string {
 	said := make([]string, len(resets))
 	for i, r := range resets {
@@ -152,10 +136,8 @@ func resetsSaid(resets []views.Reset, now time.Time) string {
 	return strings.Join(said, ", ")
 }
 
-// staleCauses are why a use is stale, as the figures write it.
 var staleCauses = map[status.StaleCause]string{status.StaleLapsed: "lapsed", status.StaleRefused: "refused", status.StaleFailed: "failed"}
 
-// useSaid is the use as the figures write it.
 func useSaid(u views.Use, now time.Time) string {
 	share := fmt.Sprintf("%.0f%%", u.Used*100)
 	switch {
@@ -175,7 +157,6 @@ func useSaid(u views.Use, now time.Time) string {
 	return "—"
 }
 
-// drawnSaid is what the lanes draw, as the figures write it.
 func drawnSaid(d views.Drawn) string {
 	said := make([]string, 0, len(d.Cells)+1)
 	for _, c := range d.Cells {
@@ -187,7 +168,6 @@ func drawnSaid(d views.Drawn) string {
 	return strings.Join(said, ", ")
 }
 
-// comingSaid is what COMING UP lists, as the figures write it.
 func comingSaid(coming []status.Upcoming, now time.Time) string {
 	said := make([]string, len(coming))
 	for i, u := range coming {
@@ -202,8 +182,6 @@ func comingSaid(coming []status.Upcoming, now time.Time) string {
 	return strings.Join(said, "; ")
 }
 
-// edgeSaid is a time as the figures write it, "~" before it where it's
-// projected.
 func edgeSaid(t time.Time, projected bool, now time.Time) string {
 	if projected {
 		return "~" + timeSaid(t, now)
@@ -211,9 +189,6 @@ func edgeSaid(t time.Time, projected bool, now time.Time) string {
 	return timeSaid(t, now)
 }
 
-// timeSaid is t as the figures write it, to the second, in now's time zone:
-// "15:04", with ":05" where its seconds aren't none, its weekday before it on
-// a day other than now's, and "—" where it's zero.
 func timeSaid(t, now time.Time) string {
 	if t.IsZero() {
 		return "—"

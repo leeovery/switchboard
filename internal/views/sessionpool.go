@@ -6,12 +6,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// PoolNow is the pool a session is in now, as the newest of its lines, held
-// oldest first, recorded it, as ledger.PoolRecorded has it of first, the
-// first pool's id: what a verb given the session, and no pool, reads it in,
-// so it never reads its work in every pool together. "" where held are
-// none, or where they name none and first is none, as before the move to
-// pools.
+// PoolNow lets a verb given a session and no pool read it in one pool, never every pool's work
+// together. "" where held is empty, or names no pool and first is "", as before the move to pools.
 func PoolNow(held []ledger.Held, first string) string {
 	if len(held) == 0 {
 		return ""
@@ -19,15 +15,9 @@ func PoolNow(held []ledger.Held, first string) string {
 	return ledger.PoolRecorded(held[len(held)-1].Pool, first)
 }
 
-// PoolNow is the pool the session with the given id, as r read it of every
-// pool's work, is in now, and whether its work is split between pools, as
-// poolsOf has them of first, the first pool's id. Of a split session, it's
-// the pool the newest of its lines recorded, as PoolNow has it: the last of
-// its lines after the state it rests on, else the newest l reads back,
-// where it rests on a state of all its lines, else, of one whose lines are
-// pruned, the first pool. A session whose work is all one pool's is in that
-// pool, and is read in it as every pool's read reads it, so it reads no
-// pool to be read in again; one r didn't read is in none.
+// A split session is in the pool of its newest line: of those after the state it rests on, else the
+// newest read back, else, its lines pruned, the first pool. It reports no pool for a session r
+// didn't read.
 func (r SessionsRead) PoolNow(l LedgerSession, id, first string) (pool string, split bool) {
 	s, ok := r.sessions[id]
 	if !ok {
@@ -45,11 +35,7 @@ func (r SessionsRead) PoolNow(l LedgerSession, id, first string) (pool string, s
 	return first, true
 }
 
-// poolsOf is the pool the session s's work was first routed in, of the
-// pools the state it rests on was folded from and those its lines after it
-// recorded, as ledger.PoolRecorded has it of first, the first pool's id: ""
-// where it has neither. And it reports whether its work is split between
-// pools: more than one pool's of those, as ledger.RecordedIn has it.
+// "" where the session records no pool.
 func poolsOf(s ledger.SessionFrom, first string) (pool string, split bool) {
 	var recorded []string
 	if s.Base != nil {

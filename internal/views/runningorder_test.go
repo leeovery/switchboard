@@ -11,18 +11,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// busyRow is a session running on an account, as BusiestFirst orders it: the
-// account's id, the session's, its requests a minute at now, and how long
-// before now it was last seen.
 type busyRow struct {
 	account, session string
 	rate             int
 	seen             time.Duration
 }
 
-// busyRunning are the rows as RunningOf lists them, and the traces that
-// count each one's session at its rate: that many requests sent in the
-// minute to now.
 func busyRunning(rows []busyRow) ([]views.Running, views.Traces) {
 	running := make([]views.Running, len(rows))
 	var told []views.Told
@@ -36,7 +30,6 @@ func busyRunning(rows []busyRow) ([]views.Running, views.Traces) {
 	return running, views.Traces{}.Told(told, now)
 }
 
-// rowsNamed are the running rows' sessions, in their order.
 func rowsNamed(running []views.Running) []string {
 	names := make([]string, len(running))
 	for i, r := range running {
@@ -95,8 +88,6 @@ func TestSESSIONSListsTheBusiestAccountsFirstEachAccountsSessionsTogether(t *tes
 	}
 }
 
-// A session whose models go to two accounts is a row on each: each row
-// counts its session's requests a minute toward its own account.
 func TestASessionOnTwoAccountsCountsTowardEach(t *testing.T) {
 	running, traces := busyRunning([]busyRow{
 		{account: "work", session: "w1", rate: 2}, {account: "personal", session: "both", rate: 3},

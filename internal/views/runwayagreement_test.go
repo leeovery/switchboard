@@ -14,17 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// Runway's lanes agree with the moment they're built from, at every hard
-// moment, judging either window, and at every moment Runway has to get right that
-// holds now: now's column stands as the moment has the account stand; the
-// use under a name, live, is its view's window's, as usage has it; the
-// pool's lane counts as the moment's pool counts the view's window, where it
-// has it, its room of that window;
-// COMING UP lists what the moment does, in its order; a stretch holding now
-// is back as the moment has the account back from every hold, or, where a
-// window runs out before then, as it resets, the run-out carrying the hold
-// on; and a run-out's starts where its window runs out, as usage's out ~ has
-// it.
 func TestRunwaysLanesAgreeWithTheMoment(t *testing.T) {
 	for _, c := range agreementCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -60,15 +49,11 @@ func TestRunwaysLanesAgreeWithTheMoment(t *testing.T) {
 	}
 }
 
-// laneCase is what a moment's lanes are built from, named.
 type laneCase struct {
 	name string
 	from views.LanesFrom
 }
 
-// agreementCases are the lanes the agreement test builds: of each hard
-// moment, judging either window, its readings those its document read; and of each
-// moment Runway has to get right that holds now.
 func agreementCases() []laneCase {
 	var cases []laneCase
 	for _, hm := range statustest.HardMoments(claude.Policy()) {
@@ -86,9 +71,6 @@ func agreementCases() []laneCase {
 	return cases
 }
 
-// docReadings are the readings the document doc read, as the readings
-// history holds them, oldest first: each account's windows as read when it
-// was.
 func docReadings(doc status.Document) []readings.Reading {
 	var read []readings.Reading
 	for _, a := range doc.Accounts {
@@ -100,9 +82,6 @@ func docReadings(doc status.Document) []readings.Reading {
 	return read
 }
 
-// judgings are the windows the tests judge lanes over, live at a moment: the
-// 5-hour, over viewstest's timeline of it, and the week, as Runway judges
-// it, over its live timeline.
 var judgings = []struct {
 	name, key string
 	timeline  func(now time.Time, columns int) views.Timeline
@@ -111,17 +90,10 @@ var judgings = []struct {
 	{name: "the week", timeline: views.LiveTimeline},
 }
 
-// judgedKey is the key of the window lanes built from what's given judge:
-// its Key, else the week's.
 func judgedKey(from views.LanesFrom) string {
 	return cmp.Or(from.Key, claude.WeekWindow)
 }
 
-// asRouted is the cell an account routed as a is drawn in now: without a
-// usable token; held back from every request by a limit, a refusal of its
-// token or its cap, as its kind, but as asLastRead says where its read was
-// refused; blank where nothing else holds and nothing's read of it, as a
-// first read the API refused is said before it's unread; else with room.
 func asRouted(a status.AccountNow) views.Cell {
 	if !a.TokenSet {
 		return views.CellTokenless
@@ -143,12 +115,6 @@ func asRouted(a status.AccountNow) views.Cell {
 	return views.CellRoom
 }
 
-// asLastRead is the cell an account routed as a, whose read was refused, is
-// drawn in now: as last read, the router's hold of it said in its words
-// alone, so what holds it back beneath the refusal, in the precedence the
-// lanes draw by: a limit holding back every request, or its token refused by
-// the router; blank where nothing of it was read, as where its first read was
-// the one refused; its cap; else room.
 func asLastRead(a status.AccountNow) views.Cell {
 	switch {
 	case a.Held && a.Hold.Every:
@@ -163,24 +129,16 @@ func asLastRead(a status.AccountNow) views.Cell {
 	return views.CellRoom
 }
 
-// read reports whether usage gives the window w a use: it's read, of an
-// account with a usable token.
 func read(w status.WindowNow) bool {
 	return w.Kind != status.WindowTokenless && w.Kind != status.WindowUnread
 }
 
-// carriedOn reports whether a window of the account a that runs out ahead,
-// by back, when the moment has room return, resets at the back given,
-// carrying the hold on to it.
 func carriedOn(a status.AccountNow, back, carried time.Time) bool {
 	return slices.ContainsFunc(a.Windows, func(w status.WindowNow) bool {
 		return w.RunsOutAhead && !w.Out.At.After(back) && w.Next.Equal(carried)
 	})
 }
 
-// poolWindowOf is how many of the moment's pool's accounts it counts in the
-// window with the given key, as its Of has it, reporting false where the
-// pool has no such window.
 func poolWindowOf(m status.Moment, key string) (int, bool) {
 	pool := m.Pool()
 	i := slices.IndexFunc(pool.Windows, func(w status.PoolWindowNow) bool { return w.Key == key })
@@ -190,7 +148,6 @@ func poolWindowOf(m status.Moment, key string) (int, bool) {
 	return pool.Windows[i].Of, true
 }
 
-// inOrderAmong reports whether each of some is among all, in all's order.
 func inOrderAmong(some, all []status.Upcoming) bool {
 	i := 0
 	for _, u := range some {
