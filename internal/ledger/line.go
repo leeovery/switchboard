@@ -75,9 +75,6 @@ type Line struct {
 	Reply
 }
 
-// A turn of a session's own conversation, not a subagent's or a side request such as a title.
-const ClassMain = "main"
-
 // Why reads as "hit its limit".
 type Tried struct {
 	Account string `json:"account"`
@@ -221,6 +218,15 @@ func tokensIn(usage json.RawMessage) (quota.Tokens, bool) {
 		return quota.Tokens{}, false
 	}
 	return quota.Tokens{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite}, true
+}
+
+// As tokensIn gives them.
+func (c counts) tokens() quota.Tokens {
+	count := func(name string) int {
+		n, _ := c[name].(int64)
+		return int(n)
+	}
+	return quota.Tokens{Input: count("input_tokens"), Output: count("output_tokens"), CacheRead: count("cache_read_input_tokens"), CacheWrite: count(cacheWrites)}
 }
 
 // Tools are their names alone.

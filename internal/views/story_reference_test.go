@@ -101,7 +101,7 @@ func lineThreadOf(l *ledger.Line) string {
 	switch {
 	case l.AgentID != "":
 		return "agent " + l.AgentID
-	case l.Class == ledger.ClassMain || l.Class == classCompaction:
+	case l.Class == ledger.ClassMain || l.Class == ledger.ClassCompaction:
 		return "conversation"
 	case l.Class == "":
 		return "model " + l.Model

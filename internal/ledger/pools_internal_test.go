@@ -74,3 +74,28 @@ func idsOf(pools []PoolDay) []string {
 	}
 	return ids
 }
+
+func TestWorkCoversAnothersOnlyIfItCountsNoFewerOfEachAskerTheOtherKept(t *testing.T) {
+	work := func(askers ...AskerDay) Work {
+		return Work{Models: []ModelDay{{Model: "claude-opus-5-5", Upstream: 3, Askers: askers}}}
+	}
+	of := func(asker Asker, upstream int) AskerDay { return AskerDay{Asker: asker, Upstream: upstream} }
+	held := work(of(AskerSubagents, 2), of(AskerConversations, 1))
+	tests := []struct {
+		name       string
+		made, held Work
+		want       bool
+	}{
+		{name: "as many of each", made: held, held: held, want: true},
+		{name: "as many in all, and fewer of one", made: work(of(AskerSubagents, 1), of(AskerConversations, 2)), held: held},
+		{name: "as many in all, and none of one", made: work(of(AskerConversations, 3)), held: held},
+		{name: "as many as one that never kept its askers", made: held, held: work(), want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.made.covers(tt.held); got != tt.want {
+				t.Errorf("covers() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

@@ -38,8 +38,8 @@ var callsAllowed = []string{
 var (
 	rawTypes = []string{
 		"events.Held", "events.Line",
-		"ledger.AccountDay", "ledger.Answer", "ledger.Held", "ledger.Hints", "ledger.Line", "ledger.ModelDay",
-		"ledger.PoolDay", "ledger.Priced", "ledger.PricedModel", "ledger.Reply", "ledger.Shape", "ledger.Spend", "ledger.Summary", "ledger.Tried",
+		"ledger.AccountDay", "ledger.Answer", "ledger.AskerDay", "ledger.Held", "ledger.Hints", "ledger.Line", "ledger.ModelDay",
+		"ledger.PoolDay", "ledger.Priced", "ledger.PricedAsker", "ledger.PricedModel", "ledger.Reply", "ledger.Shape", "ledger.Spend", "ledger.Summary", "ledger.Tried",
 		"ledger.Work",
 		"quota.Tokens",
 		"readings.Reading",

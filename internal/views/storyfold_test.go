@@ -92,7 +92,7 @@ func foldLine(r *rand.Rand, at time.Time, goes map[string]string) ledger.Line {
 	case p < 75:
 		l.Class, l.AgentID = "subagent", []string{"a1", "a2", "a3"}[r.IntN(3)]
 	case p < 80:
-		l.Class = classCompaction
+		l.Class = ledger.ClassCompaction
 	default:
 		l.Class = "title"
 	}
@@ -374,7 +374,7 @@ func TestTheGeneratedSessionsHoldTheStorysHardMoments(t *testing.T) {
 		"a quota check or a count of tokens": func(filed []ledger.Line, i int) bool { return !filed[i].Counted() },
 		"a request without a class":          func(filed []ledger.Line, i int) bool { return filed[i].Class == "" },
 		"a subagent's request":               func(filed []ledger.Line, i int) bool { return filed[i].AgentID != "" },
-		"a compaction":                       func(filed []ledger.Line, i int) bool { return filed[i].Class == classCompaction },
+		"a compaction":                       func(filed []ledger.Line, i int) bool { return filed[i].Class == ledger.ClassCompaction },
 		"a side request":                     func(filed []ledger.Line, i int) bool { return filed[i].Class == "title" },
 		"a request after midnight":           func(filed []ledger.Line, i int) bool { return day.Holds(filed[i].At) },
 	}

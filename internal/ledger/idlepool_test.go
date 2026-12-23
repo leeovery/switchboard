@@ -83,7 +83,7 @@ func TestADayOfNoWorkKeepsThePoolItWasFirstSummarisedIn(t *testing.T) {
 			}
 			requests := 1
 			if tt.beforePools {
-				written := strings.Replace(heldSummary(t, dir, date), `{"version":7,`, `{"version":6,`, 1)
+				written := strings.Replace(heldSummary(t, dir, date), `{"version":8,`, `{"version":6,`, 1)
 				writeFile(t, dir, "day-"+date+".json", []byte(written))
 			} else {
 				holdLines(t, dir, date, inPool(asked("2", on(0, 22, 0)), acme))
@@ -96,8 +96,8 @@ func TestADayOfNoWorkKeepsThePoolItWasFirstSummarisedIn(t *testing.T) {
 			} else {
 				got = summarisedBy(t, dir, history, on(3, 10, 0), tt.poolOf)
 			}
-			if work := accountOf(got, "work"); got.Version != 7 || len(work.Models) != 1 || work.Models[0].Upstream != requests {
-				t.Fatalf("the day is of version %d, work's %+v; want it summarised again, as version 7, of work's %d requests", got.Version, work, requests)
+			if work := accountOf(got, "work"); got.Version != 8 || len(work.Models) != 1 || work.Models[0].Upstream != requests {
+				t.Fatalf("the day is of version %d, work's %+v; want it summarised again, as version 8, of work's %d requests", got.Version, work, requests)
 			}
 			if personal := accountOf(got, "personal"); personal.Pool != acme {
 				t.Errorf("personal's day of no work, summarised again, is %+v, want it in %q still, as it was first summarised", personal, acme)
@@ -175,7 +175,7 @@ func TestADayOfNoWorksPoolIsRenamedAsWorksIs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, dir, _ := stateDirs(t)
-			summary := `{"version":7,"day":"` + date + `","lines":0,"accounts":[` + tt.days[0] + `,` + tt.days[1] + `]}`
+			summary := `{"version":8,"day":"` + date + `","lines":0,"accounts":[` + tt.days[0] + `,` + tt.days[1] + `]}`
 			writeFile(t, dir, "day-"+date+".json", []byte(summary+"\n"))
 			if got := tt.rename.Changes([]byte(summary)); got != tt.changes {
 				t.Errorf("Changes() = %v, want %v", got, tt.changes)

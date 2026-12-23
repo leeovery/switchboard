@@ -37,6 +37,8 @@ type TokenWeek struct {
 	Against
 	ByAccount []AccountTokens `json:"by_account,omitempty"`
 	ByModel   []ModelTokens   `json:"by_model,omitempty"`
+	ByAsker   []AskerTokens   `json:"by_asker,omitempty"`
+	ByKind    []KindWorth     `json:"by_kind,omitempty"`
 }
 
 // Its account is "".
@@ -64,7 +66,8 @@ func tokensOf(days []Day, p plans, names status.Names, v versions, from string, 
 	periods := tokenPeriodsOf(days, p, names, v, from, TokensByWeek.shape(weekStarts))
 	weeks := make([]TokenWeek, len(periods))
 	for i, t := range periods {
-		weeks[i] = TokenWeek{Week: t.First, Tokens: t.Tokens, Worth: t.Worth, Against: t.Against, ByAccount: t.ByAccount, ByModel: t.ByModel}
+		weeks[i] = TokenWeek{Week: t.First, Tokens: t.Tokens, Worth: t.Worth, Against: t.Against, ByAccount: t.ByAccount, ByModel: t.ByModel,
+			ByAsker: t.ByAsker, ByKind: t.ByKind}
 	}
 	return weeks
 }
@@ -82,13 +85,16 @@ func tokenPeriodsOf(days []Day, p plans, names status.Names, v versions, from st
 // An account with no model used (windows only, or quota checks only) gets no row.
 func tokenPeriodOf(s span, p plans, names status.Names, v versions) TokenPeriod {
 	period := TokenPeriod{First: s.key}
-	models, accounts := modelTally{}, accountTally{}
+	models, accounts, askers := modelTally{}, accountTally{}, askerTally{}
+	var costs ledger.Costs
 	for _, d := range s.days {
 		for _, a := range d.Accounts {
 			for _, m := range a.Models {
 				tokens := m.Tokens()
 				period.count(tokens)
 				period.addModel(m)
+				// Once they'd overflow, so does the period's worth, and none of them is given.
+				costs, _ = costs.Plus(m.Costs)
 				models.add(v, m, tokens, a.Account)
 				if !used(m.ModelDay) {
 					continue
@@ -97,11 +103,13 @@ func tokenPeriodOf(s span, p plans, names status.Names, v versions) TokenPeriod 
 				account.count(tokens)
 				account.addModel(m)
 				account.models.add(v, m, tokens, "")
+				askers.add(v, m)
 			}
 		}
 	}
 	period.ByAccount, period.ByModel = accounts.list(p.accounts, names), models.list(names)
 	period.Versions = len(period.ByModel)
+	period.ByAsker, period.ByKind = askers.list(period.Worth), kindsOf(costs, period.Worth)
 	return period
 }
 

@@ -46,12 +46,12 @@ const (
 var fixtureLines = map[string][]ledger.Line{
 	"2026-10-04": {
 		{At: october(4, 9, 0, 0), Request: "a1", Kind: ledger.KindMessage, Session: sessionA, Model: "claude-opus-5-5", Account: "work", Reason: "sticky",
-			Status: 200, Attempts: 1, TotalMS: 14230, Usage: json.RawMessage(cachedUsage)},
+			Status: 200, Attempts: 1, TotalMS: 14230, Class: ledger.ClassMain, Usage: json.RawMessage(cachedUsage)},
 	},
 	"2026-10-06": {
 		{At: october(6, 22, 15, 0), Request: "b2", Kind: ledger.KindMessage, Session: sessionB, Model: "claude-opus-5-5", Account: "side",
 			Reason: "moved: work hit its limit", From: "work", Tried: []ledger.Tried{{Account: "work", Why: "hit its limit"}}, Status: 200, Attempts: 2,
-			TotalMS: 3100, Usage: json.RawMessage(searchedUsage)},
+			TotalMS: 3100, Class: "subagent", Usage: json.RawMessage(searchedUsage)},
 	},
 	"2026-10-07": {
 		{At: october(7, 9, 0, 0), Request: "c3", Kind: ledger.KindCheck, Session: sessionC, Model: "claude-haiku-4-5", Account: "work", Reason: "new",
@@ -59,11 +59,11 @@ var fixtureLines = map[string][]ledger.Line{
 		{At: october(7, 9, 1, 5), Request: "c5", Kind: ledger.KindMessage, Session: sessionB, Model: "claude-opus-5-5", Reason: "no account has room",
 			Status: 429, TotalMS: 3},
 		{At: october(7, 9, 1, 0), Request: "c4", Kind: ledger.KindMessage, Session: sessionA, Model: "claude-opus-5-5", Account: "work", Reason: "sticky",
-			Status: 200, Attempts: 1, TotalMS: 14230, Usage: json.RawMessage(cachedUsage)},
+			Status: 200, Attempts: 1, TotalMS: 14230, Class: ledger.ClassMain, Usage: json.RawMessage(cachedUsage)},
 		{At: october(7, 10, 0, 0), Request: "c6", Kind: ledger.KindMessage, Session: sessionB, Model: "claude-opus-5-5", Account: "side", Reason: "sticky",
 			Status: 200, Canceled: true, Attempts: 1, TotalMS: 2000},
 		{At: october(7, 11, 0, 0), Request: "c7", Kind: ledger.KindMessage, Session: sessionC, Model: "claude-opus-9", Account: "work", Reason: "new",
-			Status: 200, Attempts: 1, TotalMS: 950, Usage: json.RawMessage(unknownUsage)},
+			Status: 200, Attempts: 1, TotalMS: 950, Class: "subagent", Usage: json.RawMessage(unknownUsage)},
 		{At: october(7, 12, 0, 0), Request: "c8", Kind: ledger.KindCount, Session: sessionA, Model: "claude-opus-5-5", Account: "work", Reason: "sticky",
 			Status: 200, Attempts: 1, TotalMS: 140},
 	},
@@ -77,10 +77,18 @@ func hoursJSON(hours ...int) string {
 	return `"hours":` + strings.ReplaceAll(fmt.Sprint(counts), " ", ",")
 }
 
-var heldSummary = `{"version":7,"day":"2026-10-04","lines":1,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,` +
+// Its usage is of cachedUsage's counts.
+const cachedSummed = `{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,` +
+	`"cache_read_input_tokens":182340,"input_tokens":12,"output_tokens":845}`
+
+// A model's usage, all of one request of the asker's.
+func usedBy(asker, usage string) string {
+	return fmt.Sprintf(`"usage":%[2]s,"askers":[{"asker":"%[1]s","upstream":1,"no_usage":0,"usage":%[2]s}]`, asker, usage)
+}
+
+var heldSummary = `{"version":8,"day":"2026-10-04","lines":1,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,` +
 	`"checks":0,"counts":0,` + hoursJSON(9) + `,"sessions":1,"session_ids":["` + sessionA + `"],` +
-	`"usage":{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},` +
-	`"cache_creation_input_tokens":3120,"cache_read_input_tokens":182340,"input_tokens":12,"output_tokens":845}}],"sessions":1,` +
+	usedBy("conversations", cachedSummed) + `}],"sessions":1,` +
 	`"session_ids":["` + sessionA + `"],"moved_on":0,"moved_off":0,"highest":{"5h":0.5},"rise":{"5h":0.2},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0}]}`
 
 const ledgerConfig = "[[account]]\nid = \"work\"\nreserve = 0.1\n\n[[account]]\nid = \"side\"\n"
@@ -600,7 +608,10 @@ const historyBlocks = `"year":{"cuts":[1,1,4],"days":[{"day":"2026-10-04","reque
 	`"tokens":[{"week":"2026-09-28","input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376,"plans":{"known":0,"of":2},` +
 	`"by_account":[{"account":"work","label":"work","input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376,` +
 	`"by_model":[{"model":"claude-opus-5-5","input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376}]}],` +
-	`"by_model":[{"model":"claude-opus-5-5","on":["work"],"on_labels":["work"],"input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376}]},` +
+	`"by_model":[{"model":"claude-opus-5-5","on":["work"],"on_labels":["work"],"input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376}],` +
+	`"by_asker":[{"asker":"conversations","versions":1,"input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376,"share":1}],` +
+	`"by_kind":[{"kind":"cache_read","worth":0.036468,"share":0.4652954986220271},{"kind":"cache_write","worth":0.02496,"share":0.31846483617433907},` +
+	`{"kind":"output","worth":0.0169,"share":0.21562723282637541},{"kind":"input","worth":0.000048,"share":0.0006124323772583443}]},` +
 	`{"week":"2026-10-05","input":117,"output":905,"cache_write":3120,"cache_read":202340,"total":206482,"worth":0.093396,"unpriced":["claude-opus-9","no_usage"],"plans":{"known":0,"of":2},` +
 	`"by_account":[{"account":"work","label":"work","input":112,"output":855,"cache_write":3120,"cache_read":182340,"total":186427,"worth":0.078376,"unpriced":["claude-opus-9"],` +
 	`"by_model":[{"model":"claude-opus-5-5","input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376},` +
@@ -611,7 +622,14 @@ const historyBlocks = `"year":{"cuts":[1,1,4],"days":[{"day":"2026-10-04","reque
 	`"by_model":[{"model":"claude-opus-5-5","input":0,"output":0,"cache_write":0,"cache_read":0,"total":0,"worth":0}]}],` +
 	`"by_model":[{"model":"claude-opus-5-5","on":["work","side"],"on_labels":["work","side"],"input":17,"output":895,"cache_write":3120,"cache_read":202340,"total":206372,` +
 	`"worth":0.093396,"unpriced":["no_usage"]},` +
-	`{"model":"claude-opus-9","on":["work"],"on_labels":["work"],"input":100,"output":10,"cache_write":0,"cache_read":0,"total":110,"unpriced":["claude-opus-9"]}]}],` +
+	`{"model":"claude-opus-9","on":["work"],"on_labels":["work"],"input":100,"output":10,"cache_write":0,"cache_read":0,"total":110,"unpriced":["claude-opus-9"]}],` +
+	`"by_asker":[{"asker":"subagents","versions":2,"input":105,"output":60,"cache_write":0,"cache_read":20000,"total":20165,"worth":0.01502,"unpriced":["claude-opus-9"],` +
+	`"share":0.16082059188830355},` +
+	`{"asker":"conversations","versions":1,"input":12,"output":845,"cache_write":3120,"cache_read":182340,"total":186317,"worth":0.078376,"share":0.8391794081116964},` +
+	`{"asker":"unknown","versions":1,"input":0,"output":0,"cache_write":0,"cache_read":0,"total":0,"worth":0,"unpriced":["no_usage"],"share":0}],` +
+	`"by_kind":[{"kind":"cache_read","worth":0.040468,"share":0.43329478778534414},{"kind":"cache_write","worth":0.02496,"share":0.26724913272517026},` +
+	`{"kind":"output","worth":0.0179,"share":0.19165703027966938},{"kind":"input","worth":0.000068,"share":0.0007280825731294702},` +
+	`{"kind":"web_search","worth":0.01,"share":0.10707096663668679}]}],` +
 	// All accounts count the requests none answered, and session B once, though it
 	// ran on side and on none.
 	`"totals":{"accounts":[{"account":"work","label":"work","requests":3,"sessions":2,"moved_on":0,"moved_off":1,"limits":{"5h":1},"minutes_at_cap":74,"minutes_at_limit":56,` +
@@ -638,15 +656,14 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`"highest":{"5h":0.5},"rise":{"5h":0.2},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default",` +
 		`"models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(9) +
 		`,"sessions":1,"session_ids":["` + sessionA + `"],` +
-		`"usage":{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,"cache_read_input_tokens":182340,` +
-		`"input_tokens":12,"output_tokens":845},"worth":0.078376}]}],"by_family":[{"family":"opus","worth":0.078376}]},` +
+		usedBy("conversations", cachedSummed) + `,"worth":0.078376}]}],"by_family":[{"family":"opus","worth":0.078376}]},` +
 		`{"day":"2026-10-05"},` +
 		`{"day":"2026-10-06","accounts":[{"account":"side","pool":"b2n8","sessions":1,"session_ids":["` + sessionB + `"],"moved_on":1,"moved_off":0,` +
 		`"highest":{"5h":0.1},"rise":{"5h":0.1},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default",` +
 		`"models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(22) +
 		`,"sessions":1,"session_ids":["` + sessionB + `"],` +
-		`"usage":{"cache_read_input_tokens":20000,` +
-		`"input_tokens":5,"output_tokens":50,"server_tool_use":{"web_search_requests":1}},"worth":0.01502}]},` +
+		usedBy("subagents", `{"cache_read_input_tokens":20000,"input_tokens":5,"output_tokens":50,"server_tool_use":{"web_search_requests":1}}`) +
+		`,"worth":0.01502}]},` +
 		// Work is at its cap, by its reserve, from 21:00, and at its limit from 22:14
 		// to its session's reset.
 		`{"account":"work","pool":"b2n8","sessions":0,"session_ids":[],"moved_on":0,"moved_off":1,"highest":{"5h":1},"rise":{"5h":1},` +
@@ -668,11 +685,10 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`{"model":"claude-haiku-4-5","upstream":0,"no_usage":0,"unsent":0,"checks":1,"counts":0,` + hoursJSON() + `,"sessions":0,"session_ids":[],"worth":0},` +
 		`{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":1,` + hoursJSON(9) +
 		`,"sessions":1,"session_ids":["` + sessionA + `"],` +
-		`"usage":{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,"cache_read_input_tokens":182340,` +
-		`"input_tokens":12,"output_tokens":845},"worth":0.078376},` +
+		usedBy("conversations", cachedSummed) + `,"worth":0.078376},` +
 		`{"model":"claude-opus-9","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(11) +
 		`,"sessions":1,"session_ids":["` + sessionC + `"],` +
-		`"usage":{"input_tokens":100,"output_tokens":10},"unpriced":["claude-opus-9"]}]}],` +
+		usedBy("subagents", `{"input_tokens":100,"output_tokens":10}`) + `,"unpriced":["claude-opus-9"]}]}],` +
 		`"by_family":[{"family":"opus","worth":0.078376,"unpriced":["claude-opus-9","no_usage"]}]}],` +
 		historyBlocks + `}`
 	for _, form := range jsonForms() {
@@ -692,7 +708,7 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 func TestHistoryJSONGivesTheHoursOfEachDayThatCountedThem(t *testing.T) {
 	deps, _ := ledgerDeps(t)
 	// The 3rd, summarised before version 6, its lines pruned since.
-	uncounted := strings.NewReplacer(`"version":7,"day":"2026-10-04"`, `"version":5,"day":"2026-10-03"`, ","+hoursJSON(9), "").Replace(heldSummary)
+	uncounted := strings.NewReplacer(`"version":8,"day":"2026-10-04"`, `"version":5,"day":"2026-10-03"`, ","+hoursJSON(9), "").Replace(heldSummary)
 	writeStateFile(t, ledger.Dir(stateDir(t, deps)), "day-2026-10-03.json", []byte(uncounted+"\n"))
 
 	got := jsonForms()[0].run(t, deps, "history", "--since", "2026-10-03")

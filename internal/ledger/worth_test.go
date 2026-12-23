@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/quota"
 )
 
 const today = "2026-10-07"
@@ -173,6 +176,134 @@ func TestEachModelLaunchedSinceNovemberIsPricedFromTheDayItLaunched(t *testing.T
 			}
 		})
 	}
+}
+
+func pricedOn(m ledger.ModelDay, date string) ledger.PricedModel {
+	summary := ledger.Summary{Version: 8, Day: date, Accounts: []ledger.AccountDay{{Account: "work", Models: []ledger.ModelDay{m}}}}
+	return ledger.Pricing.Priced(summary, date).Accounts[0].Models[0]
+}
+
+func costsSummed(c ledger.Costs) ledger.Picodollars {
+	return c.Input + c.CacheWrite + c.CacheRead + c.Output + c.WebSearch
+}
+
+func TestAWorthsCostsAreEachKindsWorthAloneAndAddUpToIt(t *testing.T) {
+	const (
+		input  = `"input_tokens":1013`
+		writes = `"cache_creation_input_tokens":5000,"cache_creation":{"ephemeral_5m_input_tokens":2003,"ephemeral_1h_input_tokens":2997}`
+		reads  = `"cache_read_input_tokens":70001`
+		output = `"output_tokens":907`
+		search = `"server_tool_use":{"web_search_requests":3}`
+	)
+	every := "{" + strings.Join([]string{input, writes, reads, output, search}, ",") + "}"
+	for _, m := range ledger.Pricing.Models {
+		for _, prices := range m.Prices {
+			geos := []string{"", "global"}
+			if prices.USOnlyPercent > 0 {
+				geos = append(geos, "us")
+			}
+			for _, geo := range geos {
+				id, date := m.IDs[0], prices.From
+				t.Run(fmt.Sprintf("%s from %s, asked for in %q", id, date, geo), func(t *testing.T) {
+					alone := func(counts string) ledger.Picodollars {
+						return worthOf(t, ledger.Pricing, id, geo, "{"+counts+"}", date).Cost
+					}
+					want := ledger.Costs{Input: alone(input), CacheWrite: alone(writes), CacheRead: alone(reads), Output: alone(output), WebSearch: alone(search)}
+					got := pricedOn(ledger.ModelDay{Model: id, InferenceGeo: geo, Upstream: 1, Usage: usage(every)}, date)
+					if got.Costs != want {
+						t.Errorf("the worth went on %+v, want %+v", got.Costs, want)
+					}
+					if sum, worth := costsSummed(got.Costs), worthOf(t, ledger.Pricing, id, geo, every, date).Cost; got.Worth == nil || *got.Worth != worth || sum != worth {
+						t.Errorf("the costs add up to %d of a worth of %v, want the usage's own, %d", sum, got.Worth, worth)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestAWorthsCostsAreGivenWhereItsWorthIsAndAddUpToItWhateverItsUsage(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	for range 2000 {
+		model, geo := []string{"claude-opus-5-5", "claude-haiku-4-5", "claude-opus-9"}[r.IntN(3)], []string{"", "us", "eu"}[r.IntN(3)]
+		used := usage(spentUsage(r))
+		worth, priced := ledger.Pricing.Worth(model, geo, used, today)
+		got := pricedOn(ledger.ModelDay{Model: model, InferenceGeo: geo, Upstream: 1, Usage: used}, today)
+		if (got.Worth != nil) != priced || priced && *got.Worth != worth.Cost || costsSummed(got.Costs) != worth.Cost {
+			t.Fatalf("the usage %s of %s in %q is worth %v, going on %+v; want the usage's own worth, %d, %v", used, model, geo, got.Worth, got.Costs, worth.Cost, priced)
+		}
+	}
+}
+
+func TestCostsPastWhatPicodollarsHoldAreReportedNeverWrapped(t *testing.T) {
+	const most = ledger.Picodollars(math.MaxInt64)
+	if got, fits := (ledger.Costs{Input: 1, Output: most - 1}).Plus(ledger.Costs{Input: most - 1, Output: 1}); !fits || got != (ledger.Costs{Input: most, Output: most}) {
+		t.Errorf("Plus() = %+v, %t; want each kind's sum, all of which fit", got, fits)
+	}
+	if got, fits := (ledger.Costs{Input: 1, Output: most}).Plus(ledger.Costs{Output: 1}); fits || got != (ledger.Costs{}) {
+		t.Errorf("Plus() = %+v, %t; want none, as the output's sum doesn't fit", got, fits)
+	}
+}
+
+func TestAModelsDayIsPricedByAsker(t *testing.T) {
+	const (
+		read = `{"cache_read_input_tokens":1000000}`
+		both = `{"cache_read_input_tokens":2000000,"output_tokens":1000}`
+	)
+	worth := func(d float64) *ledger.Picodollars { return new(dollars(d)) }
+	reads := quota.Tokens{CacheRead: 1000000}
+	tests := []struct {
+		name  string
+		model ledger.ModelDay
+		want  []ledger.PricedAsker
+	}{
+		{
+			name: "each asker's own usage, unpriced only where its own went without",
+			model: ledger.ModelDay{Model: "claude-opus-5-5", Upstream: 4, NoUsage: 1, Usage: usage(both), Askers: []ledger.AskerDay{
+				{Asker: ledger.AskerSubagents, Upstream: 2, NoUsage: 1, Usage: usage(read)},
+				{Asker: ledger.AskerConversations, Upstream: 2, Usage: usage(`{"cache_read_input_tokens":1000000,"output_tokens":1000}`)}}},
+			want: []ledger.PricedAsker{
+				{Asker: ledger.AskerSubagents, Tokens: reads, Worth: worth(0.2), Unpriced: []string{"no_usage"}},
+				{Asker: ledger.AskerConversations, Tokens: quota.Tokens{CacheRead: 1000000, Output: 1000}, Worth: worth(0.22)}},
+		},
+		{
+			name: "in the US, each a tenth more",
+			model: ledger.ModelDay{Model: "claude-opus-5-5", InferenceGeo: "us", Upstream: 1, Usage: usage(read),
+				Askers: []ledger.AskerDay{{Asker: ledger.AskerCompactions, Upstream: 1, Usage: usage(read)}}},
+			want: []ledger.PricedAsker{{Asker: ledger.AskerCompactions, Tokens: reads, Worth: worth(0.22)}},
+		},
+		{
+			name: "a model the table doesn't know, none of it priced",
+			model: ledger.ModelDay{Model: "claude-opus-9", Upstream: 1, Usage: usage(read),
+				Askers: []ledger.AskerDay{{Asker: ledger.AskerSideRequests, Upstream: 1, Usage: usage(read)}}},
+			want: []ledger.PricedAsker{{Asker: ledger.AskerSideRequests, Tokens: reads, Unpriced: []string{"claude-opus-9"}}},
+		},
+		{
+			name:  "a day that never kept its askers, all of it an unknown one's",
+			model: ledger.ModelDay{Model: "claude-opus-5-5", Upstream: 2, NoUsage: 1, Usage: usage(read)},
+			want:  []ledger.PricedAsker{{Asker: ledger.AskerUnknown, Tokens: reads, Worth: worth(0.2), Unpriced: []string{"no_usage"}}},
+		},
+		{name: "a day of nothing sent on, no asker's", model: ledger.ModelDay{Model: "claude-opus-5-5", Unsent: 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := pricedOn(tt.model, today); !reflect.DeepEqual(got.ByAsker, tt.want) {
+				t.Errorf("the model's askers are\n%s\nwant\n%s", askersSaid(got.ByAsker), askersSaid(tt.want))
+			}
+		})
+	}
+}
+
+func askersSaid(askers []ledger.PricedAsker) string {
+	var b strings.Builder
+	for _, a := range askers {
+		worth := "none"
+		if a.Worth != nil {
+			worth = a.Worth.Cents()
+		}
+		fmt.Fprintf(&b, "%s: %+v, worth %s, unpriced %q\n", a.Asker, a.Tokens, worth, a.Unpriced)
+	}
+	return b.String()
 }
 
 func TestARequestIsPricedAtTheDayAskedFor(t *testing.T) {
@@ -502,7 +633,7 @@ func TestAnAccountsDayInEachPoolIsPricedAsTheWholeIsAndLabelledAsItsReaderNamesI
 	opus := func(upstream int) ledger.ModelDay {
 		return ledger.ModelDay{Model: "claude-opus-5-5", Upstream: upstream, Sessions: 1, Usage: spent}
 	}
-	summary := ledger.Summary{Version: 7, Day: date, Lines: 2, Accounts: []ledger.AccountDay{{
+	summary := ledger.Summary{Version: 8, Day: date, Lines: 2, Accounts: []ledger.AccountDay{{
 		Account: "work", Sessions: 2, Models: []ledger.ModelDay{opus(2)},
 		Pools: []ledger.PoolDay{{Pool: "b2n8", Sessions: 1, Models: []ledger.ModelDay{opus(1)}}, {Pool: "q7mt", Sessions: 1, Models: []ledger.ModelDay{opus(1)}}},
 	}}}

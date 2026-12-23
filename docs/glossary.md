@@ -5,6 +5,10 @@ The words switchboard uses in a sense of its own. Every page uses them in this s
 **Account.** One Claude subscription that you've added to switchboard. You see it by its label,
 such as `work`, and commands name it by the id switchboard gives it, such as `b6s7`.
 
+**Asker.** What in Claude Code sent a request: a subagent, a conversation, a side request or a
+compaction. A side request is one Claude Code sends for itself, such as to title a session. The
+asker is unknown if the request didn't say, or if the day was summed up before switchboard kept it.
+
 **Calm.** The state of a dashboard left 10 minutes without input from you. A calm dashboard
 redraws about once a second, so motion moves in steps. Any input ends calm, and
 `switchboard dashboard --no-calm` keeps a dashboard out of it.

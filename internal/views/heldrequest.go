@@ -171,7 +171,7 @@ func (r *heldRequest) thread() string {
 	switch {
 	case agentID != "":
 		return "agent " + agentID
-	case class == ledger.ClassMain || class == classCompaction:
+	case class == ledger.ClassMain || class == ledger.ClassCompaction:
 		return "conversation"
 	case class == "":
 		return "model " + model

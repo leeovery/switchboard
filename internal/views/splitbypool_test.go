@@ -31,6 +31,9 @@ func splitDays() ([]ledger.Line, []readings.Reading) {
 		lines = append(lines, asked("1", "one", "work", opusVersion, 9), asked("2", "one", "work", haikuVersion, 10), asked("3", "two", "side", opusVersion, 11),
 			moved, check, asked("4", "one", "work", opusVersion, 13),
 			ledger.Line{At: october(day, 14, 0), Request: "5", Kind: ledger.KindMessage, Session: "three", Model: opusVersion, Reason: "no account has room", Status: 429})
+		for i, class := range []string{"main", "subagent", "auxiliary", "", "main", "main", "main"} {
+			lines[len(lines)-7+i].Class = class
+		}
 		read = append(read, readings.Reading{At: october(day, 9, 0), Account: "work", Key: "5h", Utilization: 0.2 * float64(day-4),
 			ResetsAt: october(day, 13, 0), Status: quota.StatusAllowed, Source: readings.FromAnswer})
 	}

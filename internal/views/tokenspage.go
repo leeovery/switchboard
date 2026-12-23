@@ -39,6 +39,8 @@ type TokenPeriod struct {
 	Against
 	ByAccount []AccountTokens
 	ByModel   []ModelTokens
+	ByAsker   []AskerTokens
+	ByKind    []KindWorth
 	SoFar     bool
 }
 
