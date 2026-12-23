@@ -13,14 +13,11 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// leftover is a folder a write cut short left beside the app.
 const leftover = ".Switchboard.app.new-123"
 
 func TestWhatWritesCutShortLeftIsSweptAwayUnderTheLock(t *testing.T) {
 	tests := []struct {
-		name string
-		// current is whether the app there is the one embedded, which isn't
-		// written again.
+		name    string
 		current bool
 	}{
 		{name: "the app written afresh"},
@@ -82,8 +79,7 @@ func TestSweepingTakesTheAppsDirectoryAsItIs(t *testing.T) {
 
 func TestUninstallUnregistersTheAppAndRemovesItWithAllBesideIt(t *testing.T) {
 	tests := []struct {
-		name string
-		// zipped is the app the build embeds, which removing it needs none of.
+		name   string
 		zipped bool
 	}{
 		{name: "a build with the app", zipped: true},
@@ -212,7 +208,6 @@ func TestUninstallRemovesNothingWhereTheLockIsntHad(t *testing.T) {
 	}
 }
 
-// write writes an empty file at path, making its directory.
 func write(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -223,7 +218,6 @@ func write(t *testing.T, path string) {
 	}
 }
 
-// names returns the names in dir, none where it isn't there.
 func names(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)

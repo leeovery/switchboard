@@ -22,13 +22,11 @@ import (
 
 const message = "work · Work has room again"
 
-// cantWrite is the line logged where the app can't be written out.
 const cantWrite = `msg="can't write out the notifications' app, so notifications are posted through osascript"`
 
 func TestTheAppIsWrittenOutRegisteredAndPostedThrough(t *testing.T) {
 	tests := []struct {
-		name string
-		// before puts what's there before, at the app's path.
+		name   string
 		before func(t *testing.T, path string)
 	}{
 		{name: "none there", before: func(*testing.T, string) {}},
@@ -385,9 +383,8 @@ func TestEndingTheReadyingsContextEndsTheAskAndThePostWaitingOnIt(t *testing.T) 
 func TestAReadyingCutShortWarnsOfNothingAndCountsAsDone(t *testing.T) {
 	tests := []struct {
 		name string
-		// held is the program the readying is cut short in, as fail knows it.
+		// held is the program the readying is cut short in.
 		held string
-		// want is what's run, the readying cut short, and a post made after.
 		want func(s *appSetup) [][]string
 	}{
 		{
@@ -504,8 +501,7 @@ func TestAPostWhoseContextEndsFirstPostsNothingWhileTheReadyingGoesOn(t *testing
 func TestAPostEndsAsItsContextDoes(t *testing.T) {
 	tests := []struct {
 		name string
-		// zipped is whether the build embeds the app, and held the program
-		// that posts, as fail knows it.
+		// held is the program that posts.
 		zipped bool
 		held   string
 	}{
@@ -568,7 +564,6 @@ func TestAnAskThatFailsIsWarnedOfOnceAndThePostsGoThroughTheApp(t *testing.T) {
 	const cantAsk = `msg="can't ask macOS whether Switchboard may post notifications; posting through its app all the same"`
 	tests := []struct {
 		name string
-		// fail has the ask fail.
 		fail func(s *appSetup)
 		why  string
 	}{
@@ -679,15 +674,12 @@ func TestWithoutAnAppNothingIsReadiedOrAsked(t *testing.T) {
 	}
 }
 
-// appSetup is a Desktop on macOS writing out the app zipped in a home of its
-// own, running a stand-in for every program.
 type appSetup struct {
 	path     string
 	programs *programs
 	desktop  Desktop
 }
 
-// put writes the app zipped out at path, as another switchboard would.
 func put(t *testing.T, zipped []byte, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -698,8 +690,6 @@ func put(t *testing.T, zipped []byte, path string) {
 	}
 }
 
-// holdLock takes the lock beside the app at path, as another switchboard
-// writing it out would, until release is called.
 func holdLock(t *testing.T, path string) (release func()) {
 	t.Helper()
 	unlock, err := lockBeside(t.Context(), path, 0)
@@ -726,13 +716,10 @@ func newAppSetup(t *testing.T, zipped []byte) *appSetup {
 	}
 }
 
-// exe is the app's executable.
 func (s *appSetup) exe() string {
 	return filepath.Join(s.path, executable)
 }
 
-// throughApp is what's run posting the messages through the app once a
-// process: registering it, asking macOS whether it may post, and posting.
 func (s *appSetup) throughApp(messages ...string) [][]string {
 	ran := [][]string{{lsregister, "-f", s.path}, {s.exe(), "--authorize"}}
 	for _, m := range messages {
@@ -741,8 +728,6 @@ func (s *appSetup) throughApp(messages ...string) [][]string {
 	return ran
 }
 
-// expectApp fails the test unless the app in place is the version given,
-// each file with the permissions it was zipped with.
 func (s *appSetup) expectApp(t *testing.T, version string) {
 	t.Helper()
 	for _, e := range appEntries(version) {
@@ -764,8 +749,6 @@ func (s *appSetup) expectApp(t *testing.T, version string) {
 	}
 }
 
-// expectOsascriptAlone fails the test unless all it ran was osascript, posting
-// the message n times.
 func (s *appSetup) expectOsascriptAlone(t *testing.T, n int) {
 	t.Helper()
 	want := slices.Repeat([][]string{osascript()}, n)
@@ -774,7 +757,6 @@ func (s *appSetup) expectOsascriptAlone(t *testing.T, n int) {
 	}
 }
 
-// beside returns the names in the app's directory.
 func (s *appSetup) beside(t *testing.T) []string {
 	t.Helper()
 	return names(t, filepath.Dir(s.path))
@@ -789,13 +771,10 @@ func (s *appSetup) read(t *testing.T, path string) string {
 	return string(data)
 }
 
-// osascript is osascript posting the message.
 func osascript() []string {
 	return []string{"osascript", "-e", displayNotification(message)}
 }
 
-// programs stands in for the programs a Desktop runs, noting each, failing
-// as it's told, and waiting where it's held, noting each killed meanwhile.
 type programs struct {
 	mu    sync.Mutex
 	runs  [][]string
@@ -805,16 +784,12 @@ type programs struct {
 	holds map[string]chan struct{}
 }
 
-// fail has the program known as key fail with err: lsregister, osascript, or
-// the app run with the flag key names.
 func (p *programs) fail(key string, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.fails[key] = err
 }
 
-// hold has the program known as key, as fail knows it, wait until the
-// channel it returns is closed, or until it's killed as its context ends.
 func (p *programs) hold(key string) chan struct{} {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -843,8 +818,6 @@ func (p *programs) run(ctx context.Context, env []string, name string, args ...s
 	return err
 }
 
-// killed returns the programs killed as their contexts ended while they were
-// held, each known as fail knows it.
 func (p *programs) killed() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -857,7 +830,6 @@ func (p *programs) ran() [][]string {
 	return slices.Clone(p.runs)
 }
 
-// waitFor waits until the program known as key, as fail knows it, has run.
 func (p *programs) waitFor(t *testing.T, key string) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -872,8 +844,6 @@ func (p *programs) waitFor(t *testing.T, key string) {
 	t.Fatalf("%s never ran", key)
 }
 
-// expectMinimalEnvironment fails the test unless every program ran in the
-// minimal environment, without the token the process's holds.
 func (p *programs) expectMinimalEnvironment(t *testing.T) {
 	t.Helper()
 	p.mu.Lock()
@@ -885,7 +855,7 @@ func (p *programs) expectMinimalEnvironment(t *testing.T) {
 	}
 }
 
-// key is what fail knows a program run as name with args by.
+// A key is lsregister, osascript, or the flag the app is run with.
 func key(name string, args []string) string {
 	switch {
 	case name == lsregister:
@@ -898,21 +868,17 @@ func key(name string, args []string) string {
 	return name
 }
 
-// exitStatus is a program exiting with a status, as exec.ExitError says.
 type exitStatus int
 
 func (e exitStatus) Error() string { return "exit status " + strconv.Itoa(int(e)) }
 func (e exitStatus) ExitCode() int { return int(e) }
 
-// entry is a file or folder in a zip.
 type entry struct {
 	name string
 	mode fs.FileMode
 	body string
 }
 
-// appEntries are the entries of the app's zip, as a release makes it, of the
-// version given.
 func appEntries(version string) []entry {
 	return []entry{
 		{name: "Switchboard.app/", mode: fs.ModeDir | 0o755},
@@ -924,7 +890,6 @@ func appEntries(version string) []entry {
 	}
 }
 
-// zipOf zips the entries given, in their order.
 func zipOf(t *testing.T, entries ...entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer

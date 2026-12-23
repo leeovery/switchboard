@@ -11,9 +11,6 @@ import (
 	"path/filepath"
 )
 
-// unzip unzips zipped into dir, each file with the permissions it was zipped
-// with, refusing an entry that would land outside dir, a link, or anything
-// else but a plain file or folder, and a zip that holds no app.
 func unzip(zipped []byte, dir string) error {
 	r, err := zip.NewReader(bytes.NewReader(zipped), int64(len(zipped)))
 	if err != nil {
@@ -30,13 +27,11 @@ func unzip(zipped []byte, dir string) error {
 	return nil
 }
 
-// runnable reports whether the file at path is a plain file that can be run.
 func runnable(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
 }
 
-// extract unzips f into dir.
 func extract(f *zip.File, dir string) error {
 	name := filepath.FromSlash(f.Name)
 	if !filepath.IsLocal(name) {
@@ -58,8 +53,6 @@ func extract(f *zip.File, dir string) error {
 	return writeFile(f, target, mode.Perm())
 }
 
-// writeFile writes what f holds to a new file at target, with the
-// permissions perm, whatever the umask.
 func writeFile(f *zip.File, target string, perm fs.FileMode) error {
 	src, err := f.Open()
 	if err != nil {
@@ -72,6 +65,7 @@ func writeFile(f *zip.File, target string, perm fs.FileMode) error {
 	}
 	_, err = io.Copy(dst, src)
 	if err == nil {
+		// The umask limits the permissions OpenFile gives.
 		err = dst.Chmod(perm)
 	}
 	return errors.Join(err, dst.Close())
