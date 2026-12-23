@@ -23,25 +23,19 @@ import (
 	"github.com/leeovery/switchboard/internal/redact"
 )
 
-// ReservedID is the one id no account may have, in any case: switchboard pin
-// takes it to mean routing, not an account.
+// In any case: switchboard pin takes it to mean routing.
 const ReservedID = "auto"
 
-// idPattern is what an account's id may be. The id names the account's token
-// file, which these characters keep a plain file name, with no path in it.
+// The id names the account's token file, so it must be a plain file name.
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
-// retired says, of each key switchboard once read and reads no longer, what
-// has become of it.
 var retired = map[string]string{
 	"account.token_env": "tokens now live in files, at <state dir>/tokens/<id>, " +
 		"the state dir being $XDG_STATE_HOME/switchboard, else ~/.local/state/switchboard",
 }
 
-// checkKeys reports each unknown key once, saying what has become of a key
-// that's retired. The decoder lists a key again for every [[account]] table
-// that repeats it, and lists every key inside an unknown table as well as the
-// table itself.
+// The decoder lists a repeated key again for every table, and every key inside
+// an unknown table as well as the table.
 func checkKeys(undecoded []toml.Key) error {
 	var errs []error
 	reported := make(map[string]bool)
@@ -55,7 +49,6 @@ func checkKeys(undecoded []toml.Key) error {
 	return errors.Join(errs...)
 }
 
-// alreadyReported reports whether key, or a table enclosing it, has been reported.
 func alreadyReported(reported map[string]bool, key toml.Key) bool {
 	for i := range key {
 		if reported[key[:i+1].String()] {
@@ -65,10 +58,7 @@ func alreadyReported(reported map[string]bool, key toml.Key) bool {
 	return false
 }
 
-// unknownKey is the error of a key switchboard doesn't read, which says what
-// has become of it if it once did. It never quotes the key's value, which
-// can be a token pasted by mistake, and hides anything in the key that looks
-// like one.
+// Never quotes the key's value, which can be a token pasted by mistake.
 func unknownKey(key string) error {
 	if fate, ok := retired[key]; ok {
 		return fmt.Errorf("unknown key %q: %s", key, fate)
@@ -76,30 +66,21 @@ func unknownKey(key string) error {
 	return fmt.Errorf("unknown key %q", redact.Text(key))
 }
 
-// WrongValue is the error of a value the config gives a key, wrong as Why
-// says: its key and value, anything in either that looks like a token
-// hidden, quoted before why.
 type WrongValue struct {
 	key, value string
-	// Why is what's wrong with the value, for a screen that shows the value
-	// itself to say alone.
-	Why string
+	Why        string
 }
 
-// Error is the key, the value quoted, and why it's wrong.
 func (e *WrongValue) Error() string {
 	return fmt.Sprintf("%s %q: %s", e.key, e.value, e.Why)
 }
 
-// wrongValue is the error of the value the config gives key, wrong as why
-// says, as WrongValue has it.
 func wrongValue(key, value, why string) *WrongValue {
 	return &WrongValue{key: redact.Text(key), value: redact.Text(value), Why: why}
 }
 
-// checkListen keeps the proxy on loopback, at an address: it adds account
-// tokens to the requests it forwards, so no other machine may reach it, and a
-// client must find it where it listens.
+// The proxy adds account tokens to what it forwards, so no other machine may
+// reach it.
 func checkListen(addr string) error {
 	host, port, err := net.SplitHostPort(addr)
 	switch {
@@ -113,10 +94,8 @@ func checkListen(addr string) error {
 	return nil
 }
 
-// isLoopbackIP reports whether host is a loopback IP address without a zone,
-// which a URL would need escaped. Not a name, even localhost: a client may
-// look it up to ::1 first, and send its token to whatever listens there,
-// while the proxy is on 127.0.0.1.
+// Without a zone, which a URL would need escaped. Not a name, even localhost: a
+// client may try ::1 first and send its token to whatever listens there.
 func isLoopbackIP(host string) bool {
 	ip, err := netip.ParseAddr(host)
 	return err == nil && ip.IsLoopback() && ip.Zone() == ""
@@ -127,10 +106,7 @@ func isPort(port string) bool {
 	return err == nil && n > 0
 }
 
-// checkUpstream allows plain http only to a loopback address: account tokens
-// travel in the requests the proxy forwards, and must not cross a network
-// unencrypted, nor go to another listener a name looks up to. Its error
-// shows the upstream as redact.URL has it.
+// Plain http only to loopback: tokens travel in the forwarded requests.
 func checkUpstream(upstream string) error {
 	u, err := url.Parse(upstream)
 	switch {
@@ -152,7 +128,6 @@ func checkAccounts(accounts []fileAccount) error {
 	}
 	var errs []error
 	uses := make(map[string]int, len(accounts))
-	// firsts is the first id named in each case, by the id in lower case.
 	firsts := make(map[string]string, len(accounts))
 	for i, a := range accounts {
 		errs = append(errs, a.check(i))
@@ -174,9 +149,6 @@ func checkAccounts(accounts []fileAccount) error {
 	return errors.Join(errs...)
 }
 
-// caseClash is the error of an account id, id, that differs from another's,
-// first, only in case: macOS ignores case in file names, so the two would
-// share a token file.
 func caseClash(first, id string) error {
 	const shared = "so they'd share a token file, as macOS ignores case in file names"
 	return &WrongID{
@@ -185,13 +157,11 @@ func caseClash(first, id string) error {
 	}
 }
 
-// check reports what's wrong with the account at index i of the file.
 func (a fileAccount) check(i int) error {
 	name := a.name(i)
 	return errors.Join(checkID(accountKind, name, a.ID), checkLabel(accountKind, name, a.Label), checkReserve(name, a.Reserve), checkPlan(name, a.Plan))
 }
 
-// name identifies the account in errors: by its id, else by its position.
 func (a fileAccount) name(i int) string {
 	if !a.named() {
 		return fmt.Sprintf("account #%d", i+1)
@@ -199,32 +169,23 @@ func (a fileAccount) name(i int) string {
 	return accountNamed(a.ID)
 }
 
-// named reports whether the account's id can name it in errors: it has one,
-// and it doesn't look like a token, which no error quotes.
 func (a fileAccount) named() bool {
 	return a.ID != "" && !redact.HoldsToken(a.ID)
 }
 
-// accountNamed names the account with the given id in errors, as in account
-// "work", hiding anything in the id that looks like a token.
 func accountNamed(id string) string {
 	return fmt.Sprintf("account %q", redact.Text(id))
 }
 
-// CheckID fails with a WrongID, saying why, unless id is one an account can
-// have.
 func CheckID(id string) error {
 	return checkID(accountKind, accountNamed(id), id)
 }
 
-// What an id or a label is of, as their errors name it.
 const (
 	accountKind = "account"
 	poolKind    = "pool"
 )
 
-// checkID fails with a WrongID, naming the account or pool, of the kind
-// given, as name does, unless id is one it can have.
 func checkID(kind, name, id string) error {
 	switch {
 	case id == "":
@@ -239,67 +200,44 @@ func checkID(kind, name, id string) error {
 	return nil
 }
 
-// WrongID is the error of an id an account can't be given, wrong as Why
-// says: one no account can have, or one another account has, in its case or
-// in another.
 type WrongID struct {
 	said string
-	// Why is what's wrong with the id, for a screen that shows the id itself
-	// to say alone.
-	Why string
-	// is is the error it matches, ErrConfigured for an id an account has
-	// already: nil where it matches none.
-	is error
+	Why  string
+	is   error
 }
 
-// Error is the account named, or the two ids, and why the id is wrong.
 func (e *WrongID) Error() string {
 	return e.said
 }
 
-// Unwrap is the error it matches, as ErrConfigured.
 func (e *WrongID) Unwrap() error {
 	return e.is
 }
 
-// wrongID is the error of the account's id, wrong as why says, as WrongID
-// has it.
 func wrongID(account, why string) error {
 	return &WrongID{said: account + ": id " + why, Why: why}
 }
 
-// configured is the error of adding an account with the given id, which an
-// account has already, as WrongID has it, matching ErrConfigured.
 func configured(id string) error {
 	why := "is " + ErrConfigured.Error()
 	return &WrongID{said: accountNamed(id) + " " + why, Why: why, is: ErrConfigured}
 }
 
-// mostLabelCharacters is the longest a label may be, in runes.
+// In runes.
 const mostLabelCharacters = 100
 
-// blankWhy is why a label that would show as nothing is wrong.
 const blankWhy = "is blank, showing nothing"
 
-// ErrBlankLabel is what giving an account a label that would show as nothing
-// fails with, wrapped: each command says how to give one, as it asks for it.
+// Each command says how to give a label, as it asks for it.
 var ErrBlankLabel = errors.New("label " + blankWhy)
 
-// WrongLabel is the error of a label no account can have, wrong as Why says:
-// the account it's of, named before why, never the label, which could be
-// anything.
+// Never quotes the label, which could be anything.
 type WrongLabel struct {
 	account string
-	// Why is what's wrong with the label, for a screen that shows the label
-	// itself to say alone.
-	Why string
-	// is is the error it matches, ErrBlankLabel for a blank one: nil where
-	// it matches none.
-	is error
+	Why     string
+	is      error
 }
 
-// Error is the account named, where one is, then the label, and why it's
-// wrong.
 func (e *WrongLabel) Error() string {
 	if e.account == "" {
 		return "label " + e.Why
@@ -307,33 +245,17 @@ func (e *WrongLabel) Error() string {
 	return e.account + ": label " + e.Why
 }
 
-// Unwrap is the error it matches, as ErrBlankLabel.
 func (e *WrongLabel) Unwrap() error {
 	return e.is
 }
 
-// wrongLabel is the error of the account's label, wrong as why says, as
-// WrongLabel has it.
 func wrongLabel(account, why string) error {
 	return &WrongLabel{account: account, Why: why}
 }
 
-// takeLabel returns a label given to put in the file as it shows, so what's
-// saved is what's shown: cleaned as prose.Clean cleans all that's shown,
-// without the characters drawn as nothing but for those that make an emoji,
-// a keycap, a variant or a flag, or shape a joining script; each run of
-// whitespace within it one space; and its direction marks kept only within
-// a label holding a letter written right to left, and trimmed at its edges.
-// Every other character is kept. It's checked as it shows, and refused, as a
-// label in the file isn't: when it isn't UTF-8, as TOML's text must be; when
-// it holds a control character, such as a newline or a tab, which can't
-// show, or a bidirectional embedding, override or isolate, which can reorder
-// the rest of the row it's shown in; when it holds a prepended concatenation
-// mark, such as an Arabic number sign, which joins the character after it,
-// so that character can draw as nothing; and when nothing of it would show
-// but it isn't "", which shows the account by its id, matching
-// ErrBlankLabel. Then it's checked as checkLabel checks one, of the kind
-// given, the account or pool name names.
+// The label is cleaned as prose.Clean cleans all that's shown, so what's saved
+// is what's shown. Stricter than what's accepted from a file. "" means shown by
+// its id.
 func takeLabel(kind, account, given string) (string, error) {
 	switch {
 	case !utf8.ValidString(given):
@@ -355,16 +277,12 @@ func takeLabel(kind, account, given string) (string, error) {
 	return label, nil
 }
 
-// TakeLabel returns a label given an account not yet added, as takeLabel
-// takes it: "" for "". As the account has no id yet, a WrongLabel it fails
-// with names none.
+// An account not yet added has no id, so a WrongLabel names none.
 func TakeLabel(given string) (string, error) {
 	return takeLabel(accountKind, "", given)
 }
 
-// TakePoolLabel returns a label given the pool with the given id, as
-// takeLabel takes it: "" for "". A pool not yet added has no id, "", and a
-// WrongLabel it fails with names none.
+// id is "" for a pool not yet added.
 func TakePoolLabel(id, given string) (string, error) {
 	name := ""
 	if id != "" {
@@ -373,24 +291,16 @@ func TakePoolLabel(id, given string) (string, error) {
 	return takeLabel(poolKind, name, given)
 }
 
-// blankBraille is the braille pattern with no dots, a symbol drawn as
-// nothing.
+// Braille with no dots: a symbol drawn as nothing.
 const blankBraille = '\u2800'
 
-// shows reports whether r draws as something: graphic, as a format
-// character, such as a zero-width space, and a control character aren't, or
-// a private-use character, such as a Nerd Font icon; and neither a space, nor
-// a mark, which draws on what it follows alone, nor blankBraille.
 func shows(r rune) bool {
 	return (unicode.IsGraphic(r) || unicode.Is(unicode.Co, r)) &&
 		!unicode.IsSpace(r) && !unicode.IsMark(r) && r != blankBraille
 }
 
-// checkLabel keeps anything that looks like a token out of a label, as it's
-// written and as it's shown, cleaned, as a token split by a character drawn
-// as nothing is joined again once that's dropped; and keeps a label to
-// mostLabelCharacters, the label of an account or a pool, of the kind given,
-// which name names. It never quotes the label, which could be anything.
+// Checked cleaned too: dropping a character drawn as nothing can rejoin a split
+// token.
 func checkLabel(kind, name, label string) error {
 	switch length := utf8.RuneCountInString(label); {
 	case redact.HoldsToken(label) || redact.HoldsToken(prose.Clean(label)):
@@ -401,8 +311,6 @@ func checkLabel(kind, name, label string) error {
 	return nil
 }
 
-// checkReserve keeps a reserve a share of each window short of the whole of
-// it, which would leave the router nothing of the account, or 0 for none.
 func checkReserve(account string, reserve float64) error {
 	if reserveFits(reserve) {
 		return nil
@@ -410,26 +318,18 @@ func checkReserve(account string, reserve float64) error {
 	return fmt.Errorf("%s: reserve %v: must be at least 0 and less than 1, the share of every window the router leaves unused, such as 0.1", account, reserve)
 }
 
-// reserveFits reports whether reserve is one an account can have: at least 0
-// and short of the whole window. NaN isn't.
 func reserveFits(reserve float64) bool {
 	return reserve >= 0 && reserve < 1
 }
 
-// percentage is the number of a percentage as a reserve is written: digits,
-// without a sign, to two decimal places at most, so what's shown of it is
-// what's saved.
+// Two decimal places at most, so what's shown is what's saved.
 var percentage = regexp.MustCompile(`^[0-9]+(?:\.[0-9]{1,2})?$`)
 
-// ParseReserve reads a reserve written as a percentage, to two decimal places
-// at most, such as 5% or 2.5%, as the share of every window it is, 0.05 or
-// 0.025: 0, or 0%, for none. A number other than 0 without its % is refused,
-// as 5 or 0.05 could mean either.
 func ParseReserve(given string) (float64, error) {
 	number, percent := strings.CutSuffix(strings.TrimSpace(given), "%")
 	number = strings.TrimSpace(number)
-	// Moving the point in the text reads 2.3% as 0.023 reads, where dividing
-	// 2.3 by 100 needn't.
+	// Moving the point in the text reads 2.3% as 0.023 reads, where dividing 2.3 by
+	// 100 needn't.
 	share, err := strconv.ParseFloat(number+"e-2", 64)
 	switch {
 	case err != nil || !percentage.MatchString(number):
@@ -442,17 +342,12 @@ func ParseReserve(given string) (float64, error) {
 	return share, nil
 }
 
-// PlanNone is what ParsePlan reads as no plan, leaving it unknown.
 const PlanNone = "none"
 
-// PlanChoices are what ParsePlan reads, but for the aliases it takes: each of
-// Plans, then PlanNone.
 func PlanChoices() []string {
 	return slices.Concat(Plans, []string{PlanNone})
 }
 
-// ParsePlan reads a plan as a command is given it: one of Plans, by its name
-// or an alias, which it reads as the name; or PlanNone, which it reads as "".
 func ParsePlan(given string) (string, error) {
 	switch {
 	case given == PlanNone:
@@ -463,8 +358,6 @@ func ParsePlan(given string) (string, error) {
 	return "", wrongValue("plan", given, "must be "+prose.ListOr(PlanChoices()))
 }
 
-// checkPlan keeps an account's plan one of Plans, by its name or an alias,
-// or none.
 func checkPlan(account, plan string) error {
 	if plan == "" || isPlan(plan) {
 		return nil
@@ -472,8 +365,6 @@ func checkPlan(account, plan string) error {
 	return fmt.Errorf("%s: %w", account, wrongValue("plan", plan, "must be "+planNames()+", the plan the account's subscription is on"))
 }
 
-// checkPrimaries reports more than one account marked primary in a pool,
-// naming each, or among every account in a config from before pools.
 func checkPrimaries(accounts []fileAccount) error {
 	var errs []error
 	for _, in := range byPool(accounts, func(a fileAccount) string { return a.Pool }) {
@@ -494,8 +385,6 @@ func checkPrimaries(accounts []fileAccount) error {
 	return errors.Join(errs...)
 }
 
-// ParseDay reads a day as [prime] gives it: two times of day, HH:MM, joined
-// by -, and not the same time twice. "" is none.
 func ParseDay(text string) (Day, error) {
 	if text == "" {
 		return Day{}, nil
@@ -512,7 +401,6 @@ func ParseDay(text string) (Day, error) {
 	return Day{Start: start, End: end}, nil
 }
 
-// parseTimeOfDay reads a time of day, HH:MM, as the time since midnight.
 func parseTimeOfDay(text string) (time.Duration, bool) {
 	const layout = "15:04"
 	t, err := time.Parse(layout, text)
@@ -522,8 +410,6 @@ func parseTimeOfDay(text string) (time.Duration, bool) {
 	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, true
 }
 
-// checkWarning keeps the warning a share of a window's limit, short of the
-// whole of it, which is the limit itself, or 0 for none.
 func checkWarning(warning float64) error {
 	if warning == 0 || (warning > 0 && warning < 1) {
 		return nil
@@ -531,8 +417,6 @@ func checkWarning(warning float64) error {
 	return fmt.Errorf("notifications.warning %v: must be more than 0 and less than 1, the share of a window's limit to warn at, such as 0.9, or 0 to warn of none", warning)
 }
 
-// parseWeekStart reads week_starts: a day of the week, by its name in
-// English, in any case. None given is Monday.
 func parseWeekStart(given string) (time.Weekday, error) {
 	if given == "" {
 		return time.Monday, nil
@@ -545,8 +429,6 @@ func parseWeekStart(given string) (time.Weekday, error) {
 	return time.Monday, wrongValue("week_starts", given, "must be a day of the week, by its name in English, such as monday")
 }
 
-// parseUsageBy reads [usage] by: a layout, by its name. None given is
-// ByWindow.
 func parseUsageBy(given *string) (Layout, error) {
 	if given == nil {
 		return ByWindow, nil
@@ -557,9 +439,6 @@ func parseUsageBy(given *string) (Layout, error) {
 	return ByWindow, wrongValue("usage.by", *given, "must be window, the accounts compared a window at a time, or account, each account's windows together")
 }
 
-// parseExport reads [export] dir: an absolute path, or one starting ~/, the
-// home directory's, holding nothing shaped like a token, which switchboard
-// never writes. None given, or one given empty, exports nothing.
 func parseExport(given *string) (Export, error) {
 	switch {
 	case given == nil, *given == "":
@@ -572,8 +451,6 @@ func parseExport(given *string) (Export, error) {
 	return Export{Dir: *given}, nil
 }
 
-// parseRouterDown reads when_router_down: stop or direct. None given is
-// Stop.
 func parseRouterDown(given *string) (RouterDown, error) {
 	if given == nil {
 		return Stop, nil
@@ -584,35 +461,25 @@ func parseRouterDown(given *string) (RouterDown, error) {
 	return Stop, wrongValue("when_router_down", *given, "must be stop, claude starting nothing while the router is down, or direct, claude connecting directly on an account's token")
 }
 
-// MostDays is the most whole days a time.Duration holds, some 292 years: a
-// count of more, as ParseDays reads one, is longer than any duration.
+// Some 292 years.
 const MostDays = uint64(math.MaxInt64 / (24 * time.Hour))
 
-// daysPattern is a count of days, as ParseDays reads one: a whole number, its
-// digits alone, then d.
 var daysPattern = regexp.MustCompile(`^([0-9]+)d$`)
 
-// ParseDays reads a count of days, <n>d, as 14d: a whole number, with no
-// sign. It reports false for any other text. A count past MostDays is more
-// days than a time.Duration holds, which its reader must allow for; one past
-// what a uint64 holds reads as the most it holds.
+// A count past MostDays doesn't fit a time.Duration: the caller must allow for
+// it. One past uint64 reads as the maximum.
 func ParseDays(given string) (uint64, bool) {
 	count := daysPattern.FindStringSubmatch(given)
 	if count == nil {
 		return 0, false
 	}
-	// Digits alone fail only past what a uint64 holds, which ParseUint gives
-	// as the most it holds.
+	// Digits alone fail only past uint64, where ParseUint returns its maximum.
 	days, _ := strconv.ParseUint(count[1], 10, 64)
 	return days, true
 }
 
-// parseKeep reads how long something is kept as the config's key gives it,
-// history.keep or ledger.keep: a count of days, from 8d, a week and a day,
-// which the dashboard's chart of the week and a day's summary need; or
-// forever, dayfile.Forever, which keeps every day. A count of more than
-// MostDays, which no duration holds, is forever in effect, and read as it.
-// None given is byDefault, which a key given wrong is told of as an example.
+// At least 8d, as the dashboard's week chart and a day's summary need a week and
+// a day.
 func parseKeep(key string, given *string, byDefault time.Duration) (time.Duration, error) {
 	const day = 24 * time.Hour
 	if given == nil {

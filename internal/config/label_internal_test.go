@@ -7,8 +7,7 @@ import (
 	"github.com/leeovery/switchboard/internal/prose"
 )
 
-// ShownSequences are labels whose unseen characters each do something that
-// shows, so taking one keeps it whole.
+// Each unseen character here does something that shows.
 var ShownSequences = map[string]string{
 	"a family":                              "\U0001f468\u200d\U0001f469\u200d\U0001f467",
 	"an eye in a speech bubble":             "\U0001f441\ufe0f\u200d\U0001f5e8\ufe0f",
@@ -26,8 +25,7 @@ var ShownSequences = map[string]string{
 	"a Han character's ideographic variant": "\u845b\U000e0100",
 }
 
-// unseenProbes are labels whose unseen characters do nothing that shows, or
-// only seem to.
+// Unseen characters here do nothing that shows, or only seem to.
 var unseenProbes = []string{
 	"x \ufe0f\ufe0f",
 	"\ufe0f\ufe0fHome",
@@ -43,10 +41,8 @@ var unseenProbes = []string{
 	"a \u200d b\u200b\u2063",
 }
 
-// FuzzTakeLabel holds a label taken to what it shows: taking it again
-// changes nothing, and quoted, it's as it is but for its direction marks,
-// quote marks and backslashes escaped, as every other unseen character
-// it holds is owned by a sequence.
+// Taking a label again must change nothing, and quoting it must escape only
+// direction marks, quote marks and backslashes.
 func FuzzTakeLabel(f *testing.F) {
 	for _, given := range unseenProbes {
 		f.Add(given)
@@ -68,8 +64,5 @@ func FuzzTakeLabel(f *testing.F) {
 	})
 }
 
-// markEscaper escapes a label's quote marks and backslashes, and its
-// direction marks, the only unseen characters a label keeps that no
-// sequence owns.
 var markEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`,
 	"\u200e", `\u200E`, "\u200f", `\u200F`, "\u061c", `\u061C`)

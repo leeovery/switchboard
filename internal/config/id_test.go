@@ -7,9 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// Every refusal of an account's id to add is a WrongID, why it's refused
-// said alone, never the id, and one an account has already matching
-// ErrConfigured.
 func TestAnIDsRefusalsSayWhyAlone(t *testing.T) {
 	tests := []struct {
 		name, id, why string
@@ -36,8 +33,6 @@ func TestAnIDsRefusalsSayWhyAlone(t *testing.T) {
 	}
 }
 
-// CheckID refuses an id no account can have with a WrongID, as adding one
-// does.
 func TestCheckIDRefusesWithAWrongID(t *testing.T) {
 	err := config.CheckID("../side")
 	if _, ok := errors.AsType[*config.WrongID](err); !ok {

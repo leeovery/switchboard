@@ -14,11 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// accountMark is the mark Save writes beside an account's id.
 const accountMark = "  # do not edit: links the account to its history"
 
-// commented is a config laid out as the example is: a comment heading it,
-// comments on the keys, and a table left commented out at its end.
 const commented = `# One [[account]] per Claude subscription.
 
 [[account]]
@@ -371,9 +368,7 @@ func TestEditsLoadAsMeant(t *testing.T) {
 	}
 }
 
-// priced is a config that gives the day its weeks start on, each account's
-// plan, work's by its old name, the layout usage opens with, and prices of its
-// own, a plan's by its old name.
+// work's plan and one plan price are by their old names.
 const priced = `week_starts = "sunday"
 
 [[account]]
@@ -503,7 +498,7 @@ func TestAddAccountRefuses(t *testing.T) {
 		name    string
 		config  string
 		account config.NewAccount
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{
@@ -617,7 +612,7 @@ func TestDraftUpstream(t *testing.T) {
 		name   string
 		config string
 		want   string
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 	}{
 		{name: "the config's", config: "upstream = \"http://127.0.0.1:4700\"\n\n[[account]]\nid = \"work\"  # do not edit: links the account to its history\n", want: "http://127.0.0.1:4700"},
@@ -650,7 +645,7 @@ func TestRemoveAccountRefuses(t *testing.T) {
 		name   string
 		config string
 		id     string
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{
@@ -795,7 +790,7 @@ func TestSetPrimaryRefuses(t *testing.T) {
 		name   string
 		config string
 		id     string
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 		wantIs  error
 	}{
@@ -1028,7 +1023,7 @@ func TestSetPrimeDayRefuses(t *testing.T) {
 		name   string
 		config string
 		day    string
-		// wantErr is the error, %s standing for the config file's path.
+		// %s is the config file's path.
 		wantErr string
 	}{
 		{
@@ -1067,9 +1062,6 @@ func TestSetPrimeDayRefuses(t *testing.T) {
 	}
 }
 
-// checkRefused checks an edit of the config at path, which held before,
-// failed with wantErr, %s standing for the path, and wantIs when it's given,
-// and that the draft, saved, leaves the config as it was.
 func checkRefused(t *testing.T, path, before string, draft *config.Draft, err error, wantErr string, wantIs error) {
 	t.Helper()
 	if want := strings.ReplaceAll(wantErr, "%s", path); err == nil || err.Error() != want {
@@ -1214,13 +1206,10 @@ func TestSaveKeepsTheConfigsPermissions(t *testing.T) {
 
 func TestSaveWritesThroughLinks(t *testing.T) {
 	tests := []struct {
-		name string
-		// link puts links at path, in the config directory, leading to target,
-		// in the dotfiles directory, which is where the dotfiles are.
-		link func(t *testing.T, path, dotfiles string)
-		// target is where the links lead, in the dotfiles directory.
+		name   string
+		link   func(t *testing.T, path, dotfiles string)
 		target string
-		// missing leaves no file where the links lead.
+		// No file where the links lead.
 		missing bool
 	}{
 		{
@@ -1234,8 +1223,8 @@ func TestSaveWritesThroughLinks(t *testing.T) {
 			name:   "a relative link, through a link to its directory",
 			target: filepath.Join("switchboard", "config.toml"),
 			link: func(t *testing.T, path, dotfiles string) {
-				// The config directory's parent is itself a link, into the
-				// dotfiles, where "..", taken from the link, leads.
+				// The config directory's parent is itself a link into the dotfiles, so ".."
+				// from the link leads there.
 				parent := filepath.Dir(filepath.Dir(path))
 				mkdir(t, filepath.Join(dotfiles, "linked", "config"))
 				if err := os.RemoveAll(parent); err != nil {
@@ -1321,7 +1310,6 @@ func TestSaveRefusesALoopOfLinks(t *testing.T) {
 	}
 }
 
-// loopOfLinks puts a link at path to a link that leads back to it.
 func loopOfLinks(t *testing.T, path string) {
 	t.Helper()
 	other := filepath.Join(filepath.Dir(path), "other.toml")
@@ -1332,9 +1320,9 @@ func loopOfLinks(t *testing.T, path string) {
 func TestSaveRefusesAConfigChangedMeanwhile(t *testing.T) {
 	tests := []struct {
 		name string
-		// before is what the config holds as it's read: nothing when nil.
+		// nil for none.
 		before *string
-		// meanwhile is what it holds when it's saved: nothing when nil.
+		// nil for none.
 		meanwhile *string
 	}{
 		{name: "changed", before: new(commented), meanwhile: new(commented + "\n[prime]\nday = \"08:00-23:00\"\n")},
@@ -1369,7 +1357,6 @@ func TestSaveRefusesAConfigChangedMeanwhile(t *testing.T) {
 	}
 }
 
-// edit returns a draft of the config file at path.
 func edit(t *testing.T, path string) *config.Draft {
 	t.Helper()
 	draft, err := editConfig(path)
@@ -1379,7 +1366,6 @@ func edit(t *testing.T, path string) *config.Draft {
 	return draft
 }
 
-// save saves the draft.
 func save(t *testing.T, draft *config.Draft) {
 	t.Helper()
 	if err := draft.Save(); err != nil {
@@ -1417,7 +1403,6 @@ func symlink(t *testing.T, target, link string) {
 	}
 }
 
-// checkMode checks the file at path has the permissions perm.
 func checkMode(t *testing.T, path string, perm fs.FileMode) {
 	t.Helper()
 	info, err := os.Stat(path)

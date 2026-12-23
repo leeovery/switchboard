@@ -8,24 +8,17 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// The flags of Scotland and Wales, as england is England's.
 const (
 	scotlandFlag = "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"
 	walesFlag    = "\U0001f3f4\U000e0067\U000e0062\U000e0077\U000e006c\U000e0073\U000e007f"
 )
 
-// joinsTheNext is why a label holding a prepended concatenation mark is
-// refused.
 const joinsTheNext = "holds a sign that joins the character after it, such as an Arabic number sign, which can hide that character"
 
-// A label's own rule keeps hidden content out of it, so what's saved is what
-// shows: each hidden kind dropped where it's drawn as nothing, as
-// prose.MapUnseen has it, or refused, saying why, where it hides what's
-// beside it; a real flag and characters joined within themselves pass.
 func TestALabelCarriesNothingHidden(t *testing.T) {
 	tests := []struct {
 		name, label string
-		// want is the label saved; wantWhy, where it's refused, why.
+		// wantWhy is set where the label is refused.
 		want, wantWhy string
 	}{
 		{name: "a tag run, as a fake flag, its tags dropped", label: "Work\U0001f3f4\U000e0068\U000e0069\U000e0064\U000e0065\U000e007f", want: "Work\U0001f3f4"},
@@ -75,8 +68,6 @@ func TestALabelCarriesNothingHidden(t *testing.T) {
 	}
 }
 
-// Every refusal of a label is a WrongLabel, why it's refused said alone,
-// and a blank one matching ErrBlankLabel.
 func TestALabelsRefusalsSayWhyAlone(t *testing.T) {
 	tests := []struct {
 		name, label, why string
@@ -105,8 +96,6 @@ func TestALabelsRefusalsSayWhyAlone(t *testing.T) {
 	}
 }
 
-// A label given an account not yet added is taken as SetLabel takes one, and
-// refused naming no account, as it has no id yet.
 func TestTakeLabelTakesALabelForAnAccountNotYetAdded(t *testing.T) {
 	label, err := config.TakeLabel("  Side\u200b  project ")
 	if err != nil || label != "Side project" {
@@ -118,7 +107,6 @@ func TestTakeLabelTakesALabelForAnAccountNotYetAdded(t *testing.T) {
 	}
 }
 
-// Removing the only account is refused, matching ErrOnlyAccount.
 func TestRemovingTheOnlyAccountMatchesErrOnlyAccount(t *testing.T) {
 	err := edit(t, writeConfig(t, "[[account]]\nid = \"work\"\n")).RemoveAccount("work")
 	if !errors.Is(err, config.ErrOnlyAccount) {
