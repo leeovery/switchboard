@@ -13,6 +13,8 @@ var (
 	ErrLabelTaken = errors.New("another account has that label already, ignoring case: give each its own")
 )
 
+// CheckNew writes nothing. Primary comes back as given: whether it's first in
+// its pool is worked out as it's added.
 func (r Registry) CheckNew(adding Adding) (Adding, error) {
 	draft, err := config.Edit(r.ConfigPath, r.HomeDir)
 	if err != nil {
