@@ -21,7 +21,7 @@ const (
 		`data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":120}}` + "\n\n"
 	MessageStop = "event: message_stop\n" + `data: {"type":"message_stop"}` + "\n\n"
 	MessageEnd  = MessageDelta + MessageStop
-	Overloaded = "event: error\n" + `data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}` + "\n\n"
+	Overloaded  = "event: error\n" + `data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}` + "\n\n"
 )
 
 const Message = `{"id":"msg_test","type":"message","role":"assistant","content":[{"type":"text","text":"Hello, world"}],"model":"claude-opus-5-5","stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":3,"cache_creation_input_tokens":512,"cache_read_input_tokens":40000,"output_tokens":120}}`
