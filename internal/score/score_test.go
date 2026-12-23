@@ -11,7 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// now is the time by the clock in every test: a Monday, 13:12 UTC.
 var now = time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 
 var policy = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
@@ -28,11 +27,9 @@ func TestAWindowARequestStartsLapsesAtItsReset(t *testing.T) {
 	week := labelled("Week", withStatus(window("7d", 0.93, 72*time.Hour), quota.StatusAllowedWarning))
 	weekReset := labelled("Week", window("7d", 0.93, -time.Minute))
 	tests := []struct {
-		name string
-		// startsNone has the policy name no window a request starts.
+		name       string
 		startsNone bool
 		windows    []quota.Window
-		// want is how the windows stand, and wantLapsed which have lapsed.
 		want       []quota.Window
 		wantLapsed []string
 	}{
@@ -92,8 +89,7 @@ func TestAWindowARequestStartsLapsesAtItsReset(t *testing.T) {
 	}
 }
 
-// A policy is another where any of its parts names another window, or none:
-// each of its fields, as reflect finds them, so one added is held too.
+// reflect finds the fields, so one added to Policy is held too.
 func TestAPolicyIsAnotherWhereAnyPartDiffers(t *testing.T) {
 	if !policy.Equal(policy) || !policy.Equal(score.Policy{Shared: slices.Clone(policy.Shared), Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}) {
 		t.Fatal("a policy isn't itself, or one naming the same windows")
@@ -142,7 +138,6 @@ func TestAvailable(t *testing.T) {
 	tests := []struct {
 		name    string
 		windows []quota.Window
-		// reserve is the share of each window left unused.
 		reserve float64
 		want    bool
 	}{
@@ -384,11 +379,9 @@ func TestPerishability(t *testing.T) {
 	tests := []struct {
 		name    string
 		windows []quota.Window
-		// reserve is the share of each window left unused.
 		reserve float64
-		// want is per hour.
-		want   float64
-		wantOK bool
+		want    float64
+		wantOK  bool
 	}{
 		{name: "half left, resetting in five days: 10% a day", windows: []quota.Window{window("7d", 0.5, 5*24*time.Hour)}, want: 0.10 / 24, wantOK: true},
 		{name: "half left, resetting tomorrow: 50% a day", windows: []quota.Window{window("7d", 0.5, 24*time.Hour)}, want: 0.50 / 24, wantOK: true},
@@ -443,7 +436,7 @@ func TestPick(t *testing.T) {
 	tests := []struct {
 		name       string
 		candidates []score.Candidate
-		// applies is policy.IsShared when nil.
+		// A nil applies is policy.IsShared.
 		applies   func(string) bool
 		preferred string
 		want      string
@@ -660,9 +653,7 @@ func TestPick(t *testing.T) {
 }
 
 func TestPickBetweenNearEquals(t *testing.T) {
-	// Each candidate's week is used as given and resets in 50 hours, so half
-	// used scores 0.01 an hour. Soon's session resets in an hour, later's in
-	// four; unknown's reset isn't known, and lapsed's passed unread.
+	// A week half used and resetting in 50 hours scores 0.01 an hour.
 	candidate := func(id string, fiveHour quota.Window, week float64) score.Candidate {
 		return score.Candidate{ID: id, Windows: []quota.Window{fiveHour, window("7d", week, 50*time.Hour)}}
 	}
@@ -679,7 +670,7 @@ func TestPickBetweenNearEquals(t *testing.T) {
 	tests := []struct {
 		name       string
 		candidates []score.Candidate
-		// applies is policy.IsShared when nil.
+		// A nil applies is policy.IsShared.
 		applies   func(string) bool
 		preferred string
 		want      string
@@ -773,8 +764,6 @@ func TestPickBetweenNearEquals(t *testing.T) {
 }
 
 func TestChoose(t *testing.T) {
-	// Spare's week needs using first, then side's, then work's; each
-	// session is a tenth used and resets in 3 hours.
 	work := account("work", 0.1, 0.5, 5*24*time.Hour)
 	side := account("side", 0.1, 0.5, 3*24*time.Hour)
 	spare := account("spare", 0.1, 0.5, 24*time.Hour)
@@ -783,8 +772,7 @@ func TestChoose(t *testing.T) {
 	unscored := func(id string) score.Candidate {
 		return score.Candidate{ID: id, Windows: []quota.Window{window("5h", 0.1, 3*time.Hour), {Key: "7d", Utilization: 0.5}}}
 	}
-	// pressed runs its session out at its reserve, a tenth, before it resets,
-	// but at its limit after.
+	// pressed runs its session out before the reset at its reserve, but not at its limit.
 	pressed := reserving(account("side", 0.4, 0.5, 3*24*time.Hour), 0.1)
 	pressed.Rate = 0.18
 	tests := []struct {
@@ -886,35 +874,28 @@ func TestPickPinnedChoosesOfThosePinnedAlone(t *testing.T) {
 	}
 }
 
-// account returns a candidate whose session window is at session, and whose
-// week is at week and resets after weekLeft, followed by more windows.
 func account(id string, session, week float64, weekLeft time.Duration, more ...quota.Window) score.Candidate {
 	windows := []quota.Window{window("5h", session, 3*time.Hour), window("7d", week, weekLeft)}
 	return score.Candidate{ID: id, Windows: append(windows, more...)}
 }
 
-// reserving is c, leaving reserve of every window unused.
 func reserving(c score.Candidate, reserve float64) score.Candidate {
 	c.Reserve = reserve
 	return c
 }
 
-// window returns a window at utilization that resets after resetsIn.
 func window(key string, utilization float64, resetsIn time.Duration) quota.Window {
 	return quota.Window{Key: key, Utilization: utilization, ResetsAt: now.Add(resetsIn)}
 }
 
-// session returns a five-hour window at utilization that began passed ago.
 func session(utilization float64, passed time.Duration) quota.Window {
 	return window("5h", utilization, 5*time.Hour-passed)
 }
 
-// week returns a seven-day window at utilization that began passed ago.
 func week(utilization float64, passed time.Duration) quota.Window {
 	return window("7d", utilization, 7*24*time.Hour-passed)
 }
 
-// restartedAt is w, started again at t, as by a reset made by hand.
 func restartedAt(w quota.Window, t time.Time) quota.Window {
 	w.RestartedAt = t
 	return w

@@ -11,8 +11,6 @@ import (
 )
 
 func TestPaceOf(t *testing.T) {
-	// The session began two hours ago, and is 40% used: 20% an hour since it
-	// started.
 	running := session(0.4, 2*time.Hour)
 	tests := []struct {
 		name     string
@@ -69,13 +67,11 @@ func TestPaceOf(t *testing.T) {
 }
 
 func TestRecentRate(t *testing.T) {
-	// The week began three days ago, and is 40% used.
 	running := week(0.4, 3*24*time.Hour)
 	tests := []struct {
 		name     string
 		readings []score.Reading
 		want     float64
-		// wantOver is how long before now the rate is measured from.
 		wantOver time.Duration
 		wantOK   bool
 	}{
@@ -189,8 +185,6 @@ func TestLately(t *testing.T) {
 }
 
 func TestNoted(t *testing.T) {
-	// The session, read at 30% 45 minutes ago, at 32% from 20 minutes ago to
-	// 5 minutes ago, read now.
 	held := session(0.32, 2*time.Hour)
 	trail := []score.Reading{readAt(45*time.Minute, 0.3), readSpan(20*time.Minute, 5*time.Minute, 0.32)}
 	at := func(utilization float64) quota.Window {
@@ -225,8 +219,7 @@ func TestNoted(t *testing.T) {
 }
 
 func TestRisen(t *testing.T) {
-	// The session's trail, read at 30% 45 minutes ago, rose to 34% 20 minutes
-	// ago; it was read at 32% since, a dip, which it stands as.
+	// The dip to 32% is what the window stands as, though no level of the trail.
 	trail := []score.Reading{readAt(45*time.Minute, 0.3), readAt(20*time.Minute, 0.34)}
 	held := session(0.32, 2*time.Hour)
 	at := func(utilization float64) quota.Window {
@@ -263,7 +256,6 @@ func TestRisen(t *testing.T) {
 }
 
 func TestPressureOf(t *testing.T) {
-	// The session is 40% used, and resets in 3 hours.
 	running := []quota.Window{window("5h", 0.4, 3*time.Hour), window("7d", 0.5, 48*time.Hour)}
 	tests := []struct {
 		name       string
@@ -302,18 +294,13 @@ func TestPressureOf(t *testing.T) {
 }
 
 func TestPickSetsAsideAccountsUnderPressure(t *testing.T) {
-	// Each account's session is 40% used and resets in 3 hours: at 25% an
-	// hour it runs out before then, and at 15% it doesn't. Soon's week
-	// resets in a day and later's in five, so soon's quota needs using first.
 	soon := func(id string) score.Candidate { return account(id, 0.4, 0.5, 24*time.Hour) }
 	later := func(id string) score.Candidate { return account(id, 0.4, 0.5, 5*24*time.Hour) }
 	at := func(c score.Candidate, rate float64) score.Candidate {
 		c.Rate = rate
 		return c
 	}
-	// Near is the band the tiebreak decides in: a's week scores highest, b's
-	// within 0.8 of it, and c's within 0.8 of b's but not of a's; c's session
-	// resets soonest, then b's, then a's.
+	// b's score is within the band of a's, and c's within it of b's but not of a's.
 	near := func(id string, week float64, sessionLeft time.Duration) score.Candidate {
 		return score.Candidate{ID: id, Windows: []quota.Window{window("5h", 0.1, sessionLeft), window("7d", week, 50*time.Hour)}}
 	}
@@ -377,8 +364,6 @@ func TestPickSetsAsideAccountsUnderPressure(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// The account passed over stands under pressure as its candidate
-			// does, at the room it gives, its reserve included.
 			want := tt.want
 			if i := slices.IndexFunc(tt.candidates, func(c score.Candidate) bool { return c.ID == want.PassedOver }); i >= 0 {
 				want.Pressure = policy.PressureOf(tt.candidates[i], now)
@@ -391,7 +376,6 @@ func TestPickSetsAsideAccountsUnderPressure(t *testing.T) {
 }
 
 func TestProjectAt(t *testing.T) {
-	// The session began two hours ago, and is 40% used.
 	running := session(0.4, 2*time.Hour)
 	tests := []struct {
 		name   string
@@ -416,13 +400,10 @@ func TestProjectAt(t *testing.T) {
 	}
 }
 
-// readAt returns a reading at utilization, taken ago before now.
 func readAt(ago time.Duration, utilization float64) score.Reading {
 	return score.Reading{At: now.Add(-ago), Utilization: utilization}
 }
 
-// readSpan returns a reading at utilization, first taken ago before now, and
-// last lastAgo before it.
 func readSpan(ago, lastAgo time.Duration, utilization float64) score.Reading {
 	return score.Reading{At: now.Add(-ago), Utilization: utilization, Last: now.Add(-lastAgo)}
 }
