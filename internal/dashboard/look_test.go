@@ -19,17 +19,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// now is the clock every frame is drawn at: a Monday, 13:12 an hour east of
-// UTC.
 var now = time.Date(2026, 9, 28, 13, 12, 0, 0, time.FixedZone("UTC+1", 60*60))
 
-// claude judges windows as Claude's are judged.
 var claude = score.Policy{Shared: []string{"5h", "7d"}, Perishable: "7d", Tiebreak: "5h", Started: "5h", Pressure: "5h"}
 
-// threeAccounts is the router's document of three accounts, their windows
-// heading every way: work, the primary, keeping pace; personal held back by
-// the limit its session reached; and side, where new sessions go, its Fable
-// week used. It has what's worked out of it, as the dashboard is given it.
 func threeAccounts() status.Document {
 	window := func(key, label string, used float64, resetsIn time.Duration) quota.Window {
 		return quota.Window{Key: key, Label: label, Utilization: used, ResetsAt: now.Add(resetsIn).UTC()}
@@ -53,10 +46,6 @@ func threeAccounts() status.Document {
 	return doc.WorkedOut(claude)
 }
 
-// onTheBoard is Sessions' Switchboard of threeAccounts, d28c chosen: on work,
-// d28c asking; on side, c61b answering, and 41e0, idle, moved from personal;
-// d28c's request going out, c61b's answer streaming back, and 7f3a's cord,
-// let go by its move from personal, fading.
 func onTheBoard() (dashboard.SessionsShown, dashboard.Traffic) {
 	call := func(session, account string, a views.Activity, from string) views.Call {
 		return views.Call{Account: account, Session: session, Activity: a, Dir: "~/Code/" + session, From: from}
@@ -80,9 +69,6 @@ func onTheBoard() (dashboard.SessionsShown, dashboard.Traffic) {
 	return board, traffic
 }
 
-// frames are frames of threeAccounts the tests draw, as text alone: full
-// screen, at a size each, each model's own window shown where used,
-// Sessions' Switchboard, and Runway, among them.
 func frames() map[string]dashboard.Frame {
 	frame := func(width, height int) dashboard.Frame {
 		return dashboard.Frame{
@@ -101,7 +87,6 @@ func frames() map[string]dashboard.Frame {
 	}
 }
 
-// drawn is the frame of threeAccounts in the look given.
 func drawn(f dashboard.Frame, look dashboard.Look) []string {
 	f.Look = look
 	return f.Draw(threeAccounts(), now)
@@ -212,11 +197,8 @@ func TestTheTerminalThemeDrawsWhatsDimFaintAndWhatsPickedOutReversed(t *testing.
 	}
 }
 
-// sgrs are the SGR sequences in a row, their parameters captured.
 var sgrs = regexp.MustCompile(`\x1b\[([0-9;]*)m`)
 
-// drawnWith is the SGR parameters text is drawn with where it first shows in
-// rows: those of the last SGR before it.
 func drawnWith(rows []string, text string) []string {
 	for _, row := range rows {
 		before, _, found := strings.Cut(row, text)
@@ -319,7 +301,7 @@ func TestTextFromElsewherePrintsItsControlCharactersAsSpaces(t *testing.T) {
 	tests := []struct {
 		name string
 		doc  status.Document
-		// want is in lower case, as by window the windows' names are in capitals.
+		// Lower case, though by window the windows' names are in capitals.
 		want []string
 	}{
 		{name: "from the router", doc: doc, want: []string{"work [31m team", "fable oi", "config [2j changed", "gone [1m away"}},
@@ -345,7 +327,6 @@ func TestTextFromElsewherePrintsItsControlCharactersAsSpaces(t *testing.T) {
 	}
 }
 
-// trimmed are the rows of a frame, each without the blanks at its end.
 func trimmed(frame string) []string {
 	rows := strings.Split(frame, "\n")
 	for i, row := range rows {
@@ -354,8 +335,6 @@ func trimmed(frame string) []string {
 	return rows
 }
 
-// offCanvas are the runs of a row drawn on no background: text after an SGR
-// that sets none, or before the first SGR.
 func offCanvas(row string) []string {
 	var runs []string
 	sgr := regexp.MustCompile(`\x1b\[([0-9;]*)m([^\x1b]*)`)
@@ -370,7 +349,6 @@ func offCanvas(row string) []string {
 	return runs
 }
 
-// builtin is the built-in theme slug names.
 func builtin(t *testing.T, slug string) theme.Theme {
 	t.Helper()
 	b, ok := theme.Builtin(slug)
@@ -380,7 +358,6 @@ func builtin(t *testing.T, slug string) theme.Theme {
 	return b
 }
 
-// hex is c written #RRGGBB, or "none" for no colour.
 func hex(c color.Color) string {
 	if c == nil {
 		return "none"

@@ -15,9 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// usageAccount is an account read a minute before routedAt, labelled as
-// its id: its 5-hour window used as given, resetting at session, and its week
-// and Fable's week used as given, both resetting at week.
 func usageAccount(id string, used float64, session time.Time, weekUsed, fableUsed float64, week time.Time) status.Account {
 	return status.Account{ID: id, Label: id, TokenSet: true, FetchedAt: routedAt.Add(-time.Minute), Windows: []quota.Window{
 		{Key: "5h", Label: "Session", Utilization: used, ResetsAt: session},
@@ -26,12 +23,6 @@ func usageAccount(id string, used float64, session time.Time, weekUsed, fableUse
 	}}
 }
 
-// Every live view lists each model's own window, as Fable's week, as it
-// lists the 5-hour: where some account has used it, as the moment's Listed
-// has it: USAGE, by window and by account; Accounts' Detail; Sessions'
-// Switchboard; and a session's page. Where no account has, none lists it,
-// though a 99.99% reserve puts every account's floor at 0.01%. Its heading
-// is its model's name alone.
 func TestEveryLiveViewListsAModelsWindowWhereSomeAccountHasUsedIt(t *testing.T) {
 	byAccount := frameOf(160, 40)
 	byAccount.By = ByAccount
@@ -64,7 +55,6 @@ func TestEveryLiveViewListsAModelsWindowWhereSomeAccountHasUsedIt(t *testing.T) 
 	}
 }
 
-// fableUnused has no account use any of its Fable week.
 func fableUnused(d *status.Document) {
 	for i := range d.Accounts {
 		for j, w := range d.Accounts[i].Windows {
@@ -75,18 +65,12 @@ func fableUnused(d *status.Document) {
 	}
 }
 
-// nearlyAllReserved has every account keep a 99.99% reserve, its floor at
-// 0.01%.
 func nearlyAllReserved(d *status.Document) {
 	for i := range d.Accounts {
 		d.Accounts[i].Reserve = 0.9999
 	}
 }
 
-// Side by side, an account that hasn't used a model's own window says so in
-// its column, as one without a 5-hour window says it has none: no Fable use,
-// in full, and no use beside a label naming the window. Stacked, its section
-// leaves the account out, as the 5-hour's does.
 func TestAnAccountThatHasntUsedAModelsWindowGoesWithoutIt(t *testing.T) {
 	m := usageWorld().At(routedAt, claudeLike)
 	personal, _ := m.Account("personal")
@@ -117,9 +101,6 @@ func TestAnAccountThatHasntUsedAModelsWindowGoesWithoutIt(t *testing.T) {
 	}
 }
 
-// An account held at its week's limit till that resets, that hasn't used a
-// model's own window, goes without it all the same: its week's column says
-// the hold, and the hold says nothing of its use of Fable's week.
 func TestAHeldAccountThatHasntUsedAModelsWindowGoesWithoutItAllTheSame(t *testing.T) {
 	doc := usageWorld(func(d *status.Document) {
 		for i, a := range d.Accounts {
@@ -143,11 +124,6 @@ func TestAHeldAccountThatHasntUsedAModelsWindowGoesWithoutItAllTheSame(t *testin
 	}
 }
 
-// usageWorld is the world the Overview's frames are drawn of, as change
-// leaves it, with what's worked out of it: work, capped at 95%, at its cap in
-// its 5-hour window; personal, the primary, its week running out ~Sat 06:00
-// as the forecast plays the pool's use, which is personal's alone, as fast as
-// it's used lately; and side, where new sessions go.
 func usageWorld(change ...func(*status.Document)) status.Document {
 	work := usageAccount("work", 0.95, routedClock(1, 17, 10), 0.34, 0.12, routedClock(4, 21, 0))
 	work.Reserve = 0.05
@@ -167,24 +143,18 @@ func usageWorld(change ...func(*status.Document)) status.Document {
 	return doc.WorkedOut(claudeLike)
 }
 
-// usagePinned has new sessions pinned to the accounts with the ids given,
-// since 14:02, the first where they go.
 func usagePinned(ids ...string) func(*status.Document) {
 	return func(d *status.Document) {
 		d.Pin, d.Best = status.Pin{Accounts: ids, Since: routedClock(1, 14, 2)}, ids[0]
 	}
 }
 
-// usageBody is USAGE of doc at the moment given as f draws its body in rows
-// rows from row 0, as text, and the canvas it's drawn on.
 func usageBody(f Frame, doc status.Document, at time.Time, rows int) ([]string, *canvas) {
 	c := newCanvas(f.Width, rows)
 	f.usageSection(doc, at).draw(c, bounds{width: f.Width, rows: rows})
 	return textOf(c.rows(Look{})), c
 }
 
-// manyRead is the router's document of n accounts, a1 to an, each read a
-// minute before now, new sessions going to a1.
 func manyRead(n int) status.Document {
 	accounts := make([]status.Account, n)
 	for i := range accounts {
@@ -193,8 +163,6 @@ func manyRead(n int) status.Document {
 	return routerDoc("a1", 0, accounts...)
 }
 
-// startsAt fails the test where any of the rows given doesn't start as want
-// has it, by its index, or where want has it "", isn't blank.
 func startsAt(t *testing.T, rows []string, want map[int]string) {
 	t.Helper()
 	for row, text := range want {
@@ -204,12 +172,6 @@ func startsAt(t *testing.T, rows []string, want map[int]string) {
 	}
 }
 
-// Ten accounts in the matrix, 25 rows laid out whole, its key line among
-// them, scroll whole in 15, a row at a time: the windows' heading on row 0,
-// then a1 to a10 two rows apart from row 2, the pool's rule on 21 and the
-// pool on 22, the key line on 24; a page of 14 over the row saying what's
-// out of view. Scrolled into the accounts' rows, the heading is kept on the
-// first row, in place of the row under it there.
 func TestUSAGEScrollsWholeARowAtATimeItsWindowsHeadingKept(t *testing.T) {
 	f := frameOf(160, 40)
 	doc := manyRead(10)
@@ -251,15 +213,6 @@ func TestUSAGEScrollsWholeARowAtATimeItsWindowsHeadingKept(t *testing.T) {
 	}
 }
 
-// Stacked at 118 columns, the usage world's three windows are 30 rows laid
-// out whole: the week's heading on row 0, its accounts on 2, 4 and 6, its
-// pool on 8; the 5-hour's heading on 10, its accounts on 12, 14 and 16;
-// Fable's on 20, the two accounts that have used it on 22 and 24, its pool on
-// 26; the key line on 28 and 29. In 8 rows, each window's heading is kept on the first row
-// while the scroll is among its rows, a row of them under it, and hands it
-// to the next window's as the scroll passes into them: scrolled to its last
-// row, the pool's, the heading gives way, as none of its rows would show
-// under it; and the blank row between two windows is neither's.
 func TestStackedUSAGEKeepsEachWindowsHeadingOverItsRowsAndHandsItOn(t *testing.T) {
 	f := frameOf(118, 60)
 	tests := []struct {
@@ -286,12 +239,6 @@ func TestStackedUSAGEKeepsEachWindowsHeadingOverItsRowsAndHandsItOn(t *testing.T
 	}
 }
 
-// USAGE scrolls a row at a time, as far as shows its last row, the key
-// line's, over the row saying what's out of view; a page down going to the
-// first row the page didn't show, or a row short of it where a heading kept
-// there would take its place; and a page up, where it goes other than a page
-// down does, back to where the row over the first shown, a row a heading
-// kept takes among them, shows.
 func TestUSAGEScrollsARowAtATimeAPageBeingTheRowsShownAtItsOffset(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -320,14 +267,10 @@ func TestUSAGEScrollsARowAtATimeAPageBeingTheRowsShownAtItsOffset(t *testing.T) 
 	}
 }
 
-// workAlone is the usage world's work alone: one account, its three
-// windows.
 func workAlone(d *status.Document) {
 	d.Accounts, d.Best, d.Primary, d.Sessions = d.Accounts[:1], "work", "", 2
 }
 
-// usageWhole is USAGE's block of doc as f lays it out whole, every account
-// in view, its key line after a blank row, as text.
 func usageWhole(f Frame, doc status.Document) []string {
 	b := f.overviewBlock(doc, now)
 	c := growing(f.Width)
@@ -335,8 +278,6 @@ func usageWhole(f Frame, doc status.Document) []string {
 	return textOf(c.rows(Look{}))
 }
 
-// rowsOut is what a line saying how many rows are out of view says of above
-// and below, as USAGE says it: "▲ 3 more above · ▼ 9 more below".
 func rowsOut(above, below int) string {
 	var said []string
 	if above > 0 {
@@ -348,19 +289,11 @@ func rowsOut(above, below int) string {
 	return strings.Join(said, " · ")
 }
 
-// usageHeading matches a row of USAGE laid out whole that heads the rows
-// under it: a window's heading, stacked; the windows' headings over the
-// matrix; a block's name, its marks after it, on a row of its own, by
-// account; or the pool's rule.
-// windowHeading matches the windows' alone.
 var (
 	usageHeading  = regexp.MustCompile(`^([A-Z0-9 -]+|\s+5-HOUR\s.*|\S+( [◆▲])*|Σ \S+|─+)$`)
 	windowHeading = regexp.MustCompile(`^([A-Z0-9 -]+|\s+5-HOUR\s.*)$`)
 )
 
-// keptOver is the heading of the window whose rows row at of whole is among,
-// below the heading's own: the last window's heading over it, where no
-// blank row between windows comes between them.
 func keptOver(whole []string, at int) string {
 	for j := at - 1; j >= 0; j-- {
 		if windowHeading.MatchString(whole[j]) {
@@ -370,13 +303,6 @@ func keptOver(whole []string, at int) string {
 	return ""
 }
 
-// USAGE laid out whole, its key line among its rows, scrolls a row at a
-// time in every layout, as far as shows its last row over the row saying
-// what's out of view: each row of the page the block's, from the offset,
-// but the first where a window's heading is kept there, its own window's;
-// the row under them saying how many rows are out of view, above and below;
-// no page ending on a heading without the first row under it; and paged
-// through, every row of it shows.
 func TestUSAGEScrollsWholeARowAtATimeInEveryLayout(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -441,8 +367,6 @@ func TestUSAGEScrollsWholeARowAtATimeInEveryLayout(t *testing.T) {
 	}
 }
 
-// The Overview scrolls a row at a time wherever its USAGE scrolls, a turn of
-// the wheel scrolling several: as at 80×18 with one account of three windows.
 func TestTheOverviewScrollsARowAtATime(t *testing.T) {
 	f := frameOf(80, 18)
 	if doc := usageWorld(workAlone); f.Scrolling(doc, now).Most == 0 || !f.ScrollsRows(doc, now) {
@@ -450,11 +374,6 @@ func TestTheOverviewScrollsARowAtATime(t *testing.T) {
 	}
 }
 
-// Scrolled, ROUTING beside USAGE's blocks follows them, drawn on none of
-// the rows past those shown. By account from 150 columns, the blocks are
-// five rows, a blank row apart: scrolled 4 rows, work's last shows on the
-// page's first row, personal's from its third, and side's first on the
-// page's last, over the row saying what's out of view.
 func TestUSAGEScrolledHasROUTINGBesideTheRowsItShows(t *testing.T) {
 	f := frameOf(160, 60)
 	f.By, f.Scroll = ByAccount, 4
@@ -471,8 +390,6 @@ func TestUSAGEScrolledHasROUTINGBesideTheRowsItShows(t *testing.T) {
 	}
 }
 
-// tenReadAs is the router's document of ten accounts, a1 to a10, each read a
-// minute before now, new sessions going to a1, as change leaves it.
 func tenReadAs(change func(*status.Document)) status.Document {
 	accounts := make([]status.Account, 10)
 	for i := range accounts {
@@ -487,11 +404,6 @@ func tenReadAs(change func(*status.Document)) status.Document {
 	return doc.WorkedOut(claudeLike)
 }
 
-// A layout is kept while what it was made for holds, and USAGE's form with
-// it: so whatever a read changes, its key line's marks or the rows over
-// them, the form kept is the form a layout made afresh for the read would
-// have, at every width, height and grouping, each model's own window shown
-// where some account has used it.
 func TestUSAGEsFormKeptWithItsLayoutIsTheFormMadeAfresh(t *testing.T) {
 	t.Parallel()
 	reads := []struct {
@@ -545,10 +457,6 @@ func TestUSAGEsFormKeptWithItsLayoutIsTheFormMadeAfresh(t *testing.T) {
 	}
 }
 
-// The accounts USAGE shows, which the planner counts, are those with a row
-// in view, in the block's order, but under a heading kept: in the matrix, a
-// row an account and none for the pool; stacked, an account in each window;
-// by account, a block an account; scrolled, those shown alone.
 func TestUSAGEShowsTheAccountsWithARowInView(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -606,10 +514,6 @@ func TestUSAGEHasItsBigBarsWhereTheyFitByWindowWhereItsWindowsSitSideBySide(t *t
 	}
 }
 
-// With one window, whose big bars take no more rows than its matrix, USAGE
-// draws its big bars wherever the matrix fits; with two or more, it draws
-// the matrix in the matrix's rows and the big bars only in theirs. At each
-// step it gives way, alike: one window its big bars, two its matrix.
 func TestUSAGEsBigBarsWinWhereTheyAreNoTallerThanTheMatrix(t *testing.T) {
 	weekOnly := func(id string) status.Account { return readAccount(id, weekOf(0.2, 3*quota.Day)) }
 	oneWindow := routerDoc("a1", 0, weekOnly("a1"), weekOnly("a2"), weekOnly("a3"))
@@ -652,9 +556,6 @@ func TestUSAGEsBigBarsWinWhereTheyAreNoTallerThanTheMatrix(t *testing.T) {
 	}
 }
 
-// On the Overview, as in the printout, USAGE's blocks are a blank row apart,
-// by window and by account, at every width, as its key line is from the
-// last.
 func TestUSAGEsBlocksAreABlankRowApart(t *testing.T) {
 	at := func(width int, by By) Frame {
 		f := frameOf(width, 60)
@@ -692,9 +593,6 @@ func TestUSAGEsBlocksAreABlankRowApart(t *testing.T) {
 	}
 }
 
-// USAGE picks out no account on bg.selection, in the matrix, its big bars
-// or by account: it lit the focused account for GRAPHS alone, which charted
-// it, and the focus went with GRAPHS.
 func TestUSAGEPicksOutNoAccount(t *testing.T) {
 	tests := []struct {
 		name string
@@ -722,11 +620,6 @@ func TestUSAGEPicksOutNoAccount(t *testing.T) {
 	}
 }
 
-// The marks' words take their long form where it fits the key line, else
-// their short, as firstFit has them, never by the phone, their gaps four
-// cells wherever that fits and three only where it doesn't: ▲ new sessions
-// go here on a phone of 73, and ▲ new at 52, where the cap's part leaves the
-// long no room, but not where there's no cap.
 func TestUSAGEsKeyLineNamesTheMarksTheAccountsCarry(t *testing.T) {
 	pace := "┃ even pace: where you would be now, used evenly"
 	noPrimary := func(d *status.Document) {
@@ -779,7 +672,6 @@ func TestUSAGEsKeyLineNamesTheMarksTheAccountsCarry(t *testing.T) {
 	}
 }
 
-// trimmedLeft is the rows given without the blanks at their starts.
 func trimmedLeft(rows []string) []string {
 	trimmed := make([]string, len(rows))
 	for i, row := range rows {
@@ -826,10 +718,6 @@ func TestOneAccountsUSAGESaysTheRoomLeftWhereThePoolWouldSayIt(t *testing.T) {
 	}
 }
 
-// USAGE's heading says the room left wherever it has room for it, on a phone
-// too: whole from 52 columns, its 40 cells between the name's three blanks
-// and the rule's least and key; narrower, its windows give way whole from
-// the last, never cut.
 func TestOneAccountsUSAGEHeadingSaysTheRoomLeftWhereItHasRoom(t *testing.T) {
 	a := readAccount("work", sessionOf(0.6, 2*time.Hour), weekOf(0.4, 3*quota.Day))
 	doc := routerDoc("work", 0, a)
@@ -856,7 +744,6 @@ func TestOneAccountsUSAGEHeadingSaysTheRoomLeftWhereItHasRoom(t *testing.T) {
 }
 
 func TestAcrossAResetBetweenReadsOneAccountsRoomLeftAndROUTINGAgree(t *testing.T) {
-	// Work is at its cap in its 5-hour, read at now, which resets in an hour.
 	a := readAccount("work", sessionOf(0.9, time.Hour), weekOf(0.4, 3*quota.Day))
 	a.Reserve = 0.2
 	doc := routerDoc("work", 0, a)
@@ -884,8 +771,6 @@ func TestAcrossAResetBetweenReadsOneAccountsRoomLeftAndROUTINGAgree(t *testing.T
 }
 
 func TestAcrossAResetBetweenReadsThePoolsRoomAndROUTINGAgree(t *testing.T) {
-	// Work is at its cap in its 5-hour, read at now, which resets in an hour;
-	// side has half its 5-hour left.
 	work := readAccount("work", sessionOf(0.9, time.Hour), weekOf(0.4, 3*quota.Day))
 	work.Reserve = 0.2
 	doc := routerDoc("side", 0, work, readAccount("side", sessionOf(0.5, 3*time.Hour), weekOf(0.3, 3*quota.Day)))
@@ -916,8 +801,6 @@ func TestAcrossAResetBetweenReadsThePoolsRoomAndROUTINGAgree(t *testing.T) {
 }
 
 func TestAcrossAResetBetweenReadsUSAGEAndROUTINGCountTheSamePool(t *testing.T) {
-	// Pinned to work and side, so personal is out of the pool. Work is at
-	// its cap in its 5-hour, read at now, which resets in an hour.
 	work := readAccount("work", sessionOf(0.9, time.Hour), weekOf(0.4, 3*quota.Day))
 	work.Reserve = 0.2
 	doc := routerDoc("side", 0, work, readAccount("personal", sessionOf(0.2, 2*time.Hour), weekOf(0.5, 3*quota.Day)), readAccount("side", sessionOf(0.5, 3*time.Hour), weekOf(0.3, 3*quota.Day)))
@@ -952,9 +835,6 @@ func TestAcrossAResetBetweenReadsUSAGEAndROUTINGCountTheSamePool(t *testing.T) {
 	}
 }
 
-// An account out of the pool is named faint, its label bold text.faint and
-// its marks text.faint, on the Overview and in the printout alike; one in
-// the pool keeps its inks.
 func TestAnAccountOutOfThePoolIsNamedFaintOnTheOverviewAndInThePrintout(t *testing.T) {
 	doc := trio(pinnedTo("side"))
 	faintLabel := ink{token: theme.TextFaint, bold: true}
@@ -970,10 +850,6 @@ func TestAnAccountOutOfThePoolIsNamedFaintOnTheOverviewAndInThePrintout(t *testi
 	}
 }
 
-// Where the router sends new sessions outside a pin, as when none of its
-// accounts has room, the account they go to is out of the pool: its label
-// faint, but its ▲ in accent.mode still, saying where they go, on the
-// Overview and in the printout alike.
 func TestTheAccountNewSessionsGoToKeepsItsMarkOutOfThePool(t *testing.T) {
 	doc := trio(pinnedTo("personal"))
 	faintLabel := ink{token: theme.TextFaint, bold: true}
@@ -1231,8 +1107,6 @@ func TestROUTINGBesideUSAGEDrawsNothingAndHasNoTargetsOfItsOwn(t *testing.T) {
 	}
 }
 
-// namedOn are the cells of the first row of c to name an account as given,
-// its label and marks, from the first.
 func namedOn(c *canvas, named string) []cell {
 	for y, row := range textOf(c.rows(Look{})) {
 		if before, _, found := strings.Cut(row, named); found {

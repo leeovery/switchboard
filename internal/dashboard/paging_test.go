@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-// windowsPaged is a view laid out as USAGE stacks its windows, rows tall a
-// page: each window's heading, a blank row under it where its accounts are
-// two rows apart, its accounts that far apart, then under the last, the
-// pool's rule and the pool; a blank row between windows; then a blank row
-// and a key line of two rows; each window's heading kept over its rows, and
-// the heading and the rule each shown with the row under it.
 func windowsPaged(accounts, windows, apart, rows int) rowsPaged {
 	p := rowsPaged{rows: rows, says: true}
 	y := 0
@@ -29,9 +23,6 @@ func windowsPaged(accounts, windows, apart, rows int) rowsPaged {
 	return p
 }
 
-// sectionsPaged is a view laid out as Trends' is, rows tall a page:
-// sections, each a heading, a blank row under it, and lines of its own, none
-// of its headings kept, each shown with its first line.
 func sectionsPaged(sections, lines, rows int) rowsPaged {
 	p := rowsPaged{rows: rows, says: true}
 	y := 0
@@ -43,14 +34,11 @@ func sectionsPaged(sections, lines, rows int) rowsPaged {
 	return p
 }
 
-// pageSeen is what a page shows: the heading kept on its first row, -1
-// where it keeps none, and the content's rows under it.
 type pageSeen struct {
 	kept int
 	rows []int
 }
 
-// pageShows is what the page scrolled offset down shows.
 func pageShows(p rowsPaged, offset int) pageSeen {
 	from, to := p.shown(offset)
 	seen := pageSeen{kept: -1}
@@ -63,9 +51,6 @@ func pageShows(p rowsPaged, offset int) pageSeen {
 	return seen
 }
 
-// pagedThrough pages p from the offset given a page at a time, down or up,
-// as PgDn and PgUp step it, till it goes no further, and returns what each
-// page shows, the first's first.
 func pagedThrough(p rowsPaged, offset, pages int) []pageSeen {
 	seen := []pageSeen{pageShows(p, offset)}
 	for range p.content + 1 {
@@ -79,14 +64,6 @@ func pagedThrough(p rowsPaged, offset, pages int) []pageSeen {
 	return seen
 }
 
-// Paged a page at a time, from the top down and from the foot up, every row
-// a view laid out whole holds shows, at every page from two rows: a page
-// down starts at the first row the page before didn't show, and a page up
-// ends at the row above the first it showed, a row a heading kept covers
-// counting as not shown. No page but the last, which goes no further than
-// the view does, shows again more of the page before than the row a page
-// steps back so as not to cover, and the rows between a heading and its
-// first a page cut short over it leaves.
 func TestPagingDownAndUpShowsEveryRowAndRepeatsNoneItNeedNot(t *testing.T) {
 	var views []rowsPaged
 	for rows := 3; rows <= 21; rows++ {
@@ -139,7 +116,6 @@ func TestPagingDownAndUpShowsEveryRowAndRepeatsNoneItNeedNot(t *testing.T) {
 	}
 }
 
-// repeated is how many of the rows after shows before showed too.
 func repeated(before, after []int) int {
 	n := 0
 	for _, r := range after {
@@ -150,9 +126,8 @@ func repeated(before, after []int) int {
 	return n
 }
 
-// repeatsAtMost is how many rows of the page before a page of p may show
-// again: the row a page down steps back so as not to cover, and the rows
-// between a heading and its first that a page cut short over it leaves.
+// A page down steps back a row so as not to cover one, and a page cut short over a heading leaves
+// the rows between it and its first.
 func repeatsAtMost(p rowsPaged) int {
 	most := 1
 	for _, h := range p.heads {
@@ -161,9 +136,6 @@ func repeatsAtMost(p rowsPaged) int {
 	return most
 }
 
-// fittingFrom is how many of things, each as many rows tall as it says,
-// show whole from the at-th in rows rows, a row less where any are above,
-// at least one.
 func fittingFrom(things []int, rows, at int) int {
 	if at > 0 {
 		rows--
@@ -178,11 +150,6 @@ func fittingFrom(things []int, rows, at int) int {
 	return n
 }
 
-// Things shown whole, a thing at a time, as the Switchboard's accounts and
-// Tokens' periods are, paged from the first down and from the last up,
-// every thing shows, however tall each is: a page down starts at the first
-// the page didn't show, and a page up ends at the one above the first it
-// showed.
 func TestPagingWholeThingsDownAndUpShowsEveryThing(t *testing.T) {
 	for _, things := range [][]int{{2, 5, 3, 2, 6, 4, 2}, {1, 1, 1, 1, 1, 1}, {6, 1, 1, 1, 6, 2, 2, 5}, {3, 7, 2, 2, 2, 7, 3}} {
 		for rows := 7; rows <= 16; rows++ {
@@ -214,10 +181,6 @@ func TestPagingWholeThingsDownAndUpShowsEveryThing(t *testing.T) {
 	}
 }
 
-// Things shown whole that page a thing at a time where each fits the view,
-// and a row at a time where one doesn't, show as many rows from the first,
-// at every height, as a row shorter, however tall each is: a row at a time
-// goes on up past where each fits while a thing at a time would show fewer.
 func TestPagingWholeThingsNeverShowsFewerRowsAsTheViewGrows(t *testing.T) {
 	for _, things := range [][]int{{1, 2, 4}, {2, 5, 3, 2, 6, 4, 2}, {1, 1, 1, 1, 1, 1}, {6, 1, 1, 1, 6, 2, 2, 5}, {3, 7, 2, 2, 2, 7, 3}} {
 		content := 0

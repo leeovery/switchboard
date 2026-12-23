@@ -13,14 +13,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// LogCard is the Log's details card of the line chosen, as enter opens it
-// over the page: a request's details, or an event's, as the watch builds
-// them of what it holds, afresh at each change, so the card follows each
-// read; what the request stream tells as the card is drawn, which a request
-// in flight's details are drawn as, while the page behind stands still as
-// its own stream told it; how far its body is scrolled, where it hasn't the
-// rows for it; and how many rows it took as LogFitted placed it, by which it
-// keeps its side of its line as it grows, none where it's yet to be placed.
+// Stream is as the card is drawn: a request in flight is drawn from it, while the page behind
+// stands still. Placed is the rows LogFitted gave the card, which keep it on one side of its line
+// as it grows; 0 till placed.
 type LogCard struct {
 	Request *views.RequestDetails
 	Event   *views.EventDetails
@@ -29,45 +24,25 @@ type LogCard struct {
 	Placed  int
 }
 
-// The card's wide form: its natural, logCardWidth cells wide, its edges
-// included, as it sits from column 16 at 160; its tree's columns, from where
-// its content starts, as the frames draw them from 19, 69 and 94.
 const logCardWidth = 128
 
 var logCardColumns = [3]int{0, 50, 75}
 
-// An item of the tree: its branch, ├ or └, and a space, then its name,
-// padded to itemName cells, its value after them.
 const (
 	itemName = 13
 	itemLead = 2 + itemName
 )
 
-// cardForm is how the card is laid out on a frame: its width, its edges
-// included, and its content's; and whether its tree is in its three
-// columns, or stacked one under another, where they don't fit.
 type cardForm struct {
 	width, content int
 	wide           bool
 }
 
-// logCardForm is the card's form on the frame, as cardOn lays it: wide, its
-// wide form's columns, where the frame has the card its natural width, else
-// stacked, as wide as the frame less its margins.
 func (f Frame) logCardForm() cardForm {
 	width, wide := f.cardOn(logCardWidth)
 	return cardForm{width: width, content: width - 2*cardInset, wide: wide}
 }
 
-// card is the details card on the frame: titled as the line it's of is, its
-// tree, and of a request, its foot; placed by its line, under it or over it,
-// a row between, where it fits there as it was placed, else centred, as help
-// is. Placed, it keeps the edge by its line where it was as it grows, as far
-// as the table's rows on that side, so its line never moves under it; its
-// body scrolls within it past the rows it has. Its line, wherever it's in
-// view, is left bright as the page fades behind it. A request in flight's
-// is as it stands at the moment drawn, as its row is, as the card's stream
-// tells it.
 func (c LogCard) card(f Frame) Card {
 	form := f.logCardForm()
 	m := f.heldMoment()
@@ -97,10 +72,7 @@ func (c LogCard) card(f Frame) Card {
 	return k
 }
 
-// heldMoment is the moment of the document the frame holds, as Draw holds
-// it before it draws a card over the page, which names its accounts and
-// tells its time zone: the zero Moment, naming each account by its id,
-// where it holds none, as a frame laid out but not drawn.
+// The zero Moment, which names each account by its id, if the frame was laid out but not drawn.
 func (f Frame) heldMoment() status.Moment {
 	if f.held == nil {
 		return status.Moment{}
@@ -108,8 +80,6 @@ func (f Frame) heldMoment() status.Moment {
 	return f.held.Moment()
 }
 
-// body is the card's body, in its form, its accounts named as m names them:
-// its tree, and of a request, the foot under it.
 func (c LogCard) body(form cardForm, m status.Moment) []line {
 	tree := c.tree(m)
 	var body []line
@@ -124,10 +94,8 @@ func (c LogCard) body(form cardForm, m status.Moment) []line {
 	return body
 }
 
-// neverKept is a request's foot: what the ledger keeps none of.
 var neverKept = line{{"never kept: " + ledgerNeverKeeps, faintInk}}
 
-// tree is the card's tree, its sections in its three columns.
 func (c LogCard) tree(m status.Moment) [3][]cardSection {
 	if c.Event != nil {
 		return eventTree(*c.Event, m)
@@ -138,10 +106,6 @@ func (c LogCard) tree(m status.Moment) [3][]cardSection {
 	return [3][]cardSection{}
 }
 
-// title is the card's title, its parts · apart: a request's REQUEST, its
-// line's time and its session as the table names it; an event's EVENT, its
-// time and what happened, as its event item says it, an account it names
-// white.
 func (c LogCard) title(m status.Moment) line {
 	switch {
 	case c.Event != nil:
@@ -165,8 +129,6 @@ func (c LogCard) title(m status.Moment) line {
 	return nil
 }
 
-// Session is the whole id of the session the card's line is of, whose page
-// s opens, as sessionOfLine has it.
 func (c LogCard) Session() string {
 	if c.Event != nil {
 		return sessionOfLine(nil, &c.Event.Row)
@@ -177,11 +139,6 @@ func (c LogCard) Session() string {
 	return ""
 }
 
-// sessionOfLine is the whole id of the session a line of the Log's is of,
-// whose page s opens, the line chosen in its table or its card's alike: a
-// request's row's, as the row counts it, none for a quota check; an
-// event's; none for an account's event, nor where the id shows as nothing,
-// as the card's title and the Events have it.
 func sessionOfLine(row *views.RequestRow, event *views.LogEvent) string {
 	var id string
 	switch {
@@ -196,9 +153,6 @@ func sessionOfLine(row *views.RequestRow, event *views.LogEvent) string {
 	return id
 }
 
-// ChosenSession is the whole id of the session the line chosen of the table
-// shown is of, whose page s opens, as sessionOfLine has it: "" where none is
-// chosen.
 func (p LogPage) ChosenSession() string {
 	row, event, ok := p.Chosen()
 	switch {
@@ -210,12 +164,6 @@ func (p LogPage) ChosenSession() string {
 	return sessionOfLine(&row, nil)
 }
 
-// keys are the card's keys, as its keys row lists them in content cells:
-// ↑↓ stepping, an event's g, s where the line is of a session, as Session
-// has it, but where sessions says s opens none, as over that session's own
-// page, j k where its body scrolls, and esc. Where they don't fit,
-// ↑↓ says what it steps to as the key line does, then the keys leave from
-// the first, esc staying.
 func (c LogCard) keys(content int, scrolls, sessions bool) []Key {
 	noun := "request"
 	var middle []Key
@@ -242,32 +190,23 @@ func (c LogCard) keys(content int, scrolls, sessions bool) []Key {
 	return keys
 }
 
-// cardSection is a section of a details card's tree: its heading, in
-// text.muted, an account it names in text.primary; and its items, a row
-// each.
 type cardSection struct {
 	heading line
 	items   []cardItem
 }
 
-// cardItem is an item of a section: its name, a label, in text.subtle; and
-// its value, in the inks it's said in, blank where it isn't known yet, which
-// a move's cost ends where costs says, kept whole as what comes before it is
-// cut.
+// value is nil while it isn't known. costs says it ends in a move's cost, kept whole as what comes
+// before it is cut.
 type cardItem struct {
 	name  string
 	value line
 	costs bool
 }
 
-// sectionHeading is a section's heading of words alone.
 func sectionHeading(text string) line {
 	return line{{text, headingInk}}
 }
 
-// row is the item as its section's row width cells wide draws it: ├ in
-// text.faint, └ where it's last; its name, padded; and its value, cut with
-// an ellipsis to the room left, a move's cost kept whole.
 func (it cardItem) row(last bool, width int) line {
 	branch := "├ "
 	if last {
@@ -278,8 +217,6 @@ func (it cardItem) row(last bool, width int) line {
 	return slices.Concat(lead, costKept(it.value, it.costs, width-itemLead))
 }
 
-// treeColumn is the sections as a column width cells wide draws them, a
-// blank row between: each its heading, then its items, a row each.
 func treeColumn(sections []cardSection, width int) []line {
 	var rows []line
 	for i, s := range sections {
@@ -294,9 +231,6 @@ func treeColumn(sections []cardSection, width int) []line {
 	return rows
 }
 
-// wideTree is the tree's columns side by side, in content cells, each from
-// its place in logCardColumns, as tall as the tallest; a column running no
-// further than a cell before the next.
 func wideTree(tree [3][]cardSection, content int) []line {
 	var columns [3][]line
 	height := 0
@@ -319,8 +253,6 @@ func wideTree(tree [3][]cardSection, content int) []line {
 	return rows
 }
 
-// valued is a value as an item says it, in text.secondary: — in text.faint
-// for none.
 func valued(text string) line {
 	if text == "" {
 		return line{{"—", faintInk}}
@@ -328,8 +260,7 @@ func valued(text string) line {
 	return line{{text, secondaryInk}}
 }
 
-// lineGives says what of a request's details its line gives, once it has
-// come: a value as valued says it; else blank, as it's yet to come.
+// lineGives says whether the request's line has come: what only the line tells is blank till then.
 type lineGives bool
 
 func (lined lineGives) said(text string) line {
@@ -339,18 +270,14 @@ func (lined lineGives) said(text string) line {
 	return valued(text)
 }
 
-// windowUse is a window's share used, bold in its level's colour, as usage
-// colours it.
 func windowUse(used float64) span {
 	return span{prose.Percent(used), useInk(used)}
 }
 
-// useInk is the ink of a window's share used, bold in its level's colour.
 func useInk(used float64) ink {
 	return usedInk(used, ink{token: theme.VizRamp1, bold: true})
 }
 
-// givenAs is n as say words it: "" for none.
 func givenAs(n int, say func(int) string) string {
 	if n == 0 {
 		return ""
@@ -358,12 +285,6 @@ func givenAs(n int, say func(int) string) string {
 	return say(n)
 }
 
-// requestTree is the tree of the request's details d, its accounts named
-// as m names them: REQUEST, ROUTED, and the windows of the account it went
-// out on as its answer left them, in its first column; ASKED in its second;
-// ANSWERED and TOKENS in its third. Of a request in flight, what its line
-// alone gives is blank, filling in as it comes, with no row added but those
-// of a move and of its windows, which only its line tells.
 func requestTree(d views.RequestDetails, m status.Moment) [3][]cardSection {
 	r := d.Row
 	lined := lineGives(r.Stage == views.RowLined)
@@ -387,7 +308,6 @@ func requestTree(d views.RequestDetails, m status.Moment) [3][]cardSection {
 	return [3][]cardSection{{request, routed, windows}, {askedSection(d, lined)}, {answeredSection(d, lined, m), tokensSection(d, lined, moved)}}
 }
 
-// cleanedAll are the texts given, each cleaned.
 func cleanedAll(texts []string) []string {
 	cleaned := make([]string, len(texts))
 	for i, t := range texts {
@@ -396,8 +316,6 @@ func cleanedAll(texts []string) []string {
 	return cleaned
 }
 
-// windowsHeading heads the windows of the account named as its answer left
-// them: SIDE'S WINDOWS AFTER IT, the account white.
 func windowsHeading(account string) line {
 	if account == "" {
 		return sectionHeading("WINDOWS AFTER IT")
@@ -405,8 +323,6 @@ func windowsHeading(account string) line {
 	return line{{strings.ToUpper(account), accountInk}, {"'S WINDOWS AFTER IT", headingInk}}
 }
 
-// accountsSaid is words naming accounts as an item says them: each account
-// named as m names it, in text.secondary, the words around them muted.
 func accountsSaid(w status.Words, m status.Moment) line {
 	l := make(line, len(w))
 	for i, p := range w {
@@ -418,8 +334,6 @@ func accountsSaid(w status.Words, m status.Moment) line {
 	return l
 }
 
-// askedSection is ASKED: the model it asked for, and its shape, as its line
-// gives it.
 func askedSection(d views.RequestDetails, lined lineGives) cardSection {
 	r := d.Row
 	return cardSection{heading: sectionHeading("ASKED"), items: []cardItem{
@@ -435,12 +349,10 @@ func askedSection(d views.RequestDetails, lined lineGives) cardSection {
 	}}
 }
 
-// systemBlocks counts a system prompt's blocks: "3 blocks".
 func systemBlocks(n int) string {
 	return prose.Counted(n, "block")
 }
 
-// yesOrNo says whether it asked to stream: "" where it didn't say.
 func yesOrNo(asked *bool) string {
 	switch {
 	case asked == nil:
@@ -451,10 +363,6 @@ func yesOrNo(asked *bool) string {
 	return "no"
 }
 
-// answeredSection is ANSWERED: its status, the model that served it, its
-// times, why it stopped, as the table words it, and its answer's blocks. Of
-// a request in flight, its first byte once it's come, and what it's doing.
-// Any account it names is named as m names it.
 func answeredSection(d views.RequestDetails, lined lineGives, m status.Moment) cardSection {
 	r := d.Row
 	return cardSection{heading: sectionHeading("ANSWERED"), items: []cardItem{
@@ -467,10 +375,6 @@ func answeredSection(d views.RequestDetails, lined lineGives, m status.Moment) c
 	}}
 }
 
-// statusSaid is what the request was answered and how its answer ended, as
-// its row's Outcome says it, once its line came or the stream told its end,
-// bold state.destructive where its row says it failed: blank in flight, and
-// — where it was lost.
 func statusSaid(r views.RequestRow) line {
 	switch {
 	case r.Stage.InFlight():
@@ -483,8 +387,6 @@ func statusSaid(r views.RequestRow) line {
 	return valued(r.Outcome())
 }
 
-// firstSaid is how long after the request arrived its answer's first byte
-// came, as the Log writes it: blank while it asks, and — where none came.
 func firstSaid(r views.RequestRow) line {
 	switch {
 	case r.First != nil:
@@ -495,8 +397,6 @@ func firstSaid(r views.RequestRow) line {
 	return valued("")
 }
 
-// endedSaid is how long the request took in all, as the Log writes it, once
-// it ended: blank in flight, and — where it ended untold.
 func endedSaid(r views.RequestRow) line {
 	switch {
 	case r.Stage.InFlight():
@@ -507,10 +407,6 @@ func endedSaid(r views.RequestRow) line {
 	return valued("")
 }
 
-// stoppedSaid is why the request's answer stopped, as its row's StopReason
-// says it, never how it ended early, which its status says: the words in
-// text.secondary, any account named as m names it, cut as asLabelled cuts
-// it: in flight, what it's doing.
 func stoppedSaid(r views.RequestRow, lined lineGives, m status.Moment) line {
 	w := r.StopReason()
 	if len(w) == 0 {
@@ -526,17 +422,11 @@ func stoppedSaid(r views.RequestRow, lined lineGives, m status.Moment) line {
 	return l
 }
 
-// cardPartInks are the inks of a row's words as a card's value says them:
-// what's said, what's named and an account in text.secondary, what's
-// between in text.faint, and what a request in flight is doing bold
-// accent.key.
 var cardPartInks = map[views.RowPartKind]ink{
 	views.RowSaid: secondaryInk, views.RowBetween: faintInk, views.RowNamed: secondaryInk, views.RowDoing: keyInk, views.RowCost: warningInk,
 	views.RowAccount: secondaryInk,
 }
 
-// blocksSaid are an answer's blocks, counted by their kinds, as "2
-// thinking, 1 text, 1 tool use".
 func blocksSaid(blocks []views.DetailBlock) string {
 	said := make([]string, len(blocks))
 	for i, b := range blocks {
@@ -545,10 +435,6 @@ func blocksSaid(blocks []views.DetailBlock) string {
 	return strings.Join(said, ", ")
 }
 
-// tokensSection is TOKENS: what its answer's usage counts, exactly, and its
-// writes to the cache, bold accent.attention where it wrote its session's
-// context again, and how long they last; its worth, at API prices; and of a
-// request that moved its session, the move, its cache write priced.
 func tokensSection(d views.RequestDetails, lined lineGives, moved bool) cardSection {
 	r := d.Row
 	s := cardSection{heading: sectionHeading("TOKENS"), items: []cardItem{
@@ -564,8 +450,6 @@ func tokensSection(d views.RequestDetails, lined lineGives, moved bool) cardSect
 	return s
 }
 
-// metered is n of the request's tokens, exactly, in the ink given, where its
-// answer gave usage: blank before, — where it gave none.
 func metered(r views.RequestRow, n int, k ink, lined lineGives) line {
 	if !r.Metered {
 		return lined.said("")
@@ -573,13 +457,8 @@ func metered(r views.RequestRow, n int, k ink, lined lineGives) line {
 	return line{{prose.Grouped(n), k}}
 }
 
-// cacheLives are how long a request's writes to the cache last, as its card
-// words them.
 var cacheLives = map[time.Duration]string{ledger.ShortCache: " for 5 minutes", ledger.LongCache: " for an hour"}
 
-// cachedSaid is what the request wrote to the cache, bold accent.attention
-// where it wrote its session's context again, then how long its writes
-// last, where it wrote any.
 func cachedSaid(d views.RequestDetails, lined lineGives) line {
 	r, k := d.Row, secondaryInk
 	if r.Rewrote {
@@ -592,8 +471,6 @@ func cachedSaid(d views.RequestDetails, lined lineGives) line {
 	return l
 }
 
-// worthAtAPIPrices is what the request would have cost through the API, bold,
-// once its line came.
 func worthAtAPIPrices(r views.RequestRow, lined lineGives) line {
 	if !lined {
 		return nil
@@ -601,10 +478,6 @@ func worthAtAPIPrices(r views.RequestRow, lined lineGives) line {
 	return line{{r.Worth.Cents(), strongInk}, {" at API prices", mutedInk}}
 }
 
-// theMove is what writing the session's context again on the account the
-// request moved it to cost, as its routing's CostSaid says it, bold
-// accent.attention, of its worth where it's priced: — where it wasn't
-// written again.
 func theMove(r views.RoutingSaid) line {
 	switch cost := r.CostSaid(); {
 	case cost == "":
@@ -616,10 +489,6 @@ func theMove(r views.RoutingSaid) line {
 	}
 }
 
-// eventTree is the tree of the event's details d, its accounts named as m
-// names them: WHAT HAPPENED in its first column; the account it befell, as
-// it stood then, in its second; and WHAT FOLLOWED, where anything did, in
-// its third.
 func eventTree(d views.EventDetails, m status.Moment) [3][]cardSection {
 	var tree [3][]cardSection
 	happened := cardSection{heading: sectionHeading("WHAT HAPPENED")}
@@ -636,9 +505,6 @@ func eventTree(d views.EventDetails, m status.Moment) [3][]cardSection {
 	return tree
 }
 
-// detailSaid is a value of an event's item in its inks, its accounts named
-// as m names them: a value in text.secondary, a window's use bold in its
-// level's colour, and the words around them muted.
 func detailSaid(w views.DetailWords, m status.Moment) line {
 	l := make(line, len(w))
 	for i, p := range w {
@@ -656,9 +522,6 @@ func detailSaid(w views.DetailWords, m status.Moment) line {
 	return l
 }
 
-// thenSection is how the account an event befell at at stood then, headed
-// WORK THEN, the account white: its windows' use; when what the event tells
-// of resets, where that's known; and how many sessions were on it.
 func thenSection(t views.AccountThen, at time.Time, m status.Moment) cardSection {
 	s := cardSection{heading: line{{strings.ToUpper(named(m, t.Account)), accountInk}, {" THEN", headingInk}}}
 	for _, w := range t.Windows {
@@ -671,13 +534,6 @@ func thenSection(t views.AccountThen, at time.Time, m status.Moment) cardSection
 	return s
 }
 
-// followedSection is WHAT FOLLOWED an event: of a move, its request, the
-// tokens it cached again and what that cost; of a limit, a cap, a refusal or
-// a hold, a row each session it moved, named by its id, the account it went
-// to and what writing its context again was worth, three cells on; till
-// when new sessions go elsewhere, or a family's requests, named by the
-// family, as views words it; and the moves' sum. No items where nothing
-// followed.
 func followedSection(f *views.Followed, m status.Moment) cardSection {
 	s := cardSection{heading: sectionHeading("WHAT FOLLOWED")}
 	if f == nil {
@@ -716,16 +572,11 @@ func followedSection(f *views.Followed, m status.Moment) cardSection {
 	return s
 }
 
-// logTableRows are the rows the Log's table takes on the frame, from its
-// first, under its heads, to its last.
 func (f Frame) logTableRows() (first, last int) {
 	first = f.top() + 1
 	return first, first + f.LogRows() - 1
 }
 
-// logLitRow is the row the Log's line chosen is drawn on: false where none
-// is chosen, or it's out of the table's view, or the page has no room for
-// the table.
 func (f Frame) logLitRow() (int, bool) {
 	p := f.Log
 	if f.cramped() || !p.Read {
@@ -741,9 +592,6 @@ func (f Frame) logLitRow() (int, bool) {
 	return top + at - first, true
 }
 
-// cardLine is the row the line the details card is of is drawn on: on a
-// session's page, where one is open, its turn open's request chosen, as
-// turnLitRow has it; else the Log's line chosen, as logLitRow has it.
 func (f Frame) cardLine() (int, bool) {
 	if f.Shown() == SessionPage {
 		return f.turnLitRow()
@@ -751,9 +599,6 @@ func (f Frame) cardLine() (int, bool) {
 	return f.logLitRow()
 }
 
-// cardRows are the rows a details card placed by its line sits within: on a
-// session's page, where one is open, as turnCardRows has them; else the
-// Log's table's.
 func (f Frame) cardRows() (first, last int) {
 	if f.Shown() == SessionPage {
 		return f.turnCardRows()
@@ -761,11 +606,6 @@ func (f Frame) cardRows() (first, last int) {
 	return f.logTableRows()
 }
 
-// logCardSpan is the rows a card placed rows tall by its line on row y sits
-// within: under its line, a row between, from there to the last of the rows
-// cardRows gives, where it fits there, growing down; else over it, a row
-// between, from their first to there, growing up. It's false where it fits
-// on neither side.
 func (f Frame) logCardSpan(y, placed int) (from, to int, up, ok bool) {
 	first, last := f.cardRows()
 	switch {
@@ -777,15 +617,9 @@ func (f Frame) logCardSpan(y, placed int) (from, to int, up, ok bool) {
 	return 0, 0, false, false
 }
 
-// LogFitted is the Log as the frame shows it with the card c open over it,
-// and c placed there, holding the rows it takes: where c fits by the line
-// chosen on neither side, the table scrolled, the line coming up its view
-// until c fits under it, its bottom edge on the table's last row, any rows
-// past the paused foot left blank under it; as it stands where c fits by
-// its line already, or where the table hasn't the rows for c under a line
-// on its first row, as c is then centred over the page. Over a session's
-// page, c is of a request of its turn open, by cardLine, and the Log stands
-// as it is, as the page's turns lift for no card.
+// LogFitted places c over the Log. Where c fits on neither side of the chosen line, the table
+// scrolls the line up till c fits under it, unless it has too few rows, and c is then centred. Over
+// a session's page nothing scrolls.
 func (f Frame) LogFitted(c LogCard) (LogPage, LogCard) {
 	y, ok := f.cardLine()
 	c.Placed = len(c.body(f.logCardForm(), f.heldMoment())) + chrome(true)
@@ -797,8 +631,6 @@ func (f Frame) LogFitted(c LogCard) (LogPage, LogCard) {
 	return f.Log.lifted(y-first, to-first, f.LogRows()), c
 }
 
-// lifted is p, the table shown in a view rows rows tall scrolled down, so
-// the line on its view's row from comes up to its row to.
 func (p LogPage) lifted(from, to, rows int) LogPage {
 	lines, s := p.lines(), p.stand()
 	first, _ := p.window(lines, s, rows)
@@ -806,10 +638,7 @@ func (p LogPage) lifted(from, to, rows int) LogPage {
 	return p.standing(s)
 }
 
-// Unlifted is p as the card that lifted it closes: the table shown, paused,
-// its view in rows rows lifted past where scrolling reaches, ending at its
-// paused foot again, the line chosen still in it; as it stands otherwise. A
-// view of no rows is placed as placedRows has it.
+// Unlifted is p as the card that lifted it closes: a paused table scrolls back to end at its foot.
 func (p LogPage) Unlifted(rows int) LogPage {
 	lines, s, rows := p.lines(), p.stand(), placedRows(rows)
 	if !s.paused || lines.len() == 0 {
@@ -823,8 +652,6 @@ func (p LogPage) Unlifted(rows int) LogPage {
 	return p.standing(s)
 }
 
-// ChosenRequest is the Requests' line chosen, while Requests show and one is
-// chosen: false otherwise.
 func (p LogPage) ChosenRequest() (views.LogLine, bool) {
 	if p.Shown != LogRequests {
 		return views.LogLine{}, false

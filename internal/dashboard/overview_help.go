@@ -9,9 +9,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// overviewHelp are the Overview's parts as help explains them, a section
-// each, in the page's order: what it shows, how to read it and why it's where
-// it is; then a key to its glyphs and marks, each drawn as the page draws it.
 func overviewHelp() []helpPart {
 	return []helpPart{
 		{
@@ -101,8 +98,7 @@ func overviewHelp() []helpPart {
 	}
 }
 
-// said is a paragraph of help, in text.secondary, but for its keys, each
-// between backquotes, which are bold accent.key, as everywhere.
+// What's between backquotes in words is a key.
 func said(words string) line {
 	var l line
 	for i, part := range strings.Split(words, "`") {
@@ -117,15 +113,10 @@ func said(words string) line {
 	return l
 }
 
-// stateGlyph is the glyph an account's state of the kind given leads with in
-// ROUTING, in the colour ROUTING draws it in, and what it means.
 func stateGlyph(kind status.RoutingKind, means string) glyph {
 	return glyph{drawn: line{{kind.Glyph(), standingLead(kind, "")[0].ink}}, means: means}
 }
 
-// latelyGlyphs are LATELY's marks, each kind's as eventKinds has it, in its
-// order, and what it means: a mark once, meaning what each kind drawing it
-// is, joined, as "an account at its limit, or an account's token refused".
 func latelyGlyphs() []glyph {
 	var glyphs []glyph
 	for _, k := range eventKinds {

@@ -9,16 +9,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The ids of the sessions the find's tests find.
 const (
 	apiID   = "7f3a0000-0000-4000-8000-000000000001"
 	docsID  = "7f3b0000-0000-4000-8000-000000000002"
 	rapidID = "c61b0000-0000-4000-8000-000000000003"
 )
 
-// foundThree is what a find of "api" finds at noon on the Log's day: api,
-// running today; api-docs, ended on Tuesday 29 September; and rapid, of the
-// same day.
 func foundThree() views.Found {
 	today, tuesday := views.Today(logDayNoon), views.Today(logDayNoon.AddDate(0, 0, -2))
 	return views.Found{Sessions: []views.FoundSession{
@@ -28,18 +24,12 @@ func foundThree() views.Found {
 	}}
 }
 
-// findingThree is the Log's page with its find open, "api" typed, finding
-// foundThree, the one given picked.
 func findingThree(picked string) LogPage {
 	p := threeAsked()
 	p.Finding = LogFinding{Open: true, Typed: "api", Cursor: 3, Found: foundThree(), Picked: picked}
 	return p
 }
 
-// The find's line says what's typed, the session picked as the table names
-// it and the day it's found on, and at its right how many it finds and the
-// keys that pick one; narrowing, the keys go first, then the day, then the
-// count, then the session picked, what's typed cut last.
 func TestTheFindsLineSaysWhatsTypedThePickAndHowManyItFinds(t *testing.T) {
 	none := threeAsked()
 	none.Finding = LogFinding{Open: true, Typed: "zzz", Cursor: 3}
@@ -75,9 +65,6 @@ func TestTheFindsLineSaysWhatsTypedThePickAndHowManyItFinds(t *testing.T) {
 	}
 }
 
-// What the find's line says is inked as the page inks it: / and the keys
-// that pick bold accent.key, what's typed text.primary, the session picked
-// as the table inks a session.
 func TestTheFindsLineIsInkedAsThePageInksIt(t *testing.T) {
 	l, _ := findingThree("").findLine(128)
 	for _, want := range []span{{"/", keyInk}, {" api", typedInk}, {"▏", cursorInk}, {"7f3a", secondaryInk}, {" api", mutedInk}, {"↑↓", keyInk}, {"enter", keyInk}} {
@@ -87,9 +74,6 @@ func TestTheFindsLineIsInkedAsThePageInksIt(t *testing.T) {
 	}
 }
 
-// The find's line draws its cursor where the cursor is, in glyphs from the
-// start, a glyph of several runes kept whole either side of it; at the end,
-// or past it, after what's typed, as it always has.
 func TestTheFindsLineDrawsItsCursorWhereItIs(t *testing.T) {
 	const accented = "e\u0301"
 	tests := []struct {
@@ -118,9 +102,6 @@ func TestTheFindsLineDrawsItsCursorWhereItIs(t *testing.T) {
 	}
 }
 
-// What's typed wider than the find's line scrolls to keep the cursor in
-// view, as setup's fields do, an ellipsis marking what's cut either side;
-// from where the view stood, it moves as little as keeps the cursor in it.
 func TestTheFindsLineScrollsWhatsTypedToKeepItsCursorInView(t *testing.T) {
 	const typed, width = "abcdefghijklmnopqrstuvwxyz", 12
 	tests := []struct {
@@ -150,8 +131,6 @@ func TestTheFindsLineScrollsWhatsTypedToKeepItsCursorInView(t *testing.T) {
 	}
 }
 
-// A change to what's typed sends the pick back to the first found; the
-// cursor moved alone keeps it.
 func TestTheFindsPickGoesBackToTheFirstWhereWhatsTypedChanges(t *testing.T) {
 	moved := findingThree(docsID).Finding.Retyped("api", 2)
 	if moved.Picked != docsID || moved.Cursor != 2 {
@@ -163,9 +142,6 @@ func TestTheFindsPickGoesBackToTheFirstWhereWhatsTypedChanges(t *testing.T) {
 	}
 }
 
-// While the find is open, its line takes the state line's place, on a
-// terminal too short for the view as on any, where the row's under the
-// status line; closed, the state line is drawn, where the view is.
 func TestTheFindsLineTakesTheStateLinesPlace(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -192,9 +168,6 @@ func TestTheFindsLineTakesTheStateLinesPlace(t *testing.T) {
 	}
 }
 
-// The find's line has a row, the state line's, only under the status line:
-// none on a terminal 4 rows tall, or 7 on a phone whose tabs take two rows,
-// its title, blank row and tabs taking three rows more.
 func TestTheFindsLineHasARowOnlyUnderTheStatusLine(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
@@ -214,8 +187,6 @@ func TestTheFindsLineHasARowOnlyUnderTheStatusLine(t *testing.T) {
 	}
 }
 
-// ↑ and ↓ step the pick through those found, no further than the first or
-// the last; one picked that's no longer found picks the first.
 func TestTheFindsPickStepsThroughThoseFound(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -245,9 +216,6 @@ func TestTheFindsPickStepsThroughThoseFound(t *testing.T) {
 	}
 }
 
-// enter on a session found filters both tables to its lines alone, as the
-// heading names it, each following again, and closes the find: the kinds
-// each shows kept.
 func TestTheFindsPickFiltersBothTablesToItsSessionAlone(t *testing.T) {
 	p := findingThree("").Chose(-1, 10).Turned(1).Chose(-1, 10)
 	p.Shows.Kinds = []string{"cap"}
@@ -271,8 +239,6 @@ func TestTheFindsPickFiltersBothTablesToItsSessionAlone(t *testing.T) {
 	}
 }
 
-// A filter is on where it keeps some lines alone, as the heading's "only"
-// names them, whatever kinds each table shows; letting it go keeps those.
 func TestAFilterIsOnWhereItKeepsSomeLinesAlone(t *testing.T) {
 	opening := views.LogOpening()
 	tests := []struct {

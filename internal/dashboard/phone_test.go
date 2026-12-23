@@ -9,9 +9,6 @@ import (
 	"testing"
 )
 
-// Phone alone reads the width a frame is a phone's under, so every form
-// turns to a phone's where Phone says, and the cut moves in one place: this
-// test reads the package's own source, its tests aside.
 func TestPhoneAloneReadsTheWidthAFrameIsAPhonesUnder(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -38,7 +35,6 @@ func TestPhoneAloneReadsTheWidthAFrameIsAPhonesUnder(t *testing.T) {
 	}
 }
 
-// reads are where node reads the name given, but where it declares it.
 func reads(node ast.Node, name string) []token.Pos {
 	var at []token.Pos
 	ast.Inspect(node, func(n ast.Node) bool {

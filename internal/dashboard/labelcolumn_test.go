@@ -12,11 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// A column of names takes the widest name as its natural, each counted at
-// 24 cells at the most; 8 at the least, or its natural where that's fewer;
-// 24 at the most. A name's marks, and the gap after the column, are counted
-// beside its label, never among it: with them, a name of 2 cells gives the
-// column its own 2 and the marks' and gap's 6 at every bound.
 func TestAColumnOfNamesTakesItsBoundsFromItsNames(t *testing.T) {
 	tests := []struct {
 		label                 int
@@ -51,9 +46,6 @@ func TestAColumnOfNamesTakesItsBoundsFromItsNames(t *testing.T) {
 	}
 }
 
-// Each name keeps its own marks: the column's least is the widest of each
-// name cut to its least with its marks beside it, so a short primary's ◆
-// counts beside its own cells, never beside a label's least.
 func TestEachNameKeepsItsOwnMarksBesideIt(t *testing.T) {
 	names := []accountName{{label: "ab", primary: true}, {label: "personal"}}
 	// "ab ▲ ◆" is 6 cells, "personal ▲" 10; ab's marks at a long name's 24, 28.
@@ -63,9 +55,6 @@ func TestEachNameKeepsItsOwnMarksBesideIt(t *testing.T) {
 	}
 }
 
-// A column of names a record may hold takes the widest configured as its
-// natural, but never under 8, as a recorded line may name an account no
-// longer configured; 8 at the least.
 func TestAColumnARecordMayHoldNeverNarrowsPastALabelsLeast(t *testing.T) {
 	for _, tt := range []struct{ natural, want int }{{0, 8}, {2, 8}, {8, 8}, {15, 15}, {49, 49}} {
 		if got, want := recordedNames(tt.natural), (flex.Part{Least: 8, Natural: tt.want}); got != want {
@@ -74,11 +63,6 @@ func TestAColumnARecordMayHoldNeverNarrowsPastALabelsLeast(t *testing.T) {
 	}
 }
 
-// With every configured name of 2 or 3 cells, a Requests row and an Events
-// row naming an account no longer configured, of 11 cells, read its first 7
-// and an ellipsis, as the column's 8 cells hold it. Each is drawn of one
-// account configured and of two, as a move between two makes Events'
-// natural 8 already.
 func TestARecordedNameNoLongerConfiguredReadsItsFirstCells(t *testing.T) {
 	ab, ops := status.Account{ID: "ab", TokenSet: true}, status.Account{ID: "ops", TokenSet: true}
 	gone := "consultancy"
@@ -105,8 +89,6 @@ func TestARecordedNameNoLongerConfiguredReadsItsFirstCells(t *testing.T) {
 	}
 }
 
-// A sentence's names are cut to the most cells that fit, from 24 down, and
-// to 8 where none fits.
 func TestASentencesNamesAreCutToTheMostThatFits(t *testing.T) {
 	for _, room := range []int{30, 24, 15, 8, 3} {
 		want := min(max(room, 8), 24)
@@ -116,14 +98,6 @@ func TestASentencesNamesAreCutToTheMostThatFits(t *testing.T) {
 	}
 }
 
-// A session's page names an account no longer configured, as a recorded
-// session ran on, by its id: with every configured name of 2 or 3 cells,
-// its stay row names old-side whole, as the stays keep a label's 8 cells
-// beside the configured names' marks, and old-side-1 whole at exactly the
-// column's 10, as an id has no marks to keep room for; and so does
-// a turn's row, its on 8
-// cells and the move's arrow and second name's 6 after them, where a column
-// of the configured names' 3 would cut it.
 func TestASessionsPageNamesAnAccountNoLongerConfigured(t *testing.T) {
 	doc := status.Document{
 		GeneratedAt: sessionNow.UTC(), Source: status.SourceRouter, Best: "ops", Router: status.Health{Healthy: true}, Sessions: 6,
@@ -147,9 +121,6 @@ func TestASessionsPageNamesAnAccountNoLongerConfigured(t *testing.T) {
 	}
 }
 
-// The stays' name column keeps each name's marks beside its label: at the
-// least, a label's 8 cells, as a stay may name an account no longer configured;
-// at the natural, the widest label, 8 at the least and 24 at the most.
 func TestTheStaysNameColumnKeepsALabelsLeast(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -168,8 +139,6 @@ func TestTheStaysNameColumnKeepsALabelsLeast(t *testing.T) {
 	}
 }
 
-// Events' account cuts a lone name at a label's 24 cells, as every column
-// of names does, though the column is as wide as a move's two names.
 func TestEventsCutALoneNameAtALabelsMost(t *testing.T) {
 	label := "an-account-labelled-at-length"
 	long := status.Account{ID: "long", Label: label, TokenSet: true}
@@ -182,10 +151,6 @@ func TestEventsCutALoneNameAtALabelsMost(t *testing.T) {
 	}
 }
 
-// The Log panel's sessions today may be on an account no longer configured,
-// so their account column counts a label's 8 cells at the least: with every
-// configured name of 2 or 3 cells, old-account reads its first 7 and an
-// ellipsis.
 func TestTheLogPanelsSessionsNameAnAccountNoLongerConfigured(t *testing.T) {
 	p := framesPanel(LogRequests, 0)
 	p.Moment.Accounts = []status.AccountNow{{ID: "ab"}, {ID: "ops"}}
@@ -196,9 +161,6 @@ func TestTheLogPanelsSessionsNameAnAccountNoLongerConfigured(t *testing.T) {
 	}
 }
 
-// The Log panel names the account each session is on as its moment names it:
-// one configured by its label, and one removed by the label the accounts
-// record kept, never by an id.
 func TestTheLogPanelsSessionsNameTheirAccountsAsTheMomentDoes(t *testing.T) {
 	removed := status.RemovedAccounts{{ID: "h7c2", Label: "team", Removed: panelNow.AddDate(0, 0, -3)}}
 	p := framesPanel(LogRequests, 0)

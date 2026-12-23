@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// latelyForm is the form a LATELY line tells its sentence in, the fullest
-// first: in full, short, or short and cut.
 type latelyForm int
 
 const (
@@ -22,7 +20,6 @@ const (
 	inShortCut
 )
 
-// formsOf are the forms latelyTold tells m's sentences in, in cells cells.
 func formsOf(m status.Moment, sentences []views.Sentence, cells int) []latelyForm {
 	names, leads := namesOf(m), latelyLeads(m, sentences)
 	if len(leads) > 0 {
@@ -42,8 +39,6 @@ func formsOf(m status.Moment, sentences []views.Sentence, cells int) []latelyFor
 	return forms
 }
 
-// latelyEvents are events of every kind whose short form says less than its
-// full, and a start, of the accounts given, the newest a minute before now.
 func latelyEvents(ids []string) []status.Event {
 	first, last := ids[0], ids[len(ids)-1]
 	events := []status.Event{
@@ -114,10 +109,6 @@ func TestLATELYFoldedSaysItsFirstSentenceInTheFullestFormItsHeadingHoldsWhole(t 
 	}
 }
 
-// latelyWorld is a world of n accounts, of the ids accountIDs gives, each
-// labelled with its id, or where long, a longer name of it, with
-// latelyEvents' events of the first and last of them: one at its cap, a
-// model window listed, and sessions started and moved.
 func latelyWorld(n int, long bool) status.Document {
 	ids := accountIDs[:n]
 	accounts := make([]status.Account, n)
@@ -134,12 +125,8 @@ func latelyWorld(n int, long bool) status.Document {
 	return doc
 }
 
-// accountIDs are the ids of up to ten accounts.
 var accountIDs = []string{"work", "personal", "side", "client", "spare", "lab", "team", "extra", "ops", "studio"}
 
-// latelyRoom is the cells LATELY's sentences are told in on the frame, of
-// doc at now, its body's width; whether it sits beside COMING UP; and
-// whether it shows unfolded at all.
 func latelyRoom(f Frame, doc status.Document) (cells int, beside, shown bool) {
 	for _, p := range f.laidOut(doc, now, 0) {
 		if p.Section != SectionLately || p.fold {

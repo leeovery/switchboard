@@ -13,26 +13,16 @@ import (
 )
 
 var (
-	// accountInk names an account, white wherever one's named.
-	accountInk = ink{token: theme.TextPrimary}
-	// countingInk is a request in flight's took, counting.
+	accountInk  = ink{token: theme.TextPrimary}
 	countingInk = ink{token: theme.AccentKey}
-	// litInk is the surface of the line chosen, across the width.
-	litInk = hue{token: theme.BgSelection}
+	litInk      = hue{token: theme.BgSelection}
 )
 
-// rowPartInks are the inks of a request's row's words, by the kind of each
-// part: words said in text.muted, between them text.faint, a tool or an
-// account named text.secondary, what a request in flight is doing bold
-// accent.key, and a move's cost accent.attention.
 var rowPartInks = map[views.RowPartKind]ink{
 	views.RowSaid: mutedInk, views.RowBetween: faintInk, views.RowNamed: secondaryInk, views.RowDoing: keyInk, views.RowCost: warningInk,
 	views.RowAccount: secondaryInk,
 }
 
-// requestLines are the Requests' lines, the oldest first, as the table
-// holds them, each made as it's read; then, where it shows none of today's,
-// empty, the words saying so.
 type requestLines struct {
 	table views.LogTable
 	empty bool
@@ -57,15 +47,10 @@ func (r requestLines) at(i int) logLine {
 	return drawn
 }
 
-// requestsEmpty reports whether the Requests show none of today's lines,
-// so they say so at their foot.
 func (p LogPage) requestsEmpty() bool {
 	return p.today().Shown == 0
 }
 
-// log draws the Log's table shown from row top, once its first read lands:
-// its heads, then its lines in view, as it stands, the line chosen lit
-// across the width.
 func (f Frame) log(c *canvas, doc status.Document, now time.Time, top int) {
 	p := f.Log
 	if !p.Read {
@@ -94,9 +79,6 @@ func (f Frame) log(c *canvas, doc status.Document, now time.Time, top int) {
 	}
 }
 
-// logLine draws the line l along row y: a row as draw draws it; a day's
-// rule, the oldest day's line and a table's words from column logLeft to
-// the last.
 func (f Frame) logLine(c *canvas, y int, l logLine, draw func(c *canvas, y int, l logLine)) {
 	room := f.Width - logLeft
 	switch {
@@ -111,10 +93,6 @@ func (f Frame) logLine(c *canvas, y int, l logLine, draw func(c *canvas, y int, 
 	}
 }
 
-// logHeads draws the heads of the columns laid out as l along row y, in the
-// ink given, text.subtle over the Log's table and text.faint under a turn
-// opened: each at its column's start, or ending at its end where the column
-// is right-aligned.
 func logHeads(c *canvas, y int, l logLayout, k ink) {
 	for _, p := range l.places {
 		head := line{{p.column.Name(), k}}
@@ -126,28 +104,16 @@ func logHeads(c *canvas, y int, l logLayout, k ink) {
 	}
 }
 
-// requestsLayout are the Requests' columns laid out across the frame, as
-// logColumns lays them out, on's natural the widest account the moment m
-// knows, as widestLabel has it.
 func (f Frame) requestsLayout(m status.Moment) logLayout {
 	return logColumns(f.Width, f.Log.Columns, widestLabel(m))
 }
 
-// logRequest draws a request's row along a row, its columns laid out as
-// layout, of the moment m at now, as requestRow draws it, as it stands at
-// now, the stream telling what the page holds of it.
 func (f Frame) logRequest(m status.Moment, now time.Time, layout logLayout) func(c *canvas, y int, l logLine) {
 	return func(c *canvas, y int, l logLine) {
 		requestRow(c, y, l.row.Live(f.Log.Stream, now), layout, func(id string) string { return named(m, id) }, now)
 	}
 }
 
-// requestRow draws the request's row r along row y, its columns laid out as
-// layout, its mark, bold, two cells before its first, each account named as
-// name names it, its times in now's time zone: each column's words in its
-// cells, a number ending at its end, cut with an ellipsis to its width, a
-// move's cost kept whole. A session's page draws a turn's requests by it, in
-// a layout of its own.
 func requestRow(c *canvas, y int, r views.RequestRow, layout logLayout, name func(id string) string, now time.Time) {
 	if len(layout.places) == 0 {
 		return
@@ -168,25 +134,15 @@ func requestRow(c *canvas, y int, r views.RequestRow, layout logLayout, name fun
 	}
 }
 
-// rowMarkInks are the inks of a request's row's marks, by the mark, each
-// bold: in flight in accent.key, failed state.destructive, moved its session
-// accent.key, a session's first accent.mode, and a check's or a count's
-// text.faint.
 var rowMarkInks = map[views.RowMark]ink{
 	views.MarkAsking: keyInk, views.MarkAnswering: keyInk, views.MarkFailed: exhaustedInk, views.MarkMoved: keyInk,
 	views.MarkNew: nameInk, views.MarkHidden: {token: theme.TextFaint, bold: true},
 }
 
-// rowMark is the request's row's mark, as its views say it: none of a
-// request that stayed and succeeded.
 func rowMark(r views.RequestRow) span {
 	return span{r.Mark.String(), rowMarkInks[r.Mark]}
 }
 
-// requestCell is what the request's row r says in the column given, but
-// stopped and routing, which requestWords say, laid out as layout, each
-// account named as name names it, its times in now's time zone, and in
-// flight, how long it has taken counting.
 func requestCell(r views.RequestRow, column LogColumn, layout logLayout, name func(id string) string, now time.Time) line {
 	switch column {
 	case LogAt:
@@ -216,10 +172,6 @@ func requestCell(r views.RequestRow, column LogColumn, layout logLayout, name fu
 	return countCell(r, column)
 }
 
-// countCell is what the request's row r says in a column that counts: its
-// tokens, as the Log counts them, — for none where its answer gave usage,
-// its context written again bold accent.attention; its attempts, size,
-// messages, tools and thinking budget, where its line gives any.
 func countCell(r views.RequestRow, column LogColumn) line {
 	switch column {
 	case LogRead:
@@ -247,9 +199,6 @@ func countCell(r views.RequestRow, column LogColumn) line {
 	return nil
 }
 
-// sessionCell names a request's session as sessionIn names it in
-// sessionColumnCells, its id in text.secondary: with its directory where
-// withDir says; and — of no session.
 func sessionCell(id, dir string, withDir bool) line {
 	if prose.Clean(id) == "" {
 		return line{{"—", faintInk}}
@@ -260,10 +209,6 @@ func sessionCell(id, dir string, withDir bool) line {
 	return sessionIn(id, dir, secondaryInk, sessionColumnCells)
 }
 
-// statusCell is what a request was answered, once its line came or the
-// stream told its end, in text.muted; bold state.destructive where its row
-// says it failed, as its mark has it: the bare status, as the column has no
-// room for how its answer ended.
 func statusCell(r views.RequestRow) line {
 	if r.Stage != views.RowLined && r.Stage != views.RowEnded {
 		return nil
@@ -274,8 +219,6 @@ func statusCell(r views.RequestRow) line {
 	return line{{strconv.Itoa(r.Status), mutedInk}}
 }
 
-// seconds is how long d is, as the Log writes it, in the ink given: nothing
-// where it isn't known.
 func seconds(d *time.Duration, k ink) line {
 	if d == nil {
 		return nil
@@ -283,9 +226,6 @@ func seconds(d *time.Duration, k ink) line {
 	return line{{prose.Seconds(*d), k}}
 }
 
-// tokens counts n of the request's tokens, as the Log counts them, in the
-// ink given: — in text.faint for none; nothing where its answer gave no
-// usage, as before its line comes.
 func tokens(r views.RequestRow, n int, k ink) line {
 	switch {
 	case !r.Metered:
@@ -296,8 +236,6 @@ func tokens(r views.RequestRow, n int, k ink) line {
 	return line{{prose.Tokens(n), k}}
 }
 
-// given is n as said says it, in text.muted, where it's given: nothing for
-// none.
 func given(n int, said func(int) string) line {
 	if n == 0 {
 		return nil
@@ -305,8 +243,6 @@ func given(n int, said func(int) string) line {
 	return line{{said(n), mutedInk}}
 }
 
-// lined is what's said of a request once its line came, in text.muted:
-// nothing before.
 func lined(r views.RequestRow, said string) line {
 	if r.Stage != views.RowLined || said == "" {
 		return nil
@@ -314,10 +250,6 @@ func lined(r views.RequestRow, said string) line {
 	return line{{said, mutedInk}}
 }
 
-// requestWords are what the request's row r says in stopped or routing, as
-// layout lays them out: routing, how the router chose; stopped, briefly, as
-// BriefStopped says it, routing folded in; folded, as Folded says it; else
-// as Stopped does.
 func requestWords(r views.RequestRow, column LogColumn, layout logLayout) views.RowWords {
 	switch {
 	case column == LogRouting:
@@ -330,17 +262,10 @@ func requestWords(r views.RequestRow, column LogColumn, layout logLayout) views.
 	return r.Stopped()
 }
 
-// rowWordsIn are a row's words in cells cells, as rowLine has them, each
-// account named as name names it: whole where they fit; else cut with an
-// ellipsis in the ink of what it cuts, a move's cost, which ends them, kept
-// whole after them, as "from work, at it…  $1.82", where the words before it
-// keep a cell and the ellipsis.
 func rowWordsIn(w views.RowWords, name func(id string) string, cells int) line {
 	return costKept(rowLine(w, name), len(w) > 1 && w[len(w)-1].Kind == views.RowCost, cells)
 }
 
-// rowLine is the words w, each part in its kind's ink, each account named
-// as name names it, cut as asLabelled cuts it.
 func rowLine(w views.RowWords, name func(id string) string) line {
 	said := make(line, len(w))
 	for i, p := range w {
@@ -352,13 +277,10 @@ func rowLine(w views.RowWords, name func(id string) string) line {
 	return said
 }
 
-// costCut is the fewest cells the words before a cost kept whole are cut
-// to: a cell of them and the ellipsis.
+// A cell of the words and the ellipsis.
 const costCut = 2
 
-// costKept is said cut to cells cells: where it ends in a cost, with the
-// span before it setting it apart, the words before them cut and the two
-// kept whole, where the words keep costCut cells; else cut as fit cuts it.
+// costs says said ends in a cost: its last two spans are the gap before it and the cost.
 func costKept(said line, costs bool, cells int) line {
 	if !costs || said.width() <= cells {
 		return said.fit(cells)

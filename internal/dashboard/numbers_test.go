@@ -13,16 +13,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The numbers the tests name most.
 var (
 	workSession = Number{Kind: NumberUsed, Account: "work", Of: "5h"}
 	workRate    = Number{Kind: NumberRate, Account: "work"}
 	routedCount = Number{Kind: NumberRouted}
 )
 
-// sessionsShown is frameOf the size given, SESSIONS shown besides the
-// sections shown at first, of overviewWorld's sessions and what the stream
-// tells of them.
 func sessionsShown(width, height int) (Frame, status.Document) {
 	doc, sessions, stream := overviewWorld()
 	f := frameOf(width, height)
@@ -95,8 +91,6 @@ func TestTheOverviewNamesEachNumberItDrawsByWhatItIs(t *testing.T) {
 	}
 }
 
-// Each kind of number is its own, none the zero kind, so a figure of one
-// kind never brightens as another's changes.
 func TestNoTwoKindsOfNumberShareAValue(t *testing.T) {
 	kinds := map[string]NumberKind{
 		"NumberUsed":          NumberUsed,
@@ -159,8 +153,6 @@ func TestWhatIsntANumberIsNeverNamed(t *testing.T) {
 	}
 }
 
-// An answer's tokens count up as it streams, as the clock's numbers do: as
-// a number, they'd hold the page lit for as long as anything streams.
 func TestAnAnswersTokensAreNoNumber(t *testing.T) {
 	f, doc := sessionsShown(160, 60)
 	if view := strings.Join(f.Draw(doc, routedAt), "\n"); !strings.Contains(view, "↓ ~1.2k") {
@@ -173,12 +165,6 @@ func TestAnAnswersTokensAreNoNumber(t *testing.T) {
 	}
 }
 
-// The watch compares the page's numbers for the request stream's events only
-// where they send a request, which the traces count, or move a session,
-// which the sessions counted follow: whatever else the stream tells, as the
-// traffic and as the views read it, has to change no number, or it'd change
-// unlit. So every field of each but the views' moves is set here, each call
-// and each request doing one thing of each.
 func TestTheTrafficChangesNoNumberButByItsMoves(t *testing.T) {
 	f, doc := sessionsShown(160, 60)
 	f.Traffic = Traffic{Calls: map[Plug]Call{
@@ -215,8 +201,6 @@ func TestTheTrafficChangesNoNumberButByItsMoves(t *testing.T) {
 	}
 }
 
-// setButItsMoves fails the test where the stream, as the traffic or as the
-// views read it, leaves a field but its Moves unset.
 func setButItsMoves(t *testing.T, named string, stream any) {
 	t.Helper()
 	v := reflect.ValueOf(stream)
@@ -227,8 +211,6 @@ func setButItsMoves(t *testing.T, named string, stream any) {
 	}
 }
 
-// changedOf are the numbers drawn both before, was, and after, is, that
-// read differently, as the watch brightens them.
 func changedOf(was, is map[Number]string) []Number {
 	var changed []Number
 	for n, drawn := range is {
@@ -239,9 +221,6 @@ func changedOf(was, is map[Number]string) []Number {
 	return changed
 }
 
-// The watch compares the page's numbers for a request sent, or a move, only
-// where StreamNumbered says the page may draw one they change: every page,
-// with any sections shown, grouped either way, is held to it.
 func TestOnlyAPageStreamNumberedDrawsANumberTheStreamChanges(t *testing.T) {
 	sent := []views.Told{
 		{Request: "a", Session: idC61B, Account: "side", Sent: routedAt},

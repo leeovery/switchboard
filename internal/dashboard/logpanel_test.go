@@ -14,14 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// panelNow is the moment the panel's frames are drawn at: Thursday 1
-// October, 14:42:07.
 var panelNow = time.Date(2026, 10, 1, 14, 42, 7, 0, now.Location())
 
-// framesSessions are today's sessions as the panel's frames list them, seen
-// last first, with lines and events today: d28c asking; c61b started within
-// the minute; 7f3a, db8a and 41e0 busy; 9c2e idle 9 minutes; then more,
-// ended.
 func framesSessions(more int) []views.LogSession {
 	seen := func(ago time.Duration) views.Activity { return views.Activity{LastSeen: panelNow.Add(-ago)} }
 	idle := panelNow.Add(-9 * time.Minute)
@@ -43,10 +37,6 @@ func framesSessions(more int) []views.LogSession {
 	return sessions
 }
 
-// framesPanel is the panel of the table given as its frames draw it, with
-// today's sessions and more of them: work, personal and side; today's 1,275
-// lines, 1,240 of them requests, shown, 3 failed, of two models; and today's
-// 20 events.
 func framesPanel(of LogView, more int) LogPanel {
 	return LogPanel{
 		Of: of, Filter: views.LogOpening(), Now: panelNow,
@@ -63,8 +53,6 @@ func framesPanel(of LogView, more int) LogPanel {
 	}
 }
 
-// bodyText is the panel's body as the frame f shows it, each row its text,
-// its blanks at its end trimmed.
 func bodyText(p LogPanel, f Frame) []string {
 	var rows []string
 	for _, l := range p.card(f).body {
@@ -73,19 +61,12 @@ func bodyText(p LogPanel, f Frame) []string {
 	return rows
 }
 
-// litText is what the tick the cursor's on reads, as the panel lights it on
-// the frame f.
 func litText(p LogPanel, f Frame) string {
 	k := p.card(f)
 	row := []rune(k.body[k.lit.first].plain() + strings.Repeat(" ", k.lit.x+k.lit.cells))
 	return strings.TrimSpace(string(row[max(k.lit.x-1, 0) : k.lit.x-1+k.lit.cells]))
 }
 
-// Space ticks the tick the cursor's on: a column shows or hides; of
-// accounts, models and kinds, a choice ticked keeps those ticked, and every
-// one is ticked where none is, so a choice ticking every one, or none, is
-// none; failed keeps only those that failed; and of sessions, those ticked,
-// none at first.
 func TestSpaceTicksTheTickTheCursorsOn(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -160,10 +141,6 @@ func TestSpaceTicksTheTickTheCursorsOn(t *testing.T) {
 	}
 }
 
-// ↑ and ↓ move the cursor through the ticks of its side in their reading
-// order, along a row then down, a row too long wrapping under its label,
-// no further than the first or the last; ← and → move it between the
-// sides, each keeping where it was.
 func TestTheCursorMovesThroughTheTicksInReadingOrder(t *testing.T) {
 	p := framesPanel(LogRequests, 0)
 	for i := range 10 {
@@ -203,8 +180,6 @@ func TestTheCursorMovesThroughTheTicksInReadingOrder(t *testing.T) {
 	}
 }
 
-// A row of ticks too long for ONLY wraps under its label, its ticks from
-// where its choices start.
 func TestARowTooLongWrapsUnderItsLabel(t *testing.T) {
 	p := framesPanel(LogRequests, 0)
 	for i := range 10 {
@@ -224,9 +199,6 @@ func TestARowTooLongWrapsUnderItsLabel(t *testing.T) {
 	}
 }
 
-// Where its two sides' leasts don't fit, the panel shows the
-// side the cursor's on alone, from its content's start; on a phone, today's
-// sessions from ONLY's start, where they'd lack the room further in.
 func TestWhereItsSidesLeastsDontFitThePanelShowsOneSideAtATime(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -252,11 +224,6 @@ func TestWhereItsSidesLeastsDontFitThePanelShowsOneSideAtATime(t *testing.T) {
 	}
 }
 
-// The panel's last line says what it would show: of Requests, how many of
-// today's lines in how many columns; of Events, all of today's events, or
-// how many of them, or that there are none yet, in text.faint.
-// A session's row says it asking in accent.key, and as last known, the
-// router not answering, as it was, in asKnown's dimmed ink.
 func TestAPanelRowSaysWhatsInFlightAsLastKnownAsItWas(t *testing.T) {
 	for _, doing := range []views.Doing{views.Asking, views.Throttled, views.Refused} {
 		live := views.Activity{Doing: doing, Status: 429, LastSeen: routedAt}
@@ -299,8 +266,6 @@ func TestThePanelSaysWhatItWouldShow(t *testing.T) {
 	}
 }
 
-// Today's sessions show six at a time, those up to the cursor where it's
-// past them, and a line under them counts those below.
 func TestTodaysSessionsScrollWithTheCursor(t *testing.T) {
 	p := framesPanel(LogRequests, 8).Sided(1).Moved(9 + 8)
 	rows := bodyText(p, frameOf(160, 37))
@@ -317,8 +282,6 @@ func TestTodaysSessionsScrollWithTheCursor(t *testing.T) {
 	}
 }
 
-// A click on a tick ticks it, as space does, the cursor moving to it,
-// whichever side it's on; a click elsewhere in the panel does nothing.
 func TestAClickOnATickTicksIt(t *testing.T) {
 	f := frameOf(160, 37)
 	tests := []struct {
@@ -348,8 +311,6 @@ func TestAClickOnATickTicksIt(t *testing.T) {
 	}
 }
 
-// Taller than the frame has room for, the panel shows the rows around the
-// cursor's, so it's always in view.
 func TestAPanelTallerThanItsRoomKeepsTheCursorInView(t *testing.T) {
 	f := frameOf(160, 16)
 	for _, p := range []LogPanel{framesPanel(LogRequests, 8), framesPanel(LogRequests, 8).Sided(1).Moved(20)} {
@@ -360,9 +321,6 @@ func TestAPanelTallerThanItsRoomKeepsTheCursorInView(t *testing.T) {
 	}
 }
 
-// COLUMNS lays out those shown first, six to a column in its first two,
-// then the rest, shown then hidden, in its third, as they were as it
-// opened, so a tick never moves as it's ticked.
 func TestColumnsLayOutThoseShownFirstAsTheyWereAsItOpened(t *testing.T) {
 	p := framesPanel(LogRequests, 0)
 	p.Laid = p.Laid.Toggled(LogWorth).Toggled(LogAgent)
@@ -382,8 +340,6 @@ func TestColumnsLayOutThoseShownFirstAsTheyWereAsItOpened(t *testing.T) {
 	}
 }
 
-// The panel opens on what the page shows, and applying it shows what it
-// picks.
 func TestThePanelOpensOnWhatThePageShowsAndApplyingItShowsItsPicks(t *testing.T) {
 	page := LogPage{Shown: LogEvents, Columns: LogTicks{}.Toggled(LogWorth), Filter: views.LogFilter{Failed: true}, Shows: views.EventFilter{Kinds: []string{status.EventCap}}}
 	p := page.Panel()
@@ -397,10 +353,6 @@ func TestThePanelOpensOnWhatThePageShowsAndApplyingItShowsItsPicks(t *testing.T)
 	}
 }
 
-// A session or a model the filter ticks that today counts none of, as one
-// ticked before midnight, has a tick, ticked, as views lists it, on either
-// table's panel: ticking another keeps it, and let go, it stays listed to
-// be ticked again.
 func TestWhatTheFilterTicksThatTodayCountsNoneOfHasATick(t *testing.T) {
 	const gone, old = "0ld50001", "claude-opus-4-1"
 	built := func(p LogPanel) LogPanel {
@@ -446,18 +398,12 @@ func TestWhatTheFilterTicksThatTodayCountsNoneOfHasATick(t *testing.T) {
 	}
 }
 
-// labelledPanel is the frames' panel of the table given, personal labelled
-// as given.
 func labelledPanel(of LogView, label string) LogPanel {
 	p := framesPanel(of, 0)
 	p.Moment.Accounts[1].Label = label
 	return p
 }
 
-// A session's row's account is a column of names, as labelColumn lays it out
-// with the rest of its row in ONLY: as wide as the widest name the panel
-// knows, at most 24; where ONLY's short of room, the rows start further
-// out first, then the name narrows toward 8.
 func TestASessionsRowsAccountIsALabelsColumn(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -486,8 +432,6 @@ func TestASessionsRowsAccountIsALabelsColumn(t *testing.T) {
 	}
 }
 
-// The panel is panelNarrowest wide, 124, with the frames' names, wherever it
-// shows both sides, or as the frame has room for.
 func TestWithTheFramesNamesThePanelIsItsNarrowest(t *testing.T) {
 	for _, of := range []LogView{LogRequests, LogEvents} {
 		p := framesPanel(of, 0)
@@ -501,10 +445,6 @@ func TestWithTheFramesNamesThePanelIsItsNarrowest(t *testing.T) {
 	}
 }
 
-// A session's count stands clear of its account's name, a cell at least,
-// and whole, and what it's doing a cell at least after it, however long its
-// names and however many its lines or events, past sessionCountMost too,
-// at every width the panel draws its rows at.
 func TestASessionsCountIsWholeAndClearOfItsAccount(t *testing.T) {
 	for _, of := range []LogView{LogRequests, LogEvents} {
 		for _, labels := range [][]string{{"ab", "cd", "ef"}, {"abcdefgh", "cd", "ef"}} {
@@ -533,8 +473,6 @@ func TestASessionsCountIsWholeAndClearOfItsAccount(t *testing.T) {
 	}
 }
 
-// What a session's doing keeps as many cells from its count's words as the
-// widest count's words leave it: 3 after ` today`, 2 after ` events`.
 func TestASessionsDoingKeepsTheGapTheWidestCountLeaves(t *testing.T) {
 	for of, want := range map[LogView]int{LogRequests: 3, LogEvents: 2} {
 		if got := framesPanel(of, 0).doingGap(); got != want {
@@ -543,10 +481,6 @@ func TestASessionsDoingKeepsTheGapTheWidestCountLeaves(t *testing.T) {
 	}
 }
 
-// A click on a session's row reaches as far as its widest row does, its
-// count at sessionCountMost and what it's doing at its widest, so it holds
-// the whole row, whatever the row it's on says up to sessionCountMost; and
-// no further than ONLY.
 func TestASessionsRowIsClickedAlongItsWholeExtent(t *testing.T) {
 	for _, of := range []LogView{LogRequests, LogEvents} {
 		p := framesPanel(of, 0)
@@ -573,9 +507,6 @@ func TestASessionsRowIsClickedAlongItsWholeExtent(t *testing.T) {
 	}
 }
 
-// Where every name is under 8 cells, the account's column keeps a label's
-// 8, as a session may be on an account no longer configured, and no more,
-// however much room the panel has.
 func TestASessionsAccountColumnKeepsALabelsLeast(t *testing.T) {
 	for _, of := range []LogView{LogRequests, LogEvents} {
 		p := framesPanel(of, 0)
@@ -590,9 +521,6 @@ func TestASessionsAccountColumnKeepsALabelsLeast(t *testing.T) {
 	}
 }
 
-// Where a configured name is long enough that today's sessions' account
-// reaches its natural, as wide as the name, the panel widens to its parts'
-// natural where the frame has room: the name whole, on either side.
 func TestALongNameWidensThePanelToItsParts(t *testing.T) {
 	const name = "a-very-long-account-name"
 	for _, of := range []LogView{LogRequests, LogEvents} {
@@ -608,9 +536,6 @@ func TestALongNameWidensThePanelToItsParts(t *testing.T) {
 	}
 }
 
-// With a long name, on either side, at every width, no row of the panel is
-// wider than its card's content wherever today's sessions' rows fit there
-// at their least, and none cuts what a session's doing.
 func TestNoPanelRowRunsPastItsCard(t *testing.T) {
 	for _, of := range []LogView{LogRequests, LogEvents} {
 		for side := range 2 {

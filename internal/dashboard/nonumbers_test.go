@@ -9,19 +9,12 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// namingTab is a tab that names accounts, drawn of a disagreement: its
-// frame, and the ids of the accounts it names.
 type namingTab struct {
 	name  string
 	frame Frame
 	names []string
 }
 
-// namingTabs are the tabs that name accounts, each drawn of n's document at
-// printNow, wide and tall enough to show every account: the Overview,
-// Runway's week, Sessions and Graphs' WEEK and GLANCE, of the
-// router's accounts or the config's as each names them, and Accounts'
-// Compare and Detail, of the config's.
 func namingTabs(n disagreement) []namingTab {
 	const width, height = 300, 90
 	m := n.doc.At(printNow, printPolicy)
@@ -50,9 +43,6 @@ func namingTabs(n disagreement) []namingTab {
 	}
 }
 
-// namedIn are the names the rows give the account labelled as given, each
-// with what heads it on its row: a number and a space before the label, as
-// "3 side", where a number heads it, else the label alone.
 func namedIn(rows []string, label string) []string {
 	named := regexp.MustCompile(`(?:^|[\s│▸])((?:\d+ )?` + regexp.QuoteMeta(label) + `)(?:$|[\s◆▲…])`)
 	var names []string
@@ -64,9 +54,6 @@ func namedIn(rows []string, label string) []string {
 	return names
 }
 
-// Nothing numbers an account: every tab that names accounts names each by
-// its label alone, whatever the config and the router hold, as after an
-// account is removed and another added while the router waits to restart.
 func TestEveryTabNamesAnAccountWithoutANumber(t *testing.T) {
 	for _, tt := range disagreements() {
 		t.Run(tt.name, func(t *testing.T) {

@@ -11,8 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// overviewKeys are the keys help lists on the Overview, as the key line
-// words them, those it leaves out among them.
 func overviewKeys() []Key {
 	keys := []Key{tabViews}
 	for _, s := range EverySection() {
@@ -25,15 +23,12 @@ func overviewKeys() []Key {
 	)
 }
 
-// helping is a frame of the Overview width by height, as text alone, its
-// help open, listing overviewKeys.
 func helping(width, height int) Frame {
 	f := frameOf(width, height)
 	f.Card = Help{Keys: overviewKeys()}
 	return f
 }
 
-// plainLines are the lines as text alone.
 func plainLines(lines []line) []string {
 	texts := make([]string, len(lines))
 	for i, l := range lines {
@@ -79,17 +74,11 @@ func TestHelpWordsItsKeysAsTheKeyLineDoesAndItsGlyphsAsTheViewDraws(t *testing.T
 	}
 }
 
-// meaning is what a row of help's body that draws a glyph says it means:
-// the words after it, then those of each row under it that carries the
-// meaning on, wrapped under itself, a space between; and whether each of
-// its words is drawn in text.secondary.
 type meaning struct {
 	says      string
 	secondary bool
 }
 
-// meanings are what each row of help's body drawing the glyph g says it
-// means, as more than one part can draw a mark.
 func meanings(body []line, g glyph) []meaning {
 	var found []meaning
 	for i, row := range body {
@@ -100,8 +89,6 @@ func meanings(body []line, g glyph) []meaning {
 	return found
 }
 
-// meaningAt is the meaning that starts with the words first and carries on
-// down the rows under them that are indented, a blank where a glyph would be.
 func meaningAt(under []line, first line) meaning {
 	rows := []line{first}
 	for _, row := range under {
@@ -195,16 +182,12 @@ func TestHelpIsNoTallerThanThePageLessTwoRows(t *testing.T) {
 	}
 }
 
-// overviewHelping is the Overview's help, open at width columns, tall
-// enough to show it whole, listing keys.
 func overviewHelping(width int, keys ...Key) Card {
 	f := frameOf(width, 400)
 	f.Card = Help{Keys: keys}
 	return f.Card.card(f)
 }
 
-// helpGlyphs are the glyphs the Overview's help explains under the section
-// headed heading.
 func helpGlyphs(heading string) []glyph {
 	parts := overviewHelp()
 	if i := slices.IndexFunc(parts, func(p helpPart) bool { return p.heading == heading }); i >= 0 {
@@ -266,10 +249,6 @@ func TestOverviewHelpKeysEachMarkAsThePageDrawsIt(t *testing.T) {
 	})
 }
 
-// GRAPHS is gone from the Overview, and its keys with it: its help names
-// neither it, nor g, which showed it, nor v, which flipped its charts, nor
-// the focus that served it; and ↑ and ↓, which scroll USAGE only where it
-// scrolls, are left to its list of keys, which names them only there.
 func TestOverviewHelpNamesNoGRAPHSNorItsKeys(t *testing.T) {
 	for _, part := range overviewHelp() {
 		for _, says := range part.says {
@@ -334,9 +313,6 @@ func TestHelpWrapsWhatItSaysToTheCardAndAGlyphsMeaningUnderItself(t *testing.T) 
 	}
 }
 
-// Help says how each view whose scroll can count rows or things scrolls,
-// and that it goes back to its top as its scroll turns from one to the
-// other: the Overview's USAGE, and Sessions' lanes and lines.
 func TestHelpSaysAViewGoesBackToItsTopAsItsScrollTurns(t *testing.T) {
 	saying := func(parts []helpPart, heading string) string {
 		i := slices.IndexFunc(parts, func(p helpPart) bool { return p.heading == heading })

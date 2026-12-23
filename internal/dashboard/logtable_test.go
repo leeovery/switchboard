@@ -15,12 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// sessionsHeld reads the sessions of the lines given, each read whole, as a
-// ledger holding them alone, and no digest, does.
 type sessionsHeld []ledger.Line
 
-// SessionsOf reads as Sessions does: the sessions of the lines given are
-// all there are.
 func (s sessionsHeld) SessionsOf(in ledger.RoutedIn, ids []string, rest func(string) ledger.Rest, take func(date string, l ledger.Line)) map[string]ledger.SessionFrom {
 	return s.Sessions(in, ids, rest, take)
 }
@@ -39,7 +35,6 @@ func (s sessionsHeld) Sessions(_ ledger.RoutedIn, _ []string, _ func(string) led
 	return ledger.SessionsWhole(got)
 }
 
-// heldOf are the lines as the ledger holds them.
 func heldOf(lines []ledger.Line) []ledger.Held {
 	held := make([]ledger.Held, len(lines))
 	for i, l := range lines {
@@ -48,10 +43,6 @@ func heldOf(lines []ledger.Line) []ledger.Held {
 	return held
 }
 
-// requestsOf is the Log's page showing Requests, as the watch builds it of
-// what src says, its read of lines, the ledger holding them alone, each
-// placed as src's stream tells: the router answering, following, nothing
-// chosen.
 func requestsOf(src views.LogSources, lines []ledger.Line) LogPage {
 	src.Read = viewstest.ReadingLog(ledger.Pricing).Took(sessionsHeld(lines), heldOf(lines), true, src.Stream, src.Now).Read
 	return LogPage{
@@ -60,19 +51,12 @@ func requestsOf(src views.LogSources, lines []ledger.Line) LogPage {
 	}
 }
 
-// logFrameOf is the frame of the Log's page p, width cells wide and height
-// tall.
 func logFrameOf(p LogPage, width, height int) Frame {
 	f := frameOf(width, height)
 	f.View, f.Log = Log, p
 	return f
 }
 
-// A lined page makes the lines of its Events once: each read of them after
-// takes those held, making nothing, while the table is the one they were
-// made of. Its Requests' lines are made as each is read, so reading them
-// costs the same whatever the table holds, and a table built afresh is read
-// as it is.
 func TestALinedPageMakesItsTablesLinesOnce(t *testing.T) {
 	p := cardPage(40)
 	p.Events = views.LogEvents(views.LogEventSources{From: logDay, Events: views.ReadEvents(filedEvents{workAtItsCap}, logDay, logDayNoon), Now: logDayNoon})
@@ -94,9 +78,6 @@ func TestALinedPageMakesItsTablesLinesOnce(t *testing.T) {
 	}
 }
 
-// A page lined again after its Events are built afresh makes their lines
-// again, as a look builds them afresh; lined again of the same Events, it
-// makes none.
 func TestALinedPageMakesTheLinesOfATableBuiltAfreshAlone(t *testing.T) {
 	events := func() views.EventsTable {
 		return views.LogEvents(views.LogEventSources{From: logDay, Events: views.ReadEvents(filedEvents{workAtItsCap}, logDay, logDayNoon), Now: logDayNoon})
@@ -112,7 +93,6 @@ func TestALinedPageMakesTheLinesOfATableBuiltAfreshAlone(t *testing.T) {
 	}
 }
 
-// keysOf are the keys of lines, in order.
 func keysOf(lines logLines) []LogKey {
 	keys := make([]LogKey, lines.len())
 	for i := range keys {
@@ -121,19 +101,11 @@ func keysOf(lines logLines) []LogKey {
 	return keys
 }
 
-// The widths the Log's page is checked at, as the design's widths check
-// has them, a phone's among them, and its heights.
 var (
 	pageWidths  = []int{52, 80, 100, 120, 160, 200}
 	pageHeights = []int{24, 37}
 )
 
-// At every hard moment the Log's rows have to get right, at every width and
-// height the design checks, the newest line is drawn at the foot of the
-// table, the last of its lines in view, as many as the view shows from
-// under its heads; the heads and the state line where they go; and nothing
-// past the last column, the table drawn on a canvas wider than the frame,
-// which drops nothing past it.
 func TestTheLogDrawsEachHardMomentAtEveryWidth(t *testing.T) {
 	for _, hm := range viewstest.LogMoments() {
 		src := views.LogSources{From: hm.From, Oldest: hm.Oldest, Stream: hm.Stream, Totals: hm.Totals, Filter: hm.Filter, Now: hm.Now}
@@ -163,13 +135,9 @@ func TestTheLogDrawsEachHardMomentAtEveryWidth(t *testing.T) {
 	}
 }
 
-// overhang is how many columns past a frame's last the canvas the table is
-// drawn on runs, to catch what's drawn there.
+// The canvas runs past the frame's last column, to catch what's drawn there.
 const overhang = 80
 
-// pastTheLastColumn is the first cell the Log's table, as the frame f has
-// it at now, draws past the frame's last column, drawn on a canvas running
-// overhang columns further: false where it draws none.
 func pastTheLastColumn(f Frame, now time.Time) (x, y int, ok bool) {
 	c := newCanvas(f.Width+overhang, f.Height)
 	f.log(c, routerDoc("side", 0), now, f.top())
@@ -183,9 +151,6 @@ func pastTheLastColumn(f Frame, now time.Time) (x, y int, ok bool) {
 	return 0, 0, false
 }
 
-// newestSaid is what the line l says, the newest of the table's, at now: a
-// row its time, to the second; a rule, the day that began; the oldest day's
-// line and a table's words, their first words.
 func newestSaid(l logLine, now time.Time) string {
 	switch {
 	case l.row != nil:
@@ -198,10 +163,6 @@ func newestSaid(l logLine, now time.Time) string {
 	return "the ledger"
 }
 
-// A request's row is drawn in the columns its layout gives it, wherever they
-// start, its mark two cells before the first: as a session's page draws a
-// turn's requests, without the session, from column 5. A cell longer than
-// its column is cut there, ending in an ellipsis.
 func TestARequestsRowIsDrawnInTheColumnsItsLayoutGives(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	l := ledger.Line{
@@ -224,9 +185,6 @@ func TestARequestsRowIsDrawnInTheColumnsItsLayoutGives(t *testing.T) {
 	}
 }
 
-// Words ending in a cost keep the cost whole as they're cut, where the words
-// before it keep a cell and the ellipsis; with less room, they're cut as any
-// words are.
 func TestACostIsKeptWholeWhereTheWordsBeforeItKeepACell(t *testing.T) {
 	said := line{{"from work, at its cap", mutedInk}, {"  ", mutedInk}, {"$1.82", warningInk}}
 	for cells, want := range map[int]string{
@@ -243,8 +201,6 @@ func TestACostIsKeptWholeWhereTheWordsBeforeItKeepACell(t *testing.T) {
 	}
 }
 
-// The routing column, the Log's and the List's, names an account cut to a
-// label's most, however wide the column, as every column of names does.
 func TestRoutingNamesALabelCutToItsMost(t *testing.T) {
 	label := "work-account-labelled-thirty-c"
 	words := status.Words{{Text: "from "}, {Text: label, Kind: status.PartAccount}, {Text: ", at its cap"}}
@@ -262,9 +218,6 @@ func TestRoutingNamesALabelCutToItsMost(t *testing.T) {
 	}
 }
 
-// A row in flight is drawn as it stands at the moment it's drawn, its table
-// made once: its took counting on to that moment, and answering, its
-// characters as the stream the page holds then counts them.
 func TestARowInFlightIsDrawnAsItStands(t *testing.T) {
 	sent := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	answering := views.Told{
@@ -292,13 +245,6 @@ func TestARowInFlightIsDrawnAsItStands(t *testing.T) {
 	}
 }
 
-// The Log's window, as it follows and as it's paused: following, its
-// newest lines; ↑ from following pauses at the newest row, choosing it; ↑
-// and ↓ move the choice a row at a time, passing over a day's rule and
-// going no further than the first line held or the paused foot, the view
-// scrolling to keep it in; scrolled up, it pauses with nothing chosen, and ↑
-// then chooses the newest row in view; lines come since stay below the
-// paused foot, counted; and end follows again, nothing chosen.
 func TestTheLogsWindowFollowsAndPauses(t *testing.T) {
 	yesterday := time.Date(2026, 9, 30, 23, 50, 0, 0, now.Location())
 	today := time.Date(2026, 10, 1, 9, 0, 0, 0, now.Location())
@@ -367,9 +313,6 @@ func TestTheLogsWindowFollowsAndPauses(t *testing.T) {
 	}
 }
 
-// Paused on a quiet morning, the table's words saying it has nothing today
-// stay in view under the paused foot, the newest row; as today's first row
-// comes and they go, it's counted under the foot, and not drawn.
 func TestPausedOnAQuietMorningTodaysFirstRowStaysBelowTheFoot(t *testing.T) {
 	yesterday := []ledger.Line{asked("1", theDayBefore), asked("2", theDayBefore.Add(time.Minute))}
 	src := views.LogSources{From: theDayBefore, Now: logDayNoon}
@@ -402,10 +345,6 @@ func TestPausedOnAQuietMorningTodaysFirstRowStaysBelowTheFoot(t *testing.T) {
 	}
 }
 
-// Paused and scrolled up to another session's lines, then, as lines come,
-// filtered by the panel to the session of its foot, a table whose top the
-// filter hides ends its view at its foot, rising to the line chosen where
-// that's above, rather than drawing nothing.
 func TestAPausedTableWhoseTopTheFilterHidesShowsWhatsChosen(t *testing.T) {
 	const a, b = "a0000000-0000-4000-8000-000000000001", "b0000000-0000-4000-8000-000000000002"
 	var lines []ledger.Line
@@ -451,20 +390,12 @@ func TestAPausedTableWhoseTopTheFilterHidesShowsWhatsChosen(t *testing.T) {
 	}
 }
 
-// askedIn is a line of a request with the id given of the session given, on
-// side, arriving at the time given.
 func askedIn(id, session string, at time.Time) ledger.Line {
 	l := asked(id, at)
 	l.Session = session
 	return l
 }
 
-// A terminal too short for the table leaves its view no row, and each key
-// still moves it as the rules have it, as a view a row tall would: ↑ pauses
-// at the newest row, choosing it, k pauses with nothing chosen, g lands on
-// the request it's given, a click chooses its line, and a card closing
-// leaves the choice; none indexes past the lines. Grown, the table shows the
-// line chosen.
 func TestTheLogsKeysHoldInAViewWithNoRow(t *testing.T) {
 	requests := threeAsked()
 	events := eventsShown(status.Event{ID: 1, At: theDayBefore, Kind: status.EventPin, Accounts: []string{"personal"}}, workAtItsCap)
@@ -473,7 +404,6 @@ func TestTheLogsKeysHoldInAViewWithNoRow(t *testing.T) {
 		page   LogPage
 		do     func(LogPage) LogPage
 		paused bool
-		// chosen is the time of the line chosen: "" where none is.
 		chosen string
 	}{
 		{name: "↓ following does nothing", page: requests, do: chose(1, 0)},
@@ -508,18 +438,14 @@ func TestTheLogsKeysHoldInAViewWithNoRow(t *testing.T) {
 	}
 }
 
-// then is the step a, then the step b.
 func then(a, b func(LogPage) LogPage) func(LogPage) LogPage {
 	return func(p LogPage) LogPage { return b(a(p)) }
 }
 
-// landed is g's landing at the time given, in a view rows rows tall.
 func landed(at time.Time, rows int) func(LogPage) LogPage {
 	return func(p LogPage) LogPage { return p.Landed(at, rows) }
 }
 
-// inView are the times of the lines of p's table shown in view in rows
-// rows, as timeOf has them, a table's words as "words".
 func inView(p LogPage, rows int) []string {
 	lines := p.lines()
 	first, last := p.window(lines, p.stand(), rows)
@@ -535,8 +461,6 @@ func inView(p LogPage, rows int) []string {
 	return view
 }
 
-// asked is a line of a request with the id given of d28c's, on side,
-// arriving at the time given.
 func asked(id string, at time.Time) ledger.Line {
 	return ledger.Line{
 		At: at, Request: id, Kind: ledger.KindMessage, Session: "d28c5e17-0000-4000-8000-000000000001", Model: "claude-opus-5-5",
@@ -544,15 +468,11 @@ func asked(id string, at time.Time) ledger.Line {
 	}
 }
 
-// withStands is p, its tables standing as was's do.
 func (p LogPage) withStands(was LogPage) LogPage {
 	p.Stands = was.Stands
 	return p
 }
 
-// timeOf is the time of the line l, to the second, in the local time zone,
-// as the Log draws it: "rule" of a day's rule, and "" of any other line not
-// a row.
 func timeOf(l logLine) string {
 	switch {
 	case l.row != nil:
@@ -565,7 +485,6 @@ func timeOf(l logLine) string {
 	return ""
 }
 
-// The steps of the window's test, each a key.
 func identity(p LogPage) LogPage { return p }
 
 func chose(by, rows int) func(LogPage) LogPage {

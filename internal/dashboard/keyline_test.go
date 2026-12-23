@@ -7,21 +7,17 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// keyed is a frame of a terminal width cells wide and 10 rows tall, as text
-// alone, its key line l.
 func keyed(width int, l KeyLine) Frame {
 	f := frameOf(width, 10)
 	f.KeyLine = l
 	return f
 }
 
-// lastRow is the last row of f, drawn.
 func lastRow(f Frame) string {
 	rows := f.Draw(threeRouted(), now)
 	return rows[len(rows)-1]
 }
 
-// Keys as the design words them.
 var (
 	tabViews = Key{Key: "tab", Does: "views"}
 	subTabs  = Key{Key: "[ ]", Does: "view"}
@@ -29,8 +25,6 @@ var (
 	helpQuit = []Key{{Key: "?", Does: "help"}, {Key: "q", Does: "quit"}}
 )
 
-// groups are keys in their groups as a page might list them: tab views, the
-// page's own, p pin, then ? help and q quit.
 var groups = [][]Key{
 	{tabViews},
 	{{Key: "w", Does: "window: auto"}, {Key: "←→", Does: "focus"}},
@@ -151,9 +145,6 @@ func TestAWideKeyLineThatDoesntFitWholeIsLaidOutAsAPhones(t *testing.T) {
 	}
 }
 
-// A wide line that doesn't fit whole takes the first of its narrower forms
-// that does, in their order, the last where none does, before a phone's
-// line takes its place, where even the last is too wide.
 func TestAWideKeyLineGivesWayThroughItsNarrowerForms(t *testing.T) {
 	filter, sort := Key{Key: "f", Does: "filter", State: "on"}, Key{Key: "s", Does: "sort"}
 	unnamed := filter
@@ -190,9 +181,6 @@ func TestAWideKeyLineGivesWayThroughItsNarrowerForms(t *testing.T) {
 	}
 }
 
-// A phone's line that keeps keys to the last gives way in its own order: the
-// page's keys from the last, then tab views, then the kept from the last; ?
-// keys and q quit always end it.
 func TestAPhonesKeyLineGivesItsKeptKeysWayLast(t *testing.T) {
 	page := []Key{{Key: "↑↓", Does: "session"}, subTabs, {Key: "f", Does: "filter"}}
 	kept := []Key{{Key: "s", Does: "sort"}, {Key: "n", Does: "now"}}

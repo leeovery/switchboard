@@ -12,23 +12,17 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The inks the Requests' cells no frame holds are held to.
 var (
 	mutedCell     = ink{token: theme.TextMuted}
 	faintCell     = ink{token: theme.TextFaint}
 	secondaryCell = ink{token: theme.TextSecondary}
 )
 
-// columnCell is a cell of a request's row drawn: what the column holds, and the
-// ink its first cell is drawn in, as a test holds the row to it.
 type columnCell struct {
 	text string
 	ink  ink
 }
 
-// drawnCells are what the columns of layout hold along row y of the canvas
-// c, by the column: each its cells' text, trimmed, and the ink of the first
-// of them drawn, the zero ink where none is.
 func drawnCells(c *canvas, y int, layout logLayout) map[LogColumn]columnCell {
 	cells := make(map[LogColumn]columnCell, len(layout.places))
 	for _, p := range layout.places {
@@ -49,8 +43,6 @@ func drawnCells(c *canvas, y int, layout logLayout) map[LogColumn]columnCell {
 	return cells
 }
 
-// everyExtra are the Requests' columns as they open, with every extra f
-// shows ticked.
 func everyExtra() LogTicks {
 	var ticks LogTicks
 	for _, c := range EveryLogColumn() {
@@ -61,15 +53,10 @@ func everyExtra() LogTicks {
 	return ticks
 }
 
-// drawnLayout is the Requests' layout as the frame draws it, with the
-// document given, at now.
 func drawnLayout(f Frame, doc status.Document, now time.Time) logLayout {
 	return f.requestsLayout(f.Moment(doc, now))
 }
 
-// rowsHold holds the rows of the Requests drawn on the canvas c from row top,
-// laid out as layout, to want, a row each: each cell want names, its text and
-// its ink.
 func rowsHold(t *testing.T, c *canvas, top int, layout logLayout, want []map[LogColumn]columnCell) {
 	t.Helper()
 	for i, cells := range want {
@@ -82,12 +69,6 @@ func rowsHold(t *testing.T, c *canvas, top int, layout logLayout, want []map[Log
 	}
 }
 
-// The extras f shows, each in text.muted: the tokens it took in uncached;
-// how many times it went upstream; its size, in KB; its messages and its
-// tools; its budget for thinking, as tokens; its agent, cut to its name and
-// version; and its id. And its worth at API prices: to the cent, under half
-// a cent <$0.01, and + where part of it is unpriced, as a request whose
-// answer gave no usage.
 func TestTheRequestsDrawTheExtrasAndWorthAsTheDesignSays(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	budget := int64(16000)
@@ -113,13 +94,6 @@ func TestTheRequestsDrawTheExtrasAndWorthAsTheDesignSays(t *testing.T) {
 	})
 }
 
-// A request that failed with no answer, cut off as the router stopped,
-// reads as failed: ■, and its status, 0, bold state.destructive; one given
-// up as its client went away doesn't fail, its 0 in text.muted, unmarked,
-// as its user ended it. One the stream told of in flight that ended
-// untold is lost: ■, no answer: the router went away, nothing of its answer
-// known. One of no session is — in text.faint; one whose line names no
-// directory, its session's id alone.
 func TestTheRequestsDrawEachFailureAsTheDesignSays(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	cut := asked("0a000001", at)
@@ -149,10 +123,6 @@ func TestTheRequestsDrawEachFailureAsTheDesignSays(t *testing.T) {
 	}
 }
 
-// A request whose answer gave no reason it stopped, and ended early, says
-// how in its stopped, in text.muted, as its card's status words it:
-// broken off, cut off or canceled. A reason, where its answer gave one,
-// wins.
 func TestTheStoppedCellSaysHowARequestEndedEarlyWhereItsAnswerGaveNoReason(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	broken := asked("0a000001", at)
@@ -175,9 +145,6 @@ func TestTheStoppedCellSaysHowARequestEndedEarlyWhereItsAnswerGaveNoReason(t *te
 	})
 }
 
-// Claude Code's quota checks and its counts of tokens, shown: each marked ·,
-// bold text.faint; stopped blank, whatever its answer said; and its tokens
-// as they are.
 func TestChecksAndCountsShownAreMarkedAndCountedAsTheyAre(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	check := asked("0a000001", at)
@@ -201,8 +168,6 @@ func TestChecksAndCountsShownAreMarkedAndCountedAsTheyAre(t *testing.T) {
 	}
 }
 
-// Brief, stopped says the tool a request called alone, in
-// text.secondary, for tool_use; else why its answer stopped, in text.muted.
 func TestABriefStoppedNamesTheToolAlone(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 31, 13, 0, now.Location())
 	first := asked("0a000001", at)
