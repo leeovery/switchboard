@@ -232,6 +232,8 @@ the pool now.
 
 - The JSON holds the day the prices were read, then the days, the year, months, weeks, tokens,
   totals, plans and capacity. Every field is in [Reference](../reference/history-json.md).
+- Only the JSON says who asked for the tokens of each week, such as subagents or conversations. It
+  also says what their worth went on, such as cache reads. The text shows neither.
 - An account removed shows as `team (removed 4 Sep)` in the text, and by its id in the JSON.
 - Just after an upgrade that moves your record, `history` refuses until the router has moved it.
 

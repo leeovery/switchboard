@@ -174,7 +174,12 @@ func (a AccountDay) repooled(pool func(id string) string) (AccountDay, bool) {
 	if !changed {
 		return a, false
 	}
-	return a.pooled(mergedBy(days, PoolDay.key, mergedPool, strings.Compare)), true
+	merged := mergedBy(days, PoolDay.key, mergedPool, strings.Compare)
+	for i, p := range merged {
+		// A session that moved in both moved once.
+		merged[i].MovedOn, merged[i].MovedOff = min(p.MovedOn, a.MovedOn), min(p.MovedOff, a.MovedOff)
+	}
+	return a.pooled(merged), true
 }
 
 // A day that names no pool still names none: which it was in was never recorded.

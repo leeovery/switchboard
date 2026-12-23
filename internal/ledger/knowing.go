@@ -44,15 +44,15 @@ func (a AccountDay) knowing(held AccountDay) AccountDay {
 	return a
 }
 
+// Moves are left out: they count sessions, and one can move in two pools, so only the account's
+// whole has each once.
 func wholeOf(pools []PoolDay) Work {
-	var whole Work
+	works := make([]Work, len(pools))
 	for i, p := range pools {
-		if i == 0 {
-			whole = p.Work
-			continue
-		}
-		whole = mergedWork(whole, p.Work)
+		works[i] = p.Work
 	}
+	whole := mergedWorks(works)
+	whole.MovedOn, whole.MovedOff = 0, 0
 	return whole
 }
 
@@ -169,10 +169,10 @@ func (m ModelDay) knowing(held ModelDay) ModelDay {
 // Hours are taken whole from the day with more upstream, never the higher of each hour: they must
 // sum to Upstream. If its askers came to more than either day had, whose hours those are is unknown.
 func hoursKnowing(m, held ModelDay, upstream int) *[24]int {
-	switch upstream {
-	case m.Upstream:
+	switch {
+	case upstream == m.Upstream && m.Hours != nil:
 		return m.Hours
-	case held.Upstream:
+	case upstream == held.Upstream:
 		return held.Hours
 	}
 	return nil

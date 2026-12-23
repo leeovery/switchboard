@@ -20,8 +20,8 @@ import (
 // The version and the text's SHA-256 at it: after changing SKILL.md, bump the
 // version and record both here.
 const (
-	recordedVersion = 25
-	recordedDigest  = "dc2aef2e049fa1cc59db06d2348b94119fa9cbc3f27a8360061d423294fd5f2c"
+	recordedVersion = 26
+	recordedDigest  = "38de3cc16945f41391e6ee695e3fb8fa74c32d878d4b87eeedbfa3a89e3b1bde"
 )
 
 func TestTheVersionIsBumpedWhenTheTextChanges(t *testing.T) {

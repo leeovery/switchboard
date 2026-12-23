@@ -650,6 +650,15 @@ func (s Summary) linesCounted() int {
 	return n
 }
 
+func (s Summary) leavesUnknown() bool {
+	return slices.ContainsFunc(s.Accounts, func(a AccountDay) bool {
+		return slices.ContainsFunc(a.Models, func(m ModelDay) bool {
+			by := m.byAsker(m.use())
+			return len(by) > 0 && by[len(by)-1].asker == AskerUnknown
+		})
+	})
+}
+
 type sessions map[string]bool
 
 func (s sessions) add(id string) {

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +13,8 @@ import (
 	"time"
 
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/logs"
+	"github.com/leeovery/switchboard/internal/logs/logstest"
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
@@ -263,6 +267,100 @@ func summaryOfJSON(t *testing.T, summary string) ledger.Summary {
 		t.Fatalf("the summary %s: %v", summary, err)
 	}
 	return s
+}
+
+// How many times the tests' day was.
+func summarisedOf(logged *logstest.Log) int {
+	n := 0
+	for _, line := range logged.Lines() {
+		if strings.Contains(line, `msg="summarised a day of the request ledger"`) && strings.Contains(line, "day="+date) {
+			n++
+		}
+	}
+	return n
+}
+
+func TestARequestsLineThatComesBackAloneIsItsAskersOnceItsDayIsSummarisedAgainForIt(t *testing.T) {
+	sub1, sub2, main1 := askedAs("s1", "subagent", on(0, 9, 0)), askedAs("s2", "subagent", on(0, 10, 0)), askedAs("m1", "main", on(0, 11, 0))
+	logged := logstest.Capture(t)
+	state, dir, _ := stateDirs(t)
+	writeFile(t, dir, "day-"+date+".json", []byte(heldFrom(t, 7, sub1, sub2, main1)+"\n"))
+	summarised := func(lines ...ledger.Line) (map[ledger.Asker]int, int) {
+		if err := os.WriteFile(filepath.Join(dir, "requests-"+date+".jsonl"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		holdLines(t, dir, date, lines...)
+		before := summarisedOf(logged)
+		// Opened afresh, as at a start, and round after round.
+		for range 3 {
+			openedIn(dir, on(3, 10, 0)).SummariseEnded(on(3, 10, 0))
+		}
+		return upstreamByAsker(modelsOf(t, heldSummary(t, dir, date))[opus]), summarisedOf(logged) - before
+	}
+
+	lost, both := map[ledger.Asker]int{ledger.AskerSubagents: 1, ledger.AskerConversations: 1, ledger.AskerUnknown: 1}, map[ledger.Asker]int{ledger.AskerSubagents: 2, ledger.AskerConversations: 1}
+	if got, times := summarised(sub1, main1); !maps.Equal(got, lost) || times != 1 {
+		t.Fatalf("one line lost, Opus's requests upstream are by %v, summarised %d times; want %v, once", got, times, lost)
+	}
+	// Readers leave it to the router's round, as reading every line at each read would be slow.
+	holdLines(t, dir, date, sub2)
+	if got := upstreamByAsker(readerAt(state, on(3, 10, 0)).Days(on(0, 0, 0))[0].Accounts[0].Models[0]); !maps.Equal(got, lost) {
+		t.Errorf("the line back, a reader gives %v, want the summary as it is until the router's round, %v", got, lost)
+	}
+	if got, times := summarised(sub1, main1, sub2); !maps.Equal(got, both) || times != 1 {
+		t.Errorf("the line back, Opus's requests upstream are by %v, summarised %d times; want %v, once", got, times, both)
+	}
+	if got, times := summarised(sub1, main1); !maps.Equal(got, both) || times != 0 {
+		t.Errorf("a line lost of a day that names every asker, its requests are by %v, summarised %d times; want %v, never again", got, times, both)
+	}
+}
+
+func TestADayOfUnknownAskersIsSummarisedAgainOnlyOnceItsLinesChange(t *testing.T) {
+	logged := logstest.Capture(t)
+	dir := t.TempDir()
+	holdLines(t, dir, date, asked("1", on(0, 9, 0)), asked("2", on(0, 10, 0)))
+	// Its readings are kept, so it could be summarised again from them once its lines are gone.
+	history := readingsOf(historyBegan, workRead(on(0, 9, 0), "5h", 0.4, on(0, 13, 0), quota.StatusAllowed))
+	opened := func() *ledger.Ledger {
+		return ledger.Open(dir, 400*24*time.Hour, func() time.Time { return on(3, 10, 0) }, history, caps, logs.For("router"))
+	}
+	times := func() int {
+		for range 3 {
+			opened().SummariseEnded(on(3, 10, 0))
+		}
+		return summarisedOf(logged)
+	}
+	if got := times(); got != 1 {
+		t.Fatalf("the day was summarised %d times, want once", got)
+	}
+	running(t, opened())()
+	if _, err := os.Stat(filepath.Join(dir, "requests-"+date+".jsonl.gz")); err != nil {
+		t.Fatalf("the day's lines were never compressed: %v", err)
+	}
+	if got := times(); got != 1 {
+		t.Errorf("once compressed, the day was summarised %d times in all, want 1: its lines are the same", got)
+	}
+	removeFile(t, dir, "requests-"+date+".jsonl.gz")
+	holdLines(t, dir, date, asked("1", on(0, 9, 0)))
+	compressFile(t, dir, "requests-"+date+".jsonl")
+	if got := times(); got != 2 {
+		t.Errorf("its compressed file changed, the day was summarised %d times in all, want 2: once more, and never again", got)
+	}
+	removeFile(t, dir, "requests-"+date+".jsonl.gz")
+	if got := times(); got != 2 {
+		t.Errorf("its lines gone, the day was summarised %d times in all, want 2: it can name none", got)
+	}
+}
+
+func TestAnAccountKeepsTheHoursItsPoolsKnowOnceRaisedToThem(t *testing.T) {
+	in := func(pool, request, class string, hour int) ledger.Line {
+		return inPool(askedAs(request, class, on(0, hour, 0)), pool)
+	}
+	held := heldFrom(t, 8, in(acme, "1", "subagent", 9), in(acme, "2", "subagent", 10))
+	m := modelsOf(t, remadeOf(t, "the router", held, []ledger.Line{in(first, "3", "main", 11), in(first, "4", "main", 12), in(first, "5", "main", 13)}))[opus]
+	if want := hoursAt(on(0, 9, 0), on(0, 10, 0), on(0, 11, 0), on(0, 12, 0), on(0, 13, 0)); m.Upstream != 5 || !sameHours(m.Hours, want) {
+		t.Errorf("the account's %d requests are at %v, want the 5 its pools hold, at %v", m.Upstream, m.Hours, want)
+	}
 }
 
 func TestAnAccountsPoolsAddUpToItOnceADaysSummarisedAgain(t *testing.T) {

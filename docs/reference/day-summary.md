@@ -147,10 +147,12 @@ request.
 - **The work splits.** Each entry in `pools` holds `models`, `sessions`, `session_ids`,
   `moved_on` and `moved_off` for one pool, with that pool id as its `pool`.
 - **Requests that named no pool** come first in `pools`, without a `pool`.
+- **A session counts once in the whole.** If it worked in two pools, or moved on or off in two, each
+  pool counts it, but the account's own counts have it once.
 - **The windows don't split.** `highest`, `rise`, `resets`, `limits`, the minutes and
   `read_before` are given once, whatever pool the account is in.
-- **The totals don't change.** The `models`, sessions and moves of an account are always its work
-  in every pool together. Adding up the days of the accounts gives the same totals however the day
+- **The totals don't change.** The `models`, sessions and moves of an account always cover its work
+  in every pool. Adding up the days of the accounts gives the same totals however the day
   splits.
 
 The day of the requests no account answered splits the same way.
@@ -225,9 +227,10 @@ flight past that hour. The router then summarises the day again.
   So they still add up to `upstream`.
 - Each asker keeps the higher of its two counts. If the askers of a model then add up to more than
   either summary counted, the counts of the model rise to that sum. Its `hours` are then left out,
-  because no summary knows the hours of them all.
-- Use the older summary counted, and no asker of the new one accounts for, is unknown. If its lines
-  come back, for example from an import, each request counts once, under its own asker.
+  unless the pools of the day know them all.
+- Some use may be counted by the older summary but by no asker of the new one. That use is unknown.
+- If lines come back to a day with unknown use, for example from an import, the router summarises
+  the day again. Each request then counts once, under its own asker.
 
 A release that summarises days in a new way summarises every kept day again, once.
 
