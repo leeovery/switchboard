@@ -10,11 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// Each change to the record changes the account it names, found by its id in
-// any case, and reports whether the record has it: an account added
-// configured; one returning, configured again, its organization taken where
-// it wasn't known, and kept where it was; an organization recorded only where
-// none was; and one removed, keeping its label.
 func TestTheRecordsChanges(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	record := func() identity.Record {
@@ -141,12 +136,6 @@ func TestTheRecordsChanges(t *testing.T) {
 	}
 }
 
-// The record keeps up with the accounts configured, ids found in any case:
-// one it lacks is added, but one whose id clashes with one an account had
-// before, or that isn't one switchboard makes; one removed, or kept as only
-// another Mac configures it, is configured again; and one this Mac
-// configured that has left the config is marked removed, with the label it
-// last had there, else its id, one only another Mac configures left as it is.
 func TestTheRecordKeepsUpWithTheAccountsConfigured(t *testing.T) {
 	later := removed.Add(24 * time.Hour)
 	record := func() identity.Record {
