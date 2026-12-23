@@ -11,13 +11,9 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// agreementMoments are the hard moments, and the moments the cross-view
-// audit found views disagreeing at that the hard moments lack: work keeping
-// a reserve, its session reaching it at its recent rate before it resets;
-// work's 5-hour at the router's limit, its week read spent too, so it's
-// back once the week resets, not as the router's limit lifts; and work held
-// back by a limit and its cap at once, the cap the later, the limit naming
-// its 5-hour, or no window.
+// Beside the hard moments: a session reaching its reserve before its reset; a
+// 5-hour at the router's limit with the week read spent too, so back only as
+// the week resets; and a limit and a cap at once, the cap lifting later.
 func agreementMoments() []statustest.HardMoment {
 	side := statustest.Routed{Account: readAt("side", windowIn("5h", 0.1, 4*time.Hour), windowIn("7d", 0.2, 5*day))}
 	limited := func(windows ...string) func(*status.Account) {
@@ -25,9 +21,6 @@ func agreementMoments() []statustest.HardMoment {
 			a.Limit = status.Limit{ID: 4, Windows: windows, Until: built.Add(40 * time.Minute)}
 		}
 	}
-	// routed is the moment of the given name, now after built, of the
-	// router's document of work, as given, and side, with the event of the
-	// limit work reached, where one holds it.
 	routed := func(name string, now time.Duration, work statustest.Routed) statustest.HardMoment {
 		doc := statustest.Router(policy, nil, work, side)
 		if l := work.Limit; l.ID != 0 {
@@ -53,15 +46,6 @@ func agreementMoments() []statustest.HardMoment {
 	)
 }
 
-// At each moment of agreementMoments, whatever says when an account held
-// back from new work is back says the one time its moment has it, its Back:
-// ROUTING, of an account it says a limit or its cap holds back from every
-// request; COMING UP, of an account out of quota, a back at Back where
-// that's to come, and of any other, none; and status's text, its limit line
-// of a limit holding back every request. A refusal's own line says when the
-// refusal ends, and a limit of some models' requests alone says when it
-// lifts, as ROUTING does. The routing card's say is held to Back by its own
-// test at each hard moment.
 func TestEachViewSaysWhenAnAccountIsBackAsItsMomentHasIt(t *testing.T) {
 	for _, hm := range agreementMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -76,9 +60,6 @@ func TestEachViewSaysWhenAnAccountIsBackAsItsMomentHasIt(t *testing.T) {
 	}
 }
 
-// checkROUTINGsBack checks that ROUTING says the account a is back at its
-// Back, at now, where it says a limit or its cap holds it back from every
-// request: its Back, and its first clause, where Back is known.
 func checkROUTINGsBack(t *testing.T, a status.AccountNow, now time.Time) {
 	t.Helper()
 	r := a.Routing
@@ -91,9 +72,6 @@ func checkROUTINGsBack(t *testing.T, a status.AccountNow, now time.Time) {
 	}
 }
 
-// checkCOMINGUPsBack checks the backs the moment m's COMING UP tells of the
-// account a, from every request: one at its Back where it's out of quota and
-// that's to come; else none.
 func checkCOMINGUPsBack(t *testing.T, a status.AccountNow, m status.Moment) {
 	t.Helper()
 	var told, want []time.Time
@@ -110,11 +88,6 @@ func checkCOMINGUPsBack(t *testing.T, a status.AccountNow, m status.Moment) {
 	}
 }
 
-// checkTextsBack checks the limit line status's text gives the account a, as
-// its lines have it, at now: of a limit holding back its every request, until
-// its Back; of one holding back some models' alone, until it lifts, as
-// ROUTING says; that it's reached alone where that isn't known; and none
-// where no limit holds it.
 func checkTextsBack(t *testing.T, a status.AccountNow, lines []string, now time.Time) {
 	t.Helper()
 	var said, want []string
@@ -138,8 +111,6 @@ func checkTextsBack(t *testing.T, a status.AccountNow, lines []string, now time.
 	}
 }
 
-// textOf is status's text of the moment m, each account's lines under its
-// title by its id, their indent trimmed.
 func textOf(m status.Moment) map[string][]string {
 	text := make(map[string][]string)
 	for block := range strings.SplitSeq(m.Text(), "\n\n") {
@@ -158,7 +129,6 @@ func textOf(m status.Moment) map[string][]string {
 	return text
 }
 
-// firstOr is the first of the things given, or none where there are none.
 func firstOr[T any](things []T, none T) T {
 	if len(things) == 0 {
 		return none
@@ -166,12 +136,6 @@ func firstOr[T any](things []T, none T) T {
 	return things[0]
 }
 
-// At each moment of agreementMoments, status's text says a window runs out
-// where USAGE's out ~ does, as the moment has it: at its Out where it
-// RunsOut, as runOutOf owns it, so at its cap where its reserve holds; and
-// nowhere for a window held, stale, at its cap or not started, or whose
-// run-out the clock has reached, whatever its projection says. USAGE's
-// words are held to RunsOut and Out by its own test at each hard moment.
 func TestTheTextSaysWhereAWindowRunsOutAsUSAGEDoes(t *testing.T) {
 	for _, hm := range agreementMoments() {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -192,9 +156,6 @@ func TestTheTextSaysWhereAWindowRunsOutAsUSAGEDoes(t *testing.T) {
 	}
 }
 
-// runOutSaid is where the line of an account's lines of status's text of
-// the window named as given says it runs out: when, after its "runs out ~",
-// or "nowhere" where it says none.
 func runOutSaid(lines []string, name string) string {
 	i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, name+" ") })
 	if i < 0 {

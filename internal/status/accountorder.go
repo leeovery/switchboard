@@ -4,13 +4,9 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// Configured are the configured accounts given, in the config's order, the
-// order every view that lists what's configured keeps: each as the moment
-// holds it; else, one the router doesn't hold yet, as just after it's added
-// to the config, as the config names and marks it, nothing read of it and
-// no place in the document. So each account keeps the one row on every tab
-// while the config and the router disagree, as after an account is removed
-// while the router waits to restart.
+// Configured keeps the config's order, so each account has the same row on
+// every tab while the router has yet to take up a change. One the router
+// doesn't hold has no Place, and nothing read.
 func (m Moment) Configured(configured config.Accounts) []AccountNow {
 	accounts := make([]AccountNow, len(configured))
 	for i, a := range configured {

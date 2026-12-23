@@ -2,35 +2,24 @@ package status
 
 import "slices"
 
-// AllNow is every account at a moment, taken together, as all accounts has
-// them: whatever the pool's pin names, and whatever holds any of them back.
+// AllNow is every account, whatever the pin names or holds any back.
 type AllNow struct {
-	// Windows are a window each that the use of is known on any account, in
-	// the order the owner reads windows listed, as CompareWindows has it.
 	Windows []AllWindowNow
 }
 
-// AllWindowNow is a window of every account at a moment, taken together.
 type AllWindowNow struct {
 	WindowName
-	// Of is how many accounts it counts: those whose use of it is known at
-	// Now, a stale account's as last read among them; not one without the
-	// window, without a usable token, or nothing read of it.
+	// The accounts whose use is known, a stale one's as last read among them.
 	Of int
-	// Used is the mean of their use of it as it stands at Now; Room what each
-	// has left of it, to its limit, summed in accounts' worth, 1.2 being an
-	// account and a fifth; and Pace the mean of the even paces of those whose
-	// window is running: nil where none is.
+	// Used is the mean. Room is in accounts' worth, to the limit rather than
+	// the reserve. Pace is nil if none is running.
 	Used, Room float64
 	Pace       *float64
-	// Stale is set where every account it counts is stale: its token refused,
-	// or its last read failed.
+	// Every account counted is stale.
 	Stale bool
 }
 
-// All is every account at Now, taken together, as all accounts has them,
-// each window as allWindowOf has it: zero with one account, which all
-// accounts would only repeat.
+// All is zero with one account, which it would only repeat.
 func (m Moment) All() AllNow {
 	if len(m.Accounts) < 2 {
 		return AllNow{}
@@ -53,8 +42,6 @@ func (m Moment) All() AllNow {
 	return all
 }
 
-// allWindowOf is the accounts' window with the given key, taken together, of
-// those whose use of it is known: its Kind neither tokenless nor unread.
 func allWindowOf(accounts []AccountNow, key string) AllWindowNow {
 	var all AllWindowNow
 	var used, paces float64

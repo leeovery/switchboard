@@ -10,10 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// At Now, the room RoomThen gives each account's window, of the readings of
-// it as its document read it, is the room the moment has the pool count it
-// as having, at every hard moment, but of an account without a usable token:
-// the moment counts its windows as read, and Then, as Runway draws it, none.
+// Not an account without a usable token: the moment counts its windows as read,
+// and RoomThen, as Runway draws it, gives none.
 func TestRoomThenAtNowIsTheRoomThePoolCountsAsTheMomentHasIt(t *testing.T) {
 	for _, hm := range statustest.HardMoments(policy) {
 		t.Run(hm.Name, func(t *testing.T) {
@@ -33,39 +31,23 @@ func TestRoomThenAtNowIsTheRoomThePoolCountsAsTheMomentHasIt(t *testing.T) {
 	}
 }
 
-// RoomThen is the room an account had left in a window at a moment gone, as
-// Then judges how it stood then: an account idle before its window started
-// has its whole room till then, its last window long reset; a window read
-// spent, or rejected, has none; a hold of every request takes the room of
-// the window a request starts, the session, from when it began, but not the
-// week's; a refused token takes every window's; one not usable now, too;
-// and where nothing was read by then, it isn't known. A model's own window
-// counts by its own reading, but none while a hold of every request lasts
-// till at least its reset, the hold lifting as the last of a limit and the
-// cap holding at once does.
 func TestTheRoomAnAccountHadLeftInAWindowAtAMomentGone(t *testing.T) {
-	// Work keeps a reserve of a tenth, so runs out at 0.9 of each window.
-	// Idle since Monday, its 5-hour window then reset at 16:00, its week read
-	// then at 0.3; its session now started at 13:00, read at 13:30.
+	// Work keeps a tenth back, so runs out at 0.9. It was idle from Monday
+	// until its session started at 13:00.
 	monday := readOf(at(1, 13, 0).AddDate(0, 0, -3), "5h", 0.6, at(1, 16, 0).AddDate(0, 0, -3))
 	week := readOf(at(1, 13, 0).AddDate(0, 0, -3), "7d", 0.3, at(5, 21, 0))
 	session := readOf(at(1, 13, 30), "5h", 0.2, at(1, 18, 0))
 	idle := []readings.Reading{monday, week, session}
-	// Its session read at its cap from 14:10, and rejected at 0.95 at 14:30.
 	capped := append(idle[:3:3], readOf(at(1, 14, 10), "5h", 0.92, at(1, 18, 0)))
 	rejectedAt := append(capped[:4:4], rejected(readOf(at(1, 14, 30), "5h", 0.95, at(1, 18, 0))))
-	// Its week read spent at 14:20.
 	weekSpent := append(idle[:3:3], readOf(at(1, 14, 20), "7d", 1, at(5, 21, 0)))
 	fable := readOf(at(1, 13, 30), "7d_oi", 0.25, at(5, 21, 0))
 	refusal := status.Span{Kind: status.WasRefused, From: at(1, 14, 0), Until: at(1, 15, 0)}
-	// fableResetting is its Fable week read at 13:30 at a quarter, resetting
-	// at the time given.
 	fableResetting := func(resets time.Time) readings.Reading {
 		return readOf(at(1, 13, 30), "7d_oi", 0.25, resets)
 	}
-	// limitAndCap has its session read spent at 14:20 till it resets at
-	// 15:00, and its week at its cap then till it resets on Sunday, its Fable
-	// week resetting on Saturday.
+	// The limit on the session lifts at 15:00, but the cap on the week holds
+	// until Sunday, past the Fable week's reset on Saturday.
 	limitAndCap := []readings.Reading{
 		readOf(at(1, 14, 20), "5h", 1, at(1, 15, 0)), readOf(at(1, 14, 20), "7d", 0.92, at(4, 21, 0)), fableResetting(at(3, 21, 0)),
 	}
@@ -110,13 +92,8 @@ func TestTheRoomAnAccountHadLeftInAWindowAtAMomentGone(t *testing.T) {
 	}
 }
 
-// RoomThen counts a window's room to the floor the reserve its last reading
-// recorded gives, a pin's 0 among them, and to today's only where it recorded
-// none: so a reserve changed since leaves the room it had then as it was.
 func TestRoomThenCountsToTheFloorTheReserveEachReadingRecordedGives(t *testing.T) {
 	week := at(5, 21, 0)
-	// Work's week at a half from 13:00 under a fifth, recorded again at 14:00
-	// under a tenth, today's.
 	underAFifth := under(readOf(at(1, 13, 0), "7d", 0.5, week), 0.2)
 	underATenth := restated(underAFifth, at(1, 14, 0), 0.1)
 	pinnedThen := under(readOf(at(1, 13, 0), "7d", 0.5, week), 0)

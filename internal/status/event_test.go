@@ -8,9 +8,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// An event is the same as another only where every field tells the same,
-// times as the same instants in whatever zone: each field changed alone
-// makes another, so a field added to Event and left out of Same fails here.
 func TestAnEventIsTheSameOnlyWhereEveryFieldTellsTheSame(t *testing.T) {
 	at := time.Date(2026, 10, 1, 14, 0, 0, 0, time.UTC)
 	e := status.Event{ID: 1, At: at, Kind: status.EventCap, Joined: map[string]time.Time{"work": at}}
@@ -33,8 +30,6 @@ func TestAnEventIsTheSameOnlyWhereEveryFieldTellsTheSame(t *testing.T) {
 	}
 }
 
-// changed sets v, a field of an Event, to a value other than its own: at for
-// a time, and alike for the rest by their kinds.
 func changed(t *testing.T, v reflect.Value, at time.Time) {
 	t.Helper()
 	switch v.Type() {

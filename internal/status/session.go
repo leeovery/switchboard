@@ -14,103 +14,66 @@ import (
 )
 
 const (
-	// idShort is how much of a session's id logs, status's text and the
-	// verbs show: enough to tell the sessions of a day apart at a glance.
 	idShort = 8
-	// IDShown is how much of a session's id the dashboard names it by: its
-	// first 4 characters.
 	IDShown = 4
 )
 
-// The reasons the router gives for where a session's requests go, as an
-// Assignment's Reason, an Event's and a ledger line's give them, that the
-// dashboard reads too. They're stored for years, and read back, so they're
-// never reworded: docs/reference/reasons.md lists every one, as the reasons' guard
-// holds it to, and a new one is only ever added.
+// Reasons are stored for years and read back, so they're never reworded, only
+// added to. docs/reference/reasons.md must list every one, and a test holds it
+// to that.
 const (
-	// ReasonNew is a new session's first account.
-	ReasonNew = "new"
-	// ReasonPinned is the session's own pin.
+	ReasonNew    = "new"
 	ReasonPinned = "pinned"
-	// ReasonPoolPin is one of the pool's pin's accounts, chosen afresh.
+	// One of the pool's pin's accounts, chosen afresh.
 	ReasonPoolPin = "pinned (pool)"
-	// ReasonGlobalPin is ReasonPoolPin as a router from before pools gave
-	// it, for the lines and events recorded then: read alike, never given.
-	ReasonGlobalPin = "pinned (global)"
-	// ReasonMovedByPin is a move by a pool's pin that moves running sessions.
+	// From a router from before pools: still read, no longer given.
+	ReasonGlobalPin  = "pinned (global)"
 	ReasonMovedByPin = "moved by pin"
-	// ReasonMovedOff starts the reason for a move off the session's account,
-	// as it can't take the request, which account and why following, as in
-	// "moved: work hit its limit".
+	// The account and why follow, as in "moved: work hit its limit".
 	ReasonMovedOff = "moved: "
-	// ReasonPinYields starts the reason for going elsewhere than the
-	// session's own pin sends it, as its account can't take the request,
-	// which account and why following, as in "pin yields: side has no room".
+	// The account and why follow, as in "pin yields: side has no room".
 	ReasonPinYields = "pin yields: "
-	// ReasonSticky is the session's account, kept while its cache there is
-	// warm.
+	// Kept while its cache there is warm.
 	ReasonSticky = "sticky"
-	// ReasonBound is the session's account, kept once its cache has gone
-	// cold, as its model's thinking is bound to it.
-	ReasonBound = "bound"
-	// ReasonRescored starts the reason for choosing afresh the account of a
-	// session that idled, as Rescored gives it.
-	ReasonRescored = "rescored after "
-	// ReasonCompacted starts the reason for moving a session at the first
-	// request after its compaction, as Compacted gives it.
+	// Kept with its cache gone cold, as its model's thinking is bound to the
+	// account.
+	ReasonBound     = "bound"
+	ReasonRescored  = "rescored after "
 	ReasonCompacted = "compacted: "
-	// ReasonBack is a session going back to the account it was on before a
-	// request every account it went out on refused.
+	// After every account a request went out on refused it.
 	ReasonBack = "back where it was before its request"
-	// ReasonUnsessioned is the account of a request without a session id.
+	// A request without a session id.
 	ReasonUnsessioned = "unsessioned"
-	// ReasonNoRoom is where a request goes when no account has room for it.
-	ReasonNoRoom = "no account has room"
-	// ReasonClient is the client's own token, kept as the router was handed
-	// an account it can't send on.
+	ReasonNoRoom      = "no account has room"
+	// The client's own token, kept as the router had no account it could send
+	// on. No longer given.
 	ReasonClient = "client"
-	// ReasonTokenLeftPool is a request switchboard refused, telling its
-	// session to exit and resume, as its token is of an account no longer in
-	// the request's pool, or the config no longer has the pool.
+	// The token's account has left the request's pool. The request is refused,
+	// and its session told to exit and resume.
 	ReasonTokenLeftPool = "token has left its pool"
 )
 
-// rescoredIdle ends the reason Rescored gives.
 const rescoredIdle = " idle"
 
-// Rescored is the reason for choosing afresh the account of a session that
-// idled for as long as idle, as in "rescored after 15h idle", the span as
-// idled says it.
 func Rescored(idle time.Duration) string {
 	return ReasonRescored + idled(idle) + rescoredIdle
 }
 
-// The reason Compacted gives goes on from the account it names, and ends
-// after the share of its week left.
 const (
 	compactedResets = " would reset with "
 	compactedLeft   = " of its week left"
 )
 
-// Compacted is the reason for moving a session at the first request after
-// its compaction to the account with the given id, whose week would reset
-// with the share left of it unused, as in "compacted: side would reset with
-// 35% of its week left": a whole percentage, rounded down, so it never says
-// more is left than would be. A share within score.Tolerance below a whole
-// percentage counts as it, as 0.57 does, which floating point makes just
-// under 57%.
+// Rounded down, so it never says more is left than would be. The tolerance is
+// for floating point, which makes 0.57 just under 57%.
 func Compacted(to string, left float64) string {
 	percent := int(math.Floor((left + score.Tolerance) * 100))
 	return ReasonCompacted + to + compactedResets + strconv.Itoa(percent) + "%" + compactedLeft
 }
 
-// idled says how long a session idled, as the reason Rescored gives files it:
-// in whole units, "5d 12h" from a day, "4h 57m" from an hour, else "7m", a
-// second unit of zero left off, as in "6d" and "4h"; "now" for no time at
-// all. The ledger and the router's events keep the reason, which its words
-// read back, so the form is the reason's own, held apart from every form a
-// span is shown in: changed, it would file reasons that read apart from those
-// filed before.
+// This form is stored in reasons and read back, so it's kept apart from every
+// form a span is shown in. Changing it would split new reasons from those
+// already filed.
 func idled(d time.Duration) string {
 	hours, minutes := int(d/time.Hour), int(d%time.Hour/time.Minute)
 	switch {
@@ -124,8 +87,6 @@ func idled(d time.Duration) string {
 	return strconv.Itoa(minutes) + "m"
 }
 
-// idledIn says a count of a unit, then what's left over of the next unit
-// down, unless nothing is: "5d 12h", but "6d".
 func idledIn(count int, unit string, rest int, restUnit string) string {
 	said := strconv.Itoa(count) + unit
 	if rest == 0 {
@@ -134,46 +95,25 @@ func idledIn(count int, unit string, rest int, restUnit string) string {
 	return said + " " + strconv.Itoa(rest) + restUnit
 }
 
-// Why an account can't take a request, as the reasons for leaving it, after
-// ReasonMovedOff or ReasonPinYields and the account, give it, and those of
-// them a ledger line's tried gives too: WhyLimit, WhyRefused, WhyNewToken,
-// WhyTokenless and WhyLeftPool; and WhyNoRoom, of an account that left the
-// config with one pool configured, where WhyLeftPool would name a pool
-// nothing names. They're never reworded, as the reasons aren't.
+// Never reworded, as reasons aren't. A ledger line's tried gives some of these
+// too.
 const (
-	// WhyReserve is an account held back by its reserve alone.
 	WhyReserve = "is at its reserve"
-	// WhyReadRefused is an account held back by its last read refused, its
-	// subscription ended or its token refused, as RefusedRead has it, till a
-	// read comes back clean, as a router from before said it, naming neither:
-	// WhyHeldBy gives the why that names the cause.
-	WhyReadRefused = "had its read refused"
-	// WhySubscriptionEnded is an account held back by its last read refused
-	// as its subscription ended, as StaleLapsed has it.
+	// Names no cause. An older router gave only this.
+	WhyReadRefused       = "had its read refused"
 	WhySubscriptionEnded = WhyReadRefused + ", its subscription ended"
-	// WhyReadTokenRefused is an account held back by its last read refused
-	// its token, as StaleRefused has it.
-	WhyReadTokenRefused = WhyReadRefused + ", its token refused"
-	// WhyLimit is an account that answered the request with a limit reached.
-	WhyLimit = "hit its limit"
-	// WhyRefused is an account that refused the request.
-	WhyRefused = "was refused"
-	// WhyNoRoom is an account with no room for the request otherwise.
+	WhyReadTokenRefused  = WhyReadRefused + ", its token refused"
+	WhyLimit             = "hit its limit"
+	WhyRefused           = "was refused"
+	// Also an account that left the config with only one pool, as WhyLeftPool
+	// would name a pool nothing else names.
 	WhyNoRoom = "has no room"
-	// WhyNewToken is an account that refused the request's token, as it had
-	// taken up a new one.
-	WhyNewToken = "has a new token"
-	// WhyTokenless is an account whose token file stopped holding a usable
-	// token while the request was out.
+	// It refused the request's token, having taken up a new one.
+	WhyNewToken  = "has a new token"
 	WhyTokenless = "has no usable token"
-	// WhyLeftPool is an account that has left the request's pool, moved to
-	// another or out of the config.
-	WhyLeftPool = "left the pool"
+	WhyLeftPool  = "left the pool"
 )
 
-// WhyHeldBy is why an account held back by its last read refused can't take
-// a request, as cause says why the API refused it: WhySubscriptionEnded,
-// WhyReadTokenRefused, or WhyReadRefused of a cause neither names.
 func WhyHeldBy(cause StaleCause) string {
 	switch cause {
 	case StaleLapsed:
@@ -184,9 +124,6 @@ func WhyHeldBy(cause StaleCause) string {
 	return WhyReadRefused
 }
 
-// heldBy is the cause of a hold of an account's read refused that why gives,
-// as WhyHeldBy says it: zero for any other why, WhyReadRefused among them,
-// which names none.
 func heldBy(why string) StaleCause {
 	for _, cause := range []StaleCause{StaleLapsed, StaleRefused} {
 		if WhyHeldBy(cause) == why {
@@ -196,97 +133,62 @@ func heldBy(why string) StaleCause {
 	return 0
 }
 
-// What a request of an assignment's model in flight is doing, as an
-// Assignment's InFlight gives it.
 const (
-	// Asking is a request waiting for its answer's first byte.
-	Asking = "asking"
-	// Answering is a request whose answer streams to it.
+	// Waiting for the answer's first byte.
+	Asking    = "asking"
 	Answering = "answering"
 )
 
-// Session is what the router says of a Claude Code session, as GET
-// /sessions/{id} answers: its own pin, and the account each of its models'
-// requests go to.
 type Session struct {
 	ID string `json:"session"`
-	// Pin is the session's own pin, "" when it has none: the one pin
-	// --session gave it while it ran, else the one run --account gave it as
-	// it started, as its requests last carried it.
+	// The pin given while it ran, else the one run --account gave it.
 	Pin string `json:"pin,omitempty"`
-	// Assignments are the session's, a model each, the one used last first.
+	// One a model, the one used last first.
 	Assignments []Assignment `json:"assignments"`
-	// Account is the status of the account the session's last-used model went
-	// to: zero where the router lists sessions, rather than answering for one.
+	// Zero if the router is listing sessions.
 	Account Account `json:"account,omitzero"`
 }
 
-// SeenLastFirst orders sessions as the router lists them: the one whose
-// model used last was seen last first, then by id.
+// Each session must have an assignment.
 func SeenLastFirst(a, b Session) int {
 	return cmp.Or(b.Assignments[0].LastSeen.Compare(a.Assignments[0].LastSeen), cmp.Compare(a.ID, b.ID))
 }
 
-// Assignment is the account a session's requests of one model go to, and why.
 type Assignment struct {
-	Model string `json:"model"`
-	// Family is the model's family, such as opus, as the router counts its
-	// requests against windows.
+	Model   string `json:"model"`
 	Family  string `json:"family,omitempty"`
 	Account string `json:"account"`
-	// Auto is the account the session's next request of the model would go
-	// to were the session to have no pin of its own, as the router's own
-	// rule chooses it, the pool's pin counting: "" where the router can't
-	// say, as where no account has room for the request, and from a router
-	// from before it said.
+	// Where the next request would go without the session's own pin. "" if the
+	// router can't say.
 	Auto string `json:"auto,omitempty"`
-	// Dir is the directory the session's last request of the model to name
-	// one was started in, as the request ledger gives it: "" while none has.
-	// Project is the project its last request of the model to name either
-	// named, which ProjectOf reads with Dir: "" while none has, and from a
-	// router from before it said.
+	// Each is "" if no request has named one.
 	Dir     string `json:"dir,omitempty"`
 	Project string `json:"project,omitempty"`
-	// SessionName is the name of the terminal session the session's last request of
-	// the model to name a directory, a project or a name was started in, as
-	// the request ledger gives it: "" where it named none, and from a router
-	// from before it said.
+	// "" if the last request to name a directory, project or name gave none.
 	SessionName string `json:"name,omitempty"`
-	// InFlight is what a request of the model in flight is doing: Answering
-	// while an answer streams to one, else Asking while one waits for its
-	// answer's first byte, and "" while none is in flight.
+	// "" if no request is in flight. Answering wins over Asking.
 	InFlight string `json:"in_flight,omitempty"`
-	// Pinned is set when the session's own pin put it on the account.
+	// By the session's own pin.
 	Pinned bool `json:"pinned"`
-	// Yielded is set while the session's own pin has yielded, the account it
-	// names having had no room for a request of it, and it stays where it
-	// went: while its cache there is warm, or its model's thinking is bound
-	// to the account, and it's given no pin since.
+	// The account the session's own pin names had no room, so it went
+	// elsewhere, and stays while its cache is warm or its thinking is bound
+	// there.
 	Yielded bool `json:"yielded,omitempty"`
-	// PinnedAt is when the session was given its own pin while it ran: zero
-	// for the one it was launched with, and while it has none.
+	// Zero for a pin given at launch.
 	PinnedAt   time.Time `json:"pinned_at,omitzero"`
 	Reason     string    `json:"reason"`
 	AssignedAt time.Time `json:"assigned_at"`
 	LastSeen   time.Time `json:"last_seen"`
 }
 
-// ShortID cuts a session's id to as much as logs, status's text and the verbs
-// show of it, such as 0b5c6f2e.
 func ShortID(id string) string {
 	return prose.Truncate(id, idShort)
 }
 
-// ShownID is a session's id as the dashboard names a session by it, cleaned:
-// its first IDShown characters, such as d28c.
 func ShownID(id string) string {
 	return prose.Truncate(prose.Clean(id), IDShown)
 }
 
-// DirName names the directory a session was started in, cleaned, as the
-// dashboard names a session by it: its last part, cut with an ellipsis to the
-// cells given, keeping its start, as "switchboard" or "switchboa…"; "" for
-// none.
 func DirName(dir string, cells int) string {
 	if dir = prose.Clean(dir); dir == "" {
 		return ""
@@ -294,10 +196,6 @@ func DirName(dir string, cells int) string {
 	return prose.Cut(path.Base(dir), cells)
 }
 
-// DirPath shows the directory a session was started in, cleaned, as a
-// session's page heads it: whole, the home directory given as ~, as
-// "~/Code/switchboard", and where it's longer than the cells given, cut from
-// its start with an ellipsis, keeping its name; "" for none.
 func DirPath(dir, home string, cells int) string {
 	dir, home = prose.Clean(dir), strings.TrimSuffix(prose.Clean(home), "/")
 	if rest, ok := strings.CutPrefix(dir, home); home != "" && ok && (rest == "" || rest[0] == '/') {
@@ -306,12 +204,7 @@ func DirPath(dir, home string, cells int) string {
 	return prose.CutFront(dir, cells)
 }
 
-// Line says where the session's requests go, as status lists the router's
-// sessions: its id cut short, the account each of its models goes to, its own
-// pin, if it has one, and when it was last seen, before now, such as
-// "0b5c6f2e  opus and haiku on work  ·  pinned to work  ·  seen 2m ago", each
-// account named as n names it, as AccountName's Said says it. What came from
-// elsewhere shows cleaned.
+// Such as "0b5c6f2e  opus and haiku on work  ·  pinned to work  ·  seen 2m ago".
 func (s Session) Line(now time.Time, n Namer) string {
 	parts := []string{ShortID(prose.Clean(s.ID)) + "  " + s.where(n)}
 	if s.Pin != "" {
@@ -323,9 +216,6 @@ func (s Session) Line(now time.Time, n Namer) string {
 	return strings.Join(parts, prose.Separator)
 }
 
-// where says which account each of the session's models goes to, those on
-// one account together, the account used last first: "opus and haiku on
-// work, sonnet on side", each account named as n names it.
 func (s Session) where(n Namer) string {
 	byAccount := s.ByAccount()
 	on := make([]string, len(byAccount))
@@ -335,22 +225,15 @@ func (s Session) where(n Namer) string {
 	return strings.Join(on, ", ")
 }
 
-// Models are the models of a session whose requests go to one account: the
-// account, by its id, and the models, each named as Name names it, once.
 type Models struct {
 	Account string
 	Names   []string
 }
 
-// AccountID is the id of the account the session's last-used model went to,
-// as the router answered for the session: "" where it lists sessions, rather
-// than answering for one.
 func (s Session) AccountID() string {
 	return s.Account.ID
 }
 
-// ByAccount groups the session's models by the account their requests go
-// to, the account used last first, and of each, the model used last first.
 func (s Session) ByAccount() []Models {
 	var grouped []Models
 	for _, a := range s.Assignments {
@@ -366,14 +249,10 @@ func (s Session) ByAccount() []Models {
 	return grouped
 }
 
-// Name names the assignment's model as briefly as tells it apart, cleaned: by
-// its family, such as opus, else by its id.
 func (a Assignment) Name() string {
 	return cmp.Or(prose.Clean(a.Family), prose.Clean(a.Model), "unknown model")
 }
 
-// ago says how long before now t was, such as "2m ago", or "just now" within
-// the minute.
 func ago(now, t time.Time) string {
 	if now.Sub(t) < time.Minute {
 		return "just now"

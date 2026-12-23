@@ -9,64 +9,40 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// WasKind is how an account stood at a moment gone, as a Was says.
 type WasKind int
 
-// The kinds, in the order Then tries them, which is ROUTING's, as an
-// account's Routing says how it stands at a moment: the first that holds is
-// the one said.
+// In the order stoodAt tries them: the first that holds is the one said.
 const (
-	// WasTokenless is an account without a usable token now, which had no
-	// room at any moment, as Runway draws it.
+	// Without a usable token now, whatever it had then.
 	WasTokenless WasKind = iota + 1
-	// WasLimited is an account a limit held back from every request.
 	WasLimited
-	// WasRefused is an account whose token the upstream refused.
 	WasRefused
-	// WasUnread is an account nothing was read of yet.
 	WasUnread
-	// WasCapped is an account at its cap, which held it back.
 	WasCapped
-	// WasRoom is an account with room.
 	WasRoom
 )
 
-// Was is how an account stood at a moment gone, as Then has it: its kind,
-// and, of a hold, when it began and when it lifts, each zero where what Then
-// is given doesn't tell.
+// Since and Until are zero if they aren't known.
 type Was struct {
 	Kind         WasKind
 	Since, Until time.Time
 }
 
-// Span is a hold of an account the router told of: of Kind WasLimited, a
-// limit; of Kind WasRefused, the upstream refusing its token; of Kind
-// WasCapped, its cap. It holds from From, zero where nothing tells when it
-// began, as from before any moment asked of, up to Until, zero where that
-// isn't known. Windows are, of a limit or a cap naming windows, the one
-// window it holds, as such an event is a span a window, each from when that
-// window came to be held, as the event's holds has them: such a hold the
-// readings history shows itself, so the span tells only when one the
-// readings show began, as heldFrom has it; a limit naming none holds back
-// every request, and the readings can't show it.
+// Span is a hold the router told of. From is zero if it's from before anything
+// known. One naming a window only dates a hold the readings show too. One
+// naming none holds back every request, and only the router tells of it.
 type Span struct {
 	Kind        WasKind
 	From, Until time.Time
 	Windows     []string
 }
 
-// holds reports whether the span holds at t.
 func (s Span) holds(t time.Time) bool {
 	return !t.Before(s.From) && s.Until.After(t)
 }
 
-// heldFrom is when the span s has the window w, last read, held, reporting
-// false where it doesn't: of a span naming no window, as a limit naming
-// none holds them all whatever their periods, from its start; of one naming
-// w, from its start, where that came in w's period, as its last reading has
-// it, as a hold of w told of from before then was of an earlier period, and
-// says nothing of when w's hold now began. It's the one rule a hold of a
-// window is dated by, from the router's events.
+// A hold that began before the window's current period was of an earlier one,
+// so doesn't date this one.
 func (s Span) heldFrom(w quota.Window) (time.Time, bool) {
 	switch {
 	case len(s.Windows) == 0:
@@ -80,12 +56,8 @@ func (s Span) heldFrom(w quota.Window) (time.Time, bool) {
 	return s.From, true
 }
 
-// holds are the holds the router's event e, of a limit or a cap, tells, as
-// spans of no kind yet: of one naming no window, as a limit can, one from when
-// it began till e's until; else one each window it names, from when that
-// window came to be held by it, as joinedAt has it, as a window can join a
-// hold after it began, till it lifts off the window, as a limit can sooner
-// than off another.
+// One span a window, as a window can join a hold late, and a limit can lift off
+// one before another.
 func (e Event) holds() []Span {
 	if len(e.Windows) == 0 {
 		return []Span{{From: e.At, Until: e.Until}}
@@ -97,9 +69,6 @@ func (e Event) holds() []Span {
 	return spans
 }
 
-// joinedAt is when the window with the given key came to be held by the
-// router's event e, of a limit or a cap naming it: as its Joined has it,
-// else as e began.
 func (e Event) joinedAt(key string) time.Time {
 	if at, ok := e.Joined[key]; ok {
 		return at
@@ -107,9 +76,6 @@ func (e Event) joinedAt(key string) time.Time {
 	return e.At
 }
 
-// heldFrom is when the router's event e, of a limit or a cap, has the
-// window w, last read, held, as its holds have it, by Span's heldFrom,
-// reporting false where it doesn't.
 func (e Event) heldFrom(w quota.Window) (time.Time, bool) {
 	for _, s := range e.holds() {
 		if from, ok := s.heldFrom(w); ok {
@@ -119,12 +85,8 @@ func (e Event) heldFrom(w quota.Window) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// Told are the holds of the account with the given id that the router told
-// of, as Then takes them: those its events tell, as toldBy has them, newest
-// first; then its limit naming no window, and the refusal of its token,
-// where either holds at Now and no span told of its kind naming no window
-// holds then, as where the router no longer keeps its event, from before
-// anything.
+// Told adds the limit or refusal holding at Now, if the router no longer keeps
+// its event.
 func (m Moment) Told(id string) []Span {
 	told := m.doc.toldBy(id)
 	a, _ := m.doc.Account(id)
@@ -137,14 +99,6 @@ func (m Moment) Told(id string) []Span {
 	return told
 }
 
-// toldBy are the holds of the account with the given id that the router's
-// events tell, as the document gives them, newest first: each limit, and
-// each cap, as its holds have it, a span each window it names, till it lifts
-// off it, which the router brings forward as a limit lifts early, or the
-// account's room after the span's start, as roomAfter has it, where that
-// comes first, as a router from before kept a limit's until as it lifted
-// early, telling of the room alone; and each refusal of its token, till its
-// until, which the router brings forward as a refusal lifts early.
 func (d Document) toldBy(id string) []Span {
 	var told []Span
 	for _, e := range d.Events {
@@ -161,10 +115,6 @@ func (d Document) toldBy(id string) []Span {
 	return told
 }
 
-// heldBy is told, with the holds of the account with the given id that the
-// event e, of a limit or a cap, tells, as its holds have them, each of the
-// given kind, and till the account's room after it began, as roomAfter has
-// it, where that comes first.
 func (d Document) heldBy(told []Span, id string, e Event, kind WasKind) []Span {
 	for _, s := range e.holds() {
 		s.Kind, s.Until = kind, d.roomAfter(id, s.From, s.Until)
@@ -173,8 +123,8 @@ func (d Document) heldBy(told []Span, id string, e Event, kind WasKind) []Span {
 	return told
 }
 
-// roomAfter is when the router told of the account with the given id having
-// room again first after from and before until, else until.
+// A router from before told of room when a limit lifted early, but left the
+// limit's Until as it was.
 func (d Document) roomAfter(id string, from, until time.Time) time.Time {
 	for _, e := range d.Events {
 		if e.Kind == EventRoom && e.Account == id && e.At.After(from) && e.At.Before(until) {
@@ -184,8 +134,6 @@ func (d Document) roomAfter(id string, from, until time.Time) time.Time {
 	return until
 }
 
-// untold is the spans told, with s, a hold naming no window holding at now,
-// added where none of its kind told naming none holds then.
 func untold(told []Span, s Span, now time.Time) []Span {
 	if slices.ContainsFunc(told, func(held Span) bool { return held.Kind == s.Kind && len(held.Windows) == 0 && held.holds(now) }) {
 		return told
@@ -193,29 +141,11 @@ func untold(told []Span, s Span, now time.Time) []Span {
 	return append(told, s)
 }
 
-// Then is how the moment's account a stood at t: one rule for every moment
-// gone, live or stepped back to, which at Now agrees with how the moment has
-// the account stand. It goes by the readings history's readings given, as
-// Index indexes them, of the windows the moment's policy says every model
-// shares, each by its last reading by t, a window whose reset has passed by
-// then counting as reset, unused; and by the holds the router told of, as
-// Told has them, those naming windows telling only when a hold the readings
-// show began. Its kind is the first that holds of: without a usable token
-// now, none at any moment; a limit told of naming no window, or a window
-// read spent, holding at t; its token refused, as told of; nothing read by
-// t; its cap, a window read at where its reserve starts, the reserve in
-// force as each reading was taken, as readings.ReserveThen has it, today's,
-// as reserveNow has it, where it recorded none; and room. Of a hold, Since
-// is when the first part of what holds it at t began: a told hold's From; of
-// a window's, the router's event of it, as reachedAt finds it, else the first
-// reading, of those given, of the unbroken run of the window's readings that
-// shows it; a limit's or a cap's then begun as the run of the holds reaching
-// back from it did, told of or read, as ranBack has it. Until is when the
-// last part lifts, zero where one lifts at no known time: a told hold's
-// Until; a window's at its reset, or sooner, where a reading of it after t,
-// before that reset, no longer shows it, as a reset made by hand starts the
-// window again, as series.readBy has it. A run begun at either edge of what
-// the readings reach tells no start, as Reach says.
+// Then is one rule for every past moment, and at Now agrees with the moment
+// itself. It goes by each shared window's last reading by t, and by the holds
+// the router told of. A hold passed on from one window to another counts as
+// one, begun with the first. Since is zero if what's read may not reach back to
+// its start.
 func (m Moment) Then(a AccountNow, read Readings, reach Reach, told []Span, t time.Time) Was {
 	if !a.TokenSet {
 		return Was{Kind: WasTokenless}
@@ -227,10 +157,6 @@ func (m Moment) Then(a AccountNow, read Readings, reach Reach, told []Span, t ti
 	return was
 }
 
-// stoodAt is how an account, its token usable, stood at t, as Then has it,
-// by its windows read by then, as readBy has them, and the holds told: of a
-// hold, Since when the first part of what holds it then began, not yet run
-// back as ranBack runs it.
 func stoodAt(windows map[string]windowRead, told []Span, t time.Time) Was {
 	if was, ok := heldAs(WasLimited, slices.Concat(toldAt(told, WasLimited, t), shownAt(windows, told, WasLimited, t))); ok {
 		return was
@@ -247,26 +173,14 @@ func stoodAt(windows map[string]windowRead, told []Span, t time.Time) Was {
 	return Was{Kind: WasRoom}
 }
 
-// RoomThen is the room the moment's account a had left at t in its window
-// with the given key, in accounts' worth, as the pool counts it, as Then
-// judges how it stood then, of the readings given and the holds told, as
-// Then takes them: none without a usable token, or its token refused, though
-// a limit held it back too, and none from Now on where its read is refused,
-// as its RefusedRead has it, which is known as of Now alone; none in the
-// window a request starts, as the policy names it, while a limit or its cap
-// held it back from every request, nor in a window those holds lasted
-// through, from when quotaUntil has them all lift, as outlasts judges it,
-// till its next reset as it stood then; else the window's room to where the
-// account ran out then, as its last reading by t has it, as score.Room has
-// it, by the floor the reserve in force as that reading was taken gives, as
-// floorUnder has it, none where it was read spent, or not read by then. It
-// reports false where nothing was read of the account by then, so how it
-// stood isn't known. How far back the readings reach dates a hold's start
-// alone, not whether it holds, so it's asked of none.
+// RoomThen is in accounts' worth, as the pool counts it. It's false if nothing
+// was read of the account by t. A refused read isn't in the history, so it
+// counts only from Now on.
 func (m Moment) RoomThen(a AccountNow, read Readings, told []Span, key string, t time.Time) (float64, bool) {
 	if !a.TokenSet {
 		return 0, true
 	}
+	// A reach only dates a hold's start, which isn't asked for here.
 	windows := m.readBy(a, read, Reach{}, t)
 	was := stoodAt(windows, told, t)
 	switch {
@@ -285,11 +199,6 @@ func (m Moment) RoomThen(a AccountNow, read Readings, told []Span, key string, t
 	return score.Room(w.last, floorUnder(w.reserve), t), true
 }
 
-// quotaUntil is when every hold of an account's quota for every request
-// standing at t has lifted, by its windows read by then, as readBy has them,
-// and the holds told: the last lift of its limit's parts and its cap's, zero
-// where one lifts at no known time, as lastLift has it, as the moment's back
-// has it of a limit and a cap at once. It reports false where neither holds.
 func quotaUntil(windows map[string]windowRead, told []Span, t time.Time) (time.Time, bool) {
 	parts := slices.Concat(toldAt(told, WasLimited, t), shownAt(windows, told, WasLimited, t), shownAt(windows, told, WasCapped, t))
 	if len(parts) == 0 {
@@ -302,11 +211,6 @@ func quotaUntil(windows map[string]windowRead, told []Span, t time.Time) (time.T
 	return lastLift(lifts), true
 }
 
-// readOf is the account a's window with the given key as its last reading
-// by t, of those given, has it, with the reserve in force as that reading
-// was taken, reporting false where none was read by then: of a window every
-// model shares, as windows, its windows read by then, as readBy has them,
-// have it.
 func (m Moment) readOf(windows map[string]windowRead, a AccountNow, read Readings, key string, t time.Time) (windowRead, bool) {
 	if m.policy.IsShared(key) {
 		w, ok := windows[key]
@@ -316,16 +220,8 @@ func (m Moment) readOf(windows map[string]windowRead, a AccountNow, read Reading
 	return windowRead{last: r.Window(), reserve: readings.ReserveThen(r.Reserve, a.reserveNow())}, ok
 }
 
-// ranBack is when the unbroken run of the holds of every request of the
-// given kind, WasLimited or WasCapped, that holds the account a at from
-// began: from, but where such a hold began before it and held on past it, as
-// one window can take over a hold another began; and so on back. Such a hold
-// is told of, as ranFrom has it, or shown by the readings given of a window
-// every model shares, by then, as shownAt has them, those given reaching back
-// as reach says: so the readings tell a run across windows as far as they
-// reach, and not a part of it the window that began it read before the
-// readings given. Zero stays zero, and so does a run reaching back to a hold
-// whose start nothing tells.
+// One window can take over a hold another began, so this steps back to each
+// hold that began before from and lasted past it.
 func (m Moment) ranBack(a AccountNow, read Readings, reach Reach, told []Span, kind WasKind, from time.Time) time.Time {
 	for !from.IsZero() {
 		began := ranFrom(told, kind, m.policy.IsShared, from)
@@ -340,48 +236,30 @@ func (m Moment) ranBack(a AccountNow, read Readings, reach Reach, told []Span, k
 	return from
 }
 
-// Reach is how far back what the readings Then is given read reaches, each
-// edge zero where it reaches back past anything asked of: Kept, when the
-// first day the readings history holds starts, those before it standing for
-// the days its readings are gone from; and Seen, when the readings the
-// dashboard read itself begin, as it probes, or the router doesn't answer,
-// which the history holds none of, nor keeps once it's closed. A run whose
-// first reading is its window's first from either edge on, its window begun
-// before that edge, may have begun before anything read tells, so has no
-// start.
+// Kept is when the readings history begins, and Seen when the dashboard's own
+// readings do, which the history doesn't hold. Zero reaches back past anything
+// asked for.
 type Reach struct {
 	Kept, Seen time.Time
 }
 
-// edges are the reach's edges, Kept's and Seen's.
 func (r Reach) edges() [2]time.Time {
 	return [2]time.Time{r.Kept, r.Seen}
 }
 
-// windowRead is a window of an account as its readings by a moment have it:
-// the last of them, and the reserve in force as it was taken; and the
-// unbroken run of them ending with it that reads it spent, and that reads it
-// at its account's cap, as series.readBy has them.
 type windowRead struct {
 	last          quota.Window
 	reserve       float64
 	spent, capped run
 }
 
-// run is an unbroken run of a window's readings that shows a hold: whether
-// there's one, and when it began, zero where the readings don't tell; and
-// when it lifted before the window's reset, zero where no reading after the
-// moment it's had by shows it did.
+// from is zero if the readings don't tell. lifted is zero unless a reading
+// shows it lifted before the window's reset.
 type run struct {
 	shown        bool
 	from, lifted time.Time
 }
 
-// readBy are the windows of the account a that the moment's policy says
-// every model shares, by key, each as its readings of those given by t have
-// it, as series.readBy has it, each reading's cap where the reserve in force
-// as it was taken starts, today's, as reserveNow has it, where it recorded
-// none, the readings reaching back as reach says.
 func (m Moment) readBy(a AccountNow, read Readings, reach Reach, t time.Time) map[string]windowRead {
 	windows := make(map[string]windowRead)
 	for _, s := range read.of[a.ID] {
@@ -395,10 +273,6 @@ func (m Moment) readBy(a AccountNow, read Readings, reach Reach, t time.Time) ma
 	return windows
 }
 
-// heldAt is the part of a hold of the given kind, WasLimited or WasCapped,
-// the window's readings show at t, reporting false where they show none then,
-// as where its reset has passed: from when the run of them showing it began,
-// till it lifted early, as series.readBy has it, else till its reset.
 func (w windowRead) heldAt(kind WasKind, t time.Time) (part, bool) {
 	r := w.spent
 	if kind == WasCapped {
@@ -414,17 +288,11 @@ func (w windowRead) heldAt(kind WasKind, t time.Time) (part, bool) {
 	return part{from: r.from, until: until}, true
 }
 
-// part is a part of what holds an account back at a moment: from when it
-// began, zero where that's before anything Then is given tells, until when
-// it lifts, zero where that isn't known.
+// Each is zero if it isn't known.
 type part struct {
 	from, until time.Time
 }
 
-// shownAt are the parts of a hold of the given kind, WasLimited or
-// WasCapped, the windows' readings show at t, as heldAt has them, each from
-// when the router's event of it, of the spans told, says it began, where one
-// does, as reachedAt finds it.
 func shownAt(windows map[string]windowRead, told []Span, kind WasKind, t time.Time) []part {
 	var parts []part
 	for _, w := range windows {
@@ -438,12 +306,6 @@ func shownAt(windows map[string]windowRead, told []Span, kind WasKind, t time.Ti
 	return parts
 }
 
-// reachedAt is when the hold of the given kind of the window, last read,
-// holding at t, began, as the router's event of it tells, of the spans told
-// naming windows: the newest of those that has the window held, as
-// heldFrom has it, from by t, and lifts after t, where its lift is known.
-// It reports false where none does, as a hold the router first read, or one
-// whose event it no longer keeps.
 func reachedAt(told []Span, kind WasKind, window quota.Window, t time.Time) (time.Time, bool) {
 	var at time.Time
 	var found bool
@@ -459,9 +321,7 @@ func reachedAt(told []Span, kind WasKind, window quota.Window, t time.Time) (tim
 	return at, found
 }
 
-// toldAt are the parts of a hold of the given kind the router told of that
-// hold at t, of the spans given naming no window, as those naming one are
-// the readings' to show.
+// A hold naming a window is left out, as the readings show it.
 func toldAt(told []Span, kind WasKind, t time.Time) []part {
 	var parts []part
 	for _, s := range told {
@@ -472,10 +332,6 @@ func toldAt(told []Span, kind WasKind, t time.Time) []part {
 	return parts
 }
 
-// heldAs is how an account stood, held back as kind says by the parts
-// given, reporting false where there are none: since the first of them
-// began, as firstHeld has it; until the last of them lifts, zero where one
-// lifts at no known time.
 func heldAs(kind WasKind, parts []part) (Was, bool) {
 	if len(parts) == 0 {
 		return Was{}, false
@@ -492,13 +348,6 @@ func heldAs(kind WasKind, parts []part) (Was, bool) {
 	return was, true
 }
 
-// ranFrom is when the unbroken run of the holds of every request of the
-// given kind told of, the windows every model shares as shared says, that
-// holds at from began: from, but where such a hold began before it and held
-// on past it, as that one began, and so on back, as one window can take
-// over a hold another began. A told hold holds on only till the account's
-// room after it began, as toldBy has it, so room between ends a run, and
-// one whose lift isn't known holds on past nothing. Zero stays zero.
 func ranFrom(told []Span, kind WasKind, shared func(string) bool, from time.Time) time.Time {
 	for {
 		i := slices.IndexFunc(told, func(s Span) bool { return s.heldOnPast(kind, shared, from) })
@@ -509,10 +358,7 @@ func ranFrom(told []Span, kind WasKind, shared func(string) bool, from time.Time
 	}
 }
 
-// heldOnPast reports whether the span is a hold of every request of the
-// given kind, the windows every model shares as shared says, that began
-// before at and held on past it: one naming no window, or one naming such a
-// window.
+// A hold whose lift isn't known lasts past nothing, its Until zero.
 func (s Span) heldOnPast(kind WasKind, shared func(string) bool, at time.Time) bool {
 	every := len(s.Windows) == 0 || slices.ContainsFunc(s.Windows, shared)
 	return s.Kind == kind && every && s.From.Before(at) && s.Until.After(at)

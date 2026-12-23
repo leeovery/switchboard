@@ -344,23 +344,12 @@ func TestAWindowStandsAsTheFirstOfItsStatesThatHolds(t *testing.T) {
 	}
 }
 
-// The errors of a probe the API refused, as the probe gives them: an ended
-// subscription's, the API's message cut to the 60 characters it keeps, and a
-// refused token's.
+// The API's message is cut to the 60 characters the probe keeps.
 const (
 	endedSubscription = "HTTP 403 · OAuth authentication is currently not allowed for this organ"
 	tokenRefused      = "HTTP 401 · Invalid bearer token"
 )
 
-// An account a limit or its cap holds back from every request can take
-// nothing till it's back: a window it holds back till at least its next
-// reset, with room by its reading, offers no allowance, and reads what holds
-// the account, back as it is, held with it; a model's own it hasn't used is
-// unused all the same, as the hold says nothing of its use. A
-// hold that lifts before the window resets leaves the window its own words
-// and allowance, as it can be used again once the hold lifts; one lifting
-// just as it resets holds it. A limit on the Fable week alone holds back that
-// model's requests, so leaves the rest theirs.
 func TestAnAccountHeldBackFromEveryRequestOffersNoAllowanceInAWindowItOutlasts(t *testing.T) {
 	sessionLimited := func(till time.Time) func(*status.Account) {
 		return func(a *status.Account) { a.Limit = status.Limit{Windows: []string{"5h"}, Until: till.UTC()} }
@@ -433,23 +422,14 @@ func TestAnAccountHeldBackFromEveryRequestOffersNoAllowanceInAWindowItOutlasts(t
 	}
 }
 
-// limitedTo is the account a, the router's limit naming the windows with the
-// given keys till each resets.
 func limitedTo(a status.Account, keys ...string) status.Account {
 	return with(a, func(a *status.Account) { a.Limit = status.Limit{Windows: keys, Until: at(5, 21, 0).UTC()} })
 }
 
-// reservingAWentieth has the account keep a twentieth of each window back.
 func reservingAWentieth(a *status.Account) {
 	a.Reserve = 0.05
 }
 
-// A stale reading says why it's stale, the first that holds of: its
-// subscription ended, as the account's refused read says its last read was
-// refused its organization's login; its token refused, by the router or by
-// its last read refused; and its last read failed otherwise. The error's
-// text never says it, whatever it reads, nor a refusal this build doesn't
-// know. A refusal that has lifted, the account read clean since, leaves none.
 func TestAStaleReadingSaysWhyItsStale(t *testing.T) {
 	refused := status.Refusal{Until: at(1, 21, 40).UTC(), Status: 401}
 	tests := []struct {
@@ -491,9 +471,6 @@ func TestAStaleReadingSaysWhyItsStale(t *testing.T) {
 	}
 }
 
-// A window's even pace and its allowance stand as of when the document was
-// read, as its projection does, so they stay put while the document does:
-// drawn a minute after, they're the document's own, as it worked them out.
 func TestAWindowsPaceAndAllowanceAreAsTheDocumentWorkedThemOut(t *testing.T) {
 	a := readNow(0.2, 0.3, 0.1)
 	doc := status.Document{GeneratedAt: stateNow.Add(-time.Minute).UTC(), Accounts: []status.Account{a}}.WorkedOut(policy)
@@ -508,14 +485,11 @@ func TestAWindowsPaceAndAllowanceAreAsTheDocumentWorkedThemOut(t *testing.T) {
 	}
 }
 
-// A window that has reset since the document was read stands in a period
-// that started after then: its allowance is spread from that period's start,
-// never over more than the window's length, however old the document is.
 func TestTheAllowanceOfAWindowResetSinceTheDocumentWasReadSpansTheWindowAtMost(t *testing.T) {
 	reset := at(1, 15, 0).UTC()
 	now := reset.Add(30 * time.Second)
-	// running names no window a request starts, so a session runs on past its
-	// reset, as a week does, where policy has it lapse.
+	// With no window a request starts, a session runs on past its reset as a
+	// week does.
 	running := score.Policy{Shared: policy.Shared}
 	session := quota.Window{Key: "5h", Label: "Session", Utilization: 0.6, ResetsAt: reset}
 	week := quota.Window{Key: "7d", Label: "Week", Utilization: 0.6, ResetsAt: reset}
@@ -543,21 +517,17 @@ func TestTheAllowanceOfAWindowResetSinceTheDocumentWasReadSpansTheWindowAtMost(t
 	}
 }
 
-// windowAt is how the window with the given key of doc's account with the
-// given id stands at now, as policy judges it, as the moment has it.
 func windowAt(doc status.Document, id, key string, now time.Time, policy score.Policy) status.WindowNow {
 	a, _ := doc.At(now, policy).Account(id)
 	w, _ := a.Window(key)
 	return w
 }
 
-// resetSince has the account's session, read running, reset at 14:00, before
-// stateNow, with nothing read since.
+// Before stateNow, with nothing read since.
 func resetSince(a *status.Account) {
 	a.Windows[0].ResetsAt = at(1, 14, 0).UTC()
 }
 
-// near reports whether two shares are equal but for rounding.
 func near(a, b float64) bool {
 	return a-b < 1e-9 && b-a < 1e-9
 }

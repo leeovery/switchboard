@@ -8,8 +8,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The pools of the moved accounts' tests: Default, where work and personal
-// were, and Acme, where work is now, with acme-1 beside it.
+// work has moved from Default to Acme.
 var (
 	movedPools    = config.Pools{{ID: "b2n8", Label: "Default"}, {ID: "q7mt", Label: "Acme"}}
 	movedAccounts = config.Accounts{
@@ -19,11 +18,6 @@ var (
 	}
 )
 
-// The accounts moved, seen from a pool, are those configured in any other,
-// in the config's order, each with the pool it's in now, by its id and
-// label, pool ids compared ignoring case; seen from a pool removed, every
-// account is in another; and there are none of no pool, nor in a config
-// without pools.
 func TestTheAccountsMovedAreThoseInAnotherPoolThanTheOneRead(t *testing.T) {
 	workInAcme := status.MovedAccount{ID: "work", Label: "work", Pool: "q7mt", PoolLabel: "Acme"}
 	acmeInAcme := status.MovedAccount{ID: "acme1", Label: "acme-1", Pool: "Q7MT", PoolLabel: "Acme"}
@@ -48,8 +42,6 @@ func TestTheAccountsMovedAreThoseInAnotherPoolThanTheOneRead(t *testing.T) {
 	}
 }
 
-// A pool with no label is named by its id, wherever an account moved to it
-// says where it is.
 func TestAnAccountMovedToAPoolWithNoLabelSaysItsID(t *testing.T) {
 	moved := status.MovedOf(config.Pools{{ID: "b2n8", Label: "Default"}, {ID: "q7mt"}}, movedAccounts[:1], "b2n8")
 	if len(moved) != 1 || moved[0].Said() != "now in q7mt" {
@@ -57,9 +49,6 @@ func TestAnAccountMovedToAPoolWithNoLabelSaysItsID(t *testing.T) {
 	}
 }
 
-// A document given the config works out the accounts moved for its own pool:
-// Default's names work as now in Acme, and Acme's names personal as now in
-// Default.
 func TestADocumentGivenTheConfigNamesTheAccountsMovedOutOfItsPool(t *testing.T) {
 	doc := routerDocOf(status.Account{ID: "personal", Label: "personal", TokenSet: true, FetchedAt: built})
 	doc.PoolID = "b2n8"
@@ -74,8 +63,6 @@ func TestADocumentGivenTheConfigNamesTheAccountsMovedOutOfItsPool(t *testing.T) 
 	}
 }
 
-// An account moved with no label is labelled by its id, as a configured one
-// is named, so the JSON's label and the name agree.
 func TestAnAccountMovedWithNoLabelIsLabelledByItsID(t *testing.T) {
 	moved := status.MovedOf(movedPools, config.Accounts{{ID: "k3f9", Pool: "q7mt"}}, "b2n8")
 	if len(moved) != 1 || moved[0].Label != "k3f9" || moved[0].Name().Label != "k3f9" {
@@ -83,10 +70,6 @@ func TestAnAccountMovedWithNoLabelIsLabelledByItsID(t *testing.T) {
 	}
 }
 
-// Seen from the pool it left, an account moved is named by its label, set
-// apart as other, saying where it is now, alike by names and by a moment of
-// the pool's document, which holds the pool's accounts alone; seen from the
-// pool it's in, it's named as any account configured there.
 func TestAnAccountMovedIsNamedByItsLabelAndWhereItIsNow(t *testing.T) {
 	moved := status.AccountName{Label: "work", Other: true, Moved: "now in Acme"}
 	fromDefault := status.MovedOf(movedPools, movedAccounts, "b2n8")

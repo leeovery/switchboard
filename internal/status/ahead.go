@@ -6,44 +6,12 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// RoomAhead is the room the account's window with the given key has at t,
-// from Now on, a share of the window, 1 − its use, by the projection the
-// moment goes by, its Out, for every chart heading from now to draw, never
-// worked out again. A window falling ahead falls from the room Used leaves,
-// at Now, or once a limit holding it lifts, where score anchors the
-// projection at ReadAt, at the use as read: the two start from the same room,
-// as Used is the use as read until the window resets, and end at the same
-// place, Out.At and the room Out's heading leaves it at its reset, the
-// moment's own; between, the line from Now runs below score's from ReadAt.
-//
-// Each kind has one course, from Now for a window as it stands, and from
-// Back for one a limit holds, by the kind it's Unheld once the limit lifts:
-//
-//   - A window that runs out falls straight to its account's Floor at
-//     Out.At, the room there being its reserve where that holds the account
-//     back, else none, and keeps that till its reset; it's at the floor from
-//     the start where Out.At is no later.
-//   - An open one falls straight to the room its heading leaves it at its
-//     reset, where that heads on pace there.
-//   - One at its cap keeps the room its cap leaves till its reset.
-//   - One a limit holds has none till it has room again, at Back: as the
-//     limit lifts, or the refusal of its token ends, where that's later, and
-//     never, Back zero, where its read was refused; then its unheld kind's
-//     course, or, where that kind has none, as stale, not started or heading
-//     nowhere said, the room Used leaves till its reset.
-//   - One its account's cap holds with it, as WithAccount says, keeps the
-//     room Used leaves till its account is back, At; then as one a limit
-//     holds goes once that lifts.
-//   - Past its reset it has all of it, as nothing is known of its next
-//     window. Where its reset, or when a limit lifts, isn't known, it keeps
-//     the room it has.
-//
-// It reports false, the room 0, where nothing ahead is known to draw: before
-// Now, which the projection says nothing of; of a window of an account
-// without a usable token, or nothing read; of one not started, or open and
-// heading nowhere said; and of one stale, unless a limit holds it, by choice
-// rather than for want of a projection, as the moment projects a stale
-// window all the same, but what's ahead of a reading gone stale isn't drawn.
+// RoomAhead is the share of the window left at t, if its use goes on as it's
+// heading. A held window keeps the room its use leaves, or none if a limit
+// holds it, until the hold lifts, then goes as its Unheld kind does. It starts
+// from Now, where score starts from ReadAt, so it runs below score's line until
+// both end together. It's false if nothing ahead is known, and by choice for a
+// stale window no limit holds, though it has a projection.
 func (a AccountNow) RoomAhead(key string, t time.Time) (float64, bool) {
 	w, _ := a.Window(key)
 	c, ok := a.courseOf(w)
@@ -53,8 +21,6 @@ func (a AccountNow) RoomAhead(key string, t time.Time) (float64, bool) {
 	return c.at(t), true
 }
 
-// courseOf is where the account's window w goes from Now on, as RoomAhead
-// has it, reporting false where nothing ahead is known to draw.
 func (a AccountNow) courseOf(w WindowNow) (course, bool) {
 	switch {
 	case w.Kind == WindowLimited:
@@ -65,9 +31,6 @@ func (a AccountNow) courseOf(w WindowNow) (course, bool) {
 	return a.courseFrom(w.Kind, point{a.now, 1 - w.Used}, w)
 }
 
-// courseFrom is window w's course from from on, standing as kind says, as
-// RoomAhead has each kind's, alike for a window as it stands and one a limit
-// holds once that lifts, reporting false of a kind with none.
 func (a AccountNow) courseFrom(kind WindowKind, from point, w WindowNow) (course, bool) {
 	switch {
 	case kind == WindowRunsOut:
@@ -80,10 +43,6 @@ func (a AccountNow) courseFrom(kind WindowKind, from point, w WindowNow) (course
 	return nil, false
 }
 
-// heldFrom is the course of window w, which a limit or its account's hold
-// holds, from Now on: the room given till it's back, At, where that's known;
-// then from the room its use leaves, as the course of the kind it's Unheld
-// goes, else keeping that room till its reset.
 func (a AccountNow) heldFrom(w WindowNow, room float64) course {
 	held := course{{a.now, room}, {w.At, room}}
 	if w.At.IsZero() {
@@ -96,19 +55,16 @@ func (a AccountNow) heldFrom(w WindowNow, room float64) course {
 	return append(held, lifted, point{w.Next, lifted.room})
 }
 
-// course is where a window's room goes from a moment on: straight from each
-// point to the next, stepping to one no later than the one before; and past
-// the last, its reset, all of it. A last point at no known time, zero, keeps
-// its room for ever.
+// Straight from each point to the next. Past the last, the reset, it has all
+// its room, unless the last has a zero time, when it keeps that point's room
+// for ever.
 type course []point
 
-// point is the room a window has at a time.
 type point struct {
 	at   time.Time
 	room float64
 }
 
-// at is the room on the course at t, at or after its first point.
 func (c course) at(t time.Time) float64 {
 	for i := 1; i < len(c); i++ {
 		if from, to := c[i-1], c[i]; to.at.IsZero() || !t.After(to.at) {
@@ -118,8 +74,6 @@ func (c course) at(t time.Time) float64 {
 	return 1
 }
 
-// toward is the room at t on the straight line from p to q: q's where q is
-// at p's time, and p's where q's time isn't known.
 func (p point) toward(q point, t time.Time) float64 {
 	switch span := q.at.Sub(p.at); {
 	case q.at.IsZero():

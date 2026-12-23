@@ -8,11 +8,8 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// Pressing is what an account's pressure is worked out from, as the router
-// holds it: its id and reserve, as configured; its windows as last read,
-// Latest, and how each has been read lately, Trails, by key, as score.Noted
-// keeps them; Spent, set where a pin spends its reserve; and Shut, set where
-// it can take no request of any model, whatever its windows read.
+// Trails are by window key. Spent is set if a pin spends the reserve, and Shut
+// if no request can be taken, whatever the windows read.
 type Pressing struct {
 	ID      string
 	Reserve float64
@@ -22,13 +19,8 @@ type Pressing struct {
 	Shut    bool
 }
 
-// PressureFrom is how the account p's pressure window, as policy names it,
-// stands at now, as the router gives it and as pressureOf says: at the pace
-// score.PaceOf judges over its trail, its windows as they stand at now, its
-// room ending at its reserve or, Spent, at its limit; the account taking a
-// request of some model while it isn't Shut and no window every model shares
-// is spent, or at that reserve. It's zero where the pace can't be said, as
-// where the window hasn't been read, or isn't running.
+// PressureFrom is zero if the pace can't be said, as of a window not read or
+// not running.
 func PressureFrom(policy score.Policy, p Pressing, now time.Time) Pressure {
 	i := slices.IndexFunc(p.Latest, func(w quota.Window) bool { return w.Key == policy.Pressure })
 	if i < 0 {

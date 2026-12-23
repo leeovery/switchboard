@@ -18,8 +18,7 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// The forms of the reasons and the whys in which a placeholder stands for
-// what varies, as the reference writes them.
+// Stand for what varies, as the reference writes them.
 const (
 	placedID     = "<id>"
 	placedWhy    = "<why>"
@@ -28,8 +27,6 @@ const (
 	placedReason = "<reason>"
 )
 
-// reasonForms are every reason the router gives, a reason with a tail in the
-// form the reference writes it.
 func reasonForms() []string {
 	return []string{
 		ReasonNew, ReasonPinned, ReasonPoolPin, ReasonGlobalPin, ReasonMovedByPin, ReasonSticky, ReasonBound,
@@ -42,12 +39,10 @@ func reasonForms() []string {
 	}
 }
 
-// whys are every why an account can't take a request.
 var whys = []string{WhyLimit, WhyRefused, WhyNewToken, WhyTokenless, WhyLeftPool, WhyReserve, WhyReadRefused, WhySubscriptionEnded, WhyReadTokenRefused, WhyNoRoom}
 
-// The reasons and whys are stored for years, in the ledger, the events,
-// state.json and /sessions, and read back, so the reference lists every one
-// as fixed: a reason reworded in the code, or in the reference, fails here.
+// Reasons are stored for years and read back, so one reworded in the code or
+// the reference fails here.
 func TestTheReasonsAreTheOnesTheReferenceFixes(t *testing.T) {
 	reference := readReference(t)
 	tests := []struct {
@@ -67,7 +62,6 @@ func TestTheReasonsAreTheOnesTheReferenceFixes(t *testing.T) {
 	}
 }
 
-// The forms <idle> takes in the reference are the ones idled gives.
 func TestTheIdleSpansTheReferenceGivesAreTheOnesIdledFiles(t *testing.T) {
 	reference := readReference(t)
 	rescored := ReasonRescored + placedIdle + rescoredIdle
@@ -78,10 +72,6 @@ func TestTheIdleSpansTheReferenceGivesAreTheOnesIdledFiles(t *testing.T) {
 	}
 }
 
-// Every reason and why status declares, read from its source, is one the
-// reference fixes, so one added without the reference listing it fails here:
-// a whole reason, or the start of one with a tail, as "moved: " starts
-// "moved: <id> <why>"; and a why, whole.
 func TestEveryReasonAndWhyStatusDeclaresIsOneTheReferenceFixes(t *testing.T) {
 	reference := readReference(t)
 	reasons, whysListed := firstCells(t, reference, "## The reasons"), firstCells(t, reference, "## The whys")
@@ -96,8 +86,7 @@ func TestEveryReasonAndWhyStatusDeclaresIsOneTheReferenceFixes(t *testing.T) {
 	}
 }
 
-// The router gives a reason or a why through status's constants, never in
-// words of its own, which would escape the reference and its guard.
+// Words of the router's own would escape the reference and its guard.
 func TestTheRouterGivesNoReasonNorWhyButStatussOwn(t *testing.T) {
 	l, module := reasonsLoader(t)
 	frozen := slices.Collect(maps.Values(declaredFrozen(t, l)))
@@ -118,8 +107,7 @@ func TestTheRouterGivesNoReasonNorWhyButStatussOwn(t *testing.T) {
 	}))
 }
 
-// routerPhrasesAllowed are the router's functions whose words are a reason's
-// without being one: the log's "pinned".
+// The log's "pinned" is a reason's word without being one.
 var routerPhrasesAllowed = []string{"internal/router/control.go:Router.pinTo"}
 
 const (
@@ -129,8 +117,6 @@ const (
 	whyPrefix    = "Why"
 )
 
-// reasonsLoader loads status and the router from their source, the module
-// with the path given.
 func reasonsLoader(t *testing.T) (l *sourcecheck.Loader, module string) {
 	t.Helper()
 	root := sourcecheck.ModuleRoot(t)
@@ -138,8 +124,6 @@ func reasonsLoader(t *testing.T) (l *sourcecheck.Loader, module string) {
 	return sourcecheck.NewLoader(t, root, module, []string{statusDir, routerDir}), module
 }
 
-// declaredFrozen are the string constants status declares whose names start
-// Reason or Why, by name, as l reads them from its source.
 func declaredFrozen(t *testing.T, l *sourcecheck.Loader) map[string]string {
 	t.Helper()
 	scope := l.Load(statusDir)[0].Pkg.Scope()
@@ -153,8 +137,8 @@ func declaredFrozen(t *testing.T, l *sourcecheck.Loader) map[string]string {
 	return frozen
 }
 
-// startedBy reports of a reason's form whether it's the reason given, or,
-// where that opens a reason with a tail, ending ": " or " ", starts with it.
+// A reason ending in a space opens one with a tail, so it only has to start the
+// form.
 func startedBy(reason string) func(form string) bool {
 	opener := strings.HasSuffix(reason, " ")
 	return func(form string) bool {
@@ -162,15 +146,12 @@ func startedBy(reason string) func(form string) bool {
 	}
 }
 
-// opens reports of a reason or a why whether text says it: is it, or, of one
-// that opens a reason with a tail, starts with it.
 func opens(text string) func(frozen string) bool {
 	return func(frozen string) bool {
 		return text == frozen || strings.HasSuffix(frozen, " ") && strings.HasPrefix(text, frozen)
 	}
 }
 
-// readReference reads docs/reference/reasons.md, from the module's root.
 func readReference(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(sourcecheck.ModuleRoot(t), "docs", "reference", "reasons.md"))
@@ -180,8 +161,6 @@ func readReference(t *testing.T) string {
 	return string(data)
 }
 
-// firstCells are the code in the first cell of each row of the table under
-// the heading given in doc, up to the next heading.
 func firstCells(t *testing.T, doc, heading string) []string {
 	t.Helper()
 	_, under, ok := strings.Cut(doc, "\n"+heading+"\n")
@@ -201,8 +180,6 @@ func firstCells(t *testing.T, doc, heading string) []string {
 	return cells
 }
 
-// rowOf is the line of the table row in doc whose first cell is the code
-// given: "" where there's none.
 func rowOf(doc, code string) string {
 	for line := range strings.Lines(doc) {
 		if strings.HasPrefix(line, "| `"+code+"` |") {
@@ -212,7 +189,6 @@ func rowOf(doc, code string) string {
 	return ""
 }
 
-// sameSet reports whether a and b hold the same strings, in any order.
 func sameSet(a, b []string) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }

@@ -10,17 +10,13 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// stateNow is when the states are said: Thursday 1 October 2026, 14:42:07,
-// an hour east of UTC.
+// A Thursday, an hour east of UTC.
 var stateNow = time.Date(2026, 10, 1, 14, 42, 7, 0, time.FixedZone("UTC+1", 60*60))
 
-// at is a time of day on stateNow's day, or on another day of its month.
 func at(day, hour, minute int) time.Time {
 	return time.Date(2026, 10, day, hour, minute, 0, 0, stateNow.Location())
 }
 
-// readNow is an account with a usable token, its windows read just now: the
-// session, the week and Fable's week.
 func readNow(session, week, fable float64) status.Account {
 	return status.Account{
 		ID: "work", Label: "work", TokenSet: true, FetchedAt: stateNow.Add(-4 * time.Second).UTC(),
@@ -32,29 +28,22 @@ func readNow(session, week, fable float64) status.Account {
 	}
 }
 
-// with is the account a as change leaves it.
 func with(a status.Account, change func(*status.Account)) status.Account {
 	change(&a)
 	return a
 }
 
-// failedWith has the account's last read fail with the error given, as a
-// probe's error gives it.
 func failedWith(err string) func(*status.Account) {
 	return func(a *status.Account) { a.Error = err }
 }
 
-// refusedRead has the account's last read refused by the API, as refused
-// says why, with the error the probe gives then.
 func refusedRead(refused quota.ReadRefusal) func(*status.Account) {
 	return func(a *status.Account) { a.Error, a.RefusedRead = refusalErrors[refused], refused }
 }
 
-// refusalErrors are the errors a probe gives, by why the API refused it.
 var refusalErrors = map[quota.ReadRefusal]string{quota.SubscriptionEnded: endedSubscription, quota.TokenRefused: tokenRefused}
 
-// pressing has the account's session run out at 16:05 at its last half
-// hour's rate, before it resets at 17:10: under pressure.
+// The rate that runs it out at 16:05, before its reset at 17:10.
 func pressing(a *status.Account) {
 	rate := (1 - a.Windows[0].Utilization) / at(1, 16, 5).Sub(stateNow).Hours()
 	since := stateNow.Add(-score.Recent).UTC()

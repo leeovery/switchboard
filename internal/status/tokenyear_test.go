@@ -20,7 +20,7 @@ func TestCollectGivesWhenEachTokenWasTaken(t *testing.T) {
 		Prober: &fakeProber{},
 		Policy: policy,
 		Token:  tokenstest.Files{"work": "test-token-work", "side": "test-token-side"}.Read,
-		// personal has a time, but no token to have taken it of.
+		// A time, but no token it was taken for.
 		Taken: tokenstest.Taken{"work": taken, "personal": taken}.Read,
 		Now:   func() time.Time { return now },
 	}
@@ -95,15 +95,13 @@ func TestATokenIsGoodForAYearOfDaysFromWhenItWasTaken(t *testing.T) {
 	}
 }
 
-// A moment judges each account's token's year at its own now, never when
-// its document was made or its account read, each well before it.
 func TestAMomentJudgesEachTokensYearAtItsNow(t *testing.T) {
 	now := time.Date(2026, 9, 28, 13, 12, 0, 0, time.UTC)
 	generated := now.AddDate(0, 0, -40)
 	tests := []struct {
 		name string
-		// left is how many days the token has left at now, to the instant;
-		// unknown has its year's end not known.
+		// left is in days, to the instant. unknown is a year whose end isn't
+		// known.
 		left               int
 		unknown            bool
 		warned, lastWarned bool
@@ -165,31 +163,24 @@ func TestATokensYearIsJudgedAtNow(t *testing.T) {
 	}
 	noon := time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
 	frame := time.Date(2026, 10, 27, 17, 42, 0, 0, london)
-	// Before the clocks go back on 25 Oct, a month ahead and a week.
+	// The clocks go back on 25 Oct.
 	monthBefore, weekBefore := time.Date(2026, 10, 1, 0, 30, 0, 0, london), time.Date(2026, 10, 20, 0, 30, 0, 0, london)
-	// endingAt is the year of a token whose year is up at until, as it's
-	// read, in UTC.
 	endingAt := func(until time.Time) status.TokenYear {
 		return status.TokenYearFrom(until.Add(-claude.SetupTokenLifetime))
 	}
-	// daysOn is the time days after noon, to the second.
 	daysOn := func(days int, seconds time.Duration) time.Time {
 		return noon.AddDate(0, 0, days).Add(seconds * time.Second)
 	}
-	// goneWith is the share of a year gone with hours of it left.
 	goneWith := func(hours float64) float64 { return 1 - hours/(365*24) }
 	tests := []struct {
-		name string
-		year status.TokenYear
-		now  time.Time
-		// warned and lastWarned are whether it ends within TokenWarning and
-		// TokenLastWarning, and days and counted what DaysLeft gives.
+		name                          string
+		year                          status.TokenYear
+		now                           time.Time
 		known, warned, lastWarned, up bool
 		days                          int
 		counted                       bool
 		gone                          float64
-		// said is how its Ending words its end, whether it's up as Up judges
-		// it, where it's given.
+		// Checked only if it's given.
 		said string
 	}{
 		{name: "just taken", year: status.TokenYearFrom(frame), now: frame, known: true, days: 365, counted: true, said: "expires 27 Oct 2027"},
@@ -212,20 +203,19 @@ func TestATokensYearIsJudgedAtNow(t *testing.T) {
 		{name: "taken after its end, as of a record gone wrong", year: status.TokenYear{Taken: daysOn(400, 0), GoodUntil: daysOn(10, 0)}, now: noon, known: true, warned: true, days: 10, counted: true},
 		{name: "27 Oct to 17 Nov, frame 3's", year: endingAt(time.Date(2026, 11, 17, 9, 0, 0, 0, london)), now: frame, known: true, warned: true, days: 21, counted: true, gone: goneWith(20*24 + 15.3), said: "expires 17 Nov 2026"},
 		{
-			// Counted in UTC, now is a day earlier, and in hours the span is
-			// 3 days and a quarter, an hour longer for the clocks going back
-			// on 25 Oct.
+			// Counted in UTC, now would be a day earlier. In hours, it's 3 days
+			// and a quarter, with the hour the clocks go back.
 			name: "the clocks going back between", year: endingAt(time.Date(2026, 10, 26, 23, 45, 0, 0, london)), now: time.Date(2026, 10, 24, 0, 30, 0, 0, london),
 			known: true, warned: true, lastWarned: true, days: 2, counted: true, gone: goneWith(3*24 + 0.25),
 		},
 		{
-			// In hours the span is under a day, an hour shorter for the
-			// clocks going forward on 29 Mar.
+			// In hours, it's under a day, an hour lost as the clocks go forward
+			// on 29 Mar.
 			name: "the clocks going forward between", year: endingAt(time.Date(2026, 3, 30, 0, 15, 0, 0, london)), now: time.Date(2026, 3, 28, 23, 30, 0, 0, london),
 			known: true, warned: true, lastWarned: true, days: 2, counted: true, gone: goneWith(23.75),
 		},
-		// Each a day longer in hours than in dates, for the clocks going
-		// back between: the warnings go by the dates.
+		// Each is a day longer in hours than in dates, so the warnings must go
+		// by the dates.
 		{name: "31 days left, the clocks going back", year: endingAt(time.Date(2026, 11, 1, 23, 30, 0, 0, london)), now: monthBefore, known: true, days: 31, counted: true, gone: goneWith(32 * 24)},
 		{name: "30 days left, the clocks going back", year: endingAt(time.Date(2026, 10, 31, 23, 30, 0, 0, london)), now: monthBefore, known: true, warned: true, days: 30, counted: true, gone: goneWith(31 * 24)},
 		{name: "8 days left, the clocks going back", year: endingAt(time.Date(2026, 10, 28, 23, 30, 0, 0, london)), now: weekBefore, known: true, warned: true, days: 8, counted: true, gone: goneWith(9 * 24)},

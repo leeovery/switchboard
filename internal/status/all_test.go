@@ -10,23 +10,19 @@ import (
 	"github.com/leeovery/switchboard/internal/status/statustest"
 )
 
-// allWindow is what's wanted of a window of every account taken together.
 type allWindow struct {
 	key        string
 	of         int
 	used, room float64
-	// pace is the mean even pace wanted, or none where it's negative.
+	// Negative if none is wanted.
 	pace  float64
 	stale bool
 }
 
-// String says what's wanted of the window, as allWindowOf says what it is.
 func (w allWindow) String() string {
 	return fmt.Sprintf("{%s of %d: used %.4f, room %.4f, pace %.4f, stale %v}", w.key, w.of, w.used, w.room, w.pace, w.stale)
 }
 
-// allWindowOf is the window as allWindow says it, its pace negative where it
-// has none.
 func allWindowOf(w status.AllWindowNow) allWindow {
 	pace := -1.0
 	if w.Pace != nil {
@@ -35,19 +31,11 @@ func allWindowOf(w status.AllWindowNow) allWindow {
 	return allWindow{key: w.Key, of: w.Of, used: w.Used, room: w.Room, pace: pace, stale: w.Stale}
 }
 
-// near reports whether the windows are alike, their figures within a
-// rounding of each other.
 func (w allWindow) near(o allWindow) bool {
 	within := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 	return w.key == o.key && w.of == o.of && w.stale == o.stale && within(w.used, o.used) && within(w.room, o.room) && within(w.pace, o.pace)
 }
 
-// all accounts takes every account's windows together, whatever the global
-// pin names or holds any back: a window's use the mean of those whose use of
-// it is known, a stale or refused account's as last read among them, its
-// room what each has left to its limit, summed, and its pace the mean of
-// those running; an account without the window, a usable token, or a read
-// counts in none of them; and with one account there's nothing to take.
 func TestAllAccountsTakesEveryAccountsWindowsTogether(t *testing.T) {
 	failed := func(a *status.Account) { a.Error = "HTTP 529 · Overloaded" }
 	refused := func(a *status.Account) { a.Refused = status.Refusal{Until: built.Add(time.Hour), Status: 401} }

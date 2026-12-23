@@ -10,11 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The accounts removed are those the accounts record keeps that the config
-// doesn't configure, by the label each showed last: those removed, but for
-// one the config configures again, as by an edit by hand, and those only
-// another Mac configures, never removed, in the record's order; and each is
-// found by its id, and none else is.
 func TestTheAccountsRemovedAreTheRecordsTheConfigDoesntConfigure(t *testing.T) {
 	added := time.Date(2026, 8, 1, 9, 0, 0, 0, time.UTC)
 	gone := time.Date(2026, 9, 4, 16, 30, 0, 0, time.UTC)
@@ -46,21 +41,16 @@ func TestTheAccountsRemovedAreTheRecordsTheConfigDoesntConfigure(t *testing.T) {
 	}
 }
 
-// inZone has the test's local time zone the one given until it ends. A test
-// that calls it mustn't run in parallel.
+// Sets time.Local, so a test that calls it can't run in parallel.
 func inZone(t *testing.T, zone *time.Location) {
 	was := time.Local
 	time.Local = zone
 	t.Cleanup(func() { time.Local = was })
 }
 
-// westOfUTC is a zone whose local day, late in the evening, is the day
-// before UTC's.
+// Late in the evening, its local day is the day before UTC's.
 var westOfUTC = time.FixedZone("UTC-10", -10*60*60)
 
-// A removed account says when it was removed, by its local day, however the
-// record keeps the time: one removed late on the 4th where UTC is already on
-// the 5th says the 4th; and one never removed says nothing.
 func TestARemovedAccountSaysWhenItWasRemoved(t *testing.T) {
 	inZone(t, westOfUTC)
 	a := status.RemovedAccount{ID: "h7c2", Label: "team", Removed: time.Date(2026, 9, 4, 23, 30, 0, 0, westOfUTC).UTC()}
@@ -72,10 +62,6 @@ func TestARemovedAccountSaysWhenItWasRemoved(t *testing.T) {
 	}
 }
 
-// An account is named by its label as configured, where it's configured;
-// else, set apart as other, by the label the accounts record keeps, saying
-// when it was removed where it was; else by its id: alike of the configured
-// accounts given and of a moment's.
 func TestAnAccountIsNamedByTheLabelItsConfiguredOrRecordedBy(t *testing.T) {
 	gone := time.Date(2026, 9, 4, 16, 30, 0, 0, time.UTC)
 	removed := status.RemovedAccounts{
@@ -111,7 +97,6 @@ func TestAnAccountIsNamedByTheLabelItsConfiguredOrRecordedBy(t *testing.T) {
 	}
 }
 
-// Ids are compared ignoring case, as a config edited by hand may spell one.
 func TestAnAccountIsNamedWhateverTheCaseOfItsID(t *testing.T) {
 	removed := status.RemovedAccounts{{ID: "h7c2", Label: "team"}}
 	if got := removed.Named(config.Accounts{{ID: "B6S7", Label: "Work"}}, "b6s7"); got != (status.AccountName{Label: "Work"}) {
@@ -126,8 +111,6 @@ func TestAnAccountIsNamedWhateverTheCaseOfItsID(t *testing.T) {
 	}
 }
 
-// Names know an account by its id, ignoring case, configured or kept in the
-// accounts record, and no other, a label among them.
 func TestNamesKnowAnAccountByItsIDWhateverItsCase(t *testing.T) {
 	names := status.NamesOf(config.Accounts{{ID: "B6S7", Label: "work"}}, status.RemovedAccounts{{ID: "h7c2", Label: "team"}})
 	for _, given := range []string{"b6s7", "B6S7", "H7C2"} {
@@ -142,9 +125,6 @@ func TestNamesKnowAnAccountByItsIDWhateverItsCase(t *testing.T) {
 	}
 }
 
-// Names find the accounts labelled as given, ignoring case: those configured,
-// then those the accounts record keeps, a label removed given again naming
-// each; an account unlabelled is labelled by nothing, not its id.
 func TestNamesFindTheAccountsLabelledSo(t *testing.T) {
 	names := status.NamesOf(config.Accounts{{ID: "b6s7", Label: "Team"}, {ID: "side"}},
 		status.RemovedAccounts{{ID: "h7c2", Label: "team"}, {ID: "k3f9", Label: "TEAM"}, {ID: "p4m2", Label: "home"}})
@@ -164,10 +144,6 @@ func TestNamesFindTheAccountsLabelledSo(t *testing.T) {
 	}
 }
 
-// The verbs' text names an account by its label, cleaned, and one removed
-// says when, as Days does: "team (removed 4 Sep)"; one moved to another pool
-// than the one read says where it is now, "work (now in Acme)"; one only
-// another Mac configures, never removed, by its label alone.
 func TestAnAccountsNameIsSaidByItsLabelAndWhenItWasRemoved(t *testing.T) {
 	tests := []struct {
 		name status.AccountName
@@ -186,8 +162,6 @@ func TestAnAccountsNameIsSaidByItsLabelAndWhenItWasRemoved(t *testing.T) {
 	}
 }
 
-// Names name accounts as RemovedAccounts' Named does, and their zero value
-// names each by its id; a configured account unlabelled is named by its id.
 func TestNamesNameAccountsAsTheConfigAndTheRecordDo(t *testing.T) {
 	removed := status.RemovedAccounts{{ID: "h7c2", Label: "team", Removed: time.Date(2026, 9, 4, 16, 30, 0, 0, time.UTC)}}
 	configured := config.Accounts{{ID: "work", Label: "Work"}, {ID: "side"}}
@@ -210,9 +184,6 @@ func TestNamesNameAccountsAsTheConfigAndTheRecordDo(t *testing.T) {
 	}
 }
 
-// A label given names the accounts that show it, cleaned, ignoring case, so
-// one written by hand untidily is still known as a label; a label that shows
-// nothing names none.
 func TestALabelGivenNamesTheAccountsThatShowIt(t *testing.T) {
 	names := status.NamesOf(config.Accounts{{ID: "k3f9", Label: "Acme "}, {ID: "side", Label: "\u200e"}}, nil)
 	if got := names.Labelled("acme"); !slices.Equal(got, []string{"k3f9"}) {
@@ -223,7 +194,6 @@ func TestALabelGivenNamesTheAccountsThatShowIt(t *testing.T) {
 	}
 }
 
-// An account whose label shows nothing once cleaned is titled by its id.
 func TestAnAccountWhoseLabelShowsNothingIsTitledByItsID(t *testing.T) {
 	for _, label := range []string{"", "\u200e", "\u200b "} {
 		if got := (status.Account{ID: "work", Label: label}).Title(); got != "work" {
@@ -235,7 +205,6 @@ func TestAnAccountWhoseLabelShowsNothingIsTitledByItsID(t *testing.T) {
 	}
 }
 
-// A pool shown whose label shows nothing once cleaned is named by its id.
 func TestAPoolShownWhoseLabelShowsNothingIsNamedByItsID(t *testing.T) {
 	pools := config.Pools{{ID: "b2n8", Label: "Default"}, {ID: "q7mt", Label: "\u200e"}}
 	shown := status.PoolShown(pools, nil, "q7mt")
@@ -244,8 +213,6 @@ func TestAPoolShownWhoseLabelShowsNothingIsNamedByItsID(t *testing.T) {
 	}
 }
 
-// Words name each account they name by its id as the names given say it,
-// leaving the rest, and the words given, as they are.
 func TestWordsNameTheirAccountsAsTheNamesGivenSayThem(t *testing.T) {
 	removed := status.RemovedAccounts{{ID: "h7c2", Label: "team", Removed: time.Date(2026, 9, 4, 16, 30, 0, 0, time.UTC)}}
 	names := status.NamesOf(config.Accounts{{ID: "c4rf", Label: "work"}}, removed)
