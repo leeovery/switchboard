@@ -109,9 +109,9 @@ type usage struct {
 	// latest answer reaching it says.
 	limited limit
 	// reached are the limits the account has reached that may be in force,
-	// the newest last, each with every window it has been named in, and its
-	// identity, which a limit reached again in one of them keeps, though
-	// another has been reached since.
+	// the newest last, each with every window it has been named in, but those
+	// lift has taken from it, and its identity, which a limit reached again in
+	// one of them keeps, though another has been reached since.
 	reached []limit
 	// reserved are the keys of the windows last found to have reached the
 	// account's reserve.
@@ -275,11 +275,12 @@ func (l limit) liftedBy(windows []quota.Window, at time.Time, sent moment) bool 
 	return true
 }
 
-// admits reports whether a request sent at sent, answered with success on
-// the account, shows the limit lifted: the limit was reached in no window
-// named, which holds back every request, and set before the request was sent.
-func (l limit) admits(sent moment) bool {
-	return len(l.Windows) == 0 && sent > l.set
+// admits reports whether a request sent at sent, answered with success at at
+// on the account, shows the limit lifted: the limit, in force, was reached in
+// no window named, which holds back every request, and set before the request
+// was sent.
+func (l limit) admits(at time.Time, sent moment) bool {
+	return l.inForce(at) && len(l.Windows) == 0 && sent > l.set
 }
 
 // state is what the router knows of every account's usage, learnt from the
@@ -551,7 +552,7 @@ func (s *state) admitted(id string, sent moment) []LimitLifted {
 	defer s.mu.Unlock()
 	u := s.usage[id]
 	was := slices.Clone(u.reached)
-	u.admitted(sent)
+	u.admitted(at, sent)
 	return u.liftedSince(id, was, at)
 }
 
@@ -622,7 +623,7 @@ func (s *state) recordProbe(id string, probed quota.Probe, err error, sent momen
 	}
 	was := slices.Clone(u.reached)
 	if probed.Admitted {
-		u.admitted(sent)
+		u.admitted(at, sent)
 	}
 	changed, took, windowNews := s.take(id, probed.Windows, at, sent, probed.Admitted)
 	tookExtra, newExtra := u.takeExtra(probed.Extra, sent)
@@ -894,7 +895,8 @@ func (u *usage) reachedAgain(windows []string, now time.Time) (int, bool) {
 // named in its windows too. That one lifts off the windows l names as l does,
 // as the upstream's latest word on them can bring their resets sooner, as
 // after one made by hand, and off any other as it did, as l says nothing of
-// those.
+// those. Where l names none, it says nothing of when any of them resets, so
+// each is held till the later of the two.
 func (u *usage) noteReached(l limit) {
 	i := slices.IndexFunc(u.reached, func(r limit) bool { return r.ID == l.ID })
 	if i < 0 {
@@ -903,14 +905,19 @@ func (u *usage) noteReached(l limit) {
 		return
 	}
 	r := &u.reached[i]
-	r.Limit = reachedToo(r.Limit, l.Limit, func(was, latest time.Time) time.Time { return cmp.Or(latest, was) })
-	r.set = l.set
+	of := func(was, latest time.Time) time.Time { return cmp.Or(latest, was) }
+	if len(l.Windows) == 0 && len(r.Windows) > 0 {
+		of = score.Later
+	}
+	r.Limit, r.set = reachedToo(r.Limit, l.Limit, of), l.set
 }
 
 // lift lifts the limit the account reached last, as it's seen to have lifted
-// before its time, off the windows its latest answer named, or off all where
-// that named none: a limit reached in them after is another. Any other window
-// it was reached in before, it holds still.
+// before its time, off the windows its latest answer named, so a limit reached
+// in them after is another. It holds any other it was reached in still, but
+// only where that's till the limit was to end: a limit's event ends when the
+// limit does, and nothing would tell of one ending sooner. Else, and where the
+// answer named none, the whole limit lifts.
 func (u *usage) lift() {
 	lifted := u.limited
 	u.limited = limit{}
@@ -919,13 +926,13 @@ func (u *usage) lift() {
 		return
 	}
 	r := &u.reached[i]
-	rest := slices.DeleteFunc(slices.Clone(r.Windows), among(lifted.Windows))
-	if len(lifted.Windows) == 0 || len(rest) == 0 {
+	left := limitIn(slices.DeleteFunc(slices.Clone(r.Windows), among(lifted.Windows)), r.LiftsOff)
+	if len(lifted.Windows) == 0 || left.Until.Before(r.Until) {
 		u.reached = slices.Delete(u.reached, i, i+1)
 		return
 	}
-	r.Limit = limitIn(rest, r.LiftsOff)
-	r.ID = lifted.ID
+	left.ID = r.ID
+	r.Limit = left
 }
 
 // sinceReset returns windows, those a limit reached as the answer to a request
@@ -1437,14 +1444,16 @@ func (u *usage) take(windows []quota.Window, at time.Time, sent, taken moment) (
 }
 
 // liftReached lifts each limit the account reached but the one it holds, one
-// a later limit took the place of, that windows, read at at off the answer to
+// a later limit took the place of, or what's left of one that lifted off the
+// windows its latest answer named, that windows, read at at off the answer to
 // a request sent at sent, show lifted, as liftedBy says. It holds no request
 // back, the one it holds doing that, so lifting it changes nothing the
 // router routes by; but lifted, it's never reached again, as lift has the one
 // it holds, so its lifting is news, and a limit reached after it another.
 func (u *usage) liftReached(windows []quota.Window, at time.Time, sent moment) {
 	u.reached = slices.DeleteFunc(u.reached, func(l limit) bool {
-		return l.ID != u.limited.ID && l.liftedBy(windows, at, sent)
+		held := l.ID == u.limited.ID && u.limited.inForce(at)
+		return !held && l.liftedBy(windows, at, sent)
 	})
 }
 
@@ -1466,9 +1475,9 @@ func readsOtherwise(held, kept quota.Window) bool {
 }
 
 // admitted lifts the account's limit when a request sent at sent, answered
-// with success, shows it lifted, as admits says.
-func (u *usage) admitted(sent moment) {
-	if u.limited.admits(sent) {
+// with success at at, shows it lifted, as admits says.
+func (u *usage) admitted(at time.Time, sent moment) {
+	if u.limited.admits(at, sent) {
 		u.lift()
 	}
 }
