@@ -16,8 +16,7 @@ import (
 
 func TestWrite(t *testing.T) {
 	tests := []struct {
-		name string
-		// before is what the file holds before it's written, when it's there.
+		name   string
 		before *string
 		perm   fs.FileMode
 	}{
@@ -67,27 +66,22 @@ func TestTarget(t *testing.T) {
 	symlink(t, token, at("links", "token"))
 	symlink(t, token, at("dotfiles", "current"))
 	symlink(t, at("dotfiles", "current"), at("links", "chain"))
-	// A relative link, reached through a link to its directory, where ".."
-	// leads on from the directory it's really in.
+	// A relative link's ".." leads on from the directory the link is really in.
 	symlink(t, at("dotfiles", "linked"), at("state"))
 	symlink(t, filepath.Join("..", "token"), at("dotfiles", "linked", "relative"))
-	// A relative link whose text goes through a linked directory and back
-	// out of it, which the system takes back from where that link leads.
+	// The system takes this ".." back from where the linked directory leads.
 	write(t, at("elsewhere", "kept"))
 	write(t, at("elsewhere", "deep", "placeholder"))
 	symlink(t, at("elsewhere", "deep"), at("links", "sub"))
 	symlink(t, "sub/../kept", at("links", "through"))
-	// A relative link, in a linked directory, whose ".." leads on to a
-	// directory that isn't there yet.
+	// Its ".." leads to a directory that isn't there yet.
 	write(t, at("real", "cfgdir", "placeholder"))
 	symlink(t, at("real", "cfgdir"), at("config"))
 	symlink(t, "../sb/config.toml", at("config", "config.toml"))
-	// Links that go back, by "..", out of a directory that isn't there,
-	// which the system can't follow: relative, and not.
+	// Going back out of a missing directory, the system can't follow these.
 	sep := string(filepath.Separator)
 	symlink(t, "gone"+sep+".."+sep+"token", at("links", "back"))
 	symlink(t, at("dotfiles", "gone")+sep+".."+sep+"token", at("links", "back-whole"))
-	// Links whose whole text goes back, by "..", out of a linked directory.
 	symlink(t, at("state")+sep+".."+sep+"token", at("links", "whole-through"))
 	symlink(t, at("state")+sep+".."+sep+"absent", at("links", "whole-absent"))
 	symlink(t, at("dotfiles", "missing"), at("links", "missing"))
@@ -126,7 +120,7 @@ func TestTarget(t *testing.T) {
 func TestWriteLeavesNothingBehindWhenItFails(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "file")
-	// A directory, with something in it, where the file goes.
+	// Rename can't replace a directory that isn't empty.
 	if err := os.MkdirAll(filepath.Join(path, "kept"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -143,10 +137,8 @@ func TestWriteLeavesNothingBehindWhenItFails(t *testing.T) {
 func TestWriteFrom(t *testing.T) {
 	failed := errors.New("the source failed")
 	tests := []struct {
-		name  string
-		write func(w io.Writer) error
-		// want is what the file holds after, and wantErr what WriteFrom
-		// fails with, if it does.
+		name    string
+		write   func(w io.Writer) error
 		want    string
 		wantErr error
 	}{
@@ -203,8 +195,6 @@ func TestWriteChecked(t *testing.T) {
 			checked := false
 			check := func() error {
 				checked = true
-				// Checked once the new file is written whole beside the old,
-				// the old still in place.
 				if data, err := os.ReadFile(path); err != nil || string(data) != "old\n" {
 					t.Errorf("at the check, the file holds %q (%v), want the old", data, err)
 				}
@@ -246,7 +236,6 @@ func TestWriteModifiedRenamesTheFileIntoPlaceWithTheTimeGiven(t *testing.T) {
 	modified := time.Date(2026, 9, 28, 13, 12, 0, 123456789, time.UTC)
 
 	err := atomicfile.WriteModified(path, 0o600, modified, func(w io.Writer) error {
-		// Written beside the old, which is still in place.
 		if data, err := os.ReadFile(path); err != nil || string(data) != "old\n" {
 			t.Errorf("as it's written, the file holds %q (%v), want the old", data, err)
 		}
@@ -347,7 +336,6 @@ func TestLeftoverOfNamesTheFileOneWasStagedBeside(t *testing.T) {
 	}
 }
 
-// write writes a file at path, making its directory.
 func write(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -358,8 +346,6 @@ func write(t *testing.T, path string) {
 	}
 }
 
-// symlink makes a symbolic link at path leading to target, making its
-// directory.
 func symlink(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -370,7 +356,6 @@ func symlink(t *testing.T, target, path string) {
 	}
 }
 
-// errorText is err's text, or "" for none.
 func errorText(err error) string {
 	if err == nil {
 		return ""

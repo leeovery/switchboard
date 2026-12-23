@@ -18,52 +18,32 @@ import (
 )
 
 const (
-	// appName is the app's folder, at the zip's root.
-	appName = "Switchboard.app"
-	// executable is the app's program, within its folder.
-	executable = "Contents/MacOS/Switchboard"
-	// sumName is the file beside the app holding the SHA-256 of the zip it
-	// was written from.
-	sumName = "." + appName + ".sum"
-	// stagingPattern names the hidden folder beside the app that a new one is
-	// unzipped into, and the one there renamed out into.
+	appName        = "Switchboard.app"
+	executable     = "Contents/MacOS/Switchboard"
+	sumName        = "." + appName + ".sum"
 	stagingPattern = "." + appName + ".new-*"
-	// lsregister registers an app with Launch Services, without which macOS
-	// refuses its notifications, asking nobody, and unregisters one.
-	lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-	// registerTimeout bounds registering the app, or unregistering it, which
-	// takes well under a second.
+	// Without registering with Launch Services, macOS refuses the app's
+	// notifications without asking the user.
+	lsregister      = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 	registerTimeout = 10 * time.Second
-	// lockName is the file beside the app whose lock writers take turns
-	// under; lockWait is how long one waits for it, and lockPoll how often it
-	// tries for it meanwhile.
-	lockName = "." + appName + ".lock"
-	lockWait = 30 * time.Second
-	lockPoll = 100 * time.Millisecond
-	// askWait bounds asking macOS whether the app may post: a little past
-	// the 300 seconds the app gives the user to answer.
+	lockName        = "." + appName + ".lock"
+	lockWait        = 30 * time.Second
+	lockPoll        = 100 * time.Millisecond
+	// A little past the 300 seconds the app gives the user to answer.
 	askWait = 310 * time.Second
 )
 
-// app is switchboard's notifications' app, embedded zipped, written out,
-// registered and asked about once a process, as ready says.
 type app struct {
 	zipped []byte
-	// ask is how long it waits for the answer to whether it may post.
-	ask time.Duration
-	// rename renames a file, as os.Rename does: tests replace it to have
-	// putting the app in place fail.
+	ask    time.Duration
 	rename func(oldpath, newpath string) error
 
-	// started is set by the first to ready the app, and readied closed once
-	// that's done, exe then its executable, "" where it couldn't be written
-	// out and registered.
+	// exe is "" if the app couldn't be written out and registered.
 	started atomic.Bool
 	readied chan struct{}
 	exe     string
 }
 
-// newApp returns the app zipped, or nil where nothing's zipped.
 func newApp(zipped []byte) *app {
 	if len(zipped) == 0 {
 		return nil
@@ -71,12 +51,8 @@ func newApp(zipped []byte) *app {
 	return &app{zipped: zipped, ask: askWait, rename: os.Rename, readied: make(chan struct{})}
 }
 
-// ready returns the app's executable, as readyApp readies it, once a process,
-// under the context of the first to ask for it: any other waits for that,
-// until its own context ends, when it returns that context's error, as the
-// first does where its context cuts the readying short. It returns "" where
-// there's no app to post through, as none is embedded, or it couldn't be
-// written out and registered.
+// The app is readied once a process, under the first caller's context: cut
+// short, that's never retried. "" means there's no app to post through.
 func (d Desktop) ready(ctx context.Context) (string, error) {
 	a := d.app
 	if a == nil {
@@ -98,13 +74,8 @@ func (d Desktop) ready(ctx context.Context) (string, error) {
 	}
 }
 
-// readyApp writes the app out and registers it, then has it ask macOS whether
-// it may post, waiting for the answer, so the first post waits on the
-// question, returning its executable: "" where it can't be written out or
-// registered, which is logged, the posts then going through osascript. All of
-// it ends once ctx does, returning ctx's error, a readying cut short that
-// warns of nothing, and the executable where only the answer was still to
-// come.
+// readyApp waits for the answer to macOS's question, so the first post comes
+// after it.
 func (d Desktop) readyApp(ctx context.Context, a *app) (string, error) {
 	exe, err := d.writeOut(ctx, a)
 	if err != nil {
@@ -117,13 +88,8 @@ func (d Desktop) readyApp(ctx context.Context, a *app) (string, error) {
 	return exe, d.authorize(ctx, exe, a.ask)
 }
 
-// writeOut writes the app out, where what's there isn't it already, and
-// registers it, returning its executable, holding the lock beside it
-// throughout, so a second switchboard writing it out at once finds it written
-// and only registers it; it sweeps away first what writes cut short left. It
-// registers the app even where it was there already, as Launch Services can
-// lose an app it knew, as when its database is reset, and refuses its
-// notifications then, asking nobody.
+// writeOut registers even an app already there: Launch Services can lose one,
+// as when its database is reset.
 func (d Desktop) writeOut(ctx context.Context, a *app) (string, error) {
 	path, err := d.appPath()
 	if err != nil {
@@ -146,12 +112,6 @@ func (d Desktop) writeOut(ctx context.Context, a *app) (string, error) {
 	return filepath.Join(path, executable), nil
 }
 
-// authorize has the app at exe ask macOS whether it may post, which asks the
-// user the first time, waiting at most wait for the answer, or until ctx
-// ends, which ends the asking and returns ctx's error. Allowed or not, it's
-// answered: a post not allowed fails as ErrNotAllowed. One that fails
-// otherwise, or isn't answered in time, is logged, and the posts go on
-// through the app.
 func (d Desktop) authorize(ctx context.Context, exe string, wait time.Duration) error {
 	asking, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
@@ -168,13 +128,6 @@ func (d Desktop) authorize(ctx context.Context, exe string, wait time.Duration) 
 	return nil
 }
 
-// Uninstall removes the app written out, as the service's uninstall does:
-// under the lock beside it, so no switchboard writes it meanwhile, it sweeps
-// away what writes cut short left, unregisters the app from Launch Services,
-// where it's there, and removes it, with its sum, then lets the lock go and
-// removes that. One that can't be unregistered is removed all the same, and
-// the error says so. Where the lock isn't had, it removes nothing; where the
-// app's directory isn't there, there's nothing to remove.
 func (d Desktop) Uninstall(ctx context.Context) error {
 	if d.goos != "darwin" {
 		return nil
@@ -198,9 +151,6 @@ func (d Desktop) Uninstall(ctx context.Context) error {
 	return nil
 }
 
-// remove sweeps away what writes cut short left beside the app at path,
-// unregisters it from Launch Services, where it's there, and removes it, with
-// its sum, returning what failed.
 func (d Desktop) remove(ctx context.Context, path string) []error {
 	errs := []error{sweep(filepath.Dir(path))}
 	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
@@ -211,7 +161,6 @@ func (d Desktop) remove(ctx context.Context, path string) []error {
 	return append(errs, os.RemoveAll(path), removeFile(sumPath(path)))
 }
 
-// removeFile removes the file at path, where it's there.
 func removeFile(path string) error {
 	if err := os.Remove(path); !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -219,16 +168,12 @@ func removeFile(path string) error {
 	return nil
 }
 
-// launchServices runs lsregister with flag on the app at path.
 func (d Desktop) launchServices(ctx context.Context, flag, path string) error {
 	ctx, cancel := context.WithTimeout(ctx, registerTimeout)
 	defer cancel()
 	return d.run(ctx, d.env, lsregister, flag, path)
 }
 
-// lockBeside takes the lock beside the app at path, making its directory
-// where it isn't there, waiting at most wait while another holds it, and
-// taking none once ctx has ended.
 func lockBeside(ctx context.Context, path string, wait time.Duration) (unlock func(), err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("make the notifications' app's directory: %w", err)
@@ -253,8 +198,7 @@ func lockBeside(ctx context.Context, path string, wait time.Duration) (unlock fu
 	return nil, fmt.Errorf("wait for the notifications' app's lock: %w", ctx.Err())
 }
 
-// sweep removes the folders writes cut short left in dir, beside the app: no
-// other writer is mid-write while the lock is held.
+// sweep needs the lock held, so that no other writer is mid-write.
 func sweep(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -272,12 +216,8 @@ func sweep(dir string) error {
 	return nil
 }
 
-// writeApp writes the app zipped out at path, unless what's there is it
-// already, as the sum beside it says: it's unzipped into a hidden folder
-// beside path, the one there renamed out into that folder, so a running app
-// is never written into, and the new one renamed in, then the folder
-// removed, and the sum written. Its directory must be there, as the lock
-// beside the app makes it.
+// writeApp never writes into the app there, which may be running: it renames it
+// out and the new one in. path's directory must exist.
 func writeApp(zipped []byte, path string, rename func(oldpath, newpath string) error) error {
 	sum := sumOf(zipped)
 	if current(path, sum) {
@@ -300,8 +240,6 @@ func writeApp(zipped []byte, path string, rename func(oldpath, newpath string) e
 	return nil
 }
 
-// swapIn renames the app at path out, to aside, where there's one, then the
-// one fresh in to path, renaming the one aside back where that fails.
 func swapIn(fresh, path, aside string, rename func(oldpath, newpath string) error) error {
 	err := rename(path, aside)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -320,24 +258,19 @@ func swapIn(fresh, path, aside string, rename func(oldpath, newpath string) erro
 	return nil
 }
 
-// current reports whether the app at path is the one zipped with the given
-// sum: the sum beside it is that, and its executable is there to be run.
 func current(path, sum string) bool {
 	held, err := os.ReadFile(sumPath(path))
 	return err == nil && strings.TrimSpace(string(held)) == sum && runnable(filepath.Join(path, executable))
 }
 
-// sumPath is where the sum of the app at path is kept, beside it.
 func sumPath(path string) string {
 	return filepath.Join(filepath.Dir(path), sumName)
 }
 
-// lockPath is where the lock of the app at path is, beside it.
 func lockPath(path string) string {
 	return filepath.Join(filepath.Dir(path), lockName)
 }
 
-// sumOf is the SHA-256 of zipped, in hex.
 func sumOf(zipped []byte) string {
 	sum := sha256.Sum256(zipped)
 	return hex.EncodeToString(sum[:])

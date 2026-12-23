@@ -15,11 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// keep is how long the tests' writers keep a day's files.
 const keep = 30 * 24 * time.Hour
 
-// write notes each taking in to a writer of the history in dir, by a clock
-// stopped at now, and has it write them all before it returns.
 func write(t *testing.T, dir string, now time.Time, taken ...[]readings.Reading) {
 	t.Helper()
 	w := readings.Open(readings.Files(dir, logs.For("router")), keep, func() time.Time { return now }, nil, nil)
@@ -31,8 +28,6 @@ func write(t *testing.T, dir string, now time.Time, taken ...[]readings.Reading)
 	w.Run(ctx)
 }
 
-// dayLines returns the lines of the plain file of the local day with the
-// given date in dir.
 func dayLines(t *testing.T, dir, date string) []string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, "readings-"+date+".jsonl"))
@@ -118,7 +113,6 @@ func TestAReadingTheHistoryCantHoldIsLoggedOnce(t *testing.T) {
 	}
 }
 
-// linesWith returns the lines of the log that hold text.
 func linesWith(log *logstest.Log, text string) []string {
 	return slices.DeleteFunc(log.Lines(), func(line string) bool { return !strings.Contains(line, text) })
 }

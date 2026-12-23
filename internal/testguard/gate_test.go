@@ -8,9 +8,7 @@ import (
 	"testing"
 )
 
-// The gate records a tree only for a run of every test, the race detector on,
-// so it gives scripts/test-isolated no arguments: neither --quick, which turns
-// the detector off, nor packages, which leave the rest out.
+// Any argument would leave the race detector off or packages out.
 func TestTheGateRunsEveryTestUnderTheRaceDetector(t *testing.T) {
 	script, err := os.ReadFile(filepath.Join(moduleRoot(t), "scripts", "gate"))
 	if err != nil {

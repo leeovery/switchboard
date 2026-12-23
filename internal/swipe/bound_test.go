@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// The read of the setting, with the wait for its output once defaults ends,
-// ends within 2 seconds: the runner's deadline leaves room for that wait.
 func TestTheReadEndsWithinTwoSecondsOutputAndAll(t *testing.T) {
 	const bound = 2 * time.Second
 	if waitDelay <= 0 || waitDelay >= bound {

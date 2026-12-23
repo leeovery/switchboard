@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	// module is switchboard's module path.
 	module      = "github.com/leeovery/switchboard"
 	switchboard = module + "/cmd/switchboard"
 	captureTool = module + "/cmd/capturetool"
@@ -36,9 +35,8 @@ func TestTheCaptureToolBuildsTheCapture(t *testing.T) {
 	}
 }
 
-// imported are the module's packages pkg imports, directly or through
-// others, read from their source: every file of each but its tests, whatever
-// its build constraints, so a build for any platform is among them.
+// Every file but the tests, whatever its build constraints, so every platform's
+// build is covered.
 func imported(t *testing.T, pkg string) map[string]bool {
 	t.Helper()
 	root := moduleRoot(t)
@@ -54,7 +52,6 @@ func imported(t *testing.T, pkg string) map[string]bool {
 	return seen
 }
 
-// imports are the import paths of the Go files in dir, but its tests'.
 func imports(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -82,8 +79,6 @@ func imports(t *testing.T, dir string) []string {
 	return paths
 }
 
-// moduleRoot is the module's root: the directory above this package's, where
-// go test runs its tests, that holds go.mod.
 func moduleRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()

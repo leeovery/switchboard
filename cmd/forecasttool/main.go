@@ -1,20 +1,6 @@
-// Command forecasttool scores switchboard's forecasts of where each
-// account's week runs out against a history: it plays the readings history
-// and the request ledger of a state directory back, as the router took them
-// in, through the router's own state (router.Playback); forecasts each
-// account's week at each hour, as internal/status does from the document the
-// router would have built then; and scores each forecast against when the
-// week reached where its account's room ends, or that it didn't, beside the
-// pace the week's use since it started sets. It's a program of its own,
-// never a switchboard command, as cmd/capturetool is. It reads the state
-// directory and the config file named on its command line alone, with no
-// default for either, so it never reads the real install by accident; it
-// never reads a token, dials the router or touches the network.
-//
-// Usage:
-//
-//	forecasttool --state <dir> --config <file>          the scores as a table
-//	forecasttool --state <dir> --config <file> --json   the scores as JSON
+// Command forecasttool scores switchboard's forecasts against a history played
+// back through the router's own state. It reads only the state directory and
+// config named on its command line, so it never reads the real install.
 package main
 
 import (
@@ -30,8 +16,6 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// logger is the tool's, which the readers of the state directory say what
-// they can't read through.
 var logger = logs.For("forecasttool")
 
 func main() {
@@ -45,23 +29,18 @@ func main() {
 	os.Exit(status)
 }
 
-// logTo starts the tool's logging, to stderr alone: it keeps no log file, as
-// it has no state directory of its own to keep one in.
+// No log file: it has no state directory of its own to keep one in.
 func logTo(stderr io.Writer) {
 	logs.Init(logs.Options{MirrorOnly: true, Mirror: stderr, Command: "forecasttool"})
 }
 
-// errUnnamed is the error of a command line that doesn't name what the tool
-// reads, which it has no default for.
 var errUnnamed = errors.New("is needed, and has no default")
 
-// options are what the command line asks for.
 type options struct {
 	state, config string
 	json          bool
 }
 
-// help is what --help says before the flags.
 const help = `forecasttool plays a state directory's readings history and request ledger
 back through the router's own state, forecasts each account's week at each
 hour as the router would have, and scores each forecast against when the week
@@ -93,10 +72,6 @@ of the state directory, they say on stderr.
 
 `
 
-// run scores the forecasts of the history in the state directory args name,
-// of the accounts their config file configures, read in the home directory
-// homeDir returns, by now's clock, and prints the scores to stdout: as a
-// table, or as JSON with --json.
 func run(args []string, stdout, stderr io.Writer, now func() time.Time, homeDir func() (string, error)) error {
 	o, err := parse(args, stderr)
 	if errors.Is(err, flag.ErrHelp) {
@@ -121,8 +96,6 @@ func run(args []string, stdout, stderr io.Writer, now func() time.Time, homeDir 
 	return writeTable(stdout, r)
 }
 
-// parse reads the command line, refusing one that doesn't name both the
-// state directory and the config file, or names anything more.
 func parse(args []string, stderr io.Writer) (options, error) {
 	var o options
 	flags := flag.NewFlagSet("forecasttool", flag.ContinueOnError)

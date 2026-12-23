@@ -86,8 +86,6 @@ func TestText(t *testing.T) {
 	}
 }
 
-// An address shows with whatever can carry a key hidden: its credentials,
-// its query and its fragment.
 func TestURL(t *testing.T) {
 	tests := []struct {
 		address string
@@ -112,9 +110,6 @@ func TestURL(t *testing.T) {
 	}
 }
 
-// An error quoting a URL, as a URL's parse and an HTTP client's request fail
-// with, quotes it as URL shows it, and so does a wrap made of it after; any
-// other is as it was.
 func TestURLError(t *testing.T) {
 	const address = "https://user:pw@gw.example.com/v1?key=k#f"
 	refused := errors.New("refused")
@@ -147,8 +142,6 @@ func TestURLError(t *testing.T) {
 	}
 }
 
-// parseError is the error parsing address, a URL that doesn't parse, fails
-// with.
 func parseError(t *testing.T, address string) error {
 	t.Helper()
 	_, err := url.Parse(address)

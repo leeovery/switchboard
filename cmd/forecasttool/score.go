@@ -9,29 +9,22 @@ import (
 	"github.com/leeovery/switchboard/internal/score"
 )
 
-// missBy is how far a forecast misses either way before it counts as early or
-// late.
 const missBy = 12 * time.Hour
 
-// usedFrom are where the buckets of how much of its week was used as a
-// forecast was made begin, each running to the next, the last to the whole
-// week.
+// Each bucket runs to the next, and the last to the whole week.
 var usedFrom = [...]float64{0, 0.4, 0.7}
 
-// week is an account's week, known by when it resets.
 type week struct {
 	account string
 	resets  time.Time
 }
 
-// weekOf is the account with the given id's week that resets at resets.
+// UTC, so that one instant is one map key.
 func weekOf(id string, resets time.Time) week {
 	return week{account: id, resets: resets.UTC()}
 }
 
-// forecast is where a week was forecast at an hour to head: how much of it
-// was used then, and when it was to end, at its run-out where it was forecast
-// to run out, else at its reset.
+// ends is its run-out if it was forecast to run out, else its reset.
 type forecast struct {
 	week
 	at   time.Time
@@ -39,26 +32,20 @@ type forecast struct {
 	ends time.Time
 }
 
-// outcomes are what became of the accounts' weeks, as the readings history
-// read them: each week's runs, the first from its start, and another from
-// each time it was reset by hand, in order; and when the history ends.
+// runs are each week's, in order: one from its start, and one from each reset
+// by hand.
 type outcomes struct {
 	runs map[week][]weekRun
 	end  time.Time
 }
 
-// weekRun is a run of a week's use: from when it began, zero for the week's
-// start, and when it reached its floor, zero where it didn't before the next
-// run began.
+// from is zero for the week's start, reached zero if it didn't reach its floor
+// before the next run.
 type weekRun struct {
 	from, reached time.Time
 }
 
-// outcomesOf are what became of the weeks, the windows named key, of the
-// accounts configured, as read, the readings history in the order read, never
-// empty, reads them: a week begins a run afresh where a reading shows it
-// reset by hand since the one before, as score.ResetByHand says, and a run
-// reached its floor where it was first read there, as reachedFloor says.
+// read is in the order read and never empty.
 func outcomesOf(configured config.Accounts, key string, read []readings.Reading) outcomes {
 	reserves := make(map[string]float64, len(configured))
 	for _, a := range configured {
@@ -83,8 +70,6 @@ func outcomesOf(configured config.Accounts, key string, read []readings.Reading)
 	return o
 }
 
-// runsOf are the runs of week k, as o has them: one, from its start, where it
-// has none of its own yet.
 func (o outcomes) runsOf(k week) []weekRun {
 	if runs, ok := o.runs[k]; ok {
 		return runs
@@ -92,8 +77,6 @@ func (o outcomes) runsOf(k week) []weekRun {
 	return []weekRun{{}}
 }
 
-// reach notes that week k was read at its floor at at: where its last run is
-// yet to reach it, that's when it did.
 func (o outcomes) reach(k week, at time.Time) {
 	runs := o.runsOf(k)
 	if last := &runs[len(runs)-1]; last.reached.IsZero() {
@@ -102,26 +85,17 @@ func (o outcomes) reach(k week, at time.Time) {
 	o.runs[k] = runs
 }
 
-// reachedFloor reports whether w, read at at, had reached its floor before it
-// reset, where its account's room ends: used up, or rejected, as score.Spent
-// says, or at its reserve, as score.HeldByReserve says, where the account
-// keeps one, which no global pin spends in a playback.
+// No global pin spends a reserve in a playback.
 func reachedFloor(w quota.Window, reserve float64, at time.Time) bool {
 	return !w.ResetsAt.IsZero() && at.Before(w.ResetsAt) && (score.Spent(w) || score.HeldByReserve(w, reserve))
 }
 
-// outcome is what became of the run of its week a forecast was made in: when
-// the run began, and when it ended, where known says the history tells.
+// known is whether the history tells when the run ended.
 type outcome struct {
 	began, ended time.Time
 	known        bool
 }
 
-// of is what became of the run of its week f was made in, the last to begin
-// by then: it ended when it reached its floor, else at the week's reset. The
-// history doesn't tell where the week was reset by hand before the run
-// reached its floor, which cut it short, or where it ends before the week
-// resets, the run's floor not reached by then.
 func (o outcomes) of(f forecast) outcome {
 	runs := o.runsOf(f.week)
 	i := len(runs) - 1
@@ -138,18 +112,12 @@ func (o outcomes) of(f forecast) outcome {
 	return outcome{began: r.from, ended: f.resets, known: !f.resets.After(o.end)}
 }
 
-// tally is how a set of forecasts scored: how many there were, how far off
-// they were all told, either way, and how many were early and how many late
-// by more than missBy; and how many pairs of them were compared, each of a
-// forecast and the hour before's of its week, moved or not, and how far they
-// moved all told.
 type tally struct {
 	forecasts, early, late, pairs int
 	off, moved                    time.Duration
 }
 
-// add takes in a forecast off by off, later than what came where it's more
-// than none.
+// off is positive for a forecast later than what came.
 func (t *tally) add(off time.Duration) {
 	t.forecasts++
 	t.off += off.Abs()
@@ -161,32 +129,23 @@ func (t *tally) add(off time.Duration) {
 	}
 }
 
-// pair takes in a pair of forecasts compared, the later having moved by
-// moved from the earlier, none where it didn't move.
 func (t *tally) pair(moved time.Duration) {
 	t.pairs++
 	t.moved += moved.Abs()
 }
 
-// scores are the tallies of a set of forecasts by how much of their week was
-// used as they were made, as usedFrom buckets them, and of them all.
 type scores struct {
 	byUse [len(usedFrom)]tally
 	all   tally
 }
 
-// scored is a forecast scored, with when the run of its week it was made in
-// began.
 type scored struct {
 	forecast
 	began time.Time
 }
 
-// scoresOf are how forecasts, made an hour apart in the order made, scored
-// against what became of the runs of their weeks they were made in, as o has
-// it: each made before its run's end, which the history tells, off by how far
-// its end was from that, and compared with the forecast of its run an hour
-// before, where that's among those scored, by how far it moved from it.
+// forecasts must be in the order made: each pairs with its run's forecast an
+// hour before, if that was scored.
 func scoresOf(forecasts []forecast, o outcomes) scores {
 	var s scores
 	before := make(map[string]scored)
@@ -209,8 +168,6 @@ func scoresOf(forecasts []forecast, o outcomes) scores {
 	return s
 }
 
-// bucketOf is the bucket of usedFrom a forecast made with used of its week
-// used falls in.
 func bucketOf(used float64) int {
 	bucket := 0
 	for i, from := range usedFrom {

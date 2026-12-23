@@ -16,15 +16,11 @@ import (
 	"github.com/leeovery/switchboard/internal/sessionhook"
 )
 
-// switchboard is the path setup runs switchboard by, and oldSwitchboard one
-// it ran by before.
 const (
 	switchboard    = "/opt/homebrew/bin/switchboard"
 	oldSwitchboard = "/Users/test/go/bin/switchboard"
 )
 
-// command is the hook's command for the switchboard at path, as JSON writes
-// it.
 func command(path string) string {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
@@ -35,8 +31,6 @@ func command(path string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// ours is switchboard's hook object, running the switchboard at path, as
-// Claude Code writes it, each line indented by indent.
 func ours(indent, path string) string {
 	return indent + "{\n" +
 		indent + `  "type": "command",` + "\n" +
@@ -45,18 +39,13 @@ func ours(indent, path string) string {
 		indent + "}"
 }
 
-// ourGroup is a SessionStart group holding switchboard's hook alone, as
-// Install adds it, at SessionStart's indent.
 func ourGroup(path string) string {
 	return "      {\n        \"hooks\": [\n" + ours("          ", path) + "\n        ]\n      }"
 }
 
-// onlyOurs is the settings Install leaves where there were none.
 var onlyOurs = "{\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n"
 
-// othersBefore and othersAfter are settings with others of the user's,
-// written as Claude Code writes them, keys in no sorted order, before and
-// after Install adds switchboard's hook: only that is new.
+// The keys are in no sorted order, on purpose.
 var (
 	othersHead = `{
   "model": "opus",
@@ -106,36 +95,28 @@ var (
 	othersAfter  = othersHead + ",\n" + ourGroup(switchboard) + othersTail
 )
 
-// session is settings whose SessionStart holds groups.
 func session(groups ...string) string {
 	return "{\n  \"hooks\": {\n    \"SessionStart\": [\n" + strings.Join(groups, ",\n") + "\n    ]\n  }\n}\n"
 }
 
-// group is a SessionStart group holding hooks, each written at its indent.
 func group(hooks ...string) string {
 	return "      {\n        \"hooks\": [\n" + strings.Join(hooks, ",\n") + "\n        ]\n      }"
 }
 
-// matched is a SessionStart group under matcher, as JSON writes it,
-// holding hooks.
 func matched(matcher string, hooks ...string) string {
 	return "      {\n        \"matcher\": " + matcher + ",\n        \"hooks\": [\n" + strings.Join(hooks, ",\n") + "\n        ]\n      }"
 }
 
-// oursCompact is switchboard's hook object, written without spaces.
 var oursCompact = `{"type":"command","command":` + command(switchboard) + `,"timeout":5}`
 
-// usersHook is a SessionStart hook of the user's.
 const usersHook = "          {\n            \"type\": \"command\",\n            \"command\": \"~/bin/notes\"\n          }"
 
 func TestInstall(t *testing.T) {
 	tests := []struct {
 		name string
-		// before is the settings file before Install, or missing where nil.
-		before *string
-		want   string
-		// wantOutcome is what Install says it did, InPlace leaving the file
-		// as it was.
+		// nil means no file.
+		before      *string
+		want        string
 		wantOutcome sessionhook.Outcome
 	}{
 		{name: "missing", want: onlyOurs, wantOutcome: sessionhook.Installed},
@@ -376,7 +357,6 @@ func TestInstallByAPathWithAQuote(t *testing.T) {
 	if !strings.Contains(readFile(t, path), command(quoted)) {
 		t.Errorf("the settings hold\n%s\nwant the command %s", readFile(t, path), command(quoted))
 	}
-	// Found again, by that path or another.
 	for _, again := range []string{quoted, switchboard} {
 		wantOutcome := sessionhook.InPlace
 		if again != quoted {
@@ -504,7 +484,6 @@ func TestInstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 	sessionhook.SetReadFile(t, func(name string) ([]byte, error) {
 		reads++
 		if reads == 2 {
-			// Claude Code writes the file between Install's read and its write.
 			writeFile(t, path, "{\n  \"model\": \"sonnet\"\n}\n", 0o644)
 		}
 		return os.ReadFile(name)
@@ -520,8 +499,6 @@ func TestInstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 	checkNothingLeftBeside(t, path)
 }
 
-// checkNothingLeftBeside checks no file Install wrote beside the settings
-// file at path, to rename into place, is left there.
 func checkNothingLeftBeside(t *testing.T, path string) {
 	t.Helper()
 	left, err := filepath.Glob(filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".*"))
@@ -570,7 +547,6 @@ func TestTheCommandRunsUnderSh(t *testing.T) {
 		t.Errorf("switchboard ran with %q, want %q", got, "hook session-start\n")
 	}
 
-	// One that fails fails no session.
 	writeFile(t, switchboard, "#!/bin/sh\nexit 3\n", 0o700)
 	if err := sh(); err != nil {
 		t.Errorf("sh -c %s, switchboard failing: %v, want it to succeed all the same", sessionhook.Command(switchboard), err)

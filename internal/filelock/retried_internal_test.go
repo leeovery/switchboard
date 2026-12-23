@@ -10,8 +10,7 @@ import (
 
 func TestALockCutShortByASignalIsTriedAgain(t *testing.T) {
 	tests := []struct {
-		name string
-		// answers are what each call of the lock returns, in turn.
+		name      string
 		answers   []error
 		want      error
 		wantCalls int

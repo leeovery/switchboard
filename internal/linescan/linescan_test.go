@@ -15,11 +15,8 @@ import (
 	"github.com/leeovery/switchboard/internal/linescan"
 )
 
-// most is the most of a line the tests' scanners hold, its line ending
-// included.
 const most = 16
 
-// scanned returns the lines s reads, in turn, and how many it passed over.
 func scanned(s *linescan.Scanner) (lines []string, long int) {
 	for s.Scan() {
 		lines = append(lines, string(s.Bytes()))
@@ -27,8 +24,6 @@ func scanned(s *linescan.Scanner) (lines []string, long int) {
 	return lines, s.Long()
 }
 
-// gzipped returns text compressed, as a gzip member, failing t where it can't
-// be.
 func gzipped(t *testing.T, text string) []byte {
 	t.Helper()
 	var member bytes.Buffer
@@ -42,8 +37,6 @@ func gzipped(t *testing.T, text string) []byte {
 	return member.Bytes()
 }
 
-// fileOf returns a file holding text, opened to read, failing t where it
-// can't be: it's closed as t ends.
 func fileOf(t *testing.T, text string) io.Reader {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "lines")
@@ -61,10 +54,9 @@ func fileOf(t *testing.T, text string) io.Reader {
 func TestScanReadsEachLinePassingOverThoseTooLongToHold(t *testing.T) {
 	long := strings.Repeat("x", 100)
 	tests := []struct {
-		name string
-		text string
-		want []string
-		// wantLong is how many lines are passed over.
+		name     string
+		text     string
+		want     []string
 		wantLong int
 	}{
 		{name: "lines ending in a line feed", text: "one\ntwo\n", want: []string{"one", "two"}},
@@ -98,10 +90,8 @@ func TestScanReadsEachLinePassingOverThoseTooLongToHold(t *testing.T) {
 		},
 		{name: "a line of the most last, without its ending", text: "a\n" + strings.Repeat("x", most), want: []string{"a"}, wantLong: 1},
 	}
-	// readers give the text as one reader or another does: whole, a byte at a
-	// time, from a file, each giving the end of the text on a read of its own;
-	// or with its last data its end, as a decompressing reader gives a
-	// stream's last, or decompressed.
+	// Readers differ in whether the end of the text comes on a read of its own or
+	// with the last data, as a decompressing reader gives it.
 	readers := []struct {
 		name string
 		of   func(t *testing.T, text string) io.Reader

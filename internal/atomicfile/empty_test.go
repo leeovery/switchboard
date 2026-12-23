@@ -10,8 +10,7 @@ import (
 
 func TestRemoveIfEmpty(t *testing.T) {
 	tests := []struct {
-		name string
-		// make makes what's at path.
+		name        string
 		make        func(t *testing.T, path string)
 		wantRemoved bool
 		wantThere   bool

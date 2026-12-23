@@ -163,9 +163,6 @@ func TestWritesNoFrameWhereOneNamedHasNoFixture(t *testing.T) {
 	}
 }
 
-// heldAsWritten fails unless dir keeps the fixture called name's frame as
-// it's drawn at its own size: its colours, without the newline after the last
-// row, and its text.
 func heldAsWritten(t *testing.T, dir, name string) {
 	t.Helper()
 	f, err := capture.ByName(name)
@@ -224,7 +221,6 @@ func TestDrawsInTheThemeGiven(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
-		// want is the canvas the frame is painted on, as a background's SGR.
 		want string
 	}{
 		{name: "nord, the frames', unless given", want: "48;2;46;52;64"},
@@ -318,8 +314,6 @@ func TestRefusesAPrintoutFullScreen(t *testing.T) {
 	}
 }
 
-// printout is a printout of usage: the frame of every window, by window, at
-// 160 columns.
 func printout(t *testing.T) capture.Fixture {
 	t.Helper()
 	f, err := capture.ByName("usage-160")
@@ -332,7 +326,6 @@ func printout(t *testing.T) capture.Fixture {
 	return f
 }
 
-// nordFile is Nord's theme file, its 19 base tokens alone.
 const nordFile = `text.primary = #ECEFF4
 text.secondary = #E5E9F0
 text.tertiary = #D8DEE9
@@ -354,7 +347,6 @@ border = #4C566A
 text.on-attention = #ECEFF4
 `
 
-// capturing runs the command with args, returning what it prints.
 func capturing(t *testing.T, args ...string) string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
@@ -364,5 +356,4 @@ func capturing(t *testing.T, args ...string) string {
 	return stdout.String()
 }
 
-// noEnv is an environment without a variable set.
 func noEnv(string) string { return "" }

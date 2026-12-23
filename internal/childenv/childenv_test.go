@@ -107,8 +107,6 @@ func TestBeside(t *testing.T) {
 	}
 }
 
-// writeProgram writes a program at path, making its directory, and returns
-// path.
 func writeProgram(t *testing.T, path string) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -120,8 +118,6 @@ func writeProgram(t *testing.T, path string) string {
 	return path
 }
 
-// link makes a symbolic link at path leading to target, making its
-// directory.
 func link(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

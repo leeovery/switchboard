@@ -11,20 +11,16 @@ import (
 	"github.com/leeovery/switchboard/internal/filelock"
 )
 
-// The bounds on a lock's call: waited is how long one that should wait is
-// watched before it's taken to be waiting, and returned how long one that
-// should return is given to, however busy the machine.
+// returned is generous, for a busy machine.
 const (
 	waited   = 100 * time.Millisecond
 	returned = 10 * time.Second
 )
 
-// lockPath is a path to hold a lock on, in a directory of the test's own.
 func lockPath(t *testing.T) string {
 	return filepath.Join(t.TempDir(), "test.lock")
 }
 
-// openLock opens the file at path, as another holder of its lock would.
 func openLock(t *testing.T, path string) *os.File {
 	t.Helper()
 	f, err := os.Open(path)
@@ -35,22 +31,16 @@ func openLock(t *testing.T, path string) *os.File {
 	return f
 }
 
-// waiting reports whether the call done tells of is still waiting once
-// waited has passed, its error, where it returned, a test error.
 func waiting(t *testing.T, done <-chan error) bool {
 	t.Helper()
 	return !returnsWithin(t, done, waited)
 }
 
-// returns reports whether the call done tells of returns within returned,
-// its error a test error.
 func returns(t *testing.T, done <-chan error) bool {
 	t.Helper()
 	return returnsWithin(t, done, returned)
 }
 
-// returnsWithin reports whether the call done tells of returns within
-// bound, its error a test error.
 func returnsWithin(t *testing.T, done <-chan error, bound time.Duration) bool {
 	t.Helper()
 	select {
@@ -178,9 +168,8 @@ func TestTakeDirLocksTheDirectoryTillItsLetGo(t *testing.T) {
 	}
 }
 
-// TakeDir can't open a directory that isn't there, so it holds nothing to
-// test for: what's caught is a TakeDir that waits, or an unlock that panics,
-// called once or twice.
+// TakeDir of a missing directory holds nothing, so this catches only a wait or
+// a panic.
 func TestTakeDirCarriesOnWithoutALockWhereItCantTakeOne(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "missing")
 	done := make(chan error, 1)
@@ -195,7 +184,6 @@ func TestTakeDirCarriesOnWithoutALockWhereItCantTakeOne(t *testing.T) {
 	}
 }
 
-// mustMake makes the file at path, empty, and returns path.
 func mustMake(t *testing.T, path string) string {
 	t.Helper()
 	if err := os.WriteFile(path, nil, 0o600); err != nil {

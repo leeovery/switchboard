@@ -9,9 +9,8 @@ import (
 	"syscall"
 )
 
-// dupForExec duplicates f's descriptor as one exec leaves open, as dup's
-// copies are. It's read through SyscallConn, as Fd would put the socket in
-// blocking mode.
+// dup's copies are left open across exec. f is read through SyscallConn
+// because Fd would put the socket in blocking mode.
 func dupForExec(f *os.File) (int, error) {
 	raw, err := f.SyscallConn()
 	if err != nil {
@@ -24,9 +23,8 @@ func dupForExec(f *os.File) (int, error) {
 	return fd, dupErr
 }
 
-// listening fails unless the descriptor fd is a stream socket that isn't
-// connected, as a listener is: macOS's getsockopt doesn't say whether a
-// socket listens.
+// macOS's getsockopt doesn't say whether a socket listens, so an unconnected
+// stream socket passes for a listener.
 func listening(fd int) error {
 	kind, err := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_TYPE)
 	switch {
@@ -45,7 +43,6 @@ func closeFD(fd int) {
 	_ = syscall.Close(fd)
 }
 
-// keepFromExec marks the descriptor fd to close on exec, leaving it open.
 func keepFromExec(fd int) {
 	syscall.CloseOnExec(fd)
 }

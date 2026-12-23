@@ -1,27 +1,6 @@
-// Command capturetool draws a fixture of switchboard's dashboard, for the
-// visual capture harness in testdata/vhs: a named, deterministic moment, drawn
-// by the dashboard's own watch model, built through watch.New with every seam
-// faked (internal/capture), or a printout of usage, drawn through the path
-// usage prints through, or setup's screen, by its own model, its steps
-// faked. Or it plays a scenario through the watch model in real time, for
-// the README's demos in demo/: the clock running, the timers
-// firing, and the fake router telling of what its cues have it do. It never
-// dials the router, probes, touches the network, reads or writes the real
-// config, state, prefs or tokens, looks in the themes directory, or runs
-// another process. NO_COLOR draws it without colour, as it does the
-// dashboard. Or it writes the reference frames from their fixtures, as the
-// capture test holds them: every frame a directory keeps, or the ones named.
-//
-// Usage:
-//
-//	capturetool --fixture overview-default-160          full screen, at the terminal's size
-//	capturetool --fixture overview-default-160 --print  its frame as text, at its own size
-//	capturetool --fixture overview-default-160 --print --ansi --size 120x40
-//	capturetool --fixture overview-default-160 --theme amber
-//	capturetool --fixture overview-default-160 --theme ~/themes/lake.theme
-//	capturetool --scenario routing                      played full screen, in real time
-//	capturetool --frames testdata/vhs/reference         every frame it keeps, written afresh
-//	capturetool --frames testdata/vhs/reference usage-160 runway-week-160
+// Command capturetool draws a fixture of switchboard's dashboard with every
+// seam faked: it never dials the router, probes, runs a process, or reads or
+// writes the real config, state or tokens.
 package main
 
 import (
@@ -49,22 +28,16 @@ func main() {
 	}
 }
 
-// options are what the command line asks for.
 type options struct {
 	fixture, scenario string
 	print, ansi       bool
 	size              string
 	theme             string
-	// frames is the directory to write the frames into, and named those
-	// to write, or every one it keeps where none is named.
+	// named are the frames to write: none is every one the directory keeps.
 	frames string
 	named  []string
 }
 
-// run draws the fixture args name, in the theme they name, or without colour
-// where getenv has NO_COLOR set: printed once to stdout with --print, else
-// full screen in the terminal stdout is; or plays the scenario they name, so,
-// full screen; or writes the frames they name.
 func run(args []string, stdout, stderr io.Writer, getenv func(string) string) error {
 	o, err := parse(args, stderr)
 	if errors.Is(err, flag.ErrHelp) {
@@ -94,8 +67,6 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) er
 	return draw(f, o, stdout)
 }
 
-// draw draws the fixture as o asks: printed once to out with --print, else
-// full screen in the terminal out is, as a printout of usage never is.
 func draw(f capture.Fixture, o options, out io.Writer) error {
 	switch {
 	case o.print:
@@ -107,8 +78,6 @@ func draw(f capture.Fixture, o options, out io.Writer) error {
 	}
 }
 
-// play plays the scenario o names, full screen in the terminal out is, in
-// the theme o names, or without colour where getenv has NO_COLOR set.
 func play(o options, out io.Writer, getenv func(string) string) error {
 	s, err := capture.ScenarioNamed(o.scenario)
 	if err != nil {
@@ -125,10 +94,8 @@ func play(o options, out io.Writer, getenv func(string) string) error {
 	return fullScreen(s.Model(), out, "a scenario plays full screen: it needs a terminal")
 }
 
-// themeOf is the theme --theme names, as an input, never looked for in the
-// themes directory: a built-in, by its slug, or the theme in the file at a
-// path, as one written and not yet put there, whatever it's named. One that
-// doesn't load is an error, never a theme drawn in its place.
+// themeOf never looks in the themes directory, which is the user's: a theme is a
+// built-in's slug or a file's path.
 func themeOf(arg string) (theme.Theme, error) {
 	if strings.ContainsRune(arg, filepath.Separator) || strings.HasSuffix(arg, ".theme") {
 		t, err := theme.ReadFile(arg)
@@ -148,10 +115,8 @@ func themeOf(arg string) (theme.Theme, error) {
 	return t, nil
 }
 
-// writeFrames writes the frames o names into its directory from their
-// fixtures, in the frames' theme and in colour whatever NO_COLOR says, or
-// every frame the directory keeps where o names none, saying each it writes
-// on out. A name with no fixture is an error before any is written.
+// writeFrames ignores NO_COLOR, on purpose: frames are always in colour. A name
+// with no fixture fails before any is written.
 func writeFrames(o options, out io.Writer) error {
 	names := o.named
 	if len(names) == 0 {
@@ -182,9 +147,6 @@ func writeFrames(o options, out io.Writer) error {
 	return nil
 }
 
-// parse reads the command line, refusing a fixture and a scenario both, what
-// only --print takes without it, and anything beside --frames but the names
-// of the frames it writes.
 func parse(args []string, stderr io.Writer) (options, error) {
 	var o options
 	flags := flag.NewFlagSet("capturetool", flag.ContinueOnError)
@@ -217,9 +179,6 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	return o, nil
 }
 
-// framesOnly is o with the frames named after --frames, which takes no other
-// flag: the frames are written as the test holds them, in their own theme,
-// at their own sizes.
 func framesOnly(o options, flags *flag.FlagSet) (options, error) {
 	var others []string
 	flags.Visit(func(f *flag.Flag) {
@@ -234,8 +193,6 @@ func framesOnly(o options, flags *flag.FlagSet) (options, error) {
 	return o, nil
 }
 
-// printFrame writes the fixture's frame to out, as a terminal of the size asked
-// shows it: as text alone, or with --ansi, in colour.
 func printFrame(f capture.Fixture, o options, out io.Writer) error {
 	size := f.Size
 	if o.size != "" {
@@ -252,9 +209,6 @@ func printFrame(f capture.Fixture, o options, out io.Writer) error {
 	return err
 }
 
-// fullScreen runs m full screen in the terminal out is, at whatever size it
-// gives, until q; where out is no terminal, it fails, saying so as refusal
-// does.
 func fullScreen(m tea.Model, out io.Writer, refusal string) error {
 	if file, ok := out.(term.File); !ok || !term.IsTerminal(file.Fd()) {
 		return errors.New(refusal)
@@ -266,7 +220,6 @@ func fullScreen(m tea.Model, out io.Writer, refusal string) error {
 	return nil
 }
 
-// parseSize reads a terminal's size given as WxH, such as 160x34.
 func parseSize(s string) (watch.Size, error) {
 	w, h, cut := strings.Cut(s, "x")
 	width, wErr := strconv.Atoi(w)
