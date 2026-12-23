@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"time"
+
+	"github.com/leeovery/switchboard/internal/quota"
 )
 
 // Chooser picks the account a routed request goes out on.
@@ -101,6 +103,9 @@ type Attempt struct {
 	// Why says what went wrong on the account, as the reason for moving on
 	// from it gives it, such as "hit its limit".
 	Why string
+	// Until is, at its limit, when the account has room again, as its answer
+	// says: zero where it doesn't say.
+	Until time.Time
 }
 
 // remembered reports whether the request's session is remembered on the
@@ -130,6 +135,21 @@ func (r Request) attempt(id string) (Attempt, bool) {
 	return r.Tried[i], true
 }
 
+// Soonest is the limit of the account that can take a request soonest, of
+// those it's known of, whose ids are Of's.
+type Soonest struct {
+	quota.Limit
+	Of []string
+}
+
+// replaces reports whether the client of the answer of the account with the
+// given id, at its limit till own, is told of s instead. A sooner time always
+// is. A later one is only where that account is among s's: its own time is
+// then no sooner than s's, whatever its answer says.
+func (s *Soonest) replaces(account string, own time.Time) bool {
+	return s.Until.Before(own) || s.Until.After(own) && slices.Contains(s.Of, account)
+}
+
 // Choice is the account a request goes out on, and briefly why, for the log.
 type Choice struct {
 	Account string
@@ -143,10 +163,12 @@ type Choice struct {
 	// account the router can send on will take it.
 	NoRoom bool
 	// Reserved is set when the request goes out on no account, as every one
-	// it could fall back to is held back by its reserve alone. Back is when
-	// the first of them has room again, zero when that isn't known.
+	// it could fall back to is held back by its reserve alone.
 	Reserved bool
-	Back     time.Time
+	// Soonest is when an account of the request's pool can take the request,
+	// when NoRoom is set, whether the request was tried there or not: nil
+	// where that isn't known of any.
+	Soonest *Soonest
 	// Closed is set when the request goes out on no account, as none in its
 	// pool will take it, and its client's account, which it would fall back
 	// to last, isn't in the pool: switchboard answers it as at a limit,

@@ -75,10 +75,15 @@ type Provider interface {
 	// throttled or its token refused, or the response is the client's as it
 	// came.
 	Classify(status int, h http.Header) quota.Outcome
-	// MarkLimited sets the headers with which the upstream refuses a request
-	// over its account's limit, until until, or until a time unknown when
-	// that's zero, as the client reads a limit off them.
-	MarkLimited(h http.Header, until time.Time)
+	// MarkLimited sets h, the headers of an answer refusing a request over its
+	// account's limit, to say so, but not till when: the client shows the
+	// answer's message.
+	MarkLimited(h http.Header)
+	// RestateLimit rewrites h, the headers of an answer refusing a request, to
+	// give the limit l, as of now, in place of any they give, each part the
+	// client reads of a limit agreeing with the others: the client shows the
+	// limit, and till when it holds, in place of the answer's message.
+	RestateLimit(h http.Header, l quota.Limit, now time.Time)
 	// ErrorMessage returns the message of the error a response's body holds,
 	// with token and anything else shaped like one hidden, or "" when it
 	// holds none.

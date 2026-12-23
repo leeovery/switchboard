@@ -266,7 +266,6 @@ func TestAChoiceIsMadeAgainOnProbesThatEndedSinceItWasMade(t *testing.T) {
 
 func TestAnOverturnedDecisionIsLoggedByEachPartThatChanged(t *testing.T) {
 	was := decision{account: "work", reason: reasonNew, afresh: true}
-	back := start.Add(time.Hour)
 	tests := []struct {
 		name string
 		d    decision
@@ -287,11 +286,6 @@ func TestAnOverturnedDecisionIsLoggedByEachPartThatChanged(t *testing.T) {
 			name: "whether reserves alone hold it back, alone",
 			d:    decision{account: "work", reason: reasonNew, afresh: true, reserved: true},
 			want: []any{"reserved", true, "reserved_before", false},
-		},
-		{
-			name: "when the reserves let go, alone",
-			d:    decision{account: "work", reason: reasonNew, afresh: true, back: back},
-			want: []any{"back", back, "back_before", time.Time{}},
 		},
 		{
 			name: "what held the request back, and which limit",

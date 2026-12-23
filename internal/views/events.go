@@ -231,10 +231,15 @@ func capUse(e status.Event) float64 {
 }
 
 // loggedLimit tells of an account reaching its limit: "its 5-hour window,
-// till 23:58", in the windows it began with, and the sessions it moved.
+// till 23:58", in the windows it began with, those it lifts off at other times
+// apart, "its 5-hour window, till 19:00, and its Fable week window, till Sat
+// 14:00", when its account is back said first, and the sessions it moved.
 func loggedLimit(e status.Event, f eventFact, at time.Time) (status.Words, status.Words) {
-	what := its(f.windows, "its limit") + till(e.Until, at)
-	return account(e.Account), append(clause(what), moving(f, false)...)
+	said := make([]string, len(f.lifts))
+	for i, l := range f.lifts {
+		said[i] = its(l.windows, "its limit") + till(l.at, at)
+	}
+	return account(e.Account), append(clause(strings.Join(said, ", and ")), moving(f, false)...)
 }
 
 // loggedRefusal tells of the upstream refusing an account's requests: "its

@@ -567,7 +567,10 @@ func TestAPoolWithNoAccountToTakeARequestIsAnsweredBySwitchboardWhileAnotherCarr
 				t.Errorf("Acme's request was answered %s, want switchboard's rate limit error saying %q", body, want)
 			}
 			if got := w.Header().Get("Anthropic-Ratelimit-Unified-Status"); got != "rejected" {
-				t.Errorf("Acme's answer's unified status is %q, want rejected, as Claude Code reads a limit off it", got)
+				t.Errorf("Acme's answer's unified status is %q, want rejected", got)
+			}
+			if got := w.Header().Get("Anthropic-Ratelimit-Unified-Representative-Claim"); got != "" {
+				t.Errorf("Acme's answer claims the limit %q, want none: no reset puts it right, and Claude Code would show it in place of why", got)
 			}
 			if sent := upstream.sent(); len(sent) > 0 {
 				t.Errorf("Acme's request went out on %q, want none: its client's own token is Default's", sent)

@@ -900,7 +900,7 @@ func (d Document) reachedIn(a Account, w quota.Window, now time.Time) time.Time 
 // started, and by now: an older limit's event says nothing of when w
 // reached it.
 func (d Document) limitOf(a Account, w quota.Window, now time.Time) (Event, bool) {
-	if l := a.Limit; l.ID != 0 && l.holds(now) && (len(l.Windows) == 0 || slices.Contains(l.Windows, w.Key)) {
+	if a.Limit.ID != 0 && a.Limit.Bars(now, is(w.Key)) {
 		return d.LimitEvent(a, now)
 	}
 	start, _, spanned := w.Span()

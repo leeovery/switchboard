@@ -69,10 +69,8 @@ type decision struct {
 	noRoom bool
 	// reserved is set when the request goes out on no account, as every one
 	// it could fall back to is held back by its reserve alone, which the
-	// router never spends; back is when the first of them is let go, zero
-	// when that isn't known.
+	// router never spends.
 	reserved bool
-	back     time.Time
 	// closed is set when the request goes out on no account, as none in its
 	// pool will take it, and its client's account isn't in the pool.
 	closed bool
@@ -130,7 +128,7 @@ type decision struct {
 // take the request, says what held the request back there, as forcedOff
 // does.
 func decide(s situation) decision {
-	s.accounts = s.accounts.spend(s.req.Pin).spend(s.pin.Accounts...)
+	s.accounts = s.spending()
 	d := s.choose()
 	if s.compacted(d) {
 		d = s.atCompaction(d)
@@ -139,6 +137,19 @@ func decide(s situation) decision {
 		d.reason = status.PassingOver(d.reason, d.passedOver)
 	}
 	return d
+}
+
+// spending is the view of the accounts with the reserves of those the
+// session's own pin and the pool's name spent.
+func (s situation) spending() view {
+	return s.accounts.spend(s.req.Pin).spend(s.pin.Accounts...)
+}
+
+// soonest is the limit of the account that can take the request soonest, as
+// the view's soonest has it, of the accounts as decide chooses among them: a
+// pin gives way at a limit, so every one in the pool counts, pinned or not.
+func (s situation) soonest() *Soonest {
+	return s.spending().soonest()
 }
 
 // atCompaction judges moving the session from where d keeps it, at the first
@@ -378,11 +389,9 @@ func (s situation) noRoom() decision {
 		d.account = id
 		return d
 	}
-	if back, held := s.accounts.letGo(); held {
-		d.reserved, d.back = true, back
-		return d
-	}
 	switch {
+	case s.accounts.reserving():
+		d.reserved = true
 	case s.accounts.has(s.req.Client):
 		d.account = s.req.Client
 	case !s.accounts.pooled(s.req.Client):

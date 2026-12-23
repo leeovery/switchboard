@@ -122,9 +122,13 @@ type Candidate struct {
 // window that has reset since it was read counts as fresh. An account without
 // windows isn't available: nothing is known about it.
 func Available(windows []quota.Window, reserve float64, applies func(key string) bool, now time.Time) bool {
-	return len(windows) > 0 && !slices.ContainsFunc(windows, func(w quota.Window) bool {
-		return applies(w.Key) && (Spent(w) || HeldByReserve(w, reserve)) && !w.ResetBy(now)
-	})
+	return len(windows) > 0 && !slices.ContainsFunc(windows, func(w quota.Window) bool { return Keeps(w, reserve, applies, now) })
+}
+
+// Keeps reports whether w keeps its account from taking a request, as
+// Available judges each of the account's windows.
+func Keeps(w quota.Window, reserve float64, applies func(key string) bool, now time.Time) bool {
+	return applies(w.Key) && (Spent(w) || HeldByReserve(w, reserve)) && !w.ResetBy(now)
 }
 
 // AtReserve returns the keys of the windows, in the order given, that the

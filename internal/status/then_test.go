@@ -542,6 +542,17 @@ func TestTheHoldsTheRouterToldOf(t *testing.T) {
 			want: []status.Span{{Kind: status.WasLimited, From: at(1, 14, 20), Until: at(1, 14, 40), Windows: []string{"5h"}}},
 		},
 		{
+			name: "a limit lifting off one window sooner than another, a span each window, till it lifts off it",
+			events: []status.Event{{
+				At: at(1, 14, 20).UTC(), Kind: status.EventLimit, Account: "work", Windows: []string{"5h", "7d_oi"},
+				Until: at(5, 21, 0).UTC(), Resets: map[string]time.Time{"5h": at(1, 17, 10).UTC()}, Limit: 4,
+			}},
+			want: []status.Span{
+				{Kind: status.WasLimited, From: at(1, 14, 20), Until: at(1, 17, 10), Windows: []string{"5h"}},
+				{Kind: status.WasLimited, From: at(1, 14, 20), Until: at(5, 21, 0), Windows: []string{"7d_oi"}},
+			},
+		},
+		{
 			name:   "a cap, which the readings show",
 			events: []status.Event{{At: at(1, 14, 31).UTC(), Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Until: at(1, 17, 10).UTC(), Reserve: 0.1}},
 			want:   []status.Span{{Kind: status.WasCapped, From: at(1, 14, 31), Until: at(1, 17, 10), Windows: []string{"5h"}}},
@@ -756,6 +767,17 @@ func TestWhenAHoldBeganByItsEventAndByItsReadings(t *testing.T) {
 			name: "a window read spent, its limit's event and its reading agreeing", account: spent,
 			events: []status.Event{{At: at(1, 14, 20).UTC(), Kind: status.EventLimit, Account: "work", Windows: []string{"5h"}, Until: at(1, 17, 10).UTC(), Limit: 4}},
 			read:   spentRead, kind: status.WasLimited, event: at(1, 14, 20), then: at(1, 14, 20),
+		},
+		{
+			name: "a window read spent, a limit that lifted off it before holding a model's own week on", account: spent,
+			events: []status.Event{
+				{At: at(1, 14, 20).UTC(), Kind: status.EventLimit, Account: "work", Windows: []string{"5h"}, Until: at(1, 17, 10).UTC(), Limit: 4},
+				{
+					At: at(1, 10, 0).UTC(), Kind: status.EventLimit, Account: "work", Windows: []string{"5h", "7d_oi"},
+					Until: at(5, 21, 0).UTC(), Resets: map[string]time.Time{"5h": at(1, 12, 10).UTC()}, Limit: 3,
+				},
+			},
+			read: spentRead, kind: status.WasLimited, event: at(1, 14, 20), then: at(1, 14, 20),
 		},
 		{
 			name: "a window every model shares joining the limit of a model's own week reached the day before", account: fableSpent,

@@ -47,8 +47,8 @@ claude ──▶ switchboard ──▶ Anthropic
   refusal, and the session carries on there.
 - The account that hit the limit sits out until the reset that Anthropic gives, then takes new
   sessions again.
-- When every account is out, Claude Code shows the usual limit message, the same one you'd see on a
-  single account.
+- When every account is out, Claude Code shows the usual limit message, with the time the first
+  account in the pool has room again.
 
 ## Good to know
 
@@ -63,8 +63,8 @@ claude ──▶ switchboard ──▶ Anthropic
   before it resets, new sessions go to another account. After Claude Code compacts a
   conversation, the session can move to an account whose week would otherwise reset with room
   unused.
-- Nothing moves across a pool. If every account in a pool is out, work there waits for a reset,
-  while other pools carry on.
+- Nothing moves across a pool. If every account in a pool is out, work there waits for the first
+  of them to reset, while other pools carry on.
 - A pin overrides the router's choice until its account hits a limit.
 
 ## Reference
@@ -79,7 +79,7 @@ What the router does with each answer that refuses a request, its own reads of u
 | The request is refused (403) | Sends the request on another account. The refused account sits out that model family for ten minutes. |
 | A read of usage is refused: the token (401), or the login of an ended subscription (403) | Sends nothing on that account until a read comes back clean. If Anthropic refused the reads of every account in the pool, the request goes out on the token Claude Code holds, for Anthropic to refuse it. The account's sessions move, and Σ pool leaves out the account's room. See [Troubleshooting: an account's token or subscription](troubleshooting/tokens.md). |
 | Too many requests, with no usage figures at all | Passes the refusal to Claude Code at once, unchanged. |
-| No account has room | Reads any account that looks full once more, then gives Claude Code a limit refusal. |
+| No account has room | Reads any account that looks full once more. Then it gives Claude Code a limit refusal, with the soonest reset in the pool. |
 | Every account refused the request | Answers 502 with the reason from Anthropic, and tells Claude Code not to retry. |
 
 Every flag is in [Commands](commands.md), and the full rules for choosing an account are in

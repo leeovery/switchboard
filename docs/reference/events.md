@@ -95,7 +95,8 @@ Once the move is done, an event of these kinds without a pool is in the first po
 | `held` | string | On `restart` only, why the binary the router would become refuses to start. That puts off the restart. It isn't a [hold](../glossary.md). |
 | `windows` | list of strings | The keys of the windows the event is of. |
 | `joined` | object | On `limit` or `cap`, when each window joined it after it began, by key. |
-| `until` | time | When a limit, cap, refusal or hold ends, or a window runs out or resets. |
+| `until` | time | When a limit, cap, refusal or hold ends, or a window runs out or resets. A limit in several windows ends when the last one resets. |
+| `resets` | object | On `limit`, when it lets each window go, by key, if that comes before `until`. |
 | `since` | time | When the rate of a `pressure` event is measured from. On a `held` event of a hold from before this event existed, when the hold began. |
 
 | Kind | `reason` holds |
@@ -111,6 +112,11 @@ Once the move is done, an event of these kinds without a pool is in the first po
 - **`until`** is brought forward to the lift if a limit or a refusal lifts early. A `held` event
   gets an `until` only if its hold lifts in the same run of the router, within 8 days. The
   `until` is the time of the `room` event that tells of the lift.
+- **An account can take other models before a limit's `until`.** A limit on the Fable week alone
+  never keeps them back. A limit on the 5-hour window too keeps them back only until the time
+  `resets` gives for that window.
+- **`resets`** is left out if every window lets go at `until`. It's left out on events from before
+  switchboard recorded it too.
 - **A hold's lift** is the first `room` event of the same account after it, by `at`, with a
   `reason`. If another `held` event of that account comes first, the first hold has no known
   lift. Pair them that way, because a hold across a restart, or longer than 8 days, has no

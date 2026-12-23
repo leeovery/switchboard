@@ -40,7 +40,7 @@ looking at.
 ## Good to know
 
 - When every account in a pool is out, work there waits for a reset rather than spill into another
-  pool.
+  pool. The time Claude Code shows is the soonest reset in that pool.
 - A session keeps the pool it started in. If you fence a folder while a session runs there, exit
   and resume the session to bring it in. If you resume a session in another pool's folder, it runs
   in that pool from then on, and a copy still running elsewhere keeps its old pool.

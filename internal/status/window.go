@@ -436,11 +436,10 @@ type Hold struct {
 	// Every is set when it's held back from every request: at its limit in a
 	// window every model shares, or with a limit naming none.
 	Every bool
-	// limit is when the router's limit lifts, while one holds, and named the
-	// windows it names, none naming every window; spent is when each window
-	// read spent resets, by key, zero where that's unknown.
-	limit time.Time
-	named []string
+	// limit is the router's limit, while one holds, naming the windows it
+	// holds still, none naming every window; spent is when each window read
+	// spent resets, by key, zero where that's unknown.
+	limit Limit
 	spent map[string]time.Time
 }
 
@@ -456,15 +455,11 @@ func (h Hold) Holds(key string) bool {
 // known, and for a window the hold doesn't hold.
 func (h Hold) Lifts(key string) time.Time {
 	reset, spent := h.spent[key]
-	limited := !h.limit.IsZero() && (len(h.named) == 0 || slices.Contains(h.named, key))
-	switch {
-	case spent && reset.IsZero():
+	if spent && reset.IsZero() {
 		return time.Time{}
-	case limited:
-		return score.Later(h.limit, reset)
-	default:
-		return reset
 	}
+	limited, _ := h.limit.Lifts(is(key))
+	return score.Later(limited, reset)
 }
 
 // held returns what holds the account back at its limit at now, as policy
@@ -475,11 +470,10 @@ func (h Hold) Lifts(key string) time.Time {
 // router reckons it: of what holds back every request, where it's held back
 // from every request.
 func (a Account) held(now time.Time, policy score.Policy) (Hold, bool) {
-	h := Hold{spent: make(map[string]time.Time)}
-	if a.Limit.holds(now) {
-		h.limit, h.named, h.Windows = a.Limit.Until, a.Limit.Windows, slices.Clone(a.Limit.Windows)
-	}
-	unnamed := !h.limit.IsZero() && len(h.named) == 0
+	h := Hold{limit: a.Limit.AsOf(now), spent: make(map[string]time.Time)}
+	h.Windows = slices.Clone(h.limit.Windows)
+	limited := h.limit.holds(now)
+	unnamed := limited && len(h.limit.Windows) == 0
 	for _, w := range a.Windows {
 		if score.Project(w, now).Kind != score.Exhausted {
 			continue
@@ -489,7 +483,7 @@ func (a Account) held(now time.Time, policy score.Policy) (Hold, bool) {
 			h.Windows = append(h.Windows, w.Key)
 		}
 	}
-	if h.limit.IsZero() && len(h.spent) == 0 {
+	if !limited && len(h.spent) == 0 {
 		return Hold{}, false
 	}
 	slices.SortStableFunc(h.Windows, func(x, y string) int { return sharedFirst(policy, x, y) })
@@ -503,12 +497,10 @@ func (a Account) held(now time.Time, policy score.Policy) (Hold, bool) {
 // lifted, of what holds back every request where the hold does; zero where
 // one of those lifts at no known time.
 func (h Hold) back(policy score.Policy) time.Time {
-	var last time.Time
-	if !h.limit.IsZero() && (!h.Every || len(h.named) == 0 || slices.ContainsFunc(h.named, policy.IsShared)) {
-		last = h.limit
-	}
+	counts := func(key string) bool { return !h.Every || policy.IsShared(key) }
+	last, _ := h.limit.Lifts(counts)
 	for key, reset := range h.spent {
-		if h.Every && !policy.IsShared(key) {
+		if !counts(key) {
 			continue
 		}
 		if reset.IsZero() {

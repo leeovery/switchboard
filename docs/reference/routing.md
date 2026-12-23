@@ -119,9 +119,24 @@ The table on [Limits and routing](../limits-and-routing.md) gives what the route
 refusal. These are the finer points:
 
 - **A limit keeps back only what it counts.** For example, a limit on the Fable week of an account
-  leaves the sessions there on other models where they are.
+  leaves the sessions there on other models where they are. If a limit names several windows, each
+  one lets go when it resets.
 - **An account comes back early** if a request sent since shows the limit has lifted. That
   happens after you reset a limit by hand on claude.ai.
+- **When every account in the pool is out,** the refusal Claude Code gets is one from Anthropic. The
+  router changes the reset in the refusal to the soonest time an account in the pool can take the
+  request. The limit it names, and the use of each window, become that account's too.
+- **When only reserves are left,** nothing goes to Anthropic. The refusal is from switchboard, with
+  the same soonest time, and Claude Code shows it as a limit. If that time isn't known, Claude Code
+  shows an error from switchboard instead, which says why.
+- **The soonest time counts every account in the pool,** whether the request was tried there or
+  not. If an account is at several limits, it counts from the last of them to reset. If a reserve
+  holds an account back, it counts from when the reserve lets go. So the time can be later than the
+  one Anthropic gave, which covers only the limit the request met.
+- **Some accounts don't count towards the soonest time:** one without a token, one that refused the
+  request, and one whose reset isn't known. If the refusal came from one of these, the router
+  never gives a later time than the refusal did. A refusal that gives the soonest time already, or
+  gives no reset, goes on unchanged.
 - **A 403 never reaches Claude Code,** because Claude Code drops its login on one. The router
   sends the request on another account instead.
 - **A request that every account refused** says more about the request than about the accounts. No

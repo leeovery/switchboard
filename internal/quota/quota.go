@@ -220,9 +220,26 @@ type Outcome struct {
 	// in Sort's order, however little else the response says of them: none
 	// when only its overall verdict says so.
 	Rejected []string
+	// Resets holds, by key, when each window rejected resets, as far as the
+	// answer says.
+	Resets map[string]time.Time
 	// LimitedUntil is when an account whose limit is reached has room again,
 	// as far as the response says, or zero when it doesn't say.
 	LimitedUntil time.Time
+}
+
+// Limit is what keeps an account from taking a request, as the account's own
+// answer refusing the request at its limit would say it.
+type Limit struct {
+	// Until is when the account can take the request, the last of what keeps
+	// it from doing so having lifted.
+	Until time.Time
+	// Window is the key of the window that lifts last, "" where that isn't
+	// known.
+	Window string
+	// Windows are the account's windows that count the request, as last read,
+	// those that keep it from the request rejected.
+	Windows []Window
 }
 
 // Tokens are the tokens an answer counted, as its closing usage gives them:

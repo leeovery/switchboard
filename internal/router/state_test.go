@@ -269,7 +269,7 @@ func TestALimitFromBeforeAResetMadeByHandHoldsInTheWindowsNotReset(t *testing.T)
 			if holds != tt.holds || holds && !slices.Equal(reached.Windows, tt.want) {
 				t.Errorf("limit() = %+v, %t, want it to hold (%t) in %q", reached, holds, tt.holds, tt.want)
 			}
-			if got := s.usage["work"].limited; got.inForce(clock.now) != tt.holds || !slices.Equal(got.windows, tt.want) {
+			if got := s.usage["work"].limited; got.inForce(clock.now) != tt.holds || !slices.Equal(got.Windows, tt.want) {
 				t.Errorf("work's limit is %+v, want it in force (%t) in %q", got, tt.holds, tt.want)
 			}
 			if got := s.view("", opus, clock.now).room("work"); got == tt.holds {
@@ -427,7 +427,7 @@ func TestAnOlderLimitLiftsAsTheReadingsShowItThoughALaterOneHolds(t *testing.T) 
 	if got, want := s.record("work", []quota.Window{fableWeek}, s.mark()), []LimitLifted{{Account: "work", Limit: 1}}; !slices.Equal(got, want) {
 		t.Errorf("the reading tells of %+v lifting, want %+v, the Fable week's limit", got, want)
 	}
-	if got := s.usage["work"].limited; got.id != 2 || !got.inForce(clock.now) {
+	if got := s.usage["work"].limited; got.ID != 2 || !got.inForce(clock.now) {
 		t.Errorf("work holds %+v, want the 5-hour's limit, 2, still in force", got)
 	}
 	if got, _ := s.limit("work", []string{"7d_oi"}, start.Add(72*time.Hour), s.mark()); got.Again || got.Limit == 1 {
