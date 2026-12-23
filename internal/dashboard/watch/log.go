@@ -12,69 +12,45 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// logTab is what the watch holds of the Log: its page, built afresh of what
-// it holds at each change, as builtLog has it, and what each of its builds
-// was last made of; once opened, as the Log first shows, the ledger's lines
-// read for its Requests, and which read it was last built of while hidden,
-// as keptHidden has it, holding none of its lines, over the local days from
-// from, today's grown at each look since and the days before read back as
-// the tables want them, its Events of the events the watch holds, as
-// heldEvents has them; the figures of those days, which their rules say;
-// how many times what it holds has changed, as grown changes it, and of
-// those, how many times what its Requests read has; when each day the
-// Requests await a line on was last read for it; how far back the lines of
-// the filter the page's Reach gives reach, as the days' summaries told; the
-// oldest day the ledger keeps, and the oldest the Events read back to, none
-// known till each is said, and the date of the day both were last said on;
-// whether a read for it is under way, one at a time; whether a failure to
-// say how far back its tables read has been logged, the once; its details
-// card, while it's open; the panel of what a table shows, while f has it
-// open; and its find's walk back through the days.
 type logTab struct {
-	page       dashboard.LogPage
-	lines      views.LogLines
-	built      logBuilt
-	opened     bool
-	read       views.LogRead
-	kept       views.LogGen
-	totals     []views.DayTotals
+	page  dashboard.LogPage
+	lines views.LogLines
+	built logBuilt
+	// Set once the first read has landed.
+	opened bool
+	read   views.LogRead
+	// The read last built of while the Log was hidden.
+	kept   views.LogGen
+	totals []views.DayTotals
+	// held counts every change to what the Log holds, and lined those to what its
+	// Requests read.
 	held       int
 	lined      int
 	awaited    awaitedReads
 	reach      keptReach
 	filedReach filedReach
-	from       views.LedgerDay
-	oldest     views.OldestDay
-	filed      views.OldestDay
-	boundedOn  string
-	reading    bool
-	warned     bool
-	card       logCarding
-	panel      dashboard.LogPanel
-	find       findWalk
+	// The first day the tables span.
+	from views.LedgerDay
+	// oldest is the oldest day the ledger keeps, and filed the oldest the Events
+	// read back to. boundedOn is the date they were last asked for on.
+	oldest    views.OldestDay
+	filed     views.OldestDay
+	boundedOn string
+	reading   bool
+	// A failure to say how far back the tables read is logged once.
+	warned bool
+	card   logCarding
+	panel  dashboard.LogPanel
+	find   findWalk
 }
 
-// openingLog is the Log as it first shows: its columns as the preferences
-// keep them, the lines its filter shows at opening, and every event.
 func openingLog(columns dashboard.LogTicks) logTab {
 	return logTab{page: dashboard.LogPage{Columns: columns, Filter: views.LogOpening()}}
 }
 
-// builtLog is m with the Log's page built at now of what the watch holds,
-// once its first read has landed: its Requests of the lines read and, while
-// the router answers, what the stream tells of those in flight; its Events
-// of the events read; each as its filter has them, over the days from the
-// first read, and made again only as what it's made of changes, as
-// logBuilt has it, its lines held, as Lined holds them; whether the router
-// answers, what the stream tells, which a row in flight is drawn as, and
-// to when the ledger wrote; whether the table shown is at its reach, as
-// atReach has it; on opening, the table shown filled once it fills its
-// view, built as the page shows it, as fills has it; the details card,
-// where it's open, of what it holds; and while it's open, the panel of what
-// a table shows, as builtLogPanel has it. Built, it lets go of the days its
-// tables no longer show, as lettingGo has it, and the events held those
-// before them, as eventsLetGo has it, and is built again of what it holds
-// then.
+// Each table is made again only if its basis has changed. Once built, the Log lets
+// go of the days its tables no longer show, then of the events before them, and
+// builds again of what's left.
 func (m Model) builtLog(now time.Time) Model {
 	if !m.log.opened {
 		return m
@@ -101,10 +77,8 @@ func (m Model) builtLog(now time.Time) Model {
 	return m
 }
 
-// lettingGo is the latest day the Log could span from, as goingFrom has it.
-// It's false while either table is paused, a card or the find is open, or a
-// read for it is under way; or where what the stream tells of holds the
-// Log's days back as of that day, as holdsBack has it.
+// None go while the user holds a place in the Log, as a pause, a card or the find
+// does, nor while a read for it is under way.
 func (t logTab) lettingGo(rows int) (views.LedgerDay, bool) {
 	p := t.page
 	if t.reading || p.Stands[dashboard.LogRequests].Paused() || p.Stands[dashboard.LogEvents].Paused() || t.card.request != nil || t.card.event != nil ||
@@ -115,23 +89,12 @@ func (t logTab) lettingGo(rows int) (views.LedgerDay, bool) {
 	return day, ok && !t.holdsBack(day)
 }
 
-// goingFrom is the day the Log would span from, letting go of those before
-// it. Where its read holds a day that doesn't serve the filter it serves, as
-// serving has it, it's the first from which every day does, as ServedFrom
-// has it, so following, it lets every such day go before reading one again,
-// a table that filled its view from one reading back to fill it again, as
-// spanningFrom unfills it. That's only where the Requests' filter has
-// reach, as views' Reach has it, as they then read back through it to where
-// one read whole holds them; and where nothing the stream tells of holds the
-// days back as of today, as holdsBack has it, as it would hold one read
-// whole from letting go of any. Else it's false, each such day read again,
-// as readRefiltered reads them, as one read whole holds them still. While
-// the Events show, one read whole keeps the days the Requests hidden filled
-// from, where the Log lets them go, its Events filling their view alike,
-// and reads them back through the Requests' filter once they show again.
-// Where every day serves it, it's the day the Log's tables, showing in a
-// view rows rows tall all they show now, span from, as the page's KeptFrom
-// has it: false while the find lands, as its landing may reach back past it.
+// Every day held should serve the filter shown. If one doesn't, the Log lets go of
+// all up to the last such day, and reads back to fill the table again. It does so
+// only where a Log read whole would come to hold the same days: the filter has a
+// reach to stop the read back at, and nothing the stream tells of holds the days
+// back. Otherwise it's false, and each such day is read again. It's false while
+// the find lands too, as that may reach further back.
 func (t logTab) goingFrom(rows int) (views.LedgerDay, bool) {
 	if day, unserved := t.read.ServedFrom(t.serving()); unserved {
 		_, reaches := t.page.Filter.Reach()
@@ -143,30 +106,20 @@ func (t logTab) goingFrom(rows int) (views.LedgerDay, bool) {
 	return t.page.KeptFrom(rows)
 }
 
-// holdsBack reports whether what the stream tells of holds the Log's days
-// back as of the day given, so it lets go of none before it: where a row of
-// its Requests awaits a line filed before the day, or the read holds before
-// it the line of a request the stream tells of, as HoldsTold has it, whose
-// row would await it there, reading it back again.
+// The row of a request the stream tells of would await its line on a day let go,
+// and have it read back again.
 func (t logTab) holdsBack(day views.LedgerDay) bool {
 	return len(t.page.Requests.Awaited(day)) > 0 || t.read.HoldsTold(t.page.Stream, day)
 }
 
-// fills reports whether the table shown is built as the page shows it, so
-// filling its view marks it filled, as Filling has it: the Events, built
-// through their own filter; the Requests where every day the Log's read
-// holds serves the filter it serves, theirs, as requestsFilter then builds
-// them through it. A table built through a filter no longer shown never
-// marks the view filled for the one that is.
+// A table still built through a filter no longer shown must not mark the view
+// filled for the one that is.
 func (t logTab) fills() bool {
 	return t.page.Shown != dashboard.LogRequests || t.served()
 }
 
-// spanningFrom is the Log spanning the days from the one given, a later one
-// than it spans from: its read and the figures of its days holding none of
-// those before, as From has it, what each holds counted changed; and each
-// of its tables unfilled that, as it will show, filled its view from one of
-// those, as Unfilled has it, so it reads back to fill it again.
+// A table that filled its view from a day let go is unfilled, so it reads back to
+// fill it again.
 func (t logTab) spanningFrom(day views.LedgerDay) logTab {
 	t.page = t.page.Unfilled(day)
 	t.from, t.read = day, t.read.From(day)
@@ -176,14 +129,8 @@ func (t logTab) spanningFrom(day views.LedgerDay) logTab {
 	return t
 }
 
-// requestsBuilt is m with the Log's Requests built at now of what it holds,
-// shown or hidden: of the lines read, placed and tabled as views.LogLinesOf
-// has them, each where it was placed before; and, while the router answers,
-// the rows of what the stream tells of those whose lines are yet to come,
-// taken in among them as views.LogLines' Rows has it; each through the
-// filter requestsFilter gives, and made again only as what it's made of
-// changes, as logBuilt has it, so what the stream tells builds nothing of
-// the lines afresh. Where it gives none, nothing's built.
+// The lines are placed apart from the rows, so what the stream tells never places
+// them afresh.
 func (m Model) requestsBuilt(now time.Time) Model {
 	filter, ok := m.log.requestsFilter()
 	if !ok {
@@ -197,14 +144,9 @@ func (m Model) requestsBuilt(now time.Time) Model {
 	return m
 }
 
-// requestsFilter is the filter the Log's Requests are built through, as
-// Through has it: the page's, where every day its read holds serves it;
-// else the one their lines were last tabled through, which each still
-// serves, till those that don't are read again, as readRefiltered reads
-// them, so the Requests show what they showed meanwhile, and never a table
-// through a filter its days don't serve. It's false where their lines were
-// never tabled and the read doesn't serve the page's, as no filter it
-// serves is known.
+// While days that don't serve the page's filter are read again, the Requests keep
+// the filter they were last tabled through, which every day still serves. It's
+// false if they never were.
 func (t logTab) requestsFilter() (views.LogFilter, bool) {
 	f := t.page.Filter
 	if t.built.lines == nil && !t.read.Serves(f) {
@@ -213,10 +155,6 @@ func (t logTab) requestsFilter() (views.LogFilter, bool) {
 	return t.read.Through(f, t.lines.Filter()), true
 }
 
-// linesPlaced is m with the Log's lines placed and tabled at now through
-// the filter given, as views.LogLinesOf has them, each where it was placed
-// before, those it hasn't placed where the stream tells their requests were
-// sent: only as they, or the filter, change.
 func (m Model) linesPlaced(filter views.LogFilter, now time.Time) Model {
 	if basis := m.linesBasis(filter, now); !m.log.built.lines.same(basis) {
 		m.log.lines, m.log.built.lines = views.LogLinesOf(m.log.lines, m.logSources(filter, now)), &basis
@@ -224,9 +162,6 @@ func (m Model) linesPlaced(filter views.LogFilter, now time.Time) Model {
 	return m
 }
 
-// logSources are what the Log's Requests are built from at now, through
-// the filter given: the lines read and, while the router answers, what the
-// stream tells of those in flight.
 func (m Model) logSources(filter views.LogFilter, now time.Time) views.LogSources {
 	t := m.log
 	return views.LogSources{
@@ -234,11 +169,7 @@ func (m Model) logSources(filter views.LogFilter, now time.Time) views.LogSource
 	}
 }
 
-// logEventSources are what the Log's Events are built from at now, through
-// the filter given, heldNow saying which accounts are held now, as their
-// cards read it, nil where nothing built reads a card: of the days its read
-// holds whole alone, as a day held through a filter is to them a day not yet
-// read, as their cards read it.
+// heldNow is nil if nothing built reads an event's card.
 func (m Model) logEventSources(filter views.EventFilter, heldNow func(id string) bool, now time.Time) views.LogEventSources {
 	t := m.log
 	return views.LogEventSources{
@@ -247,8 +178,6 @@ func (m Model) logEventSources(filter views.EventFilter, heldNow func(id string)
 	}
 }
 
-// logStream is what the request stream tells at now, while the router
-// answers: nothing while it doesn't, as the stream isn't live.
 func (m Model) logStream(now time.Time) views.Stream {
 	if !m.answering() {
 		return views.Stream{}
@@ -256,11 +185,8 @@ func (m Model) logStream(now time.Time) views.Stream {
 	return m.traffic.stream(now)
 }
 
-// lookedLog is m with the events held taken in from the document look is a
-// moment of, read from the router from, as looked has it, letting go of
-// those neither the Log nor Runway's LATELY wants at its moment, whatever
-// tab shows, as eventsLetGo has it; and the Log's page built afresh at its
-// moment while the Log shows, so a number a look changes on it brightens.
+// The events are taken in whatever tab shows. The page is built at the look's
+// moment, so a number the look changes brightens.
 func (m Model) lookedLog(look status.Moment, from router.Health) Model {
 	m.events = m.events.looked(look, from, m.answering())
 	m = m.eventsLetGo(look.Now)
@@ -270,26 +196,14 @@ func (m Model) lookedLog(look status.Moment, from router.Health) Model {
 	return m.builtLog(look.Now)
 }
 
-// logFrame is the Log's frame at the size drawn at, which lays its page
-// out: how many lines its view shows, where its card sits, and whether its
-// find has a row.
 func (m Model) logFrame() dashboard.Frame {
 	return dashboard.Frame{Width: m.size.Width, Height: m.size.Height, View: dashboard.Log, Log: m.log.page}
 }
 
-// logRows is how many of the Log's lines its view shows at once, at the
-// size drawn at.
 func (m Model) logRows() int {
 	return m.logFrame().LogRows()
 }
 
-// logKey acts on a key of the Log's, reporting false for a key it doesn't
-// take, or on another tab: [ and ] turn between Requests and Events; ↑ and
-// ↓ choose a line, as Chose has it; end follows again, as esc does while
-// the table shown is paused; esc, while it isn't, lets go of what the
-// filter keeps alone, as Unfiltered has it; enter opens the line chosen's
-// details; s the page of its session, as openLineSession has it; f the
-// panel of what the table shows; and / the find.
 func (m Model) logKey(key string) (Model, tea.Cmd, bool) {
 	if m.shownView() != dashboard.Log {
 		return m, nil, false
@@ -327,20 +241,12 @@ func (m Model) logKey(key string) (Model, tea.Cmd, bool) {
 	return m, nil, true
 }
 
-// scrollLog is m with the Log's table shown scrolled as by says, as Scrolled
-// has it, a page its view's rows.
 func (m Model) scrollLog(by scrollStep) Model {
 	rows := m.logRows()
 	m.log.page = m.log.page.Scrolled(by.rows+by.pages*rows, rows)
 	return m
 }
 
-// logListings are the Log's own keys, in the design's order: [ ] view, in a
-// group of its own; ↑↓ choosing a request or an event, enter opening its
-// details, and paused, end following again, as esc does; then f and /, a
-// group of their own while paused, / working where its find has a row, as
-// LogFinds says; and with a filter on while following, esc clearing it.
-// The key line leaves esc to help.
 func (m Model) logListings() []keyListing {
 	log, p := m.shownView() == dashboard.Log, m.log.page
 	paused := p.Paused()
@@ -357,15 +263,12 @@ func (m Model) logListings() []keyListing {
 	}
 }
 
-// The Log's keys a phone's line keeps, as the key line words them.
 var (
 	logViewKey   = dashboard.Key{Key: "[ ]", Does: "view"}
 	logOpenKey   = dashboard.Key{Key: "enter", Does: "open"}
 	logFollowKey = dashboard.Key{Key: "end", Does: "follow"}
 )
 
-// logChooseKey is ↑↓, choosing a request on Requests and an event on
-// Events.
 func (m Model) logChooseKey() dashboard.Key {
 	if m.log.page.Shown == dashboard.LogEvents {
 		return dashboard.Key{Key: "↑↓", Does: "event"}
@@ -373,9 +276,7 @@ func (m Model) logChooseKey() dashboard.Key {
 	return dashboard.Key{Key: "↑↓", Does: "request"}
 }
 
-// logPhoneKeys are the Log's keys a phone's line keeps, in the frame's
-// order rather than the wide line's: ↑↓, enter open, end follow while
-// paused, and [ ] view.
+// In the design's order for a phone, not the wide line's.
 func (m Model) logPhoneKeys() []dashboard.Key {
 	keys := []dashboard.Key{m.logChooseKey(), logOpenKey}
 	if m.log.page.Paused() {
@@ -384,10 +285,6 @@ func (m Model) logPhoneKeys() []dashboard.Key {
 	return append(keys, logViewKey)
 }
 
-// openLineSession opens the page of the session the Log's line chosen is
-// of, as ChosenSession has it, as s does, as openSession has it, over the
-// Log, which waits under it paused at that line for esc to come back to:
-// nothing where it's of none.
 func (m Model) openLineSession() (Model, tea.Cmd) {
 	id := m.log.page.ChosenSession()
 	if id == "" {

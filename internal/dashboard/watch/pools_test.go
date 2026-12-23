@@ -30,29 +30,18 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The pools of these tests, as shown: Default, unfenced, with three
-// accounts, shown first; and Acme, fenced, with one.
 var (
 	defaultShown = status.ShownPool{ID: "b2n8", Label: "Default", Accounts: 3, Pools: 2}
 	acmeShown    = status.ShownPool{ID: "q7mt", Label: "Acme", Dirs: []string{"~/Code/acme"}, Accounts: 1, Pools: 2}
 )
 
-// testPools are these tests' pools as the config has them, Default's and
-// Acme's.
 var testPools = config.Pools{
 	{ID: "b2n8", Label: "Default"},
 	{ID: "q7mt", Label: "Acme", Dirs: []string{"/home/me/Code/acme"}, WrittenDirs: []string{"~/Code/acme"}},
 }
 
-// poolTurns is a dashboard's pools as the config has them in these tests,
-// read as Config's Turn reads them: the pools and every account, as the
-// config file at path places them, each pool's source by its id, and the
-// router's files of events, nil for none; the grounds of the request ledger,
-// their first pool the one the accounts record notes, as ledgerGrounds
-// takes them, and the accounts removed, as the config file has them, and
-// the ledgers made on them, each of base, as many as made counts, none
-// held; the turns P asked for, each by the pool turned from, and the times
-// the pool shown was read again; and what a turn fails with, where it does.
+// The pools and accounts as the config file at path has them. made counts the
+// ledgers made on the grounds, and err is what a turn fails with.
 type poolTurns struct {
 	t        *testing.T
 	pools    config.Pools
@@ -70,8 +59,6 @@ type poolTurns struct {
 	failure  error
 }
 
-// newPoolTurns is the pools given, placing the accounts given, each read by
-// its source in sources, their config file written.
 func newPoolTurns(t *testing.T, pools config.Pools, accounts config.Accounts, sources map[string]Source) *poolTurns {
 	t.Helper()
 	p := &poolTurns{t: t, pools: pools, accounts: accounts, sources: sources, path: filepath.Join(t.TempDir(), "config.toml")}
@@ -79,10 +66,8 @@ func newPoolTurns(t *testing.T, pools config.Pools, accounts config.Accounts, so
 	return p
 }
 
-// turn gives what's shown of the pool asked for from from, as Config's Turn
-// does: the pool after it, or it again, else, where it's gone, the first;
-// of none shown, the one the verbs act on, as config's Pools Implicit has
-// it, none where every pool is fenced or there are none.
+// Asked again of a pool that's gone, it gives the first. Asked of none, it gives
+// the pool the verbs act on.
 func (p *poolTurns) turn(_ context.Context, from string, ask PoolAsk) (Pooled, error) {
 	if ask == SamePool {
 		p.again++
@@ -104,11 +89,6 @@ func (p *poolTurns) turn(_ context.Context, from string, ask PoolAsk) (Pooled, e
 	return p.pooled(next.ID), nil
 }
 
-// pooled is what's shown of the pool with the given id, as the config
-// stands: its share of the router's events, as the verbs read them, by the
-// one rule the dashboard reads them by; and how the Log reads its work of
-// the request ledger, as poolRead has it, none's of none shown where there
-// are pools.
 func (p *poolTurns) pooled(id string) Pooled {
 	var filed views.Events = events.Empty{}
 	if p.filed != nil {
@@ -136,33 +116,23 @@ func (p *poolTurns) pooled(id string) Pooled {
 	}
 }
 
-// poolRead is how the pool with the given id is read, as the config
-// stands, as the verbs read a pool's, its first pool the ledger's grounds',
-// as ledgerGrounds has them.
 func (p *poolTurns) poolRead(id string) views.PoolRead {
 	return views.PoolRead{ID: id, First: p.ledgerGrounds().First, PoolOf: status.AccountPools(p.accounts, func() identity.Record { return identity.Record{} })}
 }
 
-// ledgerGrounds are the grounds of the request ledger as the config stands,
-// as the dashboard's Turn gives them: its first pool of the pools, as
-// idmove.FirstOf has it of the one the grounds given note, as the accounts
-// record notes it; so the config's first, where it notes none.
 func (p *poolTurns) ledgerGrounds() ledger.Grounds {
 	g := p.grounds
 	g.First = idmove.FirstOf(p.pools, g.First)
 	return g
 }
 
-// changeConfig has the config stand as change leaves it, its file written
-// again.
 func (p *poolTurns) changeConfig(change func(p *poolTurns)) {
 	change(p)
 	p.changes++
 	p.written()
 }
 
-// written writes the config file, last modified as many minutes on as it has
-// changed.
+// Each write is dated a minute later, so its stamp always differs.
 func (p *poolTurns) written() {
 	p.t.Helper()
 	if err := os.WriteFile(p.path, []byte("[[pool]]\n"), 0o600); err != nil {
@@ -174,35 +144,25 @@ func (p *poolTurns) written() {
 	}
 }
 
-// configStamp says how the config stands, as Config's ConfigStamp does.
 func (p *poolTurns) configStamp() filestate.State {
 	return filestate.Of(p.path)
 }
 
-// ofPool is doc, the router's document of the pool with the given id.
 func ofPool(doc status.Document, id string) status.Document {
 	doc.PoolID = id
 	return doc
 }
 
-// The accounts of these tests' pools, as the config has them: Default's
-// three, and Acme's one.
 var (
 	defaultAccounts = config.Accounts{{ID: "work", Label: "Work", Pool: "b2n8"}, {ID: "personal", Label: "Personal", Pool: "b2n8"}, {ID: "side", Label: "Side", Pool: "b2n8"}}
 	acmeAccounts    = config.Accounts{{ID: "k3f9", Label: "Acme 1", Pool: "q7mt"}}
 )
 
-// pooledHarness is a harness of the router's document of Default's three
-// accounts, shown, beside Acme, with the accounts given, whose source reads
-// the router's document of k3f9 alone, or of none where acme gives none, P
-// turning between them.
 func pooledHarness(t *testing.T, acme config.Accounts) (*harness, *fakeSource, *poolTurns) {
 	t.Helper()
 	return pooledHarnessFiled(t, acme, nil)
 }
 
-// pooledHarnessFiled is pooledHarness, the router's files of events those
-// filed, nil for none.
 func pooledHarnessFiled(t *testing.T, acme config.Accounts, filed views.Events) (*harness, *fakeSource, *poolTurns) {
 	t.Helper()
 	h := routedHarness(t, ofPool(routerDocument(three()...), "b2n8"))
@@ -217,13 +177,8 @@ func pooledHarnessFiled(t *testing.T, acme config.Accounts, filed views.Events) 
 	return h, acmeSource, pools
 }
 
-// unpooledAccounts are Default's three accounts as a config without pools
-// has them, placed in none.
 var unpooledAccounts = config.Accounts{{ID: "work", Label: "Work"}, {ID: "personal", Label: "Personal"}, {ID: "side", Label: "Side"}}
 
-// unpooledHarness is a harness of the router's document of the three
-// accounts of a config without pools, showing no pool, its Turn reading the
-// config as it stands.
 func unpooledHarness(t *testing.T) (*harness, *poolTurns) {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -232,10 +187,6 @@ func unpooledHarness(t *testing.T) (*harness, *poolTurns) {
 	return h, pools
 }
 
-// pooledOrNot are the dashboards these tests follow the config of: one of a
-// config with pools, showing Default beside Acme, as pooledHarness has it;
-// and one without them, showing none, as unpooledHarness has it; each with
-// the id of the pool its router's documents are of.
 var pooledOrNot = []struct {
 	name    string
 	harness func(t *testing.T) (*harness, *poolTurns)
@@ -248,9 +199,7 @@ var pooledOrNot = []struct {
 	{name: "without pools", harness: unpooledHarness},
 }
 
-// opened is cfg showing the pool with the given id, as the dashboard opens
-// on it, its ledger one of cfg's, told apart by its address, on the grounds
-// the config gives.
+// The ledger is told apart by its address.
 func (p *poolTurns) opened(cfg Config, id string) Config {
 	p.base, p.removed = cfg.Ledger, cfg.Removed
 	cfg.Ledger, cfg.LedgerGrounds = &configsLedger{Ledger: p.base}, p.ledgerGrounds()
@@ -260,14 +209,10 @@ func (p *poolTurns) opened(cfg Config, id string) Config {
 	return cfg
 }
 
-// titleRow is the screen's title row.
 func (h *harness) titleRow() string {
 	return strings.SplitN(h.view(), "\n", 2)[0]
 }
 
-// P turns to the next pool, its pools read afresh as Turn reads them: the
-// dashboard reads its document, starting with a full read, as it opened,
-// and names it in the title row; and P again turns back to the first.
 func TestPTurnsToTheNextPoolReadingItAfresh(t *testing.T) {
 	h, acme, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -301,8 +246,6 @@ func TestPTurnsToTheNextPoolReadingItAfresh(t *testing.T) {
 	}
 }
 
-// A click on the pool's label in the title row turns to the next pool, as P
-// does, and a click again turns on round to the first.
 func TestAClickOnThePoolsLabelTurnsToTheNextPool(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -329,12 +272,6 @@ func TestAClickOnThePoolsLabelTurnsToTheNextPool(t *testing.T) {
 	}
 }
 
-// A turn starts the view afresh, as a router change does: no session's
-// page, scroll, cursor, routing card, alert, held moment or held session
-// of the pool before carries into the next, and its request stream ends.
-// What's the screen's and the user's stays: the tab shown, the Overview's
-// sections and what each tab shows as the preferences keep it, the size
-// and the preferences being kept.
 func TestATurnStartsTheViewAfresh(t *testing.T) {
 	state := t.TempDir()
 	held, _ := openedOn(t, state, dashboard.Graphs, arrivedAt("0a000001", onTheDay(23, 40, 0)))
@@ -379,8 +316,6 @@ func TestATurnStartsTheViewAfresh(t *testing.T) {
 	}
 }
 
-// A turn ends the request stream of the pool before, and opens the next
-// pool's from its own source.
 func TestATurnEndsThePoolBeforesRequestStream(t *testing.T) {
 	h, acme, _ := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -400,9 +335,6 @@ func TestATurnEndsThePoolBeforesRequestStream(t *testing.T) {
 	}
 }
 
-// Nothing a command of the pool shown before sends back lands once P has
-// turned to another, but what the turn keeps: a write of the preferences,
-// and Bubble Tea's own messages, which pass unstamped.
 func TestNothingOfThePoolBeforeLandsAfterATurn(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -432,10 +364,8 @@ func TestNothingOfThePoolBeforeLandsAfterATurn(t *testing.T) {
 	}
 }
 
-// Nothing of the pool before lands after a turn even where its counters
-// match the fresh model's, as they start where the pool before's started:
-// a tick, the request stream opened, and what it told. Each lands from the
-// pool shown now.
+// A fresh model's counters start where the last pool's did, so a message of the
+// pool before can carry a number the new one expects.
 func TestNothingOfThePoolBeforeLandsWhereItsCountersMatchTheFreshModels(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -489,10 +419,6 @@ func TestNothingOfThePoolBeforeLandsWhereItsCountersMatchTheFreshModels(t *testi
 	}
 }
 
-// The dashboard runs its model as turns runs it, so what a command of the
-// pool shown before sends back once P has turned never lands: a read of
-// Default under way as P turns to Acme, landing after Acme's own, leaves
-// Acme's document on screen.
 func TestTheDashboardRunsItsModelStampedWithThePoolShown(t *testing.T) {
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
@@ -544,8 +470,6 @@ func TestTheDashboardRunsItsModelStampedWithThePoolShown(t *testing.T) {
 	}
 }
 
-// heldSource is a source whose reads find doc once release is closed, as a
-// read under way as P turns.
 type heldSource struct {
 	*fakeSource
 	doc     status.Document
@@ -561,9 +485,6 @@ func (s heldSource) Read(ctx context.Context, _ status.Read) (status.Document, r
 	}
 }
 
-// What the watch's own commands send back is stamped with the pool shown,
-// those of a batch each; Bubble Tea's own pass as they are, as it acts on
-// them itself.
 func TestTheWatchsOwnMessagesAreStampedWithThePoolShown(t *testing.T) {
 	own := func() tea.Msg { return noteMsg{} }
 	if got := stamped(3, own)(); got != (ofTurn{turn: 3, msg: noteMsg{}}) {
@@ -581,8 +502,6 @@ func TestTheWatchsOwnMessagesAreStampedWithThePoolShown(t *testing.T) {
 	}
 }
 
-// P while a turn is under way turns nowhere: a second turns from the pool
-// the first turned to, once it lands.
 func TestPTurnsOnceWhileATurnIsUnderWay(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -594,9 +513,7 @@ func TestPTurnsOnceWhileATurnIsUnderWay(t *testing.T) {
 	}
 }
 
-// A turn that can't tell the pools keeps the pool shown, the key line
-// saying why in a line: the first of the reason's, as a config that can't
-// be read gives several.
+// A config that can't be read gives several lines of reasons.
 func TestATurnThatFailsKeepsThePoolShownSayingWhy(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	pools.failure = errors.New("no config file at ~/.config/switchboard/config.toml: write one such as\n\n[[account]]\nid = \"work\"\n")
@@ -610,9 +527,6 @@ func TestATurnThatFailsKeepsThePoolShownSayingWhy(t *testing.T) {
 	}
 }
 
-// With one pool, P isn't listed, but asks for the next all the same, the
-// pools read afresh: still one, the key line says so, and the pool shown
-// stays; a second added since, P turns to it, and lists P pool from then.
 func TestPTurnsToASecondPoolAddedToAConfigOfOne(t *testing.T) {
 	h, acme, _ := pooledHarness(t, acmeAccounts)
 	pools := newPoolTurns(t, testPools[:1], defaultAccounts, map[string]Source{"b2n8": h.source, "q7mt": acme})
@@ -634,10 +548,6 @@ func TestPTurnsToASecondPoolAddedToAConfigOfOne(t *testing.T) {
 	}
 }
 
-// An empty pool given an account, the router routing it, lists it at the
-// next read, as the config changed: its views drawn, Accounts and Trends
-// listing it, and p, with two, opening the routing card. One whose
-// last account is taken out draws the empty page at the next.
 func TestAnEmptyPoolGivenAnAccountListsItAtTheNextRead(t *testing.T) {
 	h, acme, pools := pooledHarness(t, nil)
 	h.start()
@@ -672,9 +582,6 @@ func TestAnEmptyPoolGivenAnAccountListsItAtTheNextRead(t *testing.T) {
 	}
 }
 
-// An account the config gives a pool that the router hasn't taken up has the
-// page say so, and how to have it taken up; once the router routes it, the
-// views are drawn.
 func TestAnAccountTheRouterHasntTakenUpIsSaidToWaitOnIt(t *testing.T) {
 	h, acme, pools := pooledHarness(t, nil)
 	h.start()
@@ -691,12 +598,8 @@ func TestAnAccountTheRouterHasntTakenUpIsSaidToWaitOnIt(t *testing.T) {
 	}
 }
 
-// configChanged is the restart a router has due once its config changed.
 var configChanged = status.Restart{Reason: status.RestartForConfig, InFlight: 1}
 
-// waitsOnTheRouter fails the test unless h's screen says the pool with the
-// label given waits on the router to take up its accounts, and how to have
-// them taken up, its status line reading line in full.
 func waitsOnTheRouter(t *testing.T, h *harness, label, line string) {
 	t.Helper()
 	view := h.view()
@@ -710,8 +613,6 @@ func waitsOnTheRouter(t *testing.T, h *harness, label, line string) {
 	}
 }
 
-// statusLineOf is the status line of a pool with no accounts on the screen
-// view, as it reads.
 func statusLineOf(view string) string {
 	for l := range strings.Lines(view) {
 		if strings.Contains(l, "  ·  no accounts") {
@@ -721,9 +622,6 @@ func statusLineOf(view string) string {
 	return ""
 }
 
-// refusingSource is a source whose router refuses every read while refusal
-// is set, as it refuses one of a pool it doesn't know, giving its health as
-// it answered.
 type refusingSource struct {
 	*fakeSource
 	refusal *error
@@ -737,10 +635,6 @@ func (s refusingSource) Read(ctx context.Context, r status.Read) (status.Documen
 	return s.fakeSource.Read(ctx, r)
 }
 
-// A pool the router doesn't know, as one added with an account since it
-// started, which it refuses reads of, waits on the router as one it knows
-// and routes none in does: the page says so, not that a read failed; once
-// the router routes it, the views are drawn.
 func TestAPoolTheRouterDoesntKnowWaitsOnIt(t *testing.T) {
 	h, acme, pools := pooledHarness(t, acmeAccounts)
 	refusal := error(router.NeedPool("q7mt", testPools[:1]))
@@ -763,8 +657,6 @@ func TestAPoolTheRouterDoesntKnowWaitsOnIt(t *testing.T) {
 	}
 }
 
-// A refusal after the router was found gone is the router answering: it's
-// lost no more, and the status line says how it stands as it answered.
 func TestARefusalAfterTheRouterWasLostSaysHowItAnswered(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	var refusal error
@@ -784,10 +676,6 @@ func TestARefusalAfterTheRouterWasLostSaysHowItAnswered(t *testing.T) {
 	waitsOnTheRouter(t, h, "Default", "● healthy  ·  restart due (config changed)  ·  no accounts routed yet")
 }
 
-// A pool needed with no router's answer beside it, as a probe in place of
-// the router finds of a pool the config no longer has, is a read that
-// failed, not the router refusing: the pool shown isn't drawn as refused,
-// nor the router as found again.
 func TestAPoolNeededWithNoRoutersAnswerIsAReadThatFailed(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	var refusal error
@@ -806,8 +694,6 @@ func TestAPoolNeededWithNoRoutersAnswerIsAReadThatFailed(t *testing.T) {
 	}
 }
 
-// Another pool's refusal, as of a pool named otherwise, is a read that
-// failed, not the pool shown waiting.
 func TestAnotherPoolsRefusalIsAReadThatFailed(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	refusal := error(router.NeedPool("x9z9", testPools))
@@ -818,9 +704,6 @@ func TestAnotherPoolsRefusalIsAReadThatFailed(t *testing.T) {
 	}
 }
 
-// The other pool removed, the title row names none and P pool goes from the
-// key line: at the next read, as the config changed, and at P, which finds
-// the pool shown alone.
 func TestTheOtherPoolRemovedUnnamesThePoolShown(t *testing.T) {
 	removed := func(p *poolTurns) {
 		p.pools, p.accounts = testPools[:1], defaultAccounts
@@ -842,7 +725,6 @@ func TestTheOtherPoolRemovedUnnamesThePoolShown(t *testing.T) {
 	}
 }
 
-// A pool relabelled is named afresh in the title row at the next read.
 func TestAPoolRelabelledIsNamedAfreshAtTheNextRead(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -856,9 +738,6 @@ func TestAPoolRelabelledIsNamedAfreshAtTheNextRead(t *testing.T) {
 	}
 }
 
-// An account of the pool shown relabelled, or put on another plan, is
-// followed at the next read: the pool shown starts afresh, listing it as
-// the config now has it, its plan priced.
 func TestAnAccountOfThePoolShownChangedIsFollowedAtTheNextRead(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -890,10 +769,6 @@ func TestAnAccountOfThePoolShownChangedIsFollowedAtTheNextRead(t *testing.T) {
 	}
 }
 
-// An account taken out of the config while it's open is named, from the
-// next read, by the accounts removed as the config read has them; and a
-// reserve changed has a ledger made on the new caps, the one before let go:
-// nothing the dashboard holds still holds it.
 func TestAnAccountTakenOutIsNamedAndTheLedgerMadeOnTheConfigReadsCaps(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -917,9 +792,7 @@ func TestAnAccountTakenOutIsNamedAndTheLedgerMadeOnTheConfigReadsCaps(t *testing
 	}
 }
 
-// A re-read finding the ledger's grounds changed alone, every account and
-// pool placed as it was, as the first pool's moved in the accounts record,
-// starts the pool shown afresh on a ledger made on the new grounds.
+// Only the accounts record changes, moving the first pool.
 func TestTheLedgersGroundsChangedAloneStartThePoolShownAfresh(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -932,9 +805,6 @@ func TestTheLedgersGroundsChangedAloneStartThePoolShownAfresh(t *testing.T) {
 	}
 }
 
-// A turn on the grounds the ledger in use was made on keeps it, and what it
-// holds of the days read: P to another pool, and a change to the config
-// that leaves every cap and the first pool as they were, make none.
 func TestATurnOnTheSameGroundsKeepsTheLedgerInUse(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -950,15 +820,12 @@ func TestATurnOnTheSameGroundsKeepsTheLedgerInUse(t *testing.T) {
 	}
 }
 
-// configsLedger is a ledger as a config read has it, told apart by its
-// address, telling where it begins as the ledger it holds does, so a turn
-// built on it asks where the pool shown begins.
+// Told apart by its address. It tells where it begins too, so a turn built on it
+// asks.
 type configsLedger struct {
 	views.Ledger
 }
 
-// FirstDay tells where the ledger held begins, as its LedgerStart does:
-// failing as one holding no day does, where it can't tell.
 func (l *configsLedger) FirstDay(now time.Time) (time.Time, error) {
 	start, ok := l.Ledger.(views.LedgerStart)
 	if !ok {
@@ -967,9 +834,6 @@ func (l *configsLedger) FirstDay(now time.Time) (time.Time, error) {
 	return start.FirstDay(now)
 }
 
-// A change to the config that places nothing otherwise, as a comment
-// written, starts nothing, with pools or without: the pool shown, or none,
-// is read again, as the config file changed, and kept as it is.
 func TestAChangeThatPlacesNothingOtherwiseStartsNothing(t *testing.T) {
 	for _, tt := range pooledOrNot {
 		t.Run(tt.name, func(t *testing.T) {
@@ -988,7 +852,6 @@ func TestAChangeThatPlacesNothingOtherwiseStartsNothing(t *testing.T) {
 	}
 }
 
-// mapped is each of xs as f has it.
 func mapped[T any](xs []T, f func(T) string) []string {
 	out := make([]string, len(xs))
 	for i, x := range xs {
@@ -997,8 +860,6 @@ func mapped[T any](xs []T, f func(T) string) []string {
 	return out
 }
 
-// eventsOf are the accounts the router's events through filed befell, as
-// the dashboard reads them over the week to now.
 func eventsOf(filed views.Events, now time.Time) []string {
 	var befell []string
 	for e := range filed.Between(now.Add(-7*day), now) {
@@ -1007,10 +868,6 @@ func eventsOf(filed views.Events, now time.Time) []string {
 	return befell
 }
 
-// An account moved to the other pool while the pool shown is open is placed
-// anew at the next read: its events go from the pool shown's, and from
-// Runway's LATELY, and Accounts and History list it no more. In the other,
-// they're shown.
 func TestAnAccountMovedToTheOtherPoolIsPlacedAnewAtTheNextRead(t *testing.T) {
 	files := filesOf(events.Line{Event: limitAt(1, past(-2*day), "side"), Run: past(-3 * day)}, events.Line{Event: limitAt(2, past(-day), "work"), Run: past(-3 * day)})
 	h, _, pools := pooledHarnessFiled(t, acmeAccounts, files)
@@ -1045,9 +902,8 @@ func TestAnAccountMovedToTheOtherPoolIsPlacedAnewAtTheNextRead(t *testing.T) {
 	}
 }
 
-// An account added to the other pool, which the router's events name before
-// it's configured, as every pool shows those of an account placed nowhere,
-// never shows in the pool shown from the next read.
+// Every pool shows the events of an account placed nowhere, so they show till it's
+// configured.
 func TestAnAccountAddedToTheOtherPoolNeverShowsInThePoolShown(t *testing.T) {
 	files := filesOf(events.Line{Event: limitAt(1, past(-day), "r5t2"), Run: past(-3 * day)})
 	h, _, pools := pooledHarnessFiled(t, acmeAccounts, files)
@@ -1065,11 +921,6 @@ func TestAnAccountAddedToTheOtherPoolNeverShowsInThePoolShown(t *testing.T) {
 	}
 }
 
-// A re-read that fails is logged, the key line saying nothing of it, and
-// asked again only once the config file changes again: not at a read that
-// finds it as it was. So it is of a dashboard opened on no pool, as the
-// pools couldn't be told, a config they still can't be told of failing to
-// read it.
 func TestAReadAgainThatFailsIsAskedAgainOnlyOnceTheConfigChangesAgain(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -1108,8 +959,6 @@ func TestAReadAgainThatFailsIsAskedAgainOnlyOnceTheConfigChangesAgain(t *testing
 	}
 }
 
-// A change found while a turn is under way isn't dropped as the turn fails:
-// the next read asks for it.
 func TestAChangeFoundDuringATurnIsAskedForOnceItsDone(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -1128,9 +977,6 @@ func TestAChangeFoundDuringATurnIsAskedForOnceItsDone(t *testing.T) {
 	}
 }
 
-// A router that can't tell its pools answers with a document of no pool and
-// no accounts, which leaves the pool shown as the config has it: no empty
-// page.
 func TestADocumentOfNoPoolDrawsNoEmptyPage(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -1141,11 +987,8 @@ func TestADocumentOfNoPoolDrawsNoEmptyPage(t *testing.T) {
 	}
 }
 
-// The pool shown, or none, is read again only where the config changed,
-// with pools or without: never at a read that finds the config file as it
-// was and the accounts as the last read found them. A read finding the
-// router's accounts changed, the config as it was, as the router took one
-// up as it restarted, reads it again and starts nothing.
+// The router can take up an account as it restarts, the config as it was. That
+// reads the pool again and starts nothing.
 func TestThePoolShownIsReadAgainOnlyWhereTheConfigChanged(t *testing.T) {
 	for _, tt := range pooledOrNot {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1175,10 +1018,6 @@ func TestThePoolShownIsReadAgainOnlyWhereTheConfigChanged(t *testing.T) {
 	}
 }
 
-// A dashboard showing no pool, as its pools couldn't be told, reads the pool
-// shown again at a read its source fails with ErrPoolsTold, as at a change
-// to the config, once a read: never at a read failing otherwise, as one
-// saying the pools can't be told.
 func TestAReadTellingThePoolsReadsThePoolShownAgain(t *testing.T) {
 	h, pools := unpooledHarness(t)
 	h.source.router = nil
@@ -1195,11 +1034,6 @@ func TestAReadTellingThePoolsReadsThePoolShownAgain(t *testing.T) {
 	}
 }
 
-// Where the pool shown is read again in vain as the pools are told, as when
-// the config can't be read, the reads telling them ask for it no more, till
-// something it rests on changes: the router going away and telling them
-// again as it comes back, or the config changing. Once the turn can be made,
-// the router telling them again shows the pool.
 func TestPoolsToldInVainAreAskedForAgainOnlyOnceTheyMayBeToldAfresh(t *testing.T) {
 	h, pools := unpooledHarness(t)
 	h.source.router = nil
@@ -1239,9 +1073,6 @@ func TestPoolsToldInVainAreAskedForAgainOnlyOnceTheyMayBeToldAfresh(t *testing.T
 	}
 }
 
-// Where the pool shown is read again in vain as the pools are told, for a
-// reason that may pass, as the router's health not answering the turn in
-// time, the next read telling them asks for it again.
 func TestPoolsToldInVainForAPassingReasonAreAskedForAgainAtTheNextRead(t *testing.T) {
 	h, pools := unpooledHarness(t)
 	h.source.router = nil
@@ -1262,8 +1093,6 @@ func TestPoolsToldInVainForAPassingReasonAreAskedForAgainAtTheNextRead(t *testin
 	}
 }
 
-// P with no pools, though the watch has a Turn to ask, asks for no pool and
-// starts nothing: there's none to turn to.
 func TestPWithoutPoolsTurnsToNone(t *testing.T) {
 	h, pools := unpooledHarness(t)
 	h.start()
@@ -1275,8 +1104,6 @@ func TestPWithoutPoolsTurnsToNone(t *testing.T) {
 	}
 }
 
-// The key line and help list P pool once there's a second pool, after p
-// pin, a phone's line keeping it; never with one pool.
 func TestPPoolIsListedOnceThereIsASecondPool(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -1308,9 +1135,6 @@ func TestPPoolIsListedOnceThereIsASecondPool(t *testing.T) {
 	}
 }
 
-// A pool with no accounts lists its own keys alone, on every tab: tab
-// views, P pool, ? help and q quit. p opens no routing card, nor does a
-// tab's key act; tab still moves between the tabs.
 func TestAPoolWithNoAccountsListsItsKeysAlone(t *testing.T) {
 	h, _, _ := pooledHarness(t, nil)
 	h.start()
@@ -1332,9 +1156,6 @@ func TestAPoolWithNoAccountsListsItsKeysAlone(t *testing.T) {
 	}
 }
 
-// The dashboard's own notifications name the pool shown once there's a
-// second, its label leading the account's title, in the idiom of their
-// words with one pool.
 func TestTheDashboardsNotificationsNameThePoolOnceThereIsASecond(t *testing.T) {
 	h := newHarness(t, sessionAndWeek(0.2, 0.85))
 	cfg := h.config(Size{Width: 150, Height: 50})

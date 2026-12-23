@@ -12,14 +12,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// acmeLately is a session running at the world's now that has run three
-// days, in Acme's pool, as twoPools routes it.
 func (w busyWorld) acmeLately() string {
 	return busySession(busySeat(busyDays-1, 4))
 }
 
-// firstShown shows the view given the first time, and delivers what that
-// starts, till what landed holds as landed says.
 func (h *harness) firstShown(view dashboard.View, landed func(Model) bool) {
 	h.t.Helper()
 	h.model.view = view
@@ -29,9 +25,6 @@ func (h *harness) firstShown(view dashboard.View, landed func(Model) bool) {
 	}
 }
 
-// digestsMovedOn is views' Digests, its digests of the version given, as
-// after the version of a digest's envelope, or of its sessions' states,
-// moves on.
 type digestsMovedOn struct {
 	views.Digests
 	version int
@@ -41,19 +34,6 @@ func (d digestsMovedOn) Version() int {
 	return d.version
 }
 
-// BenchmarkThePooledTabs times the tabs the dashboard builds of the request
-// ledger's digests and summaries on a busy world whose lines record their
-// pools, as newPooledWorld writes it, as the owner meets them: Sessions shown
-// the first time, till its List's first read lands; enter on a session in
-// Accounts' Detail till its page shows its lines, of the session that ran
-// every day of the four weeks, or, in Acme's pool, of one that ran the last
-// three; Accounts shown the first time, till its 12 months' read lands; and
-// Trends alike, WEEK and WHEN YOU WORK shown. Of a world of one pool, and of
-// one of two, read every pool's, as they read before they read the pool
-// shown's alone, then each pool's, by its id, as the dashboard reads it.
-// And the first pass of a ledger opened afresh, as the router's once it
-// restarts, with the digests of the four weeks' ended days due, as once
-// after a digest's version moves on.
 func BenchmarkThePooledTabs(b *testing.B) {
 	one, two := newPooledWorld(b, start, onePool), newPooledWorld(b, start, twoPools)
 	for _, on := range []struct {
@@ -117,10 +97,8 @@ func BenchmarkThePooledTabs(b *testing.B) {
 	})
 }
 
-// splitPools routes a busy world of two pools as twoPools does, but for the
-// session resumed every day of the four weeks: in Default's for its first
-// two, then in Acme's, as once its directory's fence changes, so every
-// digest from then on holds its state shared between them.
+// The session resumed every day is Default's for two weeks, then Acme's, so each
+// later digest holds its state shared between them.
 func splitPools(g, d int) (account, pool string) {
 	if g == busyLong && d >= busyDays/2 {
 		return acmeBusy[0], "q7mt"
@@ -128,8 +106,6 @@ func splitPools(g, d int) (account, pool string) {
 	return twoPools(g, d)
 }
 
-// runningIn are those of the sessions running at the world's now that route
-// routes in the pool with the given id today, as the router lists a pool's.
 func (w busyWorld) runningIn(route busyRouting, pool string) []status.Session {
 	today := busyDays - 1
 	var in []status.Session
@@ -141,14 +117,6 @@ func (w busyWorld) runningIn(route busyRouting, pool string) []status.Session {
 	return in
 }
 
-// BenchmarkASplitSession times, in a busy world of two pools whose longest
-// session was resumed in Acme's after two weeks in Default's, as splitPools
-// routes it, in each pool: Sessions shown the first time, till its List's
-// first read lands, the router listing the pool's sessions running alone;
-// and enter on that session in Accounts' Detail till its page shows its
-// lines. And the first pass of a ledger opened afresh, every digest due, as
-// once after a digest's version moves on, with the bytes its digests and
-// parts files take.
 func BenchmarkASplitSession(b *testing.B) {
 	w := newPooledWorld(b, start, splitPools)
 	for _, pool := range []struct{ name, id string }{{"Default's", "b2n8"}, {"Acme's", "q7mt"}} {
@@ -185,8 +153,6 @@ func BenchmarkASplitSession(b *testing.B) {
 	})
 }
 
-// builtBytes are how many bytes the world's ledger's digests take, and its
-// parts files.
 func (w busyWorld) builtBytes(tb testing.TB) (digests, parts int64) {
 	tb.Helper()
 	err := filepath.WalkDir(ledger.Dir(w.state), func(path string, d fs.DirEntry, err error) error {

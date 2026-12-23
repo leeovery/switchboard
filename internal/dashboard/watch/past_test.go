@@ -20,10 +20,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// daysLedger reads as a request ledger holding the days from first on to
-// today, by the test's clock, each as days holds it by its date, else of no
-// requests, and tells that it begins on first; and notes the day each read
-// of its days was from.
+// A day days doesn't hold has no requests.
 type daysLedger struct {
 	ledger.Empty
 	clock *fakeClock
@@ -53,7 +50,6 @@ func (l *daysLedger) FirstDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// requested is a day of n requests of Opus 5.5 on work, in one session.
 func requested(date string, n int) ledger.Summary {
 	return ledger.Summary{Day: date, Accounts: []ledger.AccountDay{{
 		Account: "work", Sessions: 1, SessionIDs: []string{idD28C},
@@ -61,14 +57,8 @@ func requested(date string, n int) ledger.Summary {
 	}}}
 }
 
-// threeConfigured are the router of three's accounts as configured, work
-// labelled apart from its id.
 var threeConfigured = config.Accounts{{ID: "work", Label: "Work"}, {ID: "personal"}, {ID: "side"}}
 
-// pastHarness is a model of the router of three, configured as
-// threeConfigured, weeks starting on Monday, reading the ledger it returns,
-// which holds days from 2024, and opening on the tab given, in a terminal 160
-// cells wide and 37 tall. It hasn't started.
 func pastHarness(t *testing.T, opening dashboard.View) (*harness, *daysLedger) {
 	t.Helper()
 	h := &harness{t: t, clock: &fakeClock{now: start}, source: &fakeSource{doc: probedWithoutTheRouter()}, notifier: &fakeNotifier{}}
@@ -82,9 +72,6 @@ func pastHarness(t *testing.T, opening dashboard.View) (*harness, *daysLedger) {
 	return h, l
 }
 
-// readingHarness is pastHarness opening on Trends, YEAR and BY MONTH shown,
-// whose page the watch builds of the last 12 months' days it reads. It
-// hasn't started.
 func readingHarness(t *testing.T) (*harness, *daysLedger) {
 	t.Helper()
 	h, l := pastHarness(t, dashboard.Graphs)
@@ -92,8 +79,6 @@ func readingHarness(t *testing.T) (*harness, *daysLedger) {
 	return h, l
 }
 
-// lookAt moves the clock to at, as after a sleep, and fires the tick that
-// was pending, which looks at the router's document there.
 func (h *harness) lookAt(at time.Time) {
 	h.t.Helper()
 	pending, asked := h.lastTick(), len(h.source.asked)
@@ -104,17 +89,14 @@ func (h *harness) lookAt(at time.Time) {
 	}
 }
 
-// todayStart and yearFrom are when today starts, as the clock starts, and
-// the first day read for the last 12 months then, as DaysFrom has it,
-// weeks starting on Monday; and yesterday is the date of the day before.
+// yearFrom is the first day read for the last 12 months, with weeks starting on
+// Monday.
 var (
 	todayStart = dayfile.DayStart(start.Local(), 0)
 	yearFrom   = views.DaysFrom(0, start, time.Monday)
 	yesterday  = dayfile.DateOf(dayfile.DayStart(start.Local(), -1))
 )
 
-// The last 12 months are read once, from their first day read, as DaysFrom
-// has it, then at each look today alone, from its start.
 func TestTheYearIsReadOnceThenTodayAloneAtEachLook(t *testing.T) {
 	h, l := readingHarness(t)
 	h.start()
@@ -129,9 +111,6 @@ func TestTheYearIsReadOnceThenTodayAloneAtEachLook(t *testing.T) {
 	}
 }
 
-// While nothing drawn of the ledger's days shows, none is read. Accounts
-// shown, the year is read, the once; and shown again, the days since a look
-// while it wasn't.
 func TestTheDaysAreReadForNothingThatIsntShown(t *testing.T) {
 	h, l := pastHarness(t, dashboard.Overview)
 	h.start()
@@ -155,8 +134,6 @@ func TestTheDaysAreReadForNothingThatIsntShown(t *testing.T) {
 	}
 }
 
-// The first look on a new day reads from the start of the day before it,
-// whose end the last look didn't see, and YEAR moves on to the new day.
 func TestTheFirstLookOnANewDayReadsTheDayBeforeItToo(t *testing.T) {
 	h, l := readingHarness(t)
 	h.start()
@@ -173,8 +150,6 @@ func TestTheFirstLookOnANewDayReadsTheDayBeforeItToo(t *testing.T) {
 	}
 }
 
-// gridDay is the day with the given date of the Year's grid, reporting false
-// where it has none.
 func gridDay(page views.YearPage, date string) (views.GridDay, bool) {
 	for _, w := range page.Weeks {
 		if i := slices.IndexFunc(w.Days, func(d views.GridDay) bool { return d.Day == date }); i >= 0 {
@@ -184,8 +159,6 @@ func gridDay(page views.YearPage, date string) (views.GridDay, bool) {
 	return views.GridDay{}, false
 }
 
-// begunOn reads as the ledger it holds, but tells that it began on the day
-// with the date given, or fails to with the error given.
 type begunOn struct {
 	*daysLedger
 	began string
@@ -200,9 +173,6 @@ func (l begunOn) FirstDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// YEAR takes the day the ledger began as the ledger tells it, never the
-// first day it holds: of a ledger begun on 15 September that holds nothing
-// before the 20th, BY MONTH's September is from the 15th.
 func TestTheYearTakesTheDayTheLedgerBeganAsTheLedgerTellsIt(t *testing.T) {
 	h, l := readingHarness(t)
 	l.first = "2026-09-20"
@@ -215,9 +185,6 @@ func TestTheYearTakesTheDayTheLedgerBeganAsTheLedgerTellsIt(t *testing.T) {
 	}
 }
 
-// freshLedger reads as the ledger it holds, but tells that it begins on the
-// first day it holds requests on, failing as one that holds nothing does
-// till then.
 type freshLedger struct {
 	*daysLedger
 }
@@ -230,12 +197,6 @@ func (l freshLedger) FirstDay(time.Time) (time.Time, error) {
 	return start, nil
 }
 
-// Trends opened on an empty ledger, as on a fresh install, takes it to begin
-// today, as a read of its days does, so YEAR and Accounts price the plans
-// from today, as history does, not over the 12 months or the week; and,
-// asking again while the ledger holds no day, learns where it began from the
-// read that first finds a request recorded, the day after: BY MONTH's month
-// says it's from that day, and the plans are priced from it.
 func TestTrendsOpenedOnAnEmptyLedgerBeginsTodayTillARequestLands(t *testing.T) {
 	h, l := readingHarness(t)
 	today := dayfile.DateOf(start)
@@ -264,9 +225,6 @@ func TestTrendsOpenedOnAnEmptyLedgerBeginsTodayTillARequestLands(t *testing.T) {
 	pricedFromItsBeginning(t, h, now, tomorrowStart, []ledger.Summary{requested(tomorrow, 10)})
 }
 
-// pricedFromItsBeginning fails the test where YEAR's numbers and Accounts'
-// this week the watch holds don't price the plans as the days given, read at
-// now, do of a ledger begun at began.
 func pricedFromItsBeginning(t *testing.T, h *harness, now, began time.Time, days []ledger.Summary) {
 	t.Helper()
 	in := views.HistoryInput{
@@ -284,7 +242,6 @@ func pricedFromItsBeginning(t *testing.T, h *harness, now, began time.Time, days
 	}
 }
 
-// deref is what p points at, nil where it's nil.
 func deref[T any](p *T) any {
 	if p == nil {
 		return nil
@@ -292,9 +249,6 @@ func deref[T any](p *T) any {
 	return *p
 }
 
-// A ledger that fails to say where it begins, but for holding nothing, has
-// it logged, the once, though the looks after it ask again; and the year
-// read as it would be.
 func TestALedgerThatFailsToSayWhereItBeginsIsLogged(t *testing.T) {
 	tests := []struct {
 		name, day string
@@ -324,8 +278,6 @@ func TestALedgerThatFailsToSayWhereItBeginsIsLogged(t *testing.T) {
 	}
 }
 
-// beginningsUntold is how many times the log warns that the ledger couldn't
-// say where it begins.
 func beginningsUntold(log *logstest.Log) int {
 	n := 0
 	for _, line := range log.Lines() {
@@ -336,9 +288,6 @@ func beginningsUntold(log *logstest.Log) int {
 	return n
 }
 
-// flakyStart reads as the ledger it holds, but fails to say where it begins
-// the first fails times it's asked, as of too many files open, then tells it
-// as the ledger it holds does; and counts the times it's asked.
 type flakyStart struct {
 	*daysLedger
 	fails, asked int
@@ -352,9 +301,6 @@ func (l *flakyStart) FirstDay(now time.Time) (time.Time, error) {
 	return l.daysLedger.FirstDay(now)
 }
 
-// A failure to say where the ledger begins is passing: each look after it
-// asks again, till the ledger says, the failures logged the once; then no
-// look's read asks again.
 func TestALedgerThatFailsToSayWhereItBeginsIsAskedAgainTillItSays(t *testing.T) {
 	log := logstest.Capture(t)
 	h, l := readingHarness(t)
@@ -379,10 +325,6 @@ func TestALedgerThatFailsToSayWhereItBeginsIsAskedAgainTillItSays(t *testing.T) 
 	}
 }
 
-// Learning where the ledger began brightens nothing a look's days didn't
-// change: a look that learns it, of a ledger begun yesterday, and finds
-// nothing new, prices the plans from yesterday, its worth against them
-// rising, but brightens nothing.
 func TestLearningWhereTheLedgerBeganBrightensNothing(t *testing.T) {
 	h, l := readingHarness(t)
 	l.first = yesterday
@@ -404,9 +346,6 @@ func TestLearningWhereTheLedgerBeganBrightensNothing(t *testing.T) {
 	}
 }
 
-// A look that changes today's requests brightens YEAR's figures it changes,
-// drawn before and after at the one moment, in a terminal wide enough for
-// its numbers beside the grid, and BY MONTH's months in view.
 func TestALookThatAddsRequestsTodayBrightensTheYearsFigures(t *testing.T) {
 	h, l := readingHarness(t)
 	today := dayfile.DateOf(start)

@@ -14,10 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The sessions of the pools' projects: Default's in api twenty days back and
-// in web today; Acme's in api five days back and today; and one in api
-// yesterday, routed in Default, then resumed in Acme, as once its
-// directory's fence changes.
+// The last session is routed in Default yesterday, then resumed in Acme, as when
+// its directory's fence changes.
 const (
 	defaultEarly = "e1000000-0000-4000-8000-000000000001"
 	acmeEarly    = "e2000000-0000-4000-8000-000000000002"
@@ -26,8 +24,6 @@ const (
 	defaultWeb   = "e5000000-0000-4000-8000-000000000005"
 )
 
-// inPool are projectAsks' requests, on the account given, routed in the pool
-// with the given id.
 func inPool(lines []ledger.Held, account, pool string) []ledger.Held {
 	for i := range lines {
 		lines[i].Account, lines[i].Pool = account, pool
@@ -35,8 +31,6 @@ func inPool(lines []ledger.Held, account, pool string) []ledger.Held {
 	return lines
 }
 
-// pooledProjects are the lines of the pools' projects, as their sessions
-// have them, a minute apart from each start.
 var pooledProjects = slices.Concat(
 	inPool(projectAsks(defaultEarly, "/code/api", start.Add(-20*day), 1), "work", "b2n8"),
 	inPool(projectAsks(acmeEarly, "/code/api", start.Add(-5*day), 2), "k3f9", "q7mt"),
@@ -46,8 +40,6 @@ var pooledProjects = slices.Concat(
 	inPool(projectAsks(defaultWeb, "/code/web", start.Add(-time.Hour), 1), "work", "b2n8"),
 )
 
-// projectRequests are the requests of each project Projects lists, by its
-// path.
 func projectRequests(h *harness) map[string]int {
 	requests := make(map[string]int)
 	for _, r := range h.model.projects.shown.Page.Rows {
@@ -56,8 +48,6 @@ func projectRequests(h *harness) map[string]int {
 	return requests
 }
 
-// headsBuilt fails the test where the router built no head of each day the
-// given number of days before now's, whose sessions are read from it.
 func headsBuilt(t *testing.T, h *harness, state string, back ...int) {
 	t.Helper()
 	for _, b := range back {
@@ -68,7 +58,6 @@ func headsBuilt(t *testing.T, h *harness, state string, back ...int) {
 	}
 }
 
-// onAccounts are the ids of the accounts a project's page names, sorted.
 func onAccounts(on []views.AccountShare) []string {
 	ids := make([]string, len(on))
 	for i, a := range on {
@@ -78,8 +67,6 @@ func onAccounts(on []views.AccountShare) []string {
 	return ids
 }
 
-// periodRequests are the requests of each session the rows given row, by its
-// id.
 func periodRequests(sessions []views.PeriodSession) map[string]int {
 	requests := make(map[string]int)
 	for _, s := range sessions {
@@ -88,16 +75,8 @@ func periodRequests(sessions []views.PeriodSession) map[string]int {
 	return requests
 }
 
-// Projects, a project's page and its SESSIONS, and the List read the
-// sessions' days of the pool shown's work alone, over 30 days, as its read
-// reads them, each day's head built as the router builds it: a project
-// worked on in two pools shows each pool's work alone, the session split
-// between them its requests in the pool alone, read from its day's lines
-// where its head holds it whole; and the days are read, and a project's
-// WORTH BY charted, from where the pool's work begins, never before, Acme's
-// five days back; and a project's page names the accounts of the pool's work
-// alone. Every pool's read holds every pool's work, from where the ledger
-// begins.
+// Acme's work begins five days back. A session split between the pools is read
+// from its day's lines, as its head holds it whole.
 func TestProjectsAndTheListReadThePoolShownsWorkAlone(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -167,10 +146,6 @@ func TestProjectsAndTheListReadThePoolShownsWorkAlone(t *testing.T) {
 	}
 }
 
-// A P turn on Projects, and on the List, reads the sessions' days afresh in
-// the pool turned to, from where its work begins, keeping the tab, the List
-// shown and the dial's period: their rows, a project's page and the days
-// held are the pool turned to's, none of the pool before.
 func TestAPTurnReadsProjectsAndTheListAfreshInThePoolTurnedTo(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, pooledProjects...)

@@ -29,13 +29,13 @@ func TestNotifications(t *testing.T) {
 		return document(account("work", "Work", session(0.02, 5*time.Hour), week(weekUsed)))
 	}
 	unread := document(unreadable("work", "Work"))
-	// pastTheWarning has the week read at 95%, resetting three minutes after
-	// the clock starts: read again, it's still that reading, of the week
-	// before its reset, as the router keeps it until the account is read again.
+	// The week resets three minutes after the clock starts, but the reading stays
+	// the one before its reset, as the router keeps it till the account is read
+	// again.
 	pastTheWarning := document(account("work", "Work", session(0.02, 5*time.Hour), window("7d", "Week", 0.95, 3*time.Minute)))
 	tests := []struct {
 		name string
-		// reads are read in turn, five minutes apart.
+		// Five minutes apart.
 		reads []status.Document
 		want  []string
 	}{
@@ -184,10 +184,7 @@ func TestRoomAgainIsAnAccountsQuotaBack(t *testing.T) {
 	pinned := builtBy(status.SourceRouter, reserving(account("work", "Work", session(0.95, 3*time.Minute), week(0.5)), 0.1))
 	pinned.Pin = status.Pin{Accounts: []string{"work"}, Since: start.UTC()}
 	tests := []struct {
-		name string
-		// last is the document the account was last read in, as the clock
-		// starts, and this the one it's read in five minutes later, by the
-		// same router.
+		name       string
 		last, this status.Document
 		want       bool
 	}{
@@ -223,9 +220,6 @@ func TestRoomAgainIsAnAccountsQuotaBack(t *testing.T) {
 	}
 }
 
-// A look from another source than the last compares with none: probing
-// can't see the limit the router saw, nor say how a reading of the router's
-// has changed. Its own readings compare from then on.
 func TestNothingIsPostedAcrossAChangeOfSource(t *testing.T) {
 	probed := func(weekUsed float64) status.Document {
 		doc := document(account("work", "Work", session(0.2, 5*time.Hour), week(weekUsed)))
@@ -252,17 +246,11 @@ func TestNothingIsPostedAcrossAChangeOfSource(t *testing.T) {
 	}
 }
 
-// alertsOf are what's posted of this, a look that follows on from last, the
-// look that last read each account, as alerts has it, of one pool.
 func alertsOf(last, this status.Moment, settings config.Notifications) []string {
 	return messagesOf(lastReads{}.with(last, originOf(last, router.Health{})).alerts(this, originOf(this, router.Health{}), settings, ""))
 }
 
 func TestAlertsAtEachHardMomentAgreeWithTheMoment(t *testing.T) {
-	// roomAgain is what's posted at each moment of its document, read as
-	// built, then fetched again with nothing read since; warned is what's
-	// posted of warnings at each moment of its document, its windows read
-	// unused before.
 	roomAgain := map[string][]string{
 		"a week at its reserve when built, then reset":             {"work · work has room again"},
 		"a limit holding, then lifted":                             {"work · work has room again"},
@@ -312,8 +300,6 @@ func TestAlertsAtEachHardMomentAgreeWithTheMoment(t *testing.T) {
 	}
 }
 
-// builtBy is the document source builds as the clock starts of the accounts
-// given, each as it stands then, as AsOf has it.
 func builtBy(source string, accounts ...status.Account) status.Document {
 	doc := status.Document{GeneratedAt: start.UTC(), Source: source}
 	if source == status.SourceRouter {
@@ -325,21 +311,16 @@ func builtBy(source string, accounts ...status.Account) status.Document {
 	return doc
 }
 
-// limitedTo is a held back by the router's limit in the windows given, until
-// lifts after the clock starts.
 func limitedTo(a status.Account, lifts time.Duration, windows ...string) status.Account {
 	a.Limit = status.Limit{ID: 4, Windows: windows, Until: start.Add(lifts).UTC()}
 	return a
 }
 
-// tokenRefused is a whose token the upstream refuses, until lifts after the
-// clock starts.
 func tokenRefused(a status.Account, lifts time.Duration) status.Account {
 	a.Refused = status.Refusal{Until: start.Add(lifts).UTC(), Status: 401}
 	return a
 }
 
-// unused is doc with each of its accounts' windows read unused.
 func unused(doc status.Document) status.Document {
 	doc.Accounts = slices.Clone(doc.Accounts)
 	for i, a := range doc.Accounts {
@@ -352,7 +333,6 @@ func unused(doc status.Document) status.Document {
 	return doc
 }
 
-// messagesOf are what the notices say, in turn.
 func messagesOf(notices []notify.Notice) []string {
 	var messages []string
 	for _, n := range notices {
@@ -364,10 +344,8 @@ func messagesOf(notices []notify.Notice) []string {
 func TestNotificationsAsTheConfigSays(t *testing.T) {
 	const roomAgain = "work · Work has room again"
 	tests := []struct {
-		name     string
-		settings config.Notifications
-		// before and after are how much of the week is used at each read:
-		// the session has no room at the first, and has at the second.
+		name          string
+		settings      config.Notifications
 		before, after float64
 		want          []string
 	}{
@@ -430,7 +408,6 @@ func TestADashboardQuittingPostsNoMore(t *testing.T) {
 	ctx, quit := context.WithCancel(t.Context())
 	h.model = New(ctx, h.config(Size{Width: 80, Height: 24}))
 	h.update(tea.WindowSizeMsg{Width: 150, Height: 50})
-	// The dashboard quits as its first post goes out, which fails with it.
 	h.notifier.then, h.notifier.err = quit, context.Canceled
 	h.start()
 

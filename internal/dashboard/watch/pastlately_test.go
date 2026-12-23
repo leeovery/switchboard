@@ -15,13 +15,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pastLatelyRun is when the router that filed pastLatelyFiles' events
-// started.
 var pastLatelyRun = start.Add(-20 * day)
 
-// pastLatelyFiles are the router's files of events, read on the harness's
-// clock: work at its cap on each of the four days before the clock starts,
-// at noon, and an hour ago.
+// work reaches its cap at noon on each of the four days before, and an hour ago.
 func pastLatelyFiles(clock *fakeClock) *countedFiles {
 	var lines []events.Line
 	for i, d := range []time.Duration{-4*day - time.Hour, -3*day - time.Hour, -2*day - time.Hour, -day - time.Hour, -time.Hour} {
@@ -33,9 +29,6 @@ func pastLatelyFiles(clock *fakeClock) *countedFiles {
 	return files
 }
 
-// pastLatelyHarness is a model of the router's document on Accounts' Detail,
-// whose LATELY reads them, its files of events those given, its dial on the
-// day back from today the count of < given.
 func pastLatelyHarness(t *testing.T, filed views.Events, back int) *harness {
 	t.Helper()
 	h := newHarness(t, routerDocument(three()...))
@@ -45,8 +38,6 @@ func pastLatelyHarness(t *testing.T, filed views.Events, back int) *harness {
 	return h
 }
 
-// steppedBack is m with its dial on today, stepped back by < the count
-// given, as the dial steps it.
 func steppedBack(t *testing.T, m Model, back int) Model {
 	t.Helper()
 	m.period = views.LengthToday.Now()
@@ -60,8 +51,6 @@ func steppedBack(t *testing.T, m Model, back int) Model {
 	return m
 }
 
-// askedLately is m asked for its past LATELY, as askPastLately has it, and
-// what its read sends back, nil where it reads nothing.
 func askedLately(t *testing.T, m Model) (Model, tea.Msg) {
 	t.Helper()
 	m, cmd := m.askPastLately()
@@ -71,9 +60,6 @@ func askedLately(t *testing.T, m Model) (Model, tea.Msg) {
 	return m, cmd()
 }
 
-// landed is m with what a past LATELY's read sent back taken in, as
-// pastLatelyRead has it, and what the read it asks again sends back, nil
-// where it asks none.
 func landed(t *testing.T, m Model, msg tea.Msg) (Model, tea.Msg) {
 	t.Helper()
 	read, ok := msg.(pastLatelyReadMsg)
@@ -87,8 +73,6 @@ func landed(t *testing.T, m Model, msg tea.Msg) (Model, tea.Msg) {
 	return m, cmd()
 }
 
-// heldIDs are the ids of the events m holds for its past LATELY, oldest
-// first, and whether it holds any for the dial's last day.
 func heldIDs(m Model) ([]int, bool) {
 	held, _, ok := m.pastLatelyHeld()
 	var ids []int
@@ -98,10 +82,6 @@ func heldIDs(m Model) ([]int, bool) {
 	return ids, ok
 }
 
-// A past period's LATELY is read once for each last day: the events of the
-// week to the end of it, none after; asked again for the same day, it reads
-// nothing; stepped on to now, nothing; stepped back a day more, it reads
-// that day's.
 func TestPastLATELYIsReadOnceForEachLastDay(t *testing.T) {
 	h := pastLatelyHarness(t, nil, 1)
 	files := pastLatelyFiles(h.clock)
@@ -131,20 +111,15 @@ func TestPastLATELYIsReadOnceForEachLastDay(t *testing.T) {
 	}
 }
 
-// A read the dial has stepped past by the time it lands is dropped, one
-// read under way at a time, what's held kept as it was: where it was asked
-// for another day meanwhile, that day's is read as it lands, unless what's
-// held is of it already.
 func TestAPastLATELYsReadTheDialSteppedPastIsDropped(t *testing.T) {
 	tests := []struct {
 		name string
-		// first is the days back held as the read is asked, 0 for none;
-		// asked the days back it reads; and steps the days back the dial
-		// steps to, each asked for, as it's under way.
+		// In days back, 0 for none held. The dial steps through steps while the
+		// read is under way.
 		first, asked int
 		steps        []int
-		// again is the days back read as it lands, 0 for none; held those
-		// whose events are held then, their ids those given.
+		// again is the day read as this one lands, 0 for none. held is the day
+		// held then.
 		again, held int
 		ids         []int
 	}{
@@ -185,8 +160,7 @@ func TestAPastLATELYsReadTheDialSteppedPastIsDropped(t *testing.T) {
 	}
 }
 
-// daysBackOf is how many days back from today the day a past LATELY's
-// read is of lies, as m steps them, 0 where there's no read.
+// 0 if there's no read.
 func daysBackOf(t *testing.T, m Model, msg tea.Msg) int {
 	t.Helper()
 	read, ok := msg.(pastLatelyReadMsg)
@@ -202,9 +176,6 @@ func daysBackOf(t *testing.T, m Model, msg tea.Msg) int {
 	return 0
 }
 
-// Without the router's files to read, or files that read nothing, a past
-// period's LATELY holds no events, and tells none, as LATELY at now tells
-// none where the document gives none.
 func TestAPastLATELYThatCantBeReadTellsNone(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -236,10 +207,6 @@ func TestAPastLATELYThatCantBeReadTellsNone(t *testing.T) {
 	}
 }
 
-// The frame says a past period's LATELY is held once its events are read,
-// though it tells none, for Detail to say it has nothing lately; never while
-// they're read, as the heading says loading…, nor at now, where Detail
-// tells the document's.
 func TestAPastLATELYIsHeldOnceItsEventsAreRead(t *testing.T) {
 	h := pastLatelyHarness(t, events.Empty{}, 1)
 	m, msg := askedLately(t, h.model)
@@ -257,7 +224,6 @@ func TestAPastLATELYIsHeldOnceItsEventsAreRead(t *testing.T) {
 	}
 }
 
-// fullSaid are the sentences given, each in full, on one line.
 func fullSaid(told []views.Sentence) string {
 	var said []string
 	for _, s := range told {

@@ -84,8 +84,6 @@ func TestThePickerNeverOpensOverACard(t *testing.T) {
 	}
 }
 
-// The page under a card stands still, as the card opened over it, but for
-// the heading's clock, which ticks on.
 func TestThePageUnderACardStandsStillButForItsClock(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	h.start()
@@ -114,24 +112,18 @@ func TestThePageUnderACardStandsStillButForItsClock(t *testing.T) {
 	}
 }
 
-// clockOf is the time the heading's clock reads on the screen: the title
-// row's last word.
 func clockOf(view string) string {
 	title, _, _ := strings.Cut(view, "\n")
 	words := strings.Fields(title)
 	return words[len(words)-1]
 }
 
-// unclocked is the screen with the heading's clock, which ticks on under a
-// card, blanked: the page behind a card, which stands still, alone.
 func unclocked(view string) string {
 	title, page, _ := strings.Cut(view, "\n")
 	clock := strings.LastIndex(title, clockOf(view))
 	return title[:clock] + strings.Repeat(" ", len(title)-clock) + "\n" + page
 }
 
-// behindCard is the screen with the routing card's box over it blanked, and
-// the heading's clock, as unclocked has it: the page behind it alone.
 func behindCard(view string) string {
 	view = unclocked(view)
 	rows := strings.Split(view, "\n")

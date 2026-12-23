@@ -21,8 +21,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// asksOfThree are the histories a full read asks of three accounts' windows:
-// the session at five minutes, and the week at half an hour.
 var asksOfThree = []string{"5h 5m0s", "7d 30m0s"}
 
 func TestReadsTheHistoryWithEachFullReadNeverALook(t *testing.T) {
@@ -50,7 +48,6 @@ func TestReadsTheHistoryWithEachFullReadNeverALook(t *testing.T) {
 func TestReadsTheHistoryAsTheRouterAnswersAgain(t *testing.T) {
 	tests := []struct {
 		name string
-		// then has the router go and come back, or another router answer.
 		then func(h *harness)
 	}{
 		{name: "once it answers a look again", then: func(h *harness) {
@@ -195,9 +192,6 @@ func TestTheChartsDrawNoReadingTheRoutersHistoryCoversAlready(t *testing.T) {
 	}
 }
 
-// The charts draw the windows running at now: a session read running, on the
-// tick after it resets, before it's read again, has lapsed, and draws no
-// trail, while its week, still running, does.
 func TestTheChartsDrawNoSessionThatHasLapsedSinceItWasRead(t *testing.T) {
 	sessionStart := start.Add(-time.Hour)
 	h := history{router: map[string]router.History{
@@ -215,8 +209,8 @@ func TestTheChartsDrawNoSessionThatHasLapsedSinceItWasRead(t *testing.T) {
 	}
 }
 
-// heldSinceItReset is work, whose session, read at 0.97 a minute before it
-// reset at reset, the router's limit holds an hour past it.
+// The router's limit holds it for an hour past its reset, though it was read a
+// minute before.
 func heldSinceItReset(reset time.Time) status.Account {
 	return status.Account{
 		ID: "work", Label: "Work", TokenSet: true, FetchedAt: reset.Add(-time.Minute).UTC(),
@@ -225,9 +219,6 @@ func heldSinceItReset(reset time.Time) status.Account {
 	}
 }
 
-// Graphs charts a window as it stands at now, so a session the router's limit
-// holds, reset since it was read, has lapsed, as the router's next document
-// has it: it draws no trail, however the router's history ran before.
 func TestAHeldSessionResetSinceItWasReadDrawsNoTrail(t *testing.T) {
 	h := routedHarness(t, routerDocument(heldSinceItReset(at(13, 0, 0))))
 	h.source.history = map[string]router.History{"5h": historyOf("work", at(8, 0, 0), 0.1, 0.2, 0.97)}
@@ -238,10 +229,6 @@ func TestAHeldSessionResetSinceItWasReadDrawsNoTrail(t *testing.T) {
 	}
 }
 
-// The readings history's files are read from the day the earliest span the
-// charts draw started: a week reset since it was read is charted from its
-// reset, so the files of the days before, when it started before it reset,
-// aren't read.
 func TestTheReadingsHistorysFilesAreReadFromTheDayAWeekResetSinceItWasReadStartedAgain(t *testing.T) {
 	reset := time.Date(2026, 10, 14, 2, 0, 0, 0, time.Local)
 	work := status.Account{
@@ -294,11 +281,8 @@ func TestProbingTheChartsDrawTheReadingsTheWatchSees(t *testing.T) {
 	}
 }
 
-// filedReadings are a readings history's files as the watch reads them,
-// holding the readings given, from the start of the first day, first, zero
-// where they hold none; reads counts the times they're read between two
-// times, and from is where the last such read started; starts are the
-// starts of the tails made, in turn, and tails counts their reads.
+// first is zero if they hold none. reads counts calls to Between, and tails those
+// to a tail made.
 type filedReadings struct {
 	held   []readings.Reading
 	first  time.Time
@@ -308,7 +292,6 @@ type filedReadings struct {
 	tails  int
 }
 
-// FirstDay gives the start of the first day the files hold, as first says.
 func (f *filedReadings) FirstDay() (time.Time, error) {
 	if f.first.IsZero() {
 		return time.Time{}, fs.ErrNotExist
@@ -316,8 +299,6 @@ func (f *filedReadings) FirstDay() (time.Time, error) {
 	return f.first, nil
 }
 
-// Tail gives a read of the readings held from start up to end, each window's
-// run from from up to start carried in, as readings.CarriedRuns has them.
 func (f *filedReadings) Tail(from, start, end time.Time) func() []readings.Reading {
 	f.starts = append(f.starts, start)
 	return func() []readings.Reading {
@@ -326,7 +307,6 @@ func (f *filedReadings) Tail(from, start, end time.Time) func() []readings.Readi
 	}
 }
 
-// Between gives the readings held of times from from up to to.
 func (f *filedReadings) Between(from, to time.Time) iter.Seq[readings.Reading] {
 	f.reads++
 	f.from = from
@@ -339,8 +319,6 @@ func (f *filedReadings) Between(from, to time.Time) iter.Seq[readings.Reading] {
 	}
 }
 
-// filedOn is a line of the readings history of account id's window key,
-// used as given at at.
 func filedOn(id, key string, at time.Time, used float64) readings.Reading {
 	return readings.Reading{At: at.UTC(), Account: id, Key: key, Utilization: used, Source: readings.FromProbe}
 }
@@ -456,8 +434,6 @@ func TestRecordKeepsTheNewestReadings(t *testing.T) {
 	}
 }
 
-// historyOf is GET /history's answer of an account's window, started at
-// start, a point each five minutes of the uses given.
 func historyOf(id string, start time.Time, uses ...float64) router.History {
 	a := router.AccountHistory{ID: id, Start: start.UTC()}
 	for i, u := range uses {
@@ -466,10 +442,8 @@ func historyOf(id string, start time.Time, uses ...float64) router.History {
 	return router.History{Accounts: []router.AccountHistory{a}}
 }
 
-// sameReading reports whether a and b are the same reading.
 func sameReading(a, b score.Reading) bool {
 	return a.At.Equal(b.At) && a.Utilization == b.Utilization && a.Last.Equal(b.Last)
 }
 
-// errTimedOut is a call to the router that took too long.
 var errTimedOut = errors.New("context deadline exceeded")

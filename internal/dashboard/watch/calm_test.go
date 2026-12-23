@@ -14,10 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// leftUntil moves the clock on to at, nothing given, and has the tick armed
-// last come then, as one comes late after the Mac sleeps: a tick reads the
-// wall clock, so the dashboard stands as one ticking all the while would,
-// without a test paying for every second between.
+// One late tick stands for all that would have come, as after the Mac sleeps: a
+// tick reads the wall clock, so nothing depends on those between.
 func (h *harness) leftUntil(at time.Time) {
 	h.t.Helper()
 	tick := h.lastTick()
@@ -26,9 +24,6 @@ func (h *harness) leftUntil(at time.Time) {
 	h.deliver(tick.msg)
 }
 
-// lookMovingWork has the router answer with work's session used as given,
-// the rest as tenOnAShortScreen has them, and ticks until the dashboard
-// looks, so work's bar, on screen, eases to it: it returns when it looked.
 func lookMovingWork(h *harness, used float64) time.Time {
 	h.t.Helper()
 	h.startRouter(tenWith(func(a *status.Account) { a.Windows[0].Utilization = used }, "work"))
@@ -39,8 +34,6 @@ func lookMovingWork(h *harness, used float64) time.Time {
 	return seen
 }
 
-// framesKeepComing reports whether a frame is armed, and, fired, arms the
-// next while what moves still moves.
 func framesKeepComing(h *harness) bool {
 	h.t.Helper()
 	tm, ok := h.pendingFrame()
@@ -52,9 +45,6 @@ func framesKeepComing(h *harness) bool {
 	return ok
 }
 
-// Calm starts once calmAfter passes without input: a bar a look moves then
-// eases on the ticks' redraws alone, no frame armed for it, unless
-// --no-calm keeps the dashboard out of calm.
 func TestFramesStopOnceCalm(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -83,9 +73,6 @@ func TestFramesStopOnceCalm(t *testing.T) {
 	}
 }
 
-// Any input ends calm at once: it does what it always does, frames come
-// again in the same Update for what moves, and the 10 minutes count afresh
-// from it.
 func TestAnyInputEndsCalm(t *testing.T) {
 	keyB := func(h *harness) tea.Msg { return tea.KeyPressMsg{Code: 'b', Text: "b"} }
 	byWindow := func(h *harness) string {
@@ -95,11 +82,10 @@ func TestAnyInputEndsCalm(t *testing.T) {
 		return ""
 	}
 	tests := []struct {
-		name string
-		// before sets the page up, before the dashboard is left alone.
+		name   string
 		before func(h *harness)
 		input  func(h *harness) tea.Msg
-		// did says what the input failed to do, "" where it did it.
+		// "" if the input did what it should.
 		did func(h *harness) string
 	}{
 		{name: "a key", input: keyB, did: byWindow},
@@ -188,8 +174,6 @@ func TestAnyInputEndsCalm(t *testing.T) {
 	}
 }
 
-// While calm, the tick each second still redraws: the clock moves on on
-// screen.
 func TestTheTickRedrawsWhileCalm(t *testing.T) {
 	h := tenOnAShortScreen(t, tenWith(nil))
 	h.leftUntil(start.Add(calmAfter))
@@ -204,8 +188,6 @@ func TestTheTickRedrawsWhileCalm(t *testing.T) {
 	}
 }
 
-// A pool started afresh with nothing given, as a change to the config starts
-// it at a read, keeps when input last came: the dashboard stays calm.
 func TestAPoolStartedAfreshStaysCalm(t *testing.T) {
 	h, _, pools := pooledHarness(t, acmeAccounts)
 	h.start()
@@ -224,10 +206,6 @@ func TestAPoolStartedAfreshStaysCalm(t *testing.T) {
 	}
 }
 
-// A request travelling a cord on Sessions, the motion drawn frame by frame,
-// draws no frame while calm, whatever the stream tells, nor is drawn till
-// the next tick; a key, even one Sessions takes no action on, ends calm,
-// draws it and arms a frame for it in the same Update.
 func TestARequestTravellingWhileCalmDrawsFramesOnlyOnceAKeyEndsCalm(t *testing.T) {
 	h := settledOnSessions(t)
 	h.leftUntil(start.Add(calmAfter))
@@ -247,8 +225,6 @@ func TestARequestTravellingWhileCalmDrawsFramesOnlyOnceAKeyEndsCalm(t *testing.T
 	}
 }
 
-// d28cAsking reports whether the screen draws d28c's row asking, a request
-// of its sent.
 func d28cAsking(h *harness) bool {
 	h.t.Helper()
 	for line := range strings.Lines(h.view()) {
@@ -260,10 +236,6 @@ func d28cAsking(h *harness) bool {
 	return false
 }
 
-// What the request stream tells while calm is taken in at once, the watch
-// listening on, but neither builds Sessions nor draws till the next tick,
-// which draws it: a swarm's requests cost a redraw a second. Outside calm,
-// and with --no-calm, it's drawn at once.
 func TestARequestToldWhileCalmIsDrawnAtTheNextTick(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -303,9 +275,6 @@ func TestARequestToldWhileCalmIsDrawnAtTheNextTick(t *testing.T) {
 	}
 }
 
-// The tick that draws what the stream told while calm brightens every number
-// it changed since the page was last drawn, however many tellings changed
-// them: work's rate, changed by the first, as well as side's, by the second.
 func TestNumbersTheStreamChangedWhileCalmBrightenAtTheNextTick(t *testing.T) {
 	h := streamingOn(t, dashboard.Sections{})
 	h.settle()
@@ -326,8 +295,6 @@ func TestNumbersTheStreamChangedWhileCalmBrightenAtTheNextTick(t *testing.T) {
 	}
 }
 
-// While calm, what the stream told is drawn at the next redraw, whatever
-// brings it: a look before the tick draws it as the tick would.
 func TestALookBeforeTheTickDrawsWhatTheStreamToldWhileCalm(t *testing.T) {
 	h := settledOnSessions(t)
 	h.leftUntil(start.Add(calmAfter))
@@ -341,8 +308,6 @@ func TestALookBeforeTheTickDrawsWhatTheStreamToldWhileCalm(t *testing.T) {
 	}
 }
 
-// What a stream closed since tells, of an earlier generation, is dropped
-// while calm as ever: nothing taken in, nothing sent back, nothing drawn.
 func TestAStaleStreamsTellingWhileCalmIsDropped(t *testing.T) {
 	h := settledOnSessions(t)
 	h.leftUntil(start.Add(calmAfter))
@@ -359,15 +324,9 @@ func TestAStaleStreamsTellingWhileCalmIsDropped(t *testing.T) {
 	}
 }
 
-// While calm, the screen stands still for what the stream tells till the
-// next redraw: View gives it as drawn when the first telling came, however
-// many come after, drawing nothing afresh, on a page with nothing settling,
-// which View would draw whole each time, and behind a card, whose title
-// row's clock ticks on.
 func TestTheScreenStandsStillForWhatTheStreamTellsWhileCalm(t *testing.T) {
 	tests := []struct {
 		name string
-		// open opens what the screen shows, before the dashboard is left alone.
 		open func(h *harness)
 	}{
 		{name: "a page with nothing settling", open: func(*harness) {}},
@@ -399,8 +358,6 @@ func TestTheScreenStandsStillForWhatTheStreamTellsWhileCalm(t *testing.T) {
 	}
 }
 
-// A stream that ends while calm is asked for again as ever: the watch never
-// goes without it for want of a redraw.
 func TestAStreamEndedWhileCalmIsAskedForAgain(t *testing.T) {
 	h := settledOnSessions(t)
 	h.leftUntil(start.Add(calmAfter))

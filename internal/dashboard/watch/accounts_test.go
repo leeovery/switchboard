@@ -27,10 +27,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
 
-// Accounts and Trends share one read of the ledger's days and the days it
-// holds: Accounts shown first reads the year, the once, and Trends shown
-// after it draws YEAR without reading it again; each look on either reads
-// today alone.
 func TestAccountsAndTrendsShareOneReadOfTheYear(t *testing.T) {
 	h, l := pastHarness(t, dashboard.Accounts)
 	h.model.graphs = dashboard.GraphsSectionsNamed([]string{"year", "months"})
@@ -50,10 +46,6 @@ func TestAccountsAndTrendsShareOneReadOfTheYear(t *testing.T) {
 	}
 }
 
-// Accounts' page is built of the days held over the period shown: never
-// before Accounts shows, though Trends holds the days, nor again for a
-// message that changes neither, as a frame or a resize; afresh for each
-// look, which reads today's days, and for a period shown anew.
 func TestAccountsPageIsBuiltOnceForTheDaysHeldAndThePeriod(t *testing.T) {
 	h, _ := readingHarness(t)
 	h.start()
@@ -93,10 +85,6 @@ func TestAccountsPageIsBuiltOnceForTheDaysHeldAndThePeriod(t *testing.T) {
 	}
 }
 
-// Accounts' today charts its worth by the hour of the tail's fold, and
-// follows the tail while it shows: a line the tail gains is charted in its
-// hour at the next look. It's built afresh as a read of the tail feeds the
-// fold otherwise; over any other period, the fold's reads build nothing.
 func TestAccountsTodayFollowsTheTailsFoldByTheHour(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	h.start()
@@ -139,9 +127,6 @@ func TestAccountsTodayFollowsTheTailsFoldByTheHour(t *testing.T) {
 	}
 }
 
-// Today's charts mark the hour now falls in, Accounts' and Projects' alike,
-// so as the hour turns with nothing arriving, each page is built afresh,
-// the next hour now's; over another period, the hour builds nothing.
 func TestTodaysPagesAreBuiltAfreshAsTheHourTurns(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	h.start()
@@ -179,10 +164,6 @@ func TestTodaysPagesAreBuiltAfreshAsTheHourTurns(t *testing.T) {
 	}
 }
 
-// Coming to show today, Accounts asks for a read of the ledger's tail at
-// once, as its fold wasn't followed meanwhile: a line the tail gained while
-// Accounts showed this week is charted in its hour by the first message
-// that shows today, though no look has made a read due since the last.
 func TestAccountsAsksTheTailAtOnceAsItComesToToday(t *testing.T) {
 	h := projectsHarness(t, dashboard.Accounts)
 	h.start()
@@ -198,9 +179,6 @@ func TestAccountsAsksTheTailAtOnceAsItComesToToday(t *testing.T) {
 	}
 }
 
-// Accounts' page is stood afresh only as what it stands at changes, for
-// every frame to read: frames read the one stood, as does a message of the
-// same moment; one that builds it afresh stands it afresh, as < does.
 func TestAccountsPageIsStoodAfreshAsItsBuiltAfresh(t *testing.T) {
 	h, _ := pastHarness(t, dashboard.Accounts)
 	h.start()
@@ -221,10 +199,6 @@ func TestAccountsPageIsStoodAfreshAsItsBuiltAfresh(t *testing.T) {
 	}
 }
 
-// Accounts' page is stood afresh only as what it stands at changes, counted
-// over a second of frames: never by a frame of the one document; afresh as
-// a look reads the document afresh; and as the time passes work's week's
-// reset, when it stands otherwise, the week closed.
 func TestAccountsPageIsStoodAfreshOnlyAsWhatItStandsAtChanges(t *testing.T) {
 	mo := accountsMoment(t, "a week at its limit at 20:59:59, a second before it resets")
 	h := momentHarness(t, mo, dashboard.Accounts)
@@ -262,7 +236,6 @@ func TestAccountsPageIsStoodAfreshOnlyAsWhatItStandsAtChanges(t *testing.T) {
 	}
 }
 
-// accountsMoment is the moment of AccountsMoments with the given name.
 func accountsMoment(t *testing.T, name string) viewstest.AccountsMoment {
 	t.Helper()
 	moments := viewstest.AccountsMoments()
@@ -273,9 +246,6 @@ func accountsMoment(t *testing.T, name string) viewstest.AccountsMoment {
 	return moments[i]
 }
 
-// What the preferences keep is kept as it changes: the dial's period in a
-// place of its own, the one a build from before kept under Accounts dropped,
-// and Accounts' sub-tab; what's chosen in it, never.
 func TestAccountsSubTabAndThePeriodAreKeptAsTheyChange(t *testing.T) {
 	h, _ := pastHarness(t, dashboard.Accounts)
 	prefs := &fakePrefs{kept: theme.Prefs{Accounts: theme.AccountsPrefs{Period: "today"}}}
@@ -310,8 +280,6 @@ func TestAccountsSubTabAndThePeriodAreKeptAsTheyChange(t *testing.T) {
 	}
 }
 
-// A watch opens Accounts as the preferences kept it, over the configured
-// accounts, and the dial on the period they kept.
 func TestAccountsOpensAsKept(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	cfg := h.config(Size{Width: 160, Height: 37})
@@ -322,8 +290,6 @@ func TestAccountsOpensAsKept(t *testing.T) {
 	}
 }
 
-// The frame names the accounts' own week as the config does, the one key
-// Accounts' page and its WEEK USED read it by.
 func TestTheFrameNamesTheAccountsWeekAsTheConfigDoes(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	cfg := h.config(Size{Width: 160, Height: 37})
@@ -334,10 +300,8 @@ func TestTheFrameNamesTheAccountsWeekAsTheConfigDoes(t *testing.T) {
 	}
 }
 
-// The frame holds the configured accounts' plans at the most each has cost,
-// as the config prices them, so turned Compare's plans' column at 40
-// columns holds them whole though the period's page prices the plans
-// lower: ultra cost $4,000 a month before it fell to $200.
+// Ultra cost $4,000 a month before it fell to $200, so the column holds the longer
+// price even over a period priced at the lower.
 func TestTurnedComparesPlansAreSizedByTheConfigsPlansAtTheirMost(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	cfg := h.config(Size{Width: 40, Height: 60})
@@ -367,10 +331,6 @@ func TestTurnedComparesPlansAreSizedByTheConfigsPlansAtTheirMost(t *testing.T) {
 	}
 }
 
-// Each look stands Accounts' page at its moment: a week reset before the
-// router reads it again closes that week in the page the frame draws, as
-// views.AccountsPage.At has it, while the page as built of the days, which
-// don't hold the reset yet, stands as it was.
 func TestEachLookStandsAccountsPageAtItsMoment(t *testing.T) {
 	mo := resetBeforeTheReread(t)
 	h := momentHarness(t, mo, dashboard.Accounts)
@@ -389,9 +349,6 @@ func TestEachLookStandsAccountsPageAtItsMoment(t *testing.T) {
 	}
 }
 
-// Accounts first shown after Trends read the days, its page built later,
-// before the days are read again, folds the reset of a run its document
-// reads begun since they were read, as a page built as they landed does.
 func TestAccountsShownAfterTrendsReadItsDaysFoldsAResetSinceTheRead(t *testing.T) {
 	mo := accountsMoment(t, "a week reset at 21:00, reread at 21:00:30, the days read before it")
 	h := momentHarness(t, mo, dashboard.Graphs)
@@ -414,9 +371,8 @@ func TestAccountsShownAfterTrendsReadItsDaysFoldsAResetSinceTheRead(t *testing.T
 	}
 }
 
-// The days read are read as the read was asked, not as they land: asked a
-// moment before a reset, landing after it, they fold the reset of the run
-// begun between, which they can't hold.
+// The run begins between the read being asked and landing, so the days can't hold
+// its reset.
 func TestDaysReadAcrossAResetFoldItAsReadWhenAsked(t *testing.T) {
 	mo := accountsMoment(t, "a week reset at 21:00, reread at 21:00:30, the days read before it")
 	h := momentHarness(t, mo, dashboard.Accounts)
@@ -434,15 +390,11 @@ func TestDaysReadAcrossAResetFoldItAsReadWhenAsked(t *testing.T) {
 	}
 }
 
-// resetBeforeTheReread is the moment of a week reset at 21:00, at 21:00:01,
-// before the router reads it again.
 func resetBeforeTheReread(t *testing.T) viewstest.AccountsMoment {
 	t.Helper()
 	return accountsMoment(t, "a week reset at 21:00, at 21:00:01, before the router reads it again")
 }
 
-// momentHarness is a harness of a watch opening on the view given, at the
-// moment mo, of its document, its accounts and its days.
 func momentHarness(t *testing.T, mo viewstest.AccountsMoment, opening dashboard.View) *harness {
 	t.Helper()
 	h := &harness{t: t, clock: &fakeClock{now: mo.Now}, source: &fakeSource{doc: probedWithoutTheRouter()}, notifier: &fakeNotifier{}}
@@ -459,8 +411,6 @@ func momentHarness(t *testing.T, mo viewstest.AccountsMoment, opening dashboard.
 	return h
 }
 
-// peaksOf are peaks as whole percentages, "—" where one isn't known, and …
-// after a week's still running.
 func peaksOf(peaks []views.WeekPeak) []string {
 	read := make([]string, len(peaks))
 	for i, p := range peaks {
@@ -472,8 +422,6 @@ func peaksOf(peaks []views.WeekPeak) []string {
 	return read
 }
 
-// leftOf is what a row's week left at its last reset, as a whole percentage,
-// "—" where none ended.
 func leftOf(row views.AccountsRow) string {
 	if row.WeekLeft == nil {
 		return "—"
@@ -481,9 +429,6 @@ func leftOf(row views.AccountsRow) string {
 	return prose.Percent(*row.WeekLeft)
 }
 
-// The request stream is read on Detail while it shows an account sessions
-// run on, whose SESSIONS say what each is doing; not on Compare, nor of all
-// accounts, nor of an account none runs on.
 func TestDetailReadsTheStreamWhileItShowsAnAccountSessionsRunOn(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -508,15 +453,11 @@ func TestDetailReadsTheStreamWhileItShowsAnAccountSessionsRunOn(t *testing.T) {
 	}
 }
 
-// Keys Accounts takes as the terminal sends them, beside those arrows_test
-// and sessionturn_test name.
 var (
 	leftKey  = tea.KeyPressMsg{Code: tea.KeyLeft}
 	rightKey = tea.KeyPressMsg{Code: tea.KeyRight}
 )
 
-// runningOnWork are three sessions on work, as SESSIONS lists them, the one
-// seen last first: d28c, busy, then 9e21 and 7f3a.
 func runningOnWork() []status.Session {
 	return []status.Session{
 		sessionOn(idD28C, opus, "work", 10*time.Second),
@@ -525,9 +466,6 @@ func runningOnWork() []status.Session {
 	}
 }
 
-// accountsHarness is a model of the router of three, which says which it is,
-// configured as threeConfigured, runningOnWork running on work, showing
-// Accounts as given, in a terminal 160 columns wide and 37 tall, started.
 func accountsHarness(t *testing.T, shown dashboard.AccountsShown) *harness {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -540,7 +478,6 @@ func accountsHarness(t *testing.T, shown dashboard.AccountsShown) *harness {
 	return h
 }
 
-// pageOpen is the id of the session whose page is open, "" where none is.
 func (h *harness) pageOpen() string {
 	if h.model.session == nil {
 		return ""
@@ -548,10 +485,6 @@ func (h *harness) pageOpen() string {
 	return h.model.session.id
 }
 
-// [ and ] turn Accounts' sub-tab and - and + the dial's length, held apart
-// from Accounts' sub-tab, each shown from the view's top, and the
-// preferences keep each change; at either end, - and + change nothing, nor
-// keep anything.
 func TestAccountsKeysTurnTheSubTabAndStepThePeriodKeptAsTheyChange(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	prefs := &fakePrefs{}
@@ -589,9 +522,6 @@ func TestAccountsKeysTurnTheSubTabAndStepThePeriodKeptAsTheyChange(t *testing.T)
 	}
 }
 
-// On Compare, enter does nothing till → focuses a column, the first, and
-// moves the focus along them, the columns scrolling to keep it in view; then
-// enter opens the account focused in Detail, from its top.
 func TestComparesFocusMovesAlongItsColumnsAndEnterOpensItInDetail(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	h.model.accounts.shown.Accounts = tenAccounts()
@@ -611,8 +541,6 @@ func TestComparesFocusMovesAlongItsColumnsAndEnterOpensItInDetail(t *testing.T) 
 	}
 }
 
-// esc ends Compare's focus, which enter then has nothing to open of, the
-// columns staying where they are; and on Detail it does nothing.
 func TestEscEndsComparesFocus(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	h.keys(rightKey, escKey, enterKey)
@@ -625,8 +553,6 @@ func TestEscEndsComparesFocus(t *testing.T) {
 	}
 }
 
-// esc closes what's open over Compare before it ends Compare's focus: help
-// and the routing card each close, the focus held; the next esc ends it.
 func TestEscClosesWhatsOpenOverCompareBeforeItEndsItsFocus(t *testing.T) {
 	for _, key := range []string{"?", "p"} {
 		t.Run(key, func(t *testing.T) {
@@ -648,9 +574,7 @@ func TestEscClosesWhatsOpenOverCompareBeforeItEndsItsFocus(t *testing.T) {
 	}
 }
 
-// A frame too narrow for the columns Compare showed its focus among scrolls
-// them on to show it: ten accounts focused on acct-7 at 160 columns, six
-// showing, show acct-4 to acct-7 at 122, four showing, as the heading says.
+// Of ten accounts, six show at 160 columns and four at 122.
 func TestAResizeKeepsComparesFocusInView(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	h.model.accounts.shown.Accounts = tenAccounts()
@@ -668,11 +592,8 @@ func TestAResizeKeepsComparesFocusInView(t *testing.T) {
 	}
 }
 
-// tenAccounts are ten accounts, in the config's order: the router's three,
-// as threeConfigured has them, then acct-4 to acct-10, added since, which the
-// router doesn't hold yet. So each is numbered by its place in the config,
-// acct-7 as 7, as every account is while the config and the router agree
-// but for accounts added at its end.
+// The router's three, then seven the router doesn't hold yet, at the config's end.
+// So each is numbered by its place in the config.
 func tenAccounts() config.Accounts {
 	ten := slices.Clone(threeConfigured)
 	for i := len(ten); i < 10; i++ {
@@ -681,9 +602,6 @@ func tenAccounts() config.Accounts {
 	return ten
 }
 
-// Detail's list scrolls to show the account chosen no further than it must,
-// from where it was left: of ten accounts at 24 rows, acct-10 chosen then
-// acct-9, the list shows the accounts it showed with acct-10 chosen.
 func TestDetailsListStaysScrolledWhereItWasLeft(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail})
 	h.model.accounts.shown.Accounts = tenAccounts()
@@ -705,11 +623,6 @@ func TestDetailsListStaysScrolledWhereItWasLeft(t *testing.T) {
 	}
 }
 
-// On Detail, ↓ chooses an account in its list, and enter opens the page of
-// the session selected, the first, from the list; → takes ↑↓ into its
-// SESSIONS, where ↓ selects the next, whose page enter opens; and ← takes
-// them back. esc goes back to Detail as it was left, and what's chosen holds
-// across the tabs, for the run.
 func TestDetailsKeysChooseAnAccountAndOpenTheSelectedSessionsPage(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail})
 	steps := []struct {
@@ -741,10 +654,6 @@ func TestDetailsKeysChooseAnAccountAndOpenTheSelectedSessionsPage(t *testing.T) 
 	}
 }
 
-// At 160x37, where WORTH and the weeks push Detail's SESSIONS past the
-// view's foot, → taking ↑↓ into them and ↓ selecting the next each scroll
-// the view as far as shows SESSIONS' heading, the session selected and what
-// enter opens, as the key line says ↑↓ act on them there.
 func TestDetailsSESSIONSShowAsTheyTakeTheFocus(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail})
 	h.keys(downKey)
@@ -768,9 +677,6 @@ func TestDetailsSESSIONSShowAsTheyTakeTheFocus(t *testing.T) {
 	}
 }
 
-// showsSESSIONS fails the test where the view doesn't show Detail's
-// SESSIONS with the session selected, as the watch resolves it: its heading,
-// ▸ on the session, and what enter opens.
 func showsSESSIONS(t *testing.T, h *harness, after string) {
 	t.Helper()
 	s := h.model.accounts.shown
@@ -784,10 +690,7 @@ func showsSESSIONS(t *testing.T, h *harness, after string) {
 	}
 }
 
-// sessionsHarness is the moment of six sessions running on side, Accounts
-// showing Detail on side among the accounts given, stacked at 52x37:
-// started on the Overview, so the period's page isn't read till Accounts
-// shows, which it does once the harness is returned.
+// It starts on the Overview, so the period's page isn't read till Accounts shows.
 func sessionsHarness(t *testing.T, accounts config.Accounts) (*harness, viewstest.AccountsMoment) {
 	t.Helper()
 	mo := accountsMoment(t, "six sessions on the account shown")
@@ -800,8 +703,6 @@ func sessionsHarness(t *testing.T, accounts config.Accounts) (*harness, viewstes
 	return h, mo
 }
 
-// withWindow is the document with a window more on the account with the
-// given id, as one more of its windows read.
 func withWindow(doc status.Document, id string, w quota.Window) status.Document {
 	doc.Accounts = slices.Clone(doc.Accounts)
 	for i, a := range doc.Accounts {
@@ -812,13 +713,6 @@ func withWindow(doc status.Document, id string, w quota.Window) status.Document 
 	return doc
 }
 
-// Stacked at 52 columns, SESSIONS stay in view while they hold the focus,
-// wherever what's above them or the size lays them: the period's page read
-// once → has taken the focus there, pushing them down past the foot; the
-// period stepped; a window more in USAGE, which moves them down; the
-// terminal resized; and the session selected ending, the selection falling
-// to the one in its place, with the view scrolled off them. k, and a look
-// where nothing moved them, leave the view where it is.
 func TestDetailsSESSIONSStayInViewAsWhatPlacesThemChanges(t *testing.T) {
 	h, mo := sessionsHarness(t, accountsMoment(t, "six sessions on the account shown").Accounts)
 	reading := h.update(rightKey)
@@ -871,9 +765,6 @@ func TestDetailsSESSIONSStayInViewAsWhatPlacesThemChanges(t *testing.T) {
 	}
 }
 
-// Leaving Detail with SESSIONS focused and coming back, by ] and [ or by tab
-// and shift-tab, each showing it from its top, shows SESSIONS again, stacked
-// at 52 columns.
 func TestDetailsSESSIONSShowAgainComingBackToDetail(t *testing.T) {
 	for _, keys := range [][]string{{"]", "["}, {"tab", "shift+tab"}} {
 		t.Run(strings.Join(keys, " "), func(t *testing.T) {
@@ -891,9 +782,6 @@ func TestDetailsSESSIONSShowAgainComingBackToDetail(t *testing.T) {
 	}
 }
 
-// With one account, SESSIONS hold ↑↓ from the start, but Detail opens at its
-// top all the same; the first ↓, selecting the next session, scrolls the
-// view as far as shows SESSIONS.
 func TestDetailOfOneAccountShowsSESSIONSOnceASessionIsSelected(t *testing.T) {
 	h, _ := sessionsHarness(t, config.Accounts{{ID: "side"}})
 	h.deliver(h.press("R")...)
@@ -907,9 +795,6 @@ func TestDetailOfOneAccountShowsSESSIONSOnceASessionIsSelected(t *testing.T) {
 	showsSESSIONS(t, h, "the first ↓")
 }
 
-// A session's page opened from SESSIONS, and closed by esc, leaves Detail's
-// view where k scrolled it off SESSIONS, wide and stacked: neither the page
-// opening nor its closing moves SESSIONS, so neither shows them.
 func TestASessionsPageOpenedAndClosedLeavesDetailsViewWhereItWasLeft(t *testing.T) {
 	for _, size := range []tea.WindowSizeMsg{{Width: 52, Height: 37}, {Width: 138, Height: 30}} {
 		t.Run(fmt.Sprintf("%dx%d", size.Width, size.Height), func(t *testing.T) {
@@ -938,8 +823,6 @@ func TestASessionsPageOpenedAndClosedLeavesDetailsViewWhereItWasLeft(t *testing.
 	}
 }
 
-// < on Detail with its list holding the focus shows the view from its top,
-// SESSIONS running below all the same.
 func TestAPeriodStepOnDetailWithItsListFocusedShowsTheViewFromItsTop(t *testing.T) {
 	h, _ := sessionsHarness(t, accountsMoment(t, "six sessions on the account shown").Accounts)
 	h.deliver(h.press("R")...)
@@ -955,11 +838,6 @@ func TestAPeriodStepOnDetailWithItsListFocusedShowsTheViewFromItsTop(t *testing.
 	}
 }
 
-// enter on a session in Detail opens its page as a session's page opens
-// anywhere: drawn in Detail's place once its lines are read, those waiting
-// on a read of the ledger's tail under way, Detail showing and acting as it
-// is till then, esc dropping it. esc comes back to Detail as it was left,
-// drawn as it was.
 func TestEnterOnASessionInDetailOpensItsPageAndEscComesBackToDetailAsItWas(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -1021,9 +899,6 @@ func TestEnterOnASessionInDetailOpensItsPageAndEscComesBackToDetailAsItWas(t *te
 	}
 }
 
-// Compare's focus keys take a focus at every width where the frame drawn
-// draws Compare wide, as its CompareWide has it, and nowhere it's turned,
-// with short names and long.
 func TestComparesFocusKeysActWhereTheFrameDrawsItWide(t *testing.T) {
 	long := config.Accounts{{ID: "work", Label: "research-consulting-0001"}, {ID: "personal"}, {ID: "side"}}
 	for _, configured := range []config.Accounts{threeConfigured, long} {
@@ -1041,9 +916,6 @@ func TestComparesFocusKeysActWhereTheFrameDrawsItWide(t *testing.T) {
 	}
 }
 
-// Where Compare is turned, drawing no focus, its focus keys, ←→, enter and
-// esc, do nothing there, nor say anything, though a wider frame left a
-// column focused; Detail takes its keys as ever.
 func TestTurnedComparesFocusKeysDoNothing(t *testing.T) {
 	for _, key := range []tea.KeyPressMsg{leftKey, rightKey, enterKey, escKey} {
 		h := accountsHarness(t, dashboard.AccountsShown{})
@@ -1064,9 +936,6 @@ func TestTurnedComparesFocusKeysDoNothing(t *testing.T) {
 	}
 }
 
-// enter, drawn faint as it has nothing to open, says why in the key line's
-// place, as p does; with one account none runs on, whose key line has no
-// enter, it says nothing.
 func TestAFaintEnterSaysWhyInTheKeyLinesPlace(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -1093,8 +962,6 @@ func TestAFaintEnterSaysWhyInTheKeyLinesPlace(t *testing.T) {
 	}
 }
 
-// The session selected in Detail's SESSIONS ending gives the selection to the
-// one in its place, else the last; with none left, ↑↓ go back to the list.
 func TestTheSessionSelectedEndingSelectsTheOneInItsPlace(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 	h.keys(rightKey, downKey)
@@ -1116,9 +983,7 @@ func TestTheSessionSelectedEndingSelectsTheOneInItsPlace(t *testing.T) {
 	}
 }
 
-// A frame takes nothing in, so the selection follows no session ending at
-// it, as the clock ends 7f3a, idle past the hour; the next message that
-// takes anything in follows it.
+// 7f3a is ended by the clock, idle past the hour.
 func TestAFrameLeavesTheSelectionForTheNextMessageToFollow(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 	h.keys(rightKey, downKey, downKey)
@@ -1133,10 +998,6 @@ func TestAFrameLeavesTheSelectionForTheNextMessageToFollow(t *testing.T) {
 	}
 }
 
-// A click on Accounts acts as its keys do: on a sub-tab, it shows it; on an
-// account in Detail's list, it chooses it; on a session, it selects it, and
-// on the one selected, opens its page; on a Compare column's heads, it
-// focuses it, and on the one focused, opens it in Detail.
 func TestAClickOnAccountsChoosesWhatItLandsOnAndOpensWhatsChosen(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	onSubTab := func(v dashboard.AccountsView) func(dashboard.Target) bool {
@@ -1167,8 +1028,6 @@ func TestAClickOnAccountsChoosesWhatItLandsOnAndOpensWhatsChosen(t *testing.T) {
 	}
 }
 
-// A look on Accounts reads today's days for its page alone, Trends' YEAR
-// left behind them, unbuilt, till Trends shows, which builds it of them.
 func TestALookOnAccountsLeavesTrendsYearToBeBuiltOnceItShows(t *testing.T) {
 	h, l := pastHarness(t, dashboard.Accounts)
 	h.model.graphs = dashboard.GraphsSectionsNamed([]string{"year", "months"})
@@ -1193,9 +1052,6 @@ func TestALookOnAccountsLeavesTrendsYearToBeBuiltOnceItShows(t *testing.T) {
 	}
 }
 
-// A look on Accounts brightens each number it reads that it changed, as on
-// every page: on Compare, the week of the account whose use rose, and all
-// accounts', its mean; never another's that stood still.
 func TestALookOnAccountsBrightensTheNumbersItChanged(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{})
 	work := dashboard.Number{Kind: dashboard.NumberUsed, Account: "work", Of: "7d"}
@@ -1213,8 +1069,6 @@ func TestALookOnAccountsBrightensTheNumbersItChanged(t *testing.T) {
 	}
 }
 
-// A click on the heading's < or > steps the dial's period back or on in
-// time, as the key does, > no further than now.
 func TestAClickOnTheHeadingsLessOrMoreStepsAccountsPeriod(t *testing.T) {
 	for name, shown := range map[string]dashboard.AccountsView{"Compare": dashboard.AccountsCompare, "Detail": dashboard.AccountsDetail} {
 		t.Run(name, func(t *testing.T) {
@@ -1238,10 +1092,6 @@ func TestAClickOnTheHeadingsLessOrMoreStepsAccountsPeriod(t *testing.T) {
 	}
 }
 
-// A look that reads today's days afresh brightens the period's figures on
-// Accounts it changes, drawn before and after at the one moment, as Trends'
-// do: work's requests and all accounts', on Compare and on Detail; never
-// another's that stood still, nor any where the look found nothing new.
 func TestALookThatAddsRequestsTodayBrightensAccountsPeriodFigures(t *testing.T) {
 	for name, shown := range map[string]dashboard.AccountsView{"Compare": dashboard.AccountsCompare, "Detail": dashboard.AccountsDetail} {
 		t.Run(name, func(t *testing.T) {
@@ -1271,9 +1121,6 @@ func TestALookThatAddsRequestsTodayBrightensAccountsPeriodFigures(t *testing.T) 
 	}
 }
 
-// → puts the selection on the session it lands on, the first, and there it
-// stays as the request stream reorders SESSIONS, the one seen last first:
-// enter opens it, whatever's listed first since.
 func TestTheSelectionStaysWithItsSessionAsTheStreamReordersSESSIONS(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 	h.keys(rightKey)
@@ -1284,8 +1131,6 @@ func TestTheSelectionStaysWithItsSessionAsTheStreamReordersSESSIONS(t *testing.T
 	}
 }
 
-// Detail's SESSIONS list the sessions as the request stream has seen them,
-// the one seen last first, and enter opens the first as they're listed.
 func TestEnterOpensTheSessionDetailListsFirstAsTheStreamHasSeenThem(t *testing.T) {
 	h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 	h.hear(alter(told(router.StreamSent, "r1", "work", 0), func(e *router.StreamEvent) { e.Session, e.Model = id7F3A, "claude-haiku-4-5" }))

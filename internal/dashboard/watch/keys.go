@@ -11,22 +11,9 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// pageKey acts on a key of the page, as pressed hands it on: j, k, PgDn and
-// PgUp scroll the view where it doesn't fit, as scrollView has it, and on
-// the Overview ↓ and ↑ as j and k, as overviewScroll has it; and the rest
-// each as acting has the page act: on the Overview, u, r, s, c and l show and hide its
-// sections and b switches how its windows are grouped, as overviewKey says;
-// on Trends, w, o, g, h, y, m and d show and hide its sections, and v and
-// ← → act, as graphsKey says;
-// on Accounts, its keys act as accountsKey says; on Projects, ↑ ↓, ← →, the
-// dial's keys and enter act as projectsKey says; on Sessions, its keys act
-// as sessionsKey says;
-// on Runway, ← → and a act as runwayKey says; on the Log, [ ], ↑ ↓, end,
-// esc, enter, s, f and / act as logKey says; tab and shift-tab show the next
-// tab and the one before, as turn has it; and t opens the theme picker. esc,
-// whatever the page does with it, drops a session's page asked to open, as
-// unasked has it. The rest do nothing: space among them, which acts in the
-// routing card alone, and m but on Trends.
+// Scrolling keeps the Overview's layout as it is, while a key the page acts on,
+// through acting, has it laid out afresh. esc drops a session's page still being
+// read, whatever else it does.
 func (m Model) pageKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := key.String()
 	if k == "esc" {
@@ -71,10 +58,6 @@ func (m Model) pageKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// overviewKey acts on a key of the Overview's, reporting false for a key it
-// doesn't take, or on another tab: a section's key shows or hides it, as
-// toggle has it; and b switches how its windows are grouped, as regroup has
-// it.
 func (m Model) overviewKey(key string) (Model, bool) {
 	if m.shownView() != dashboard.Overview {
 		return m, false
@@ -88,9 +71,6 @@ func (m Model) overviewKey(key string) (Model, bool) {
 	return m, false
 }
 
-// overviewScroll is how far ↓ and ↑ scroll the Overview, as j and k do,
-// reporting false for another key, or on another tab: USAGE alone scrolls
-// there, and nothing else on the page takes them.
 func (m Model) overviewScroll(key string) (scrollStep, bool) {
 	if m.shownView() != dashboard.Overview {
 		return scrollStep{}, false
@@ -104,9 +84,6 @@ func (m Model) overviewScroll(key string) (scrollStep, bool) {
 	return scrollStep{}, false
 }
 
-// graphsKey acts on a key of Trends', reporting false for a key it doesn't
-// take, or on another tab: a section's key shows or hides it, as
-// toggleGraphs has it; and v and ← → act as trendsKey says.
 func (m Model) graphsKey(key string) (Model, bool) {
 	if m.shownView() != dashboard.Graphs {
 		return m, false
@@ -118,47 +95,32 @@ func (m Model) graphsKey(key string) (Model, bool) {
 	return m.toggleGraphs(section), true
 }
 
-// keyListing is a key of the page's own, as the key line and help list it:
-// the key, worded as they list it; whether it works where it is; whether the
-// key line leaves it to help; whether it leads the key line, in tab views'
-// place, as esc back leads a session's page's; whether it sets it apart
-// from the keys before it, in a group of its own; whether a phone's line
-// leaves it to help, keeping it to a line wider than a phone's; whether a
-// phone's line keeps it after the page's other keys, the last to give way,
-// as the dial's n while a past period shows; whether it scrolls the view,
-// working only where the view scrolls;
-// and the word a phone's line gives it, its state left off, where that's
-// another, as enter's open.
+// helpful keys are left to help. leads takes tab views' place at the front, and
+// apart starts a group. A phone's line leaves out wide keys and drops kept ones
+// last. scrolls keys work only if the view scrolls. phoneDoes is the word a
+// phone's line uses, without the state.
 type keyListing struct {
 	dashboard.Key
 	works, helpful, leads, apart, wide, kept, scrolls bool
 	phoneDoes                                         string
 }
 
-// pageKeys is what lists the page's keys, as it stands, but for whether its
-// view scrolls, which follows the size it's drawn at: its own keys but those
-// that scroll it, as keys has them; whether it's a page of toggles, the
-// Overview or Graphs, whose key line sets its groups apart as keyLine has
-// it; whether it lists those that scroll it always, as the Overview, Graphs
-// and the Log do; p, and whether it's listed, as pinKey has it; whether P
-// is, as turnsPools has it; whether it's the page of a pool with no
-// accounts, which lists none of a view's; and whether the dashboard is
-// drawn in colour.
+// The page's keys, but for whether its view scrolls, which depends on the size
+// it's drawn at.
 type pageKeys struct {
-	own           []keyListing
-	toggles       bool
+	own     []keyListing
+	toggles bool
+	// Lists the scroll keys even if the page fits: the Log scrolls back through
+	// the days, and USAGE scrolls once its accounts outgrow it.
 	scrollsAlways bool
 	pin           dashboard.Key
 	pinned        bool
 	pool          bool
-	empty         bool
-	coloured      bool
+	// The pool has no accounts, so its page lists no view's keys.
+	empty    bool
+	coloured bool
 }
 
-// keys is what lists the page's keys as m stands, as viewKeys has them, the
-// dial's period as dial says it, P among them where it turns to another
-// pool, as turnsPools has it; but of a pool with no accounts, as shown, the
-// pool as the page has it, whose page has no view, none of a view's.
 func (m Model) keys(running []string, shown status.ShownPool, dial views.Dial) pageKeys {
 	keys := pageKeys{empty: true, coloured: m.coloured()}
 	if !shown.Empty() {
@@ -168,14 +130,8 @@ func (m Model) keys(running []string, shown status.ShownPool, dial views.Dial) p
 	return keys
 }
 
-// viewKeys is what lists the page's keys as m stands, its own but those
-// that scroll it in the design's order: the Overview's, Accounts',
-// Projects', Sessions', Runway's, Trends' and the Log's, as
-// overviewListings, accountsListings, projectsListings, sessionsListings,
-// runwayListings, graphsListings and logListings have them, Detail's
-// SESSIONS listing the sessions running given, the dial's keys its period
-// as dial says it. A session's page lists its own, as sessionKeys has them,
-// in place of its tab's.
+// Every tab's keys are joined, as each marks its own as working only while its tab
+// shows.
 func (m Model) viewKeys(running []string, dial views.Dial) pageKeys {
 	shown := m.shownView()
 	if shown == dashboard.SessionPage {
@@ -188,10 +144,6 @@ func (m Model) viewKeys(running []string, dial views.Dial) pageKeys {
 	return pageKeys{own: own, toggles: toggles, scrollsAlways: scrollsAlways, pin: pin, pinned: pinned, coloured: m.coloured()}
 }
 
-// overviewListings are the Overview's own keys: its toggles, each word
-// faint where its section is hidden; b, its word saying how the windows are grouped;
-// and ↑↓, which scroll USAGE, listed only where it scrolls and left to help,
-// as the other scroll keys are.
 func (m Model) overviewListings() []keyListing {
 	overview := m.shownView() == dashboard.Overview
 	var own []keyListing
@@ -204,11 +156,6 @@ func (m Model) overviewListings() []keyListing {
 	)
 }
 
-// graphsListings are Trends' own keys: the toggles of its sections, each
-// word faint where its section is hidden; and while YEAR or BY MONTH shows,
-// in a group of its own, which a line wider than a phone's alone keeps, v
-// and what it has YEAR show, and with v, while YEAR shows one account
-// alone, ←→ stepping between the accounts.
 func (m Model) graphsListings() []keyListing {
 	graphs, year := m.shownView() == dashboard.Graphs, m.yearWanted()
 	var own []keyListing
@@ -221,20 +168,6 @@ func (m Model) graphsListings() []keyListing {
 	)
 }
 
-// accountsListings are Accounts' own keys, each move with enter in a group
-// of its own, as the facts Accounts' moves act on have them, Detail's
-// SESSIONS listing the sessions running given: [ ] view; the dial's keys,
-// of its period as dial says it, as dialListings has them; on Tokens, v and
-// its split; on Compare, ←→ along the accounts, enter opening the one
-// focused in Detail, faint till one is, and esc ending the focus while there
-// is one, none of them where Compare is turned, drawing no focus; on
-// Detail's list, ↑↓ through the accounts, → into
-// the chosen one's SESSIONS, which the key line leaves to help, and enter
-// opening the session selected there, faint where none is; in its SESSIONS,
-// ↑↓ through them, ← back to the list and enter; with one account, which
-// has no list, ↑↓ and enter while a session is selected on Detail. A
-// phone's line keeps [ ] view, and while a past period shows, the dial's n,
-// as dialListings has it.
 func (m Model) accountsListings(running []string, dial views.Dial) []keyListing {
 	s := m.accounts.shown
 	shown := m.shownView() == dashboard.Accounts
@@ -258,13 +191,6 @@ func (m Model) accountsListings(running []string, dial views.Dial) []keyListing 
 	})
 }
 
-// listings are the page's own keys, where its view scrolls or not, in the
-// design's order: those that don't scroll it, as keys has them, but those
-// of its own that scroll it, as the Overview's ↑↓, working only where it
-// scrolls; then j and k, PgUp and PgDn, and the wheel, which the key line
-// leaves to help, where the view scrolls, and on the Overview always, as
-// USAGE scrolls once its accounts outgrow it, as on the Log, whose tables
-// scroll back through the days.
 func (p pageKeys) listings(scrolls bool) []keyListing {
 	listed := slices.Clone(p.own)
 	for i, k := range listed {
@@ -276,32 +202,10 @@ func (p pageKeys) listings(scrolls bool) []keyListing {
 	return listed
 }
 
-// scrollKeys are the keys that scroll a view, as help lists them: j and k,
-// PgUp and PgDn, and the wheel.
 var scrollKeys = []dashboard.Key{{Key: "j k", Does: "scroll"}, {Key: "PgUp PgDn", Does: "page"}, {Key: "wheel", Does: "scroll"}}
 
-// keyLine is the key line as m stands at now, under its page drawn as f:
-// while the theme picker is open, its keys alone, then q quit, a phone's line
-// as a wide one; while the Log's find is open, its keys alone, as q types;
-// else tab views, or the page's own keys that lead in its place, KeysAfter
-// cells after them, as esc back does on a session's page, then the page's
-// own keys that work, in their groups, those it leaves to help aside, then p
-// pin where a pin can be set and P pool where there's another pool, as ends
-// has them, and ? help and q quit last; and the note a key left in their
-// place, while that's news. Most pages set p pin and P pool apart, a phone's
-// line keeping the page's own keys between those that lead and ? and q quit,
-// but those it leaves to a wider line, or on the Log and Sessions, with no
-// session's page open over it, those logPhoneKeys and sessionsPhoneKeys
-// keep, then P pool, and after them those it keeps to the last, as the
-// dial's n while a past period shows; on a tab with the dial, the wide line
-// gives way as dialNarrower has it where it doesn't fit; a page of toggles,
-// the Overview or Trends, sets p pin, P pool, ? help and q quit as a group
-// of their own, togglesApart after its toggles, which a phone's line leaves
-// to help, keeping P pool alone, its groups kept to a wider line spare, left
-// out first, one at a time, where the wide line doesn't fit, as spared has
-// them; and so does the page of a pool with no accounts, after tab views
-// alone. Each key works as the page drawn as f has it, at now, the moment
-// it was drawn at.
+// q isn't listed while the find is open, as it types. A page of toggles leaves a
+// phone only P: the rest are in its help.
 func (m Model) keyLine(f dashboard.Frame, now time.Time) dashboard.KeyLine {
 	if m.picker.open {
 		return dashboard.KeyLine{Groups: [][]dashboard.Key{m.picker.keys(), {dashboard.Quit}}, Lead: dashboard.KeysAfter, Note: m.noted(now)}
@@ -348,10 +252,8 @@ func (m Model) keyLine(f dashboard.Frame, now time.Time) dashboard.KeyLine {
 	return l
 }
 
-// spared are the narrower forms of a wide key line of the groups given, its
-// page's own groups spare, by their places among the page's, left out one
-// at a time, in their order, the page's following the first group, tab
-// views.
+// spare gives places among the page's own groups, which follow tab views in
+// groups.
 func spared(groups [][]dashboard.Key, spare []int) [][][]dashboard.Key {
 	var narrower [][][]dashboard.Key
 	for _, g := range spare {
@@ -362,9 +264,6 @@ func spared(groups [][]dashboard.Key, spare []int) [][][]dashboard.Key {
 	return narrower
 }
 
-// ends are p pin, where a pin can be set, and P pool, where there's another
-// pool to turn to, as the key line sets them before ? help and q quit: nil
-// where neither is.
 func (p pageKeys) ends() []dashboard.Key {
 	var ends []dashboard.Key
 	if p.pinned {
@@ -373,8 +272,6 @@ func (p pageKeys) ends() []dashboard.Key {
 	return append(ends, p.pools()...)
 }
 
-// pools is P pool, where there's another pool to turn to, which a phone's
-// line keeps too: nil where there isn't.
 func (p pageKeys) pools() []dashboard.Key {
 	if !p.pool {
 		return nil
@@ -382,21 +279,14 @@ func (p pageKeys) pools() []dashboard.Key {
 	return []dashboard.Key{poolKey}
 }
 
-// lineKeys are the page's own keys as the key line sets them: in their
-// groups, and by their places among them, those whose keys a line wider than
-// a phone's alone keeps; those that lead it, in tab views' place; and those
-// a phone's line keeps, as it words them, and of them, those it keeps to the
-// last.
 type lineKeys struct {
-	groups            [][]dashboard.Key
+	groups [][]dashboard.Key
+	// The groups a phone's line has no key of, by place, which a wide line that
+	// doesn't fit drops first.
 	spare             []int
 	lead, phone, kept []dashboard.Key
 }
 
-// grouped are the keys listed that work, as the key line sets them, those it
-// leaves to help aside: each with those before it, but one set apart, which
-// starts a group of its own, and those that lead it. A group whose every key
-// a phone's line leaves is spare.
 func grouped(listed []keyListing) lineKeys {
 	var keys lineKeys
 	var narrow []bool
@@ -428,8 +318,6 @@ func grouped(listed []keyListing) lineKeys {
 	return keys
 }
 
-// phoned is the key as a phone's line words it: by its phone's word, its
-// state left off, where it has one.
 func (k keyListing) phoned() dashboard.Key {
 	if k.phoneDoes != "" {
 		k.Does, k.State = k.phoneDoes, ""
@@ -437,32 +325,20 @@ func (k keyListing) phoned() dashboard.Key {
 	return k.Key
 }
 
-// tabViews and helpKey are tab and ?, which show the next tab and open the
-// page's help, as the key line and help list them.
 var (
 	tabViews = dashboard.Key{Key: "tab", Does: "views"}
 	helpKey  = dashboard.Key{Key: "?", Does: "help"}
 )
 
-// pinWord, themesKey and refreshKey are p, t and R, which open the routing
-// card, open the theme picker and refresh, on every page, as the key line
-// and help word them.
 var (
 	pinWord    = dashboard.Key{Key: "p", Does: "pin"}
 	themesKey  = dashboard.Key{Key: "t", Does: "themes"}
 	refreshKey = dashboard.Key{Key: "R", Does: "refresh"}
 )
 
-// togglesApart is how many blank cells a page of toggles' key line, the
-// Overview's or Graphs', sets each of its groups apart by, tab views among
-// them.
+// In blank cells.
 const togglesApart = 5
 
-// helpKeys are the keys help lists, where the page's view scrolls or not,
-// worded as the key line words them: tab; every key of the page's own that
-// works, those the key line leaves to help among them; p, where a pin can be
-// set, and P, where there's another pool, as ends has them; t, in colour; and
-// R, ? and q.
 func (p pageKeys) helpKeys(scrolls bool) []dashboard.Key {
 	keys := []dashboard.Key{tabViews}
 	for _, k := range p.listings(scrolls) {

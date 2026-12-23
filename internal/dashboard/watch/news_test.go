@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// withEvents is the router's document of three accounts, telling of events
-// with the ids given, the newest first.
 func withEvents(ids ...int) status.Document {
 	doc := routerDocument(three()...)
 	for _, id := range ids {
@@ -25,7 +23,6 @@ func withEvents(ids ...int) status.Document {
 	return doc
 }
 
-// fresh are the ids of the events picked out at now.
 func (h *harness) fresh() []int {
 	return slices.Sorted(maps.Keys(h.model.news.faded(h.clock.now)))
 }
@@ -166,7 +163,6 @@ func TestAFreshEventIsPickedOutOnScreen(t *testing.T) {
 	}
 }
 
-// rowWith is the screen's first row that, without its escapes, holds text.
 func rowWith(screen, text string) string {
 	for row := range strings.SplitSeq(screen, "\n") {
 		if strings.Contains(ansi.Strip(row), text) {

@@ -20,23 +20,18 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// projectsLedger is a test's request ledger for Projects, in a state
-// directory of its own, followed as the dashboard follows it, its days read
-// whole counted, as daysCounted counts them.
 type projectsLedger struct {
 	daysCounted
 	t     *testing.T
 	state string
 }
 
-// write files the lines given, each on the local day it arrived on.
 func (l *projectsLedger) write(lines ...ledger.Held) {
 	l.t.Helper()
 	writeLines(l.t, l.state, lines...)
 }
 
-// The sessions of Projects' tests: two of alpha's, the one worth most; one
-// of beta's; and one of gamma's, yesterday alone.
+// alpha is worth most, and gamma worked yesterday only.
 const (
 	alphaFirst  = "a1000000-0000-4000-8000-000000000001"
 	alphaSecond = "a2000000-0000-4000-8000-000000000002"
@@ -44,16 +39,13 @@ const (
 	gammaOnly   = "c1000000-0000-4000-8000-000000000004"
 )
 
-// deltaSessions are delta's six sessions, ten days back: worth more
-// together than alpha's, so top over 30 days, and gone from this week's
-// list.
+// Ten days back and worth more together than alpha's, so delta tops 30 days and is
+// gone from this week.
 var deltaSessions = []string{
 	"d1000000-0000-4000-8000-000000000001", "d2000000-0000-4000-8000-000000000002", "d3000000-0000-4000-8000-000000000003",
 	"d4000000-0000-4000-8000-000000000004", "d5000000-0000-4000-8000-000000000005", "d6000000-0000-4000-8000-000000000006",
 }
 
-// projectAsks are n requests of the session given, in the project given, on
-// work, a minute apart from at.
 func projectAsks(session, project string, at time.Time, n int) []ledger.Held {
 	lines := make([]ledger.Held, n)
 	for i := range lines {
@@ -66,11 +58,8 @@ func projectAsks(session, project string, at time.Time, n int) []ledger.Held {
 	return lines
 }
 
-// projectsHarness is a model of the router of three, weeks starting on
-// Monday, the day the clock starts on, opening on the tab given in a
-// terminal 160 cells wide and 50 tall, over a ledger holding alpha's four
-// requests and beta's two today, and gamma's one yesterday. It hasn't
-// started.
+// Weeks start on Monday, the day the clock starts on. alpha has four requests
+// today and beta two, and gamma one yesterday.
 func projectsHarness(t *testing.T, opening dashboard.View) *harness {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -88,8 +77,6 @@ func projectsHarness(t *testing.T, opening dashboard.View) *harness {
 	return h
 }
 
-// withDelta is h with delta's sessions on its ledger, as deltaSessions has
-// them, a request each, an hour apart. It's given before h starts.
 func withDelta(h *harness) *harness {
 	l := h.model.cfg.Ledger.(*projectsLedger)
 	for i, id := range deltaSessions {
@@ -98,16 +85,11 @@ func withDelta(h *harness) *harness {
 	return h
 }
 
-// running is the router listing the session given running in the project
-// given, from now, its look at it taken in.
 func running(h *harness, id, project string) {
 	h.t.Helper()
 	runningAs(h, id, project, "work", "", "")
 }
 
-// runningAs is the router listing the session given running in the project
-// given, on the account given, there for the reason given, and its request
-// in flight as given, "" where none is, seen now, its look at it taken in.
 func runningAs(h *harness, id, project, account, reason, inFlight string) {
 	h.t.Helper()
 	h.source.sessions = []status.Session{{ID: id, Assignments: []status.Assignment{
@@ -116,14 +98,11 @@ func runningAs(h *harness, id, project, account, reason, inFlight string) {
 	h.tickUntilAsked()
 }
 
-// selectionInView reports whether SESSIONS shows the session selected,
-// where a click would land on it.
 func selectionInView(h *harness) bool {
 	selected := h.model.projects.shown.Selection()
 	return slices.ContainsFunc(h.targets(), func(t dashboard.Target) bool { return t.On == dashboard.OnSession && t.Session == selected })
 }
 
-// rowsOf are the paths of the list's rows.
 func rowsOf(h *harness) []string {
 	var paths []string
 	for _, r := range h.model.projects.shown.Page.Rows {
@@ -132,10 +111,6 @@ func rowsOf(h *harness) []string {
 	return paths
 }
 
-// Projects reads the sessions' days once, as it's first shown, from the
-// start of the period's first day, and again only where the dial reaches
-// further back than the days held: never while another tab shows, nor
-// shown again, nor for a period within them.
 func TestProjectsReadsItsDaysOnceAndAgainOnlyFurtherBack(t *testing.T) {
 	h := projectsHarness(t, dashboard.Overview)
 	h.start()
@@ -177,9 +152,7 @@ func TestProjectsReadsItsDaysOnceAndAgainOnlyFurtherBack(t *testing.T) {
 	}
 }
 
-// beginsFlaky is a Projects ledger that fails to say where it begins the
-// first fails times it's asked, as of too many files open, then tells it
-// begins at began; and counts the times it's asked.
+// Fails the first fails times it's asked, as with too many files open.
 type beginsFlaky struct {
 	*projectsLedger
 	began        time.Time
@@ -194,10 +167,6 @@ func (l *beginsFlaky) FirstDay(time.Time) (time.Time, error) {
 	return l.began, nil
 }
 
-// A read of the sessions' days the ledger fails to say where it begins for
-// reads from the period's start, and the next read asks again, a second
-// failure logged no more than the first: once one tells it, the days are
-// read from there, where the period begins before, and no read asks again.
 func TestTheSessionsDaysAskWhereTheLedgerBeginsTillItSays(t *testing.T) {
 	log := logstest.Capture(t)
 	h := projectsHarness(t, dashboard.Projects)
@@ -230,20 +199,14 @@ func TestTheSessionsDaysAskWhereTheLedgerBeginsTillItSays(t *testing.T) {
 	}
 }
 
-// startOn is a ledger that tells it begins on the day it holds.
 type startOn time.Time
 
 func (s startOn) FirstDay(time.Time) (time.Time, error) {
 	return time.Time(s), nil
 }
 
-// Where the work begins, as each reader of the ledger holds it, the
-// sessions' days' and Accounts' alike, is asked by each read till a read
-// tells a day: while it's unknown; after a failure to say, logged the once
-// however many fail; and while the ledger holds no day yet, as on a fresh
-// install. A read that didn't ask leaves it as it was. The sessions' days
-// can't show asking again while the ledger holds no day: that answer bounds
-// every period at today, so no later read comes till a turn starts afresh.
+// The sessions' days can't show a second ask of an empty ledger: the first answer
+// bounds every period at today, so no later read comes till a turn starts afresh.
 func TestWhereTheWorkBeginsIsAskedTillADayIsTold(t *testing.T) {
 	log := logstest.Capture(t)
 	ledgerStart := startOn(start)
@@ -274,10 +237,6 @@ func TestWhereTheWorkBeginsIsAskedTillADayIsTold(t *testing.T) {
 	}
 }
 
-// Till its days are read, Projects says it's loading and draws no page,
-// as it's first shown, and as the dial steps further back than the days
-// held, never the new period's name over the old period's figures; once
-// they land, its page is built of them.
 func TestProjectsLoadsTillItsDaysAreRead(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	reads := []struct {
@@ -312,11 +271,6 @@ func TestProjectsLoadsTillItsDaysAreRead(t *testing.T) {
 	h.deliver(held...)
 }
 
-// A step further back returns, once its read lands, to where the user was
-// before it: the project chosen, ↑ and ↓ in SESSIONS, the session selected
-// and in view, though the read draws no page while it's under way. Only
-// where the project chosen left the list does the list take the choice, as
-// a rebuild that loses it gives it.
 func TestProjectsReturnsToWhereTheUserWasOnceAStepBacksReadLands(t *testing.T) {
 	t.Run("the project still listed", func(t *testing.T) {
 		h := withDelta(projectsHarness(t, dashboard.Projects))
@@ -351,10 +305,8 @@ func TestProjectsReturnsToWhereTheUserWasOnceAStepBacksReadLands(t *testing.T) {
 	})
 }
 
-// A step of the dial keeps the session selected where the user was in
-// SESSIONS, scrolled as far as it was, past what showing it alone takes, and
-// in view: within the days held, as the page is built at once, and further
-// back, as the read lands.
+// SESSIONS is scrolled further than showing the selection takes, so a step that
+// only showed it would move it.
 func TestProjectsDialStepKeepsTheSelectionScrolledInView(t *testing.T) {
 	steps := []struct {
 		name string
@@ -401,9 +353,6 @@ func TestProjectsDialStepKeepsTheSelectionScrolledInView(t *testing.T) {
 	}
 }
 
-// A rebuild scrolls SESSIONS no further than it now goes: a step to a
-// period with fewer of its lines leaves it no further down than they go, so
-// the step back never brings back the offset it had.
 func TestProjectsRebuiltScrollsSessionsNoFurtherThanItGoes(t *testing.T) {
 	h := withDelta(projectsHarness(t, dashboard.Projects))
 	h.model.cfg.Ledger.(*projectsLedger).write(projectAsks("d8000000-0000-4000-8000-000000000008", "/code/delta", start.Add(-30*time.Minute), 1)...)
@@ -427,9 +376,6 @@ func TestProjectsRebuiltScrollsSessionsNoFurtherThanItGoes(t *testing.T) {
 	}
 }
 
-// Without a ledger, Projects reads nothing and awaits nothing: its page is
-// built of the sessions running alone, as the List's are, and says there
-// are no sessions where none runs.
 func TestProjectsWithoutALedgerShowsTheSessionsRunning(t *testing.T) {
 	h := routedHarness(t, routerDocument(three()...))
 	cfg := h.config(Size{Width: 160, Height: 50})
@@ -445,10 +391,6 @@ func TestProjectsWithoutALedgerShowsTheSessionsRunning(t *testing.T) {
 	}
 }
 
-// Projects' page is built only as what it's built of changes: the days
-// read, the period, or the sessions running; never for a frame, a resize or
-// a look that changes none of them. The chosen project's page is built as
-// the page is, or the project chosen changes.
 func TestProjectsPagesAreBuiltOnlyAsWhatTheyreBuiltOfChanges(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()
@@ -471,10 +413,7 @@ func TestProjectsPagesAreBuiltOnlyAsWhatTheyreBuiltOfChanges(t *testing.T) {
 	built(3, 4, "a session started running")
 }
 
-// periodTabs are the tabs built of the sessions' days, each opened and
-// started: how many times its page has been built; and what's drawn of
-// what the session with the given id is doing, its project's row's too on
-// Projects, the top row, chosen.
+// Projects draws a session's doing on its project's row too.
 var periodTabs = []struct {
 	name   string
 	open   func(t *testing.T) *harness
@@ -498,8 +437,6 @@ var periodTabs = []struct {
 	},
 }
 
-// doingOf is what the session with the given id is doing, of the rows
-// given, as many times as they row it.
 func doingOf(rows []views.PeriodSession, id string) []views.Doing {
 	var doing []views.Doing
 	for _, s := range rows {
@@ -510,9 +447,6 @@ func doingOf(rows []views.PeriodSession, id string) []views.Doing {
 	return doing
 }
 
-// What a session running is doing reaches what Projects and the List draw
-// of it, and of its project, without either built again: asking as its
-// request goes out, and idle again as it's answered.
 func TestWhatASessionRunningDoesIsDrawnWithoutABuild(t *testing.T) {
 	for _, tt := range periodTabs {
 		t.Run(tt.name, func(t *testing.T) {
@@ -540,8 +474,6 @@ func TestWhatASessionRunningDoesIsDrawnWithoutABuild(t *testing.T) {
 	}
 }
 
-// A session starting, moving to another project or another account, or
-// ending builds Projects and the List again, once each.
 func TestASessionStartingMovingOrEndingBuildsThePeriodAgain(t *testing.T) {
 	steps := []struct {
 		name   string
@@ -566,10 +498,6 @@ func TestASessionStartingMovingOrEndingBuildsThePeriodAgain(t *testing.T) {
 	}
 }
 
-// The project chosen and the session selected are kept, by path and by id,
-// across a rebuild that ranks the list afresh; a project that leaves the
-// list leaves the top row chosen, the list with the choice, SESSIONS'
-// selection let go and SESSIONS from its top.
 func TestProjectsKeepsTheChoiceAcrossRebuilds(t *testing.T) {
 	h := withDelta(projectsHarness(t, dashboard.Projects))
 	h.start()
@@ -600,10 +528,6 @@ func TestProjectsKeepsTheChoiceAcrossRebuilds(t *testing.T) {
 	}
 }
 
-// The project shown is held as chosen however it came to be shown, the top
-// row's taken into its SESSIONS as one chosen: a list ranked afresh, as the
-// dial steps within the days held, keeps it, never handing SESSIONS to
-// another.
 func TestProjectsHoldsTheTopRowOnceItsSessionsAreTaken(t *testing.T) {
 	takings := []struct {
 		name string
@@ -634,9 +558,6 @@ func TestProjectsHoldsTheTopRowOnceItsSessionsAreTaken(t *testing.T) {
 	}
 }
 
-// A rebuild that moves the session selected keeps it in view, where it
-// showed: a session starting running in its project, listed first, never
-// pushes it out of SESSIONS.
 func TestProjectsRebuiltKeepsTheSelectionInView(t *testing.T) {
 	h := withDelta(projectsHarness(t, dashboard.Projects))
 	h.start()
@@ -665,9 +586,6 @@ func TestProjectsRebuiltKeepsTheSelectionInView(t *testing.T) {
 	}
 }
 
-// ↑ and ↓ choose a project in the list, → takes them into its SESSIONS and
-// ← back; there they select a session, and enter opens its page, as it
-// doesn't in the list. The key line says what they do where they act.
 func TestProjectsKeysMoveTheChoiceBetweenTheListAndSessions(t *testing.T) {
 	h := projectsHarness(t, dashboard.Projects)
 	h.start()

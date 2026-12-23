@@ -18,9 +18,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// enter opens the details of the Log's line chosen over it; ↑ steps the card
-// to the line before, the lit line following; esc closes it, the table left
-// paused at the line it was of.
 func TestTheLogsDetailsCardStepsThroughTheLines(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "side", -4*time.Minute))
@@ -46,8 +43,6 @@ func TestTheLogsDetailsCardStepsThroughTheLines(t *testing.T) {
 	}
 }
 
-// On a terminal too short for the card by its line, the wheel over it, as j
-// does, scrolls its body; off it, nothing.
 func TestTheWheelScrollsTheLogsCardUnderThePointer(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -71,8 +66,6 @@ func TestTheWheelScrollsTheLogsCardUnderThePointer(t *testing.T) {
 	}
 }
 
-// drawnLit reports whether the screen draws the Log's row of the time given,
-// to the second, lit, as a terminal without colour lights it: reversed.
 func (h *harness) drawnLit(at string) bool {
 	for row := range strings.SplitSeq(h.model.View().Content, "\n") {
 		if cells := []rune(ansi.Strip(row)); len(cells) > 10 && string(cells[2:10]) == at {
@@ -82,9 +75,6 @@ func (h *harness) drawnLit(at string) bool {
 	return false
 }
 
-// A card that lifted the table to fit under its line, closed, leaves the
-// table as scrolling reaches it: no blank rows under its paused foot, the
-// line it was of still in view.
 func TestTheLogsDetailsCardClosedLeavesTheTableAsScrollingReachesIt(t *testing.T) {
 	state := t.TempDir()
 	for i := range 40 {
@@ -107,9 +97,6 @@ func TestTheLogsDetailsCardClosedLeavesTheTableAsScrollingReachesIt(t *testing.T
 	}
 }
 
-// A cap's card that fits under its line with no row to spare keeps its place
-// as a look tells of its moves and it grows, its body scrolling within it,
-// its line left in sight.
 func TestTheLogsEventCardKeepsItsPlaceAsItGrows(t *testing.T) {
 	capped := status.Event{ID: 1, At: past(-time.Minute), Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Reserve: 0.05, To: "side", Until: past(3 * time.Hour)}
 	doc := routerDocument(three()...)
@@ -137,8 +124,6 @@ func TestTheLogsEventCardKeepsItsPlaceAsItGrows(t *testing.T) {
 	}
 }
 
-// An event's card follows each look, the moves its cap counted growing in
-// it while the page behind stands still; g shows Requests, the card closed.
 func TestTheLogsEventCardFollowsEachLook(t *testing.T) {
 	capped := status.Event{ID: 1, At: past(-time.Minute), Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Reserve: 0.05, To: "side"}
 	doc := routerDocument(three()...)
@@ -164,9 +149,6 @@ func TestTheLogsEventCardFollowsEachLook(t *testing.T) {
 	}
 }
 
-// A request in flight's card counts its characters as the stream tells them,
-// while its row behind it stands still at the count it read as the card
-// opened.
 func TestARequestsCardInFlightCountsItsCharactersAsTheStreamTellsThem(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -201,9 +183,6 @@ func TestARequestsCardInFlightCountsItsCharactersAsTheStreamTellsThem(t *testing
 	}
 }
 
-// An event's card, made of every line the Log read, is made again as its
-// table is, at a look telling of an event anew: never at a frame, as the
-// pointer moves, or at a look telling of the events it told before alike.
 func TestAnEventsCardIsMadeAgainOnlyAsItsTableIs(t *testing.T) {
 	capped := status.Event{ID: 1, At: past(-time.Minute), Kind: status.EventCap, Account: "work", Windows: []string{"5h"}, Reserve: 0.05, To: "side"}
 	doc := routerDocument(three()...)
@@ -235,10 +214,6 @@ func TestAnEventsCardIsMadeAgainOnlyAsItsTableIs(t *testing.T) {
 	}
 }
 
-// An event's card opened within views.FactsReach of the first day the Log
-// has read reads the day before, though its tables fill their views, so
-// what told of the event shows: a cap just after midnight, known from a
-// request before it.
 func TestAnEventsCardReadsBackTheDayItsFactsBeganOn(t *testing.T) {
 	midnight := onTheDay(0, 0, 0)
 	known := arrivedAt("0a000001", midnight.Add(-5*time.Minute))

@@ -102,7 +102,6 @@ func TestBarsEaseFromWhereTheyStand(t *testing.T) {
 	h.redraw()
 	checkScreen(t, h, 0.71875, 0.25)
 
-	// A read arriving mid-way sets off again from the bars as drawn.
 	h.read(sessionAndWeek(0.25, 0.25))
 	checkScreen(t, h, 0.71875, 0.25)
 	h.clock.now = h.clock.now.Add(easeFor)
@@ -147,14 +146,12 @@ func TestFramesRunOnlyWhileBarsMove(t *testing.T) {
 	}
 }
 
-// tenIDs are the ids of ten accounts, too many for USAGE alone on a
-// terminal 17 rows tall: ops and studio are scrolled out of view.
+// Too many for USAGE on a terminal 17 rows tall, which scrolls ops and studio out
+// of view.
 var tenIDs = []string{"work", "personal", "side", "client", "spare", "lab", "team", "extra", "ops", "studio"}
 
-// tenWith is forecastDocument of ten accounts, each using a quarter of
-// its session and half its week, those with the ids given changed as change
-// says; the pin keeps work and studio out of the pool, so their changes move
-// nothing on screen but their own.
+// The pin keeps work and studio out of the pool, so a change to them moves nothing
+// on screen but their own bars.
 func tenWith(change func(*status.Account), ids ...string) status.Document {
 	var accounts []status.Account
 	for _, a := range tenIDs {
@@ -168,15 +165,10 @@ func tenWith(change func(*status.Account), ids ...string) status.Document {
 	return doc.WorkedOut(policy)
 }
 
-// headsARow reports whether a row of the view starts with the label given,
-// as an account's name heads its row of USAGE.
 func headsARow(view, label string) bool {
 	return slices.ContainsFunc(strings.Split(ansi.Strip(view), "\n"), func(row string) bool { return strings.HasPrefix(row, label+" ") })
 }
 
-// tenOnAShortScreen is a model of a source whose router answers with doc,
-// of tenWith's ten accounts, showing USAGE alone on a terminal 17 rows tall,
-// started and settled, studio scrolled out of view.
 func tenOnAShortScreen(t *testing.T, doc status.Document) *harness {
 	t.Helper()
 	h := routedHarness(t, doc)
@@ -213,9 +205,6 @@ func TestFramesRunOnlyWhileBarsOnScreenMove(t *testing.T) {
 	}
 }
 
-// USAGE draws a window of an account without a usable token as an empty
-// bar, whatever was read of it before: a read that empties it moves nothing
-// on screen, so it eases nothing and starts no frames.
 func TestAReadLeavingABarEmptyStartsNoFrames(t *testing.T) {
 	using := func(a *status.Account) { a.Windows[0].Utilization = 0.75 }
 	h := tenOnAShortScreen(t, tenWith(using))
@@ -233,18 +222,12 @@ func TestAReadLeavingABarEmptyStartsNoFrames(t *testing.T) {
 	}
 }
 
-// drawnAfresh is the screen as View draws it of the model as it stands,
-// keeping nothing Update drew.
 func (h *harness) drawnAfresh() string {
 	m := h.model
 	m.shown = shown{}
 	return m.View().Content
 }
 
-// Where anything may settle, Update draws the screen once, to know what
-// moves on it, and View shows that drawing rather than drawing it again: a
-// frame among them, so a frame is drawn once. Where a frame is armed to come
-// sooner, Update draws nothing, and View draws the screen.
 func TestTheScreenUpdateDrawsIsTheScreenDrawnAfresh(t *testing.T) {
 	using := func(a *status.Account) { a.Windows[0].Utilization = 0.75 }
 	h, _ := themedHarness(t, theme.One("nord"))
@@ -294,10 +277,6 @@ func TestTheScreenUpdateDrawsIsTheScreenDrawnAfresh(t *testing.T) {
 	}
 }
 
-// Where Update draws nothing, View draws the live page Update built the
-// sections of, at the moment it took the message in, so they're built once a
-// message: the clock moving since moves nothing on screen till a message
-// comes, as Bubble Tea draws after each.
 func TestViewDrawsThePageAsTheLastMessageLeftIt(t *testing.T) {
 	h := newHarness(t, calm())
 	h.start()
@@ -366,10 +345,8 @@ func TestThePoolsBarsEaseAsTheAccountsDo(t *testing.T) {
 	}
 }
 
-// A session read before its reset has lapsed once it resets: the Overview
-// draws it empty, and Accounts draws it no bar. The Overview's bar eases from
-// the bar it drew, whichever view showed as the read landed: from nothing,
-// never from the use last read.
+// The bar starts from nothing, not from the use last read, as the Overview had
+// drawn the lapsed session empty.
 func TestAcrossAResetEachViewEasesItsBarFromTheBarItDrew(t *testing.T) {
 	before := document(account("work", "Work", session(0.75, 10*time.Minute), week(0.5)))
 	after := document(account("work", "Work", session(0.25, 20*time.Minute+5*time.Hour), week(0.5)))
@@ -415,8 +392,6 @@ func TestEasingLeavesTheDocumentAlone(t *testing.T) {
 	}
 }
 
-// easingHarness is a model of a source that reads doc, showing the
-// Overview, whose USAGE draws the bars as they ease, started.
 func easingHarness(t *testing.T, doc status.Document) *harness {
 	t.Helper()
 	h := newHarness(t, doc)
@@ -424,15 +399,11 @@ func easingHarness(t *testing.T, doc status.Document) *harness {
 	return h
 }
 
-// sessionAndWeek is an account using session of its session and week of its
-// week: fractions a float64 holds exactly, eased or not, so frames compare
-// exactly.
+// Fractions a float64 holds exactly, eased or not, so frames compare exactly.
 func sessionAndWeek(sessionUsed, weekUsed float64) status.Document {
 	return document(account("work", "Work", session(sessionUsed, 3*time.Hour), week(weekUsed)))
 }
 
-// checkScreen checks that the screen draws the document read, its bars alone
-// eased, filled to session of its session, and week of its week.
 func checkScreen(t *testing.T, h *harness, session, week float64) {
 	t.Helper()
 	now := h.model.now()

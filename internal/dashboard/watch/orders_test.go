@@ -12,8 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// commanded has the model give the router o, as the routing card does, and
-// returns what that sends back, undelivered.
 func (h *harness) commanded(o order) []tea.Msg {
 	h.t.Helper()
 	next, cmd := h.model.command(o)
@@ -119,7 +117,7 @@ func TestARefusalLandingUnderAnotherCardWaitsForThePageToShow(t *testing.T) {
 	refusal := errors.New("account personal has no usable token, so nothing can go out on it: token missing")
 	tests := []struct {
 		name string
-		// opens is the key that opens the card the refusal lands under.
+		// The key that opens the card the refusal lands under.
 		opens string
 	}{
 		{name: "help", opens: "?"},

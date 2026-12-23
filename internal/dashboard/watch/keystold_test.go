@@ -7,7 +7,6 @@ import (
 	"github.com/leeovery/switchboard/internal/dashboard"
 )
 
-// keysTold are the keys given, each as "key does".
 func keysTold(keys []dashboard.Key) []string {
 	said := make([]string, len(keys))
 	for i, k := range keys {
@@ -16,10 +15,6 @@ func keysTold(keys []dashboard.Key) []string {
 	return said
 }
 
-// The keys told outside the dashboard are every page's, then each tab's, in
-// the title row's order, then a session's page's: each key a page takes in
-// any of its states, by its key and what it does alone, once, a key worded
-// otherwise in another state after the word it takes in the first.
 func TestEveryPagesKeysAreEachPagesAsItsHelpListsThem(t *testing.T) {
 	want := map[string][]string{
 		"every page": {"tab views", "p pin", "P pool", "t themes", "R refresh", "? help", "q quit", "j k scroll", "PgUp PgDn page", "wheel scroll"},
@@ -53,9 +48,7 @@ func TestEveryPagesKeysAreEachPagesAsItsHelpListsThem(t *testing.T) {
 	}
 }
 
-// Every key a page's help lists, in each state it's shown in, is told among
-// every page's keys or the page's own: so what tells of them outside the
-// dashboard never leaves one out.
+// What tells of the keys outside the dashboard must leave none out.
 func TestEveryKeyHelpListsIsTold(t *testing.T) {
 	tests := []struct {
 		name string

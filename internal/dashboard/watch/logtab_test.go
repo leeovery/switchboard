@@ -24,10 +24,8 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// daysCounted is a request ledger followed as it grows, as followed notes
-// its reads of today's, which notes too the dates of the days read whole,
-// and of the days' summaries read: the first each read from a day is from,
-// and each read by its date.
+// days are the dates read whole; the summaries' reads are noted by the first day
+// each is from.
 type daysCounted struct {
 	followed
 	days, summed []string
@@ -48,8 +46,6 @@ func (l *daysCounted) DaysOn(dates []string) []ledger.Summary {
 	return l.Ledger.DaysOn(dates)
 }
 
-// onTheLog has h show the Log, reading the request ledger in the state
-// directory given, as daysCounted counts its reads.
 func onTheLog(h *harness, state string) *daysCounted {
 	l := &daysCounted{}
 	l.Ledger = ledger.NewFollower(state, h.clock.Now, ledger.Caps{Shared: policy.Shared}, views.DigestVersion, logs.For("watch"))
@@ -57,14 +53,10 @@ func onTheLog(h *harness, state string) *daysCounted {
 	return l
 }
 
-// shownRequests are the ids of the requests the Log's Requests show, the
-// oldest first.
 func shownRequests(h *harness) []string {
 	return shownRequestsOf(h.model)
 }
 
-// shownRequestsOf are the ids of the requests the Log's Requests of m show,
-// the oldest first.
 func shownRequestsOf(m Model) []string {
 	var ids []string
 	for _, l := range m.log.page.Requests.All() {
@@ -75,20 +67,15 @@ func shownRequestsOf(m Model) []string {
 	return ids
 }
 
-// logState is the Log's state line as drawn, the screen's last row but one,
-// without its margins.
 func (h *harness) logState() string {
 	rows := strings.Split(h.view(), "\n")
 	return strings.TrimSpace(rows[len(rows)-2])
 }
 
-// onTheDay is a time of the day the clock starts on, in the local zone the
-// ledger files its days by.
 func onTheDay(hour, minute, second int) time.Time {
 	return time.Date(start.Year(), start.Month(), start.Day(), hour, minute, second, 0, time.Local)
 }
 
-// arrivedAt is arrived, arriving at the time given.
 func arrivedAt(request string, at time.Time) ledger.Held {
 	l := arrived(request, "work", 0)
 	l.At = at
@@ -112,9 +99,6 @@ func TestTheLogReadsTodaysLinesOnceThenWhatEachLookGains(t *testing.T) {
 	}
 }
 
-// At midnight, Today gives today's lines afresh: the Log keeps the day
-// before's, and reads it again whole, for the line of a request across
-// midnight, filed under the day it arrived on.
 func TestTheLogKeepsTheDayBeforesLinesAsTheDayTurns(t *testing.T) {
 	state := t.TempDir()
 	night := onTheDay(23, 59, 30)
@@ -135,9 +119,6 @@ func TestTheLogKeepsTheDayBeforesLinesAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// Away from the Log over two midnights, the tail read last on the day the
-// Log opened, the Log reads again whole every day from that one to the day
-// before today: none of those between is lost.
 func TestTheLogReadsEveryDayItWasAwayForAgain(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -time.Minute))
@@ -158,9 +139,6 @@ func TestTheLogReadsEveryDayItWasAwayForAgain(t *testing.T) {
 	}
 }
 
-// The router drops a reader that falls behind: the Log fills the gap from
-// the ledger as the stream joins again, so a request that ended while it was
-// away shows as its line has it, never lost, with no look between.
 func TestARejoinedStreamFillsTheGapFromTheLedger(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -194,11 +172,7 @@ func TestARejoinedStreamFillsTheGapFromTheLedger(t *testing.T) {
 	}
 }
 
-// A request that arrived at 23:59:50 and ended at 00:00:12, after the first
-// look past midnight read the day before again, has its line taken in, shown
-// or hidden: the stream told it ended, so the day it arrived on is read again
-// whole at the next look, as its line is filed under that day, which today's
-// tail never reads; and that day's figures read again, its rule counting it.
+// Its line is filed on the day it arrived, which today's tail never reads.
 func TestALineOfTheDayBeforeWrittenAfterTheTurnComesAsTheStreamTellsItEnded(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -248,14 +222,6 @@ func TestALineOfTheDayBeforeWrittenAfterTheTurnComesAsTheStreamTellsItEnded(t *t
 	}
 }
 
-// A request in flight across midnight, whose line is written to the day it
-// arrived on after a look past midnight on the Log read that day again, has
-// its line taken in while the Overview shows as it does at first, ROUTING
-// hearing the stream and SESSIONS hidden, so folding no tail of its own:
-// the stream keeps the request, ended, till a read of the ledger's tail
-// reads its line, and the tail is followed at each look whatever shows, the
-// Log awaiting its line on the day before. Back on the Log ten minutes on,
-// its row is its line's, and the stream has let it go.
 func TestALineOfTheDayBeforeComesWhileAnotherTabShows(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()
@@ -293,10 +259,8 @@ func TestALineOfTheDayBeforeComesWhileAnotherTabShows(t *testing.T) {
 	}
 }
 
-// A request's row stays where it sat in flight as its line takes over,
-// though its line arrived a moment before it was sent and another's line
-// lies between: the stream lets it go only once the Log has placed its line
-// where the stream told it was sent.
+// The line arrived a moment before the request was sent, and another's lies
+// between the two.
 func TestARowStaysWhereItSatInFlightAsTheStreamLetsItsRequestGo(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, took(arrived("0a000002", "work", 200*time.Millisecond), time.Second))
@@ -322,13 +286,8 @@ func TestARowStaysWhereItSatInFlightAsTheStreamLetsItsRequestGo(t *testing.T) {
 	}
 }
 
-// A request goes once the stream has told it's no longer in flight and a
-// read of the ledger's tail has read its line, whichever comes first: the
-// router tells a request's end before it writes its line, so a read can
-// find the line of one the stream tells is in flight still, which goes as
-// its end is told; and one cut off as its router restarts, its line read
-// before, goes as another router answers, it lost. None awaits a line, nor
-// leaves its row.
+// The router tells a request's end before it writes its line, so a read can find
+// the line of one the stream still tells is in flight.
 func TestARequestGoesAsItsEndIsToldAndItsLineReadInEitherOrder(t *testing.T) {
 	done := func(h *harness) {
 		h.hear(alter(told(router.StreamDone, "0a000001", "work", 2*time.Second), func(e *router.StreamEvent) { e.Status = 200 }))
@@ -384,12 +343,8 @@ func TestARequestGoesAsItsEndIsToldAndItsLineReadInEitherOrder(t *testing.T) {
 	}
 }
 
-// afterMidnight is a Log first opened three seconds after midnight, its
-// tables spanning today alone, today's lines filling its view and the day
-// before holding one: its harness and state directory; midnight; and what
-// the stream tells as d28c's request 0a000001 is sent, a second after
-// midnight, and its line, arriving two seconds before it, so filed on the
-// day before.
+// The Log opens three seconds after midnight. The request is sent a second after
+// midnight, but arrived a second before, so its line is filed on the day before.
 type afterMidnight struct {
 	h        *harness
 	state    string
@@ -398,8 +353,6 @@ type afterMidnight struct {
 	line     ledger.Held
 }
 
-// openedAfterMidnight is an afterMidnight of t's, Sessions shown first, its
-// List read, where list says.
 func openedAfterMidnight(t *testing.T, list bool) afterMidnight {
 	t.Helper()
 	a := afterMidnight{state: t.TempDir(), midnight: onTheDay(0, 0, 0).AddDate(0, 0, 1)}
@@ -430,15 +383,12 @@ func openedAfterMidnight(t *testing.T, list bool) afterMidnight {
 	return a
 }
 
-// done is what the stream tells as 0a000001 ends, ten seconds after
-// midnight.
 func (a afterMidnight) done() router.StreamEvent {
 	return alter(a.sent, func(e *router.StreamEvent) {
 		e.Kind, e.At, e.Status = router.StreamDone, a.midnight.Add(10*time.Second).UTC(), 200
 	})
 }
 
-// shows fails t where the Log shows no row of 0a000001's, when as said.
 func (a afterMidnight) shows(t *testing.T, when string) {
 	t.Helper()
 	if !slices.Contains(shownRequests(a.h), "0a000001") {
@@ -446,14 +396,6 @@ func (a afterMidnight) shows(t *testing.T, when string) {
 	}
 }
 
-// A request that arrived just before midnight and was sent just after, on a
-// Log first opened between midnight and its end, its tables spanning today
-// alone, keeps its row while the stream tells of it: told on today till its
-// line comes, the line filed on the day before, which the Log reads back to
-// as its row awaits it there. Where another reader folds the tail, as the
-// List does, the stream lets it go once the Log has its line; alone, once
-// seenFor has passed. Once the stream no longer tells of it, the Log,
-// today's rows filling its view, lets go of the day, the row on it with it.
 func TestARowSentJustAfterMidnightStaysOnALogOpenedSince(t *testing.T) {
 	t.Parallel()
 	for _, list := range []bool{false, true} {
@@ -497,12 +439,6 @@ func TestARowSentJustAfterMidnightStaysOnALogOpenedSince(t *testing.T) {
 	}
 }
 
-// A read of the tail finding a request's line, as the List's does, while
-// the Log shows its row without it, the line filed on a day before those it
-// spans, has the stream keep the request till the Log reads back to that
-// day, so its row never leaves the Log; then the stream lets it go, and the
-// Log, today's rows filling its view, lets go of that day, the row on it
-// with it, as no row then awaits a line there.
 func TestTheStreamKeepsARequestTillTheLogShowingItsRowHasItsLine(t *testing.T) {
 	a := openedAfterMidnight(t, false)
 	a.h.hear(a.sent)
@@ -526,10 +462,6 @@ func TestTheStreamKeepsARequestTillTheLogShowingItsRowHasItsLine(t *testing.T) {
 	}
 }
 
-// A request the Log shows the row of, its line filed on a day before those
-// the Log spans, read by a read of the tail, as the List's, while another
-// tab shows, goes seenFor after the stream last told of it all the same, as
-// the Log reads back to no day there: none outlives the hour.
 func TestARequestTheLogKeepsGoesByTheHourWhileAnotherTabShows(t *testing.T) {
 	a := openedAfterMidnight(t, false)
 	a.h.hear(a.sent)
@@ -557,9 +489,6 @@ func TestARequestTheLogKeepsGoesByTheHourWhileAnotherTabShows(t *testing.T) {
 	}
 }
 
-// The Log keeps up while another tab shows: ten minutes on Trends, the
-// requests that came meanwhile, their lines written, and the events the
-// router told of, are on the Log as it shows again, before any read lands.
 func TestTheLogKeepsUpWhileAnotherTabShows(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000000", "work", -time.Minute))
@@ -596,20 +525,15 @@ func TestTheLogKeepsUpWhileAnotherTabShows(t *testing.T) {
 	}
 }
 
-// A request that first went upstream at 00:00:01 has its line filed under
-// the day it arrived on, written after the turn, and the stream tells no
-// arrival. Arrived after midnight, as nearly every one sent then has, its
-// line comes with today's at the look after the stream told it ended, and
-// the day before is never read again for it. Arrived at 23:59:58, its line
-// isn't among today's at that look, so the Log reads the day before again
-// whole at the next.
+// The stream tells no arrival, so only a line missing from today's says the
+// request arrived before midnight.
 func TestALineOfARequestSentJustAfterMidnightComesOnTheDayItArrived(t *testing.T) {
 	looks := []time.Time{onTheDay(24, 0, 25), onTheDay(24, 0, 30)}
 	tests := []struct {
 		name    string
 		arrived time.Time
-		// days are how many times the day before was read whole by each
-		// look, and lined whether the line was taken in by it.
+		// How many times each look read the day before whole, and whether it took
+		// the line in.
 		days  []int
 		lined []bool
 	}{
@@ -653,11 +577,6 @@ func TestALineOfARequestSentJustAfterMidnightComesOnTheDayItArrived(t *testing.T
 	}
 }
 
-// A day awaiting a line is read whole again only as its line could have
-// come: at the look after a request whose line is filed on it ended, then
-// once a minute while none comes, as for one written late; never at every
-// look. Its figures alone are read again, the ledger's days read from it,
-// not from the first the tables span.
 func TestADayAwaitingALineIsReadAgainOnlyAsItsLineCouldHaveCome(t *testing.T) {
 	state := t.TempDir()
 	twoBefore := onTheDay(23, 50, 0).AddDate(0, 0, -1)
@@ -710,14 +629,6 @@ func TestADayAwaitingALineIsReadAgainOnlyAsItsLineCouldHaveCome(t *testing.T) {
 	}
 }
 
-// A line the Requests await on a day read back through their filter, of a
-// request the stream told was sent just after midnight, filed on the day
-// before as it arrived before it, comes as that day is read again whole for
-// it, taken in through the filter the day is held through: the read keeps
-// the line, as the stream told of its request, and of the day's others
-// those alone the filter keeps, so the Requests are those of every day read
-// whole through it; and the day, awaiting the line no more, isn't read
-// again for it.
 func TestALineAwaitedOnADayReadThroughTheFilterComesThroughIt(t *testing.T) {
 	state := t.TempDir()
 	midnight := onTheDay(24, 0, 0)
@@ -773,8 +684,7 @@ func TestALineAwaitedOnADayReadThroughTheFilterComesThroughIt(t *testing.T) {
 	}
 }
 
-// madeAt is where the slice s begins, which a slice made afresh begins
-// elsewhere than: nil where it's empty.
+// Tells a slice made afresh from the same one by its address.
 func madeAt[T any](s []T) *T {
 	if len(s) == 0 {
 		return nil
@@ -782,16 +692,6 @@ func madeAt[T any](s []T) *T {
 	return &s[0]
 }
 
-// The Log's tables are made again only as what they're made of changes: a
-// frame or the pointer moving makes neither afresh, the clock moved on a
-// tenth, a request in flight or not; the stream telling of a request makes
-// the Requests again; a look the Events only where it tells of an event
-// anew, not where it tells of those it told before alike; a look whose read
-// of the ledger's tail gains a line both, as a move's cost on the Events is
-// its session's story; and the filter changing the table it filters. Its panel, open, is made again as what it picks changes, not as
-// the pointer moves over it, nor its cursor; and of the Requests, as a
-// line comes, not at a look listing the sessions alike and gaining none,
-// nor as an answer streams on.
 func TestTheLogsTablesAreMadeAgainOnlyAsWhatTheyreMadeOfChanges(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "side", -4*time.Minute))
@@ -857,8 +757,6 @@ func TestTheLogsTablesAreMadeAgainOnlyAsWhatTheyreMadeOfChanges(t *testing.T) {
 	}
 }
 
-// A request in flight counts how long it has taken frame by frame, a tenth
-// at a time, the Requests it's among made not once more as it does.
 func TestARequestInFlightCountsOnWithoutItsTableMadeAgain(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -880,9 +778,6 @@ func TestARequestInFlightCountsOnWithoutItsTableMadeAgain(t *testing.T) {
 	}
 }
 
-// Paused, a request in flight's took counts on each second, as following;
-// behind a line's details card, the page stands still, its took with it,
-// and no frame is drawn for it.
 func TestARowInFlightCountsOnPausedAndStandsStillBehindACard(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -913,9 +808,6 @@ func TestARowInFlightCountsOnPausedAndStandsStillBehindACard(t *testing.T) {
 	}
 }
 
-// The stream telling how far a request's answer has streamed makes nothing
-// afresh, its row counting its characters as it's drawn; its end makes the
-// Requests again, once.
 func TestARequestsProgressMakesNothingAfreshItsEndOnce(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -949,9 +841,6 @@ func TestARequestsProgressMakesNothingAfreshItsEndOnce(t *testing.T) {
 	}
 }
 
-// The figures of the days read are folded into those held by their dates,
-// the oldest first, each in place of the one held of its day, those held
-// left as they were.
 func TestTheFiguresReadAreFoldedIntoThoseHeldByTheirDays(t *testing.T) {
 	counted := func(totals []views.DayTotals) []string {
 		var dated []string
@@ -1004,8 +893,6 @@ func TestTheLogReadsBackADayAtATimeToTheOldestDayKept(t *testing.T) {
 	}
 }
 
-// deliveredOf delivers msgs and all they send back, as deliver does,
-// returning how many of them were of type T.
 func deliveredOf[T tea.Msg](h *harness, msgs ...tea.Msg) int {
 	h.t.Helper()
 	n, d := 0, delivery{h: h}
@@ -1019,9 +906,6 @@ func deliveredOf[T tea.Msg](h *harness, msgs ...tea.Msg) int {
 	return n
 }
 
-// appliedLog applies the Log's panel, as f and enter do, its filter of the
-// Requests changed as tick changes it, returning how many reads of the
-// Log's own the change made.
 func appliedLog(h *harness, tick func(*views.LogFilter)) int {
 	h.t.Helper()
 	h.keyed("f")
@@ -1029,18 +913,10 @@ func appliedLog(h *harness, tick func(*views.LogFilter)) int {
 	return deliveredOf[logReadMsg](h, h.update(enter)...)
 }
 
-// A day read back is read through the Requests' filter while they show,
-// the read holding of its lines those the filter keeps alone; and whole
-// while the Events show, whatever the Requests' filter, as an event's card
-// reads the lines held, and a move row its session's story, as of every day
-// whole. While the Requests show, a day that adds nothing to them is read
-// in the one read with the day before it; while the Events show, each day
-// is a read of its own.
 func TestADayReadBackIsReadThroughTheRequestsFilterOrWholeForTheEvents(t *testing.T) {
 	tests := []struct {
 		name string
-		// shown shows the table the test reads back for, returning how many
-		// reads of the Log's own it made.
+		// Returns how many reads of the Log's own it made.
 		shown func(h *harness) int
 		holds int
 		reads int
@@ -1090,12 +966,8 @@ func TestADayReadBackIsReadThroughTheRequestsFilterOrWholeForTheEvents(t *testin
 	}
 }
 
-// A day read back through the Requests' filter is held through its choices
-// with every kind, whatever kinds they show: the day's quota checks the
-// filter's account keeps are held, though the Requests hide them, as a kind
-// changed never asks a read. A day the stream tells of a request filed on,
-// still in flight, is read whole whatever the filter, so its line is read
-// as it comes.
+// The quota checks are held though the Requests hide them, so a change of kind
+// never asks a read.
 func TestADayReadBackIsHeldWithEveryKindOrWholeWhereTheStreamTellsOfIt(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -1137,27 +1009,15 @@ func TestADayReadBackIsHeldWithEveryKindOrWholeWhereTheStreamTellsOfIt(t *testin
 	}
 }
 
-// While the Requests show, wanting the day before, a read back reads on in
-// the one read past each day that adds nothing to them, read through their
-// filter, taking in the events and the figures of every day it reads: the
-// find's pick lands in one read, the days between it and today whose
-// summaries, and their neighbours', name none of its lines never read; the
-// failed of a session, none failing, are read back to its first day and no
-// further, though the ledger keeps the day before it; and the failed alone,
-// paused at the top of today's, which reads the day before whole first, on
-// to the oldest day kept, as no summary rules out a day of the failed.
 func TestAReadBackReadsOnPastTheDaysThatAddNothingToTheRequests(t *testing.T) {
 	tests := []struct {
 		name string
-		// api are the days back api ran on.
+		// The days back that api ran on.
 		api []int
-		// ready readies the Log, as the find typed or the table paused; and
-		// shown has the Requests read back, returning how many reads of the
-		// Log's own it made.
+		// shown returns how many reads of the Log's own it made.
 		ready func(h *harness)
 		shown func(h *harness) int
-		// read are the days back whose lines were read, and from the day back
-		// the Log spans from once read.
+		// In days back. from is how far back the Log spans once they're read.
 		read []int
 		from int
 	}{
@@ -1237,9 +1097,6 @@ func TestAReadBackReadsOnPastTheDaysThatAddNothingToTheRequests(t *testing.T) {
 	}
 }
 
-// firstFailing is a request ledger followed as it grows, as daysCounted
-// counts its reads, whose ask of where its lines begin fails while failing
-// is set.
 type firstFailing struct {
 	*daysCounted
 	failing bool
@@ -1252,16 +1109,11 @@ func (l *firstFailing) FirstLinesDay(now time.Time) (time.Time, error) {
 	return l.daysCounted.FirstLinesDay(now)
 }
 
-// The oldest day the Log reads back to is asked again as the day turns:
-// past midnight, the oldest day of the ledger's keep before it is no longer
-// kept, whether or not the router has pruned its lines yet. An ask that
-// fails is asked again at the next look, as on the first day, rather than
-// leaving the day before's oldest day kept for the rest of the day.
+// The day may be past the ledger's keep before the router has pruned its lines.
 func TestTheOldestDayKeptIsAskedAgainAsTheDayTurns(t *testing.T) {
 	tests := []struct {
 		name string
-		// failed is how many of the looks past midnight fail to ask, the
-		// first of them, before the last.
+		// Of the looks past midnight, the first this many fail to ask.
 		failed int
 	}{
 		{name: "its first look past midnight asking"},
@@ -1297,11 +1149,8 @@ func TestTheOldestDayKeptIsAskedAgainAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// summariesAsked is a request ledger followed as it grows, as daysCounted
-// counts its reads, each read of its days' summaries telling, of every day,
-// as many sessions on each of its accounts as there have been reads of
-// them, its requests as they are: the figures of a day tell which read
-// priced them.
+// Each read of the summaries tells as many sessions as there have been reads, so a
+// day's figures show which read priced them.
 type summariesAsked struct {
 	daysCounted
 	asked int
@@ -1315,7 +1164,6 @@ func (l *summariesAsked) DaysOn(dates []string) []ledger.Summary {
 	return l.told(l.daysCounted.DaysOn(dates))
 }
 
-// told are the days a read of their summaries gave, as the read tells them.
 func (l *summariesAsked) told(days []ledger.Summary) []ledger.Summary {
 	l.asked++
 	ids := make([]string, l.asked)
@@ -1331,10 +1179,8 @@ func (l *summariesAsked) told(days []ledger.Summary) []ledger.Summary {
 	return days
 }
 
-// Reading back a day prices its figures alone, folded into those held: the
-// days read back before aren't priced again with each. The first read of
-// the summaries is how far back the Requests' lines reach, which bounds
-// them, so the day before today is priced by the second.
+// The first read of the summaries is for how far back the lines reach, so the day
+// before is priced by the second.
 func TestReadingBackADayPricesItsFiguresAlone(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state,
@@ -1356,9 +1202,6 @@ func TestReadingBackADayPricesItsFiguresAlone(t *testing.T) {
 	}
 }
 
-// Opened on a terminal too short for its table, or with a row or two for
-// it, which today's lines fill, the Log reads nothing back; grown, it reads
-// back to fill the rows it's given, as it follows.
 func TestTheLogOpenedShortReadsBackAsItsViewGrows(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -1395,9 +1238,7 @@ func TestTheLogOpenedShortReadsBackAsItsViewGrows(t *testing.T) {
 	}
 }
 
-// The Events read back as they want to fill their view no further than the
-// first day the router filed events on: days before show none, so a ledger
-// of quiet days is never read back through for them.
+// Otherwise a ledger of quiet days would be read back through for nothing.
 func TestTheEventsReadBackNoFurtherThanTheRouterFiledEvents(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -1437,9 +1278,6 @@ func TestTheEventsReadBackNoFurtherThanTheRouterFiledEvents(t *testing.T) {
 	}
 }
 
-// An event the router filed after the last look at its document, as it
-// stopped or restarted, is read off its files: the next look finds the
-// router gone, or another run's document, which tells of none of it.
 func TestTheEventsReadWhatTheRouterFiledAsItStoppedOrRestarted(t *testing.T) {
 	run := past(-time.Hour)
 	tests := []struct {
@@ -1482,9 +1320,6 @@ func TestTheEventsReadWhatTheRouterFiledAsItStoppedOrRestarted(t *testing.T) {
 	}
 }
 
-// A burst of more events than the router gives in its document, between two
-// looks at it, skips those no document tells of: the Log reads them off the
-// router's files, from the look before, as it does as the router stops.
 func TestTheEventsReadABurstTheDocumentSkippedOffTheFiles(t *testing.T) {
 	run := past(-time.Hour)
 	pinned := func(id int, at time.Time) status.Event {
@@ -1523,10 +1358,6 @@ func TestTheEventsReadABurstTheDocumentSkippedOffTheFiles(t *testing.T) {
 	}
 }
 
-// The events looks take in while a read of the router's files is under way
-// are kept as it lands, what it found taken in alongside them; and a skip
-// found meanwhile is read from the earliest moment any skip wants, so none
-// told is lost.
 func TestEventsTakenInWhileAReadIsUnderWayAreKept(t *testing.T) {
 	run := past(-time.Hour)
 	var told []status.Event
@@ -1554,9 +1385,8 @@ func TestEventsTakenInWhileAReadIsUnderWayAreKept(t *testing.T) {
 	h.start()
 	h.typed("]")
 
-	// look files the events from to to as told, and looks at the router's
-	// document at at, which gives the newest 50 of them, holding back the
-	// Log's reads it asks.
+	// The document gives the newest 50 of the events filed. The Log's reads are
+	// held back and returned.
 	look := func(at time.Duration, from, to int) []tea.Msg {
 		writeEvents(t, state, filed(told[from:to])...)
 		h.clock.now = past(at)
@@ -1589,8 +1419,6 @@ func TestEventsTakenInWhileAReadIsUnderWayAreKept(t *testing.T) {
 	}
 }
 
-// writeEvents files the router's events given in the state directory given,
-// each under the day it happened on, as the router files them as they're told.
 func writeEvents(t *testing.T, state string, lines ...events.Line) {
 	t.Helper()
 	for _, line := range lines {
@@ -1612,9 +1440,6 @@ func writeEvents(t *testing.T, state string, lines ...events.Line) {
 	}
 }
 
-// ↑ pauses the Log at its newest line, chosen; lines come since are counted
-// under the paused foot; and end follows again. Paused, the key line puts
-// what acts on the line chosen together, f and / apart.
 func TestTheLogPausesOnTheLineChosenAndFollowsAgain(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "side", -4*time.Minute))
@@ -1644,8 +1469,6 @@ func TestTheLogPausesOnTheLineChosenAndFollowsAgain(t *testing.T) {
 	}
 }
 
-// An event's moved count is a number of the Events', brightening as a look
-// raises it; the counts the heading row gives are none.
 func TestAnEventsMovedCountBrightensAsALookRaisesIt(t *testing.T) {
 	capped := func(moved int) status.Document {
 		doc := routerDocument(three()...)
@@ -1667,9 +1490,6 @@ func TestAnEventsMovedCountBrightensAsALookRaisesIt(t *testing.T) {
 	}
 }
 
-// On a terminal too short for the Log's table, its view has no row: each key
-// that moves the table, g from an event's details, and the find's landing on
-// a session ended, still pause it as their rules have it, crashing nothing.
 func TestTheLogsKeysWorkOnATerminalWithNoRowForItsTable(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -1705,9 +1525,6 @@ func TestTheLogsKeysWorkOnATerminalWithNoRowForItsTable(t *testing.T) {
 	}
 }
 
-// Help lists esc where it acts on the Log, as the key line leaves it to
-// help: paused, following again, as end does; following with a filter on,
-// clearing it; and nowhere else.
 func TestTheLogsHelpListsEscWhereItActs(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, ranIn("0a000001", apiSession, "~/Code/api", -day), arrived("0a000002", "work", -5*time.Minute))
