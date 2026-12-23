@@ -19,15 +19,11 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// adopted is the state file an earlier build's router keeps, started on the
-// config another Mac moved: its primary's token record, by its new id, holds
-// the old ids' tokens as former ones of its own.
+// Its primary's token record, by the new id, holds the old ids' tokens as former ones.
 const adopted = `{"version": 1, "sessions": [], "tokens": {"` + workID + `": {"former": [` +
 	`{"sha256": "aa", "replaced_at": "2026-11-08T09:00:00Z", "from": "work"}, ` +
 	`{"sha256": "bb", "replaced_at": "2026-11-08T09:00:00Z", "from": "personal"}]}}}`
 
-// appendDay appends lines to the plain file of the day with the given date of
-// files.
 func appendDay(t *testing.T, files *dayfile.Files, date string, lines ...string) {
 	t.Helper()
 	file, err := os.OpenFile(filepath.Join(files.Dir, files.Prefix+"-"+date+".jsonl"), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
@@ -44,16 +40,10 @@ func appendDay(t *testing.T, files *dayfile.Files, date string, lines ...string)
 	}
 }
 
-// requestLines are the fixture's request ledger's files.
 func (f fixture) requestLines() *dayfile.Files {
 	return ledger.Files(ledger.Dir(f.state), logs.For("test"))
 }
 
-// A second Mac whose earlier build's router ran on the config another Mac
-// moved, before this one upgraded, keeps what only follows that config: its
-// state file keeps the old ids' token records under the primary's new id,
-// and its events and its request lines' reasons may name the new ids. None
-// of it is a use of them here, so the token files by the old ids join them.
 func TestWhatOnlyFollowsTheConfigIsNoUseOfAnIDAnotherMacMoved(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -70,8 +60,7 @@ func TestWhatOnlyFollowsTheConfigIsNoUseOfAnIDAnotherMacMoved(t *testing.T) {
 		{name: "and a request line moved from a new id, going out on none", put: func(t *testing.T, f fixture) {
 			appendDay(t, f.requestLines(), today, line(today, "r8", "", status.ReasonNoRoom, workID, nil))
 		}},
-		// Its day's summary names the new id as one a session moved off
-		// alone, which is no use either.
+		// A session moved off the new id is no use of it either.
 		{name: "and a request line moved from a new id, going out on none, its day summarised", put: func(t *testing.T, f fixture) {
 			const ended = "2026-11-01"
 			appendDay(t, f.requestLines(), ended, line(ended, "r8", "", status.ReasonNoRoom, workID, nil))
@@ -105,10 +94,6 @@ func TestWhatOnlyFollowsTheConfigIsNoUseOfAnIDAnotherMacMoved(t *testing.T) {
 	}
 }
 
-// Where a token file the API didn't answer for may join an account another
-// Mac moved, the move waits for it, whatever only follows the config names,
-// and whichever token files the API answered for join them: which outranks
-// which can't be told without its answer.
 func TestTheMoveWaitsForATokenFileThatMayJoinAnAccountAnotherMacMoved(t *testing.T) {
 	const copied, job = "test-token-copy", "test-token-job"
 	for _, tc := range []struct {
@@ -116,9 +101,8 @@ func TestTheMoveWaitsForATokenFileThatMayJoinAnAccountAnotherMacMoved(t *testing
 		configure string
 		state     string
 		tokens    map[string]string
-		// put writes more of the history, where it's set.
-		put  func(t *testing.T, f fixture)
-		orgs func() *organizations
+		put       func(t *testing.T, f fixture)
+		orgs      func() *organizations
 	}{
 		{name: "the config another Mac moved, the state file naming the primary's new id", configure: movedConfig, state: adopted,
 			orgs: func() *organizations {
@@ -141,8 +125,7 @@ func TestTheMoveWaitsForATokenFileThatMayJoinAnAccountAnotherMacMoved(t *testing
 				o.silent = map[string]bool{workToken: true}
 				return o
 			}},
-		// Spare, named by nothing, would rank below work, which its label
-		// names, as it would below personal.
+		// Spare, named by nothing, would rank below work, which its label names.
 		{name: "the accounts another Mac moved, each joined by a token file the API answered for, the API silent for one nothing names", configure: movedConfig,
 			tokens: map[string]string{"spare": spareToken},
 			orgs: func() *organizations {
@@ -150,8 +133,7 @@ func TestTheMoveWaitsForATokenFileThatMayJoinAnAccountAnotherMacMoved(t *testing
 				o.silent = map[string]bool{spareToken: true}
 				return o
 			}},
-		// Job, told of before work, would rank below it, as b6s7's label
-		// names work.
+		// Job, told of before work, would rank below it, as b6s7's label names work.
 		{name: "the accounts another Mac moved, each joined by a token file the API answered for, the API silent for one the history names", configure: movedConfig,
 			tokens: map[string]string{"job": job},
 			put: func(t *testing.T, f fixture) {
@@ -162,9 +144,8 @@ func TestTheMoveWaitsForATokenFileThatMayJoinAnAccountAnotherMacMoved(t *testing
 				o.silent = map[string]bool{job: true}
 				return o
 			}},
-		// Later's token takes the longer id; a copy of it by another name
-		// joins nothing, its organization held, so the shorter waits on
-		// the token the API didn't answer for.
+		// Later's token takes the longer id. Its copy joins nothing, its organization held, so the
+		// shorter id waits on the unanswered token.
 		{name: "a copy of a configured account's token, the API silent for another",
 			configure: fixtureConfig + "\n[[account]]\nid = \"later\"\n\n[[account]]\nid = \"" + clashingID + "\"\n\n[[account]]\nid = \"" + clashingLaterID + "\"\n",
 			tokens:    map[string]string{"later": "test-token-later", "copy": copied, "spare": spareToken},
@@ -200,8 +181,6 @@ func TestTheMoveWaitsForATokenFileThatMayJoinAnAccountAnotherMacMoved(t *testing
 	}
 }
 
-// A token file of the organization a configured account's token holds joins
-// no account, though its organization spells another's id.
 func TestATokenFileOfAnOrganizationAConfiguredAccountsTokenHoldsJoinsNothing(t *testing.T) {
 	const later, copied = "test-token-later", "test-token-copy"
 	f := newFixture(t)
@@ -224,11 +203,6 @@ func TestATokenFileOfAnOrganizationAConfiguredAccountsTokenHoldsJoinsNothing(t *
 	}
 }
 
-// A token file joins no configured account this Mac used, though its
-// organization spells the account's id: one by that id here is this Mac's
-// own, not one another Mac moved. Its use is a request going out on it or
-// passing it over, a reading of its windows, or a day's summary naming it,
-// as one does whose day's lines are gone.
 func TestATokenFileJoinsNoAccountThisMacUsed(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -253,8 +227,7 @@ func TestATokenFileJoinsNoAccountThisMacUsed(t *testing.T) {
 				}
 			}
 		}},
-		// The day's request went out on another, so its summary shows the
-		// reading alone of b6s7's.
+		// The request went out on another account, so the summary shows only b6s7's reading.
 		{name: "a day's summary of a reading alone, its readings gone", use: func(t *testing.T, f fixture) {
 			const pruned = "2026-11-01"
 			appendDay(t, f.requestLines(), pruned, line(pruned, "r8", personal, status.ReasonSticky, "", nil))
@@ -285,24 +258,12 @@ func TestATokenFileJoinsNoAccountThisMacUsed(t *testing.T) {
 	}
 }
 
-// primaryAlone is the config another Mac moved, of its primary alone.
 const primaryAlone = "[[account]]\nid = \"" + workID + "\"\nlabel = \"Work\"\nprimary = true\n"
 
-// Where a token file the API didn't answer for may join an account another
-// Mac moved in place of one it answered for, as it may outrank it, the move
-// waits on it; once it answers, the one that outranks the other joins: by
-// the history, where the account's label names neither, and by the label,
-// where it names the one the history names none of.
 func TestTheMoveWaitsForASilentTokenFileThatMayOutrankOneThatAnswered(t *testing.T) {
 	for _, tc := range []struct {
-		name, configure string
-		// silent is the token file the API doesn't answer for at first, and
-		// answered the other, each of work's organization, by name, work's
-		// own token file one of them.
-		silent, answered string
-		// wantJoins is the one that joins b6s7, wantRemoved, where it's set,
-		// the other, removed as the history names it, and wantPassed, where
-		// it's set, the other, passed over as nothing names it.
+		name, configure                    string
+		silent, answered                   string
 		wantJoins, wantRemoved, wantPassed string
 	}{
 		{name: "the history naming the silent one, the label naming neither", configure: strings.Replace(movedConfig, `"Work"`, `"Main"`, 1),
@@ -351,8 +312,6 @@ func TestTheMoveWaitsForASilentTokenFileThatMayOutrankOneThatAnswered(t *testing
 	}
 }
 
-// summariseNaming summarises the fixture's ended days, failing t where the
-// summary of the day with the given date doesn't name the account given.
 func summariseNaming(t *testing.T, f fixture, date, account string) {
 	t.Helper()
 	ledger.Open(ledger.Dir(f.state), dayfile.Forever, clock, ledger.HistoryIn(readingsFiles(f.state)), fixtureCaps, logs.For("test")).SummariseEnded(now)
@@ -361,25 +320,13 @@ func summariseNaming(t *testing.T, f fixture, date, account string) {
 	}
 }
 
-// A second Mac whose user gave an account another Mac moved a token before
-// this one moved, as the shared config shows it with none, keeps its id, as
-// its token's organization spells it, however this Mac used it since: the
-// config isn't rewritten to an id the other Mac doesn't have. The token file
-// by its old id, of the same organization, is its former id, as on the other
-// Mac, so its history moves under the account's id, its token file left
-// beside the account's own. Personal's joins the account another Mac moved
-// it onto, where it's configured; where it isn't, no configured account
-// holds its organization, so it's an account removed before ids were made.
 func TestAnAccountAnotherMacMovedGivenATokenHereKeepsItsIDAndItsHistory(t *testing.T) {
 	const given = "test-token-given"
 	for _, tc := range []struct {
-		name      string
-		configure string
-		// record are the accounts the record holds already.
-		record []identity.Entry
-		use    func(t *testing.T, f fixture)
-		// personalJoins is set where personal's token file joins the
-		// account another Mac moved it onto.
+		name          string
+		configure     string
+		record        []identity.Entry
+		use           func(t *testing.T, f fixture)
 		personalJoins bool
 	}{
 		{name: "both accounts configured, unused here", configure: movedConfig, personalJoins: true},
@@ -442,10 +389,6 @@ func TestAnAccountAnotherMacMovedGivenATokenHereKeepsItsIDAndItsHistory(t *testi
 	}
 }
 
-// An account removed before ids were made that the history spells in two
-// cases is one account, as ids are told apart ignoring case: added on the
-// first day either spelling tells of, and labelled as the history first
-// spells it, its earliest day's readings read first.
 func TestAnAccountTheHistorySpellsInTwoCasesIsRemovedOnce(t *testing.T) {
 	const earlier = "2026-11-02"
 	f := newFixture(t)
@@ -465,9 +408,6 @@ func TestAnAccountTheHistorySpellsInTwoCasesIsRemovedOnce(t *testing.T) {
 	}
 }
 
-// A Mac's own move asks of each of its configured accounts' tokens once, and
-// of nothing else: not of a token file of no configured account, which no
-// account takes, so the move never waits on the API for it.
 func TestAMoveOfAMacsOwnAccountsAsksOfTheirTokensAlone(t *testing.T) {
 	f := newFixture(t)
 	f.token(t, "spare", spareToken)
@@ -480,9 +420,6 @@ func TestAMoveOfAMacsOwnAccountsAsksOfTheirTokensAlone(t *testing.T) {
 	}
 }
 
-// A token file whose organization a removed account alone holds is no
-// account's former id, as only a configured account takes one: the history
-// naming it, it's an account removed before ids were made, apart.
 func TestATokenFileOfARemovedAccountsOrganizationIsNoFormerID(t *testing.T) {
 	const given, side, sideToken, sideOrganization, removedID = "test-token-given", "side", "test-token-side", "test-org-side", "k3f9"
 	f := newFixture(t)
@@ -504,19 +441,10 @@ func TestATokenFileOfARemovedAccountsOrganizationIsNoFormerID(t *testing.T) {
 	}
 }
 
-// labelledAs is the config another Mac moved, of its primary alone, labelled
-// as given.
 func labelledAs(label string) string {
 	return "[[account]]\nid = \"" + workID + "\"\nlabel = \"" + label + "\"\nprimary = true\n"
 }
 
-// Of the token files of an account's organization, the account takes the one
-// named as it's labelled, in any case, as the Mac that moved it labels it by
-// the id it had; else the one the history tells of latest; else the first by
-// name: as its former id, where it keeps its own, its token given here, and
-// as the token file that joins it, where it has none. A former id the
-// history names none of has nothing to move, so it's taken as none; one that
-// joins an account gives it its token, so it joins all the same.
 func TestTheTokenFileAnAccountTakesIsTheOneItsLabelOrHistoryNames(t *testing.T) {
 	const given, backup, job = "test-token-given", "backup", "job"
 	namedOn := func(date, stray string) func(t *testing.T, f fixture) {
@@ -527,18 +455,13 @@ func TestTheTokenFileAnAccountTakesIsTheOneItsLabelOrHistoryNames(t *testing.T) 
 	for _, tc := range []struct {
 		name      string
 		configure string
-		// given is set where the account's token is given here, so it keeps
-		// its id.
+		// given is set if the account has a token here, so it keeps its id.
 		given bool
-		// copies are the token files of tokens of work's organization, each
-		// test-token-<name>, by name, and workGone is set where work's token
-		// file isn't there.
-		copies   []string
-		workGone bool
-		history  func(t *testing.T, f fixture)
-		// wantFormer is the token file the account takes, "" for none;
-		// wantRemoved those that are accounts removed before ids were made,
-		// and wantPassed those that go into the record as none.
+		// copies are token files holding test-token-<name>, of work's organization. workGone leaves
+		// work's own token file out.
+		copies      []string
+		workGone    bool
+		history     func(t *testing.T, f fixture)
 		wantFormer  string
 		wantRemoved []string
 		wantPassed  []string
@@ -561,11 +484,10 @@ func TestTheTokenFileAnAccountTakesIsTheOneItsLabelOrHistoryNames(t *testing.T) 
 			history: namedOn(yesterday, job), wantFormer: job, wantRemoved: []string{work}},
 		{name: "joined, job told of before work, the label naming neither", configure: strings.Replace(movedConfig, `"Work"`, `"Main"`, 1), copies: []string{job},
 			history: namedOn(yesterday, job), wantFormer: work, wantRemoved: []string{job}},
-		// Job is another account's label, which counts for none of work's.
+		// Job is another account's label, which doesn't count for work.
 		{name: "kept, job told of before work, another account labelled job", configure: labelledAs("Main") + "\n[[account]]\nid = \"" + personalID + "\"\nlabel = \"Job\"\n",
 			given: true, copies: []string{job}, history: namedOn(yesterday, job), wantFormer: work, wantRemoved: []string{job}},
-		// Copy is named by the router's state file alone, which outranks a
-		// token file nothing names.
+		// The state file names copy, which outranks a token file nothing names.
 		{name: "joined, a copy the state file names and one nothing names", configure: movedConfig, copies: []string{backup, "copy"}, workGone: true,
 			history: func(t *testing.T, f fixture) {
 				writeFile(t, filepath.Join(f.state, "state.json"), `{"version": 1, "sessions": [], "readings": {"copy": {"read_at": "2026-11-08T11:00:00Z"}}}`)
@@ -623,9 +545,6 @@ func TestTheTokenFileAnAccountTakesIsTheOneItsLabelOrHistoryNames(t *testing.T) 
 	}
 }
 
-// An account removed before ids were made is removed on the day the history
-// last names it, as it's said: at its last second, never after now, so one
-// it names today is removed now.
 func TestAnAccountRemovedBeforeIDsIsRemovedOnTheDayTheHistoryLastNamesIt(t *testing.T) {
 	const past, lastDay = "past", "2026-11-04"
 	_, end, _ := dayfile.Day(lastDay)

@@ -9,9 +9,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// The router writes its lines with json.Marshal, which escapes <, > and &:
-// a reason renamed is written so too, so every byte but the ids is as the
-// router would write the line renamed.
+// json.Marshal, which the router writes lines with, escapes <, > and &.
 func TestALineRenamedIsWrittenAsTheRouterWritesIt(t *testing.T) {
 	line := func(account, reason string) []byte {
 		data, err := json.Marshal(ledger.Line{At: time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC), Request: "r1", Kind: ledger.KindMessage,
@@ -79,7 +77,6 @@ func TestThePoolsEachAccountHasBeenInAreRenamedInTheStateFile(t *testing.T) {
 	}
 }
 
-// marshalled is v as the router writes it.
 func marshalled(t *testing.T, v any) []byte {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -89,8 +86,6 @@ func marshalled(t *testing.T, v any) []byte {
 	return data
 }
 
-// A line given a pool is written as the router writes one routed in it: the
-// pool where its type marshals it, every other byte as it was.
 func TestALineGivenAPoolIsWrittenAsTheRouterWritesOneRoutedInIt(t *testing.T) {
 	at := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -145,9 +140,6 @@ func TestALineGivenAPoolIsWrittenAsTheRouterWritesOneRoutedInIt(t *testing.T) {
 	}
 }
 
-// A line that names a pool already, a line of a kind given none, as an
-// event of a kind that names no pool, and one that isn't one JSON object,
-// are left as they are.
 func TestALineThatNamesAPoolOrIsGivenNoneIsLeftAsItIs(t *testing.T) {
 	at := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {

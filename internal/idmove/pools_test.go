@@ -24,10 +24,7 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// newIDsFixture returns the fixture's install moved onto the accounts' ids,
-// as one upgrading from the release before pools finds it: its days
-// summarised by a release before pools, yesterday's of version 6, its lines
-// kept, and the long-done day's of version 6 too, its lines gone since.
+// Its summaries are of version 6, from before pools, and the long-done day's lines are gone.
 func newIDsFixture(t *testing.T) fixture {
 	t.Helper()
 	f := newFixture(t)
@@ -43,15 +40,10 @@ func newIDsFixture(t *testing.T) fixture {
 	return f
 }
 
-// poolMover is the move to pools of the fixture's install, by the fixture's
-// clock, drawing the first pool's id from a source that draws the same each
-// time.
 func (f fixture) poolMover() *idmove.PoolMover {
 	return &idmove.PoolMover{ConfigPath: f.config, StateDir: f.state, Now: clock, Random: rand.NewChaCha8([32]byte{9})}
 }
 
-// pooled runs the move to pools of the fixture's install to its end,
-// failing the test where it fails, and returns the first pool's id.
 func (f fixture) pooled(t *testing.T) string {
 	t.Helper()
 	if err := f.poolMover().Run(t.Context()); err != nil {
@@ -60,7 +52,6 @@ func (f fixture) pooled(t *testing.T) string {
 	return f.firstPool(t)
 }
 
-// firstPool is the id of the first pool the fixture's accounts record notes.
 func (f fixture) firstPool(t *testing.T) string {
 	t.Helper()
 	first, ok := f.record(t).FirstPool()
@@ -70,8 +61,6 @@ func (f fixture) firstPool(t *testing.T) string {
 	return first.ID
 }
 
-// withPool is the config text given as config's AddPool writes the pool
-// with the given id in it, labelled as given, in one edit.
 func withPool(t *testing.T, text, id, label string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")
@@ -114,8 +103,7 @@ func TestTheMoveToPoolsMakesTheFirstPoolEveryAccountInIt(t *testing.T) {
 	}
 }
 
-// configWithPools is the fixture's config moved onto the ids, as another Mac
-// sharing it gave it pools: Acme first, the unfenced one after it.
+// Acme is first, the unfenced pool after it.
 const configWithPools = `[[account]]
 id      = "b6s7"
 label   = "Work"
@@ -196,9 +184,6 @@ func TestTheMoveToPoolsStoppedAfterAnyStepCarriesOnToTheSameEnd(t *testing.T) {
 	}
 }
 
-// pooledLines are the pools the lines of the files given name, by
-// date, "" for a line naming none, and each line's kind as of, the
-// key a line is told apart by.
 func pooledLines(t *testing.T, files *dayfile.Files, of func(line []byte) string) map[string]string {
 	t.Helper()
 	pools := make(map[string]string)
@@ -268,10 +253,6 @@ func TestEveryRequestLineEventOfItsPoolAndSummaryNamesTheFirstPoolMoved(t *testi
 	}
 }
 
-// Every day's totals by account are the same moved to pools, and the same
-// again once a round summarises the days whose summaries are of an older
-// version, every account's work in the first pool, its pools adding up to
-// its whole.
 func TestEveryDaysTotalsByAccountAreTheSameMovedToPools(t *testing.T) {
 	f := newIDsFixture(t)
 	before := f.tallies(t)
@@ -298,8 +279,6 @@ func TestEveryDaysTotalsByAccountAreTheSameMovedToPools(t *testing.T) {
 	}
 }
 
-// slicesOfModelsEqual reports whether two accounts' days' models count
-// alike.
 func slicesOfModelsEqual(a, b []ledger.ModelDay) bool {
 	return slices.EqualFunc(a, b, func(x, y ledger.ModelDay) bool { return x.Model == y.Model && x.Requests() == y.Requests() })
 }
@@ -324,8 +303,6 @@ func TestAHistoryMovedToPoolsReadsTheSameMovedAgain(t *testing.T) {
 	}
 }
 
-// A compressed day damaged since it was summarised is moved up to its
-// damage, the file itself kept aside, as the move onto the ids keeps one.
 func TestADamagedCompressedDayIsMovedToPoolsUpToItsDamage(t *testing.T) {
 	f := newIDsFixture(t)
 	files := events.Files(ledger.Dir(f.state), logs.For("test"))
@@ -346,10 +323,6 @@ func TestADamagedCompressedDayIsMovedToPoolsUpToItsDamage(t *testing.T) {
 	}
 }
 
-// A day summarised by a release before pools since the move, as a downgrade
-// leaves it, all its work in no pool while its lines name the first, is the
-// first pool's work summarised again by a ledger with FirstPool: the first
-// pool the accounts record notes.
 func TestFirstPoolGivesADaySummarisedBeforePoolsSinceTheMoveTheRecordsFirstPool(t *testing.T) {
 	f := newIDsFixture(t)
 	first := f.pooled(t)
@@ -373,9 +346,6 @@ func TestFirstPoolGivesADaySummarisedBeforePoolsSinceTheMoveTheRecordsFirstPool(
 	}
 }
 
-// The first pool is the one noted where it's among the pools, else their
-// first, as config.Pools' First has it, and the one noted where they hold
-// none, as while the router takes up those the move made.
 func TestTheFirstPoolIsThePoolsFirstElseTheOneNoted(t *testing.T) {
 	pools := config.Pools{{ID: "q7mt"}, {ID: "b2n8"}}
 	tests := []struct {
@@ -406,10 +376,6 @@ func TestTheMoveToPoolsWaitsOnTheMoveOntoTheIDs(t *testing.T) {
 	}
 }
 
-// Beside a router that doesn't route in pools, the move writes the first
-// pool in the config and waits for the router to take it up before it
-// touches the history, so no line the router files after a day is moved
-// names none.
 func TestTheMoveToPoolsBesideARouterWaitsForItToTakeThePoolUp(t *testing.T) {
 	f := newIDsFixture(t)
 	before := f.tallies(t)
@@ -449,9 +415,7 @@ func TestTheMoveToPoolsIsPendingWhileThereIsAHistoryToMove(t *testing.T) {
 
 func TestHealingGivesAConfigWithoutPoolsTheFirstPoolAgain(t *testing.T) {
 	tests := []struct {
-		name string
-		// unlabelled takes the first pool's label out of the config before
-		// it's put back.
+		name       string
 		unlabelled bool
 		want       string
 	}{
@@ -483,15 +447,10 @@ func TestHealingGivesAConfigWithoutPoolsTheFirstPoolAgain(t *testing.T) {
 	}
 }
 
-// testHome is the home directory the tests read a config in, whose pools'
-// directories start ~/.
 func testHome() (string, error) { return "/Users/test", nil }
 
-// clientPool is a client's pool, fenced to a directory in the home.
 var clientPool = config.NewPool{ID: "c1nt", Label: "Client", Dirs: []string{"~/Code/client"}}
 
-// keptUp keeps the fixture's accounts record in step with its config, as
-// the router does as it follows it.
 func (f fixture) keptUp(t *testing.T) {
 	t.Helper()
 	cfg, err := config.Load(f.config, testHome)
@@ -506,7 +465,6 @@ func (f fixture) keptUp(t *testing.T) {
 	}
 }
 
-// edited edits the config at path as each edit given does, saving it once.
 func edited(t *testing.T, path string, edits ...func(d *config.Draft) error) {
 	t.Helper()
 	draft, err := config.Edit(path, testHome)
@@ -523,9 +481,6 @@ func edited(t *testing.T, path string, edits ...func(d *config.Draft) error) {
 	}
 }
 
-// poolsIn are the pools the config at path makes, each its id, label and
-// directories as written, in its order, and the pool each account is in, by
-// its id.
 func poolsIn(t *testing.T, path string) ([]string, map[string]string) {
 	t.Helper()
 	cfg, err := config.Load(path, testHome)
@@ -543,18 +498,10 @@ func poolsIn(t *testing.T, path string) ([]string, map[string]string) {
 	return pools, members
 }
 
-// withAccount is a config's text with an account the accounts record has
-// in no pool added.
 func withAccount(text string) string {
 	return text + "\n[[account]]\nid = \"n4p8\"\n"
 }
 
-// A config from before pools put back once the move's done, as a pull in the
-// repository it's kept in puts one back, is healed with the pools the record
-// keeps as the config last wrote them, in its order, their labels and
-// directories, as written, with them, and each account in the pool it was
-// in: so the client's pool stays fenced, its account in it. An account the
-// record has in no pool goes to the first.
 func TestHealingWritesThePoolsBackAsTheConfigLastHadThem(t *testing.T) {
 	f := newIDsFixture(t)
 	unpooled := readFile(t, f.config)
@@ -582,7 +529,6 @@ func TestHealingWritesThePoolsBackAsTheConfigLastHadThem(t *testing.T) {
 	}
 }
 
-// inClient moves every account the draft configures into the client's pool.
 func inClient(d *config.Draft) error {
 	for _, id := range d.Config().Accounts.IDs() {
 		if err := d.SetPool(id, clientPool.ID); err != nil {
@@ -592,8 +538,6 @@ func inClient(d *config.Draft) error {
 	return nil
 }
 
-// clientsAndRest has every account in the client's pool, the first pool
-// removed, and the rest's pool, fenced to the directories given, added.
 func clientsAndRest(first string, restDirs []string) []func(d *config.Draft) error {
 	return []func(d *config.Draft) error{
 		func(d *config.Draft) error { return d.AddPool(clientPool) },
@@ -605,8 +549,6 @@ func clientsAndRest(first string, restDirs []string) []func(d *config.Draft) err
 	}
 }
 
-// An account the record has in no pool it keeps goes to the unfenced pool
-// written back, never a fenced one, as a client's is.
 func TestHealingPutsAnAccountInNoPoolInTheUnfencedPool(t *testing.T) {
 	f := newIDsFixture(t)
 	unpooled := readFile(t, f.config)
@@ -623,9 +565,6 @@ func TestHealingPutsAnAccountInNoPoolInTheUnfencedPool(t *testing.T) {
 	}
 }
 
-// Where every pool the record keeps is fenced, an account it has in none of
-// them has no pool to go to, never the first's, so the config is left as it
-// is: whether the first is among them or removed.
 func TestHealingFailsWhereAnAccountInNoPoolHasNoUnfencedPoolToGoTo(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -662,11 +601,6 @@ func TestHealingFailsWhereAnAccountInNoPoolHasNoUnfencedPoolToGoTo(t *testing.T)
 	}
 }
 
-// The pools a config naming none is to have, as heal writes them and a
-// router routes within them till it has: those the record keeps as this
-// Mac's, as last written, in its order; each account in the pool the record
-// has it in, by its id now or the one it had before ids; one it has in none
-// in the unfenced pool, else in none, never the first's.
 func TestThePoolsKeptAreThoseTheRecordKeepsAsThisMacs(t *testing.T) {
 	first := identity.PoolEntry{ID: "b2n8", Added: now, First: true, Here: true, Written: identity.PoolWritten{Label: "Default", Dirs: []string{"~/Work"}}}
 	client := identity.PoolEntry{ID: "c1nt", Added: now, Here: true, Written: identity.PoolWritten{Label: "Client", Dirs: []string{"~/Code/client"}}}
@@ -718,8 +652,6 @@ func TestThePoolsKeptAreThoseTheRecordKeepsAsThisMacs(t *testing.T) {
 	}
 }
 
-// Healed, each pool's primary is the one the config last had it mark, in
-// place of any a config from before pools marks.
 func TestHealingMarksEachPoolsPrimaryAsTheConfigLastHadIt(t *testing.T) {
 	f := newIDsFixture(t)
 	unpooled := readFile(t, f.config)
@@ -749,8 +681,6 @@ func TestHealingMarksEachPoolsPrimaryAsTheConfigLastHadIt(t *testing.T) {
 	}
 }
 
-// primariesIn are the pool each account the config at path configures is
-// in, and whether it's its pool's primary, by its id.
 func primariesIn(t *testing.T, path string) map[string]string {
 	t.Helper()
 	cfg, err := config.Load(path, testHome)
@@ -764,9 +694,6 @@ func primariesIn(t *testing.T, path string) map[string]string {
 	return got
 }
 
-// A pool the config last had no account in had no primary, so healed, the
-// accounts it's given keep the marks the config from before pools gives
-// them.
 func TestHealingLeavesTheMarksInAPoolTheConfigLastHadNoAccountIn(t *testing.T) {
 	f := newIDsFixture(t)
 	unpooled := readFile(t, f.config)
@@ -794,8 +721,6 @@ func TestHealingLeavesTheMarksInAPoolTheConfigLastHadNoAccountIn(t *testing.T) {
 	}
 }
 
-// configWithEverything is the fixture's config moved onto the ids, in one
-// pool, unfenced, labelled Everything.
 const configWithEverything = `[[account]]
 id    = "b6s7"
 label = "Work"
@@ -811,8 +736,6 @@ id    = "b2n8"
 label = "Everything"
 `
 
-// The first pool of a config with pools, as the move notes it, is healed as
-// that config wrote it, before the record is ever kept in step with it.
 func TestHealingBeforeTheRecordIsKeptInStepWritesTheFirstPoolAsTheConfigHadIt(t *testing.T) {
 	f := newIDsFixture(t)
 	unpooled := readFile(t, f.config)
@@ -828,8 +751,6 @@ func TestHealingBeforeTheRecordIsKeptInStepWritesTheFirstPoolAsTheConfigHadIt(t 
 	}
 }
 
-// configWithClient is the fixture's config moved onto the ids, work in the
-// first pool, Everything, unfenced, and personal in Client, fenced.
 const configWithClient = `[[account]]
 id    = "b6s7"
 label = "Work"
@@ -850,10 +771,6 @@ label = "Client"
 dirs  = ["/work/client"]
 `
 
-// The move notes the first pool of a config with pools, as another Mac
-// sharing it moved first, with every other pool the config has: so a heal
-// before the record is ever kept in step with the config writes a client's
-// pool back, its account in it, never in the first.
 func TestHealingBeforeTheRecordIsKeptInStepWritesEveryPoolTheConfigHad(t *testing.T) {
 	f := newIDsFixture(t)
 	unpooled := readFile(t, f.config)
@@ -873,10 +790,6 @@ func TestHealingBeforeTheRecordIsKeptInStepWritesEveryPoolTheConfigHad(t *testin
 	}
 }
 
-// A config put back from before both moves, its accounts named by the ids
-// they had before switchboard made ids, is healed with its ids written back
-// first, then each account in the pool the record has it in, by its id now:
-// no pool is ever written under an id from before.
 func TestHealingAConfigFromBeforeBothMovesWritesTheIDsThenEachAccountInItsPool(t *testing.T) {
 	f := newIDsFixture(t)
 	first := f.pooled(t)
@@ -897,9 +810,6 @@ func TestHealingAConfigFromBeforeBothMovesWritesTheIDsThenEachAccountInItsPool(t
 	}
 }
 
-// A config put back from before both moves whose ids can't be written back
-// is given no pools by the move's step that writes the first: the step
-// fails, and the move's next run, the config put right, carries on.
 func TestTheMoveToPoolsWritesNoPoolsWhereItCantWriteTheIDsBack(t *testing.T) {
 	f := newIDsFixture(t)
 	writeFile(t, f.config, unwritableIDs)
@@ -919,9 +829,6 @@ func TestTheMoveToPoolsWritesNoPoolsWhereItCantWriteTheIDsBack(t *testing.T) {
 	}
 }
 
-// A config put back from before both moves as the move writes the first
-// pool is written with its ids and the pools together, in the edit made
-// afresh: never a pool beside an id from before.
 func TestAConfigPutBackAsThePoolsAreWrittenGetsThemUnderItsNewIDs(t *testing.T) {
 	f := newIDsFixture(t)
 	ids := f.configuredIDs(t)
@@ -943,9 +850,6 @@ func TestAConfigPutBackAsThePoolsAreWrittenGetsThemUnderItsNewIDs(t *testing.T) 
 	}
 }
 
-// restorePools refuses a config naming an account by the id it had before,
-// whatever wrote the ids or didn't first, as where the move onto the ids
-// isn't marked done.
 func TestThePoolsAreNeverWrittenBesideAnIDFromBefore(t *testing.T) {
 	f := newIDsFixture(t)
 	f.pooled(t)
@@ -962,10 +866,6 @@ func TestThePoolsAreNeverWrittenBesideAnIDFromBefore(t *testing.T) {
 	}
 }
 
-// A config put back from before both moves whose pools can't be written
-// back, as an account the record has in no pool has no unfenced pool to go
-// to, is given its accounts' new ids alone, the ids its token files are named
-// by, and the heal fails saying why the pools couldn't be.
 func TestHealingWritesTheIDsAloneWhereThePoolsCantBeWritten(t *testing.T) {
 	f := newIDsFixture(t)
 	first := f.pooled(t)
@@ -989,17 +889,12 @@ func TestHealingWritesTheIDsAloneWhereThePoolsCantBeWritten(t *testing.T) {
 	}
 }
 
-// A config that changes at every edit the move makes of it is given up on
-// once the move has tried configTries times, saying what it was writing.
 func TestTheMoveToPoolsGivingUpOnAConfigThatKeepsChangingSaysWhatItWasWriting(t *testing.T) {
 	tests := []struct {
 		name string
-		// putBack is what the config changes to, "" for as the move onto the
-		// ids left it.
+		// putBack "" is the config as the move onto the ids left it.
 		putBack, want string
-		// unplaced has the move to pools made, every pool fenced, then made
-		// again from the edit that writes the pools, on putBack, which holds
-		// an account the record has in no pool, so the ids are written alone.
+		// unplaced fences every pool first, so the account putBack holds has none to go to.
 		unplaced bool
 	}{
 		{name: "put back from before both moves", putBack: fixtureConfig, want: "write the accounts' new ids and the pools in the config"},
@@ -1037,8 +932,7 @@ func TestTheMoveToPoolsGivingUpOnAConfigThatKeepsChangingSaysWhatItWasWriting(t 
 	}
 }
 
-// unwritableIDs is fixtureConfig, work's id under a key written so the
-// config's edit can't write its new id back.
+// The escaped key stops the config's edit writing the new id.
 const unwritableIDs = "[[account]]\n\"i\\u0064\" = \"work\"\nlabel   = \"Work\"\nprimary = true\n\n[[account]]\nid = \"personal\"\n"
 
 func TestHealingWaitsForTheMoveToPools(t *testing.T) {
@@ -1049,8 +943,6 @@ func TestHealingWaitsForTheMoveToPools(t *testing.T) {
 	}
 }
 
-// plainPath is where files keep the plain file of the day with the given
-// date.
 func plainPath(files *dayfile.Files, date string) string {
 	return filepath.Join(files.Dir, files.Prefix+"-"+date+".jsonl")
 }
