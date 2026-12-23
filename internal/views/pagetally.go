@@ -290,6 +290,7 @@ func (u upstreamTimes) len() int {
 	return u.unheld + len(u.nanos)
 }
 
+// i counts the unheld, none of which it can give.
 func (u upstreamTimes) at(i int) time.Time {
 	i -= u.unheld
 	if u.far != nil {

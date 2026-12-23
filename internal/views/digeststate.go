@@ -48,7 +48,7 @@ type storedSighting struct {
 	At      storedInstant `json:"t,omitzero"`
 }
 
-// Tried keeps an empty list apart from none. Cost is worked out again.
+// Cost isn't stored: it's worked out again.
 type storedMove struct {
 	By      storedFlight   `json:"b,omitzero"`
 	Tried   []storedTried  `json:"t,omitzero"`
@@ -91,6 +91,8 @@ const (
 	pageWhole
 )
 
+// The lines given are those after the digest's day, so a state of another day
+// is refused: some lines would be missed or taken twice.
 func restoredFrom(from ledger.SessionFrom, prices ledger.Table, day LedgerDay, page pageRead) (*heldSession, error) {
 	base := from.Base
 	var st storedSession
@@ -111,7 +113,8 @@ func endOfDay(d LedgerDay) instant {
 }
 
 // restored holds no open request or flight, so a line of a request given again
-// has the session read whole. A day read again whole is placed by its count.
+// has the session read whole. A day before yesterday, read again whole, is
+// placed by its count.
 func (st *storedSession) restored(prices ledger.Table, day LedgerDay) (*heldSession, error) {
 	start, _, ok := dayfile.Day(st.Date)
 	switch {

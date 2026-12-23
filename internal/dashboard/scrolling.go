@@ -224,7 +224,9 @@ func pageUp(least, from, above int, shows func(at, r int) bool) int {
 	return max(from-1, 0)
 }
 
-// pageDown and pageUp make paging either way pass over no row.
+// Rows are paged where a thing doesn't fit the view, as paging by things would
+// cut it short, and in taller views too while paging by things would show less
+// than rows do in a view a row shorter: a taller view never shows less.
 func pagesByRows(rows int, fits func(rows int) bool, whole func(rows int) int, paged func(rows int) rowsPaged) bool {
 	for r := rows; r > 0 && fits(r); r-- {
 		if from, to := paged(r - 1).shown(0); whole(r) >= to-from {

@@ -185,6 +185,8 @@ func listedIDs(told map[string]*story, routed map[string]status.Session) []strin
 	return ids
 }
 
+// routed is the router's listing as it gave it. running and goes have the stream's moves since. All
+// three hold only sessions that still run.
 type lister struct {
 	routed   map[string]status.Session
 	running  []status.Session

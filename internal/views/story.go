@@ -76,8 +76,8 @@ func (s *story) told(requests []heldRequest) *story {
 	return c
 }
 
-// on tells the story on a later day with none of whose requests it holds, giving what pricing them
-// afresh there would. A move's cost is worked again only where its model's prices changed.
+// on tells the story on a later day than any of its requests, giving what pricing them afresh there
+// would. A move's cost is worked again only where its model's prices changed.
 func (s *story) on(day LedgerDay) *story {
 	c := s.cloned()
 	was := c.day.Date

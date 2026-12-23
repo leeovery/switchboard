@@ -81,7 +81,10 @@ func (r *heldRequest) calls() iter.Seq[string] {
 // One seed for the run: sums are never stored.
 var sumsSeed = maphash.MakeSeed()
 
-// Sums of held requests aren't comparable with line records' sums.
+// A request restored from its stored form must sum as the one decoded from its
+// line, so its spend goes in by Sum, never by the usage it was decoded from. A
+// field added to heldRequest goes in here. Never compared with a line record's
+// sum.
 func (r *heldRequest) summed() uint64 {
 	var h maphash.Hash
 	h.SetSeed(sumsSeed)
@@ -147,6 +150,8 @@ func withRequests(held, added []heldRequest) []heldRequest {
 	return all
 }
 
+// The one order stories take requests in, so a story is told the same whichever
+// file or place its lines were read from.
 func inOrder(a, b heldRequest) int {
 	return a.compare(b.flight)
 }

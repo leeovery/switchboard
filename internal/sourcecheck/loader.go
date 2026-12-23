@@ -33,7 +33,8 @@ func (f File) At(pos token.Pos) string {
 }
 
 // Loader type-checks packages from source without the go command, which no test may run. A module
-// the module requires is stubbed as an empty package. Each package is read once a test binary.
+// the module requires is stubbed as an empty package: nothing a guard reads the fields of comes
+// through one. Each package is read once a test binary.
 type Loader struct {
 	t    *testing.T
 	u    *universe

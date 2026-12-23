@@ -32,6 +32,8 @@ func (Digests) Day() ledger.DayBuilder {
 	return &dayBuild{sessions: newDaySessions(true), read: countedOnceOf(0)}
 }
 
+// The ledger gives every line of the day in Day's order, so reading the side or
+// rows gives exactly what reading the lines would.
 type dayBuild struct {
 	sessions daySessions
 	read     *countedOnce
@@ -64,6 +66,9 @@ func (b *dayDigest) Take(date string, l ledger.Line) {
 	b.answers.take(date, l)
 }
 
+// Digest leaves out a session if its base won't restore or its page can't take
+// the days after it, and one with a request that arrived after the day, as a
+// change of time zone files one.
 func (b *dayDigest) Digest(ctx context.Context, day ledger.DigestDay) (map[string]ledger.Folded, error) {
 	d, answers := LedgerDay{Start: day.Start, Date: day.Date}, b.answers.in(day.In)
 	folded := make(map[string]ledger.Folded, len(day.Sessions))

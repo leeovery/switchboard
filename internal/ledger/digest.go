@@ -461,8 +461,9 @@ func (g digestGrounds) current(built builtAgainst) bool {
 }
 
 // Without a current digest, the day after isn't checked here: sessionsLookup.asOf catches its early
-// lines as it reads them raw. The day before must have one, or no lines, as nobody resting on this
-// day reads that day's lines.
+// lines as it reads them raw. The store can't catch one later, as by then it goes by each day's
+// count. The day before must have one, or no lines, as nobody resting on this day reads that day's
+// lines.
 func (g digestGrounds) alone(date string) bool {
 	before, after := beside(date)
 	if head, current := g.currentHead(after); current && head.Early > 0 {

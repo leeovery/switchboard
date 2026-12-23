@@ -140,6 +140,8 @@ func firstReadsOf(read []readings.Reading) firstReads {
 	return f
 }
 
+// Zero unless the readings reach back before the timeline: on a fresh install
+// every account's begin inside it, and none is new.
 func (f firstReads) newSince(id string, tl Timeline) time.Time {
 	at, ok := f.of[id]
 	if !ok || !f.first.Before(tl.Start) || !tl.holds(at) {

@@ -39,6 +39,9 @@ func (p AccountsPage) Until(m status.Moment) time.Time {
 	return Past{in: p.in, days: p.days}.standsUntil(m)
 }
 
+// Only three things change what filedAt gives: the day ending, a week resetting
+// as m reads it, and a window running its length on from a reset the days give.
+// Anything else At comes to read must be asked here too.
 func (p Past) standsUntil(m status.Moment) time.Time {
 	stood, _ := p.filedAt(m)
 	next := dayfile.DayStart(m.Now, 1)
@@ -85,7 +88,8 @@ func (p Past) unfiled(m status.Moment) []accountReset {
 
 // endedSince runs the ledger's Climb over the days' last reading of w and w's
 // own. A run the ledger never read, as on a fresh install or after a lapsed
-// week, ends no run before it.
+// week, ends no run before it. If the days hold a reset since w was read,
+// they've read past its run, and none is filed.
 func (p Past) endedSince(w status.WindowNow, own []ledger.AccountDay, now time.Time) []ledger.Reset {
 	length, ok := quota.Length(w.Key)
 	if !ok || resetAfter(own, w.Key, w.Read.At) {

@@ -553,6 +553,7 @@ const (
 	widestCost   = "$9999.99"
 )
 
+// It measures the longest of what sentences says, so change the two together.
 // The room is measured with every account named. Any pick says fewer and
 // shorter words, and as wrap fills each row first, never takes more rows.
 func (r RoutingCard) outcomeRoom(width int) int {

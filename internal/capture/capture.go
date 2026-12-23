@@ -113,6 +113,7 @@ func (s fixtureSet) names() []string {
 	return slices.Sorted(maps.Keys(s))
 }
 
+// The fixture's keys and windows are the caller's own to change.
 func (s fixtureSet) named(name string) (Fixture, error) {
 	if name == "" {
 		return Fixture{}, fmt.Errorf("name a fixture (available: %s)", strings.Join(s.names(), ", "))

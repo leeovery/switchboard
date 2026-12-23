@@ -383,6 +383,8 @@ func (s Store) forgetTaken(id string) {
 	s.removeRecord(id)
 }
 
+// The name at the path goes, never what a link there leads to. A failure is logged, as what's left
+// may be a second name of the token removed.
 func (s Store) removeRecord(id string) {
 	if err := os.Remove(s.takenPath(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		logger.Warn("couldn't remove the record of when the token was taken", "account", id, "error", err)

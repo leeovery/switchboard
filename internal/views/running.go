@@ -73,6 +73,8 @@ func RunningCounts(running []Running) map[string]int {
 	return counts
 }
 
+// A nil running means the dashboard holds no listing, so the moment's own count is used. An empty
+// one counts none.
 func SessionsOn(a status.AccountNow, running map[string]int) int {
 	if running == nil {
 		return a.Sessions

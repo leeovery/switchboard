@@ -55,8 +55,9 @@ type EventsFiled struct {
 	events       []Event
 }
 
-// Took moves since back only if what was read still meets it: r may have let
-// go of days while the read was under way.
+// Took moves since back only if what was read still meets it: r may have let go
+// of days while the read was under way. An event found replaces the version
+// held.
 func (r EventsRead) Took(f EventsFiled) EventsRead {
 	took := r.clone()
 	if f.since.Before(took.since) && !f.until.Before(took.since) {
@@ -169,6 +170,7 @@ func (r *EventsRead) file(filed Events, from, to time.Time) {
 	}
 }
 
+// In the order filed, so of an event's versions the last is the one held.
 func filedBetween(filed Events, from, to time.Time) []Event {
 	if filed == nil {
 		return nil

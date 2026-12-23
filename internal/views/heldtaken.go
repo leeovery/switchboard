@@ -72,8 +72,11 @@ func (h answersHeld) count(k turnKey) int {
 	return n
 }
 
-// An answer read and ended before sealedTo is already in the points. One read
-// before it but ended after would change what's sealed, so it can't be placed.
+// given are the answers h lacks. One read and ended before sealedTo is in the
+// points: a whole read counts those, to be checked against how many were let
+// go, and a gain passes them over, as a line is filed as its request ends. One
+// read before it but ended after would change what's sealed, so it can't be
+// placed.
 func (h answersHeld) given(given []answered, sealedTo instant, whole bool) ([]answered, int, bool) {
 	var added []answered
 	sealed := 0

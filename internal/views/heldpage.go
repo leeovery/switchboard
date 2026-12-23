@@ -80,6 +80,8 @@ func ReadPage(l LedgerSessions, id string, s Stream, prices ledger.Table, keep t
 	return holdPage(id, ReadSession(l, now, id), prices, keep, horizonAt(now, pinsOf(s)[id]), now)
 }
 
+// What the read rests on may not hold, as heldResting says. Then the session is
+// read whole.
 func holdPage(id string, read SessionsRead, prices ledger.Table, keep time.Duration, horizon instant, now time.Time) HeldPage {
 	day := Today(now)
 	record, err := heldAsOf(id, read.sessions[id], read.answers, prices, day, horizon, true)
@@ -179,6 +181,8 @@ func (t *turnLines) with(lines []lineRecord) *turnLines {
 	return t.withHeld(lines, t.held())
 }
 
+// held counts t's own keys. A line both read and gained is kept once, and one
+// without an id as often as the files hold it.
 func (t *turnLines) withHeld(lines []lineRecord, held map[turnKey]int) *turnLines {
 	grown := *t
 	grown.lines = slices.Clip(t.lines)
@@ -200,6 +204,8 @@ func (t *turnLines) held() map[turnKey]int {
 	return held
 }
 
+// Tells by id alone. A line without one is known by its record's sum, so it
+// must be decoded first.
 func heldID(held map[turnKey]int, f flight) bool {
 	k, _ := f.idKey()
 	return idHeld(k, held[k])
@@ -279,6 +285,8 @@ func (w worked) turnSpans(t *turnTally) []ledger.Span {
 	return []ledger.Span{turn, {From: w.rec.horizon.time(), To: w.live.Now}}
 }
 
+// The ledger may have gained lines of the turn while t was read, which h
+// already holds.
 func (h HeldPage) Turned(t HeldTurn) HeldPage {
 	if h.turn == nil || h.turn.prompt != t.prompt {
 		return h
@@ -525,6 +533,8 @@ func (h HeldPage) Awaited(live PageLive) []string {
 	return dates
 }
 
+// h read or took in every line filed before its day, so only that day and those
+// after are read again.
 func (h HeldPage) Unread(missed []string) []string {
 	return slices.DeleteFunc(slices.Clone(missed), func(date string) bool { return date < h.day.Date })
 }
