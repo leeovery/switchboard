@@ -12,43 +12,34 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// The models the stream's requests in the tests ask for.
 const (
 	opus  = "claude-opus-5-5"
 	haiku = "claude-haiku-5-5"
 )
 
-// past is d past when the clock starts, in UTC, as the request stream gives
-// its times.
+// In UTC, as the request stream gives its times.
 func past(d time.Duration) time.Time {
 	return start.Add(d).UTC()
 }
 
-// told is the request stream's event of the kind given of the request with
-// the given id, d28c's opus, on the account with the given id, d past when
-// the clock starts.
 func told(kind, request, account string, d time.Duration) router.StreamEvent {
 	return router.StreamEvent{At: past(d), Kind: kind, Request: request, Attempt: 1, Session: idD28C, Model: opus, Account: account}
 }
 
-// alter is e changed as change says.
 func alter(e router.StreamEvent, change func(*router.StreamEvent)) router.StreamEvent {
 	change(&e)
 	return e
 }
 
-// ofHaiku is e, of d28c's haiku.
 func ofHaiku(e router.StreamEvent) router.StreamEvent {
 	return alter(e, func(e *router.StreamEvent) { e.Model = haiku })
 }
 
-// heldNowhere says no limit holds any account back.
 func heldNowhere(string) bool {
 	return false
 }
 
-// pinnedToSide is the request stream telling of d28c's opus moved off work
-// to side by a pin, d past when the clock starts, no refusal moving it.
+// No refusal moves it.
 func pinnedToSide(d time.Duration) router.StreamEvent {
 	return alter(told(router.StreamMoved, "r1", "side", d), func(e *router.StreamEvent) { e.From, e.To, e.Reason = "work", "side", "pinned" })
 }
@@ -67,8 +58,7 @@ func TestWhatEachStreamEventDoes(t *testing.T) {
 		name   string
 		events []router.StreamEvent
 		at     time.Duration
-		// want is what travels d28c's cord on work at, as the frame draws
-		// it, nil where nothing does.
+		// nil if nothing travels the cord.
 		want *dashboard.Call
 	}{
 		{
@@ -177,8 +167,7 @@ func TestAMoveARefusalBringsShowsAsItsPulseComesHome(t *testing.T) {
 	tests := []struct {
 		name string
 		at   time.Duration
-		// work and side are what travels d28c's cords there, and moved
-		// whether the views read its move.
+		// moved is whether the views read the move.
 		work, side dashboard.Call
 		moved      bool
 	}{
@@ -218,9 +207,7 @@ func TestAMoveARefusalBringsShowsAsItsPulseComesHome(t *testing.T) {
 	}
 }
 
-// Taking events in leaves the traffic they're taken into as it was: a seat
-// whose sight goes as they come is let go of in a copy, as the page drawn of
-// that traffic, and what the stream had told before them, share its maps.
+// The page drawn of the traffic before shares its maps.
 func TestTakingEventsInLeavesTheTrafficBeforeAsItWas(t *testing.T) {
 	seat := views.Seat{Session: idD28C, Model: opus, Account: "work"}
 	before := traffic{seen: map[views.Seat]time.Time{seat: past(0)}}
@@ -312,25 +299,19 @@ func TestTwoModelsOfASessionOnAnAccountTravelItsOneCord(t *testing.T) {
 	}
 }
 
-// placing are the moves of s no listing has shown done, which put a session's
-// model where it went, as the views read them.
+// Moves no listing has shown done, which put a model where it went.
 func placing(s views.Stream) []views.Moved {
 	return slices.DeleteFunc(slices.Clone(s.Moves), func(m views.Moved) bool { return m.Listed })
 }
 
-// d28cListedOn is the router's listing of its sessions, d28c's opus on the
-// account with the given id.
 func d28cListedOn(account string) []status.Session {
 	return []status.Session{{ID: idD28C, Assignments: []status.Assignment{{Model: opus, Family: "opus", Account: account}}}}
 }
 
-// The views read a move as placing its session's model where it went till a
-// listing shows it done, and listed done from then on.
 func TestTheViewsReadAMoveListedDoneOnceAListingShowsIt(t *testing.T) {
 	tests := []struct {
 		name string
 		tr   traffic
-		// want is whether the move to side is listed done.
 		want bool
 	}{
 		{name: "listed on work, where it was: read", tr: traffic{}.took([]router.StreamEvent{pinnedToSide(0)}, heldNowhere, past(0)).listedAs(d28cListedOn("work"))},
@@ -396,9 +377,6 @@ func TestARouterRestartedForgetsWhatWasInFlightButKeepsItsMoves(t *testing.T) {
 	}
 }
 
-// A request whose end the stream told broken off is read by the views as
-// broken off, so its row fails before its line comes; one answered whole
-// isn't.
 func TestTheViewsReadARequestTheStreamToldBrokenOffAsBroken(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -422,9 +400,7 @@ func TestTheViewsReadARequestTheStreamToldBrokenOffAsBroken(t *testing.T) {
 	}
 }
 
-// A request told broken off, then told in flight again, as the stream tells
-// a reader joining it afresh, is read as in flight, not broken off: its
-// end's status and break go together.
+// Its status and its break go together.
 func TestTheViewsReadARequestToldInFlightAgainAsNotBrokenOff(t *testing.T) {
 	events := []router.StreamEvent{
 		told(router.StreamSent, "r1", "work", 0),
@@ -486,8 +462,7 @@ func TestARequestIsOutOnOneAccountAtATime(t *testing.T) {
 	tests := []struct {
 		name   string
 		events []router.StreamEvent
-		// gone is when nothing's left on work: once the requests are done
-		// with there.
+		// When nothing's left on work.
 		gone time.Duration
 	}{
 		{
@@ -536,9 +511,8 @@ func TestALooseCordFadesOverLooseFor(t *testing.T) {
 		name   string
 		listed bool
 		at     time.Duration
-		// fade is how far its loose cord has faded, -1 for none hanging;
-		// and placed whether the views read its move as putting d28c on
-		// side, as they read it either way.
+		// fade is -1 if no cord hangs. placed is whether the views read the move as putting
+		// d28c on side.
 		fade   float64
 		placed bool
 	}{

@@ -12,9 +12,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// sessionsKeysHarness is a model of the router of doc, d28c and 7f3a running
-// on work, showing Sessions' sub-tab given, in a terminal width cells wide
-// and 37 tall. It has started.
 func sessionsKeysHarness(t *testing.T, doc status.Document, shown dashboard.SessionsView, width int) *harness {
 	t.Helper()
 	h := routedHarness(t, doc)
@@ -28,8 +25,6 @@ func sessionsKeysHarness(t *testing.T, doc status.Document, shown dashboard.Sess
 	return h
 }
 
-// phoneOffKeys are the keys of the model's key line on a phone drawn faint,
-// as they can't act now.
 func (h *harness) phoneOffKeys() []string {
 	var off []string
 	for _, k := range h.model.live(h.clock.now).KeyLine.Phone {
@@ -40,14 +35,7 @@ func (h *harness) phoneOffKeys() []string {
 	return off
 }
 
-// Sessions' key lines are the design's: on the Switchboard, ↑↓ session and
-// enter its page grouped; on the List, the dial after [ ] view and every key
-// a group of its own, as Projects' are; enter faint till a session is chosen;
-// with one account, no p pin, but where a pin set from the command line
-// stands; p pin faint while the router doesn't answer; and a phone's line
-// keeping ↑↓ session, enter open and [ ] view on the Switchboard, and ↑↓
-// session and [ ] view on the List, in those orders; the List's naming
-// none of the dial's keys at now, which the heading's readout names.
+// A phone's line names none of the dial's keys, as the heading's readout does.
 func TestSessionsKeyLinesAreTheDesigns(t *testing.T) {
 	type lines [2]string
 	var (
@@ -112,9 +100,6 @@ func TestSessionsKeyLinesAreTheDesigns(t *testing.T) {
 	}
 }
 
-// Help lists esc deselect while a session is chosen, on both sub-tabs, as
-// the key line leaves it to help; with none chosen, or once esc deselects,
-// it lists none.
 func TestSessionsHelpListsEscWhileASessionIsChosen(t *testing.T) {
 	for _, shown := range []dashboard.SessionsView{dashboard.SessionsSwitchboard, dashboard.SessionsList} {
 		h := sessionsKeysHarness(t, routerDocument(three()...), shown, 160)
@@ -136,10 +121,6 @@ func TestSessionsHelpListsEscWhileASessionIsChosen(t *testing.T) {
 	}
 }
 
-// enter is drawn faint exactly where pressing it opens nothing, as Opens
-// says, on both sub-tabs: with nothing chosen, and once esc deselects,
-// where pressed, it says why in the key line's place; with a session chosen,
-// it opens its page.
 func TestSessionsEnterIsFaintExactlyWhereItOpensNothing(t *testing.T) {
 	for _, shown := range []dashboard.SessionsView{dashboard.SessionsSwitchboard, dashboard.SessionsList} {
 		t.Run([]string{"Switchboard", "List"}[shown], func(t *testing.T) {
@@ -174,9 +155,6 @@ func TestSessionsEnterIsFaintExactlyWhereItOpensNothing(t *testing.T) {
 	}
 }
 
-// Help on Sessions lists its keys as the key line words them, on both
-// sub-tabs, enter among them while it's faint, with t, R and the rest; on
-// the Switchboard, w too, faint while each model's own window is hidden.
 func TestSessionsHelpListsItsKeysAsTheKeyLineWordsThem(t *testing.T) {
 	for _, shown := range []dashboard.SessionsView{dashboard.SessionsSwitchboard, dashboard.SessionsList} {
 		t.Run([]string{"Switchboard", "List"}[shown], func(t *testing.T) {

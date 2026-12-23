@@ -13,15 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// findGuardDays are the days the find's guarded world has run as it starts,
-// in the evening: every one before today's head built, and its side
-// standing.
+// Enough for every day before today to have its head built and its side standing.
 const findGuardDays = 4
 
-// The find's part: the Log's find opened in the evening, walked back through
-// every past day the world ran, reads each day's side where it stands and
-// no day's lines whose side does: here every past day's, so it reads none
-// of their lines.
+// Guards that the find reads a day's side, never its lines, if the side stands.
 func TestTheFindReadsNoDayRawWhoseSideStands(t *testing.T) {
 	t.Parallel()
 	start := soakAt(21, 0)
@@ -44,16 +39,13 @@ func TestTheFindReadsNoDayRawWhoseSideStands(t *testing.T) {
 	}
 }
 
-// headsGuard holds a reader to what it reads of the days' heads: the dates
-// of the days whose reads by the method named, of a day's side or its rows,
-// stood as it made them, and of the days whose lines it read, in turn.
+// stood are the days whose side or rows stood as they were read.
 type headsGuard struct {
 	method string
 	stood  map[string]bool
 	raw    []string
 }
 
-// readingHeads is a guard of the reads by the method named, none made yet.
 func readingHeads(method string) *headsGuard {
 	return &headsGuard{method: method, stood: make(map[string]bool)}
 }
@@ -62,7 +54,6 @@ func (g *headsGuard) reads(_ *soak, l views.Ledger) views.Ledger {
 	return &countingLedger{Ledger: l, read: g.read}
 }
 
-// read notes a read by g's method that stood, or of a day's lines.
 func (g *headsGuard) read(r ledgerRead) {
 	switch r.method {
 	case g.method:
@@ -74,26 +65,16 @@ func (g *headsGuard) read(r ledgerRead) {
 
 func (g *headsGuard) took(tea.Msg, Model) {}
 
-// pickGuardDays are the days the find's pick's guarded world has run as it
-// starts, in the evening, every past day's rows standing; and pickBack how
-// many days back the session picked last ran: the day after it is beside
-// it, its summary naming none of its lines but its neighbour's naming some,
-// and none of those of the days between that and today name any.
+// The picked session last ran pickBack days back. The day after is beside it: its
+// summary names none of its lines but its neighbour's names some. No day from there to
+// today names any.
 const (
 	pickGuardDays = 6
 	pickBack      = 4
 )
 
-// The find's pick's part: the Log's find opened in the evening, enter on a
-// session that last ran pickBack days back lands the Log on its newest line
-// in one read of the Log's own. It reads the rows of no day the summaries
-// rule out, as theirs and their neighbours' name none of its lines; no
-// chunk of a day it has no line on, whose metas each rule it out, as the
-// day beside its newest has, whose rows it reads; and no day's lines raw
-// whose rows stand. Landed, it spans from the day the same history read
-// whole spans from, its Requests are those of one read whole, and no reader
-// holds what it decodes once, the find, closed, holding none of the days'
-// summaries, as sameLogAsReadWhole has it.
+// Guards that a pick lands in one read, of only the days and chunks the summaries
+// can't rule out, and that the Log then shows what one read whole shows.
 func TestTheFindsPickReadsOnlyWhatMayHoldItsSession(t *testing.T) {
 	t.Parallel()
 	start := soakAt(21, 0)
@@ -144,11 +125,7 @@ func TestTheFindsPickReadsOnlyWhatMayHoldItsSession(t *testing.T) {
 	sameLogAsReadWhole(t, m, pickedWhole(t, start, id, func(*soak) {}), s.follower, now)
 }
 
-// pickedWhole is the model of a soak of the find's guarded world from start,
-// each past day read whole, as soakSetup's whole has it, the Log shown, the
-// find's pick made of the session with the given id, then as after has it:
-// the same history as a guarded soak's, read whole, for sameLogAsReadWhole
-// to hold that soak's Log to.
+// The twin of a guarded soak, each past day read whole, for sameLogAsReadWhole.
 func pickedWhole(t *testing.T, start time.Time, id string, after func(s *soak)) Model {
 	t.Helper()
 	s := newSoak(t, soakSetup{start: start, days: pickGuardDays, pace: guardPace, whole: true})
@@ -160,15 +137,8 @@ func pickedWhole(t *testing.T, start time.Time, id string, after func(s *soak)) 
 	return s.h.model
 }
 
-// The find's pick's filter let go while the Log is paused on the line it
-// landed on, pickBack days back, as the panel lets it go: each day held
-// through the filter is read again whole, from its rows, a day a read, the
-// newest first. At every read landed, the Requests are those of one read
-// whole through the filter they're tabled through, which every day serves,
-// so no table is drawn through a filter its days don't serve; once every
-// day is read again, they're every line's, as one read whole has them,
-// paused still at the line the pick landed on, from the day the same
-// history read whole spans from.
+// Each day held through the filter is read again whole, a day a read, the newest
+// first. Until all are, no table may be drawn through a filter some day doesn't serve.
 func TestLettingThePicksFilterGoWhilePausedReadsBackToOneReadWhole(t *testing.T) {
 	t.Parallel()
 	start := soakAt(21, 0)
@@ -202,9 +172,6 @@ func TestLettingThePicksFilterGoWhilePausedReadsBackToOneReadWhole(t *testing.T)
 	sameLogAsReadWhole(t, m, whole, s.follower, m.now())
 }
 
-// refilterGuard holds the Log, once s is set, to what each read of its own
-// lands: the dates of the days whose rows it read, in turn, and how many
-// reads landed, each judged as servedAsOneRead has it.
 type refilterGuard struct {
 	t      *testing.T
 	s      *soak
@@ -230,8 +197,6 @@ func (g *refilterGuard) took(msg tea.Msg, _ Model) {
 	servedAsOneRead(g.t, m, g.s.follower, m.now())
 }
 
-// daysRan are the dates of the days the world's nth session has a line
-// filed on, as its lines arrived.
 func daysRan(w *soakWorld, n int) map[string]bool {
 	ran := make(map[string]bool)
 	for _, r := range w.filedFrom(w.origin) {
@@ -242,10 +207,7 @@ func daysRan(w *soakWorld, n int) map[string]bool {
 	return ran
 }
 
-// pickGuard holds the find's pick to what it reads: once picking, the reads
-// of the days' rows, in turn; the dates of the chunks of them it read, and
-// of the days whose lines it read raw; and how many reads of the Log's own
-// landed.
+// What it read once picking is set.
 type pickGuard struct {
 	picking bool
 	rows    []ledgerRead
@@ -258,8 +220,6 @@ func (g *pickGuard) reads(_ *soak, l views.Ledger) views.Ledger {
 	return &countingLedger{Ledger: l, read: g.read}
 }
 
-// read notes a read of a day's rows, a chunk of them, or its lines, once
-// picking.
 func (g *pickGuard) read(r ledgerRead) {
 	if !g.picking {
 		return

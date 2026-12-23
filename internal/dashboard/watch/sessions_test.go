@@ -23,8 +23,6 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// sessionsOnHarness is streamingHarness on Sessions, the preferences kept as
-// prefs keeps them.
 func sessionsOnHarness(t *testing.T) (*harness, *fakePrefs) {
 	t.Helper()
 	h := streamingHarness(t)
@@ -34,9 +32,6 @@ func sessionsOnHarness(t *testing.T) (*harness, *fakePrefs) {
 	return h, prefs
 }
 
-// callsOf are the sessions of the calls Sessions holds, as the last look
-// found them, and those of the line of the account with the given id, with
-// the jack each is plugged into.
 func callsOf(h *harness, account string) ([]string, []views.Plugged) {
 	var sessions []string
 	for _, c := range h.model.sessionsTab.shown.Calls {
@@ -45,11 +40,6 @@ func callsOf(h *harness, account string) ([]string, []views.Plugged) {
 	return sessions, h.model.sessionsTab.shown.Patched.Line(account).Calls
 }
 
-// Each look builds Sessions afresh while it shows, its calls found and who
-// sits where kept from the look before: a session gone from a line leaves
-// the rest on their jacks. A frame takes nothing in, and builds nothing; nor
-// does a look at another tab, or one under a session's page, Sessions
-// standing as it was behind it.
 func TestEachLookBuildsSessionsTheSwitchboardKeptFromTheLookBefore(t *testing.T) {
 	h := streamingHarness(t)
 	if calls, _ := callsOf(h, "work"); len(calls) > 0 {
@@ -79,9 +69,6 @@ func TestEachLookBuildsSessionsTheSwitchboardKeptFromTheLookBefore(t *testing.T)
 	}
 }
 
-// A frame builds Sessions afresh as a move the views read comes to show,
-// once the refusal that moved it has bounced back along its cord, putting
-// its session on its new account's line; and only then.
 func TestAFrameBuildsSessionsAfreshAsAMoveComesToShow(t *testing.T) {
 	h, _ := sessionsOnHarness(t)
 	h.hear(movedToSide(0)...)
@@ -107,8 +94,6 @@ func TestAFrameBuildsSessionsAfreshAsAMoveComesToShow(t *testing.T) {
 	}
 }
 
-// While Sessions shows, with no session's page over it, a frame is drawn as
-// a move yet to show shows; never on another tab, or under a page.
 func TestAFrameIsDrawnAsAMoveYetToShowShows(t *testing.T) {
 	h, _ := sessionsOnHarness(t)
 	h.hear(movedToSide(0)...)
@@ -130,8 +115,6 @@ func TestAFrameIsDrawnAsAMoveYetToShowShows(t *testing.T) {
 	}
 }
 
-// sessionReadOf is the id of the session whose page the messages read, ""
-// where none does.
 func sessionReadOf(msgs []tea.Msg) string {
 	for _, msg := range msgs {
 		if read, ok := msg.(sessionReadMsg); ok {
@@ -141,9 +124,6 @@ func sessionReadOf(msgs []tea.Msg) string {
 	return ""
 }
 
-// ↑ and ↓ choose a call, enter opens its session's page, and esc ends the
-// choice; enter with nothing chosen opens nothing; [ and ] turn the sub-tab,
-// which the preferences keep, never the choice.
 func TestSessionsKeysChooseOpenAndTurn(t *testing.T) {
 	h, prefs := sessionsOnHarness(t)
 	enter, opening := tea.KeyPressMsg{Code: tea.KeyEnter}, h.model.opening
@@ -177,9 +157,7 @@ func TestSessionsKeysChooseOpenAndTurn(t *testing.T) {
 	}
 }
 
-// twentyOnSide is the router of three on Sessions, in a terminal of the size
-// given, with personal running two calls and side twenty, more than a short
-// terminal's Switchboard holds at once.
+// More on side than a short terminal's Switchboard holds at once.
 func twentyOnSide(t *testing.T, size tea.WindowSizeMsg) *harness {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -193,10 +171,6 @@ func twentyOnSide(t *testing.T, size tea.WindowSizeMsg) *harness {
 	return h
 }
 
-// ↓ and ↑ on the Switchboard each scroll it to the call they choose, where
-// it's out of view: through every call, down and back up, in a terminal
-// short enough that its lines scroll, with personal's calls above its line
-// and twenty on side, more than the view holds at once.
 func TestChoosingACallScrollsTheSwitchboardToIt(t *testing.T) {
 	h := twentyOnSide(t, tea.WindowSizeMsg{Width: 160, Height: 14})
 	shows := func() bool {
@@ -218,9 +192,6 @@ func TestChoosingACallScrollsTheSwitchboardToIt(t *testing.T) {
 	}
 }
 
-// Where every account's lines fit the view, though not all at once, ↓ and ↑
-// on the Switchboard scroll it an account at a time to the call they choose:
-// ten accounts, two calls each, through every call, down and back up.
 func TestChoosingACallScrollsTheSwitchboardAnAccountAtATimeToIt(t *testing.T) {
 	var accounts []status.Account
 	for i := range 10 {
@@ -258,10 +229,6 @@ func TestChoosingACallScrollsTheSwitchboardAnAccountAtATimeToIt(t *testing.T) {
 	}
 }
 
-// While the router doesn't answer, the Switchboard's calls are its last
-// listing's, what they had in flight as last known, never at work; and
-// once it answers again, as it lists them. The frame every other view's
-// sessions are listed of is unlisted by the one value the calls are.
 func TestWhileTheRouterIsSilentACallsRequestInFlightIsAsLastKnown(t *testing.T) {
 	h := streamingHarness(t)
 	h.source.sessions[0].Assignments[0].InFlight = status.Answering
@@ -293,11 +260,8 @@ func TestWhileTheRouterIsSilentACallsRequestInFlightIsAsLastKnown(t *testing.T) 
 	}
 }
 
-// The choice follows its session from look to look: on the Switchboard, to
-// its row on another account as the router lists it there, and ended once
-// the router lists it no more, but kept while the router doesn't answer, as
-// its last listing is drawn; on the List, kept on its row as its session
-// ends, the row going among those ended today.
+// On the Switchboard, a choice ends once the router lists its session no more, but not
+// while the router doesn't answer, as its last listing is still drawn.
 func TestSessionsChoiceFollowsItsSessionAtEachLook(t *testing.T) {
 	tests := []struct {
 		name string
@@ -337,9 +301,6 @@ func TestSessionsChoiceFollowsItsSessionAtEachLook(t *testing.T) {
 	}
 }
 
-// followLines has the model follow a ledger of its own, in a state
-// directory of its own, holding the lines given, each a request of its own,
-// as the List's log reads its sessions' days from it.
 func followLines(t *testing.T, h *harness, lines []ledger.Line) {
 	t.Helper()
 	state := t.TempDir()
@@ -350,10 +311,6 @@ func followLines(t *testing.T, h *harness, lines []ledger.Line) {
 	h.model.cfg.Ledger = ledger.NewFollower(state, h.clock.Now, ledger.Caps{Shared: policy.Shared}, views.DigestVersion, logs.For("watch"))
 }
 
-// A view keeps the row chosen in view, scrolling no further than it must:
-// where it is, where the row shows there; else to the nearest offset that
-// shows it, up or down; and where none does, as with nothing chosen, where it
-// is, however far that is.
 func TestTheViewScrollsNoFurtherThanShowsTheRowChosen(t *testing.T) {
 	const page, most = 10, 20
 	tests := []struct {
@@ -381,8 +338,6 @@ func TestTheViewScrollsNoFurtherThanShowsTheRowChosen(t *testing.T) {
 	}
 }
 
-// A click on a call chooses it, and on the one chosen, opens its session's
-// page; a click on a sub-tab shows it.
 func TestSessionsClicksChooseThenOpen(t *testing.T) {
 	h, _ := sessionsOnHarness(t)
 	on := dashboard.Target{On: dashboard.OnSession, Session: idD28C, Account: "work"}
@@ -401,7 +356,6 @@ func TestSessionsClicksChooseThenOpen(t *testing.T) {
 	}
 }
 
-// A watch opens Sessions as the preferences kept it.
 func TestSessionsOpensAsKept(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	cfg := h.config(Size{Width: 160, Height: 37})
@@ -411,9 +365,7 @@ func TestSessionsOpensAsKept(t *testing.T) {
 	}
 }
 
-// sessionsCounted is a request ledger followed as it grows, which notes the
-// ids each read of today's sessions whole asked for, and the ids of those
-// it read whole alone.
+// alone are the ids it read whole by themselves.
 type sessionsCounted struct {
 	followed
 	asked [][]string
@@ -435,10 +387,6 @@ func (l *sessionsCounted) Session(id string, within ...ledger.Span) iter.Seq[led
 	return l.Ledger.Session(id, within...)
 }
 
-// The List's first read waits for a read of the ledger's tail under way, and
-// holds the tail's reads off till it lands; it's read the once, however many
-// looks come while it's under way; and once it's held, the tail is read one
-// read at a time.
 func TestTheListIsReadOneReadOfTheLedgerAtATime(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	state := t.TempDir()
@@ -479,10 +427,6 @@ func TestTheListIsReadOneReadOfTheLedgerAtATime(t *testing.T) {
 	}
 }
 
-// The List is read whole once, as Sessions first shows, and held for the
-// run, each look's read of the ledger's tail feeding it what today's lines
-// gained: never read whole again, but a session it first meets there, read
-// whole the once, alone, not every one of today's again.
 func TestTheListIsReadOnceAsSessionsFirstShowsThenFedByTheTail(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	state := t.TempDir()
@@ -523,10 +467,6 @@ func TestTheListIsReadOnceAsSessionsFirstShowsThenFedByTheTail(t *testing.T) {
 	}
 }
 
-// Every view naming the sessions running names each as the List held does,
-// by its main thread's lines first, so the List is read as the first of
-// them shows: SESSIONS on the Overview, Accounts' Detail or Sessions. Till
-// then, a session is named by the model the router saw it on last.
 func TestAViewNamingTheSessionsRunningReadsTheListAndNamesThemByIt(t *testing.T) {
 	tests := []struct {
 		name string
@@ -563,8 +503,6 @@ func TestAViewNamingTheSessionsRunningReadsTheListAndNamesThemByIt(t *testing.T)
 	}
 }
 
-// listedOf is the session with the given id as the List Sessions holds lists
-// it, reporting false where it doesn't.
 func listedOf(h *harness, id string) (views.ListedSession, bool) {
 	list := heldList(h).Sessions
 	if i := slices.IndexFunc(list, func(s views.ListedSession) bool { return s.Session == id }); i >= 0 {
@@ -573,11 +511,7 @@ func listedOf(h *harness, id string) (views.ListedSession, bool) {
 	return views.ListedSession{}, false
 }
 
-// While the router doesn't answer, the Switchboard, the List and a session's
-// page alike draw the sessions its last listing ran, idle counting on, the
-// owner's call of 14 October 2026: ten minutes on, d28c, whose last line
-// came two hours before, has its call on work, runs on the List, and runs on
-// its page as the List has it.
+// d28c's last line came two hours before, so only the router's listing has it running.
 func TestTheRouterSilentForTenMinutesSessionsAndAPageDrawItsLastListing(t *testing.T) {
 	h := streamingHarness(t)
 	h.withLines(promptedLines(2, start.Add(-2*time.Hour)))
@@ -601,7 +535,6 @@ func TestTheRouterSilentForTenMinutesSessionsAndAPageDrawItsLastListing(t *testi
 	}
 }
 
-// linesOf are the lines given, each of the session with the given id.
 func linesOf(id string, lines []ledger.Line) []ledger.Line {
 	for i := range lines {
 		lines[i].Session = id
@@ -609,9 +542,6 @@ func linesOf(id string, lines []ledger.Line) []ledger.Line {
 	return lines
 }
 
-// Probing, no router lists a session: the Switchboard has no calls, and the
-// List comes from the ledger alone, a session idle within the router's hour
-// since its last request, and one past it ended.
 func TestProbingSessionsHasNoCallsAndTheListComesFromTheLedger(t *testing.T) {
 	h := newHarness(t, probedWithoutTheRouter())
 	h.withLines(slices.Concat(promptedLines(2, start.Add(-30*time.Minute)), linesOf(id9E21, promptedLines(1, start.Add(-3*time.Hour)))))
@@ -632,9 +562,6 @@ func TestProbingSessionsHasNoCallsAndTheListComesFromTheLedger(t *testing.T) {
 	}
 }
 
-// A router restarted, or another, has the watch forget what the last one's
-// stream told, but who sits where on the Switchboard is kept: the calls the
-// new one lists keep their jacks, however it orders them.
 func TestARouterRestartedKeepsWhoSitsWhere(t *testing.T) {
 	h := streamingHarness(t)
 	h.source.health = router.Health{OK: true, PID: 100, StartedAt: start.UTC()}
@@ -653,8 +580,7 @@ func TestARouterRestartedKeepsWhoSitsWhere(t *testing.T) {
 	}
 }
 
-// endedToday are n sessions that ended today, each a request two hours or
-// more before the clock starts, a minute apart.
+// Two hours or more before the clock starts, a minute apart.
 func endedToday(n int) []ledger.Line {
 	var lines []ledger.Line
 	for i := range n {
@@ -663,9 +589,6 @@ func endedToday(n int) []ledger.Line {
 	return lines
 }
 
-// enter on the row chosen opens its session's page over Sessions, which
-// stands as it was behind it, and esc comes back to it as it was left: its
-// sub-tab, the row chosen, and how far it's scrolled to show it.
 func TestEscFromASessionsPageComesBackToSessionsAsItWasLeft(t *testing.T) {
 	h := streamingHarness(t)
 	followLines(t, h, endedToday(30))
@@ -690,11 +613,7 @@ func TestEscFromASessionsPageComesBackToSessionsAsItWasLeft(t *testing.T) {
 	}
 }
 
-// sessionsOnTheLedger is a model of the router of three, listing d28c on
-// work, reading the request ledger in the state directory given, as
-// daysCounted counts its reads, started at the time given on Sessions, the
-// List read and held, the Log never shown, nor Projects, whose reads of the
-// days it would count.
+// Not Projects, as its reads of the days would be counted.
 func sessionsOnTheLedger(t *testing.T, state string, now time.Time) (*harness, *daysCounted) {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -710,9 +629,6 @@ func sessionsOnTheLedger(t *testing.T, state string, now time.Time) (*harness, *
 	return h, l
 }
 
-// A read of the ledger's tail landing on a store holding no session, as on
-// a morning before any request, keeps it priced: a session it takes in
-// after is worth what the List built afresh says.
 func TestATailReadLandingOnAnEmptyStoreKeepsItPriced(t *testing.T) {
 	state := t.TempDir()
 	h := routedHarness(t, routerDocument(three()...))
@@ -746,16 +662,11 @@ func TestATailReadLandingOnAnEmptyStoreKeepsItPriced(t *testing.T) {
 	}
 }
 
-// heldList is today's List as the store the watch holds builds it at the
-// clock's time, as the List's log is built of it.
 func heldList(h *harness) views.SessionList {
 	now := h.clock.now
 	return h.model.held.List(h.model.listLive(now, h.model.traffic.stream(now)))
 }
 
-// builtAfresh is the List built afresh of every line the ledger l holds, at
-// the clock's time, of what h's model reads beside them, as the List held
-// must be.
 func builtAfresh(h *harness, l views.Ledger) views.SessionList {
 	now := h.clock.now
 	return views.ListSessions(views.SessionSources{
@@ -763,12 +674,9 @@ func builtAfresh(h *harness, l views.Ledger) views.SessionList {
 	})
 }
 
-// Past midnight, the List held takes in what the day before gained after the
-// ledger's tail last read it, as a session's page does: the day read again
-// whole at the first look past the turn, which rolls the List on to the new
-// day, so no look after prices it afresh; then again as the stream tells a
-// request across midnight ended, its line filed under the day it arrived on.
-// The List is then the one built afresh of every line.
+// The day is read again whole at the first look past the turn, and again once the
+// stream tells that a request across midnight ended, as its line is filed on the day
+// it arrived.
 func TestTheListTakesInTheDayBeforeAsTheDayTurns(t *testing.T) {
 	state := t.TempDir()
 	night := onTheDay(23, 59, 30)
@@ -802,10 +710,6 @@ func TestTheListTakesInTheDayBeforeAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// The List held reads a day it awaits a line on again whole only as its
-// line could have come, as the Log and a session's page do: at the look
-// after a request whose line is filed on it ended, then once a minute while
-// none comes; never at every look.
 func TestTheListReadsADayAwaitingALineOnlyAsItsLineCouldHaveCome(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrivedAt("0a000001", onTheDay(23, 50, 0)))
@@ -841,9 +745,6 @@ func TestTheListReadsADayAwaitingALineOnlyAsItsLineCouldHaveCome(t *testing.T) {
 	}
 }
 
-// A look days after the ledger's tail was last read, as after the machine
-// slept, has the List held read again whole each day it missed, from the
-// day it's held at, each once, the oldest first, rolling it on to today.
 func TestTheListReadsTheDaysTheTailMissedOnce(t *testing.T) {
 	state := t.TempDir()
 	night := onTheDay(22, 0, 0)
@@ -862,11 +763,8 @@ func TestTheListReadsTheDaysTheTailMissedOnce(t *testing.T) {
 	}
 }
 
-// A reader's read of its own taken into the store while a read of the
-// ledger's tail is under way, as heldWith takes it, is held once the read
-// lands; a session the read let go, held as it began, nobody wanting it, is
-// not, though the reader's read held it too; and a session new to both, as
-// the read met it, is as the read fed it.
+// The read began with a session nobody wants, and let it go, so it isn't held though
+// the reader's own read has it. One new to both is as the tail's read fed it.
 func TestASessionTakenIntoTheStoreAsTheTailIsReadIsHeldOnceTheReadLands(t *testing.T) {
 	const fresh = "4c6b2e90-1f3d-4a57-9b8e-d5a0c7e3f612"
 	state := t.TempDir()

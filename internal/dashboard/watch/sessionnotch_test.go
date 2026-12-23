@@ -10,13 +10,8 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// A turn of the wheel over a session's page, the screen drawn after it, as
-// Bubble Tea draws it after every message, costs what's on screen, never
-// the session's history: over a page of 5,000 turns, or a turn open of
-// 20,000 requests, it allocates no more than historyAllowance more than over
-// one of 50, as the page's story costs its columns and its stretches, never
-// its requests, and its turns' rows are made only as they show. It counts
-// the bytes allocated, not the time taken, so a busy machine never fails it.
+// The screen is drawn after each turn of the wheel, so its cost mustn't grow with the
+// history. Bytes allocated are counted, not time, so a busy machine never fails it.
 func TestANotchOnASessionsPageCostsWhatsOnScreenNotItsHistory(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -37,16 +32,11 @@ func TestANotchOnASessionsPageCostsWhatsOnScreenNotItsHistory(t *testing.T) {
 	}
 }
 
-// historyAllowance is the most bytes a notch may allocate over a page of a
-// hundred times the history, or more, beyond what it allocates over a small
-// one: the wider numbers it says, a few kilobytes, measured 17 Nov 2026.
-// Counting every request into its minute at each frame added 46 KB over
-// 5,000 turns, and making every turn's row before drawing those in view
-// 300 KB.
+// The numbers drawn are wider over a hundred times the history: a few kilobytes,
+// measured 17 Nov 2026. Counting every request at each frame added 46 KB over 5,000
+// turns, and making every turn's row 300 KB.
 const historyAllowance = 16 << 10
 
-// oneTurnLines are idD28C's lines of one turn of n requests, a minute apart,
-// the last a minute before the clock starts.
 func oneTurnLines(n int) []ledger.Line {
 	lines := promptedLines(n, start.Add(-time.Duration(n)*time.Minute))
 	for i := range lines {
@@ -55,11 +45,7 @@ func oneTurnLines(n int) []ledger.Line {
 	return lines
 }
 
-// notchCost is the bytes a turn of the wheel allocates, on average, over
-// the page of idD28C of the lines given, its turns or, where open says, its
-// newest turn opened, its requests, the screen drawn after each, as
-// Bubble Tea draws it: ten turns down, then ten up, once the page has been
-// drawn once.
+// The average over ten turns down and ten up, once the page has been drawn once.
 func notchCost(t *testing.T, lines []ledger.Line, open bool) uint64 {
 	t.Helper()
 	h, _ := pageHarness(t, lines)

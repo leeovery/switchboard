@@ -17,8 +17,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// Where the Log stands as a session's page reads the ledger's tail: never
-// shown, opened then left for another tab, or shown under the page.
+// How the Log stands as the page reads the tail.
 type logBeside int
 
 const (
@@ -27,10 +26,7 @@ const (
 	logUnder
 )
 
-// pageBeside is a model probing three accounts without the router, so no
-// stream opens to ask a read of the request ledger's tail for the traces;
-// reading it in the state directory given, as daysCounted counts its reads,
-// with d28c's page open, the Log standing as log says.
+// No router, so no stream opens to ask a read of the tail for the traces.
 func pageBeside(t *testing.T, state string, log logBeside) (*harness, *daysCounted) {
 	t.Helper()
 	h := newHarness(t, probedWithoutTheRouter())
@@ -46,11 +42,6 @@ func pageBeside(t *testing.T, state string, log logBeside) (*harness, *daysCount
 	return h, l
 }
 
-// A session's page takes in the lines each look's read of the ledger's tail
-// gains, one read of today's lines for every reader of them: the page alone,
-// the Log never shown; the Log opened, then left for another tab, which
-// takes them in all the same, as the tail's mark moves past them for both;
-// and the Log under the page.
 func TestASessionsPageTakesInWhatEachLookReadsOfTheTailForEveryReader(t *testing.T) {
 	tests := []struct {
 		name string
@@ -82,8 +73,6 @@ func TestASessionsPageTakesInWhatEachLookReadsOfTheTailForEveryReader(t *testing
 	}
 }
 
-// readingTheTail has h's model ask a read of the ledger's tail, as a look
-// does, returning the read, not yet run.
 func (h *harness) readingTheTail() tea.Cmd {
 	h.t.Helper()
 	h.model.tail.due = true
@@ -95,8 +84,7 @@ func (h *harness) readingTheTail() tea.Cmd {
 	return read
 }
 
-// deliverHolding gives the model msgs, and whatever they send back, until
-// they're all delivered, but those hold picks, which it returns undelivered.
+// Returns those hold picks, undelivered.
 func (h *harness) deliverHolding(hold func(tea.Msg) bool, msgs ...tea.Msg) []tea.Msg {
 	h.t.Helper()
 	var held []tea.Msg
@@ -114,8 +102,6 @@ func (h *harness) deliverHolding(hold func(tea.Msg) bool, msgs ...tea.Msg) []tea
 	return held
 }
 
-// isTailed and isLogRead pick a read of the ledger's tail, and of the Log's
-// own, as they land.
 func isTailed(msg tea.Msg) bool {
 	_, ok := msg.(tailedMsg)
 	return ok
@@ -126,12 +112,6 @@ func isLogRead(msg tea.Msg) bool {
 	return ok
 }
 
-// One read of today's lines at a time: a session's page asked to open while
-// a read of the ledger's tail is under way reads its lines once that lands,
-// before the tail is read again, or never, where esc dropped it meanwhile;
-// no read of the tail starts while the page's is under way, nor while a read
-// of the Log's own is. So the page, and the Log, take in every line either
-// read.
 func TestASessionsPagesReadAndTheTailsReadNeverRunTogether(t *testing.T) {
 	onTheLogOf := func(t *testing.T) (*harness, string) {
 		state := t.TempDir()
@@ -219,9 +199,6 @@ func TestASessionsPagesReadAndTheTailsReadNeverRunTogether(t *testing.T) {
 	})
 }
 
-// A session's page closed while a read of the ledger's tail that grows it is
-// under way takes nothing in as it lands: no page opens again, and the Log
-// behind it, grown by the read as ever, shows what it gained.
 func TestASessionsPageClosedAsTheTailIsReadForItTakesNothingIn(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -240,9 +217,7 @@ func TestASessionsPageClosedAsTheTailIsReadForItTakesNothingIn(t *testing.T) {
 	}
 }
 
-// A session's page opened days after the ledger's tail was last read reads
-// none of the days between again at its looks, as it read them whole as it
-// opened.
+// It read the days between whole as it opened.
 func TestASessionsPageOpenedDaysAfterTheTailWasReadReadsNoneOfThemAgain(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -263,12 +238,8 @@ func TestASessionsPageOpenedDaysAfterTheTailWasReadReadsNoneOfThemAgain(t *testi
 	}
 }
 
-// Past midnight, a session's page takes in what its session's day before
-// gained after the tail last read it: the day read again whole at the first
-// look past the turn, then again as the stream tells a request across
-// midnight ended, its line filed under the day it arrived on; each once for
-// every reader. The first look rolls the page held on to the new day, so no
-// look after prices it afresh, as it takes nothing new of today.
+// The day is read again whole at the first look past the turn, and again once the
+// stream tells that a request across midnight ended.
 func TestASessionsPageTakesInTheDayBeforeAsTheDayTurns(t *testing.T) {
 	tests := []struct {
 		name string
@@ -324,10 +295,6 @@ func TestASessionsPageTakesInTheDayBeforeAsTheDayTurns(t *testing.T) {
 	}
 }
 
-// A session's page reads a day it awaits a line on again whole only as its
-// line could have come, as the Log does: at the look after a request whose
-// line is filed on it ended, then once a minute while none comes; never at
-// every look, alone or over the Log, one read serving both.
 func TestASessionsPageReadsADayAwaitingALineOnlyAsItsLineCouldHaveCome(t *testing.T) {
 	tests := []struct {
 		name string
@@ -381,11 +348,8 @@ func TestASessionsPageReadsADayAwaitingALineOnlyAsItsLineCouldHaveCome(t *testin
 	}
 }
 
-// The Log hidden behind a session's page awaits the line of a request across
-// midnight as it would shown: the look after the stream told it ended reads
-// its day again whole for the Log, the request another session's, which the
-// page awaits nothing of, as what the Log awaits is worked out from what it
-// holds then, not from its page as it was built while it last showed.
+// The page awaits nothing, as the request is another session's. What the Log awaits
+// comes from what it holds now, not from when it last showed.
 func TestTheLogBehindASessionsPageAwaitsTheLineOfARequestThatEndedAcrossMidnight(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrivedAt("0a000001", onTheDay(23, 50, 0)))
@@ -421,13 +385,6 @@ func TestTheLogBehindASessionsPageAwaitsTheLineOfARequestThatEndedAcrossMidnight
 	}
 }
 
-// Every late day a read of the tail reads reaches every reader that folds
-// it, as the stream lets a request go once any reader finds its line: a
-// request across midnight ends, the first reader reads the day before for
-// its line before it lands; a second reader, opened then, finds it at the
-// next look, its own read due, the first's not. The first holds the line all
-// the same: the store, the List held, under the page or the Log; and the
-// Log, under the page.
 func TestEveryReaderTakesInTheLateDaysAnotherReadsForItsLine(t *testing.T) {
 	sessions := func(h *harness) { h.keys(toSessions...) }
 	page := func(h *harness) { h.openPage(idD28C) }
@@ -499,8 +456,6 @@ func TestEveryReaderTakesInTheLateDaysAnotherReadsForItsLine(t *testing.T) {
 	}
 }
 
-// rolledOn is the page h holds, rolled on to the day now falls on, as a read
-// of the ledger's tail then finds it.
 func rolledOn(h views.HeldPage, now time.Time) views.HeldPage {
 	rolled, _ := h.On(views.Today(now).Date)
 	return rolled

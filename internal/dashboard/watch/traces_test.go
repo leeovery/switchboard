@@ -22,13 +22,10 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
-// shiftTabKey is shift+tab, as the terminal sends it.
 var shiftTabKey = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
 
-// todays is a request ledger whose today's lines are those the test has
-// written by each read of them, every one, whatever the Mark, as a ledger
-// whose day's file was replaced gives them; and which notes how many lines
-// each read gave.
+// Gives every line of today at each read, whatever the mark, as if the day's file had
+// been replaced.
 type todays struct {
 	ledger.Empty
 	written []ledger.Held
@@ -40,9 +37,7 @@ func (l *todays) Today(ledger.Mark) ([]ledger.Held, ledger.Mark, bool) {
 	return slices.Clone(l.written), ledger.Mark{}, true
 }
 
-// followed is a request ledger followed as it grows, as the dashboard
-// follows it, which notes how many lines each read of today's gave, and
-// whether it gave every one of today's afresh.
+// Notes how many lines each read of today gave, and whether it gave them afresh.
 type followed struct {
 	views.Ledger
 	given  []int
@@ -55,8 +50,6 @@ func (l *followed) Today(mark ledger.Mark) ([]ledger.Held, ledger.Mark, bool) {
 	return lines, next, afresh
 }
 
-// tracedHarness is routedHarness of three, its watch reading the ledger
-// given.
 func tracedHarness(t *testing.T, l views.Ledger) *harness {
 	t.Helper()
 	h := routedHarness(t, routerDocument(three()...))
@@ -64,9 +57,7 @@ func tracedHarness(t *testing.T, l views.Ledger) *harness {
 	return h
 }
 
-// arrived is the ledger's line of a message of d28c's opus, the client
-// getting its answer from the account given, having arrived d past when
-// the clock starts, and gone upstream once.
+// Gone upstream once, d past when the clock starts.
 func arrived(request, account string, d time.Duration) ledger.Held {
 	return ledger.Held{
 		At: past(d), Request: request, Kind: ledger.KindMessage, Session: idD28C, Model: opus,
@@ -74,15 +65,12 @@ func arrived(request, account string, d time.Duration) ledger.Held {
 	}
 }
 
-// took is the line, its request having taken d from when it arrived to when
-// it ended.
 func took(l ledger.Held, d time.Duration) ledger.Held {
 	l.TotalMS = d.Milliseconds()
 	return l
 }
 
-// counted are the requests the trace with the given id among traces counts,
-// each as long before the clock started as it went.
+// Each as long before the clock started as it went.
 func counted(traces map[string]views.Trace, id string) []time.Duration {
 	ago := []time.Duration{}
 	for _, at := range traces[id].Sent {
@@ -91,8 +79,6 @@ func counted(traces map[string]views.Trace, id string) []time.Duration {
 	return ago
 }
 
-// tracedOn are the requests the frame's traces count on the account with
-// the given id, as counted has them.
 func tracedOn(h *harness, account string) []time.Duration {
 	return counted(h.model.frame(h.clock.now).Traces.Accounts, account)
 }
@@ -163,8 +149,6 @@ func TestTheStreamsRequestsAreCountedOnceEachWhicheverTellsOfThemFirst(t *testin
 	}
 }
 
-// followedHarness is tracedHarness, its watch reading the request ledger in
-// the state directory given as it grows, as followed notes its reads.
 func followedHarness(t *testing.T, state string) (*harness, *followed) {
 	t.Helper()
 	l := &followed{}
@@ -173,8 +157,6 @@ func followedHarness(t *testing.T, state string) (*harness, *followed) {
 	return h, l
 }
 
-// streamRejoined has the request stream end, as the router ends it as it
-// restarts, and joined again once the rejoin armed falls due.
 func (h *harness) streamRejoined() {
 	h.t.Helper()
 	h.endStream()
@@ -185,17 +167,12 @@ func (h *harness) streamRejoined() {
 	h.fire(rejoin)
 }
 
-// routerLooked has the watch look at the router's document, as R does.
 func (h *harness) routerLooked() {
 	h.t.Helper()
 	h.read(routerDocument(three()...))
 }
 
-// No reader follows the ledger's tail, the Overview alone shown: each time
-// the stream opens, as at first, back from another tab and joined again as
-// the router restarts, the tail is read once, and only once, the looks
-// between reading nothing, for the traces, each read giving what the day's
-// files gained since the last.
+// The Overview alone follows no tail, so only the stream opening has it read.
 func TestEachTimeTheStreamOpensTheTailIsReadOnceForTheTraces(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute), arrived("0a000002", "side", -4*time.Minute))
@@ -227,12 +204,8 @@ func TestEachTimeTheStreamOpensTheTailIsReadOnceForTheTraces(t *testing.T) {
 	}
 }
 
-// The Log opened, the tail is read at each look whatever shows: the stream
-// opening again, back from another tab and as the router restarts, never
-// has the follower give today's lines whole again, as asking it with a mark
-// it has let go of would; only the first read and the Log's open, each from
-// today's start, are given them whole. The traces count what one read of
-// today's lines whole gives.
+// Only the first read and the Log opening may read today from its start. A mark the
+// follower has let go of would too.
 func TestTheStreamOpeningAgainNeverHasTodaysLinesGivenWholeAgain(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -20*time.Minute), arrived("0a000002", "side", -18*time.Minute))
@@ -243,9 +216,8 @@ func TestTheStreamOpeningAgainNeverHasTodaysLinesGivenWholeAgain(t *testing.T) {
 		t.Fatalf("shift+tab from the Overview shows %s, the Log opened %t; want the Log, opened", h.model.view, h.model.log.opened)
 	}
 
-	// Back to the Overview, away to Accounts, which closes the stream, back
-	// again, which opens it, and the router restarting, a look after each,
-	// a line written before each.
+	// Back to the Overview, away to Accounts, which closes the stream, back again, and the
+	// router restarting, a look after each.
 	steps := []func(){
 		func() { h.keys(tabKey) }, h.routerLooked,
 		func() { h.keys(tabKey) }, h.routerLooked,
@@ -272,11 +244,6 @@ func TestTheStreamOpeningAgainNeverHasTodaysLinesGivenWholeAgain(t *testing.T) {
 	}
 }
 
-// A read of the ledger's tail under way as the stream opens may have read
-// the day's files before it opened: a request that ended between that read
-// and the open, which the stream never tells of, is counted by the traces
-// once the read asked after the open lands, though no reader follows the
-// tail.
 func TestARequestEndedJustBeforeTheStreamOpenedIsTracedThoughATailReadWasUnderWay(t *testing.T) {
 	state := t.TempDir()
 	writeLines(t, state, arrived("0a000001", "work", -5*time.Minute))
@@ -302,8 +269,6 @@ func TestARequestEndedJustBeforeTheStreamOpenedIsTracedThoughATailReadWasUnderWa
 	}
 }
 
-// sameTraces reports whether a and b hold the same traces, by their ids,
-// each of requests sent at the same instants.
 func sameTraces(a, b map[string]views.Trace) bool {
 	return maps.EqualFunc(a, b, func(x, y views.Trace) bool { return slices.EqualFunc(x.Sent, y.Sent, time.Time.Equal) })
 }
@@ -345,8 +310,6 @@ func TestAWatchWithNoLedgerCountsWhatTheStreamTells(t *testing.T) {
 	}
 }
 
-// writeLines writes the lines to the request ledger in the state directory
-// given, each in the file of the day it arrived on, as the router writes them.
 func writeLines(t *testing.T, state string, lines ...ledger.Held) {
 	t.Helper()
 	dir := ledger.Dir(state)

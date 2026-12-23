@@ -17,15 +17,11 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// However the watch stops, it puts back the terminal's background, then,
-// once it has written its last, throws away what was typed and never read,
-// once.
 func TestTheBackgroundIsPutBackAndWhatWasTypedUnreadThrownAwayHoweverTheWatchStops(t *testing.T) {
 	stops := []struct {
 		name string
-		// key is what's typed to stop the watch, which the filter turns into
-		// as, where it's set: the message Bubble Tea makes of a signal, or a
-		// panic.
+		// The filter turns key into as, if it's set: the message Bubble Tea makes of a signal,
+		// or a panic.
 		key       string
 		as        func() tea.Msg
 		wantError bool
@@ -38,8 +34,7 @@ func TestTheBackgroundIsPutBackAndWhatWasTypedUnreadThrownAwayHoweverTheWatchSto
 	}
 	terminals := []struct {
 		name string
-		// answer is what the terminal says when asked its background, ""
-		// for nothing.
+		// "" for a terminal that says nothing.
 		answer string
 		want   string
 	}{
@@ -95,15 +90,10 @@ func TestABackgroundNeverSetIsLeftAlone(t *testing.T) {
 	}
 }
 
-// watchUntil runs a watch of cfg on a terminal that answers its question
-// about its background with answer, and once the watch has its answer, or
-// has given up on one, types key, which the watch's filter turns into as,
-// where that's set. It returns what the watch wrote, and what it had written
-// each time it threw away what was typed unread, and how it stopped.
 func watchUntil(t *testing.T, cfg Config, answer, key string, as func() tea.Msg) (watched, error) {
 	t.Helper()
-	// Bubble Tea reads these itself: set, they have it write a trace, or a
-	// log of a panic it recovers from in the working directory.
+	// Bubble Tea reads these itself. Set, they have it write a trace, or a log of a panic
+	// it recovers from, in the working directory.
 	t.Setenv("TEA_TRACE", "")
 	t.Setenv("TEA_DEBUG", "")
 	var out lockedBuffer
@@ -146,14 +136,12 @@ func watchUntil(t *testing.T, cfg Config, answer, key string, as func() tea.Msg)
 	return w, err
 }
 
-// watched is what a watch wrote, and what it had written each time it threw
-// away what was typed unread.
+// unread is what had been written each time the unread typing was thrown away.
 type watched struct {
 	out    string
 	unread []string
 }
 
-// themedConfig is a watch of calm, in colour, in nord.
 func themedConfig() Config {
 	cfg := noColourConfig()
 	themes := &fakeThemes{listing: listing()}
@@ -162,8 +150,7 @@ func themedConfig() Config {
 	return cfg
 }
 
-// noColourConfig is a watch of calm, without colour, whose timers never
-// fire.
+// Its timers never fire.
 func noColourConfig() Config {
 	clock := &fakeClock{now: start}
 	return Config{
@@ -172,12 +159,10 @@ func noColourConfig() Config {
 	}
 }
 
-// tail is the end of what a watch wrote, as much as says how it stopped.
 func tail(out string) string {
 	return out[max(len(out)-80, 0):]
 }
 
-// lockedBuffer is a buffer Bubble Tea's goroutines can all write to.
 type lockedBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer

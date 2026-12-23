@@ -13,10 +13,8 @@ import (
 	"github.com/leeovery/switchboard/internal/swipe"
 )
 
-// scrollings are each way the Mac scrolls, with the turn of the wheel the
-// terminal is told of as the fingers move down, and up, on the trackpad:
-// under natural scrolling, the content following the fingers, fingers down
-// turn the wheel up.
+// down and up are the turns the terminal is told of as the fingers move so. Under
+// natural scrolling, fingers down turn the wheel up.
 var scrollings = []struct {
 	name      string
 	scrolling swipe.Direction
@@ -26,11 +24,8 @@ var scrollings = []struct {
 	{name: "traditional", scrolling: swipe.Traditional, down: tea.MouseWheelDown, up: tea.MouseWheelUp},
 }
 
-// wheelHarness is Projects shown in a terminal of the size given, the Mac
-// scrolling as given, over
-// projectsHarness's ledger and twenty projects more, a request each, so the
-// list runs past its rows; and alpha's twenty sessions more, so its SESSIONS
-// does too, alpha the top project still.
+// Twenty more projects of a request each overflow the list, and alpha's twenty
+// sessions more overflow its SESSIONS.
 func wheelHarness(t *testing.T, size tea.WindowSizeMsg, scrolling swipe.Direction) *harness {
 	t.Helper()
 	h := projectsHarness(t, dashboard.Projects)
@@ -45,8 +40,6 @@ func wheelHarness(t *testing.T, size tea.WindowSizeMsg, scrolling swipe.Directio
 	return h
 }
 
-// projectsOnScreen are the list's projects shown, as a click would choose
-// them, failing the test where the list shows them all.
 func (h *harness) projectsOnScreen() []dashboard.Target {
 	h.t.Helper()
 	var shown []dashboard.Target
@@ -61,11 +54,6 @@ func (h *harness) projectsOnScreen() []dashboard.Target {
 	return shown
 }
 
-// Fingers moved down over Projects' list choose the project after the one
-// chosen, and up the one before, as ↓ and ↑ do there, whichever way the Mac
-// scrolls, scrolling the list with the choice, and nothing past its top or
-// its bottom; fingers moved over it from SESSIONS bring ↑ and ↓ back to the
-// list, as a click on it does.
 func TestTheWheelOverProjectsListChoosesAProjectATimeAsTheFingersMove(t *testing.T) {
 	for _, sc := range scrollings {
 		for _, size := range []tea.WindowSizeMsg{{Width: 73, Height: 61}, {Width: 160, Height: 37}} {
@@ -111,9 +99,6 @@ func TestTheWheelOverProjectsListChoosesAProjectATimeAsTheFingersMove(t *testing
 	}
 }
 
-// Fingers moved over Projects' list from SESSIONS, past either of the list's
-// ends, whichever way the Mac scrolls, bring ↑ and ↓ back to the list, the
-// project chosen kept, as a click on its row does.
 func TestTheWheelAtProjectsListsEndsFromSessionsComesBackToTheList(t *testing.T) {
 	for _, sc := range scrollings {
 		for _, size := range []tea.WindowSizeMsg{{Width: 73, Height: 61}, {Width: 160, Height: 37}} {
@@ -153,10 +138,8 @@ func TestTheWheelAtProjectsListsEndsFromSessionsComesBackToTheList(t *testing.T)
 	}
 }
 
-// Whichever way the Mac scrolls, a turn of the wheel over SESSIONS scrolls
-// it wheelRows rows the way the wheel turns, the project chosen kept: macOS
-// already has content follow the fingers. A turn over anything else of
-// Projects moves nothing.
+// macOS already has content follow the fingers, so SESSIONS scrolls the way the wheel
+// turns.
 func TestTheWheelOverProjectsSessionsScrollsThemAndElsewhereNothing(t *testing.T) {
 	for _, sc := range scrollings {
 		for _, size := range []tea.WindowSizeMsg{{Width: 73, Height: 61}, {Width: 160, Height: 37}} {
@@ -196,9 +179,6 @@ func TestTheWheelOverProjectsSessionsScrollsThemAndElsewhereNothing(t *testing.T
 	}
 }
 
-// Whichever way the Mac scrolls, the wheel over the Log's table scrolls it
-// the way the wheel turns: a turn down, following, moves nothing, and a turn
-// up pauses it.
 func TestTheWheelOverTheLogScrollsItTheWayTheWheelTurns(t *testing.T) {
 	for _, sc := range scrollings {
 		t.Run(sc.name, func(t *testing.T) {

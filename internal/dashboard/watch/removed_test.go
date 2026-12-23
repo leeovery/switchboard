@@ -6,9 +6,6 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-// Every document a read lands names the accounts removed, as the watch is
-// configured with them, so the Log, Detail and every other look name one by
-// the label it showed last.
 func TestADocumentReadNamesTheAccountsRemoved(t *testing.T) {
 	h := newHarness(t, routerDocument(three()...))
 	h.model.cfg.Removed = status.RemovedAccounts{{ID: "h7c2", Label: "team", Removed: start}}
@@ -19,10 +16,6 @@ func TestADocumentReadNamesTheAccountsRemoved(t *testing.T) {
 	}
 }
 
-// Every document a read lands names the accounts in another pool than the
-// one shown, as the watch is configured with them, so the Log, the session's
-// page and every other look name one moved out by its label, not of the
-// pool, and where it is now.
 func TestADocumentReadNamesTheAccountsMoved(t *testing.T) {
 	h := newHarness(t, routerDocument(three()...))
 	h.model.cfg.Moved = status.MovedAccounts{{ID: "h7c2", Label: "team", Pool: "q7mt", PoolLabel: "Acme"}}
@@ -34,9 +27,6 @@ func TestADocumentReadNamesTheAccountsMoved(t *testing.T) {
 	}
 }
 
-// P turns to a pool with the accounts in another pool than it, as its turn
-// gives them: Acme's moments name Default's accounts as now in Default, and
-// Default's, turned back to, name Acme's as now in Acme.
 func TestPTurnsToThePoolsAccountsMoved(t *testing.T) {
 	h, _, _ := pooledHarness(t, acmeAccounts)
 	h.start()
