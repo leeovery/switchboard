@@ -14,11 +14,6 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// Each session's part of a day is written beside the day's digest, its entry
-// pointing at it there, naming the day of the state the session was handed
-// resting on, none where it rested on none: so a session's parts chain from
-// its first day's, folded whole, through the states each was folded on. The
-// digest's head records its parts file's size.
 func TestEachSessionsPartIsWrittenOnTheStateItWasFoldedOn(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -44,12 +39,6 @@ func TestEachSessionsPartIsWrittenOnTheStateItWasFoldedOn(t *testing.T) {
 	}
 }
 
-// A day whose parts file isn't as long as its digest's head records, as one
-// gone, or written again by a build that stopped before its digest, has the
-// parts its digest points at read as none, and is digested again at the
-// next pass, as a day of no digest is, each session folded on the state
-// before it: its parts then read as they were first written, and the pass
-// after digests nothing.
 func TestADayWhosePartsFileIsntAsItsHeadRecordsIsDigestedAgain(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -96,12 +85,7 @@ func TestADayWhosePartsFileIsntAsItsHeadRecordsIsDigestedAgain(t *testing.T) {
 	}
 }
 
-// A part damaged in its parts file, the file as long, doesn't read, but
-// leaves its day not due, as the digesting looks at the file's size alone,
-// for a ledger opened afresh too. Once its day is digested again, for a late
-// line of another session, its session, whose state there stands still but
-// whose chain of parts no longer reads, rests on its page, on the state
-// before it whose chain does, its part folded afresh on that one.
+// The digesting looks only at the file's size, so the damage doesn't make the day due.
 func TestAPartDamagedItsFileAsLongIsFoldedOnTheStateBeforeOnceItsDayIsDigestedAgain(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -135,8 +119,6 @@ func TestAPartDamagedItsFileAsLongIsFoldedOnTheStateBeforeOnceItsDayIsDigestedAg
 	}
 }
 
-// damageAt flips the bits of the byte of the file at path at the given
-// offset, leaving it as long.
 func damageAt(t testing.TB, path string, offset int64) {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -149,9 +131,6 @@ func damageAt(t testing.TB, path string, offset int64) {
 	}
 }
 
-// A ledger whose Digester gives a session an empty part writes it none: its
-// entry points at none, and a day none of whose sessions has one has no
-// parts file, its digest's head recording none.
 func TestASessionGivenAnEmptyPartHasNone(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(0, askedBy("1", "one", on(0, 9, 0)))
@@ -168,26 +147,18 @@ func TestASessionGivenAnEmptyPartHasNone(t *testing.T) {
 	}
 }
 
-// partless is a Digester giving each session's state as the one it wraps
-// gives it, and an empty part.
 type partless struct {
 	ledger.Digester
 }
 
-// Builder gives a builder of a day's digest as the wrapped Digester gives
-// one, its parts empty, as partlessDay has them.
 func (p partless) Builder() ledger.DigestBuilder {
 	return partlessDay{p.Digester.Builder()}
 }
 
-// partlessDay is a builder of a day's digest giving each session's state as
-// the one it wraps gives it, and an empty part.
 type partlessDay struct {
 	ledger.DigestBuilder
 }
 
-// Digest gives each session of day the state the wrapped builder gives it,
-// and an empty part.
 func (p partlessDay) Digest(ctx context.Context, day ledger.DigestDay) (map[string]ledger.Folded, error) {
 	folded, err := p.DigestBuilder.Digest(ctx, day)
 	for id, f := range folded {

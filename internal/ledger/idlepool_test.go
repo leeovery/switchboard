@@ -10,18 +10,13 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// placedIn places every account in the pool with the given id, as the
-// router's pools would; placedNowhere places none, as of accounts no pool
-// holds.
 func placedIn(pool string) func(string) (string, bool) {
 	return func(string) (string, bool) { return pool, true }
 }
 
 func placedNowhere(string) (string, bool) { return "", false }
 
-// idleDay holds the lines and readings of the idle pool tests' day in the
-// state directory: work's request in acme, and personal's window read,
-// personal sending nothing.
+// work sends a request in acme. personal's window is read, but it sends nothing.
 func idleDay(t *testing.T) (state, dir, history string) {
 	t.Helper()
 	state, dir, history = stateDirs(t)
@@ -30,10 +25,7 @@ func idleDay(t *testing.T) (state, dir, history string) {
 	return state, dir, history
 }
 
-// summarisedBy has the router's ledger in dir summarise the days ended at
-// at, with the readings history in history, its accounts placed by poolOf,
-// as IdlePools has it, none placed where it's nil, and returns the summary
-// it holds of the tests' day.
+// A nil poolOf places no account.
 func summarisedBy(t *testing.T, dir, history string, at time.Time, poolOf func(string) (string, bool)) ledger.Summary {
 	t.Helper()
 	var opts []ledger.Option
@@ -70,18 +62,12 @@ func TestAnAccountsDayOfNoWorkNamesThePoolItWasInAsTheDayWasSummarised(t *testin
 	}
 }
 
-// A day of no work keeps the pool it was first summarised in, however it's
-// summarised again: as a line comes to be filed under it, or as a summary of
-// a version before pools, as a downgrade leaves one, is split as its lines
-// are; by the router, its account moved or removed since, or by a reader as
-// it reads it.
 func TestADayOfNoWorkKeepsThePoolItWasFirstSummarisedIn(t *testing.T) {
 	tests := []struct {
 		name   string
 		poolOf func(string) (string, bool)
 		by     string
-		// beforePools has the day summarised again as one of a version
-		// before pools, else as a line is filed under it.
+		// Else it's summarised again as a line is filed under it.
 		beforePools bool
 	}{
 		{name: "a line filed since, its account moved to another pool", poolOf: placedIn(first), by: "the router"},
@@ -120,10 +106,6 @@ func TestADayOfNoWorkKeepsThePoolItWasFirstSummarisedIn(t *testing.T) {
 	}
 }
 
-// A day summarised before idle days named their pools names none for an
-// account that did no work, and keeps none for good: summarised again by a
-// ledger that places the account in a pool, it still names none, so a read
-// goes by the pool it's in now.
 func TestADayOfNoWorkSummarisedBeforeNamesNoPoolAndKeepsNone(t *testing.T) {
 	_, dir, history := idleDay(t)
 	if before := accountOf(summarisedBy(t, dir, history, on(1, 10, 0), nil), "personal"); before.Pool != "" {
@@ -135,9 +117,6 @@ func TestADayOfNoWorkSummarisedBeforeNamesNoPoolAndKeepsNone(t *testing.T) {
 	}
 }
 
-// A day summarised before idle days named their pools, whose summary holds
-// no day of an account, places none as it's summarised again: the account,
-// read since, as its readings were for now unread, names no pool.
 func TestADaySummarisedBeforeGivesAnAccountItLacksNoPool(t *testing.T) {
 	_, dir, history := stateDirs(t)
 	holdLines(t, dir, date, inPool(asked("1", on(0, 9, 0)), acme))
@@ -152,11 +131,6 @@ func TestADaySummarisedBeforeGivesAnAccountItLacksNoPool(t *testing.T) {
 	}
 }
 
-// A day of no work's pool is renamed as its work's would be, as an import
-// gives another Mac's pool the one here holding its accounts; one naming
-// none is never given the pool work in none is, as which pool it was in was
-// never recorded; and two days of one account, renamed so, merge into one
-// naming the pool either named, where neither worked, else its work's pool.
 func TestADayOfNoWorksPoolIsRenamedAsWorksIs(t *testing.T) {
 	const theirs = "x9z9"
 	idle := func(account, pool string) string {
@@ -226,7 +200,6 @@ func TestADayOfNoWorksPoolIsRenamedAsWorksIs(t *testing.T) {
 	}
 }
 
-// renaming renames the id was to is, leaving any other as it is.
 func renaming(was, is string) func(string) string {
 	return func(id string) string {
 		if id == was {

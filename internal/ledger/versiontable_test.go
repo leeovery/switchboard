@@ -42,9 +42,6 @@ func TestTheVersionTableNamesEachVersionByFamilyNewestFirst(t *testing.T) {
 	}
 }
 
-// The table gives viz.version.1 to viz.version.6 to Opus 5.6 and Opus 5.5,
-// Sonnet 5.6 and Sonnet 5.5, Fable 5.2, and Haiku 5.5, a family's newest first,
-// the rest having none; and marks each version older than its family's newest.
 func TestTheVersionTableShadesEachFamilysNewestFirst(t *testing.T) {
 	want := map[string]struct {
 		shade int
@@ -82,8 +79,6 @@ func TestTheVersionTableNamesEachModelThePriceTableDoesByItsIDs(t *testing.T) {
 
 func TestTheVersionTablesRowsGoByFamilyThenNewestFirst(t *testing.T) {
 	families := ledger.Families()
-	// launched is the date of the day the version with the given ids
-	// launched: that of its first prices.
 	launched := func(ids []string) string {
 		i := slices.IndexFunc(ledger.Pricing.Models, func(m ledger.Model) bool { return slices.Equal(m.IDs, ids) })
 		if i < 0 {
@@ -102,8 +97,6 @@ func TestTheVersionTablesRowsGoByFamilyThenNewestFirst(t *testing.T) {
 	}
 }
 
-// Every family the version table names is one of the families the router
-// knows, and the one it reads from each of the version's ids.
 func TestEveryFamilyTheVersionTableNamesIsOneTheRouterKnows(t *testing.T) {
 	for _, v := range ledger.Pricing.Versions {
 		if !slices.Contains(ledger.Families(), v.Family) {
@@ -117,10 +110,6 @@ func TestEveryFamilyTheVersionTableNamesIsOneTheRouterKnows(t *testing.T) {
 	}
 }
 
-// A model named by its id is named by its id less claude-, cleaned first, so
-// a recorded id with stray spaces or control characters is named as any
-// other, wherever it's named: the one owner the CLI, the views and the
-// dashboard call.
 func TestAModelsShortIDIsItsIDLessClaudeCleaned(t *testing.T) {
 	for id, want := range map[string]string{
 		"claude-opus-5-5":        "opus-5-5",

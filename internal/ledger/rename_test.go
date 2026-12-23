@@ -14,11 +14,8 @@ import (
 	"github.com/leeovery/switchboard/internal/logs"
 )
 
-// renamedTo are the ids the rename tests' accounts are renamed to, by the
-// ids they had.
 var renamedTo = map[string]string{"work": "wk7q", "personal": "ab3k"}
 
-// renamedID renames an id as renamedTo does, leaving any other as it is.
 func renamedID(id string) string {
 	if to, ok := renamedTo[id]; ok {
 		return to
@@ -26,8 +23,6 @@ func renamedID(id string) string {
 	return id
 }
 
-// renamedLine renames each account a line names in quotes, as renamedTo
-// does.
 func renamedLine(line []byte) []byte {
 	for from, to := range renamedTo {
 		line = bytes.ReplaceAll(line, []byte(`"`+from+`"`), []byte(`"`+to+`"`))
@@ -35,8 +30,6 @@ func renamedLine(line []byte) []byte {
 	return line
 }
 
-// summarisedDay has a ledger in a directory of its own write lines of the
-// rename tests' day, and summarise the day, and returns the directory.
 func summarisedDay(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -49,13 +42,10 @@ func summarisedDay(t *testing.T) string {
 	return dir
 }
 
-// openedIn is the ledger in dir, as a router started at at opens it.
 func openedIn(dir string, at time.Time) *ledger.Ledger {
 	return ledger.Open(dir, 400*24*time.Hour, func() time.Time { return at }, noReadings, caps, logs.For("router"))
 }
 
-// requestsBy counts the requests of each account's day in the summary the
-// ledger in dir holds of the rename tests' day, by the account's id.
 func requestsBy(t *testing.T, dir string) map[string]int {
 	t.Helper()
 	var summary ledger.Summary
@@ -71,8 +61,6 @@ func requestsBy(t *testing.T, dir string) map[string]int {
 	return requests
 }
 
-// summaryIn returns the summary the ledger in dir holds of the rename
-// tests' day, as written.
 func summaryIn(t *testing.T, dir string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(ledger.SummaryFile(dir, date))
@@ -159,8 +147,6 @@ func TestRenamingADayOfASummaryAloneRenamesItsSummary(t *testing.T) {
 	}
 }
 
-// A day's summary renamed alone has its accounts renamed, its day's files as
-// they were.
 func TestRenamingADaysSummaryAloneLeavesItsFiles(t *testing.T) {
 	dir := summarisedDay(t)
 	path := dayFile(dir, on(0, 10, 0))
@@ -280,10 +266,6 @@ func TestRebuildingDeletesWhatsBuiltOfTheDaysAlone(t *testing.T) {
 	}
 }
 
-// Renaming a day's summary's pools gives each account's work the pool its
-// own is renamed to, as an import gives another Mac's pool the pool here
-// holding its accounts: two renamed to one merged into one, the account's
-// whole as it was; one renamed beside one that isn't kept apart.
 func TestRenamingASummarysPoolsMergesTwoGivenOne(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -337,8 +319,6 @@ func TestRenamingASummarysPoolsMergesTwoGivenOne(t *testing.T) {
 	}
 }
 
-// summaryOfLines is the summary of the day of the rename tests whose lines are
-// those given.
 func summaryOfLines(t *testing.T, lines ...*ledger.Line) []byte {
 	t.Helper()
 	dir := t.TempDir()
@@ -347,11 +327,6 @@ func summaryOfLines(t *testing.T, lines ...*ledger.Line) []byte {
 	return summaryIn(t, dir)
 }
 
-// A rename changes a summary only where it renames something in it: an
-// account or a pool it names, or an account's work in no pool, given the
-// pool for it; never a summary whose work is in pools the rename leaves as
-// they are, whatever pool it gives work in none; and never one that doesn't
-// read.
 func TestARenameChangesASummaryOnlyWhereItRenamesSomethingInIt(t *testing.T) {
 	pooled := summaryOfLines(t,
 		&ledger.Line{At: on(0, 10, 0), Request: "r1", Kind: ledger.KindMessage, Session: "s1", Model: "claude-opus-5-5", Account: "work", Pool: "a1a1", Reason: "new", Status: 200, Attempts: 1},

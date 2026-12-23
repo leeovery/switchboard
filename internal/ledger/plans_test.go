@@ -99,7 +99,7 @@ func TestAPlansMostIsTheMostItHasCostOnAnyDay(t *testing.T) {
 }
 
 func TestAPlanIsPricedAtTheDayAskedFor(t *testing.T) {
-	// A plan whose price rose the day before today.
+	// Its price rose the day before today.
 	plan := ledger.Plan{ID: "pro", Prices: []ledger.PlanPrice{{From: "2023-09-07", Monthly: dollars(20)}, {From: "2026-10-06", Monthly: dollars(25)}}}
 	tests := []struct {
 		name string

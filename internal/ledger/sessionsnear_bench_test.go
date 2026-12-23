@@ -8,10 +8,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// BenchmarkTodaysSessionsAtHalfPastOne times a read of today's sessions at
-// 01:30, as the List reads them, over nine days of sixty sessions running
-// every day, every day digested, each state some 10 KB: read whole, as the
-// views read them, and resting on yesterday's digest.
+// Nine days of sixty sessions, each state some 10 KB.
 func BenchmarkTodaysSessionsAtHalfPastOne(b *testing.B) {
 	w := newNearWorld(b)
 	w.filler = 10 << 10

@@ -11,13 +11,6 @@ import (
 	"github.com/leeovery/switchboard/internal/quota"
 )
 
-// A climb read back from its stored form is the climb written, every field
-// of it, but the use a run whose start isn't known begins at, which a page's
-// points give none of; and it takes the next reading, and ends, as the climb
-// written does. Of generated readings of a window, stored after each: across
-// resets, as they come and by hand; readings read late, past their own
-// reset, or saying no reset; every field of a reading given; and times to
-// the nanosecond, in years nanoseconds since the epoch don't hold.
 func TestAClimbReadBackFromItsStoredFormTakesReadingsOnAsTheOneWritten(t *testing.T) {
 	for seed := range uint64(200) {
 		c := NewClimb("5h", nil)
@@ -42,7 +35,6 @@ func TestAClimbReadBackFromItsStoredFormTakesReadingsOnAsTheOneWritten(t *testin
 	}
 }
 
-// storedAndBack is c written in its stored form and read back.
 func storedAndBack(t *testing.T, c *Climb) *Climb {
 	t.Helper()
 	stored, err := json.Marshal(c)
@@ -56,27 +48,20 @@ func storedAndBack(t *testing.T, c *Climb) *Climb {
 	return &back
 }
 
-// sameClimb reports whether two climbs hold the same, every field but the
-// use a run whose start isn't known begins at, a function.
+// began is a function, so it can't be compared.
 func sameClimb(a, b *Climb) bool {
 	x, y := *a, *b
 	x.began, y.began = nil, nil
 	return reflect.DeepEqual(x, y)
 }
 
-// windowRead is a reading of a window, read at a moment.
 type windowRead struct {
 	window quota.Window
 	at     time.Time
 }
 
-// generatedReadings are readings of a five-hour window as the seed given
-// makes them, read minutes apart: its use climbing through each run, now
-// and then reading lower, and starting again from little as the window
-// resets; now and then one reset by hand, its use falling, its reset the
-// same; one read late, of the run before; one read past its own reset; one
-// saying no reset; and every field of a reading given, now and then. Of one
-// seed in four, in a year nanoseconds since the epoch don't hold.
+// Minutes apart, with resets as they come and by hand, readings late or past their own reset, and
+// ones with no reset. One seed in four is in a year nanoseconds since the epoch can't hold.
 func generatedReadings(seed uint64) []windowRead {
 	r := rand.New(rand.NewPCG(seed, 21))
 	at := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)

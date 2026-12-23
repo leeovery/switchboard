@@ -14,13 +14,9 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// eachOnPage has a read of sessions rest each on its page.
 func eachOnPage(string) ledger.Rest { return ledger.RestOnPage }
 
-// pageAsOf returns the sessions with the given ids as of the local day days
-// after the summaries' day, each resting on its page, as the follower's
-// lookup finds them, failing the test where the router's writer's lookup
-// finds them otherwise.
+// The follower's lookup, failing the test if the writer's finds them otherwise.
 func (w *lookupWorld) pageAsOf(days int, ids ...string) map[string]ledger.SessionFrom {
 	w.t.Helper()
 	date := dayOf(days)
@@ -31,19 +27,13 @@ func (w *lookupWorld) pageAsOf(days int, ids ...string) map[string]ledger.Sessio
 	return read
 }
 
-// onPage is a session as the lookup finds it resting on its page, as the
-// tests tell it: the date of the state it rests on, "" for none; the dates
-// of its chain of parts, as chained gives them; and the requests of its
-// lines, in order.
+// base is the date of the state it rests on, "" for none.
 type onPage struct {
 	base     string
 	chain    []string
 	requests []string
 }
 
-// pagesOf tells each of sessions as onPage has it, by its id, failing the
-// test where one rests on a state its digest's day doesn't tell, or on a
-// chain of parts that doesn't lead to its state, as chained says.
 func pagesOf(t testing.TB, sessions map[string]ledger.SessionFrom) map[string]onPage {
 	t.Helper()
 	pages := make(map[string]onPage, len(sessions))
@@ -58,11 +48,7 @@ func pagesOf(t testing.TB, sessions map[string]ledger.SessionFrom) map[string]on
 	return pages
 }
 
-// chained returns the dates of the chain of parts from gives, oldest first,
-// failing the test where it doesn't lead to its base's state: each part the
-// session's own of its day, as stateAt tells it, the first folded on none,
-// each after it on the day of the one before, the last of the base's day,
-// and their requests, one after another, its base's state's.
+// It fails the test if the chain doesn't lead to the base's state.
 func chained(t testing.TB, id string, from ledger.SessionFrom) []string {
 	t.Helper()
 	var dates, requests []string
@@ -89,8 +75,6 @@ func chained(t testing.TB, id string, from ledger.SessionFrom) []string {
 	return dates
 }
 
-// isPaged fails t where got, the sessions a lookup as of the local day days
-// after the summaries' day found resting on their pages, aren't want.
 func isPaged(t *testing.T, days int, got, want map[string]onPage) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
@@ -98,8 +82,6 @@ func isPaged(t *testing.T, days int, got, want map[string]onPage) {
 	}
 }
 
-// datesOn returns the dates of the local days the given numbers of days
-// after the summaries' day.
 func datesOn(days ...int) []string {
 	dates := make([]string, len(days))
 	for i, d := range days {
@@ -108,11 +90,6 @@ func datesOn(days ...int) []string {
 	return dates
 }
 
-// A session resting on its page rests on the newest state a digest of a day
-// naming it holds that stands, as one resting on its state does, where its
-// chain of parts reads, the parts given oldest first, from its first day's,
-// folded on none, to its base's own; one no digest holds rests on none, of
-// no parts.
 func TestASessionsPageRestsOnTheNewestStateWhoseChainOfPartsReads(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -139,11 +116,8 @@ func TestASessionsPageRestsOnTheNewestStateWhoseChainOfPartsReads(t *testing.T) 
 	}
 }
 
-// oddDays files the lines of session one the page's tests of its links
-// share, on the 2nd, the 4th and the 6th, and none between, and digests each
-// day: so its state as of the 6th stands, folded on the 4th's, folded on the
-// 2nd's, folded on none, whatever becomes of the 4th's, as the day before
-// the 6th holds no lines.
+// Lines on the 2nd, 4th and 6th alone: the 6th's state stands whatever becomes of the 4th's, as the
+// day before it holds no lines.
 func oddDays(w *lookupWorld) {
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
 	w.file(-1, askedBy("2", "one", on(-1, 9, 0)))
@@ -154,9 +128,6 @@ func oddDays(w *lookupWorld) {
 	}
 }
 
-// partsWritten returns the parts of the sessions the digest of the local day
-// days after the summaries' day points at, by their ids, each as it reads,
-// and the date each was folded on.
 func (w *lookupWorld) partsWritten(days int) (map[string]json.RawMessage, map[string]string) {
 	w.t.Helper()
 	parts, on := make(map[string]json.RawMessage), make(map[string]string)
@@ -170,9 +141,6 @@ func (w *lookupWorld) partsWritten(days int) (map[string]json.RawMessage, map[st
 	return parts, on
 }
 
-// rewritten writes the digest of the local day days after the summaries' day
-// again, as change changes it and the dates its parts were folded on, its
-// parts as they read.
 func (w *lookupWorld) rewritten(days int, change func(d *ledger.Digest, on map[string]string)) {
 	w.t.Helper()
 	digest := w.digestOf(days)
@@ -183,13 +151,6 @@ func (w *lookupWorld) rewritten(days int, change func(d *ledger.Digest, on map[s
 	}
 }
 
-// A session's page doesn't rest on a state a link of whose chain of parts
-// doesn't hold, though the state stands: one whose digest is gone, or of
-// another version, or holds no entry of the session, or whose part is gone,
-// or damaged, its file as long; or one folded, as its part says, on a state
-// of a day not naming the session, or of its own day. It rests on the newest
-// older state whose chain holds, its lines those after it; on none where
-// none's does, every line of it read.
 func TestAPageRestsOnAnOlderStateWhereALinkOfItsChainDoesntHold(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -248,9 +209,6 @@ func TestAPageRestsOnAnOlderStateWhereALinkOfItsChainDoesntHold(t *testing.T) {
 	}
 }
 
-// A session's page rests on a state folded on one older than the last day
-// naming the session before it, as one whose entry that day's digest left
-// out: its chain passes that day by.
 func TestAPagesChainPassesByADayWhoseDigestLeftItsSessionOut(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -264,9 +222,6 @@ func TestAPagesChainPassesByADayWhoseDigestLeftItsSessionOut(t *testing.T) {
 	isPaged(t, 2, got, map[string]onPage{"one": {base: dayOf(1), chain: datesOn(-3, 1), requests: []string{}}})
 }
 
-// A session's chain of parts ends at a part folded on none, as one read
-// whole folds it, though states before it stand: their parts aren't read,
-// so one of them damaged leaves the page on its newest state.
 func TestAPagesChainEndsAtAPartFoldedOnNone(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -285,8 +240,6 @@ func TestAPagesChainEndsAtAPartFoldedOnNone(t *testing.T) {
 	})
 }
 
-// A session's page whose base falls, as a line read after it arrived before
-// the base's day ended, rests on none, of no parts, its lines every one.
 func TestAPageWhoseBaseFallsRestsOnNoParts(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
@@ -301,10 +254,6 @@ func TestAPageWhoseBaseFallsRestsOnNoParts(t *testing.T) {
 	isPaged(t, 2, got, map[string]onPage{"one": {requests: []string{"1", "2", "early", "3"}}})
 }
 
-// A session's page resting on an older state, as its newest's chain doesn't
-// hold, falls only where a line read after that older state arrived before
-// its day ended: one that arrived before the newest's day ended, which drops
-// the session's state resting on its state, leaves its page standing.
 func TestAPageFallsAsALineReadAfterItsOwnBaseArrivedEarly(t *testing.T) {
 	w := newLookupWorld(t)
 	oddDays(w)
@@ -321,9 +270,7 @@ func TestAPageFallsAsALineReadAfterItsOwnBaseArrivedEarly(t *testing.T) {
 	}
 }
 
-// upsetParts changes the parts and digests of the ledger since its days were
-// digested, as r draws it: a day's digest gone, a day's parts file gone, and
-// a session's part damaged, its file as long.
+// Each may happen: a digest gone, a parts file gone, or a part damaged with its file as long.
 func (g *generatedLedger) upsetParts() {
 	if days := g.parted(); len(days) > 0 && g.r.IntN(3) == 0 {
 		removeFile(g.w.t, g.w.dir, filepath.Base(digestPath(g.w.dir, days[g.r.IntN(len(days))])))
@@ -339,8 +286,6 @@ func (g *generatedLedger) upsetParts() {
 	}
 }
 
-// parted returns the days the world's ledger holds a digest and a parts file
-// of, by their offsets from the summaries' day, oldest first.
 func (g *generatedLedger) parted() []int {
 	var days []int
 	for d := -4; d <= 1; d++ {
@@ -351,16 +296,7 @@ func (g *generatedLedger) parted() []int {
 	return days
 }
 
-// pageBase returns the date of the state the session with the given id, as
-// of the day two after the summaries', ought to rest on resting on its page,
-// and the dates of its chain of parts, oldest first, as the world's own
-// files tell them, not as the lookup's walk does: the newest state no newer
-// than newest, the state its rest on its state finds before any of its
-// lines is read, that stands and whose chain of parts holds, each link
-// standing, as stands has it, and its part reading, each folded on the day
-// its part's Base names; none where none's does, or where one of lines, the
-// session's every line, filed after that state's day arrived before the day
-// ended, as a lookup drops a base it can't take in.
+// Worked out from the files, not by the lookup's own walk, so the two can be compared.
 func (g *generatedLedger) pageBase(id, newest string, stands map[string]map[string]bool, lines []ledger.Line) (string, []string) {
 	for d := 1; d >= -4; d-- {
 		date := dayOf(d)
@@ -379,10 +315,6 @@ func (g *generatedLedger) pageBase(id, newest string, stands map[string]map[stri
 	return "", nil
 }
 
-// chainOf returns the dates of the chain of parts behind the state of the
-// session with the given id as of the end of the local day with the given
-// date, oldest first, as pageBase follows it, reporting false where it
-// doesn't hold.
 func (g *generatedLedger) chainOf(id, date string, stands map[string]map[string]bool) ([]string, bool) {
 	var chain []string
 	for date != "" {
@@ -410,9 +342,6 @@ func (g *generatedLedger) chainOf(id, date string, stands map[string]map[string]
 	return chain, true
 }
 
-// standing returns, of each local day from four before the summaries' day to
-// the one after it, by its date, the sessions whose state its digest holds
-// stands, by their ids, as a lookup as of the day after rests each on it.
 func (g *generatedLedger) standing() map[string]map[string]bool {
 	stands := make(map[string]map[string]bool)
 	for d := -4; d <= 1; d++ {
@@ -425,18 +354,8 @@ func (g *generatedLedger) standing() map[string]map[string]bool {
 	return stands
 }
 
-// A lookup over a generated ledger, its days digested with their parts as
-// the router's digester would, then its parts and digests changed since,
-// and on every other seed its lines too, rests each session on its page as
-// a raw read of its lines has it: its base's state folded from exactly
-// those filed under the base's day and before, its chain of parts leading
-// to that state, and its lines those filed after; on the newest state that
-// stands whose chain holds, as the world's own files tell it, never newer
-// than the newest that stands, and none where a line read after it arrived
-// before its day ended; the router's writer's lookup and a reader's alike.
-// Lines are filed beside their days more rarely than the lookup's own
-// property has them, so more states stand to be passed over for their
-// chains.
+// Lines are filed a day off more rarely than in the lookup's own property test, so more states
+// stand to be passed over for their chains.
 func TestALookupRestsAPageAsARawReadHasItOverAGeneratedLedger(t *testing.T) {
 	for seed := range uint64(40) {
 		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) {

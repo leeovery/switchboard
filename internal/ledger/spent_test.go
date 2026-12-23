@@ -13,17 +13,10 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// spentSeeds are how many generated sets of requests the Spent's properties
-// hold over.
 const spentSeeds = 150
 
-// spentModels are the models the Spent's generated requests ask for, each in
-// the geo given: one the table prices, in no geo, in the US and in a geo it
-// doesn't price it in; one whose price changes on a day spentDates gives;
-// one in the US, which doesn't offer it; one that launched on a day
-// spentDates gives; one the table doesn't know, unless the config prices it,
-// in no geo and in the US; one a table of its own prices, whose prices
-// change; and none.
+// They include a model with no US-only inference, one that launches on one of spentDates, and one
+// only the config prices.
 var spentModels = []struct{ model, geo string }{
 	{model: opus}, {model: opus, geo: "us"}, {model: opus, geo: "eu"},
 	{model: "claude-sonnet-5-5"}, {model: haiku, geo: "us"}, {model: "claude-haiku-5-5"},
@@ -32,22 +25,16 @@ var spentModels = []struct{ model, geo string }{
 	{model: ""},
 }
 
-// spentDates are the dates of the days the Spent's tests price on: before
-// most models launched, so each is priced as it launched; the day the
-// changing table's model fell in price; the day Claude Sonnet 5.5's cache
-// reads did and Claude Haiku 5.5 launched; and a day after.
+// Before most models launched; the day the changing table's price falls; the day Claude Sonnet
+// 5.5's cache reads fell and Claude Haiku 5.5 launched; and a day after.
 var spentDates = []string{"2026-09-01", "2026-10-06", "2026-10-07", "2026-10-12"}
 
-// spentTable is a table the Spent's tests price by, by what it is.
 type spentTable struct {
 	name  string
 	table ledger.Table
 }
 
-// spentTables are the tables the Spent's tests price by: the one switchboard
-// carries; it with the config's price of a token of a model it knows, and
-// every price of one it doesn't, which it then prices in no geo but the
-// global; a table of a model whose prices changed; and a table that prices
+// The carried table; it with prices from the config; one whose prices changed; and one that prices
 // nothing.
 func spentTables(t *testing.T) []spentTable {
 	t.Helper()
@@ -60,9 +47,6 @@ func spentTables(t *testing.T) []spentTable {
 	}
 }
 
-// spentLines are the lines of seed's requests: as many as forty, each of
-// one of spendKinds, asking for one of spentModels, its usage as spentUsage
-// draws it.
 func spentLines(seed uint64) []ledger.Line {
 	r := rand.New(rand.NewPCG(seed, seed))
 	lines := make([]ledger.Line, r.IntN(41))
@@ -73,11 +57,6 @@ func spentLines(seed uint64) []ledger.Line {
 	return lines
 }
 
-// spentUsage is a usage r draws: now and then one of spendUsages, of every
-// shape a line could hold; else some of each count an answer gives, the
-// cache's writes broken down by how long they last or not, web searches and
-// fetches, a server tool the prices don't know, and thinking, each as
-// spentCount draws it.
 func spentUsage(r *rand.Rand) string {
 	if r.IntN(5) == 0 {
 		return spendUsages[r.IntN(len(spendUsages))].usage
@@ -109,11 +88,8 @@ func spentUsage(r *rand.Rand) string {
 	return string(b)
 }
 
-// spentCount is a count r draws: mostly of a size an answer gives; now and
-// then none; less than none, as a file edited by hand could hold; or a
-// trillion or two, so one priced, or a few summed, can pass what
-// Picodollars hold, though their counts summed never near what an int64
-// does.
+// Mostly ordinary; now and then none, negative as a file edited by hand could hold, or trillions,
+// which overflow Picodollars but not an int64.
 func spentCount(r *rand.Rand) int64 {
 	switch r.IntN(10) {
 	case 0:
@@ -126,24 +102,17 @@ func spentCount(r *rand.Rand) int64 {
 	return r.Int64N(200_000)
 }
 
-// spentLine is a request's line of the kind edit makes it, asking for the
-// model given in the geo given, its usage the one given, none for "".
 func spentLine(model, geo, usage string, edit func(l *ledger.Line)) ledger.Line {
 	l := spendLine(usage, edit)
 	l.Model, l.Shape.InferenceGeo = model, geo
 	return l
 }
 
-// The kinds of request the Spent's tests make of a line: answered; a quota
-// check; cut off, which went upstream without usage; and answered by the
-// router itself, which never went upstream.
 func answered(*ledger.Line)  {}
 func checked(l *ledger.Line) { l.Kind = ledger.KindCheck }
 func cutOff(l *ledger.Line)  { l.CutOff, l.Status = true, 0 }
 func neverUp(l *ledger.Line) { l.Attempts, l.Status = 0, 429 }
 
-// spentOfLines is the Spent of the lines' requests, each taken in as Add
-// takes it.
 func spentOfLines(lines []ledger.Line) ledger.Spent {
 	var spent ledger.Spent
 	for i := range lines {
@@ -152,12 +121,7 @@ func spentOfLines(lines []ledger.Line) ledger.Spent {
 	return spent
 }
 
-// requestsSummed is what a sum of requests' worth, as the views sum it,
-// makes of the lines' requests, each priced on its own as Summed prices its
-// line, at table's prices on the day with the given date: the cost of those
-// priced, summed exactly; whether any was; and each name any leaves
-// unpriced, once, in order. Where any was priced past what Picodollars hold,
-// or the sum is, none is priced, and it names ledger.TooLarge.
+// The reference: each request priced alone, summed with big.Int so nothing wraps round.
 func requestsSummed(table ledger.Table, lines []ledger.Line, date string) (ledger.Worth, bool) {
 	cost := new(big.Int)
 	priced := false
@@ -184,10 +148,6 @@ func requestsSummed(table ledger.Table, lines []ledger.Line, date string) (ledge
 	return ledger.Worth{Cost: ledger.Picodollars(cost.Int64()), Unpriced: unpriced}, priced
 }
 
-// pricedOtherwise are where spent, of the lines' requests, prices otherwise
-// than those requests each priced on its own and summed, as requestsSummed
-// sums them, by each of tables on each of spentDates: none where it prices
-// alike.
 func pricedOtherwise(tables []spentTable, spent ledger.Spent, lines []ledger.Line) []string {
 	var problems []string
 	for _, tt := range tables {
@@ -202,7 +162,6 @@ func pricedOtherwise(tables []spentTable, spent ledger.Spent, lines []ledger.Lin
 	return problems
 }
 
-// spentJSON is spent's stored form, as a failure shows it.
 func spentJSON(spent ledger.Spent) string {
 	b, err := json.Marshal(spent)
 	if err != nil {
@@ -211,11 +170,6 @@ func spentJSON(spent ledger.Spent) string {
 	return string(b)
 }
 
-// A Spent priced is exactly its requests each priced on its own and summed,
-// by every table on every day: of every kind of request, of every model and
-// geo, priced or not, every usage, counts past what an int64 holds among
-// them. So a page that tallies tokens and prices them as it's shown shows
-// what pricing each request did.
 func TestASpentPricesAsItsRequestsEachPricedAndSummed(t *testing.T) {
 	tables := spentTables(t)
 	for seed := range uint64(spentSeeds) {
@@ -226,11 +180,6 @@ func TestASpentPricesAsItsRequestsEachPricedAndSummed(t *testing.T) {
 	}
 }
 
-// A Spent prices each model and geo its requests asked for as they're
-// priced each on its own and summed: its counts at their prices, what it
-// can't price named once, and priced, at nothing, where it holds a request
-// the table prices however little it spent; or, where the table prices
-// none, naming why, as wholly does.
 func TestASpentPricesEachModelAndGeoAsItsRequestsDo(t *testing.T) {
 	opusInput, opusOutput := dollars(4e-6), dollars(20e-6)
 	used := `{"input_tokens":10,"output_tokens":20}`
@@ -288,11 +237,8 @@ func TestASpentPricesEachModelAndGeoAsItsRequestsDo(t *testing.T) {
 	}
 }
 
-// A Spent priced past what Picodollars hold reads as unpriced, never
-// wrapped round, as its requests each priced and summed do: whether a
-// request alone is priced past it, or only their sum. The config prices
-// Claude Opus 5.5's input at its most, $1,000,000 a million tokens, a
-// dollar a token, so some million tokens reach it.
+// At the config's most, $1,000,000 a million tokens, a token costs a dollar, so some 9 million
+// reach the most Picodollars hold.
 func TestASpentPricedPastWhatPicodollarsHoldReadsAsUnpriced(t *testing.T) {
 	table := overridden(t, ledger.Pricing, config.Prices{Models: map[string]config.ModelPrices{opus: {Input: new(1_000_000.0)}}})
 	tests := []struct {
@@ -326,8 +272,6 @@ func TestASpentPricedPastWhatPicodollarsHoldReadsAsUnpriced(t *testing.T) {
 	}
 }
 
-// A Spent takes its requests in any order alike: it holds what it would
-// had they come in another.
 func TestASpentTakesItsRequestsInAnyOrderAlike(t *testing.T) {
 	for seed := range uint64(spentSeeds) {
 		lines := spentLines(seed)
@@ -339,9 +283,6 @@ func TestASpentTakesItsRequestsInAnyOrderAlike(t *testing.T) {
 	}
 }
 
-// A copy of a Spent is its own: adding requests to one, of models it holds
-// already and of others, never changes what a copy holds, whenever it was
-// copied, as a tally told on afresh copies what it sums.
 func TestACopyOfASpentIsItsOwn(t *testing.T) {
 	for seed := range uint64(spentSeeds) {
 		lines := spentLines(seed)

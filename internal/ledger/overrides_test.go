@@ -12,8 +12,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// changing is a table of a model whose prices changed the day before today,
-// and of a plan.
+// Its prices changed the day before today.
 var changing = ledger.Table{AsOf: today, Models: []ledger.Model{{IDs: []string{"claude-test-1-20260901", "claude-test-1"}, Prices: []ledger.Prices{
 	{From: "2026-09-01", Input: dollars(4e-6), Output: dollars(20e-6), CacheRead: dollars(0.4e-6), CacheWrite5m: dollars(5e-6), CacheWrite1h: dollars(8e-6),
 		WebSearch: dollars(0.01), USOnlyPercent: 110},
@@ -21,13 +20,9 @@ var changing = ledger.Table{AsOf: today, Models: []ledger.Model{{IDs: []string{"
 		WebSearch: dollars(0.01), USOnlyPercent: 110},
 }}}, Plans: []ledger.Plan{{ID: "max", Name: "Max", Size: 5, Prices: []ledger.PlanPrice{{From: "2025-04-09", Monthly: dollars(100)}}}}}
 
-// everyKind is a usage of a million tokens of each kind, and a thousand web
-// searches.
 const everyKind = `{"input_tokens":1000000,"output_tokens":1000000,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":2000000,` +
 	`"cache_creation":{"ephemeral_5m_input_tokens":1000000,"ephemeral_1h_input_tokens":1000000},"server_tool_use":{"web_search_requests":1000}}`
 
-// overridden is table with the config's prices in place of its own, failing
-// the test where it passes over any of them.
 func overridden(t *testing.T, table ledger.Table, prices config.Prices) ledger.Table {
 	t.Helper()
 	table, passed := table.With(prices)
@@ -114,9 +109,6 @@ func TestTheConfigsPriceOfAPlanPricesEveryDayAlike(t *testing.T) {
 	}
 }
 
-// The config's price of a plan by its old name prices the plan by its new,
-// as the table names it, which the table would pass over were it given the
-// old.
 func TestTheConfigsPriceOfAPlanByItsOldNamePricesIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	if err := os.WriteFile(path, []byte("[[account]]\nid = \"work\"\n\n[prices.plans]\nmax20x = 180\n"), 0o600); err != nil {

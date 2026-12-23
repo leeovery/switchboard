@@ -24,7 +24,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// testClock is a clock the test sets.
 type testClock struct {
 	at time.Time
 }
@@ -33,21 +32,16 @@ func (c *testClock) now() time.Time {
 	return c.at
 }
 
-// followerOf returns a follower of the ledger in state, by clock, its days
-// summarised with caps.
 func followerOf(state string, clock *testClock, c ledger.Caps) *ledger.Follower {
 	return ledger.NewFollower(state, clock.now, c, digestBody, logs.For("cli"))
 }
 
-// page is what one who reads today's lines with a Follower holds of them:
-// those read, and the mark they're read to.
+// A caller that reads today's lines with a Follower.
 type page struct {
 	lines []ledger.Held
 	mark  ledger.Mark
 }
 
-// read reads today's lines f gives since the page last read them, letting go
-// of those it held where they're given afresh, and returns them.
 func (p *page) read(f *ledger.Follower) (added []ledger.Held, afresh bool) {
 	added, p.mark, afresh = f.Today(p.mark)
 	if afresh {
@@ -57,17 +51,12 @@ func (p *page) read(f *ledger.Follower) (added []ledger.Held, afresh bool) {
 	return added, afresh
 }
 
-// inArrival returns the lines the page holds, oldest first, each as it
-// reads, as readAs has them: the tests' lines each arrived at a time of its
-// own.
 func (p *page) inArrival(t *testing.T) []string {
 	t.Helper()
 	return readAs(t, slices.SortedStableFunc(slices.Values(p.lines), func(a, b ledger.Held) int { return a.At.Compare(b.At) }))
 }
 
-// readAs is each of held as the line it reads as, written again: Today
-// gives its lines without the JSON they were written as, which a Reader's
-// hold.
+// Without their JSON, as Today gives its lines without it.
 func readAs(t *testing.T, held []ledger.Held) []string {
 	t.Helper()
 	lines := make([]string, len(held))
@@ -77,8 +66,6 @@ func readAs(t *testing.T, held []ledger.Held) []string {
 	return lines
 }
 
-// fullJSON returns each of summaries as JSON, the sizes of its day's files
-// it's marked with among it.
 func fullJSON(t *testing.T, summaries []ledger.Summary) []string {
 	t.Helper()
 	var all []string
@@ -92,14 +79,10 @@ func fullJSON(t *testing.T, summaries []ledger.Summary) []string {
 	return all
 }
 
-// startOfDay returns the start of the local day at falls on.
 func startOfDay(at time.Time) time.Time {
 	return dayfile.DayStart(at.Local(), 0)
 }
 
-// wholeSession returns the JSON of the lines of the session with the given
-// id the ledger in state holds, newest first, as a Reader reads them whole
-// at at.
 func wholeSession(state, id string, at time.Time) []string {
 	var lines []ledger.Held
 	for h := range readerAt(state, at).Lines(time.Time{}) {
@@ -111,11 +94,8 @@ func wholeSession(state, id string, at time.Time) []string {
 	return heldJSON(lines)
 }
 
-// sameAsWhole fails t, naming the step, where what f gives at at, and the
-// page holds, isn't what a Reader gives, reading the ledger in state whole at
-// at: the days' summaries from from, today's lines, but that of the request
-// writing names, still being written, which Today gives once it's whole, and
-// the lines of session one, newest first.
+// writing is the request whose line is still being written, which Today leaves out until it's
+// whole.
 func sameAsWhole(t *testing.T, step string, f *ledger.Follower, p *page, state string, at, from time.Time, writing string) {
 	t.Helper()
 	whole := readerAt(state, at)
@@ -140,15 +120,12 @@ func sameAsWhole(t *testing.T, step string, f *ledger.Follower, p *page, state s
 	}
 }
 
-// askedBy is a request of the session with the given id answered on work at
-// at, as the ledger holds it.
 func askedBy(request, session string, at time.Time) ledger.Line {
 	line := asked(request, at)
 	line.Session = session
 	return line
 }
 
-// appendTo appends text to the file with the given name in dir.
 func appendTo(t testing.TB, dir, name, text string) {
 	t.Helper()
 	out, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
@@ -163,8 +140,6 @@ func appendTo(t testing.TB, dir, name, text string) {
 	}
 }
 
-// holdReadings adds read, as the readings history writes them, to its plain
-// file in dir of the local day with the given date.
 func holdReadings(t testing.TB, dir, date string, read ...readings.Reading) {
 	t.Helper()
 	for _, r := range read {
@@ -172,9 +147,7 @@ func holdReadings(t testing.TB, dir, date string, read ...readings.Reading) {
 	}
 }
 
-// compressFile compresses the plain file with the given name in dir, as a
-// prune does: its lines added to its compressed file, a gzip member of their
-// own, and the plain file gone.
+// As a prune does: a gzip member added to the compressed file, then the plain file removed.
 func compressFile(t *testing.T, dir, name string) {
 	t.Helper()
 	plain, compressed := filepath.Join(dir, name), filepath.Join(dir, name+".gz")
@@ -194,7 +167,6 @@ func compressFile(t *testing.T, dir, name string) {
 	}
 }
 
-// removeFile removes the file with the given name in dir, as a prune does.
 func removeFile(t testing.TB, dir, name string) {
 	t.Helper()
 	if err := os.Remove(filepath.Join(dir, name)); err != nil {
@@ -202,19 +174,14 @@ func removeFile(t testing.TB, dir, name string) {
 	}
 }
 
-// historyIn is the readings history in dir, as the router reads it.
 func historyIn(dir string) ledger.History {
 	return ledger.HistoryIn(readings.Files(dir, logs.For("router")))
 }
 
-// summariseAt has the router's ledger in dir summarise the days that have
-// ended at at, with the readings history in historyDir, as its round does.
 func summariseAt(dir, historyDir string, at time.Time) {
 	ledger.Open(dir, 400*24*time.Hour, func() time.Time { return at }, historyIn(historyDir), caps, logs.For("router")).SummariseEnded(at)
 }
 
-// personalRead is personal's window with the given key read at at, at u of
-// its use, resetting at resets, allowed.
 func personalRead(at time.Time, key string, u float64, resets time.Time) readings.Reading {
 	r := workRead(at, key, u, resets, quota.StatusAllowed)
 	r.Account = "personal"
@@ -223,8 +190,7 @@ func personalRead(at time.Time, key string, u float64, resets time.Time) reading
 
 func TestAFollowerGivesWhatAWholeReadGivesAsTheLedgerGrows(t *testing.T) {
 	state, dir, history := stateDirs(t)
-	// The week before, its readings compressed as they're kept, the oldest
-	// day's from before it, and the two days before today's start.
+	// The oldest reading is from before the week.
 	for back := 8; back >= 3; back-- {
 		day := on(-back, 12, 0).Format(time.DateOnly)
 		holdReadings(t, history, day, workRead(on(-back, 12, 0), "7d", 0.1*float64(9-back), on(4, 9, 0), quota.StatusAllowed),
@@ -235,9 +201,8 @@ func TestAFollowerGivesWhatAWholeReadGivesAsTheLedgerGrows(t *testing.T) {
 	holdReadings(t, history, "2026-10-04", workRead(on(-1, 20, 0), "5h", 0.5, on(0, 1, 0), quota.StatusAllowed),
 		workRead(on(-1, 21, 0), "7d", 0.7, on(4, 9, 0), quota.StatusAllowed))
 	holdReadings(t, history, date, workRead(on(0, 9, 0), "5h", 0.1, on(0, 14, 0), quota.StatusAllowed))
-	// Three days before today, summarised as the router does, then compressed,
-	// and summarised again, as its rounds do; two days before, summarised;
-	// yesterday, not yet, as when the router stopped as it ended.
+	// Three days ago is summarised, compressed and summarised again; two days ago is summarised;
+	// yesterday isn't, as if the router stopped as it ended.
 	holdLines(t, dir, "2026-10-02", askedBy("a", "one", on(-3, 9, 0)), askedBy("b", "two", on(-3, 10, 0)))
 	holdLines(t, dir, "2026-10-03", askedBy("c", "two", on(-2, 9, 0)), askedBy("d", "one", on(-2, 11, 0)))
 	summariseAt(dir, history, on(-1, 2, 0))
@@ -251,8 +216,7 @@ func TestAFollowerGivesWhatAWholeReadGivesAsTheLedgerGrows(t *testing.T) {
 		name string
 		at   time.Time
 		do   func(t *testing.T)
-		// afresh is set where today's lines are given afresh, and writing names
-		// the request whose line is still being written, if one is.
+		// writing is the request whose line is still being written, "" for none.
 		afresh  bool
 		writing string
 	}{
@@ -394,8 +358,7 @@ func TestEachReadOfTodaysLinesAfterTheFirstGivesWhatTheDaysFilesGained(t *testin
 	follower := followerOf(state, clock, caps)
 	var p page
 	p.read(follower)
-	// Lines are written as their requests end: the third arrived before the
-	// fourth, and ended after it.
+	// The third arrived before the fourth, and ended after it.
 	third, fourth := asked("3", on(0, 9, 40)), asked("4", on(0, 9, 45))
 	holdLines(t, dir, date, fourth, third)
 
@@ -409,10 +372,6 @@ func TestEachReadOfTodaysLinesAfterTheFirstGivesWhatTheDaysFilesGained(t *testin
 	}
 }
 
-// Today's lines, as the follower holds them, and a day's it reads again
-// whole, hold none of the JSON they were written as, as
-// the dashboard that follows them never reads it, while a Reader's lines,
-// which a verb writes as the ledger holds them, hold theirs.
 func TestTheFollowersLinesHoldNoneOfTheirJSON(t *testing.T) {
 	state, dir, _ := stateDirs(t)
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)), asked("2", on(0, 9, 30)))
@@ -435,7 +394,7 @@ func TestALineOfTodaysStillBeingWrittenIsGivenOnceItsWhole(t *testing.T) {
 	clock := &testClock{at: on(0, 10, 0)}
 	follower := followerOf(state, clock, caps)
 	line := jsonOf(t, asked("1", on(0, 9, 0)))
-	// Written all but its line ending, it reads as a line all the same.
+	// With no line ending, it still reads as a line.
 	appendTo(t, dir, "requests-"+date+".jsonl", line)
 	var p page
 
@@ -450,7 +409,7 @@ func TestALineOfTodaysStillBeingWrittenIsGivenOnceItsWhole(t *testing.T) {
 
 func TestALineOfTodaysThatArrivesLaterByTheClockIsGivenOnceItsTimeComes(t *testing.T) {
 	state, dir, _ := stateDirs(t)
-	// The clock set back, a line of a time to come is in today's file.
+	// As after a clock is set back.
 	later := asked("2", on(0, 11, 0))
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)), later)
 	clock := &testClock{at: on(0, 10, 0)}
@@ -464,14 +423,11 @@ func TestALineOfTodaysThatArrivesLaterByTheClockIsGivenOnceItsTimeComes(t *testi
 	}
 }
 
-// wholeToday returns today's lines, each as readAs has it, as a Reader gives
-// them, reading the ledger in state whole at at.
 func wholeToday(t *testing.T, state string, at time.Time) []string {
 	t.Helper()
 	return readAs(t, slices.Collect(readerAt(state, at).Lines(startOfDay(at))))
 }
 
-// requestsHeld returns the requests of lines, in their order.
 func requestsHeld(lines []ledger.Held) []string {
 	ids := make([]string, len(lines))
 	for i, l := range lines {
@@ -482,8 +438,7 @@ func requestsHeld(lines []ledger.Held) []string {
 
 func TestAFollowerHoldsNoneOfTodaysLinesBeforeTheMarkLastAskedWith(t *testing.T) {
 	state, dir, _ := stateDirs(t)
-	// The sixth, of a time to come, as when the clock was set back, is held
-	// pending until its time comes.
+	// The sixth is of a time to come, so it's held pending.
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)), asked("2", on(0, 9, 30)), asked("6", on(0, 11, 0)))
 	clock := &testClock{at: on(0, 10, 0)}
 	follower := followerOf(state, clock, caps)
@@ -511,8 +466,7 @@ func TestAFollowerHoldsNoneOfTodaysLinesBeforeTheMarkLastAskedWith(t *testing.T)
 func TestAMarkBeforeWhatTheFollowerHoldsGetsTodayWholeReadAgain(t *testing.T) {
 	for _, tt := range []struct {
 		name string
-		// mark is the mark asked with, given the first read to, before the
-		// one last asked with.
+		// first is the mark of the first read, older than the last asked with.
 		mark func(first ledger.Mark) ledger.Mark
 	}{
 		{name: "the zero mark", mark: func(ledger.Mark) ledger.Mark { return ledger.Mark{} }},
@@ -520,9 +474,7 @@ func TestAMarkBeforeWhatTheFollowerHoldsGetsTodayWholeReadAgain(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			state, dir, _ := stateDirs(t)
-			// The day before's file holds one of its own and one of today's, as
-			// after a change of time zone; the sixth is of a time to come, held
-			// pending.
+			// z is today's, filed under yesterday, and the sixth is of a time to come.
 			holdLines(t, dir, "2026-10-04", asked("y", on(-1, 23, 0)), asked("z", on(0, 0, 30)))
 			holdLines(t, dir, date, asked("1", on(0, 9, 0)), asked("2", on(0, 9, 30)), asked("6", on(0, 11, 0)))
 			clock := &testClock{at: on(0, 10, 0)}
@@ -553,8 +505,6 @@ func TestAMarkBeforeWhatTheFollowerHoldsGetsTodayWholeReadAgain(t *testing.T) {
 	}
 }
 
-// wholeIs fails t where got, and whether it was given afresh, isn't today's
-// lines whole, as want has them, afresh.
 func wholeIs(t *testing.T, name string, got []ledger.Held, afresh bool, want []string) {
 	t.Helper()
 	if !slices.Equal(readAs(t, got), want) || !afresh {
@@ -574,8 +524,7 @@ func TestTodaysFilesGrowingAfterAWholeReadGiveEachLineOnce(t *testing.T) {
 		holdLines(t, dir, date, asked(id, on(0, 9, 10)))
 	}
 	p.read(follower)
-	// The page asks afresh, as the Log does as it opens, and the files grow
-	// before it reads again.
+	// As the Log does when it opens. The files grow before the next read.
 	p.mark = ledger.Mark{}
 	if _, afresh := p.read(follower); !afresh {
 		t.Error("Today() from the zero Mark gave today's lines not afresh, want them afresh")
@@ -599,8 +548,7 @@ func TestTodaysLinesGivenAfreshAreReadAgainFromTheFiles(t *testing.T) {
 		name string
 		at   time.Time
 		do   func(t *testing.T, dir string)
-		// pending are the lines the follower holds once it's given every one
-		// of today's: those of a time to come.
+		// The lines of a time to come.
 		pending []string
 	}{
 		{
@@ -673,8 +621,7 @@ func TestTodaysFileAWholeReadCantReadIsReadAfreshNext(t *testing.T) {
 	holdLines(t, dir, date, asked("3", on(0, 9, 20)))
 	p.read(follower)
 	p.read(follower)
-	// A change of its mode moves neither the file's size nor when it was
-	// last modified, so its tail alone would never tell.
+	// A change of mode moves neither the size nor the time, so the tail alone wouldn't tell.
 	unopenable(t, dir, "requests-"+date+".jsonl")
 	follower.Today(ledger.Mark{})
 	if err := os.Chmod(filepath.Join(dir, "requests-"+date+".jsonl"), 0o600); err != nil {
@@ -715,8 +662,6 @@ func TestTodaysUnreadLinesAreWarnedOfOnceAsTheyreReadAfresh(t *testing.T) {
 	clock := &testClock{at: on(0, 10, 0)}
 	follower := followerOf(state, clock, caps)
 	follower.Today(ledger.Mark{})
-	// Midnight passed: the day before's files, today's as was, are read again
-	// from their start.
 	clock.at = on(1, 0, 10)
 	follower.Today(ledger.Mark{})
 
@@ -728,8 +673,7 @@ func TestTodaysUnreadLinesAreWarnedOfOnceAsTheyreReadAfresh(t *testing.T) {
 func TestTodaysMinutesAtItsCapAndAtALimitMoveOnWithTheClockWithNothingWritten(t *testing.T) {
 	state, dir, history := stateDirs(t)
 	holdLines(t, dir, date, asked("1", on(0, 9, 0)))
-	// Work's session at its cap from 09:00, and at its limit from 10:00 until
-	// it resets at 14:00.
+	// At its cap from 09:00, and at its limit from 10:00 until it resets at 14:00.
 	holdReadings(t, history, date, workRead(on(0, 9, 0), "5h", 0.95, on(0, 14, 0), quota.StatusAllowed),
 		workRead(on(0, 10, 0), "5h", 1, on(0, 14, 0), quota.StatusRejected))
 	clock := &testClock{at: on(0, 10, 30)}
@@ -761,7 +705,7 @@ func TestAPastDaysSummaryIsHeldUntilItsStampOrItsDaysFilesChange(t *testing.T) {
 	clock := &testClock{at: on(1, 12, 0)}
 	follower := followerOf(state, clock, caps)
 	first := fullJSON(t, follower.Days(on(0, 0, 0)))
-	// Unchanged, no file of the day is opened again.
+	// A read would now fail: nothing has changed, so none is made.
 	unopenable(t, dir, "*"+date+"*")
 
 	if got := fullJSON(t, follower.Days(on(0, 0, 0))); !slices.Equal(got, first) || log.Has("level=WARN") {
@@ -769,8 +713,7 @@ func TestAPastDaysSummaryIsHeldUntilItsStampOrItsDaysFilesChange(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		// change changes the day's summary, or its files.
+		name   string
 		change func(t *testing.T)
 	}{
 		{
@@ -809,8 +752,7 @@ func TestAPastDaysSummaryIsHeldUntilItsStampOrItsDaysFilesChange(t *testing.T) {
 func TestASessionsLinesFiledUnderTheDayAfterTodaysAreRead(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay lays the ledger out in dir.
-		lay func(t *testing.T, dir string)
+		lay  func(t *testing.T, dir string)
 	}{
 		{
 			name: "one of today's filed under the day after, as after a change of time zone",
@@ -838,8 +780,6 @@ func TestASessionsLinesFiledUnderTheDayAfterTodaysAreRead(t *testing.T) {
 	}
 }
 
-// FirstDay tells the start of the first day the ledger holds, as Days reads
-// from it, failing with fs.ErrNotExist while it holds none.
 func TestTheFollowerTellsTheFirstDayTheLedgerHolds(t *testing.T) {
 	state, dir, _ := stateDirs(t)
 	at := on(0, 12, 0)
@@ -858,10 +798,8 @@ func TestTheFirstDayTheLedgerHoldsIsHeldUntilItsDirectoryChanges(t *testing.T) {
 	at := on(0, 12, 0)
 	tests := []struct {
 		name string
-		// changed is when the ledger's directory last changed; held, whether
-		// its listing is held; and days, how many days the next read gives,
-		// from the first it holds where it's held, or every one asked for, as
-		// it can't be listed again.
+		// days is how many the next read gives, once the directory can't be listed: from the
+		// ledger's first if the listing is held, else every day asked for.
 		changed time.Time
 		held    bool
 		days    int
@@ -883,7 +821,7 @@ func TestTheFirstDayTheLedgerHoldsIsHeldUntilItsDirectoryChanges(t *testing.T) {
 			}
 			follower := followerOf(state, &testClock{at: at}, caps)
 			follower.Days(on(-5, 0, 0))
-			// Its files can be opened by name, but it can't be listed again.
+			// Files in it still open by name, but it can't be listed.
 			if err := os.Chmod(dir, 0o300); err != nil {
 				t.Fatal(err)
 			}
@@ -894,8 +832,7 @@ func TestTheFirstDayTheLedgerHoldsIsHeldUntilItsDirectoryChanges(t *testing.T) {
 				t.Errorf("log reads\n%s\nDays() gave %d days; want %d, the listing held %v", log, len(days), tt.days, tt.held)
 			}
 
-			// A file named for a day added changes the directory, which is
-			// listed again.
+			// A new file changes the directory.
 			holdLines(t, dir, "2026-10-03", asked("0", on(-2, 9, 0)))
 			follower.Days(on(-5, 0, 0))
 			if !log.Has(`msg="can't read the request ledger"`, "dir="+dir) {
@@ -908,9 +845,7 @@ func TestTheFirstDayTheLedgerHoldsIsHeldUntilItsDirectoryChanges(t *testing.T) {
 func TestTheReadingsHistorysListingIsHeldUntilItsDirectoryChanges(t *testing.T) {
 	at := on(0, 12, 0)
 	tests := []struct {
-		name string
-		// changed is when the history's directory last changed, and held
-		// whether its listing is held.
+		name    string
 		changed time.Time
 		held    bool
 	}{
@@ -922,7 +857,7 @@ func TestTheReadingsHistorysListingIsHeldUntilItsDirectoryChanges(t *testing.T) 
 		t.Run(tt.name, func(t *testing.T) {
 			log := logstest.Capture(t)
 			state, dir, history := stateDirs(t)
-			// A day not yet summarised, which asks whether the history reaches it.
+			// Only a day not summarised asks whether the history reaches it.
 			holdLines(t, dir, "2026-10-04", asked("1", on(-1, 9, 0)))
 			holdReadings(t, history, "2026-10-04", workRead(on(-1, 10, 0), "5h", 0.3, on(-1, 13, 0), quota.StatusAllowed))
 			if err := os.Chtimes(history, time.Time{}, tt.changed); err != nil {
@@ -937,7 +872,7 @@ func TestTheReadingsHistorysListingIsHeldUntilItsDirectoryChanges(t *testing.T) 
 				t.Errorf("log reads\n%s\nwant the listing held %v", log, tt.held)
 			}
 
-			// A file added changes the directory, which is listed again.
+			// A new file changes the directory.
 			holdReadings(t, history, date, workRead(on(0, 10, 0), "5h", 0.1, on(0, 15, 0), quota.StatusAllowed))
 			follower.Days(on(-1, 0, 0))
 			if !log.Has(unlisted) {
@@ -950,7 +885,7 @@ func TestTheReadingsHistorysListingIsHeldUntilItsDirectoryChanges(t *testing.T) 
 func TestAFollowerWarnsOfAReadingsHistoryItCantListOnceUntilItCan(t *testing.T) {
 	log := logstest.Capture(t)
 	state, dir, history := stateDirs(t)
-	// A day not yet summarised, which asks whether the history reaches it.
+	// Only a day not summarised asks whether the history reaches it.
 	holdLines(t, dir, "2026-10-04", asked("1", on(-1, 9, 0)))
 	unlistable(t, history)
 	follower := followerOf(state, &testClock{at: on(0, 12, 0)}, caps)
@@ -996,11 +931,8 @@ func TestAFollowerIsSafeForConcurrentUse(t *testing.T) {
 	}
 }
 
-// eachWhole has a read of sessions read each whole, resting on no base.
 func eachWhole(string) ledger.Rest { return ledger.RestWhole }
 
-// wholeOf has a read of sessions read whole those with the given ids,
-// resting on no base, and the others on their states.
 func wholeOf(ids ...string) func(id string) ledger.Rest {
 	return func(id string) ledger.Rest {
 		if slices.Contains(ids, id) {
@@ -1010,7 +942,6 @@ func wholeOf(ids ...string) func(id string) ledger.Rest {
 	}
 }
 
-// requestsOf returns the ids of lines' requests, in their order.
 func requestsOf(lines []ledger.Line) []string {
 	ids := make([]string, len(lines))
 	for i, l := range lines {
@@ -1023,12 +954,10 @@ func TestSessionsReadsTodaysAndThoseAskedForEachAsSessionReadsOne(t *testing.T) 
 	state, dir, history := stateDirs(t)
 	holdLines(t, dir, "2026-10-03", askedBy("1", "one", on(-2, 9, 0)), askedBy("2", "old", on(-2, 10, 0)))
 	holdLines(t, dir, "2026-10-04", askedBy("3", "two", on(-1, 9, 0)))
-	// Request 6 arrived today, filed under yesterday's date, as after a
-	// change of time zone.
+	// Request 6 arrived today, filed under yesterday.
 	holdLines(t, dir, date, askedBy("4", "one", on(0, 9, 0)), askedBy("5", "two", on(0, 9, 30)), askedBy("6", "two", on(1, 0, 30)))
 	summariseAt(dir, history, on(1, 1, 10))
-	// Request 8 arrives after now, as after a clock set back; 9 is filed
-	// under tomorrow's date, as a clock once set ahead files one.
+	// Request 8 arrives after now, and 9 is filed under tomorrow.
 	holdLines(t, dir, "2026-10-06", askedBy("7", "one", on(1, 9, 0)), askedBy("8", "one", on(1, 13, 0)))
 	holdLines(t, dir, "2026-10-07", askedBy("9", "three", on(1, 9, 30)))
 	clock := &testClock{at: on(1, 12, 0)}
@@ -1060,11 +989,6 @@ func TestSessionsReadsTodaysAndThoseAskedForEachAsSessionReadsOne(t *testing.T) 
 	}
 }
 
-// A read of sessions reads their days side by side, but takes in what each
-// read as one read after another would: take is handed the lines of each
-// day in the order its files hold them, the days oldest first, and a
-// session's lines arriving at once come in that order, whichever day's read
-// ends first.
 func TestSessionsOfTakesInTheDaysItReadsSideBySideOldestFirst(t *testing.T) {
 	state, dir, history := stateDirs(t)
 	same := on(-2, 9, 0)
@@ -1112,7 +1036,6 @@ func TestSessionsReadsNoDayBeforeYesterdayWhereNoSessionIsRead(t *testing.T) {
 	}
 }
 
-// listCounted is a readings history that counts the times it's listed.
 type listCounted struct {
 	ledger.History
 	listed int
@@ -1127,8 +1050,7 @@ func TestAReadOfTheDaysListsTheReadingsHistoryOnce(t *testing.T) {
 	for _, by := range []string{"a reader", "a follower"} {
 		t.Run("by "+by, func(t *testing.T) {
 			state, dir, history := stateDirs(t)
-			// Days not yet summarised, each of which asks the history whether it
-			// reaches it, as its readings are read only where it does.
+			// Only a day not summarised asks whether the history reaches it.
 			for back := 3; back >= 1; back-- {
 				holdLines(t, dir, on(-back, 0, 0).Format(time.DateOnly), asked("1", on(-back, 9, 0)))
 			}
@@ -1166,8 +1088,7 @@ func TestASessionsDaysAreFoundWithoutTheReadingsHistory(t *testing.T) {
 			state, dir, history := stateDirs(t)
 			holdLines(t, dir, "2026-10-03", askedBy("1", "one", on(-2, 9, 0)))
 			holdLines(t, dir, "2026-10-07", askedBy("2", "one", on(2, 9, 0)))
-			// Days of no requests between, not yet summarised, their readings
-			// open to no one, so a read of them warns that it can't.
+			// Readings no one can open, so a read of them would warn.
 			holdReadings(t, history, "2026-10-04", workRead(on(-1, 10, 0), "5h", 0.3, on(-1, 13, 0), quota.StatusAllowed))
 			holdReadings(t, history, date, workRead(on(0, 10, 0), "5h", 0.3, on(0, 13, 0), quota.StatusAllowed))
 			unopenable(t, history, "readings-*")
@@ -1192,8 +1113,7 @@ func TestASessionsLinesAreReadOfItsOwnDaysAloneNewestFirst(t *testing.T) {
 	follower := followerOf(state, clock, caps)
 	follower.Days(on(-2, 0, 0))
 	want := wholeSession(state, "one", clock.at)
-	// The days whose summaries don't name session one can't be read, and
-	// aren't.
+	// Those days don't name session one, so reading them is what fails.
 	unopenable(t, dir, "requests-2026-10-04*")
 	unopenable(t, dir, "requests-2026-10-06*")
 
@@ -1213,10 +1133,6 @@ func TestASessionsLinesAreReadOfItsOwnDaysAloneNewestFirst(t *testing.T) {
 	}
 }
 
-// A session's lines read within spans are those of the days whose files may
-// hold lines of the spans alone, from the day before each one's start to the
-// day after its end, newest first: every day between is passed over, never
-// opened, its summary unread.
 func TestASessionsLinesWithinSpansAreReadOfTheSpansDaysAlone(t *testing.T) {
 	log := logstest.Capture(t)
 	state, dir, history := stateDirs(t)
@@ -1241,8 +1157,6 @@ func TestASessionsLinesWithinSpansAreReadOfTheSpansDaysAlone(t *testing.T) {
 	}
 }
 
-// othersAt are n requests of session two's that arrived at at and took a
-// second, as the ledger holds them, each one's id prefix and its number.
 func othersAt(prefix string, n int, at time.Time) []ledger.Line {
 	lines := make([]ledger.Line, n)
 	for i := range lines {
@@ -1251,36 +1165,21 @@ func othersAt(prefix string, n int, at time.Time) []ledger.Line {
 	return lines
 }
 
-// tookFor is l, its request taking took.
 func tookFor(l ledger.Line, took time.Duration) ledger.Line {
 	l.TotalMS = took.Milliseconds()
 	return l
 }
 
-// A session's lines read within spans are read back from the end of a day's
-// plain file only as far as the day's stop: the earliest From of the spans
-// whose dates take it in. The read stops once it has read 1,000 lines in a
-// row each of a request that ended before the stop, when it arrived or that
-// and the time it took where that's later, or at the file's start: so it
-// reads every line filed after such a run, and the lines that arrived from
-// the stop on are filed after it, as the ledger files each as its request
-// ends. Those it reads it gives as a forward read gives them, those that
-// arrived by the clock's time, at it among them, and warns of how many of
-// them it couldn't read; and it reads a day forward that has a compressed
-// file, as where a span runs from the zero time. A line filed before such a
-// run, out of the ledger's order, as by a clock stepped back, goes unread:
-// the gap it accepts.
+// A line filed before 1,000 others that ended by the stop, as by a clock stepped back, goes unread:
+// a gap the design accepts.
 func TestASessionsLinesWithinSpansAreReadBackAsFarAsTheirDaysStop(t *testing.T) {
-	// span is the span from 09:00 today to noon, the clock's time.
 	span := []ledger.Span{{From: on(0, 9, 0), To: on(0, 12, 0)}}
 	tests := []struct {
-		name  string
-		now   time.Time
-		spans []ledger.Span
-		// lay lays the ledger out in dir.
-		lay  func(t *testing.T, dir string)
-		want []string
-		// unread is how many lines Session warns it couldn't read.
+		name   string
+		now    time.Time
+		spans  []ledger.Span
+		lay    func(t *testing.T, dir string)
+		want   []string
 		unread int
 	}{
 		{
@@ -1436,16 +1335,12 @@ func TestASessionsLinesWithinSpansAreReadBackAsFarAsTheirDaysStop(t *testing.T) 
 	}
 }
 
-// arrivedAtNow lays out in dir lines of session one's that arrived at 09:10
-// today, at noon, the clock's time, and a second after, as a, n and l.
+// a at 09:10, n at noon, the clock's time, and l a second after.
 func arrivedAtNow(t *testing.T, dir string) {
 	holdLines(t, dir, date, askedBy("a", "one", on(0, 9, 10)), askedBy("n", "one", on(0, 12, 0)), askedBy("l", "one", on(0, 12, 0).Add(time.Second)))
 }
 
-// unreadAroundARun lays out in dir a line of session one's that arrived at
-// 09:10 today, a, filed before three lines that won't read, then 1,000
-// lines that ended before 09:00, then two more that won't read and one of
-// session one's that arrived at 11:30, c.
+// a is before the run of 1,000 lines, with three unread, and c after it, with two.
 func unreadAroundARun(t *testing.T, dir string) {
 	name := "requests-" + date + ".jsonl"
 	holdLines(t, dir, date, askedBy("a", "one", on(0, 9, 10)))
@@ -1455,8 +1350,6 @@ func unreadAroundARun(t *testing.T, dir string) {
 	holdLines(t, dir, date, askedBy("c", "one", on(0, 11, 30)))
 }
 
-// sessionUnread is how many lines log says Session couldn't read, as it
-// warns of them, unlike a read of a day's, with no day.
 func sessionUnread(log *logstest.Log) int {
 	unread := 0
 	for _, line := range log.Lines() {
@@ -1471,15 +1364,10 @@ func sessionUnread(log *logstest.Log) int {
 	return unread
 }
 
-// backReadSeeds is how many generated ledgers a session's lines read back
-// within spans are held to a forward read's over.
 const backReadSeeds = 24
 
-// backLine is a line of a generated ledger: when its request arrived, how
-// long it took in milliseconds, whose session it is, none of some, and the
-// date of the day whose file holds it, as its request's id names it with its
-// number; how much later than it ended the jittered order files it; and
-// whether it's cut short, read as none.
+// took is in milliseconds, and may be negative. date is the file's day, which may be one off. torn
+// is cut short.
 type backLine struct {
 	at      time.Time
 	took    int64
@@ -1490,7 +1378,6 @@ type backLine struct {
 	torn    bool
 }
 
-// text is l as the ledger writes it, or cut short.
 func (l backLine) text() string {
 	at := l.at.UTC().Format(time.RFC3339Nano)
 	if l.torn {
@@ -1504,15 +1391,10 @@ func (l backLine) text() string {
 		l.took)
 }
 
-// ended is when l's request ended: when it arrived, or that and the time it
-// took where that's later.
 func (l backLine) ended() time.Time {
 	return l.at.Add(time.Duration(max(l.took, 0)) * time.Millisecond)
 }
 
-// backWorld is a generated ledger in state, as newBackWorld writes it: the
-// clock's time, the spans its session one is read within, and the order
-// each day's file is filed in, by its date.
 type backWorld struct {
 	seed   uint64
 	state  string
@@ -1525,17 +1407,10 @@ func (w backWorld) String() string {
 	return fmt.Sprintf("seed %d at %s within %v, its files in %v", w.seed, w.now.Format(time.DateTime), w.spans, w.orders)
 }
 
-// newBackWorld writes the generated ledger of the seed given: one to three
-// days to the clock's time, of up to 4,000 lines each, three in ten of
-// session one's, half of session two's, the rest of none; their arrivals
-// tied now and then, a few after the clock's time; their times taken up to
-// a minute, some up to two hours, across midnight, some below none; one in
-// a hundred filed under a day beside its own, as a change of time zone files
-// it, and a few cut short. Each day's file is filed in the order its
-// requests ended, jittered by up to a minute; or the order they arrived in;
-// or the order they ended in with up to 999 lines filed late, each further
-// on than its place. It's read within one to three spans, as generatedSpan
-// gives them.
+// Up to three days of 4,000 lines: some arrive at the same time, after now, or take less than
+// nothing, and one in a hundred is filed a day off. Each file is in the order its requests ended,
+// jittered, or as they arrived, or as they ended with up to 999 filed late, one short of the run a
+// read stops at.
 func newBackWorld(t *testing.T, seed uint64) backWorld {
 	t.Helper()
 	r := rand.New(rand.NewPCG(seed, 0xbac4))
@@ -1572,10 +1447,6 @@ func newBackWorld(t *testing.T, seed uint64) backWorld {
 	return w
 }
 
-// generatedSpan is a span a generated ledger is read within, of times from
-// first to now: half of them from up to six hours before now, as a turn's
-// horizon is, the rest from any time, each to a time up to now; now and then
-// from the zero time.
 func generatedSpan(r *rand.Rand, first, now time.Time) ledger.Span {
 	from := first.Add(time.Duration(r.Int64N(int64(now.Sub(first)))))
 	if r.IntN(2) == 0 {
@@ -1588,9 +1459,6 @@ func generatedSpan(r *rand.Rand, first, now time.Time) ledger.Span {
 	return s
 }
 
-// generatedArrival is when a generated request arrived, to the second, from
-// start until until, a few up to an hour after: one in ten when the request
-// before it, last, did.
 func generatedArrival(r *rand.Rand, start, until, last time.Time) time.Time {
 	if !last.IsZero() && r.IntN(10) == 0 {
 		return last
@@ -1601,8 +1469,6 @@ func generatedArrival(r *rand.Rand, start, until, last time.Time) time.Time {
 	return start.Add(time.Duration(r.Int64N(int64(until.Sub(start)) + 1))).Truncate(time.Second)
 }
 
-// generatedBackLine is a generated line, the nth, of a request that arrived
-// at at, as newBackWorld generates them.
 func generatedBackLine(r *rand.Rand, at time.Time, n int) backLine {
 	l := backLine{at: at, date: dayfile.DateOf(at), n: n, jitter: time.Duration(r.Int64N(int64(time.Minute))), torn: r.IntN(300) == 0}
 	switch p := r.IntN(10); {
@@ -1625,8 +1491,6 @@ func generatedBackLine(r *rand.Rand, at time.Time, n int) backLine {
 	return l
 }
 
-// filedInOrder is lines in an order newBackWorld files a day's in, named in
-// order.
 func filedInOrder(r *rand.Rand, lines []backLine, order *string) []backLine {
 	byKey := func(key func(l backLine) time.Time) {
 		slices.SortStableFunc(lines, func(a, b backLine) int { return key(a).Compare(key(b)) })
@@ -1652,16 +1516,11 @@ func filedInOrder(r *rand.Rand, lines []backLine, order *string) []backLine {
 	return lines
 }
 
-// filedOn is the date of the day whose file holds h, as its request's id
-// names it.
 func filedOn(h ledger.Held) string {
 	date, _, _ := strings.Cut(h.Request, "/")
 	return date
 }
 
-// stopOf is the stop of the local day with the given date within spans: the
-// earliest From of those whose dates, as dayfile.DatesBounds bounds them,
-// take it in.
 func stopOf(spans []ledger.Span, date string) time.Time {
 	var stop time.Time
 	found := false
@@ -1674,8 +1533,6 @@ func stopOf(spans []ledger.Span, date string) time.Time {
 	return stop
 }
 
-// fromStop is the JSON of those of held filed on the day with the given
-// date that arrived from stop on, in the order given.
 func fromStop(held []ledger.Held, date string, stop time.Time) []string {
 	var lines []string
 	for _, h := range held {
@@ -1686,11 +1543,7 @@ func fromStop(held []ledger.Held, date string, stop time.Time) []string {
 	return lines
 }
 
-// unlikeForward returns the first line forward gives, newest first, that
-// back doesn't give in its place, though it arrived from its day's stop on,
-// as stopOf gives it of spans; else the first line back gives that forward
-// doesn't give in its place: none where back gives forward's, in its order,
-// but for some that arrived before their days' stops.
+// missed is a line from its day's stop on that back leaves out. extra is one forward doesn't give.
 func unlikeForward(back, forward []ledger.Held, spans []ledger.Span) (missed, extra string) {
 	j := 0
 	for _, h := range forward {
@@ -1707,14 +1560,6 @@ func unlikeForward(back, forward []ledger.Held, spans []ledger.Span) (missed, ex
 	return "", ""
 }
 
-// A session's lines read within spans, over generated ledgers whose files
-// are filed in the order the ledger files them in, or the order their
-// requests arrived, or with up to 999 lines filed late, are a forward
-// read's, each day read back only as far as its stop says. Of each day, the
-// lines that arrived from its stop on are exactly those a forward read
-// gives, in its order; and newest first, every line a forward read gives
-// that arrived from its day's stop on is given in its place, and none a
-// forward read doesn't give. And some reads stop short of the files' start.
 func TestASessionsLinesReadBackWithinSpansAreAForwardReadsFromEachDaysStop(t *testing.T) {
 	stoppedShort := 0
 	for seed := range uint64(backReadSeeds) {
@@ -1746,9 +1591,6 @@ func TestASessionsLinesReadBackWithinSpansAreAForwardReadsFromEachDaysStop(t *te
 	}
 }
 
-// Spanning holds a day to the spans given as dayfile.Dates has each: from
-// the day before its start's to the day after its end's; every day where
-// none is given.
 func TestSpanningHoldsTheDaysEitherSideOfEachSpan(t *testing.T) {
 	week := ledger.Span{From: on(-10, 23, 0), To: on(-8, 1, 0)}
 	today := ledger.Span{From: on(0, 9, 0), To: on(0, 10, 0)}
@@ -1774,9 +1616,6 @@ func TestSpanningHoldsTheDaysEitherSideOfEachSpan(t *testing.T) {
 	}
 }
 
-// DaysOn gives the days asked for as Days gives them, each once, oldest
-// first, but none before the first day the ledger holds or after today's,
-// and looks at the files of those days alone, however far back they are.
 func TestAFollowerGivesTheDaysAskedForAloneAsDaysGivesThem(t *testing.T) {
 	state, dir, history := stateDirs(t)
 	dayOf := func(back int) string { return on(-back, 0, 0).Format(time.DateOnly) }
@@ -1802,9 +1641,6 @@ func TestAFollowerGivesTheDaysAskedForAloneAsDaysGivesThem(t *testing.T) {
 	}
 }
 
-// A reader's DaysOn gives the days asked for as its Days gives them, each
-// once, oldest first, but none before the first day the ledger holds or
-// after today's, as a follower's does.
 func TestAReaderGivesTheDaysAskedForAloneAsDaysGivesThem(t *testing.T) {
 	state, dir, history := stateDirs(t)
 	dayOf := func(back int) string { return on(-back, 0, 0).Format(time.DateOnly) }
@@ -1826,13 +1662,6 @@ func TestAReaderGivesTheDaysAskedForAloneAsDaysGivesThem(t *testing.T) {
 	}
 }
 
-// DaysHeldOn gives the summaries the ledger holds of the days asked for that
-// stand, as Days gives them, each once, oldest first, but none before the
-// first day the ledger holds or after today's, a day with no lines needing
-// none; it tells where one of them has lines but no summary that stands, as
-// today's, a day not summarised yet and one summarised before a line was
-// filed under it, so it summarises none from its lines; and it looks at the
-// files of those days alone.
 func TestAFollowerGivesTheSummariesItHoldsOfTheDaysAskedForWhereTheyStand(t *testing.T) {
 	state, dir, history := stateDirs(t)
 	dayOf := func(back int) string { return on(-back, 0, 0).Format(time.DateOnly) }

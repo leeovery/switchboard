@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// A day's rows file is each chunk's rows as a gzip member of its own, one
-// after another, in the chunks' order: so the same chunks always make the
-// same file, byte for byte, each chunk lying where the one before ends, of
-// the CRC of its member's bytes, the file as long as its members; and no
-// chunks make none.
 func TestARowsFileIsItsChunksMembersOneAfterAnother(t *testing.T) {
 	chunks := chunksGiven()
 	file, rows := rowsFileOf(chunks)
@@ -38,12 +33,6 @@ func TestARowsFileIsItsChunksMembersOneAfterAnother(t *testing.T) {
 	}
 }
 
-// A day's rows stand only while its head does, it points at a row of each of
-// the lines it was built of, and the day's rows file is as long as the head
-// records, as a look at it tells: one gone, or written again since of other
-// rows, as by a build that stopped before its head, doesn't; nor does a head
-// of more lines than rows, or fewer, as of a day of lines but no rows; and a
-// head of no lines has none standing only where the day holds no rows file.
 func TestADaysRowsStandOnlyWhileItsHeadDoesAndItsFileIsAsLong(t *testing.T) {
 	built := dayHeadOf(digested, 40, `[]`)
 	built.Lines = 3
@@ -54,9 +43,7 @@ func TestADaysRowsStandOnlyWhileItsHeadDoesAndItsFileIsAsLong(t *testing.T) {
 	tests := []struct {
 		name string
 		head DayHead
-		// chunks are the rows written as the day's, its head pointing at
-		// them; file, what's written as its rows file after, nil for what
-		// was, empty for none.
+		// file replaces the rows file after: nil leaves it, empty removes it.
 		chunks []BuiltChunk
 		file   []byte
 		want   bool

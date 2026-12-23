@@ -19,23 +19,14 @@ import (
 	"github.com/leeovery/switchboard/internal/logs/logstest"
 )
 
-// digestBody is the version of the sessions' states the lookup's tests rest
-// sessions on, as their builder would give it.
 const digestBody = 4
 
-// dayOf is the date of the local day days after the summaries' day.
 func dayOf(days int) string {
 	return on(days, 12, 0).Format(time.DateOnly)
 }
 
-// lookupWorld is a ledger the lookup's tests look sessions up in, as of a
-// day: the lines each test files under its days, summarised, and digested,
-// as the router's round and digester would, by a clock stopped at at, two
-// days after the last day the tests file lines under; each state it digests
-// carrying filler bytes of filler, none where it's 0, as a busy session's
-// state runs to kilobytes. writer is the router's ledger, opened to digest
-// its days with fold, whose digester's lookup the tests ask, as the
-// digester's own tests have it digest them.
+// The lines are at most two days before at. filler is how many bytes each state carries, as a busy
+// session's runs to kilobytes. writer is opened Digesting with fold.
 type lookupWorld struct {
 	t                   testing.TB
 	state, dir, history string
@@ -45,7 +36,6 @@ type lookupWorld struct {
 	filler              int
 }
 
-// newLookupWorld returns a world of the test's own, holding no lines yet.
 func newLookupWorld(t testing.TB) *lookupWorld {
 	t.Helper()
 	state, dir, history := stateDirs(t)
@@ -54,45 +44,29 @@ func newLookupWorld(t testing.TB) *lookupWorld {
 	return w
 }
 
-// file files lines under the local day days after the summaries' day,
-// whenever each arrived.
 func (w *lookupWorld) file(days int, lines ...ledger.Line) {
 	w.t.Helper()
 	holdLines(w.t, w.dir, dayOf(days), lines...)
 }
 
-// damage has the file of the local day days after the summaries' day hold
-// the lines given alone, as one damaged since the day's lines were filed,
-// the rest lost.
+// Its file then holds only kept.
 func (w *lookupWorld) damage(days int, kept ...ledger.Line) {
 	w.t.Helper()
 	removeFile(w.t, w.dir, "requests-"+dayOf(days)+".jsonl")
 	w.file(days, kept...)
 }
 
-// summarise summarises the days that have ended and have no summary that
-// stands, as the router's round does.
 func (w *lookupWorld) summarise() {
 	summariseAt(w.dir, w.history, w.at)
 }
 
-// digest writes the digest of the local day days after the summaries' day,
-// as the router's digester would: its head of the day as the ledger keeps
-// it, counting the lines its file holds that arrived on another day; and an
-// entry of each of the sessions with the given ids, as the writer's lookup
-// finds it as of the start of the day after, which reads the day's own
-// files, of the state folded from it, as foldedFrom folds it, resting on
-// what the lookup says that rests on; and beside it the day's parts file,
-// each session's part as partFrom gives it, on the state it was folded on.
+// It writes what the router's digester would, from the writer's own lookup.
 func (w *lookupWorld) digest(days int, ids ...string) {
 	w.t.Helper()
 	w.digestResting(days, nil, ids...)
 }
 
-// digestResting writes the digest of the local day days after the
-// summaries' day, as digest does, each session resting as rest says of it,
-// one read whole folded on none, as the router's digester reads one whose
-// state won't restore.
+// One read whole is folded on no state.
 func (w *lookupWorld) digestResting(days int, rest func(id string) ledger.Rest, ids ...string) {
 	w.t.Helper()
 	date := dayOf(days)
@@ -126,7 +100,6 @@ func (w *lookupWorld) digestResting(days int, rest func(id string) ledger.Rest, 
 	}
 }
 
-// marshalled is v as JSON, failing the test where it can't be.
 func marshalled(t testing.TB, v any) json.RawMessage {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -136,9 +109,6 @@ func marshalled(t testing.TB, v any) json.RawMessage {
 	return data
 }
 
-// arrivals counts the lines the plain file of the local day with the given
-// date holds that arrived before the day started, early, and after it ended,
-// late.
 func (w *lookupWorld) arrivals(date string) (early, late int) {
 	w.t.Helper()
 	data, err := os.ReadFile(filepath.Join(w.dir, "requests-"+date+".jsonl"))
@@ -161,19 +131,13 @@ func (w *lookupWorld) arrivals(date string) (early, late int) {
 	return early, late
 }
 
-// testState is a session's state as the lookup's tests fold it, as of the
-// end of a day: Of tells the session and the day, as stateAt tells them;
-// Requests are those of the lines folded into it, in the order they were;
-// and Filler is what a world's filler gives it.
 type testState struct {
 	Of       string   `json:"of"`
 	Requests []string `json:"requests"`
 	Filler   string   `json:"filler,omitempty"`
 }
 
-// fillerOf is n bytes of hex, drawn from the given seed, as unlike each other
-// as a stored state's text is, so a digest of them gzips as one of states
-// would: none where n is 0.
+// Hex as varied as a stored state's text, so it gzips alike.
 func fillerOf(n int, seed uint64) string {
 	r := rand.New(rand.NewPCG(seed, seed))
 	drawn := make([]byte, n/2)
@@ -183,15 +147,11 @@ func fillerOf(n int, seed uint64) string {
 	return hex.EncodeToString(drawn)
 }
 
-// foldedFrom is the state of the session with the given id as of the end of
-// the local day with the given date, folded from from, the session as of the
-// start of the day after: its base's requests, then those of its lines.
 func foldedFrom(t testing.TB, id, date string, from ledger.SessionFrom) testState {
 	t.Helper()
 	return testState{Of: stateAt(id, date), Requests: append(baseOf(t, from.Base).Requests, requestsOf(from.Lines)...)}
 }
 
-// baseOf is the state base holds: none where it's nil.
 func baseOf(t testing.TB, base *ledger.SessionBase) testState {
 	t.Helper()
 	var state testState
@@ -203,15 +163,11 @@ func baseOf(t testing.TB, base *ledger.SessionBase) testState {
 	return state
 }
 
-// stateAt tells the session with the given id as of the end of the local day
-// with the given date.
 func stateAt(id, date string) string {
 	return id + "@" + date
 }
 
-// sessionsAsOf returns the sessions with the given ids as of the local day
-// days after the summaries' day, as the follower's lookup finds them,
-// failing the test where the router's writer's lookup finds them otherwise.
+// The follower's lookup, failing the test if the writer's finds them otherwise.
 func (w *lookupWorld) sessionsAsOf(days int, ids ...string) map[string]ledger.SessionFrom {
 	w.t.Helper()
 	date := dayOf(days)
@@ -222,24 +178,18 @@ func (w *lookupWorld) sessionsAsOf(days int, ids ...string) map[string]ledger.Se
 	return read
 }
 
-// asOf returns the sessions with the given ids as of the local day days after
-// the summaries' day, as sessionsAsOf finds them, as found tells them.
 func (w *lookupWorld) asOf(days int, ids ...string) map[string]found {
 	w.t.Helper()
 	return foundOf(w.t, w.sessionsAsOf(days, ids...))
 }
 
-// found is a session as the lookup finds it, as the tests tell it: the state
-// it rests on, as stateAt tells it, "" for none; the requests of its lines,
-// in order; and what a state folded from it rests on.
+// base is the state it rests on, by stateAt, "" for none.
 type found struct {
 	base     string
 	requests []string
 	restsOn  map[string]int
 }
 
-// foundOf tells each of sessions as found has it, by its id, failing the
-// test where one rests on a state its digest's day doesn't tell.
 func foundOf(t testing.TB, sessions map[string]ledger.SessionFrom) map[string]found {
 	t.Helper()
 	all := make(map[string]found, len(sessions))
@@ -253,8 +203,6 @@ func foundOf(t testing.TB, sessions map[string]ledger.SessionFrom) map[string]fo
 	return all
 }
 
-// isFound fails t where got, the sessions a lookup as of the local day days
-// after the summaries' day found, aren't want.
 func isFound(t *testing.T, days int, got, want map[string]found) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
@@ -262,10 +210,8 @@ func isFound(t *testing.T, days int, got, want map[string]found) {
 	}
 }
 
-// sharedDays files the lines of sessions one and two the lookup's tests
-// share, a day of none between them, and three's first, and summarises them:
-// one on the 2nd, the 5th and the 6th; two on the 2nd, the 3rd and the 5th;
-// three on the 6th; none on the 4th.
+// one runs on the 2nd, 5th and 6th, two on the 2nd, 3rd and 5th, and three on the 6th. None run on
+// the 4th.
 func sharedDays(w *lookupWorld) {
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)), askedBy("2", "two", on(-3, 10, 0)))
 	w.file(-2, askedBy("3", "two", on(-2, 9, 0)))
@@ -274,11 +220,6 @@ func sharedDays(w *lookupWorld) {
 	w.summarise()
 }
 
-// A session rests on the newest state a digest of a day naming it holds that
-// stands, a day of no lines before it, and its lines are those of the days
-// naming it after that one; one no digest holds rests on none, its lines
-// every one; and one no day names isn't found. What a state folded from each
-// rests on is every day naming it, with the lines its summary counts.
 func TestASessionRestsOnTheNewestStateADayNamingItHolds(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -295,9 +236,6 @@ func TestASessionRestsOnTheNewestStateADayNamingItHolds(t *testing.T) {
 	})
 }
 
-// Where the newest digest of a day naming a session doesn't stand, as its
-// day was summarised again since, of a line filed late, the session rests on
-// an older one that does, its lines those of the days after it.
 func TestASessionRestsOnAnOlderStateWhereTheNewestDoesntStand(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -315,9 +253,6 @@ func TestASessionRestsOnAnOlderStateWhereTheNewestDoesntStand(t *testing.T) {
 	})
 }
 
-// A state resting on a day summarised again since, of more lines, doesn't
-// stand, though its own day's digest does: the session rests on none whose
-// state rests on that day, its lines every one, the late line among them.
 func TestAStateRestingOnADaySummarisedAgainDoesntStand(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -335,10 +270,6 @@ func TestAStateRestingOnADaySummarisedAgainDoesntStand(t *testing.T) {
 	})
 }
 
-// A state resting on a day whose lines are pruned since doesn't stand, its
-// summary standing all the same, as a read of the session's lines no longer
-// reads that day's; the state folded afresh rests on the day as keeping
-// none, and stands.
 func TestAStateRestingOnADayPrunedSinceStandsOnceFoldedAfresh(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -356,10 +287,6 @@ func TestAStateRestingOnADayPrunedSinceStandsOnceFoldedAfresh(t *testing.T) {
 	isFound(t, 2, w.asOf(2, "one"), map[string]found{"one": {base: stateAt("one", dayOf(1)), requests: []string{}, restsOn: pruned}})
 }
 
-// A state resting on a day that lost a line since, as to a damaged file,
-// doesn't stand, though the day's summary, made from more, does: a read of
-// the session's lines reads the line no more, so the session rests on none,
-// and what a state folded from it rests on can't be told.
 func TestAStateRestingOnADayThatLostALineDoesntStand(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)), askedBy("2", "one", on(-3, 10, 0)))
@@ -373,10 +300,6 @@ func TestAStateRestingOnADayThatLostALineDoesntStand(t *testing.T) {
 	isFound(t, 2, got, map[string]found{"one": {requests: []string{"1", "3"}}})
 }
 
-// A line of a session filed late under a day it never ran on, as after a
-// clock set back, has the day's summary name it: a state that doesn't rest
-// on that day doesn't stand, though all it rests on does, and the session
-// rests on the newest that does, before the day, its lines those after.
 func TestAStateNotRestingOnEachDayNamingItsSessionDoesntStand(t *testing.T) {
 	w := newLookupWorld(t)
 	sharedDays(w)
@@ -394,9 +317,6 @@ func TestAStateNotRestingOnEachDayNamingItsSessionDoesntStand(t *testing.T) {
 	})
 }
 
-// The lines of a day's files are read with it, those that arrived before it
-// began, as after a change of time zone, among them, in the order they
-// arrived.
 func TestALineArrivingBeforeItsDayIsReadWithIt(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
@@ -411,10 +331,6 @@ func TestALineArrivingBeforeItsDayIsReadWithIt(t *testing.T) {
 	})
 }
 
-// A session one of whose lines after its base arrived before the base's day
-// ended, filed under the day after it, as after a change of time zone, rests
-// on none, its lines every one: a state sealed at the day's end can't take
-// it in.
 func TestALineAfterABaseArrivingBeforeItsDayEndedLeavesItsSessionOnNone(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
@@ -431,9 +347,6 @@ func TestALineAfterABaseArrivingBeforeItsDayEndedLeavesItsSessionOnNone(t *testi
 	})
 }
 
-// A session a day naming it can't be told of, its summary not standing as
-// lines were filed under it since, rests on none, its lines every one, and
-// what a state folded from it rests on can't be told.
 func TestASessionADayNamingCantBeToldOfRestsOnNone(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)))
@@ -447,9 +360,6 @@ func TestASessionADayNamingCantBeToldOfRestsOnNone(t *testing.T) {
 	isFound(t, 2, got, map[string]found{"one": {requests: []string{"1", "2", "3"}}})
 }
 
-// A session one of whose days after its base can't be read rests on none,
-// its lines those that can be, which is warned of, and what a state folded
-// from it rests on can't be told.
 func TestASessionADayAfterItsBaseCantBeReadOfRestsOnNone(t *testing.T) {
 	log := logstest.Capture(t)
 	w := newLookupWorld(t)
@@ -467,10 +377,6 @@ func TestASessionADayAfterItsBaseCantBeReadOfRestsOnNone(t *testing.T) {
 	}
 }
 
-// A lookup of several sessions sharing days reads each day's files once,
-// for every session wanting them, a day read again for a session resting on
-// none once its base falls, and none of the days before every session's
-// base.
 func TestALookupReadsEachDayOnceForEverySessionWantingIt(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-3, askedBy("1", "one", on(-3, 9, 0)), askedBy("2", "two", on(-3, 10, 0)))
@@ -508,13 +414,6 @@ func TestALookupReadsEachDayOnceForEverySessionWantingIt(t *testing.T) {
 	})
 }
 
-// What the lookup's looks give of the lines the ledger keeps of a day, the
-// follower's and the router's writer's alike: those its summary counts,
-// where it stands; none of a day without files, its lines pruned, though its
-// summary stands, or never written; and none known of one whose summary
-// doesn't stand, as lines were filed under it since, or that stands for
-// more than its files hold, as one was lost since to damage, or that has
-// none.
 func TestTheLinesKeptOfADayAreThoseItsFilesHoldAsItsSummaryCountsThem(t *testing.T) {
 	w := newLookupWorld(t)
 	w.file(-4, askedBy("7", "one", on(-4, 9, 0)), askedBy("8", "one", on(-4, 10, 0)))
@@ -553,14 +452,10 @@ func TestTheLinesKeptOfADayAreThoseItsFilesHoldAsItsSummaryCountsThem(t *testing
 	}
 }
 
-// generatedSessions are the sessions whose lines a generated ledger holds.
 var generatedSessions = []string{"one", "two", "three", "four"}
 
-// generatedLedger is a ledger whose lines r draws, from seed, filed in w: the
-// lines each day's file holds, by the day's offset from the summaries' day,
-// and the date of the day whose file holds each, by its request; and shifts,
-// as rarely as a session's day has a line filed beside it, one in shifts
-// half of them.
+// filed gives the date of the file holding each request. One in shifts of a session's days has a
+// line filed a day off.
 type generatedLedger struct {
 	w      *lookupWorld
 	seed   uint64
@@ -570,20 +465,13 @@ type generatedLedger struct {
 	shifts int
 }
 
-// newGeneratedLedger returns a ledger of the test's own whose lines are drawn
-// from the given seed, holding none yet, one in three of a session's days
-// having a line filed beside it.
 func newGeneratedLedger(t *testing.T, seed uint64) *generatedLedger {
 	t.Helper()
 	return &generatedLedger{w: newLookupWorld(t), seed: seed, r: rand.New(rand.NewPCG(seed, seed)), days: make(map[int][]ledger.Line), filed: make(map[string]string),
 		shifts: 6}
 }
 
-// generate files the lines of the sessions that run on each local day from
-// four before the summaries' day to the one after it, as r draws them, and
-// summarises them: one to three a session through its day, and now and then,
-// as shifts has it, one more that arrived just before the day began, or just
-// after it ended, as after a change of time zone.
+// A line filed a day off arrived just before its file's day began, or just after it ended.
 func (g *generatedLedger) generate() {
 	for days := -4; days <= 1; days++ {
 		for _, id := range generatedSessions {
@@ -607,8 +495,6 @@ func (g *generatedLedger) generate() {
 	g.w.summarise()
 }
 
-// add adds a line of the session with the given id, arriving at at, to those
-// of the local day days after the summaries' day, and returns it.
 func (g *generatedLedger) add(days int, id string, at time.Time) ledger.Line {
 	line := askedBy(fmt.Sprintf("r%d", len(g.filed)+1), id, at)
 	g.days[days] = append(g.days[days], line)
@@ -616,9 +502,7 @@ func (g *generatedLedger) add(days int, id string, at time.Time) ledger.Line {
 	return line
 }
 
-// digestEach digests each day, oldest first, as the router's digester
-// would, of the sessions with a line of its own, but those r passes over, as
-// a digest missing mid-chain.
+// Some are passed over, as a digest missing mid-chain.
 func (g *generatedLedger) digestEach() {
 	for days := -4; days <= 1; days++ {
 		var named []string
@@ -631,11 +515,8 @@ func (g *generatedLedger) digestEach() {
 	}
 }
 
-// upset changes the ledger since its days were digested, as r draws it: a
-// line filed late under a day before, of a session that may never have run
-// on it, as after a clock set back, and a day's lines pruned, then its days
-// summarised again by a round; and a day's last line lost since, as to a
-// damaged file.
+// Any of: a line filed late, of a session that may not have run that day; a day pruned; a day's
+// last line lost to damage.
 func (g *generatedLedger) upset() {
 	if days := -4 + g.r.IntN(4); g.r.IntN(3) > 0 {
 		g.w.file(days, g.add(days, generatedSessions[g.r.IntN(len(generatedSessions))], on(days, 21, g.r.IntN(60))))
@@ -651,11 +532,6 @@ func (g *generatedLedger) upset() {
 	}
 }
 
-// A lookup over a generated ledger, its days digested as the router's
-// digester would, then changed since, gives each session as a raw read of
-// its lines does: its base's state folded from exactly those filed under the
-// base's day and before, and its lines those filed after, in the order the
-// raw read gives them, none of which arrived before the base's day ended.
 func TestALookupGivesWhatARawReadGivesOverAGeneratedLedger(t *testing.T) {
 	for seed := range uint64(40) {
 		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) {

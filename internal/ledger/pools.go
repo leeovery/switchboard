@@ -8,59 +8,35 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 )
 
-// poolsVersion is the summary version that split each account's day's work
-// by pool: a summary before it holds all its work in none.
+// Summaries before it hold all their work in no pool.
 const poolsVersion = 7
 
-// FirstPool has the ledger, or a follower of it, know the first pool, the
-// one the history from before pools was moved to, as first gives its id:
-// "" before the move to pools is done. Work in no pool once it is, as a
-// release before pools files, or a router draining as another takes over,
-// or a pin filed before pins named their pool, is the first pool's, as
-// fitted has it. first is asked only of a day with work in none, and, as a
-// day's digest is built, of one holding a session split between pools some
-// of whose lines named none.
+// Work in no pool, as releases before pools filed it, is the first pool's. first gives "" until the
+// move to pools is done.
 func FirstPool(first func() string) Option {
 	return func(o *options) { o.firstPool = first }
 }
 
-// IdlePools has the ledger record, as it first summarises a day, the pool
-// each account that did no work that day is in then, as poolOf places it, in
-// the account's day's Pool, as IdlePool reads it: none where poolOf reports
-// false, as of an account no pool holds, or gives "", as before pools. It's
-// fixed then: a day summarised again keeps the pools its summary before
-// named, and places no account, so a day summarised before idle days named
-// theirs keeps none, and neither a late line nor a later summary version
-// stamps a day with the pool an account is in when it comes. Only the
-// router's ledger is given it: a follower or a reader summarises a day as it
-// reads it, never writing it, when the pool each account is in now, which a
-// read goes by where a day names none, is the pool it's in then.
+// It records the pool each idle account is in when a day is first summarised. A day summarised
+// again keeps the pools named then, even none, so no late line stamps a day with where an account
+// is now. Only the router's ledger is given it.
 func IdlePools(poolOf func(account string) (string, bool)) Option {
 	return func(o *options) { o.idlePools = poolOf }
 }
 
-// Grounds are what a reader of the ledger summarises its days by, as the
-// config gives them: the caps, and the id of the first pool, as FirstPool
-// has it. A reader made on the same grounds summarises alike, so one in use
-// serves where they're unchanged.
+// What a reader summarises days by: one made on the same grounds can be reused. First is the first
+// pool's id.
 type Grounds struct {
 	Caps  Caps
 	First string
 }
 
-// Same reports whether g and h are the same grounds: the caps the same, as
-// Caps' Same has it, and the first pool.
 func (g Grounds) Same(h Grounds) bool {
 	return g.Caps.Same(h.Caps) && g.First == h.First
 }
 
-// fitted returns made, a day summarised afresh, and held, its summary
-// before, where there's one, as made is to know held: made's accounts' days
-// of no work placed as idlePlaced places them, where there's no held; each
-// account's day fitted as fittedAccount fits it, so its pools add up to its
-// whole once made knows held; then, where the ledger knows the first pool,
-// as FirstPool says, each's work in no pool, made's and held's, the first
-// pool's, as unpooledIn gives it.
+// It makes held and made comparable before made is to know held, so that an account's pools still
+// add up to its whole. held may be nil.
 func (d days) fitted(made Summary, held *Summary) (Summary, *Summary) {
 	made.Accounts = d.idlePlaced(slices.Clone(made.Accounts), held)
 	first, asked := d.firstOf(made, held)
@@ -76,8 +52,7 @@ func (d days) fitted(made Summary, held *Summary) (Summary, *Summary) {
 		}
 		fit = &f
 	}
-	// fittedAccount's second case can leave work in no pool where neither
-	// had any.
+	// fittedAccount's second case can leave work in no pool where neither had any.
 	if !asked {
 		first, _ = d.firstOf(made, fit)
 	}
@@ -90,11 +65,7 @@ func (d days) fitted(made Summary, held *Summary) (Summary, *Summary) {
 	return made, fit
 }
 
-// idlePlaced returns accounts, the accounts' days of a day summarised afresh,
-// each of no work in the pool the ledger's idlePools places its account in,
-// as IdlePools says, where it places it in one: every one as it is where the
-// ledger has no idlePools, or where held, the day's summary before, is
-// given, as the day was first summarised then, and its pools fixed.
+// With a held summary, the pools of idle accounts are already fixed.
 func (d days) idlePlaced(accounts []AccountDay, held *Summary) []AccountDay {
 	if d.idlePools == nil || held != nil {
 		return accounts
@@ -110,9 +81,7 @@ func (d days) idlePlaced(accounts []AccountDay, held *Summary) []AccountDay {
 	return accounts
 }
 
-// firstOf returns the first pool, as FirstPool has the ledger know it,
-// where made or held, where it's given, has work in no pool, reporting that
-// it asked: else "", unasked.
+// asked is false if neither has work in no pool.
 func (d days) firstOf(made Summary, held *Summary) (string, bool) {
 	unpooled := made.worksIn("") || held != nil && held.worksIn("")
 	if !unpooled || d.firstPool == nil {
@@ -121,26 +90,14 @@ func (d days) firstOf(made Summary, held *Summary) (string, bool) {
 	return d.firstPool(), true
 }
 
-// fittedAccount returns made, an account's day summarised afresh, and held,
-// its day before, as made is to know held, so its pools add up to its whole:
-//   - held unsplit, of a version before pools, holding all its work in one
-//     pool whatever its lines named, as a downgrade's summary does, or held
-//     with work in no pool where made has none, as one made before its lines
-//     were given the first pool by the move to pools, the first pool not
-//     known, as firstKnown says: where made counts no less, as covers says,
-//     its lines hold every one held's did, so held is split as made is,
-//     made's pools standing, knowing held's whole, a day of no work in both
-//     keeping the pool held names, as IdlePools fixes it. Once the first
-//     pool is known, held's work in none is the first pool's, so the last
-//     case fits it: held split as made is would hide a loss in another pool
-//     behind what was filed in the first since;
-//   - else, held unsplit, some of its lines lost since: which pool they were
-//     in can't be told, so made's work is in held's one pool, as all of
-//     held's is;
-//   - else each pool knows no less than held's, as knowing has it, the whole
-//     their sum where that's more: the whole day counting no less never
-//     says which pool's lines were lost, as more filed since in another
-//     would hide a loss in one.
+// The two days may split work by pool differently: held may be from before pools, or before its
+// lines were given the first pool.
+//
+// If made counts no less, its lines hold all of held's, so held is split as made is; but not once
+// the first pool is known, for work in no pool: a loss in another pool would hide behind lines
+// filed in the first since. If held was never split and lines were lost, their pools can't be told,
+// so all of made's work goes in held's one pool. Otherwise each pool is compared alone, as the
+// whole wouldn't show a loss in one.
 func fittedAccount(made, held AccountDay, unsplit, firstKnown bool) (AccountDay, AccountDay) {
 	renamed := !firstKnown && held.worksIn("") && !made.worksIn("")
 	switch {
@@ -157,14 +114,10 @@ func fittedAccount(made, held AccountDay, unsplit, firstKnown bool) (AccountDay,
 	return made, held
 }
 
-// worksIn reports whether any account's day has work in the pool with the
-// given id.
 func (s Summary) worksIn(pool string) bool {
 	return slices.ContainsFunc(s.Accounts, func(a AccountDay) bool { return a.worksIn(pool) })
 }
 
-// unpooledIn returns the day with each account's work in no pool in the pool
-// with the given id instead, as AccountDay's unpooledIn gives it.
 func (s Summary) unpooledIn(pool string) Summary {
 	accounts := make([]AccountDay, len(s.Accounts))
 	for i, a := range s.Accounts {
@@ -174,17 +127,11 @@ func (s Summary) unpooledIn(pool string) Summary {
 	return s
 }
 
-// worksIn reports whether the account did any work in the pool with the
-// given id, ids compared as config.SamePool compares them.
 func (a AccountDay) worksIn(pool string) bool {
 	return slices.ContainsFunc(a.poolDays(), func(p PoolDay) bool { return config.SamePool(p.Pool, pool) })
 }
 
-// covers reports whether w, work summarised afresh, counts no less than
-// held, the same work summarised before: each of held's models among its
-// own, counting as many or more of each, as countsNoLess says, and as many
-// sessions and moves or more; so its lines hold every one held's did, as far
-// as can be told.
+// It means w's lines hold every one held's did, as far as counts can tell.
 func (w Work) covers(held Work) bool {
 	if w.Sessions < held.Sessions || w.MovedOn < held.MovedOn || w.MovedOff < held.MovedOff {
 		return false
@@ -195,26 +142,17 @@ func (w Work) covers(held Work) bool {
 	})
 }
 
-// countsNoLess reports whether m counts as many of each kind of request as
-// held, the same model's day, or more, and as many sessions.
 func (m ModelDay) countsNoLess(held ModelDay) bool {
 	return m.Upstream >= held.Upstream && m.NoUsage >= held.NoUsage && m.Unsent >= held.Unsent &&
 		m.Checks >= held.Checks && m.Counts >= held.Counts && m.Sessions >= held.Sessions
 }
 
-// unpooledIn returns the account's day with its work in no pool, of the
-// requests that named none, as every one did before pools, in the pool with
-// the given id instead, as repooled gives it; and reports whether it had any
-// work in none.
+// false if it had no work in no pool.
 func (a AccountDay) unpooledIn(pool string) (AccountDay, bool) {
 	return a.repooled(func(id string) string { return cmp.Or(id, pool) })
 }
 
-// repooled returns the account's day with each pool's work in the pool pool
-// gives its id, work in no pool by "", merged with any work there, as
-// mergedPool merges it, so two pools given one become one, and a day of no
-// work in the one pool gives the pool it names, as idleRepooled has it; and
-// reports whether pool gave any another.
+// Two pools given one id become one. false if nothing changed.
 func (a AccountDay) repooled(pool func(id string) string) (AccountDay, bool) {
 	if a.Idle() {
 		return a.idleRepooled(pool)
@@ -232,10 +170,7 @@ func (a AccountDay) repooled(pool func(id string) string) (AccountDay, bool) {
 	return a.pooled(mergedBy(days, PoolDay.key, mergedPool, strings.Compare)), true
 }
 
-// idleRepooled returns the account's day of no work in the pool pool gives
-// the id of the one it names, as IdlePool reads it, and reports whether that
-// changed it: one naming none still names none, as which pool its account
-// was in that day was never recorded.
+// A day that names no pool still names none: which it was in was never recorded.
 func (a AccountDay) idleRepooled(pool func(id string) string) (AccountDay, bool) {
 	was := a.IdlePool()
 	if was == "" {
@@ -245,11 +180,8 @@ func (a AccountDay) idleRepooled(pool func(id string) string) (AccountDay, bool)
 	return a, a.Pool != was
 }
 
-// IdlePool is the id of the pool the account of a day of no work was in as
-// the day was summarised, as IdlePools records it: "" of a day with work,
-// whose pools are its work's, and of one that names none, as one summarised
-// before idle days were given their pools, or by a ledger not given
-// IdlePools, which the pool the account is in now goes for.
+// The pool an idle account was in as the day was summarised. "" for a day with work, or one that
+// never recorded it.
 func (a AccountDay) IdlePool() string {
 	if !a.Idle() {
 		return ""
@@ -257,9 +189,7 @@ func (a AccountDay) IdlePool() string {
 	return a.Pool
 }
 
-// RecordingPool is pools, the pools some lines recorded, each once, in the
-// order of their ids, "" of those that named none, with the pool a line
-// recorded taken in: pools itself where it holds it already.
+// pools is sorted, each once, "" for lines that named none. It may be changed in place.
 func RecordingPool(pools []string, pool string) []string {
 	if i, held := slices.BinarySearch(pools, pool); !held {
 		pools = slices.Insert(pools, i, pool)
@@ -267,10 +197,7 @@ func RecordingPool(pools []string, pool string) []string {
 	return pools
 }
 
-// StoredPools are pools, as RecordingPool keeps them, as what's built of
-// lines stores them, a digest's entry or a day's head: none where the lines
-// named none, as before pools and in a config without them, so what's
-// stored is as it was where no line names a pool.
+// nil if the lines named no pool, so what's stored is the same as before pools.
 func StoredPools(pools []string) []string {
 	if slices.Equal(pools, []string{""}) {
 		return nil
@@ -278,8 +205,7 @@ func StoredPools(pools []string) []string {
 	return pools
 }
 
-// RecordedPools are the pools StoredPools stores: none but none where it
-// stores none.
+// nil reads back as the one pool "".
 func RecordedPools(stored []string) []string {
 	if len(stored) == 0 {
 		return []string{""}
@@ -287,43 +213,25 @@ func RecordedPools(stored []string) []string {
 	return stored
 }
 
-// PoolRecorded is the id of the pool a request that recorded the pool with
-// the id recorded, as a line records it at the time, "" where it named none,
-// was routed in. first is the id of the first pool, once the move to pools
-// is done, "" till then: a request naming no pool is the first's, as
-// FirstPool says, and before, the pool of none. It's the one rule of which
-// pool a request is of, whether read of its line or of what's built of it,
-// and of a router's event that records its pool, as status's InPool reads
-// one.
+// The one rule for which pool a request is of. first is "" until the move to pools is done.
 func PoolRecorded(recorded, first string) string {
 	return cmp.Or(recorded, first)
 }
 
-// RecordedIn reports whether a request that recorded the pool with the id
-// recorded was routed in the pool with the given id, as PoolRecorded has it
-// of first, ids compared as config.SamePool compares them.
+// Ids are compared by config.SamePool, never ==.
 func RecordedIn(recorded, pool, first string) bool {
 	return config.SamePool(PoolRecorded(recorded, first), pool)
 }
 
-// RoutedIn reports whether a request that recorded the pool given, as a line
-// records it at the time, "" where it named none, was routed in the pool a
-// reader of sessions reads, or a builder folds them in, as RecordedIn has it
-// of that pool and the first: nil of every pool's.
+// nil means every pool.
 type RoutedIn func(recorded string) bool
 
-// routedIn is what reports whether a request was routed in the pool with
-// the given id, as RecordedIn has it of first, the first pool's id.
 func routedIn(pool, first string) RoutedIn {
 	return func(recorded string) bool { return RecordedIn(recorded, pool, first) }
 }
 
-// Owner is the session a page's points, read or folded in the pool in
-// reads, take a request of the session given that recorded the pool given
-// as the own of: none where it was routed in another pool, so a session's
-// own are its requests in the pool alone, while every request on an
-// account, of whichever pool, counts as its windows rise of each; session
-// itself where in is nil, of every pool's.
+// The session itself if the request was in the pool, "" if in another. Every pool's requests still
+// raise an account's windows, but only the pool's count as the session's own.
 func (in RoutedIn) Owner(recorded, session string) string {
 	if in != nil && !in(recorded) {
 		return ""
@@ -331,11 +239,7 @@ func (in RoutedIn) Owner(recorded, session string) string {
 	return session
 }
 
-// poolsApart are pools, as RecordingPool keeps them, apart by the pool each
-// was routed in, as RecordedIn has it of first, the first pool's id: each
-// pool's in their order, the pools in the order of the first of each, one
-// where they're all one pool's, as a first pool's id and none are once the
-// first is known.
+// It groups the ids that are one pool, as "" and the first pool's id are once the first is known.
 func poolsApart(pools []string, first string) [][]string {
 	var apart [][]string
 	for _, pool := range pools {
@@ -349,33 +253,20 @@ func poolsApart(pools []string, first string) [][]string {
 	return apart
 }
 
-// poolOf is the id of the pool requests that recorded pools, one pool's
-// apart, as poolsApart has them, were routed in, as PoolRecorded has it of
-// first: the first's, of those that named none.
 func poolOf(pools []string, first string) string {
 	return PoolRecorded(pools[0], first)
 }
 
-// entryState is a state a digest's entry holds of a session, as a reader in
-// a pool rests on it, as DigestEntry's in gives it: entry, the entry as of
-// the state, its RestsOn its own, its Pools, State and Part the state's;
-// apart, which of the entry's states it is, as stateKey has it; and outside,
-// where none of the lines the entry rests on was in the pool, so it holds no
-// state of the pool's, the session's lines after it being all it holds of
-// the pool.
+// entry has its Pools, State and Part replaced by the pool's. apart is as in stateKey. outside
+// means none of the entry's lines were in the pool, so only lines after it can be.
 type entryState struct {
 	entry   DigestEntry
 	apart   int
 	outside bool
 }
 
-// in returns e's state in the pool in reads, as entryState has it: its own
-// where every line it rests on was in's, as every one is where in is nil, of
-// every pool's; none, outside, where none was; else its state apart whose
-// pools are exactly those of e's that are in's, as the builder folded each
-// from its pool's lines alone. It reports false where e holds no state of
-// the pool's alone, as of a builder that placed lines naming none in another
-// pool than the reader's first, or a split it folded none of apart.
+// false if e holds no state of the pool alone: its builder knew another first pool, or folded none
+// apart.
 func (e DigestEntry) in(in RoutedIn) (entryState, bool) {
 	if in == nil {
 		return entryState{entry: e}, true
@@ -395,10 +286,7 @@ func (e DigestEntry) in(in RoutedIn) (entryState, bool) {
 	return entryState{entry: DigestEntry{RestsOn: e.RestsOn, Pools: s.Pools, State: s.State, Part: s.Part}, apart: i + 1}, true
 }
 
-// InPool returns the day in the pool with the given id alone: each account's
-// day as AccountDay.InPool gives it, first the first pool's id, and the day
-// of the requests no account answered where some of them were in the pool.
-// Its version, lines and bytes are the whole day's.
+// Version, Lines and Bytes stay the whole day's.
 func (s Summary) InPool(pool, first string) Summary {
 	var accounts []AccountDay
 	for _, a := range s.Accounts {
@@ -410,14 +298,8 @@ func (s Summary) InPool(pool, first string) Summary {
 	return s
 }
 
-// InPool returns the account's day in the pool with the given id alone: its
-// work there, none where it did none there, and its windows as they are, an
-// account's windows being its own, whatever pool it's in. Which accounts'
-// windows a pool shows is its reader's to say, as views' PoolRead does.
-// first is the id of the first pool, once the move to pools is done, "" till
-// then: work in no pool left in a summary is the first's, as FirstPool says,
-// and "" gives none; before, "" gives the work of the requests that named
-// none, as none did before pools, every day's of a summary before version 7.
+// An account's windows are kept whole, as they're its own whatever its pool. first is "" until the
+// move to pools is done.
 func (a AccountDay) InPool(pool, first string) AccountDay {
 	if first != "" {
 		a, _ = a.unpooledIn(first)
@@ -427,11 +309,8 @@ func (a AccountDay) InPool(pool, first string) AccountDay {
 	return a
 }
 
-// workIn returns the account's work in the pool with the given id, ids
-// compared as config.SamePool compares them, the work of each of its pools
-// the id names merged, as mergedWork merges it, as lines may record one
-// pool's id in two cases: none where it did none there, its sessions named
-// as its whole work names its.
+// Lines may record one pool's id in two cases, so all that match are merged. With no work there,
+// its sessions are nil or empty as the whole's are.
 func (a AccountDay) workIn(pool string) Work {
 	if a.Pools == nil && config.SamePool(a.Pool, pool) {
 		return a.Work
@@ -451,7 +330,6 @@ func (a AccountDay) workIn(pool string) Work {
 	return Work{SessionIDs: []string{}}
 }
 
-// mergedWorks merges works, one or more, as mergedWork merges two.
 func mergedWorks(works []Work) Work {
 	merged := works[0]
 	for _, w := range works[1:] {
@@ -460,10 +338,7 @@ func mergedWorks(works []Work) Work {
 	return merged
 }
 
-// poolDays returns the account's work by pool, in the order of their ids:
-// its Pools, where it was in more than one; else its work, in its Pool; none
-// where its work is none, as an account's the readings history alone tells
-// of.
+// Empty for a day of no work, though it may name a pool.
 func (a AccountDay) poolDays() []PoolDay {
 	switch {
 	case a.Pools != nil:
@@ -474,16 +349,11 @@ func (a AccountDay) poolDays() []PoolDay {
 	return []PoolDay{{Pool: a.Pool, Work: a.Work}}
 }
 
-// key names the account's work in a pool by its pool.
 func (p PoolDay) key() string {
 	return p.Pool
 }
 
-// pooled returns the account's day with its work by pool as pools gives it,
-// in the order of their ids: named by its one pool, where there's one, or
-// listed, where there are more; a day of no work, pools none, naming the
-// pool its Pool names, as IdlePool reads it. Its work in every pool together
-// is its own.
+// A day with no pools keeps the pool it names.
 func (a AccountDay) pooled(pools []PoolDay) AccountDay {
 	a.Pools = nil
 	switch len(pools) {
@@ -496,8 +366,6 @@ func (a AccountDay) pooled(pools []PoolDay) AccountDay {
 	return a
 }
 
-// Idle reports whether the work is none: no model's requests, no session and
-// no move, as an account's day of no requests holds.
 func (w Work) Idle() bool {
 	return len(w.Models) == 0 && w.Sessions == 0 && w.MovedOn == 0 && w.MovedOff == 0
 }
