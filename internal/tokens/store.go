@@ -122,9 +122,10 @@ func parse(data []byte) (Token, error) {
 	return Parse(string(data))
 }
 
-// Write writes through a link rather than replacing it. Failing to record the date is only logged.
-// The token and record are written under the directory's lock, which Remove takes too, so the two
-// at once can't leave a record of a removed account.
+// Write writes through a link rather than replacing it, and is synced, as a token lost to a crash
+// takes a new setup token to replace. Failing to record the date is only logged. The token and
+// record are written under the directory's lock, which Remove takes too, so the two at once can't
+// leave a record of a removed account.
 func (s Store) Write(id string, token Token, taken time.Time) error {
 	if err := s.keepPrivate(); err != nil {
 		return err

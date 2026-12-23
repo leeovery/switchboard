@@ -187,6 +187,8 @@ func sizesOf(accounts config.Accounts, table ledger.Table) (sizes []int64, usual
 	return table.Sizes(ids)
 }
 
+// The reserve recorded with the peak, where one was, not today's: the cap it
+// stopped at was the one held then.
 func capOf(a config.Account, recorded *float64) millionths {
 	return millionthsOf(score.ReserveFrom(readings.ReserveThen(recorded, a.Reserve)))
 }

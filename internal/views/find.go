@@ -79,6 +79,8 @@ type finder struct {
 	found  []FoundSession
 }
 
+// True means the day's lines are still to be read: they haven't been, and its
+// summary names a session or might.
 func (f *finder) judgeDay(summary ledger.Summary, day LedgerDay, read map[string][]DaySession) (toRead bool) {
 	sessions, isRead := read[summary.Day]
 	for _, s := range sessions {

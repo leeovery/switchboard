@@ -393,8 +393,7 @@ func (r RequestRow) endedEarly() string {
 	return ""
 }
 
-// Where the answer gave no stop reason, a request's Stopped says how it ended early (the owner's
-// call).
+// Where the answer gave no stop reason, it says how the request ended early.
 func (r RequestRow) Stopped() RowWords {
 	w, early := r.StopReason(), r.endedEarly()
 	if len(w) > 0 || r.Kind != RowRequest || early == "" {

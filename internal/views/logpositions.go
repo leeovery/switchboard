@@ -123,7 +123,8 @@ func (t LogTable) Mark() LogMark {
 }
 
 // A day read back again since the mark, as for another filter, counts only the
-// lines taken in after that read (backTo): the older ones were there before.
+// lines taken in after that read (backTo): the older ones were there before. A
+// late line taken onto the day in between is missed.
 func (t LogTable) NewSince(m LogMark) int {
 	n := 0
 	for _, d := range t.lines.read.days {

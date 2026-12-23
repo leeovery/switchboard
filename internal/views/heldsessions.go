@@ -20,15 +20,16 @@ const (
 )
 
 // HeldSessions are sessions held between reads of the ledger's tail. Requests
-// behind a session's horizon are sealed into its story. Those past it are
-// held open and told again each feed, so a late line reads as if it came in
-// order. What changes it returns afresh, so it can be fed off the event loop.
+// behind a session's horizon are sealed into its story. Those past it are held
+// open and told again each feed, so a late line reads as if it came in order. A
+// line that can't be placed has its session read whole. What changes it returns
+// afresh, so it can be fed off the event loop.
 type HeldSessions struct {
 	prices ledger.Table
 	// fed goes by the latest read, to notice the clock set back. unread is how far
 	// back the tail's reads must go again (fedWith).
 	fed, unread fedAt
-	// feeds survives a clock reset.
+	// feeds survives a clock reset, as Joined tells what was fed later by it.
 	feeds    int
 	listing  bool
 	sessions map[string]*heldSession
@@ -138,6 +139,9 @@ func HoldSessions(prices ledger.Table) HeldSessions {
 	return HeldSessions{prices: prices}
 }
 
+// The late days go in oldest first, then today's gain, and seal comes once
+// every line is in. Sessions to read whole are read after the batches, so they
+// hold every line those gave.
 func (h HeldSessions) Fed(l LedgerSessions, t Taken, want SessionsWanted, now time.Time) (HeldSessions, SessionGains) {
 	f := h.feeding(want, now)
 	for _, date := range slices.Sorted(maps.Keys(t.days)) {
@@ -206,6 +210,8 @@ func pinnedSince(now time.Time, pins []time.Time) instant {
 	return since
 }
 
+// A clock set back or a zone changed drops every session, as each is sealed and
+// counted by days that no longer hold.
 func (h HeldSessions) turnedBack(now time.Time) bool {
 	return !h.fed.at.IsZero() && (now.Before(h.fed.at) || !Today(h.fed.at).Start.Equal(h.fed.day.Start))
 }
@@ -264,6 +270,8 @@ func (f *feed) answer(t Taken) {
 	}
 }
 
+// What can't be held on its state is read again whole. That read takes its
+// answers afresh, as the first took only the days after each base.
 func (f *feed) read(l LedgerSessions) {
 	ids := f.unheld()
 	listing := f.want.List && !f.listing
@@ -373,8 +381,10 @@ func heldAsOf(id string, from ledger.SessionFrom, answers takenAnswers, prices l
 }
 
 // heldResting's points take only answers after the base's day, as the base
-// holds the rest. It fails if the horizon is before the base's end, as the
-// base holds sealed what a whole read would hold open.
+// holds the rest. It fails, for its caller to read the session whole, if the
+// base won't restore, its points can't place the answers since, or the horizon
+// is before the base's end: the base holds sealed what a whole read would hold
+// open.
 func heldResting(id string, from ledger.SessionFrom, answers takenAnswers, prices ledger.Table, d LedgerDay, horizon instant, page pageRead) (*heldSession, *pageTally, error) {
 	var since map[string][]answered
 	if page != pageNone {
@@ -420,6 +430,7 @@ func horizonAt(now time.Time, pins []time.Time) instant {
 	return earlier(instantOf(now.Add(-openFor)), pinnedSince(now, pins))
 }
 
+// A session's horizon never moves back, as what's behind it is sealed.
 func (f *feed) seal() {
 	for id, s := range f.sessions {
 		if f.gains[id].whole {
@@ -495,8 +506,10 @@ func (s *heldSession) since() string {
 	return dayfile.DateOf(dayfile.DayStart(s.day().Start, -1))
 }
 
-// gained reports false if it can't place a line: no id, decoded otherwise than
-// the one held, behind the horizon, or an earlier day's count not matching.
+// gained reports false, for the session to be read whole, if it can't place a
+// line: no id, decoded otherwise than the one held, new but behind the horizon,
+// or of a day before since unless a whole read of it gives as many as were
+// counted.
 func (s *heldSession) gained(requests []heldRequest, whole bool) ([]heldRequest, bool) {
 	since := s.since()
 	counted := make(map[string]int)
@@ -671,7 +684,8 @@ func (m move) same(o move) bool {
 		m.reason == o.reason && m.settled == o.settled && m.written == o.written && sameCost && sameRewrote
 }
 
-// With adds only the sessions h doesn't hold, priced as h is.
+// With adds only the sessions h doesn't hold, priced as h is. It's fed as of
+// the later of the two, so a clock set back behind either is noticed.
 func (h HeldSessions) With(found HeldSessions) HeldSessions {
 	if h.fed.at.IsZero() {
 		h.last = found.last
@@ -742,6 +756,9 @@ func (h HeldSessions) List(live ListLive) SessionList {
 	return listOf(stories, newLister(live.Running, live.Unlisted, live.Stream, live.Projects, live.Now), h.prices)
 }
 
+// Awaited are the days before today that requests the stream says ended are
+// filed on, their lines still to come. Today's tail never reads those days, so
+// each must be read again.
 func (h HeldSessions) Awaited(live ListLive) []string {
 	today := Today(live.Now)
 	var dates []string
@@ -759,6 +776,8 @@ func (h HeldSessions) Awaited(live ListLive) []string {
 	return slices.Compact(slices.Sorted(slices.Values(dates)))
 }
 
+// Every line filed before the day of its last feed was taken in, so only that
+// day and those after are read again.
 func (h HeldSessions) Unread(missed []string) []string {
 	return slices.DeleteFunc(slices.Clone(missed), func(date string) bool { return date < h.unread.day.Date })
 }

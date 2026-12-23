@@ -334,7 +334,9 @@ func (r *runShares) takes(answers []answered) bool {
 }
 
 // The last run is sealed no further than the start of the next day, which may
-// yet join it.
+// yet join it. One that ended before yesterday is done. Once older than
+// yesterday, a day not the session's has its answers dropped, as it can join
+// only by a whole read.
 func (p *pointing) sealedAt(horizon instant, day LedgerDay) *pointing {
 	q := p.cloned()
 	yesterday := yesterdayOf(day)
@@ -344,7 +346,7 @@ func (p *pointing) sealedAt(horizon instant, day LedgerDay) *pointing {
 	case r.last < yesterday:
 		q.finish()
 	default:
-		// The later of the two, so a clock set back never moves the seal back.
+		// The later of the two, so the seal never moves back.
 		through := later(r.through, earlier(horizon, startOf(nextDate(r.last))))
 		if through.compare(r.through) > 0 {
 			sealed := r.cloned()
@@ -449,6 +451,8 @@ func (r *runShares) cloned() *runShares {
 	return &c
 }
 
+// answers must be every one held of the run, past until too, as a window's
+// models are told from them all. r must be the caller's own.
 func (r *runShares) fold(answers []answered, from, until instant) {
 	byAccount := make(map[string][]*answered)
 	for i := range answers {

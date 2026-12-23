@@ -106,6 +106,8 @@ type answer struct {
 	why          string
 }
 
+// A token file being written can't be read for a moment, and the API may leave out the organization
+// for one.
 func (a answer) doubtful() bool {
 	return a.kind == unusable || a.kind == nameless
 }

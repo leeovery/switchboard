@@ -48,6 +48,7 @@ func (f LogFilter) KeptFrom(summaries []ledger.Summary) string {
 	return from
 }
 
+// A summary that doesn't name every session it counts may hold any session's.
 func (f LogFilter) mayKeep(s ledger.Summary) bool {
 	for _, a := range s.Accounts {
 		if !ticked(f.Accounts, a.Account) {

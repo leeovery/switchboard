@@ -59,8 +59,7 @@ type Lane struct {
 }
 
 // LaneNew is judged by the readings given alone, about two weeks of them live,
-// so an account added again after longer away is new again (accepted, 18
-// November 2026).
+// so an account added again after longer away is new again.
 type LaneNew struct {
 	Since   time.Time
 	Columns int

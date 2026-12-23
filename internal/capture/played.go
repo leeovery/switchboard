@@ -26,6 +26,8 @@ type world struct {
 	pins     map[string]ownPin
 }
 
+// The world's sessions and pins are its own to change, and share nothing with
+// b.
 func (b *base) startingOut() world {
 	sessions := slices.Clone(b.listed)
 	for i := range sessions {

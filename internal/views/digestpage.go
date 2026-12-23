@@ -240,8 +240,10 @@ func (st *storedSession) restoredPaged(prices ledger.Table, day LedgerDay, parts
 	return s, nil
 }
 
-// restored leaves the times unheld, for timedBy to give. It checks the turn
-// count before making room, as a bad count may be past any room there is.
+// restored leaves the times unheld, for timedBy to give. Parts go oldest first,
+// as a newer one's turns replace an older's. Counts that don't match tell a
+// chain short of a part. The turn count is checked before making room, as a bad
+// one may be past any room there is.
 func (st *storedPage) restored(parts []storedPart) (*pageTally, error) {
 	if held := turnsHeld(parts); st.Turns < 0 || st.Turns > held {
 		return nil, fmt.Errorf("%d turns, of parts holding %d", st.Turns, held)
