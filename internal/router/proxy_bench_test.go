@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -55,6 +56,63 @@ func benchmarkProxy(b *testing.B, asked string, answer http.HandlerFunc, body st
 			b.Fatalf("the proxy answered %q, want %q", got, want)
 		}
 	}
+}
+
+// The heap held is measured with every answer begun and none ended.
+func BenchmarkHeapHeldMidAnswer(b *testing.B) {
+	const requests, size = 20, 2 << 20
+	asked := `{"model":"` + opus + `","stream":true,"messages":[{"role":"user","content":"` + strings.Repeat("x", size) + `"}]}`
+	pieces := claudetest.AnswerPieces("Hello")
+	release := make(chan struct{})
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		_, _ = io.WriteString(w, pieces[0])
+		_ = http.NewResponseController(w).Flush()
+		<-release
+	}))
+	b.Cleanup(up.Close)
+	cfg := runConfig(b, up.URL)
+	cfg.Prober = readingEvery(session, week)
+	runRouter(b, cfg)
+	for b.Loop() {
+		before := heapInUse()
+		answers := make([]*http.Response, requests)
+		for i := range answers {
+			answers[i] = begun(b, "http://"+cfg.Listen+"/v1/messages", asked)
+		}
+		b.ReportMetric(float64(heapInUse()-before)/(1<<20), "MiB-held")
+		for _, answer := range answers {
+			release <- struct{}{}
+			_, _ = io.Copy(io.Discard, answer.Body)
+			_ = answer.Body.Close()
+		}
+	}
+}
+
+// Twice, as the first collection only sets aside what's in a sync.Pool.
+func heapInUse() int64 {
+	runtime.GC()
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return int64(m.HeapAlloc)
+}
+
+func begun(t testing.TB, url, asked string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(asked))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header = claudeCode(workToken)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(resp.Body, make([]byte, 1)); err != nil {
+		t.Fatalf("read the answer's first byte: %v", err)
+	}
+	return resp
 }
 
 func answerMessage(w http.ResponseWriter, _ *http.Request) {
