@@ -77,8 +77,16 @@ go build ./...
 - **Errors:** wrap with `fmt.Errorf("…: %w", err)`. Handle an error once: log it or return it,
   never both.
 - **Logging:** `log/slog`, through `internal/logs`.
-- **Comments are rare and earned:** only what the code can't say, such as a non-obvious constraint,
-  or something that looks wrong but was proven right (say so). Never narration.
+- **Comments are rare and earned.** Write one only where someone could break something, or misuse a
+  declaration, by not knowing it: how something outside our code behaves (macOS, Claude Code, the
+  API, a terminal), why code that looks wrong, slow or roundabout is right, what a caller must do or
+  can't assume, such as which lock is held, what nil or zero means if it would be guessed wrong, or
+  a unit. Give that fact alone, in one or two short sentences, once, where someone would edit it.
+  Never what the name, the signature, the body, a message or a test's name says, and no doc comment
+  for its own sake, exported or not. In tests, only a fixture's deliberate oddity, and the sum
+  behind a number a reader couldn't work out. `internal/sourcecheck/comments_guard_test.go` holds
+  their length and their share of each package, but can't tell a fact from narration: a reviewer
+  does.
 - **Nothing personal, ever**, in code, tests, fixtures, docs or commit messages: no real account
   emails or labels, tokens, token file paths or machine names. Use placeholders such as `work`,
   `personal` and `test-token-work`. The repo is public, and its history with it.
