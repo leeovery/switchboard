@@ -30,8 +30,8 @@ func (s Summary) made(lines int, held *Summary) Summary {
 func (a AccountDay) knowing(held AccountDay) AccountDay {
 	a = a.pooled(knowingAll(a.poolDays(), held.poolDays(), PoolDay.key, PoolDay.knowing, strings.Compare))
 	a.Work = a.Work.knowing(held.Work)
-	if whole := wholeOf(a.Pools); len(a.Pools) > 1 && !a.covers(whole) {
-		a.Work = whole
+	if len(a.Pools) > 1 {
+		a.Work = a.Work.knowing(wholeOf(a.Pools))
 	}
 	if a.Idle() {
 		a.Pool = held.IdlePool()
@@ -157,13 +157,12 @@ func (m ModelDay) knowing(held ModelDay) ModelDay {
 	m.SessionIDs = named(m.SessionIDs, held.SessionIDs, held.Sessions)
 	m.Sessions = max(m.Sessions, held.Sessions, len(m.SessionIDs))
 	whole, askers := m.use(), usesOf(m.Askers)
+	askers.atLeast(usesOf(held.Askers))
 	whole.atLeast(held.use())
-	if askers.atLeast(usesOf(held.Askers)); len(askers) > 0 {
-		askers.fit(whole)
-		m.Askers = askers.days()
-	}
+	// One asker's lines may be lost and another's filed since.
+	whole.atLeast(askers.whole())
 	m.Hours = hoursKnowing(m, held, whole.upstream)
-	m.Upstream, m.NoUsage, m.Usage = whole.upstream, whole.noUsage, whole.usage.json()
+	m.Upstream, m.NoUsage, m.Usage, m.Askers = whole.upstream, whole.noUsage, whole.usage.json(), askers.days()
 	return m
 }
 
@@ -210,17 +209,24 @@ func knowingAll[D any, K comparable](days, held []D, key func(D) K, knowing func
 	return all
 }
 
-// other must hold no more of any count. What comes to nothing is left out.
-func (c counts) less(other counts) counts {
+// What comes to nothing is left out.
+func (c counts) less(others []counts) counts {
 	rest := make(counts)
 	for name, v := range c {
 		switch v := v.(type) {
 		case int64:
-			if n, _ := other[name].(int64); v != n {
-				rest[name] = v - n
+			for _, o := range others {
+				n, _ := o[name].(int64)
+				v -= n
+			}
+			if v != 0 {
+				rest[name] = v
 			}
 		case counts:
-			within, _ := other[name].(counts)
+			within := make([]counts, len(others))
+			for i, o := range others {
+				within[i], _ = o[name].(counts)
+			}
 			if v = v.less(within); len(v) > 0 {
 				rest[name] = v
 			}

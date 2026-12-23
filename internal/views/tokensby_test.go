@@ -150,7 +150,7 @@ func TestTokensSaysWhatAPeriodsWorthWentOn(t *testing.T) {
 }
 
 func TestAnAskersShareIsOfWhatsPricedOfThePeriodsWorth(t *testing.T) {
-	const huge = `{"output_tokens":400000000000}`
+	const huge, dearer = `{"output_tokens":400000000000}`, `{"output_tokens":320000000000}`
 	tests := []struct {
 		name   string
 		models []ledger.ModelDay
@@ -173,7 +173,7 @@ func TestAnAskersShareIsOfWhatsPricedOfThePeriodsWorth(t *testing.T) {
 			name: "too large to count: none, though each asker's own fits",
 			models: []ledger.ModelDay{
 				askedBy(sent("claude-opus-5-5", 1, huge), askerDay(ledger.AskerSubagents, 1, huge)),
-				askedBy(sent("claude-opus-5", 1, huge), askerDay(ledger.AskerConversations, 1, `{"output_tokens":320000000000}`))},
+				askedBy(sent("claude-opus-5", 1, dearer), askerDay(ledger.AskerConversations, 1, dearer))},
 			want: []string{"subagents: 1 versions, 400000000000 tokens, $8000000.00, no share", "conversations: 1 versions, 320000000000 tokens, $8000000.00, no share"},
 		},
 	}

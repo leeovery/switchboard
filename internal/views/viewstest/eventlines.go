@@ -122,12 +122,12 @@ func PressureTheDayBefore() EventMoment {
 func movedTwiceAlike() EventMoment {
 	run := localOn(7, 8, 0)
 	c0 := asked("c0", C61B, work, status.ReasonNew, localOn(7, 10, 0))
-	h0 := classed("auxiliary", requested("h0", C61B, Haiku, work, status.ReasonNew, localOn(7, 10, 1)))
+	h0 := classed(ledger.ClassAuxiliary, requested("h0", C61B, Haiku, work, status.ReasonNew, localOn(7, 10, 1)))
 	c1 := writing(500_000, movedOff(work, asked("c1", C61B, side, capped(work), localOn(7, 10, 30))))
 	c2 := asked("c2", C61B, side, status.ReasonSticky, localOn(7, 12, 30))
 	c3 := writing(250_000, movedOff(side, asked("c3", C61B, work, capped(side), localOn(7, 13, 0))))
 	c4 := writing(1_000_000, movedOff(work, asked("c4", C61B, side, capped(work), localOn(7, 13, 50))))
-	h1 := classed("auxiliary", movedOff(work, requested("h1", C61B, Haiku, side, capped(work), c4.At.Add(100*time.Millisecond))))
+	h1 := classed(ledger.ClassAuxiliary, movedOff(work, requested("h1", C61B, Haiku, side, capped(work), c4.At.Add(100*time.Millisecond))))
 	first, back, again := movedAfter(1, c1, work, capped(work)), movedAfter(2, c3, side, capped(side)), movedAfter(3, c4, work, capped(work))
 	title := movedAfter(4, h1, work, capped(work))
 	m := toldAll("two moves of one session off work to side in a day, and back between", run, localOn(7, 0, 0), localOn(7, 14, 0), first, back, again, title)
@@ -174,7 +174,7 @@ func capMovingOneTwice() EventMoment {
 func sideMoveSettled() EventMoment {
 	run := localOn(7, 8, 0)
 	d0 := asked("d0", D28C, work, status.ReasonNew, localOn(7, 14, 0))
-	d1 := classed("auxiliary", movedOff(work, asked("d1", D28C, side, capped(work), localOn(7, 14, 30))))
+	d1 := classed(ledger.ClassAuxiliary, movedOff(work, asked("d1", D28C, side, capped(work), localOn(7, 14, 30))))
 	d2 := writing(1_000_000, asked("d2", D28C, side, status.ReasonSticky, localOn(7, 14, 31)))
 	move := movedAfter(1, d1, work, capped(work))
 	m := toldAll("a side request's move, settled on its conversation's next request", run, localOn(7, 0, 0), localOn(7, 14, 40), move)
@@ -340,9 +340,9 @@ func capDetails() EventMoment {
 func familyRefused() EventMoment {
 	run := localOn(7, 8, 0)
 	c0 := asked("c0", C61B, work, status.ReasonNew, localOn(7, 12, 0))
-	h0 := classed("auxiliary", requested("h0", C61B, Haiku, work, status.ReasonNew, localOn(7, 12, 1)))
+	h0 := classed(ledger.ClassAuxiliary, requested("h0", C61B, Haiku, work, status.ReasonNew, localOn(7, 12, 1)))
 	c1 := writing(500_000, tried(status.WhyRefused, movedOff(work, asked("c1", C61B, side, refusedOff, localOn(7, 12, 40))), work))
-	h1 := classed("auxiliary", requested("h1", C61B, Haiku, work, status.ReasonSticky, c1.At.Add(50*time.Millisecond)))
+	h1 := classed(ledger.ClassAuxiliary, requested("h1", C61B, Haiku, work, status.ReasonSticky, c1.At.Add(50*time.Millisecond)))
 	refusal := status.Event{ID: 1, At: c1.At.Add(100 * time.Millisecond), Kind: status.EventRefused, Account: work, Status: 403, Family: "opus", Until: localOn(7, 13, 40)}
 	move := counted(movedAfter(2, c1, work, refusedOff), refusal)
 	m := toldAll("a model family refused alone, its sessions' opus moving and their haiku staying", run, localOn(7, 0, 0), localOn(7, 12, 45),

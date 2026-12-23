@@ -3,6 +3,7 @@ package watch
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,9 +43,27 @@ func yearOf(b *testing.B, f *ledger.Follower, w busyWorld, clock func() time.Tim
 			d = today
 		}
 		d.Day = date
-		l.days[date] = d
+		l.days[date] = askedByEach(d)
 	}
 	return l
+}
+
+// Each model's use is split evenly between the askers a day names.
+func askedByEach(d ledger.Summary) ledger.Summary {
+	const whole = `{"input_tokens":40,"cache_creation_input_tokens":4000,"cache_read_input_tokens":400000,` +
+		`"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":4000},"output_tokens":2000}`
+	d.Accounts = slices.Clone(d.Accounts)
+	for i, a := range d.Accounts {
+		models := slices.Clone(a.Models)
+		for j := range models {
+			models[j].Usage, models[j].Askers = json.RawMessage(whole), nil
+			for _, asker := range []ledger.Asker{ledger.AskerCompactions, ledger.AskerConversations, ledger.AskerSideRequests, ledger.AskerSubagents} {
+				models[j].Askers = append(models[j].Askers, ledger.AskerDay{Asker: asker, Upstream: models[j].Upstream / 4, Usage: json.RawMessage(yearUsage)})
+			}
+		}
+		d.Accounts[i].Models = models
+	}
+	return d
 }
 
 // A dozen sessions run at a time, each on its day's account in one of eight

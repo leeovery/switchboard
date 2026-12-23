@@ -178,6 +178,11 @@ func TestEachModelLaunchedSinceNovemberIsPricedFromTheDayItLaunched(t *testing.T
 	}
 }
 
+func pricedOn(m ledger.ModelDay, date string) ledger.PricedModel {
+	summary := ledger.Summary{Version: 8, Day: date, Accounts: []ledger.AccountDay{{Account: "work", Models: []ledger.ModelDay{m}}}}
+	return ledger.Pricing.Priced(summary, date).Accounts[0].Models[0]
+}
+
 func costsSummed(c ledger.Costs) ledger.Picodollars {
 	return c.Input + c.CacheWrite + c.CacheRead + c.Output + c.WebSearch
 }
@@ -204,12 +209,12 @@ func TestAWorthsCostsAreEachKindsWorthAloneAndAddUpToIt(t *testing.T) {
 						return worthOf(t, ledger.Pricing, id, geo, "{"+counts+"}", date).Cost
 					}
 					want := ledger.Costs{Input: alone(input), CacheWrite: alone(writes), CacheRead: alone(reads), Output: alone(output), WebSearch: alone(search)}
-					got, ok := ledger.Pricing.Costs(id, geo, usage(every), date)
-					if !ok || got != want {
-						t.Errorf("Costs() = %+v, %v, want %+v", got, ok, want)
+					got := pricedOn(ledger.ModelDay{Model: id, InferenceGeo: geo, Upstream: 1, Usage: usage(every)}, date)
+					if got.Costs != want {
+						t.Errorf("the worth went on %+v, want %+v", got.Costs, want)
 					}
-					if sum, worth := costsSummed(got), worthOf(t, ledger.Pricing, id, geo, every, date).Cost; sum != worth {
-						t.Errorf("the costs add up to %d, want the worth's own, %d", sum, worth)
+					if sum, worth := costsSummed(got.Costs), worthOf(t, ledger.Pricing, id, geo, every, date).Cost; got.Worth == nil || *got.Worth != worth || sum != worth {
+						t.Errorf("the costs add up to %d of a worth of %v, want the usage's own, %d", sum, got.Worth, worth)
 					}
 				})
 			}
@@ -223,9 +228,9 @@ func TestAWorthsCostsAreGivenWhereItsWorthIsAndAddUpToItWhateverItsUsage(t *test
 		model, geo := []string{"claude-opus-5-5", "claude-haiku-4-5", "claude-opus-9"}[r.IntN(3)], []string{"", "us", "eu"}[r.IntN(3)]
 		used := usage(spentUsage(r))
 		worth, priced := ledger.Pricing.Worth(model, geo, used, today)
-		costs, ok := ledger.Pricing.Costs(model, geo, used, today)
-		if ok != priced || costsSummed(costs) != worth.Cost {
-			t.Fatalf("Costs(%s, %q, %s) = %+v, %v; want them to add up to the worth's cost, %d, %v", model, geo, used, costs, ok, worth.Cost, priced)
+		got := pricedOn(ledger.ModelDay{Model: model, InferenceGeo: geo, Upstream: 1, Usage: used}, today)
+		if (got.Worth != nil) != priced || priced && *got.Worth != worth.Cost || costsSummed(got.Costs) != worth.Cost {
+			t.Fatalf("the usage %s of %s in %q is worth %v, going on %+v; want the usage's own worth, %d, %v", used, model, geo, got.Worth, got.Costs, worth.Cost, priced)
 		}
 	}
 }
@@ -282,8 +287,7 @@ func TestAModelsDayIsPricedByAsker(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			summary := ledger.Summary{Version: 8, Day: date, Accounts: []ledger.AccountDay{{Account: "work", Models: []ledger.ModelDay{tt.model}}}}
-			if got := ledger.Pricing.Priced(summary, today).Accounts[0].Models[0]; !reflect.DeepEqual(got.ByAsker, tt.want) {
+			if got := pricedOn(tt.model, today); !reflect.DeepEqual(got.ByAsker, tt.want) {
 				t.Errorf("the model's askers are\n%s\nwant\n%s", askersSaid(got.ByAsker), askersSaid(tt.want))
 			}
 		})

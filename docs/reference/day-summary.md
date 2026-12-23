@@ -93,7 +93,7 @@ Each entry in `models` counts requests of one model by how they went.
 | `sessions` | number | How many sessions the requests were of. |
 | `session_ids` | list of strings | The ids of those sessions. |
 | `usage` | object | The usage of the requests, summed field for field. |
-| `askers` | list of objects | The use split by who asked. See below. |
+| `askers` | list of objects | The use of each asker the requests named. See below. |
 
 - **`hours`** holds 24 counts, from the midnight hour on, by the local hour of `at` on each line.
   They add up to `upstream`. An hour the clocks skip has none, and an hour they repeat counts both.
@@ -106,7 +106,7 @@ Each entry in `models` counts requests of one model by how they went.
 Each entry in `askers` counts the requests of one asker, among those of the model entry:
 
 ```bash
-jq '.accounts[0].models[0].askers[0]' \
+jq '.accounts[0].models[0].askers[-1]' \
   day-2026-11-12.json
 ```
 
@@ -127,16 +127,17 @@ jq '.accounts[0].models[0].askers[0]' \
 
 | `asker` | Whose requests | `class` |
 |---|---|---|
-| `subagents` | Subagents, including the ones a workflow runs. | `subagent` or `workflow` |
+| `compactions` | Compactions. | `compaction` |
 | `conversations` | The turns of your sessions. | `main` |
 | `side_requests` | What Claude Code asks for itself, such as a title. | `auxiliary` |
-| `compactions` | Compactions. | `compaction` |
-| `unknown` | Requests that don't say. | None, or one this release doesn't know |
+| `subagents` | Subagents, including the ones a workflow runs. | `subagent` or `workflow` |
 
-- **The askers add up** to the `upstream`, `no_usage` and `usage` of the model entry.
+- **The unknown asker isn't stored.** Its use is what the model entry counts beyond its `askers`:
+  the requests with no `class`, or one this release doesn't know. `history` and the dashboard work
+  it out as they read the day, and call it `unknown`.
+- **A summary of version 7 or older** has no `askers`, so all its use is unknown.
 - **An asker that used nothing** has no entry. Quota checks and counts of tokens have no asker.
-- **A summary of version 7 or older** has no `askers`. `history` and the dashboard count all its use
-  as `unknown`.
+- **An asker a newer release added** keeps its entry. An older release shows its use as `unknown`.
 
 ## Pools in a day
 
@@ -225,7 +226,8 @@ flight past that hour. The router then summarises the day again.
 - Each asker keeps the higher of its two counts. If the askers of a model then add up to more than
   either summary counted, the counts of the model rise to that sum. Its `hours` are then left out,
   because no summary knows the hours of them all.
-- If the older summary has no `askers`, any use the lines no longer show is `unknown`.
+- Use the older summary counted, and no asker of the new one accounts for, is unknown. If its lines
+  come back, for example from an import, each request counts once, under its own asker.
 
 A release that summarises days in a new way summarises every kept day again, once.
 

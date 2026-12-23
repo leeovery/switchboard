@@ -275,7 +275,7 @@ func theSceneAt1442() SessionsMoment {
 func onTwoAccounts() SessionsMoment {
 	first, then := At(14, 42, 7), At(14, 42, 20)
 	opusAnswering := streaming(At(14, 42, 1), 1200, toldAsking("r1", D28C, Opus, work, At(14, 42, 0), At(14, 42, 6)))
-	title := done(At(14, 40, 2), 200, toldServing(p1, "auxiliary", told("r2", D28C, Haiku, side, At(14, 40, 0), At(14, 40, 2))))
+	title := done(At(14, 40, 2), 200, toldServing(p1, ledger.ClassAuxiliary, told("r2", D28C, Haiku, side, At(14, 40, 0), At(14, 40, 2))))
 	lines := []ledger.Line{
 		called("l1", D28C, Opus, work, switchboardDir, At(14, 0, 0), 10*time.Second),
 		called("l2", C61B, Opus, side, mobileDir, At(14, 30, 0), 10*time.Second),
@@ -290,7 +290,7 @@ func onTwoAccounts() SessionsMoment {
 			session(C61B, listedOn(Opus, side, mobileDir, status.ReasonNew, At(14, 30, 0), At(14, 41, 0), "")),
 		}
 	}
-	moving := toldServing(p1, "auxiliary", told("r3", D28C, Haiku, work, At(14, 42, 14), At(14, 42, 15)))
+	moving := toldServing(p1, ledger.ClassAuxiliary, told("r3", D28C, Haiku, work, At(14, 42, 14), At(14, 42, 15)))
 	moved := live(opusAnswering, title, moving)
 	moved.Moves = []views.Moved{movedTo("r3", D28C, Haiku, side, work, capped(side), At(14, 42, 15))}
 	return SessionsMoment{Name: "a session on two accounts, two calls and one List row, then its haiku moving", Looks: []SessionsLook{

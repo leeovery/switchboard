@@ -81,18 +81,14 @@ func hoursJSON(hours ...int) string {
 const cachedSummed = `{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,` +
 	`"cache_read_input_tokens":182340,"input_tokens":12,"output_tokens":845}`
 
-// A model's usage and the one asker of it.
-func usedBy(asker string, upstream, noUsage int, usage string) string {
-	if usage != "" {
-		usage = `"usage":` + usage
-		return usage + fmt.Sprintf(`,"askers":[{"asker":"%s","upstream":%d,"no_usage":%d,%s}]`, asker, upstream, noUsage, usage)
-	}
-	return fmt.Sprintf(`"askers":[{"asker":"%s","upstream":%d,"no_usage":%d}]`, asker, upstream, noUsage)
+// A model's usage, all of one request of the asker's.
+func usedBy(asker, usage string) string {
+	return fmt.Sprintf(`"usage":%[2]s,"askers":[{"asker":"%[1]s","upstream":1,"no_usage":0,"usage":%[2]s}]`, asker, usage)
 }
 
 var heldSummary = `{"version":8,"day":"2026-10-04","lines":1,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,` +
 	`"checks":0,"counts":0,` + hoursJSON(9) + `,"sessions":1,"session_ids":["` + sessionA + `"],` +
-	usedBy("conversations", 1, 0, cachedSummed) + `}],"sessions":1,` +
+	usedBy("conversations", cachedSummed) + `}],"sessions":1,` +
 	`"session_ids":["` + sessionA + `"],"moved_on":0,"moved_off":0,"highest":{"5h":0.5},"rise":{"5h":0.2},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0}]}`
 
 const ledgerConfig = "[[account]]\nid = \"work\"\nreserve = 0.1\n\n[[account]]\nid = \"side\"\n"
@@ -660,13 +656,13 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`"highest":{"5h":0.5},"rise":{"5h":0.2},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default",` +
 		`"models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(9) +
 		`,"sessions":1,"session_ids":["` + sessionA + `"],` +
-		usedBy("conversations", 1, 0, cachedSummed) + `,"worth":0.078376}]}],"by_family":[{"family":"opus","worth":0.078376}]},` +
+		usedBy("conversations", cachedSummed) + `,"worth":0.078376}]}],"by_family":[{"family":"opus","worth":0.078376}]},` +
 		`{"day":"2026-10-05"},` +
 		`{"day":"2026-10-06","accounts":[{"account":"side","pool":"b2n8","sessions":1,"session_ids":["` + sessionB + `"],"moved_on":1,"moved_off":0,` +
 		`"highest":{"5h":0.1},"rise":{"5h":0.1},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default",` +
 		`"models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(22) +
 		`,"sessions":1,"session_ids":["` + sessionB + `"],` +
-		usedBy("subagents", 1, 0, `{"cache_read_input_tokens":20000,"input_tokens":5,"output_tokens":50,"server_tool_use":{"web_search_requests":1}}`) +
+		usedBy("subagents", `{"cache_read_input_tokens":20000,"input_tokens":5,"output_tokens":50,"server_tool_use":{"web_search_requests":1}}`) +
 		`,"worth":0.01502}]},` +
 		// Work is at its cap, by its reserve, from 21:00, and at its limit from 22:14
 		// to its session's reset.
@@ -682,17 +678,17 @@ func TestHistoryJSONPrintsEachDaysSummaryWithEachModelsWorth(t *testing.T) {
 		`"resets":[{"window":"5h","at":"` + at(sideReset.ResetsAt) + `","before":0.1}],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default",` +
 		`"models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":1,"unsent":0,"checks":0,"counts":0,` + hoursJSON(10) +
 		`,"sessions":1,"session_ids":["` + sessionB + `"],` +
-		usedBy("unknown", 1, 1, "") + `,"worth":0,"unpriced":["no_usage"]}]},` +
+		`"worth":0,"unpriced":["no_usage"]}]},` +
 		`{"account":"work","pool":"b2n8","sessions":2,"session_ids":["` + sessionC + `","` + sessionA + `"],"moved_on":0,"moved_off":0,"highest":{"5h":0.3,"7d":0.41},` +
 		`"rise":{"5h":0.3,"7d":0},"resets":[],"minutes_at_cap":0,"minutes_at_limit":0,"pool_label":"Default","models":[` +
 		// Work's quota check, its usage left out, so it's worth nothing.
 		`{"model":"claude-haiku-4-5","upstream":0,"no_usage":0,"unsent":0,"checks":1,"counts":0,` + hoursJSON() + `,"sessions":0,"session_ids":[],"worth":0},` +
 		`{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":1,` + hoursJSON(9) +
 		`,"sessions":1,"session_ids":["` + sessionA + `"],` +
-		usedBy("conversations", 1, 0, cachedSummed) + `,"worth":0.078376},` +
+		usedBy("conversations", cachedSummed) + `,"worth":0.078376},` +
 		`{"model":"claude-opus-9","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(11) +
 		`,"sessions":1,"session_ids":["` + sessionC + `"],` +
-		usedBy("subagents", 1, 0, `{"input_tokens":100,"output_tokens":10}`) + `,"unpriced":["claude-opus-9"]}]}],` +
+		usedBy("subagents", `{"input_tokens":100,"output_tokens":10}`) + `,"unpriced":["claude-opus-9"]}]}],` +
 		`"by_family":[{"family":"opus","worth":0.078376,"unpriced":["claude-opus-9","no_usage"]}]}],` +
 		historyBlocks + `}`
 	for _, form := range jsonForms() {

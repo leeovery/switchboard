@@ -410,7 +410,6 @@ func TestAnImportedSummaryFromBeforeAskersTakesThePlaceOfOneOfTheReadingsAlone(t
 		},
 		{
 			name: "one of the readings alone", held: `{"version":8,"day":"` + date + `","lines":0}` + "\n", copied: true,
-			want: []AskerDay{{Asker: AskerUnknown, Upstream: 2, Usage: []byte(`{"input_tokens":20}`)}},
 		},
 	}
 	for _, tt := range tests {
@@ -431,8 +430,8 @@ func TestAnImportedSummaryFromBeforeAskersTakesThePlaceOfOneOfTheReadingsAlone(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			if askers := got.Accounts[0].Models[0].byAsker(); !reflect.DeepEqual(askers, tt.want) {
-				t.Errorf("once imported, the day is of the askers %+v, want %+v", askers, tt.want)
+			if m := got.Accounts[0].Models[0]; m.Upstream != 2 || !reflect.DeepEqual(m.Askers, tt.want) {
+				t.Errorf("once imported, the day's %d requests are of the askers %+v, want its 2, of %+v", m.Upstream, m.Askers, tt.want)
 			}
 		})
 	}

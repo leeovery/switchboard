@@ -358,7 +358,7 @@ func unnamed() LogMoment {
 func firstRequests() LogMoment {
 	c0 := calling(requested("c0", C61B, Opus, side, status.ReasonNew, At(14, 41, 11)), "Bash")
 	// Haiku's first is new to the router, but not the session's first.
-	c1 := classed("auxiliary", requested("c1", C61B, Haiku, side, status.ReasonNew, At(14, 41, 38)))
+	c1 := classed(ledger.ClassAuxiliary, requested("c1", C61B, Haiku, side, status.ReasonNew, At(14, 41, 38)))
 	opening := first(c0)
 	opening.Stopped = "tool_use · Bash"
 	return LogMoment{
@@ -374,7 +374,7 @@ func movesAndTheirCost() LogMoment {
 	d0 := requested("d0", D28C, Opus, work, status.ReasonNew, At(14, 0, 0))
 	// d1, a side request, moves the conversation's model; d2 writes its context
 	// again, settling the cost.
-	d1 := classed("auxiliary", movedOff(work, requested("d1", D28C, Opus, side, status.ReasonMovedOff+"work "+status.WhyReserve, At(14, 30, 0))))
+	d1 := classed(ledger.ClassAuxiliary, movedOff(work, requested("d1", D28C, Opus, side, status.ReasonMovedOff+"work "+status.WhyReserve, At(14, 30, 0))))
 	d2 := rewriting(requested("d2", D28C, Opus, side, status.ReasonSticky, At(14, 31, 0)))
 	// c61b moves an hour after its cache ran out.
 	c0 := requested("c0", C61B, Opus, work, status.ReasonNew, At(12, 0, 0))

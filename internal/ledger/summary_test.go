@@ -157,13 +157,13 @@ func TestASummaryHoldsEachAccountsRequestsByModel(t *testing.T) {
 		`"sessions":2,"session_ids":["four","three"],"moved_on":0,"moved_off":0` + none + `},` +
 		`{"account":"side","models":[{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(on(0, 10, 0)) +
 		`,"sessions":1,"session_ids":["two"],` +
-		usedByUnknown(1, 0, `{"input_tokens":5,"output_tokens":50}`) + `}],"sessions":1,"session_ids":["two"],"moved_on":0,"moved_off":0` + none + `},` +
+		`"usage":{"input_tokens":5,"output_tokens":50}}],"sessions":1,"session_ids":["two"],"moved_on":0,"moved_off":0` + none + `},` +
 		`{"account":"work","models":[{"model":"claude-haiku-4-5","upstream":0,"no_usage":0,"unsent":0,"checks":1,"counts":0,` + noHours +
 		`,"sessions":0,"session_ids":[]},` +
 		`{"model":"claude-opus-5-5","upstream":3,"no_usage":1,"unsent":0,"checks":0,"counts":1,` +
 		hoursJSON(on(0, 9, 0), on(0, 9, 5), on(0, 9, 8)) + `,"sessions":1,"session_ids":["one"],` +
-		usedByUnknown(3, 1, `{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,`+
-			`"cache_read_input_tokens":367800,"input_tokens":15,"output_tokens":965,"server_tool_use":{"web_search_requests":2}}`) + `}],` +
+		`"usage":{"cache_creation":{"ephemeral_1h_input_tokens":3120,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":3120,` +
+		`"cache_read_input_tokens":367800,"input_tokens":15,"output_tokens":965,"server_tool_use":{"web_search_requests":2}}}],` +
 		`"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0` + none + `}]}`
 	if got != want {
 		t.Errorf("the summary is\n%s\nwant\n%s", got, want)
@@ -179,17 +179,17 @@ func TestASummaryKeepsApartAModelsRequestsThatAskedForAnotherInferenceGeo(t *tes
 		{At: on(0, 9, 1), Request: "5", Kind: ledger.KindMessage, Session: "one", Model: haiku, Account: "work", Reason: "sticky", Status: 200, Attempts: 1}}
 
 	got := string(summaryJSON(t, noReadings, lines...))
-	one := usedByUnknown(1, 0, `{"input_tokens":10,"output_tokens":20}`)
 	want := `{"version":8,"day":"2026-10-05","lines":5,"accounts":[{"account":"work","models":[` +
 		`{"model":"claude-haiku-4-5","upstream":1,"no_usage":1,"unsent":0,"checks":0,"counts":0,` + hoursJSON(on(0, 9, 1)) +
-		`,"sessions":1,"session_ids":["one"],` + usedByUnknown(1, 1, "") + `},` +
+		`,"sessions":1,"session_ids":["one"]},` +
 		`{"model":"claude-opus-5-5","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(on(0, 9, 0)) +
-		`,"sessions":1,"session_ids":["one"],` + one + `},` +
+		`,"sessions":1,"session_ids":["one"],"usage":{"input_tokens":10,"output_tokens":20}},` +
 		`{"model":"claude-opus-5-5","inference_geo":"global","upstream":1,"no_usage":0,"unsent":0,"checks":0,"counts":0,` +
-		hoursJSON(on(0, 9, 0)) + `,"sessions":1,"session_ids":["two"],` + one + `},` +
+		hoursJSON(on(0, 9, 0)) + `,"sessions":1,"session_ids":["two"],` +
+		`"usage":{"input_tokens":10,"output_tokens":20}},` +
 		`{"model":"claude-opus-5-5","inference_geo":"us","upstream":2,"no_usage":0,"unsent":0,"checks":0,"counts":0,` +
 		hoursJSON(on(0, 9, 0), on(0, 9, 0)) + `,"sessions":2,"session_ids":["one","two"],` +
-		usedByUnknown(2, 0, `{"input_tokens":20,"output_tokens":40}`) + `}],` +
+		`"usage":{"input_tokens":20,"output_tokens":40}}],` +
 		`"sessions":2,"session_ids":["one","two"],"moved_on":0,"moved_off":0` + windowsRead{}.json() + `}]}`
 	if got != want {
 		t.Errorf("the summary is\n%s\nwant\n%s: a model's requests kept apart by the inference geo they asked for, none first", got, want)
@@ -210,8 +210,8 @@ func TestASummarySumsAnAnswersIterationsByType(t *testing.T) {
 	got := string(summaryJSON(t, noReadings, lines...))
 	want := `{"version":8,"day":"2026-10-05","lines":2,"accounts":[{"account":"work","models":[{"model":"claude-opus-5-5","upstream":2,"no_usage":0,"unsent":0,"checks":0,` +
 		`"counts":0,` + hoursJSON(on(0, 9, 0), on(0, 9, 0)) + `,"sessions":1,"session_ids":["one"],` +
-		usedByUnknown(2, 0, `{"input_tokens":40,"iterations":{"advisor_message":{"input_tokens":823,"output_tokens":1612},`+
-			`"message":{"input_tokens":40,"output_tokens":14}},"output_tokens":14}`) + `}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0` +
+		`"usage":{"input_tokens":40,"iterations":{"advisor_message":{"input_tokens":823,"output_tokens":1612},` +
+		`"message":{"input_tokens":40,"output_tokens":14}},"output_tokens":14}}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0` +
 		windowsRead{}.json() + `}]}`
 	if got != want {
 		t.Errorf("the summary is\n%s\nwant\n%s: the iterations' counts summed by their types, what gives none passed over", got, want)
@@ -235,9 +235,8 @@ func TestASummaryHoldsTheSessionsMovedOntoAndOffEachAccount(t *testing.T) {
 	}
 	onOpus := func(upstream int, session string) []ledger.ModelDay {
 		atNoon := [24]int{12: upstream}
-		used := usage(fmt.Sprintf(`{"input_tokens":%d,"output_tokens":%d}`, 10*upstream, 20*upstream))
-		return []ledger.ModelDay{{Model: opus, Upstream: upstream, Hours: &atNoon, Sessions: 1, SessionIDs: []string{session}, Usage: used,
-			Askers: []ledger.AskerDay{{Asker: ledger.AskerUnknown, Upstream: upstream, Usage: used}}}}
+		return []ledger.ModelDay{{Model: opus, Upstream: upstream, Hours: &atNoon, Sessions: 1, SessionIDs: []string{session},
+			Usage: usage(fmt.Sprintf(`{"input_tokens":%d,"output_tokens":%d}`, 10*upstream, 20*upstream))}}
 	}
 
 	got := summarised(t, noReadings, lines...)
@@ -575,17 +574,9 @@ func workDayJSON(read windowsRead, at ...time.Time) string {
 
 func workJSON(at ...time.Time) string {
 	requests := len(at)
-	used := fmt.Sprintf(`{"input_tokens":%d,"output_tokens":%d}`, 10*requests, 20*requests)
 	return fmt.Sprintf(`"models":[{"model":"claude-opus-5-5","upstream":%d,"no_usage":0,"unsent":0,"checks":0,"counts":0,%s,"sessions":1,`+
-		`"session_ids":["one"],%s}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0`, requests, hoursJSON(at...), usedByUnknown(requests, 0, used))
-}
-
-// A model's usage and askers where its requests named no class. used is "" for none.
-func usedByUnknown(upstream, noUsage int, used string) string {
-	if used == "" {
-		return fmt.Sprintf(`"askers":[{"asker":"unknown","upstream":%d,"no_usage":%d}]`, upstream, noUsage)
-	}
-	return fmt.Sprintf(`"usage":%s,"askers":[{"asker":"unknown","upstream":%d,"no_usage":%d,"usage":%[1]s}]`, used, upstream, noUsage)
+		`"session_ids":["one"],"usage":{"input_tokens":%d,"output_tokens":%d}}],"sessions":1,"session_ids":["one"],"moved_on":0,"moved_off":0`,
+		requests, hoursJSON(at...), 10*requests, 20*requests)
 }
 
 func hoursAt(at ...time.Time) *[24]int {
@@ -1087,7 +1078,7 @@ func TestADaySummarisedAgainCountsNoLessThanTheSummaryItReplacesWhereLinesWereLo
 			got := summaryAgain(t, by, state, dir, on(3, 11, 0), nil)
 			model := func(name, session string, at ...time.Time) string {
 				return `{"model":"` + name + `","upstream":3,"no_usage":0,"unsent":0,"checks":0,"counts":0,` + hoursJSON(at...) + `,"sessions":1,` +
-					`"session_ids":["` + session + `"],` + usedByUnknown(3, 0, `{"input_tokens":30,"output_tokens":60}`) + `}`
+					`"session_ids":["` + session + `"],"usage":{"input_tokens":30,"output_tokens":60}}`
 			}
 			// Opus counts the three it held, in the hours it held them.
 			want := `{"version":8,"day":"2026-10-05","lines":6,"accounts":[{"account":"work","models":[` +

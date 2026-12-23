@@ -73,8 +73,10 @@ Each entry is a calendar week:
   A kind that cost nothing has no entry.
 - **Each `share`** is of the worth that was priced. It's left out if nothing of the entry was
   priced, or if the week was worth nothing.
-- **A model with only quota checks or counts of tokens** wasn't used. It's in none of these lists,
-  nor is an account that sent only those.
+- **A model with only quota checks or counts of tokens** wasn't used. It's not in `by_account`,
+  `by_model` or `by_asker`, nor is an account that sent only those.
+- **Quota checks in a day summary older than version 5** still count in the tokens and worth of the
+  week, and in `by_kind`. The other three lists can then add up to less than the week.
 
 ## `totals`
 

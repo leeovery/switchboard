@@ -164,7 +164,7 @@ func asMain(prompt, stop string, l ledger.Line) ledger.Line {
 }
 
 func asTitle(prompt string, l ledger.Line) ledger.Line {
-	l.Prompt, l.Class, l.Answer.Stop = prompt, "auxiliary", "end_turn"
+	l.Prompt, l.Class, l.Answer.Stop = prompt, ledger.ClassAuxiliary, "end_turn"
 	return l
 }
 
@@ -414,7 +414,7 @@ func twoModelsOnTwoAccounts() SessionMoment {
 	sent, progress, titled := At(14, 42, 0), At(14, 42, 6), At(14, 40, 0)
 	opus := toldServing(p1, ledger.ClassMain, told("r1", D28C, Opus, "work", sent, progress))
 	opus.First, opus.Chars = At(14, 42, 2), 1200
-	haiku := done(titled, 200, toldServing(p1, "auxiliary", told("r2", D28C, Haiku, "side", At(14, 39, 58), titled)))
+	haiku := done(titled, 200, toldServing(p1, ledger.ClassAuxiliary, told("r2", D28C, Haiku, "side", At(14, 39, 58), titled)))
 	m := moment("two models on two accounts, its title on side", session(D28C,
 		seat(Opus, "work", sent, status.Answering),
 		seat(Haiku, "side", At(14, 39, 58), ""),
@@ -455,7 +455,7 @@ func sideRequestsAloneItsMainInFlight() SessionMoment {
 		session(D28C, seat(Opus, "work", sent, status.Asking), seat(Haiku, "side", titled, "")))
 	m.Stream = live(
 		toldServing(p2, ledger.ClassMain, told("r2", D28C, Opus, "work", sent, sent)),
-		done(answered, 200, toldServing(p2, "auxiliary", told("r3", D28C, Haiku, "side", titled, titled))),
+		done(answered, 200, toldServing(p2, ledger.ClassAuxiliary, told("r3", D28C, Haiku, "side", titled, titled))),
 	)
 	m.Lines = []ledger.Line{
 		withID("r1", asMain(p1, "end_turn", line(D28C, Opus, "work", At(14, 30, 0), time.Minute))),
@@ -486,7 +486,7 @@ func itsMainFailed() SessionMoment {
 		session(D28C, seat(Opus, "work", sent, ""), seat(Haiku, "work", titled, "")))
 	m.Stream = live(
 		done(failed, 529, toldServing(p2, ledger.ClassMain, told("r2", D28C, Opus, "work", sent, sent))),
-		done(answered, 200, toldServing(p2, "auxiliary", told("r3", D28C, Haiku, "work", titled, titled))),
+		done(answered, 200, toldServing(p2, ledger.ClassAuxiliary, told("r3", D28C, Haiku, "work", titled, titled))),
 	)
 	m.Lines = []ledger.Line{
 		withID("r1", asMain(p1, "end_turn", line(D28C, Opus, "work", At(14, 30, 0), time.Minute))),
@@ -599,7 +599,7 @@ func newBeforeTheNextLook() SessionMoment {
 		session(C61B, seat(Opus, "side", At(14, 30, 0), "")))
 	m.Stream = live(
 		toldServing(p1, ledger.ClassMain, told("r1", D28C, Opus, "work", sent, sent)),
-		done(answered, 200, toldServing(p1, "auxiliary", told("r2", D28C, Haiku, "work", titled, titled))),
+		done(answered, 200, toldServing(p1, ledger.ClassAuxiliary, told("r2", D28C, Haiku, "work", titled, titled))),
 	)
 	m.Lines = []ledger.Line{withID("r2", asTitle(p1, line(D28C, Haiku, "work", titled, 2*time.Second)))}
 	m.Want = map[string]Doing{

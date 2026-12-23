@@ -132,8 +132,8 @@ type ModelDay struct {
 	// Counts summed as the API nests them, a list's objects by their types. Checks' usage is left
 	// out since version 5.
 	Usage json.RawMessage `json:"usage,omitempty"`
-	// In Askers' order, each only if it used any, adding up to Upstream, NoUsage and Usage. nil if
-	// never kept, as before version 8, or if nothing was used.
+	// By name, each only if it used any. What they leave of Upstream, NoUsage and Usage is of
+	// unknown askers: all of it, before version 8.
 	Askers []AskerDay `json:"askers,omitempty"`
 }
 

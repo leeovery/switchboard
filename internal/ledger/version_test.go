@@ -170,8 +170,8 @@ func TestADaySummarisedUnderVersionTwoIsSummarisedAgainOnceFromWhatsKept(t *test
 		want     string
 	}{
 		{name: "its lines and readings kept, summarised again from both", held: blind, readings: kept, want: whole},
-		{name: "its lines pruned, its readings kept, summarised again from them, knowing its requests as it did, its model's sessions unnamed, " +
-			"its hours uncounted and its askers never kept", held: blind, pruned: true, readings: kept, want: unnamedModels(uncountedHours(withoutAskers(whole)))},
+		{name: "its lines pruned, its readings kept, summarised again from them, knowing its requests as it did, its model's sessions unnamed " +
+			"and its hours uncounted", held: blind, pruned: true, readings: kept, want: unnamedModels(uncountedHours(whole))},
 		{name: "its lines kept, its readings pruned, summarised again from its lines, knowing what it did of the readings", held: read, want: whole},
 		{name: "its lines and readings pruned, kept as it was", held: read, pruned: true, want: read},
 	}

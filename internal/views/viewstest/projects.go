@@ -177,7 +177,7 @@ func (s plannedSession) lines(prices ledger.Table) []ledger.Line {
 	for _, u := range s.uses {
 		class := ledger.ClassMain
 		if u.model == Haiku {
-			class = "auxiliary"
+			class = ledger.ClassAuxiliary
 		}
 		for i := range u.requests {
 			at := from.Add(time.Duration(len(lines)) * step)

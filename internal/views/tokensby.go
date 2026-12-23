@@ -4,8 +4,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 )
 
-// Versions is how many model versions it used. Share is of what's priced of the period's worth, nil
-// where none of this row's is.
+// Versions is how many model versions it used. Share is shareOf the period's worth.
 type AskerTokens struct {
 	Asker    ledger.Asker `json:"asker"`
 	Versions int          `json:"versions"`
@@ -66,7 +65,7 @@ const (
 	WorthOfWebSearches WorthKind = "web_search"
 )
 
-// Share is of what's priced of the period's worth.
+// Share is shareOf the period's worth.
 type KindWorth struct {
 	Kind WorthKind `json:"kind"`
 	Worth

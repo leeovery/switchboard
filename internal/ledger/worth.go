@@ -163,20 +163,6 @@ func (t Table) Worth(model, geo string, usage json.RawMessage, date string) (Wor
 	return t.priced(model, geo, billOf(countsOf(usage)), false, date)
 }
 
-// Worth's cost by what it went on, and false where Worth is.
-func (t Table) Costs(model, geo string, usage json.RawMessage, date string) (Costs, bool) {
-	return t.costs(model, geo, billOf(countsOf(usage)), date)
-}
-
-func (t Table) costs(model, geo string, billed bill, date string) (Costs, bool) {
-	prices, ok := t.pricesIn(model, geo, date)
-	if !ok {
-		return Costs{}, false
-	}
-	costs, _, fits := prices.costs(billed)
-	return costs, fits
-}
-
 // Only tests reach it, the reference SummedSpend is held to.
 func (t Table) Request(l *Line, date string) (Worth, bool) {
 	return t.priced(l.Model, l.Shape.InferenceGeo, billOf(countsOf(l.worthUsage())), l.unmetered(), date)
@@ -190,7 +176,8 @@ func (t Table) CacheWrite(l *Line, date string) (Worth, bool) {
 // Only tests call it, the reference SummedSpend is held to.
 func (t Table) Summed(l *Line, date string) (Worth, bool) {
 	held := countsOf(l.worthUsage())
-	return t.summable(l.Model, l.Shape.InferenceGeo, billOf(held), held.costly(), l.unmetered(), date)
+	w, _, ok := t.summable(l.Model, l.Shape.InferenceGeo, billOf(held), held.costly(), l.unmetered(), date)
+	return w, ok
 }
 
 // What moving its session would cost, as the new account holds none of its cache. life is how long
@@ -244,15 +231,16 @@ func (t Table) priced(model, geo string, billed bill, unmetered bool, date strin
 	if !ok {
 		return Worth{}, false
 	}
-	return prices.worth(billed, unmetered)
+	w, _, ok := prices.worth(billed, unmetered)
+	return w, ok
 }
 
 // costly is whether the usage holds a count that costs anything, unmetered whether some requests
 // gave none. If it isn't priced, the worth names why.
-func (t Table) summable(model, geo string, billed bill, costly, unmetered bool, date string) (Worth, bool) {
+func (t Table) summable(model, geo string, billed bill, costly, unmetered bool, date string) (Worth, Costs, bool) {
 	prices, ok := t.pricesIn(model, geo, date)
 	if !ok {
-		return Worth{Unpriced: t.wholly(model, geo, costly, unmetered, date)}, false
+		return Worth{Unpriced: t.wholly(model, geo, costly, unmetered, date)}, Costs{}, false
 	}
 	return prices.worth(billed, unmetered)
 }
@@ -415,17 +403,18 @@ func (b bill) same(o bill) bool {
 	return b.charged == o.charged && slices.Equal(b.unpriced, o.unpriced)
 }
 
-func (p Prices) worth(billed bill, unmetered bool) (Worth, bool) {
+func (p Prices) worth(billed bill, unmetered bool) (Worth, Costs, bool) {
 	w := Worth{Unpriced: slices.Clone(billed.unpriced)}
 	if unmetered {
 		w.Unpriced = append(w.Unpriced, noUsage)
 		slices.Sort(w.Unpriced)
 	}
-	var fits bool
-	if _, w.Cost, fits = p.costs(billed); !fits {
-		return w.tooLarge(), false
+	costs, sum, fits := p.costs(billed)
+	if !fits {
+		return w.tooLarge(), Costs{}, false
 	}
-	return w, true
+	w.Cost = sum
+	return w, costs, true
 }
 
 // A Worth's cost by what it went on. CacheWrite is of both lifetimes.
@@ -530,8 +519,8 @@ func (a PricedAccount) Named(label func(pool string) string) PricedAccount {
 }
 
 // Worth is nil if the model is unpriced. Unpriced says why, or which counts the worth leaves out.
-// Costs is Worth by what it went on. ByAsker adds up to the model's tokens and worth, even if the
-// day never kept its askers.
+// Costs is Worth by what it went on. ByAsker adds up to the model's tokens and worth, and is nil in
+// a pool's.
 type PricedModel struct {
 	ModelDay
 	Worth    *Picodollars  `json:"worth,omitempty"`
@@ -557,39 +546,45 @@ const (
 func (t Table) Priced(s Summary, date string) Priced {
 	priced := Priced{Summary: s}
 	for _, a := range s.Accounts {
-		account := PricedAccount{AccountDay: a, Models: t.pricedModels(a.Models, date)}
+		account := PricedAccount{AccountDay: a}
+		for _, m := range a.Models {
+			account.Models = append(account.Models, t.pricedByAsker(m, date))
+		}
 		for _, p := range a.Pools {
-			account.Pools = append(account.Pools, PricedPool{PoolDay: p, Models: t.pricedModels(p.Models, date)})
+			pool := PricedPool{PoolDay: p}
+			for _, m := range p.Models {
+				pool.Models = append(pool.Models, t.pricedModel(m, m.use(), date))
+			}
+			account.Pools = append(account.Pools, pool)
 		}
 		priced.Accounts = append(priced.Accounts, account)
 	}
 	return priced
 }
 
-func (t Table) pricedModels(models []ModelDay, date string) []PricedModel {
-	var priced []PricedModel
-	for _, m := range models {
-		model := PricedModel{ModelDay: m}
-		model.Worth, model.Unpriced, model.Costs = t.pricedUsage(m, m.Usage, m.NoUsage > 0, date)
-		for _, a := range m.byAsker() {
-			asker := PricedAsker{Asker: a.Asker, Tokens: a.Tokens()}
-			asker.Worth, asker.Unpriced, _ = t.pricedUsage(m, a.Usage, a.NoUsage > 0, date)
-			model.ByAsker = append(model.ByAsker, asker)
+func (t Table) pricedByAsker(m ModelDay, date string) PricedModel {
+	whole := m.use()
+	priced := t.pricedModel(m, whole, date)
+	by := m.byAsker(whole)
+	priced.ByAsker = slices.Grow(priced.ByAsker, len(by))
+	for _, a := range by {
+		of := priced
+		if len(by) > 1 {
+			of = t.pricedModel(m, a.use, date)
 		}
-		priced = append(priced, model)
+		priced.ByAsker = append(priced.ByAsker, PricedAsker{Asker: a.asker, Tokens: a.usage.tokens(), Worth: of.Worth, Unpriced: of.Unpriced})
 	}
 	return priced
 }
 
-func (t Table) pricedUsage(m ModelDay, usage json.RawMessage, unmetered bool, date string) (*Picodollars, []string, Costs) {
-	held := countsOf(usage)
-	billed := billOf(held)
-	w, ok := t.summable(m.Model, m.InferenceGeo, billed, held.costly(), unmetered, date)
-	if !ok {
-		return nil, w.Unpriced, Costs{}
+// used is m's own use, or one asker's of it.
+func (t Table) pricedModel(m ModelDay, used *use, date string) PricedModel {
+	w, costs, ok := t.summable(m.Model, m.InferenceGeo, billOf(used.usage), used.usage.costly(), used.noUsage > 0, date)
+	priced := PricedModel{ModelDay: m, Unpriced: w.Unpriced, Costs: costs}
+	if ok {
+		priced.Worth = &w.Cost
 	}
-	costs, _ := t.costs(m.Model, m.InferenceGeo, billed, date)
-	return &w.Cost, w.Unpriced, costs
+	return priced
 }
 
 // nil if they spent nothing: their worth is none, not unknown.

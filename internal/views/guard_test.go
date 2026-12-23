@@ -52,7 +52,7 @@ var (
 		"ledger.Answered", "ledger.Ending.Failed", "ledger.Line.Upstream",
 		"ledger.Reply.CacheLife", "ledger.Reply.Tokens", "ledger.Spend.CacheLife", "ledger.Spend.Tokens", "ledger.SpendOf", "ledger.Spent.Add",
 		"ledger.Spent.AddCacheWrites",
-		"ledger.Table.CacheWrite", "ledger.Table.CacheWriteSpend", "ledger.Table.Costs", "ledger.Table.Priced", "ledger.Table.Request", "ledger.Table.Rewrite",
+		"ledger.Table.CacheWrite", "ledger.Table.CacheWriteSpend", "ledger.Table.Priced", "ledger.Table.Request", "ledger.Table.Rewrite",
 		"ledger.Table.RewriteSpend", "ledger.Table.SamePrices", "ledger.Table.Summed", "ledger.Table.SummedSpend", "ledger.Table.SummedSpent",
 		"ledger.Table.Worth",
 		"status.ProjectOf", "status.Projects.Of", "claude.ScratchpadSlug", "claude.SlugDir", "claude.Slug",

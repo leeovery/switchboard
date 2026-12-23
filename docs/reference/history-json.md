@@ -77,8 +77,8 @@ Each day is its [day summary](day-summary.md), with these added:
 - **`by_family`** counts only models used. A model with only quota checks or counts of tokens
   isn't one.
 - **The models in each of `pools`** are priced as the models of the whole day are.
-- **The `askers` of a model entry** are printed as the summary has them, with no `worth`. The
-  `by_asker` of each week in `tokens` has one.
+- **The `askers` of a model entry** are printed as the summary has them, with no `worth` and no
+  `unknown`. The `by_asker` of each week in `tokens` has both.
 
 Four fields of the summary are left out, because they say how the summary was made, not what the
 day did. The router keeps them to know when to sum up a day again:
