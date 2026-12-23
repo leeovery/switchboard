@@ -1,0 +1,61 @@
+ SWITCHBOARD                                          Thu 1 Oct  14:42:07
+
+ Overview  Accounts  Projects  Sessions  Runway  Trends  Log
+
+● healthy · auto · 6 sessions · new → ▲ side
+
+ACCOUNTS   Compare  Detail  Tokens
+                                         - 12 months +  < to 1 Oct 2025 >
+
+month           cache read         total  worth     share
+
+12 months             156M          167M  $161
+└ subagents          65.5M         70.2M  $68         42%
+└ conversations      29.2M         31.4M  $30         19%
+└ side requests      11.0M         11.8M  $11          7%
+└ compactions         2.9M          3.2M  $3           2%
+└ unknown            47.1M         50.5M  $49         30%
+
+worth  re-reading 48% · cache writes 37% · output 11% · new input 3%
+─────────────────────────────────────────────────────────
+
+Oct 2025             50.0M         53.7M  $52
+└ subagents          31.3M         33.5M  $32         62%
+└ conversations      13.3M         14.3M  $14         27%
+└ side requests       4.2M          4.6M  $4           8%
+└ compactions         1.2M          1.3M  $1           2%
+
+Sep 2025              106M          113M  $109
+└ subagents          34.2M         36.7M  $35         32%
+└ conversations      15.9M         17.1M  $16         15%
+└ side requests       6.8M          7.2M  $7           6%
+└ compactions         1.7M          1.9M  $2           2%
+└ unknown            47.1M         50.5M  $49         45%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+worth: what the same tokens would cost through the API, at its prices as
+of 1 Oct 2026
+
+tab views   [ ] view   n now   ? keys   q quit

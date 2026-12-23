@@ -69,8 +69,8 @@ func modelsOf(use accountDay, d int) []ledger.ModelDay {
 	for i, v := range versions {
 		if counts[i] > 0 {
 			of := slices.Clone(use.sessions[:min(len(use.sessions), counts[i])])
-			models = append(models, ledger.ModelDay{Model: v, Upstream: counts[i], Hours: hoursOf(counts[i], d), Sessions: len(of), SessionIDs: of,
-				Usage: usageWorth(worths[i])})
+			models = append(models, askedOn(d, ledger.ModelDay{Model: v, Upstream: counts[i], Hours: hoursOf(counts[i], d), Sessions: len(of), SessionIDs: of,
+				Usage: usageWorth(worths[i])}))
 		}
 	}
 	slices.SortFunc(models, func(a, b ledger.ModelDay) int { return cmp.Compare(a.Model, b.Model) })
@@ -110,13 +110,52 @@ func indexes(n int) []int {
 
 func usageWorth(dollars float64) json.RawMessage {
 	share := dollars / sampleWeek.worth
-	written := int64(math.Round(sampleWeek.written * share))
+	of := func(tokens float64) int { return int(math.Round(tokens * share)) }
+	return usageJSON(of(sampleWeek.input), of(sampleWeek.output), of(sampleWeek.written), of(sampleWeek.read))
+}
+
+func usageJSON(input, output, written, read int) json.RawMessage {
 	usage, _ := json.Marshal(map[string]any{
-		"input_tokens":                int64(math.Round(sampleWeek.input * share)),
-		"output_tokens":               int64(math.Round(sampleWeek.output * share)),
+		"input_tokens":                input,
+		"output_tokens":               output,
 		"cache_creation_input_tokens": written,
-		"cache_creation":              map[string]int64{"ephemeral_5m_input_tokens": written},
-		"cache_read_input_tokens":     int64(math.Round(sampleWeek.read * share)),
+		"cache_creation":              map[string]int{"ephemeral_5m_input_tokens": written},
+		"cache_read_input_tokens":     read,
 	})
 	return usage
+}
+
+// unaskedDay is the oldest day, its summary from before askers were kept.
+const unaskedDay = 0
+
+var askerWeights = []struct {
+	asker  ledger.Asker
+	weight float64
+}{{ledger.AskerSubagents, 62}, {ledger.AskerConversations, 27}, {ledger.AskerSideRequests, 8}, {ledger.AskerCompactions, 3}}
+
+// askedOn splits the use among its askers, each weight varied by a draw from the date and asker,
+// the same every run.
+func askedOn(d int, m ledger.ModelDay) ledger.ModelDay {
+	if d == unaskedDay {
+		return m
+	}
+	weights := make([]float64, len(askerWeights))
+	for i, a := range askerWeights {
+		weights[i] = a.weight * (0.75 + 0.5*float64(drawn(fmt.Appendf(nil, "%s/%s", dateOf(d), a.asker)))/math.MaxUint64)
+	}
+	requests := apportion(m.Upstream, weights)
+	for i, n := range requests {
+		if n == 0 {
+			weights[i] = 0
+		}
+	}
+	tokens := m.Tokens()
+	input, output := apportion(tokens.Input, weights), apportion(tokens.Output, weights)
+	written, read := apportion(tokens.CacheWrite, weights), apportion(tokens.CacheRead, weights)
+	for i, a := range askerWeights {
+		if requests[i] > 0 {
+			m.Askers = append(m.Askers, ledger.AskerDay{Asker: a.asker, Upstream: requests[i], Usage: usageJSON(input[i], output[i], written[i], read[i])})
+		}
+	}
+	return m
 }

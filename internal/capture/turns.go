@@ -18,7 +18,8 @@ const haikuShort = "claude-haiku-4-5"
 
 const (
 	classMain      = ledger.ClassMain
-	classAuxiliary = "auxiliary"
+	classAuxiliary = ledger.ClassAuxiliary
+	classSubagent  = ledger.ClassSubagent
 )
 
 // The page's generator samples a request as session2.PRICE's sample: 3 input

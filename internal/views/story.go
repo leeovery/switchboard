@@ -161,8 +161,6 @@ func (p sessionPlace) after(q sessionPlace) sessionPlace {
 	return q
 }
 
-const classCompaction = "compaction"
-
 func (s *story) life(thread string) time.Duration {
 	if life, ok := s.lives[thread]; ok {
 		return life

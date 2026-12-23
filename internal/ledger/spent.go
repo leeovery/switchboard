@@ -84,5 +84,6 @@ func (t Table) SummedSpent(sp Spent, date string) (Worth, bool) {
 }
 
 func (t Table) summedOf(g spentGroup, date string) (Worth, bool) {
-	return t.summable(g.model, g.geo, g.billed, g.costly, g.unmetered, date)
+	w, _, ok := t.summable(g.model, g.geo, g.billed, g.costly, g.unmetered, date)
+	return w, ok
 }

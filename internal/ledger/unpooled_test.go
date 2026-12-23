@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -191,6 +192,41 @@ func TestALineInNoPoolFiledOnceTheMoveIsDoneIsTheFirstPools(t *testing.T) {
 				t.Errorf("summarised, work's day is %+v, its requests upstream by pool %v; want its three in %q alone", work, got, first)
 			}
 		})
+	}
+}
+
+func TestASessionThatMovesInTwoPoolsMovesOnceHoweverOftenItsDayIsSummarised(t *testing.T) {
+	moving := func(request, pool string, minute int) ledger.Line {
+		l := inPool(asked(request, on(0, 9, minute)), pool)
+		l.From = "personal"
+		return l
+	}
+	tests := []struct {
+		name  string
+		lines []ledger.Line
+	}{
+		{name: "in two pools", lines: []ledger.Line{moving("1", first, 0), moving("2", acme, 1)}},
+		{name: "in no pool, in the first and in another", lines: []ledger.Line{moving("1", "", 0), moving("2", first, 1), moving("3", acme, 2)}},
+	}
+	for _, tt := range tests {
+		for _, by := range summarisers {
+			t.Run(tt.name+", by "+by, func(t *testing.T) {
+				state, dir, _ := stateDirs(t)
+				holdLines(t, dir, date, tt.lines...)
+				againBy(t, "the router", state, dir, knowsFirst)
+				writeFile(t, dir, "day-"+date+".json", []byte(ofVersion(heldSummary(t, dir, date), 7)))
+
+				got := againBy(t, by, state, dir, knowsFirst)
+				if on, off := accountOf(got, "work").MovedOn, accountOf(got, "personal").MovedOff; on != 1 || off != 1 {
+					t.Errorf("summarised again, %d sessions moved onto work and %d off personal, want the one", on, off)
+				}
+				for _, p := range slices.Concat(accountOf(got, "work").Pools, accountOf(got, "personal").Pools) {
+					if p.MovedOn > 1 || p.MovedOff > 1 {
+						t.Errorf("in pool %q, %d sessions moved on and %d off, want no more than the one", p.Pool, p.MovedOn, p.MovedOff)
+					}
+				}
+			})
+		}
 	}
 }
 

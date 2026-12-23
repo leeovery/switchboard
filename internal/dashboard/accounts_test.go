@@ -20,6 +20,7 @@ func TestAccountsChoicesAreKeptByNameAndReadBack(t *testing.T) {
 		{name: "as Accounts opens", kept: theme.AccountsPrefs{View: "compare", Split: "account"}},
 		{name: "Detail", shown: AccountsShown{Shown: AccountsDetail}, kept: theme.AccountsPrefs{View: "detail", Split: "account"}},
 		{name: "Tokens, by model", shown: AccountsShown{Shown: AccountsTokens, TokensSplit: TokensByModel}, kept: theme.AccountsPrefs{View: "tokens", Split: "model"}},
+		{name: "Tokens, by who asked", shown: AccountsShown{Shown: AccountsTokens, TokensSplit: TokensByAsker}, kept: theme.AccountsPrefs{View: "tokens", Split: "asker"}},
 		{name: "Compare, not split", shown: AccountsShown{TokensSplit: TokensUnsplit}, kept: theme.AccountsPrefs{View: "compare", Split: "none"}},
 	}
 	for _, tt := range tests {

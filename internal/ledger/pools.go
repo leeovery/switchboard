@@ -144,7 +144,14 @@ func (w Work) covers(held Work) bool {
 
 func (m ModelDay) countsNoLess(held ModelDay) bool {
 	return m.Upstream >= held.Upstream && m.NoUsage >= held.NoUsage && m.Unsent >= held.Unsent &&
-		m.Checks >= held.Checks && m.Counts >= held.Counts && m.Sessions >= held.Sessions
+		m.Checks >= held.Checks && m.Counts >= held.Counts && m.Sessions >= held.Sessions && m.askersCountNoLess(held)
+}
+
+func (m ModelDay) askersCountNoLess(held ModelDay) bool {
+	return !slices.ContainsFunc(held.Askers, func(h AskerDay) bool {
+		a := m.asker(h.Asker)
+		return a.Upstream < h.Upstream || a.NoUsage < h.NoUsage
+	})
 }
 
 // false if it had no work in no pool.
@@ -167,7 +174,12 @@ func (a AccountDay) repooled(pool func(id string) string) (AccountDay, bool) {
 	if !changed {
 		return a, false
 	}
-	return a.pooled(mergedBy(days, PoolDay.key, mergedPool, strings.Compare)), true
+	merged := mergedBy(days, PoolDay.key, mergedPool, strings.Compare)
+	for i, p := range merged {
+		// A session that moved in both moved once.
+		merged[i].MovedOn, merged[i].MovedOff = min(p.MovedOn, a.MovedOn), min(p.MovedOff, a.MovedOff)
+	}
+	return a.pooled(merged), true
 }
 
 // A day that names no pool still names none: which it was in was never recorded.

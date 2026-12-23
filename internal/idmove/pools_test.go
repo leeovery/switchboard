@@ -32,7 +32,7 @@ func newIDsFixture(t *testing.T) fixture {
 	dir := ledger.Dir(f.state)
 	for _, date := range []string{longAgo, yesterday} {
 		path := ledger.SummaryFile(dir, date)
-		writeFile(t, path, strings.Replace(readFile(t, path), `"version":7`, `"version":6`, 1))
+		writeFile(t, path, strings.Replace(readFile(t, path), `"version":8`, `"version":6`, 1))
 	}
 	if err := os.Remove(ledger.Files(dir, logs.For("test")).CompressedPath(longAgo)); err != nil {
 		t.Fatal(err)
@@ -269,8 +269,8 @@ func TestEveryDaysTotalsByAccountAreTheSameMovedToPools(t *testing.T) {
 	if err := json.Unmarshal([]byte(readFile(t, ledger.SummaryFile(ledger.Dir(f.state), yesterday))), &s); err != nil {
 		t.Fatal(err)
 	}
-	if s.Version != 7 {
-		t.Errorf("yesterday's summary is of version %d, want it summarised again from its lines, as version 7", s.Version)
+	if s.Version != 8 {
+		t.Errorf("yesterday's summary is of version %d, want it summarised again from its lines, as version 8", s.Version)
 	}
 	for _, a := range s.Accounts {
 		if in := a.InPool(first, ""); !slicesOfModelsEqual(in.Models, a.Models) || a.Pools != nil {
@@ -328,7 +328,7 @@ func TestFirstPoolGivesADaySummarisedBeforePoolsSinceTheMoveTheRecordsFirstPool(
 	first := f.pooled(t)
 	dir := ledger.Dir(f.state)
 	path := ledger.SummaryFile(dir, yesterday)
-	downgraded := strings.ReplaceAll(strings.Replace(readFile(t, path), `"version":7`, `"version":6`, 1), `"pool":"`+first+`",`, "")
+	downgraded := strings.ReplaceAll(strings.Replace(readFile(t, path), `"version":8`, `"version":6`, 1), `"pool":"`+first+`",`, "")
 	if strings.Contains(downgraded, first) {
 		t.Fatalf("yesterday's summary, as a release before pools writes it, still names the first pool:\n%s", downgraded)
 	}

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,7 +67,7 @@ func staged(t *testing.T) StagedDay {
 		t.Fatal(err)
 	}
 	day := StagedDay{Date: date, Lines: filepath.Join(dir, "requests-"+date+".jsonl.gz"), Summary: SummaryFile(dir, date)}
-	for path, data := range map[string][]byte{day.Lines: lines.Bytes(), day.Summary: []byte(`{"version":7,"day":"` + date + `","lines":1}` + "\n")} {
+	for path, data := range map[string][]byte{day.Lines: lines.Bytes(), day.Summary: []byte(`{"version":8,"day":"` + date + `","lines":1}` + "\n")} {
 		if err := os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -291,11 +292,11 @@ func TestASummaryGivesWayWhereItsNoneOrOfTheReadingsAloneAndTheOneStagedCountsAL
 	}{
 		{name: "none", staged: 2, want: true},
 		{name: "none, against one staged of the readings alone", want: true},
-		{name: "one of the readings alone", summary: `{"version":7,"day":"` + date + `","lines":0}` + "\n", staged: 2, want: true},
-		{name: "one of the readings alone, against another", summary: `{"version":7,"day":"` + date + `","lines":0}` + "\n"},
-		{name: "one counting a line", summary: `{"version":7,"day":"` + date + `","lines":3}` + "\n", staged: 5},
-		{name: "one cut short, which may have counted some", summary: `{"version":7,"day":"` + date + `","li`, staged: 2},
-		{name: "one of another day", summary: `{"version":7,"day":"2026-09-17","lines":0}` + "\n", staged: 2},
+		{name: "one of the readings alone", summary: `{"version":8,"day":"` + date + `","lines":0}` + "\n", staged: 2, want: true},
+		{name: "one of the readings alone, against another", summary: `{"version":8,"day":"` + date + `","lines":0}` + "\n"},
+		{name: "one counting a line", summary: `{"version":8,"day":"` + date + `","lines":3}` + "\n", staged: 5},
+		{name: "one cut short, which may have counted some", summary: `{"version":8,"day":"` + date + `","li`, staged: 2},
+		{name: "one of another day", summary: `{"version":8,"day":"2026-09-17","lines":0}` + "\n", staged: 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -319,7 +320,7 @@ func stagedSummaryAlone(t *testing.T, lines int, stamp time.Time) StagedDay {
 	t.Helper()
 	date := dayfile.DateOf(importedOn.AddDate(0, 0, -10))
 	day := StagedDay{Date: date, Summary: SummaryFile(t.TempDir(), date)}
-	if err := os.WriteFile(day.Summary, []byte(`{"version":7,"day":"`+date+`","lines":`+strconv.Itoa(lines)+`}`+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(day.Summary, []byte(`{"version":8,"day":"`+date+`","lines":`+strconv.Itoa(lines)+`}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chtimes(day.Summary, stamp, stamp); err != nil {
@@ -359,7 +360,7 @@ func TestASummaryStagedAloneOfADayTheLedgerHoldsLinesOfIsntCopiedIn(t *testing.T
 		held string
 	}{
 		{name: "of no summary"},
-		{name: "of a summary counting no line", held: `{"version":7,"day":"` + date + `","lines":0}` + "\n"},
+		{name: "of a summary counting no line", held: `{"version":8,"day":"` + date + `","lines":0}` + "\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -384,6 +385,53 @@ func TestASummaryStagedAloneOfADayTheLedgerHoldsLinesOfIsntCopiedIn(t *testing.T
 			held, err := os.ReadFile(summary)
 			if tt.held == "" && !errors.Is(err, fs.ErrNotExist) || tt.held != "" && string(held) != tt.held {
 				t.Errorf("once imported, the ledger's summary of the day holds %q (%v); want it as it was, %q: the lines it holds are its round's to summarise", held, err, tt.held)
+			}
+		})
+	}
+}
+
+func TestAnImportedSummaryFromBeforeAskersTakesThePlaceOfOneOfTheReadingsAlone(t *testing.T) {
+	const (
+		askers = `"askers":[{"asker":"subagents","upstream":2,"no_usage":0,"usage":{"input_tokens":20}}]`
+		model  = `"model":"claude-opus-5-5","upstream":2,"no_usage":0,"unsent":0,"checks":0,"counts":0,"sessions":0,"usage":{"input_tokens":20}`
+		work   = `"accounts":[{"account":"work","models":[{%s}],"sessions":0,"moved_on":0,"moved_off":0}]`
+	)
+	date := dayfile.DateOf(importedOn.AddDate(0, 0, -10))
+	staged := `{"version":7,"day":"` + date + `","lines":2,` + fmt.Sprintf(work, model) + `}` + "\n"
+	tests := []struct {
+		name, held string
+		// copied is whether the staged one is to take the held one's place.
+		copied bool
+		want   []AskerDay
+	}{
+		{
+			name: "one that counted its lines, now gone", held: `{"version":8,"day":"` + date + `","lines":2,` + fmt.Sprintf(work, model+","+askers) + `}` + "\n",
+			want: []AskerDay{{Asker: AskerSubagents, Upstream: 2, Usage: []byte(`{"input_tokens":20}`)}},
+		},
+		{
+			name: "one of the readings alone", held: `{"version":8,"day":"` + date + `","lines":0}` + "\n", copied: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logstest.Capture(t)
+			l := runningLedger(t)
+			if err := os.MkdirAll(l.days.files.Dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			held(t, SummaryFile(l.days.files.Dir, date), []byte(tt.held))
+			day := StagedDay{Date: date, Summary: SummaryFile(t.TempDir(), date)}
+			held(t, day.Summary, []byte(staged))
+
+			if got, err := l.Import(t.Context(), day); err != nil || got.Summary != tt.copied {
+				t.Fatalf("Import() = %+v, %v; want the summary copied in %t", got, err, tt.copied)
+			}
+			got, err := l.days.held(date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m := got.Accounts[0].Models[0]; m.Upstream != 2 || !reflect.DeepEqual(m.Askers, tt.want) {
+				t.Errorf("once imported, the day's %d requests are of the askers %+v, want its 2, of %+v", m.Upstream, m.Askers, tt.want)
 			}
 		})
 	}
@@ -418,7 +466,7 @@ func TestADayACompressStoppedPartwayLeftSummarisesEachLineOnceImported(t *testin
 
 func TestDaysOfNoWorkCarriedIntoASummaryKeepEveryFieldAsWritten(t *testing.T) {
 	const (
-		head    = `{"version":7,"day":"2026-10-05","lines":1,"later":{"kept":true},"accounts":`
+		head    = `{"version":8,"day":"2026-10-05","lines":1,"later":{"kept":true},"accounts":`
 		idleOf  = `{"account":"%s","pool":"%s","sessions":0,"moved_on":0,"moved_off":0}`
 		noPool  = `{"account":"side","sessions":0,"moved_on":0,"moved_off":0,"later":1}`
 		worked  = `{"account":"work","models":[{"model":"m","upstream":1,"sessions":1}],"sessions":1,"moved_on":0,"moved_off":0}`
@@ -456,9 +504,9 @@ func TestDaysOfNoWorkCarriedIntoASummaryKeepEveryFieldAsWritten(t *testing.T) {
 		},
 		{
 			name: "into a summary of no accounts",
-			into: `{"version":7,"day":"2026-10-05","lines":0}`,
+			into: `{"version":8,"day":"2026-10-05","lines":0}`,
 			from: summary(another),
-			want: `{"version":7,"day":"2026-10-05","lines":0,"accounts":[` + another + `]}`,
+			want: `{"version":8,"day":"2026-10-05","lines":0,"accounts":[` + another + `]}`,
 		},
 	}
 	for _, tt := range tests {

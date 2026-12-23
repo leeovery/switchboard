@@ -164,11 +164,11 @@ func stageManifest(t *testing.T, folder string, m export.Manifest) {
 // compressed is the size of the lines' compressed file, which the summary is
 // marked with.
 func summaryOf(date string, lines int, compressed int) string {
-	return fmt.Sprintf(`{"version":7,"day":%q,"lines":%d,"bytes":{"plain":0,"compressed":%d},"accounts":[]}`+"\n", date, lines, compressed)
+	return fmt.Sprintf(`{"version":8,"day":%q,"lines":%d,"bytes":{"plain":0,"compressed":%d},"accounts":[]}`+"\n", date, lines, compressed)
 }
 
 func stamped(modified time.Time) time.Time {
-	return modified.Add(6 * time.Second)
+	return modified.Add(7 * time.Second)
 }
 
 func held(t *testing.T, files *dayfile.Files, date string) []string {
@@ -787,7 +787,7 @@ func TestAnotherMacsDayOfNoWorkIsTakenInNamingThePoolsTheImportGivesIt(t *testin
 	const firstHere, firstThere, client = "q7mt", "b2n8", "c1nt"
 	cfg, staged := takingOver(t, firstHere, firstThere, client)
 	date := dateOf(10)
-	idle := `{"version":7,"day":%q,"lines":0,"accounts":[{"account":"work","pool":%q,"sessions":0,"moved_on":0,"moved_off":0,"highest":{"5h":1}},` +
+	idle := `{"version":8,"day":%q,"lines":0,"accounts":[{"account":"work","pool":%q,"sessions":0,"moved_on":0,"moved_off":0,"highest":{"5h":1}},` +
 		`{"account":"x9x9","pool":%q,"sessions":0,"moved_on":0,"moved_off":0,"highest":{"5h":1}}]}` + "\n"
 	put(t, ledger.SummaryFile(ledger.Dir(staged), date), fmt.Appendf(nil, idle, date, firstThere, client), stamped(stagedOn))
 
@@ -830,7 +830,7 @@ func daySummary(date string, lines int, pool string, idle ...string) string {
 	if lines > 0 {
 		accounts = append(accounts, fmt.Sprintf(`{"account":"work","pool":%q,"models":[{"model":%q,"upstream":%d,"sessions":1}],"sessions":1}`, pool, opus, lines))
 	}
-	return fmt.Sprintf(`{"version":7,"day":%q,"lines":%d,"accounts":[%s]}`+"\n", date, lines, strings.Join(accounts, ","))
+	return fmt.Sprintf(`{"version":8,"day":%q,"lines":%d,"accounts":[%s]}`+"\n", date, lines, strings.Join(accounts, ","))
 }
 
 func readingOf(account, date string) string {

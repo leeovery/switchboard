@@ -10,6 +10,8 @@ this week     6 models                3.3M        3.4M       33.8M          618M
 └ work        6 models                0.8M        1.1M        9.1M          177M          188M  $184
 └ personal    4 models                1.1M        1.1M       10.9M          212M          225M  $212
 └ side        4 models                1.4M        1.2M       13.7M          229M          245M  $239
+
+worth  re-reading 49% · cache writes 35% · output 13% · new input 3%
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 Thu 1 Oct     2 models                0.0M        1.2M        3.4M          125M          129M  $126      6.4× its $20 day
@@ -31,8 +33,6 @@ Mon 28 Sep    6 models                0.8M        0.5M        7.5M          121M
 └ work        6 models                0.4M        0.3M        3.5M         55.9M         60.0M  $58
 └ personal    4 models                0.2M        0.1M        1.7M         26.7M         28.7M  $28
 └ side        4 models                0.3M        0.2M        2.4M         38.5M         41.3M  $40
-
-
 
 
 

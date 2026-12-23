@@ -36,7 +36,7 @@ func unlikeLabel(id string) string {
 }
 
 // The dashboard's own phrases that read as one of the worlds' ids.
-var wordsLikeIDs = regexp.MustCompile(`(?i)extra usage|plenty to spare|\d% to spare|when you work|←→ side   ↑↓ move   space tick   enter apply   esc cancel`)
+var wordsLikeIDs = regexp.MustCompile(`(?i)extra usage|plenty to spare|side requests|\d% to spare|when you work|←→ side   ↑↓ move   space tick   enter apply   esc cancel`)
 
 func idsShown(rows []string, w accountWorld) []string {
 	var ids []string

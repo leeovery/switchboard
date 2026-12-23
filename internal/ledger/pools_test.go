@@ -141,7 +141,7 @@ func TestAnAccountsDayNamesThePoolItsWorkWasInOrListsItsPoolsWhereItWasInMore(t 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := string(summaryJSON(t, history, tt.lines...))
-			if want := `{"version":7,"day":"2026-10-05","lines":2,"accounts":[` + tt.want + `]}`; got != want {
+			if want := `{"version":8,"day":"2026-10-05","lines":2,"accounts":[` + tt.want + `]}`; got != want {
 				t.Errorf("the summary is\n%s\nwant\n%s", got, want)
 			}
 		})
@@ -370,7 +370,7 @@ func TestAPoolsWorkInASummaryIsFoundByItsIDInAnyCase(t *testing.T) {
 
 func TestAPoolsWorkKnowsNoLessWhenItsDayIsSummarisedAgain(t *testing.T) {
 	// Three requests, all in acme.
-	held := `{"version":7,"day":"2026-10-05","lines":3,"accounts":[{"account":"work","pool":"` + acme + `",` +
+	held := `{"version":8,"day":"2026-10-05","lines":3,"accounts":[{"account":"work","pool":"` + acme + `",` +
 		workJSON(on(0, 9, 0), on(0, 10, 0), on(0, 11, 0)) + `}]}`
 	inFirst := func(request string, minute int) ledger.Line { return inPool(asked(request, on(0, 14, minute)), first) }
 	checkInFirst := func(request string, minute int) ledger.Line {

@@ -63,7 +63,7 @@ func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreK
 		held    string
 	}
 	older := []summaryOfVersion{{1, heldVersionOne}}
-	for version := 2; version < 7; version++ {
+	for version := 2; version < 8; version++ {
 		older = append(older, summaryOfVersion{version, ofVersion(summaryOf(date, 2, read, theTwo...), version)})
 	}
 	tests := []struct {
@@ -87,7 +87,7 @@ func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreK
 				// The history's keep is shorter than the ledger's, so its readings are gone.
 				l.SummariseEnded(on(3, 10, 0))
 				if got, want := heldSummary(t, dir, date), summaryOfTwo(read); got != want {
-					t.Fatalf("the day's summary is\n%s\nwant it summarised again from its lines, as version 7, its model's hours counted and its "+
+					t.Fatalf("the day's summary is\n%s\nwant it summarised again from its lines, as version 8, its model's hours counted and its "+
 						"sessions named, knowing what the one before did, its windows' rises, resets and minutes never read, rather than none\n%s", got, want)
 				}
 				wholeSeconds(t, summaryFile(dir, date))
@@ -97,7 +97,7 @@ func TestADaySummarisedUnderAnOlderVersionIsSummarisedAgainOnceWhileItsLinesAreK
 				l.SummariseEnded(on(3, 11, 0))
 				if n, summarised := opened(log), strings.Count(log.String(), `msg="summarised a day of the request ledger"`); n != 0 || summarised != 1 {
 					t.Errorf("log reads\n%s\nthe round after opened %d of the day's files, and the day was summarised %d times; want none opened, "+
-						"and the day summarised once: its summary is of version 7 now", log, n, summarised)
+						"and the day summarised once: its summary is of version 8 now", log, n, summarised)
 				}
 			})
 		}
@@ -118,7 +118,10 @@ func markOfVersion(t *testing.T, dir, held string, version int) {
 }
 
 func ofVersion(summary string, version int) string {
-	summary = strings.Replace(summary, `{"version":7,`, fmt.Sprintf(`{"version":%d,`, version), 1)
+	summary = strings.Replace(summary, `{"version":8,`, fmt.Sprintf(`{"version":%d,`, version), 1)
+	if version < 8 {
+		summary = withoutAskers(summary)
+	}
 	if version < 6 {
 		summary = uncountedHours(summary)
 	}
@@ -129,7 +132,14 @@ func ofVersion(summary string, version int) string {
 }
 
 // In a summary's JSON.
-var modelsHours = regexp.MustCompile(`,"hours":\[[^\]]*\]`)
+var (
+	modelsAskers = regexp.MustCompile(`,"askers":\[[^\]]*\]`)
+	modelsHours  = regexp.MustCompile(`,"hours":\[[^\]]*\]`)
+)
+
+func withoutAskers(summary string) string {
+	return modelsAskers.ReplaceAllString(summary, "")
+}
 
 func uncountedHours(summary string) string {
 	return modelsHours.ReplaceAllString(summary, "")
@@ -149,7 +159,7 @@ func TestADaySummarisedUnderVersionTwoIsSummarisedAgainOnceFromWhatsKept(t *test
 		before: `["7d"]`})
 	work := workDayJSON(windowsRead{read: true, highest: `{"5h":0.4}`, rise: `{"5h":0.4}`, resets: `[` + resetJSON("5h", on(0, 13, 0), 0.4) + `]`}, theTwo...)
 	// blind is as version 2 made it while the history couldn't be read, read as it did with it.
-	whole := fmt.Sprintf(`{"version":7,"day":"%s","lines":2,"accounts":[%s,%s]}`, date, personal, work)
+	whole := fmt.Sprintf(`{"version":8,"day":"%s","lines":2,"accounts":[%s,%s]}`, date, personal, work)
 	blind, read := ofVersion(summaryOf(date, 2, windowsRead{}, theTwo...), 2), ofVersion(whole, 2)
 	tests := []struct {
 		name string
@@ -243,7 +253,7 @@ func TestADaySummarisedUnderVersionTwoKeepsWhatItCountedOfALateReading(t *testin
 
 			summariseAt(dir, history, on(1, 11, 0))
 			if got, want := strings.TrimSuffix(heldSummary(t, dir, date), "\n"), summaryOf(date, 2, tt.want, theTwo...); got != want {
-				t.Errorf("the day's summary is\n%s\nwant it of version 7, knowing no less than the one before\n%s", got, want)
+				t.Errorf("the day's summary is\n%s\nwant it of version 8, knowing no less than the one before\n%s", got, want)
 			}
 		})
 	}
@@ -277,8 +287,8 @@ func TestSessionsASummaryOfVersionOneNeverNamedAreNamedOnlyWhereTheIDsAccountFor
 				t.Fatal(err)
 			}
 			var got ledger.Summary
-			if err := json.Unmarshal(data, &got); err != nil || got.Version != 7 || len(got.Accounts) != 1 {
-				t.Fatalf("the day's summary is %s (%v), want work's day, of version 7", data, err)
+			if err := json.Unmarshal(data, &got); err != nil || got.Version != 8 || len(got.Accounts) != 1 {
+				t.Fatalf("the day's summary is %s (%v), want work's day, of version 8", data, err)
 			}
 			if a := got.Accounts[0]; !reflect.DeepEqual(a.SessionIDs, tt.ids) || a.Sessions != tt.sessions {
 				t.Errorf("work's sessions are %d, named %#v; want %d, named %#v: never named but where their ids account for their count",
@@ -413,8 +423,8 @@ func TestARoundFinishesAsAPruneOfTheReadingsWaitsOnItsRead(t *testing.T) {
 	}()
 	waitFor(t, summarised, "the round hung as the prune waited on its read: it took a lock of the readings history as its read held one")
 	waitFor(t, h.pruned, "the prune never came: the round never read the readings history")
-	if got := heldSummary(t, dir, date); !strings.Contains(got, `"version":7`) {
-		t.Errorf("the day's summary is\n%s\nwant it summarised again, as version 7", got)
+	if got := heldSummary(t, dir, date); !strings.Contains(got, `"version":8`) {
+		t.Errorf("the day's summary is\n%s\nwant it summarised again, as version 8", got)
 	}
 }
 
@@ -449,8 +459,8 @@ func TestAQuotaChecksUsageIsLeftOutOfItsDayButKeptOfADaySummarisedBeforeVersionF
 
 				got := summaryAgain(t, by, state, dir, on(3, 10, 0), nil)
 				var day ledger.Summary
-				if err := json.Unmarshal([]byte(got), &day); err != nil || day.Version != 7 || len(day.Accounts) != 1 || len(day.Accounts[0].Models) != 1 {
-					t.Fatalf("the day's summary is %s (%v), want work's day of version 7, of its one model", got, err)
+				if err := json.Unmarshal([]byte(got), &day); err != nil || day.Version != 8 || len(day.Accounts) != 1 || len(day.Accounts[0].Models) != 1 {
+					t.Fatalf("the day's summary is %s (%v), want work's day of version 8, of its one model", got, err)
 				}
 				if m := day.Accounts[0].Models[0]; string(m.Usage) != tt.want || m.Checks != 1 {
 					t.Errorf("Opus's usage is %s, its checks %d; want %s, and the check counted", m.Usage, m.Checks, tt.want)
@@ -608,8 +618,8 @@ func TestRunDigestsNoDayBeforeItsFirstRoundHasSummarisedItAgain(t *testing.T) {
 			t.Errorf("the ledger holds the digests, parts, heads and rows %q, want them as they were built, %q", slices.Sorted(maps.Keys(got)),
 				slices.Sorted(maps.Keys(built)))
 		}
-		if got := heldSummary(t, w.dir, dayOf(0)); !strings.HasPrefix(got, `{"version":7,`) {
-			t.Errorf("the summary of %s is\n%s\nwant it summarised again, under version 7", dayOf(0), got)
+		if got := heldSummary(t, w.dir, dayOf(0)); !strings.HasPrefix(got, `{"version":8,`) {
+			t.Errorf("the summary of %s is\n%s\nwant it summarised again, under version 8", dayOf(0), got)
 		}
 	})
 }
@@ -678,7 +688,7 @@ func TestSummarisingTheKeptDaysAgainUnderANewVersionHoldsNoLineBackForThemAll(t 
 		}
 		for n := range days {
 			if !summarisedAgain(t, dir, n) {
-				t.Errorf("the summary of %s is\n%s\nwant it summarised again, as version 7", dayOf(n), heldSummary(t, dir, dayOf(n)))
+				t.Errorf("the summary of %s is\n%s\nwant it summarised again, as version 8", dayOf(n), heldSummary(t, dir, dayOf(n)))
 			}
 		}
 	})
@@ -710,7 +720,7 @@ func TestARoundSummarisesAgainAPartOfTheDaysTheOldestFirstButEveryFirstSummary(t
 	}
 	for n := range again {
 		if !summarisedAgain(t, dir, n) {
-			t.Errorf("after the second round, the summary of %s is\n%s\nwant it summarised again, as version 7", dayOf(n), heldSummary(t, dir, dayOf(n)))
+			t.Errorf("after the second round, the summary of %s is\n%s\nwant it summarised again, as version 8", dayOf(n), heldSummary(t, dir, dayOf(n)))
 		}
 	}
 }
@@ -767,8 +777,8 @@ func TestTheDaysWhoseReadingsAPruneTakesAreSummarisedAgainWithThemBeforeIt(t *te
 	}
 	for n := 27; n < 40; n++ {
 		got := heldSummary(t, dir, dayOf(n))
-		if !strings.HasPrefix(got, `{"version":7,`) || n >= 28 && !strings.Contains(got, `"highest":{"5h":0.4}`) {
-			t.Errorf("before the prune, the summary of %s is\n%s\nwant it summarised again, as version 7, with its readings", dayOf(n), got)
+		if !strings.HasPrefix(got, `{"version":8,`) || n >= 28 && !strings.Contains(got, `"highest":{"5h":0.4}`) {
+			t.Errorf("before the prune, the summary of %s is\n%s\nwant it summarised again, as version 8, with its readings", dayOf(n), got)
 		}
 	}
 	for n := range 10 {
@@ -817,7 +827,7 @@ func TestADayThatFailedEarlierInAPassIsTriedAgainBeforeAPruneTakesItsReadings(t 
 
 			l.SummariseBeforePrune(at, 8*24*time.Hour)
 			got := heldSummary(t, dir, dayOf(0))
-			if again := strings.HasPrefix(got, `{"version":7,`) && strings.Contains(got, `"highest":{"5h":0.4}`); again != tt.summarised {
+			if again := strings.HasPrefix(got, `{"version":8,`) && strings.Contains(got, `"highest":{"5h":0.4}`); again != tt.summarised {
 				t.Errorf("before the prune, the summary of %s is\n%s\nwant it summarised again, with its readings, %t", dayOf(0), got, tt.summarised)
 			}
 			if !tt.summarised && !strings.HasPrefix(got, `{"version":5,`) {

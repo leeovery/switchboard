@@ -474,10 +474,21 @@ func (d days) standing(date string, reachOf func(date string) reach) (stands boo
 	case err != nil:
 		return false, nil, err
 	}
-	if stands, err = d.stands(h.Summary, stat); stands {
-		d.remark(h, stat)
+	if stands, err = d.stands(h.Summary, stat); !stands || err != nil {
+		return stands, &h.Summary, err
 	}
-	return stands, &h.Summary, err
+	if !none && h.leavesUnknown() && linesChanged(h.Bytes, bytesOf(stat)) {
+		return false, &h.Summary, nil
+	}
+	d.remark(h, stat)
+	return true, &h.Summary, nil
+}
+
+// A line that comes back can name who asked for use the summary holds as unknown, though the files
+// hold no more lines than it counted. A day compressed, or never marked, shows no such change.
+func linesChanged(was, now Bytes) bool {
+	compressed := was.Compressed == 0 && now.Plain == 0
+	return was != Bytes{} && was != now && !compressed
 }
 
 // none reports a day with neither file.

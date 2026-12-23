@@ -61,7 +61,7 @@ func TestASummaryOfTheNextVersionIsCopiedAgainHoweverFinelyItsFolderKeepsTimes(t
 			keptCoarsely(t, summary(folder, day1), f.precision)
 
 			// As long as before, and stamped a second later.
-			next := []byte(`{"version":7}` + "\n")
+			next := []byte(`{"version":8}` + "\n")
 			writeFile(t, summary(state, day1), next, stampedAt.Add(time.Second))
 			wantResult(t, exportInto(t, state, dir), state, dir, 1, 0)
 			wantCopy(t, summary(folder, day1), next, stampedAt.Add(time.Second))

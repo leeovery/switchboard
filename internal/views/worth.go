@@ -175,6 +175,7 @@ func (w Worth) amount() ledger.Picodollars {
 	return *w.Amount
 }
 
+// nil where none of part is priced, or whole is worth nothing.
 func shareOf(part Worth, whole ledger.Picodollars) *float64 {
 	if part.Amount == nil || whole <= 0 {
 		return nil

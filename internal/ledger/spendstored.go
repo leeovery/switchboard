@@ -107,7 +107,7 @@ func (s storedSpend) spend() Spend {
 	return spend
 }
 
-// A seventh charge fails to compile here until storedBill names it too.
+// A seventh charge fails to compile here until storedBill and Costs name it too.
 var _ = [1]int{}[charges-6]
 
 func storedBillOf(b bill) storedBill {

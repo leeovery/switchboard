@@ -59,6 +59,14 @@ The move onto pools:
 If a config put back from a dotfiles repository still names an old id, the router puts it right as
 it starts. What ids are is in [`switchboard accounts`](commands/accounts.md).
 
+## Days summed up again
+
+Some upgrades change how switchboard sums up a day. When the router first starts on such a version,
+it sums up again every day whose requests it still keeps. It does so once, in the background, and
+goes on routing meanwhile. Until it's done, `history` and an open dashboard take longer to show
+older days. The figures are right once they show. What the router keeps of each day is in
+[The day summary](reference/day-summary.md).
+
 ## Good to know
 
 - Upgrade every Mac that shares a config at the same time. A Mac that moves later joins its tokens

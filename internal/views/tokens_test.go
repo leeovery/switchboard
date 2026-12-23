@@ -21,7 +21,10 @@ var acrossTheWeeksEnd = daysFrom("2026-10-03",
 const (
 	saturdaysTokens = `"input":1000000,"output":100000,"cache_write":200000,"cache_read":3000000,"total":4300000,"worth":7.6`
 	saturdaysSplits = `"by_account":[{"account":"work","label":"work",` + saturdaysTokens + `,"by_model":[{"model":"claude-opus-5-5",` + saturdaysTokens + `}]}],` +
-		`"by_model":[{"model":"claude-opus-5-5","on":["work"],"on_labels":["work"],` + saturdaysTokens + `}]`
+		`"by_model":[{"model":"claude-opus-5-5","on":["work"],"on_labels":["work"],` + saturdaysTokens + `}],` +
+		`"by_asker":[{"asker":"unknown","versions":1,` + saturdaysTokens + `,"share":1}],` +
+		`"by_kind":[{"kind":"cache_read","worth":0.6,"share":0.07894736842105263},{"kind":"cache_write","worth":1,"share":0.13157894736842105},` +
+		`{"kind":"output","worth":2,"share":0.2631578947368421},{"kind":"input","worth":4,"share":0.5263157894736842}]`
 	mondaysRows = `"input":2000005,"output":7,"cache_write":0,"cache_read":0,"total":2000012,"worth":2,"unpriced":["claude-opus-9"],` +
 		`"cost":50.769230769231,"against":0.03939393939393922,"plans":{"known":2,"of":3},` +
 		`"by_account":[{"account":"work","label":"work","input":1000000,"output":0,"cache_write":0,"cache_read":0,"total":1000000,"worth":1,` +
@@ -31,10 +34,12 @@ const (
 		`{"account":"spare","label":"spare","input":5,"output":7,"cache_write":0,"cache_read":0,"total":12,"unpriced":["claude-opus-9"],` +
 		`"by_model":[{"model":"claude-opus-9","input":5,"output":7,"cache_write":0,"cache_read":0,"total":12,"unpriced":["claude-opus-9"]}]}],` +
 		`"by_model":[{"model":"claude-haiku-4-5","on":["side","work"],"on_labels":["side","work"],"input":2000000,"output":0,"cache_write":0,"cache_read":0,"total":2000000,"worth":2},` +
-		`{"model":"claude-opus-9","on":["spare"],"on_labels":["spare"],"input":5,"output":7,"cache_write":0,"cache_read":0,"total":12,"unpriced":["claude-opus-9"]}]`
+		`{"model":"claude-opus-9","on":["spare"],"on_labels":["spare"],"input":5,"output":7,"cache_write":0,"cache_read":0,"total":12,"unpriced":["claude-opus-9"]}],` +
+		`"by_asker":[{"asker":"unknown","versions":2,"input":2000005,"output":7,"cache_write":0,"cache_read":0,"total":2000012,"worth":2,"unpriced":["claude-opus-9"],"share":1}],` +
+		`"by_kind":[{"kind":"input","worth":2,"share":1}]`
 )
 
-func TestTokensIsEachWeeksTokensByKindAccountAndModel(t *testing.T) {
+func TestTokensIsEachWeeksTokensByKindAccountModelAndAsker(t *testing.T) {
 	tests := []struct {
 		name       string
 		days       []ledger.Summary
@@ -72,7 +77,9 @@ func TestTokensIsEachWeeksTokensByKindAccountAndModel(t *testing.T) {
 				`"against":0.467948717948688,"plans":{"known":2,"of":3},` +
 				`"by_account":[{"account":"work","label":"work","input":1000000,"output":0,"cache_write":0,"cache_read":0,"total":1000000,"worth":4,` +
 				`"by_model":[{"model":"claude-opus-5-5","input":1000000,"output":0,"cache_write":0,"cache_read":0,"total":1000000,"worth":4}]}],` +
-				`"by_model":[{"model":"claude-opus-5-5","on":["work"],"on_labels":["work"],"input":1000000,"output":0,"cache_write":0,"cache_read":0,"total":1000000,"worth":4}]}]`,
+				`"by_model":[{"model":"claude-opus-5-5","on":["work"],"on_labels":["work"],"input":1000000,"output":0,"cache_write":0,"cache_read":0,"total":1000000,"worth":4}],` +
+				`"by_asker":[{"asker":"unknown","versions":1,"input":1000000,"output":0,"cache_write":0,"cache_read":0,"total":1000000,"worth":4,"share":1}],` +
+				`"by_kind":[{"kind":"input","worth":4,"share":1}]}]`,
 		},
 	}
 	for _, tt := range tests {

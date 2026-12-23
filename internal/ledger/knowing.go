@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -31,8 +30,8 @@ func (s Summary) made(lines int, held *Summary) Summary {
 func (a AccountDay) knowing(held AccountDay) AccountDay {
 	a = a.pooled(knowingAll(a.poolDays(), held.poolDays(), PoolDay.key, PoolDay.knowing, strings.Compare))
 	a.Work = a.Work.knowing(held.Work)
-	if whole := wholeOf(a.Pools); len(a.Pools) > 1 && !a.covers(whole) {
-		a.Work = whole
+	if len(a.Pools) > 1 {
+		a.Work = a.Work.knowing(wholeOf(a.Pools))
 	}
 	if a.Idle() {
 		a.Pool = held.IdlePool()
@@ -45,15 +44,15 @@ func (a AccountDay) knowing(held AccountDay) AccountDay {
 	return a
 }
 
+// Moves are left out: they count sessions, and one can move in two pools, so only the account's
+// whole has each once.
 func wholeOf(pools []PoolDay) Work {
-	var whole Work
+	works := make([]Work, len(pools))
 	for i, p := range pools {
-		if i == 0 {
-			whole = p.Work
-			continue
-		}
-		whole = mergedWork(whole, p.Work)
+		works[i] = p.Work
 	}
+	whole := mergedWorks(works)
+	whole.MovedOn, whole.MovedOff = 0, 0
 	return whole
 }
 
@@ -154,28 +153,29 @@ func more(n, held *int) *int {
 }
 
 func (m ModelDay) knowing(held ModelDay) ModelDay {
-	m.Hours = hoursKnowing(m, held)
-	m.Upstream, m.NoUsage, m.Unsent = max(m.Upstream, held.Upstream), max(m.NoUsage, held.NoUsage), max(m.Unsent, held.Unsent)
-	m.Checks, m.Counts = max(m.Checks, held.Checks), max(m.Counts, held.Counts)
+	m.Unsent, m.Checks, m.Counts = max(m.Unsent, held.Unsent), max(m.Checks, held.Checks), max(m.Counts, held.Counts)
 	m.SessionIDs = named(m.SessionIDs, held.SessionIDs, held.Sessions)
 	m.Sessions = max(m.Sessions, held.Sessions, len(m.SessionIDs))
-	usage, heldUsage := make(counts), make(counts)
-	usage.add(m.Usage)
-	heldUsage.add(held.Usage)
-	if usage.atLeast(heldUsage); len(usage) > 0 {
-		// A map of counts and maps of them always marshals.
-		m.Usage, _ = json.Marshal(usage)
-	}
+	whole, askers := m.use(), usesOf(m.Askers)
+	askers.atLeast(usesOf(held.Askers))
+	whole.atLeast(held.use())
+	// One asker's lines may be lost and another's filed since.
+	whole.atLeast(askers.whole())
+	m.Hours = hoursKnowing(m, held, whole.upstream)
+	m.Upstream, m.NoUsage, m.Usage, m.Askers = whole.upstream, whole.noUsage, whole.usage.json(), askers.days()
 	return m
 }
 
 // Hours are taken whole from the day with more upstream, never the higher of each hour: they must
-// sum to Upstream.
-func hoursKnowing(m, held ModelDay) *[24]int {
-	if held.Upstream > m.Upstream {
+// sum to Upstream. If its askers came to more than either day had, whose hours those are is unknown.
+func hoursKnowing(m, held ModelDay, upstream int) *[24]int {
+	switch {
+	case upstream == m.Upstream && m.Hours != nil:
+		return m.Hours
+	case upstream == held.Upstream:
 		return held.Hours
 	}
-	return m.Hours
+	return nil
 }
 
 func (m ModelDay) key() modelKey {
@@ -207,6 +207,32 @@ func knowingAll[D any, K comparable](days, held []D, key func(D) K, knowing func
 		all = append(all, byKey[k])
 	}
 	return all
+}
+
+// What comes to nothing is left out.
+func (c counts) less(others []counts) counts {
+	rest := make(counts)
+	for name, v := range c {
+		switch v := v.(type) {
+		case int64:
+			for _, o := range others {
+				n, _ := o[name].(int64)
+				v -= n
+			}
+			if v != 0 {
+				rest[name] = v
+			}
+		case counts:
+			within := make([]counts, len(others))
+			for i, o := range others {
+				within[i], _ = o[name].(counts)
+			}
+			if v = v.less(within); len(v) > 0 {
+				rest[name] = v
+			}
+		}
+	}
+	return rest
 }
 
 func (c counts) atLeast(other counts) {

@@ -64,7 +64,7 @@ func TestVCyclesTokensSplitAndKeepsIt(t *testing.T) {
 		h.keepWritten()
 	}
 	updates := prefs.updates
-	for _, split := range []string{"model", "account+model", "none", "account"} {
+	for _, split := range []string{"model", "account+model", "asker", "none", "account"} {
 		h.model.scroll = 2
 		h.keyed("v")
 		updates++
