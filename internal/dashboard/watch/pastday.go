@@ -57,6 +57,7 @@ func (m Model) readPastDay() (Model, tea.Cmd) {
 	}
 }
 
+// Dropped if the dial has left the day since.
 func (m Model) pastDayRead(msg pastDayReadMsg) Model {
 	m.pastDay.reading = ""
 	if date, gone, ok := m.period.Day(m.now(), m.cfg.WeekStarts); ok && gone && date == msg.date {
@@ -98,6 +99,7 @@ func (m Model) hoursWaited(now time.Time) Model {
 	return m
 }
 
+// The tail is followed for this till it has read the lines of the day it owes.
 func (m Model) pastDayTailed(now time.Time) bool {
 	date, wanted := m.pastDayWanted(now)
 	return wanted && (m.pastDay.date == date && m.pastDay.early || m.hoursFold(now).Tailed())

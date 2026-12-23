@@ -53,6 +53,7 @@ func (m Model) askPastLately() (Model, tea.Cmd) {
 	}
 }
 
+// Dropped if the dial has stepped to another last day since.
 func (m Model) pastLatelyRead(msg pastLatelyReadMsg) (Model, tea.Cmd) {
 	again := m.pastLately.again
 	m.pastLately.reading, m.pastLately.again = time.Time{}, false

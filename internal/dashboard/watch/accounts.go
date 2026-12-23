@@ -60,6 +60,7 @@ func (m Model) accountsToday() bool {
 	return day && !gone && m.accountsHourly()
 }
 
+// Not Tokens, which reads only the days held.
 func (m Model) accountsHourly() bool {
 	return m.shownView() == dashboard.Accounts && m.accounts.shown.View() != dashboard.AccountsTokens
 }
@@ -127,6 +128,8 @@ func (m Model) tokensBuilt(now time.Time, past views.Past, of builtOf) Model {
 	return m
 }
 
+// The columns and the list are scrolled afresh here, as the frame may be smaller
+// than the one they were last scrolled in.
 func (t accountsTab) standing(f dashboard.Frame) dashboard.AccountsShown {
 	s := t.shown
 	s.Page, s.Tokens, s.Lately, s.LatelyHeld = t.stood, t.tokens, t.lately.sentences, t.lately.told()

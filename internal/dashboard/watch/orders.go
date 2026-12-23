@@ -17,8 +17,10 @@ var errOrdering = errors.New("the router is still carrying out the last order")
 
 type orderedMsg struct {
 	order order
-	card  int
-	err   error
+	// The card that gave the order, which may have closed since, or given way to
+	// another.
+	card int
+	err  error
 }
 
 // With no accounts, sessions are routed on their merits again. With a session,

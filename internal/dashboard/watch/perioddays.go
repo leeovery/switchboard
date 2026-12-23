@@ -12,6 +12,7 @@ import (
 	"github.com/leeovery/switchboard/internal/views"
 )
 
+// One read of the period serves both Projects and the List.
 type periodDays struct {
 	// days is of the days before today, from the start of from. It's nil till a
 	// read lands.
