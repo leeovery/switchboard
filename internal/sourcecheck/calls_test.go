@@ -11,20 +11,12 @@ import (
 	"github.com/leeovery/switchboard/internal/sourcecheck"
 )
 
-// wordFix is the fix the fixture's rule gives a call that words a value.
 const wordFix = "word it as its owner does"
 
-// worded says how a call of the function named breaks the fixture's rule,
-// and valued how using it as a value does, where the rule says so apart.
 func worded(name string) string { return name + " words a value of its own; " + wordFix }
 
 func valued(name string) string { return name + " is used as a value; " + wordFix }
 
-// callsRule is the fixture's rule: no time worded by a constant layout but a
-// date key's or a wire stamp's; no value of time.Duration, a float or
-// money.Picodollars given to fmt; no float worded by strconv, whatever it's
-// given, and its use as a value said as such; and no cut of a stubbed
-// package's, in drawn alone.
 func callsRule() sourcecheck.Rule {
 	keys := []string{time.DateOnly, time.RFC3339}
 	operand := sourcecheck.OperandOf("time.Duration", "float32", "float64", "example.com/fixture/internal/money.Picodollars")
@@ -72,15 +64,6 @@ func TestACheckJudgesEachCallByWhatItsGiven(t *testing.T) {
 	}
 }
 
-// callsFixture is a module of a type of money and two packages. drawn has a
-// file of times worded by layouts: constant, named, known only at run time,
-// and allowed, through the method, its method expression and parentheses; a
-// file of what's given to fmt: each banned type, a type defined as a float,
-// an untyped constant, types allowed, and a function the rule doesn't name; a
-// file of what the rule names used as values, a call it bans whatever it's
-// given, and a stubbed package's; and a file of functions allowed to break
-// the rule, one of which keeps it. words cuts with the stubbed package,
-// banned in drawn alone, and words a float with strconv.
 var callsFixture = map[string]string{
 	"go.mod": "module example.com/fixture\n",
 	"internal/money/money.go": `package money
@@ -180,10 +163,6 @@ func words(f float64, text string) []any {
 `,
 }
 
-// Callee names each function called, a method by its receiver's type, a
-// generic type's by its type parameters, and gives its arguments as Breaks
-// judges them: of a method expression, less the receiver; of what's no
-// function, as a conversion, no name.
 func TestCalleeNamesWhatsCalledAndItsArguments(t *testing.T) {
 	root := sourcecheck.WriteModule(t, map[string]string{
 		"go.mod": "module example.com/fixture\n",

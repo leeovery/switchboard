@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// ModulePath is the path of the module at root, as its go.mod declares it.
 func ModulePath(t *testing.T, root string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
@@ -26,8 +25,6 @@ func ModulePath(t *testing.T, root string) string {
 	return ""
 }
 
-// ModuleRoot is the module's root: the directory above the test's package's,
-// where go test runs its tests, that holds go.mod.
 func ModuleRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -46,9 +43,7 @@ func ModuleRoot(t *testing.T) string {
 	}
 }
 
-// Packages are the directories of the packages of the module at root, by path
-// from the root, with slashes, in their paths' order: each directory holding
-// a Go file but a test's, but those the go command passes over.
+// Packages are the directories, from the root with slashes, that hold a non-test Go file.
 func Packages(t *testing.T, root string) []string {
 	t.Helper()
 	dirs := make(map[string]bool)
@@ -71,15 +66,11 @@ func Packages(t *testing.T, root string) []string {
 	return slices.Sorted(maps.Keys(dirs))
 }
 
-// PassedOver reports whether the go command passes over the directory with
-// the given name, and all under it: testdata, vendor, and one whose name
-// starts with a dot or an underscore.
+// PassedOver reports a directory the go command skips.
 func PassedOver(name string) bool {
 	return name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
 }
 
-// WriteModule writes files, by path from the root, into a new directory, and
-// returns it.
 func WriteModule(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -95,7 +86,6 @@ func WriteModule(t *testing.T, files map[string]string) string {
 	return root
 }
 
-// ReportEach fails the test with each problem.
 func ReportEach(t *testing.T, problems []string) {
 	t.Helper()
 	for _, problem := range problems {
