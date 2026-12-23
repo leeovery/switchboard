@@ -18,17 +18,13 @@ import (
 )
 
 func TestRemoveTakesTheRecordUnlessItsTheTokensOnlyCopyOrAnothersToken(t *testing.T) {
-	// held is what the token's file holds: shaped like a token, as a token
-	// at the record's path, but for the token being removed, is left.
+	// held is shaped like a token, as a token at the record's path is left.
 	const held = "sk-ant-oat01-fake_token-shaped\n"
 	tests := []struct {
 		name string
-		// put puts the token file at token and the record at record, beside
-		// it, and returns the file elsewhere either leads to, if any.
+		// put returns the file elsewhere that either leads to, if any.
 		put func(t *testing.T, token, record string) string
-		// wantRecord is whether the record's path is there still, wantWarned
-		// whether a warning says why, and wantGone whether Remove says the
-		// name the token file led to went with it.
+		// wantGone is whether Remove says the name the token file led to went with it.
 		wantRecord, wantWarned, wantGone bool
 	}{
 		{name: "the token file a link to the record", wantRecord: true, put: func(t *testing.T, token, record string) string {
@@ -184,8 +180,7 @@ func TestTightenTouchesNothingButTheAccountsRecords(t *testing.T) {
 	state := filepath.Join(t.TempDir(), "state")
 	store := tokens.NewStore(state, os.Getuid())
 	mkdirPrivate(t, store.Dir())
-	// Each name ending in .taken, as no id does, and what reading it as one
-	// would have led to, outside the tokens directory.
+	// No id holds a '.', so these aren't records.
 	odd := []string{".taken", "..taken", "...taken", "work.old.taken"}
 	outside := []string{store.Dir() + ".taken", state + ".taken"}
 	for _, name := range odd {
@@ -194,7 +189,6 @@ func TestTightenTouchesNothingButTheAccountsRecords(t *testing.T) {
 	for _, path := range outside {
 		writeFile(t, path, workRecord, 0o644)
 	}
-	// A record by a second name of a file elsewhere.
 	elsewhere := filepath.Join(t.TempDir(), "kept")
 	writeFile(t, elsewhere, workRecord, 0o644)
 	if err := os.Link(elsewhere, store.Path("side")+".taken"); err != nil {
@@ -333,10 +327,7 @@ func TestWritesAtOnceKeepEachTokensDate(t *testing.T) {
 func TestARecordByALinkReadableByOthersKeepsItsDates(t *testing.T) {
 	sidePair := "taken 2026-10-28T09:30:00Z\nsha256 " + sumOf("test-token-side") + "\n"
 	links := []struct {
-		name string
-		// link names the file elsewhere at path, as its record, and check
-		// checks what's at each once the token is written: elsewhere, which
-		// held was, and the record, which should hold want.
+		name  string
 		link  func(t *testing.T, elsewhere, path string)
 		check func(t *testing.T, elsewhere, path, was, want string)
 	}{
@@ -365,8 +356,7 @@ func TestARecordByALinkReadableByOthersKeepsItsDates(t *testing.T) {
 		},
 	}
 	restored := []struct {
-		name string
-		// was is the copy, and want the record once the token's written.
+		name      string
 		was, want string
 	}{
 		{name: "the token after another", was: sidePair + workRecord, want: workRecord + sidePair},
@@ -378,7 +368,6 @@ func TestARecordByALinkReadableByOthersKeepsItsDates(t *testing.T) {
 				store := tokens.NewStore(t.TempDir(), os.Getuid())
 				path := store.Path("work") + ".taken"
 				mkdirPrivate(t, store.Dir())
-				// Restored as a dotfiles checkout leaves it, readable by others.
 				elsewhere := filepath.Join(t.TempDir(), "dotfiles", "work.taken")
 				writeFile(t, elsewhere, r.was, 0o644)
 				l.link(t, elsewhere, path)
@@ -400,12 +389,8 @@ func TestARecordByALinkReadableByOthersKeepsItsDates(t *testing.T) {
 func TestWriteLeavesWhatALinkLeadsToThatIsntARecordToGoBy(t *testing.T) {
 	tests := []struct {
 		name string
-		// put puts the record at record, a link, and returns where it leads,
-		// with what's there and its mode, a mode of 0 where nothing is, and
-		// holds "" where what's there isn't a file.
-		put func(t *testing.T, store tokens.Store, record string) (target, holds string, mode fs.FileMode)
-		// another is set where the store's user is another than the one
-		// whose files these are.
+		// put returns a mode of 0 where the link leads to nothing, and holds "" where it isn't a file.
+		put     func(t *testing.T, store tokens.Store, record string) (target, holds string, mode fs.FileMode)
 		another bool
 	}{
 		{name: "another account's token", put: func(t *testing.T, store tokens.Store, record string) (string, string, fs.FileMode) {
@@ -500,10 +485,7 @@ func TestWriteNeverWritesARecordOverAnotherAccountsFile(t *testing.T) {
 	personalRecord := "taken 2026-10-01T00:00:00Z\nsha256 " + sumOf("test-token-personal") + "\n"
 	tests := []struct {
 		name string
-		// put puts personal's files, and work's record at record, given the
-		// path of personal's token file, and returns personal's record's
-		// path, where it has one, and what the file it leads to holds.
-		put func(t *testing.T, personal, record string) (personalRecord, holds string)
+		put  func(t *testing.T, personal, record string) (personalRecord, holds string)
 	}{
 		{name: "another account's token file a link to the record's own path", put: func(t *testing.T, personal, record string) (string, string) {
 			writeFile(t, record, "test-token-personal\n", 0o600)
@@ -575,8 +557,6 @@ func TestWriteNeverWritesARecordOverAnotherAccountsFile(t *testing.T) {
 
 func TestWriteLeavesARecordHoldingATokenAtItsOwnPath(t *testing.T) {
 	const shaped = "sk-ant-oat01-fake_token-shaped"
-	// removed puts a token at path, which a token file led to, and has the
-	// account removed, which leaves it.
 	removed := func(t *testing.T, store tokens.Store, path string) string {
 		writeFile(t, path, shaped+"\n", 0o600)
 		symlink(t, path, store.Path("work"))
@@ -586,18 +566,11 @@ func TestWriteLeavesARecordHoldingATokenAtItsOwnPath(t *testing.T) {
 		return shaped + "\n"
 	}
 	tests := []struct {
-		name string
-		// put puts what's at the record's own path, given the store, and
-		// returns what it holds; mode is the mode it's given then, and
-		// wantMode its mode after.
+		name           string
 		put            func(t *testing.T, store tokens.Store, path string) string
 		mode, wantMode fs.FileMode
-		// another is set where the store's user is another than the one
-		// whose file it is.
-		another bool
-		// wantLeft is whether it's left as it was, else replaced by the
-		// record of the token written, and why says why it's left, where
-		// that isn't that it holds a token.
+		another        bool
+		// why is "" where it's left for holding a token.
 		wantLeft bool
 		why      string
 	}{
@@ -677,8 +650,6 @@ func TestWriteLeavesWhereTheRecordGoesWhenAnotherLeadsThere(t *testing.T) {
 	sep := string(filepath.Separator)
 	tests := []struct {
 		name string
-		// link returns the text of a link that leads to record, in the
-		// tokens directory dir.
 		link func(t *testing.T, dir, record string) string
 	}{
 		{name: "a link", link: func(_ *testing.T, _, record string) string { return record }},
@@ -695,8 +666,6 @@ func TestWriteLeavesWhereTheRecordGoesWhenAnotherLeadsThere(t *testing.T) {
 			store := tokens.NewStore(t.TempDir(), os.Getuid())
 			mkdirPrivate(t, store.Dir())
 			record := store.Path("work") + ".taken"
-			// Personal's token file a link to where work's record would go,
-			// before its token's written there.
 			link := tt.link(t, store.Dir(), record)
 			symlink(t, link, store.Path("personal"))
 
@@ -753,11 +722,8 @@ func TestWriteLeavesATokenWhoseLinkGoesBackOutOfADirectoryThatIsntThere(t *testi
 func TestRemoveLeavesWhatWriteLeavesWhereTheRecordGoes(t *testing.T) {
 	const shaped = "sk-ant-oat01-fake_token-shaped"
 	tests := []struct {
-		name string
-		// put puts what's at the record's own path, given the store, and
-		// returns what it holds.
-		put func(t *testing.T, store tokens.Store, path string) string
-		// wantLeft is whether it's left, and why the warning says why.
+		name     string
+		put      func(t *testing.T, store tokens.Store, path string) string
 		wantLeft bool
 		why      string
 	}{
@@ -865,8 +831,7 @@ func TestWriteLeavesARecordOfAnotherUsersItCantOpen(t *testing.T) {
 		t.Skip("root reads any file")
 	}
 	log := logstest.Capture(t)
-	// The store's user is another than the one the record is made by, as of
-	// one root wrote, which the user can't open, and which may hold a token.
+	// Another uid stands in for a file root wrote.
 	store := tokens.NewStore(t.TempDir(), os.Getuid()+1)
 	writeFile(t, store.Path("work")+".taken", workRecord, 0o200)
 
@@ -884,7 +849,6 @@ func TestWriteLeavesARecordOfAnotherUsersItCantOpen(t *testing.T) {
 	}
 }
 
-// checkFile checks the file at path holds want, with mode.
 func checkFile(t *testing.T, path, want string, mode fs.FileMode) {
 	t.Helper()
 	if data, err := os.ReadFile(path); err != nil || string(data) != want {
@@ -893,7 +857,6 @@ func checkFile(t *testing.T, path, want string, mode fs.FileMode) {
 	checkMode(t, path, mode)
 }
 
-// symlink puts a link at path to target.
 func symlink(t *testing.T, target, path string) {
 	t.Helper()
 	if err := os.Symlink(target, path); err != nil {

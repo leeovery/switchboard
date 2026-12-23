@@ -16,13 +16,10 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// workSum is the SHA-256 hash of workToken, in hex, as a record holds it.
 var workSum = sumOf(workToken)
 
-// workRecord is the record of workToken, taken at taken, as its file holds it.
 var workRecord = "taken 2026-10-27T09:30:00Z\nsha256 " + workSum + "\n"
 
-// recordTaken is a record of workToken, taken at the time given.
 func recordTaken(at string) string {
 	return "taken " + at + "\nsha256 " + workSum + "\n"
 }
@@ -54,7 +51,6 @@ func TestWriteRecordsWhenTheTokenWasTaken(t *testing.T) {
 	}
 }
 
-// given is a token given at a time, as Write is given it.
 type given struct {
 	secret string
 	at     time.Time
@@ -65,8 +61,7 @@ func TestATokensDateNeverMoves(t *testing.T) {
 	tests := []struct {
 		name  string
 		given []given
-		// want is when each token was taken, as the record says once they're
-		// given, by the token: zero where it says nothing of one.
+		// A zero time in want is a token the record says nothing of.
 		want map[string]time.Time
 	}{
 		{
@@ -143,16 +138,11 @@ func TestARecordHoldsTheLatestTokenFirst(t *testing.T) {
 	}
 }
 
-// A plain file at the record's own path is made private before it's read, so
-// it's read as a private record; one reached through a link or by a second
-// name, which is read as one others can read, is in
-// TestARecordByALinkReadableByOthersKeepsItsDates.
 func TestARecordRestoredReadableByOthersIsMadePrivateBeforeItsRead(t *testing.T) {
 	later := taken.Add(48 * time.Hour)
 	tests := []struct {
 		name string
 		mode fs.FileMode
-		// want is the token's date once it's given again, later.
 		want time.Time
 	}{
 		{name: "readable by others, made private, its dates kept", mode: 0o644, want: taken},
@@ -182,7 +172,6 @@ func TestARecordRestoredReadableByOthersIsMadePrivateBeforeItsRead(t *testing.T)
 func TestTightenMakesTheRecordsPrivate(t *testing.T) {
 	tests := []struct {
 		name string
-		// put puts the record at path, which want is its mode after.
 		put  func(t *testing.T, path string)
 		want fs.FileMode
 	}{
@@ -198,7 +187,6 @@ func TestTightenMakesTheRecordsPrivate(t *testing.T) {
 			mkdirPrivate(t, store.Dir())
 			path := store.Path("work") + ".taken"
 			tt.put(t, path)
-			// Another account's, alike.
 			tt.put(t, store.Path("side")+".taken")
 
 			if _, _, err := store.Tighten(); err != nil {
@@ -226,7 +214,6 @@ func TestTightenLeavesWhereARecordsLinkLeads(t *testing.T) {
 	checkMode(t, target, 0o644)
 }
 
-// recordFile puts a file holding workRecord at path, with mode.
 func recordFile(mode fs.FileMode) func(t *testing.T, path string) {
 	return func(t *testing.T, path string) {
 		t.Helper()
@@ -234,7 +221,6 @@ func recordFile(mode fs.FileMode) func(t *testing.T, path string) {
 	}
 }
 
-// sumOf is the SHA-256 hash of secret, in hex.
 func sumOf(secret string) string {
 	s := sha256.Sum256([]byte(secret))
 	return hex.EncodeToString(s[:])
@@ -242,12 +228,9 @@ func sumOf(secret string) string {
 
 func TestTakenIsntKnownOfAnotherToken(t *testing.T) {
 	tests := []struct {
-		name string
-		// replace has the account's token file hold the token given, in place
-		// of the one written with the record.
+		name    string
 		replace func(t *testing.T, store tokens.Store, secret string)
-		// want is when the token that replaced it was taken: zero where that
-		// isn't known.
+		// want is zero where the date isn't known.
 		want time.Time
 	}{
 		{name: "by switchboard, which records it", replace: func(t *testing.T, store tokens.Store, secret string) {
@@ -282,15 +265,12 @@ func TestTakenIsntKnownFromAnUnusableRecord(t *testing.T) {
 	)
 	tests := []struct {
 		name string
-		// put puts what's at the record's path, when it's given; otherwise a
-		// file holding content, with mode, unless mode is zero.
-		put     func(t *testing.T, path string)
-		content string
-		mode    fs.FileMode
-		// otherUser has the record be another user's than the store's.
+		// put is used if given, else a file of content and mode. A zero mode leaves no file.
+		put       func(t *testing.T, path string)
+		content   string
+		mode      fs.FileMode
 		otherUser bool
-		// wantErr is why Taken doesn't know, %s standing for the record's
-		// path: "" where it knows.
+		// wantErr is "" where Taken knows; %s stands for the record's path.
 		wantErr string
 	}{
 		{name: "a record of the token", content: workRecord, mode: 0o600},
@@ -380,9 +360,7 @@ func TestAnUnusableRecordLeavesTheTokenUsable(t *testing.T) {
 func TestWriteKeepsTheTokenWhenItCantRecordIt(t *testing.T) {
 	tests := []struct {
 		name string
-		// put puts what keeps the record from being written, given the
-		// paths of the token file and the record.
-		put func(t *testing.T, token, record string)
+		put  func(t *testing.T, token, record string)
 	}{
 		{name: "a directory where the record goes", put: func(t *testing.T, _, record string) {
 			writeFile(t, filepath.Join(record, "kept"), "kept", 0o600)
@@ -428,7 +406,6 @@ func TestWriteKeepsTheTokenWhenItCantRecordIt(t *testing.T) {
 
 func TestWriteRecordsThroughALink(t *testing.T) {
 	store := tokens.NewStore(t.TempDir(), os.Getuid())
-	// The record, a link to a record kept elsewhere, as by a dotfiles step.
 	side := "taken 2026-10-01T00:00:00Z\nsha256 " + sumOf("test-token-side") + "\n"
 	target := filepath.Join(t.TempDir(), "secrets", "work.taken")
 	writeFile(t, target, side, 0o600)
@@ -445,7 +422,6 @@ func TestWriteRecordsThroughALink(t *testing.T) {
 	}
 }
 
-// checkLink checks path is a link still, leading to target.
 func checkLink(t *testing.T, path, target string) {
 	t.Helper()
 	if got, err := os.Readlink(path); err != nil || got != target {
@@ -476,7 +452,6 @@ func TestRemoveTakesARecordsLinkAlone(t *testing.T) {
 
 func TestRemoveKeepsTheRecordOfATokenItCantRemove(t *testing.T) {
 	store := tokens.NewStore(t.TempDir(), os.Getuid())
-	// A directory, with something in it, where the token file goes.
 	writeFile(t, filepath.Join(store.Path("work"), "kept"), "kept", 0o600)
 	writeFile(t, store.Path("work")+".taken", workRecord, 0o600)
 
@@ -488,8 +463,6 @@ func TestRemoveKeepsTheRecordOfATokenItCantRemove(t *testing.T) {
 	}
 }
 
-// linkToRecord puts a link at path to a file elsewhere, holding workRecord,
-// with mode.
 func linkToRecord(mode fs.FileMode) func(t *testing.T, path string) {
 	return func(t *testing.T, path string) {
 		t.Helper()
@@ -501,7 +474,6 @@ func linkToRecord(mode fs.FileMode) func(t *testing.T, path string) {
 	}
 }
 
-// manyPairs is a record of n tokens, none of them workToken.
 func manyPairs(n int) string {
 	var b strings.Builder
 	for i := range n {

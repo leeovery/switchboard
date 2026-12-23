@@ -10,18 +10,9 @@ import (
 	"github.com/leeovery/switchboard/internal/filelock"
 )
 
-// Give gives the account with the id to the token file of the account with
-// the id from: to's token file a link leading to from's, by its name, so the
-// token reads the same by either id, and a token written by either is
-// written to the one file, as Write writes through a link. So a router going
-// by either id finds the account's token, till Drop moves from's file onto
-// to's name, and the two make a rename that never leaves the token unnamed.
-// The record of when the token was taken stays from's alone till then, so a
-// token written by to meanwhile is recorded as to's own, as a record that's
-// a second name of another account's is never written. A token file to has
-// already is made afresh where it isn't that link, as from's is the one
-// there to go by; where from has none, nothing's given. It holds the tokens
-// directory's lock, as Write does.
+// Give makes to's token file a link to from's, so a router going by either id finds the token, and
+// a write by either reaches one file, until Drop renames from's onto to. The record stays from's
+// till then.
 func (s Store) Give(from, to string) error {
 	defer filelock.TakeDir(s.dir)()
 	if err := give(s.Path(from), s.Path(to)); err != nil {
@@ -30,15 +21,8 @@ func (s Store) Give(from, to string) error {
 	return nil
 }
 
-// Drop takes away the name of the token file of the account with the id
-// from, moving what it names, a file or a link of the user's own, onto the
-// name Give gave the account with the id to, in place of the link it made
-// there, so to's holds whatever was written by either id since; and takes
-// away from's record of when its token was taken, moving it onto to's where
-// to has none, as where to has one, it's of a token written by to since.
-// Where to's token file isn't that link any more, as where what's at to was
-// written afresh, from's token file and record are left, with a warning. It
-// holds the tokens directory's lock, as Write does.
+// Drop moves from's token file and record onto to's names. If to's file is no longer the link Give
+// made, from's are left. A record to already has is kept, being of a token written since.
 func (s Store) Drop(from, to string) error {
 	defer filelock.TakeDir(s.dir)()
 	moved, err := drop(s.Path(from), s.Path(to))
@@ -54,7 +38,6 @@ func (s Store) Drop(from, to string) error {
 	return nil
 }
 
-// give gives the name to to what's at from, as Give says.
 func give(from, to string) error {
 	if there, err := present(from); err != nil || !there {
 		return err
@@ -74,8 +57,6 @@ func give(from, to string) error {
 	return nil
 }
 
-// drop moves what's at from onto to, where to is the link Give made,
-// reporting whether it did, or there was nothing at from to move.
 func drop(from, to string) (bool, error) {
 	if there, err := present(from); err != nil || !there {
 		return err == nil, err
@@ -89,8 +70,6 @@ func drop(from, to string) (bool, error) {
 	return true, nil
 }
 
-// dropRecord takes away the record at from, moving it onto to where nothing's
-// there, as Drop says.
 func dropRecord(from, to string) error {
 	there, err := present(to)
 	switch {
@@ -107,8 +86,6 @@ func dropRecord(from, to string) error {
 	return err
 }
 
-// present reports whether anything's at path, not followed where it's a
-// link.
 func present(path string) (bool, error) {
 	_, err := os.Lstat(path)
 	switch {
@@ -120,8 +97,6 @@ func present(path string) (bool, error) {
 	return true, nil
 }
 
-// linked reports whether to is the link Give makes, leading to from by its
-// name in the directory both are in.
 func linked(from, to string) bool {
 	dest, err := os.Readlink(to)
 	return err == nil && dest == filepath.Base(from)
