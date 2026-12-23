@@ -13,12 +13,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// newPoolCard is the new pool card, open over the add card or the edit card
-// that opened it, as the screen holds it: its label and its directories, as
-// typed, one at least; the row chosen, its label's, a directory's, or past
-// the last, + another directory; where setup refused a value, which, of the
-// directories the one at dir among them, and why; and whether it's being
-// checked, when it takes no key.
 type newPoolCard struct {
 	label    entry
 	dirs     []entry
@@ -29,9 +23,6 @@ type newPoolCard struct {
 	checking bool
 }
 
-// newPoolOpened is the new pool card as it opens: holding the new pool held,
-// where there's one, as it was given, else empty, with a directory to type;
-// its label chosen.
 func newPoolOpened(held *accounts.NewPool) *newPoolCard {
 	c := &newPoolCard{}
 	if held != nil {
@@ -46,13 +37,10 @@ func newPoolOpened(held *accounts.NewPool) *newPoolCard {
 	return c
 }
 
-// another is the row of + another directory, past the directories.
 func (c newPoolCard) another() int {
 	return len(c.dirs) + 1
 }
 
-// typedIn is the text field chosen, the label's or a directory's: nil where
-// + another directory is.
 func (c *newPoolCard) typedIn() (*entry, setup.Field, int) {
 	switch {
 	case c.chosen == 0:
@@ -63,8 +51,6 @@ func (c *newPoolCard) typedIn() (*entry, setup.Field, int) {
 	return nil, setup.NoField, 0
 }
 
-// retyped has the text field chosen hold now, why setup refused its value
-// unsaid once that's changed.
 func (c newPoolCard) retyped(now entry) newPoolCard {
 	field, of, dir := c.typedIn()
 	if field == nil {
@@ -77,8 +63,6 @@ func (c newPoolCard) retyped(now entry) newPoolCard {
 	return c
 }
 
-// pressed is the card once key is pressed in its row chosen, reporting false
-// for a key it doesn't take: a text field's, as entry has them.
 func (c newPoolCard) pressed(key tea.KeyPressMsg) (newPoolCard, bool) {
 	field, _, _ := c.typedIn()
 	if field == nil {
@@ -88,8 +72,6 @@ func (c newPoolCard) pressed(key tea.KeyPressMsg) (newPoolCard, bool) {
 	return c.retyped(now), ok
 }
 
-// pasted is the card with text pasted into its row chosen, where it's a
-// text field.
 func (c newPoolCard) pasted(text string) newPoolCard {
 	if field, _, _ := c.typedIn(); field != nil {
 		return c.retyped(field.pasted(text))
@@ -97,9 +79,7 @@ func (c newPoolCard) pasted(text string) newPoolCard {
 	return c
 }
 
-// pool is the pool the card gives, its label as typed, and each directory
-// typed, trimmed, those left empty passed over; and the place among the
-// card's directories of each it gives.
+// pool skips empty directories: the second result is each given one's place on the card.
 func (c newPoolCard) pool() (accounts.NewPool, []int) {
 	pool := accounts.NewPool{Label: c.label.value()}
 	var at []int
@@ -111,7 +91,6 @@ func (c newPoolCard) pool() (accounts.NewPool, []int) {
 	return pool, at
 }
 
-// drawn is the card as dashboard.Setup draws it.
 func (c newPoolCard) drawn() *dashboard.SetupNewPoolCard {
 	dirs := make([]dashboard.Field, len(c.dirs))
 	for i, d := range c.dirs {
@@ -123,12 +102,6 @@ func (c newPoolCard) drawn() *dashboard.SetupNewPoolCard {
 	}
 }
 
-// newPoolPressed acts on a key at the new pool card: esc closes it, back to
-// the card that opened it, holding what it held; tab chooses the next row,
-// the first after the last; enter on + another directory adds a directory
-// to type, chosen, and elsewhere has setup check the pool, with CheckPool,
-// the card taking no key till it's checked; and the row chosen takes the
-// keys it takes, as newPoolCard.pressed has them.
 func (m Model) newPoolPressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	card := *m.newPool
 	switch key.String() {
@@ -156,15 +129,12 @@ func (m Model) newPoolPressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// poolCheckedMsg is what CheckPool answered, checking the new pool card's
-// pool: the pool as it passed, or why it failed.
 type poolCheckedMsg struct {
 	pool    accounts.NewPool
 	checked setup.CheckedPool
 	err     error
 }
 
-// checkPool is the job that checks the pool given, with CheckPool.
 func checkPool(steps Steps, pool accounts.NewPool) job {
 	return func(context.Context) tea.Msg {
 		checked, err := steps.CheckPool(pool)
@@ -172,13 +142,6 @@ func checkPool(steps Steps, pool accounts.NewPool) job {
 	}
 }
 
-// poolChecked takes in what CheckPool answered, while the new pool card is
-// open: where setup refused a value, why, said under its row, the card
-// staying open; where it failed otherwise, the step failed, not checked,
-// every card closed; else the card closed, and the card that opened it
-// holding the pool, chosen, its directories as the config would write them,
-// so its hint and its warning name them alike, with those that aren't on
-// this Mac.
 func (m Model) poolChecked(msg poolCheckedMsg) (Model, tea.Cmd) {
 	if m.newPool == nil {
 		return m, nil

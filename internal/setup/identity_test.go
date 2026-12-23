@@ -14,23 +14,15 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// recordedBefore is when the accounts the tests' records have were added,
-// and the removed ones removed.
 var recordedBefore = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 
-// spareRemoved is an account removed before switchboard made ids, its
-// organization not known; otherRemoved one removed, of an organization
-// known.
 var (
 	spareRemoved = identity.Entry{ID: "h7c2", Label: "Spare", Added: recordedBefore, Removed: recordedBefore, Was: "spare"}
 	otherRemoved = identity.Entry{ID: "m2x7", Organization: "org-other", Label: "Old", Added: recordedBefore, Removed: recordedBefore}
 )
 
-// withTeam is doneConfig with team, labelled Team, configured under an id
-// switchboard made.
 const withTeam = doneConfig + "\n[[account]]\nid    = \"k3f9\"\nlabel = \"Team\"\n"
 
-// writeRecord writes the accounts record, holding the accounts given.
 func (w *world) writeRecord(t *testing.T, entries ...identity.Entry) {
 	t.Helper()
 	err := w.record().Update(func(r *identity.Record) error {
@@ -42,8 +34,6 @@ func (w *world) writeRecord(t *testing.T, entries ...identity.Entry) {
 	}
 }
 
-// noteFirst notes the pool with the given id as the first in the accounts
-// record, as the move to pools notes it.
 func (w *world) noteFirst(t *testing.T, id string) {
 	t.Helper()
 	err := w.record().Update(func(r *identity.Record) error {
@@ -55,7 +45,6 @@ func (w *world) noteFirst(t *testing.T, id string) {
 	}
 }
 
-// readRecord returns the accounts the record holds.
 func (w *world) readRecord(t *testing.T) []identity.Entry {
 	t.Helper()
 	r, err := w.record().Read()
@@ -65,11 +54,6 @@ func (w *world) readRecord(t *testing.T) []identity.Entry {
 	return r.Accounts
 }
 
-// A token made to add an account is saved, or not, as its organization
-// says, as accounts add has it: a removed account's comes back under its id;
-// a configured account's is refused, naming it by its label; and where the
-// organization doesn't settle which account it is, the token's held, given
-// back to copy should setup go, for the user to say, nothing written.
 func TestMakeTokenToAddDecidesByTheOrganization(t *testing.T) {
 	personalID := derivedID("org-personal")
 	tests := []struct {
@@ -78,10 +62,8 @@ func TestMakeTokenToAddDecidesByTheOrganization(t *testing.T) {
 		record       []identity.Entry
 		organization string
 		want         setup.Tokened
-		// wantAsked is the question asked, at TokenAsked.
-		wantAsked accounts.Question
-		// wantRecord is the record once it's saved.
-		wantRecord []identity.Entry
+		wantAsked    accounts.Question
+		wantRecord   []identity.Entry
 	}{
 		{
 			name:         "a removed account's, back under its id",
@@ -149,9 +131,6 @@ func TestMakeTokenToAddDecidesByTheOrganization(t *testing.T) {
 	}
 }
 
-// A token pasted to add an account whose organization doesn't settle which
-// it is, is held as a made one is, but not given back to copy, as it was
-// copied to be pasted.
 func TestPasteTokenToAddAsksAsAMadeOneDoes(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -166,18 +145,13 @@ func TestPasteTokenToAddAsksAsAMadeOneDoes(t *testing.T) {
 	}
 }
 
-// Answer adds the account the asked token is for as the user says: a new
-// account under the id its organization derives; one of the choices under
-// its id, its organization recorded; and, where the answer's one the token
-// can't be, as one configured since it was asked, asks afresh, of the
-// accounts it may be now, saving nothing.
 func TestAnswerAddsTheAccountAsTheUserSays(t *testing.T) {
 	personalID := derivedID("org-personal")
 	spareConfigured := "\n[[account]]\nid    = \"h7c2\"\nlabel = \"Spare\"\n"
 	tests := []struct {
 		name   string
 		answer accounts.Answer
-		// meanwhile is what's added to the config once the token's asked.
+		// meanwhile is added to the config once the token's asked.
 		meanwhile  string
 		wantID     string
 		wantAsked  *accounts.Question
@@ -244,11 +218,6 @@ func TestAnswerAddsTheAccountAsTheUserSays(t *testing.T) {
 	}
 }
 
-// An answer that can't be saved gives a token made back to copy, as it
-// lasts a year on the account, as MakeToken does one it can't save, logged
-// by the label of the account it was to add, as it has no id; a token
-// pasted, still the user's, fails as it is. A save begun is a save, however
-// the caller's context ends.
 func TestAnAnswerThatCantBeSaved(t *testing.T) {
 	takenMeanwhile := "\n[[account]]\nid    = \"k3f9\"\nlabel = \"PERSONAL\"\n"
 	ask := func(t *testing.T, w *world, r tokenRig, pasted bool) *setup.Asked {
@@ -344,11 +313,6 @@ func TestAnAnswerThatCantBeSaved(t *testing.T) {
 	})
 }
 
-// A token replacing an account's must be for the account's organization, as
-// the accounts record has it, made or pasted: another's is refused, saving
-// nothing, naming the account the record has of it, where the account's own
-// isn't known; as another account's subscription, where that account's
-// configured here.
 func TestATokenReplacingAnAccountsIsHeldToItsOrganization(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -403,13 +367,10 @@ func TestATokenReplacingAnAccountsIsHeldToItsOrganization(t *testing.T) {
 	}
 }
 
-// sameQuestion reports whether a and b ask the same.
 func sameQuestion(a, b accounts.Question) bool {
 	return a.Named == b.Named && slices.EqualFunc(a.Choices, b.Choices, sameEntry)
 }
 
-// sameEntry reports whether a and b are the same account, as the record keeps
-// it.
 func sameEntry(a, b identity.Entry) bool {
 	return a.ID == b.ID && a.Organization == b.Organization && a.Label == b.Label && a.Was == b.Was &&
 		a.Added.Equal(b.Added) && a.Removed.Equal(b.Removed)

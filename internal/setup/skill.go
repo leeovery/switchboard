@@ -2,10 +2,7 @@ package setup
 
 import "github.com/leeovery/switchboard/internal/skill"
 
-// Skill writes the skill where Claude Code reads it, or brings the copy
-// there up to date, and says which it did, if either. Where it can do
-// neither, it fails, saying so as the screen draws it: Not installed, and
-// why.
+// Skill returns a row to draw even if it fails.
 func (s *Setup) Skill() (Said, error) {
 	found, err := skill.Refresh(s.SkillFile)
 	if err != nil {
@@ -26,7 +23,6 @@ func (s *Setup) Skill() (Said, error) {
 	return Said{Mark: Done, Label: "Up to date", Detail: at}, nil
 }
 
-// notInstalled is what the skill step says where it failed, as err says.
 func notInstalled(err error) Said {
 	return Said{Mark: Failed, Label: NotInstalled, Detail: err.Error()}
 }

@@ -1,15 +1,11 @@
 package setup
 
-// ReserveAsk is what the primary's reserve card says, on a first run: what
-// the primary is and what its reserve is, a line each, over its field; what
-// the field takes, under it; and where the other accounts' reserves are set.
 type ReserveAsk struct {
 	Says      []string
 	Takes     string
 	Elsewhere string
 }
 
-// AskingReserve is what the reserve card of the primary named name says.
 func AskingReserve(name string) ReserveAsk {
 	return ReserveAsk{
 		Says: []string{

@@ -29,25 +29,15 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// signIn is the sign-in address the fake setup-token hands over, and
-// madeToken the token it makes, neither shaped as a token is, so that
-// nothing redacts them by their shape alone.
+// Neither is shaped as a token, so nothing redacts them by shape alone.
 const (
 	signIn    = "https://claude.ai/oauth/authorize?state=test-state-personal"
 	madeToken = "test-token-personal"
 )
 
-// fakeMaker is setup-token, as a TokenMaker. It has the Opener it's given
-// open the sign-in address, reporting it, then reports its wait on the
-// approval, then gives what it's set to: madeToken, or token where that's
-// set, reporting it made; or it fails with err, before it says it made the
-// token, or after, where madeFirst is set. Blocking, it waits till its
-// context ends before it says it made the token, and fails with the cancel;
-// holding, once it has said so, it waits till held is closed, noting in
-// ended whether its context ends within endsWithin, then gives what it's
-// set to, as setup-token reads on for a token made. It reports on a
-// goroutine of its own, which it waits for before it returns, as setup-token
-// does, and counts the times it's asked.
+// fakeMaker gives madeToken, or token if set, or fails with err: before it says it made the
+// token, or after with madeFirst. Blocking waits out its context first, and holding waits for
+// held once it has said so. It reports on a goroutine of its own, as setup-token does.
 type fakeMaker struct {
 	token     string
 	err       error
@@ -91,12 +81,9 @@ func (m *fakeMaker) Make(ctx context.Context, s setuptoken.Signing) (tokens.Toke
 	return tokens.Parse(cmp.Or(m.token, madeToken))
 }
 
-// endsWithin is how long a test waits on a context it holds to end, where it
-// wrongly would: a cancel can reach it on a goroutine of its own, as
-// context.AfterFunc runs one, a moment after what cancelled it returns.
+// A cancel can reach a context a moment late, as context.AfterFunc runs on its own goroutine.
 const endsWithin = 500 * time.Millisecond
 
-// endsSoon reports whether ctx ends within endsWithin.
 func endsSoon(ctx context.Context) bool {
 	select {
 	case <-ctx.Done():
@@ -106,8 +93,6 @@ func endsSoon(ctx context.Context) bool {
 	}
 }
 
-// fakeOpener opens nothing, noting each address it's asked to open, and
-// answering as it's set to.
 type fakeOpener struct {
 	opening setuptoken.Opening
 	err     error
@@ -119,17 +104,12 @@ func (o *fakeOpener) Open(_ context.Context, address setuptoken.Address) (setupt
 	return o.opening, o.err
 }
 
-// screenFailure is setup-token's own failure, as a *setuptoken.ScreenError
-// is, showing screen.
 type screenFailure struct{ screen string }
 
 func (screenFailure) Error() string { return "setup-token showed an error" }
 
 func (e screenFailure) Screen() string { return e.screen }
 
-// tokenRig is setup in a world, making tokens with maker, and opening
-// sign-in addresses with browser, as the default browser opens them as it
-// is, and private, in a private Firefox window.
 type tokenRig struct {
 	s                *setup.Setup
 	maker            *fakeMaker
@@ -148,14 +128,12 @@ func (w *world) tokenRig(t *testing.T, maker *fakeMaker) tokenRig {
 	return r
 }
 
-// heard notes each step MakeToken reports.
 type heard struct{ steps []setup.Making }
 
 func (h *heard) report(m setup.Making) {
 	h.steps = append(h.steps, m)
 }
 
-// address returns the step that has the sign-in address ready.
 func (h *heard) address(t *testing.T) setup.Making {
 	t.Helper()
 	i := slices.IndexFunc(h.steps, func(m setup.Making) bool { return m.Step == setup.AddressReady })
@@ -165,16 +143,12 @@ func (h *heard) address(t *testing.T) setup.Making {
 	return h.steps[i]
 }
 
-// adding is Personal, added with its token, under the id its organization
-// decides, and replacing the account with the given id, configured, its
-// token replaced.
 var adding = setup.TokenFor{Account: config.NewAccount{Label: "Personal", Plan: "max"}, Add: true}
 
 func replacing(id string) setup.TokenFor {
 	return setup.TokenFor{Account: config.NewAccount{ID: id}}
 }
 
-// checkTokened checks the outcome is want.
 func checkTokened(t *testing.T, got setup.Tokened, err error, want setup.Tokened) {
 	t.Helper()
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -182,8 +156,6 @@ func checkTokened(t *testing.T, got setup.Tokened, err error, want setup.Tokened
 	}
 }
 
-// checkTakenToday checks the account's token file holds want, taken today,
-// by setup's clock, so it lasts a year from today.
 func (w *world) checkTakenToday(t *testing.T, id, want string) {
 	t.Helper()
 	w.checkToken(t, id, want)
@@ -199,13 +171,10 @@ func TestMakeTokenOpensTheSignInAddressByTheOpenerRule(t *testing.T) {
 		name     string
 		runAgain bool
 		f        setup.TokenFor
-		// private is the private window's opener, where it's not one that
-		// opens Firefox's.
+		// A nil private opens a private Firefox window.
 		private *fakeOpener
-		// asItIs says the browser as it is opens the address, rather than a
-		// private window.
-		asItIs bool
-		want   setup.Making
+		asItIs  bool
+		want    setup.Making
 	}{
 		{
 			name:   "the first account, on a first run: in the browser as it is",
@@ -298,11 +267,10 @@ func TestMakeTokenReportsEachStepInTurn(t *testing.T) {
 func TestMakeTokenSavesTheTokenWithItsYear(t *testing.T) {
 	down := errors.New("dial tcp: no route to the API for " + madeToken)
 	tests := []struct {
-		name string
-		f    setup.TokenFor
-		api  fakeAPI
-		want accounts.Checked
-		// wantID is the id the token's saved for.
+		name   string
+		f      setup.TokenFor
+		api    fakeAPI
+		want   accounts.Checked
 		wantID string
 	}{
 		{
@@ -344,10 +312,6 @@ func TestMakeTokenSavesTheTokenWithItsYear(t *testing.T) {
 	}
 }
 
-// An account isn't added until its organization is known: where the API
-// doesn't answer for a token made to add one, nothing is saved, and the
-// token, which lasts a year on the account, is given back to copy, why with
-// it, without the token.
 func TestMakeTokenToAddAnAccountSavesNothingTheAPIDidntAnswerFor(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -373,15 +337,12 @@ func TestMakeTokenSavesNothingWhereItFails(t *testing.T) {
 		t.Fatalf("claude.Find() error = %v, want no claude found", noClaude)
 	}
 	tests := []struct {
-		name  string
-		maker *fakeMaker
-		// organizations are the other accounts' setup has read, and api the
-		// organizations the API names tokens in.
+		name          string
+		maker         *fakeMaker
 		organizations setup.Organizations
 		api           map[string]string
-		// asked says the API is asked about the token.
-		asked bool
-		want  setup.Tokened
+		asked         bool
+		want          setup.Tokened
 	}{
 		{
 			name:  "refused by the API",
@@ -450,8 +411,7 @@ func TestMakeTokenComparesOnlyOrganizationsKnown(t *testing.T) {
 		f             setup.TokenFor
 		organizations setup.Organizations
 		api           map[string]string
-		// wantID is the id the token's saved for: "random" for the one the
-		// world's setup draws first.
+		// wantID "random" is the first id the world's setup draws.
 		wantID string
 	}{
 		{name: "the token's organization unknown", f: adding, organizations: setup.Organizations{"work": "org-work", "side": "org-side"}, wantID: "random"},
@@ -480,8 +440,6 @@ func TestMakeTokenComparesOnlyOrganizationsKnown(t *testing.T) {
 	}
 }
 
-// stops are the ways the making is stopped: the cancel, and the world's
-// interrupt.
 var stops = []struct {
 	name string
 	stop func(w *world, cancel context.CancelFunc)
@@ -517,10 +475,6 @@ func TestMakeTokenStoppedBeforeItsMadeSavesNothing(t *testing.T) {
 	}
 }
 
-// Once setup-token says it has made the token, which lasts a year on the
-// account, the token is kept however the making's stopped, setup-token read
-// on under a context the stop never ends: checked and saved where it shows
-// the token whole, and given back to copy where it doesn't.
 func TestMakeTokenKeepsATokenMadeThroughAStop(t *testing.T) {
 	unread := screenFailure{screen: "Your OAuth token (valid for 1 year):\n\n" + madeToken + "\n"}
 	wantUnread := setup.Tokened{
@@ -594,20 +548,14 @@ func TestMakeTokenKeepsATokenMadeThroughAStop(t *testing.T) {
 	})
 }
 
-// From the moment setup-token says it has made the token till it's saved,
-// or given back, the process's interrupts are held, and let go however the
-// making ends; before then, they're left alone, as an interrupt then stops
-// setup-token.
 func TestMakeTokenHoldsTheInterruptsFromTheTokenMadeThroughItsSave(t *testing.T) {
 	unread := screenFailure{screen: "Your OAuth token (valid for 1 year):\n\n" + madeToken + "\n"}
 	before := map[setup.MakingStep]bool{setup.AddressReady: false, setup.AwaitingApproval: false}
 	made := map[setup.MakingStep]bool{setup.AddressReady: false, setup.AwaitingApproval: false, setup.TokenMade: true}
 	saving := map[setup.MakingStep]bool{setup.AddressReady: false, setup.AwaitingApproval: false, setup.TokenMade: true, setup.CheckingToken: true}
 	tests := []struct {
-		name  string
-		maker *fakeMaker
-		// heldAt is whether they're held as each step is told, and holds how
-		// many times they're held.
+		name   string
+		maker  *fakeMaker
 		heldAt map[setup.MakingStep]bool
 		holds  int
 	}{
@@ -643,17 +591,10 @@ func TestMakeTokenHoldsTheInterruptsFromTheTokenMadeThroughItsSave(t *testing.T)
 	}
 }
 
-// An interrupt as a token made is saved, as a second Ctrl-C once setup's
-// screen has gone, is told to Saving, the first alone, and the token's saved
-// all the same, the outcome saying one was held; a SIGPIPE, which isn't one,
-// tells nothing, and nor does one as the interrupts are let go, the save
-// done, though the outcome says it was held.
 func TestAnInterruptAsATokenMadeIsSavedWaitsForTheSave(t *testing.T) {
 	tests := []struct {
 		name string
-		// asked are sent as the API is asked, and atRelease as the
-		// interrupts are let go; told is how many times Saving is told, and
-		// held whether the outcome says one was held.
+		// asked are sent as the API is asked, atRelease as the interrupts are let go.
 		asked     []os.Signal
 		atRelease os.Signal
 		told      int
@@ -698,8 +639,6 @@ func TestAnInterruptAsATokenMadeIsSavedWaitsForTheSave(t *testing.T) {
 	}
 }
 
-// Saving is told on a goroutine of its own, so MakeToken returns while a
-// Saving that takes its time runs on.
 func TestMakeTokenNeverWaitsOnSaving(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -731,18 +670,11 @@ func TestMakeTokenNeverWaitsOnSaving(t *testing.T) {
 	}
 }
 
-// A token made that setup can't save, which lasts a year on the account, is
-// given back to copy, why with it, never logged: where the config can't be
-// read to check it, where its label is given another account meanwhile, or
-// where its token file can't be written; and where setup-token fails
-// otherwise once it's made, why alone, as setup never read the token.
 func TestMakeTokenGivesBackATokenMadeItCantSave(t *testing.T) {
 	tests := []struct {
-		name  string
-		f     setup.TokenFor
-		maker *fakeMaker
-		// atMade breaks what the save needs as the token's made; why is in
-		// the outcome's Why, and shown is what it gives back.
+		name   string
+		f      setup.TokenFor
+		maker  *fakeMaker
 		atMade func(t *testing.T, w *world)
 		why    string
 		shown  []string
@@ -801,8 +733,6 @@ func TestMakeTokenGivesBackATokenMadeItCantSave(t *testing.T) {
 	}
 }
 
-// A cancel that lands once the save has passed its own look at the context
-// saves all the same, so the outcome says it's saved.
 func TestPasteTokenCancelledAsItSavesIsSaved(t *testing.T) {
 	const pasted = "test-token-pasted"
 	for name, f := range map[string]setup.TokenFor{"added": adding, "replaced": replacing("side")} {
@@ -829,8 +759,6 @@ func TestPasteTokenCancelledAsItSavesIsSaved(t *testing.T) {
 	}
 }
 
-// A save that fails as ctx ends, for a reason of its own, fails with it,
-// rather than saying it's cancelled.
 func TestPasteTokenFailingToSaveAsItsCancelledFails(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
@@ -853,15 +781,12 @@ func TestPasteTokenFailingToSaveAsItsCancelledFails(t *testing.T) {
 func TestMakeTokenTellsTheServiceOfASaveAlone(t *testing.T) {
 	const takesUp = " · takes up setup's changes on its own"
 	tests := []struct {
-		name  string
-		maker *fakeMaker
-		// organizations are the other accounts' setup has read, and api the
-		// organizations the API names tokens in.
+		name          string
+		maker         *fakeMaker
 		organizations setup.Organizations
 		api           map[string]string
-		// stopped cancels the making before it's made.
-		stopped     bool
-		wantTakesUp bool
+		stopped       bool
+		wantTakesUp   bool
 	}{
 		{name: "saved", maker: &fakeMaker{}, wantTakesUp: true},
 		{name: "refused", maker: &fakeMaker{token: refusedToken}},
@@ -932,9 +857,8 @@ func TestMakeTokenMakesNothingForAnAccountThatCantTakeIt(t *testing.T) {
 
 func TestMakeTokenWithoutItsSeamsMakesNothing(t *testing.T) {
 	tests := []struct {
-		name string
-		f    setup.TokenFor
-		// unset unsets the seam the test is without.
+		name  string
+		f     setup.TokenFor
 		unset func(*setup.Setup)
 		want  string
 	}{
@@ -965,9 +889,8 @@ func TestPasteTokenSavesItAsAMadeOne(t *testing.T) {
 		paste         string
 		organizations setup.Organizations
 		api           map[string]string
-		// cancelled cancels as the API is asked.
-		cancelled bool
-		want      setup.Tokened
+		cancelled     bool
+		want          setup.Tokened
 	}{
 		{name: "saved, with its year from today", paste: "  " + pasted + "\n", want: setup.Tokened{Result: setup.TokenSaved, ID: "side"}},
 		{name: "cancelled during the check", paste: pasted, cancelled: true, want: setup.Tokened{Result: setup.TokenCancelled}},
@@ -1012,38 +935,21 @@ func TestPasteTokenSavesItAsAMadeOne(t *testing.T) {
 	}
 }
 
-// What PasteToken says of a paste that holds no token it takes.
 const (
 	nothingPasted = "nothing's pasted: paste the token claude setup-token created"
 	moreThanToken = "what's pasted holds more than the token: paste the token alone, as claude setup-token showed it"
 )
 
-// pastedWhole is a setup token, as setup-token makes one, pasted whole, and
-// pastedStart and pastedRest the two parts the unread card breaks it into,
-// wrapping it at its width.
 const (
 	pastedWhole = pastedStart + pastedRest
 	pastedStart = "sk-ant-oat01-test-token-pasted-"
 	pastedRest  = "side_0123456789"
 )
 
-// A token is taken from what's pasted where it's unambiguous, whether its
-// line breaks reach setup or not, as the screen's field leaves them out.
-// Text with no box-drawing character in it is the token, one word as it
-// is, or words broken by whitespace, joined where they make a setup token
-// whole. Text with one was copied off the token card: its segments between
-// box-drawing characters with whitespace inside are left out; copied a line
-// at a time, only the segment the token starts in and those right after
-// the blank before the card's gutter are its parts, the words beside the
-// card left out; and the parts are taken only where they make a setup token
-// whole. Anything else is refused, never quoted, the API asked nothing,
-// nothing saved: nothing left; more than one token; or parts that make no
-// setup token, as words, punctuation or text round the token do.
 func TestAPastedTokenIsTakenOnlyWhereItsUnambiguous(t *testing.T) {
 	tests := []struct {
 		name, paste string
-		// want is the token saved: "" where the paste is refused, as why says.
-		want, why string
+		want, why   string
 	}{
 		{name: "whole, blanks round it", paste: "\t " + pastedWhole + " \r\n", want: pastedWhole},
 		{name: "across lines", paste: pastedStart + "\n" + pastedRest + "\n", want: pastedWhole},
@@ -1118,11 +1024,6 @@ func TestAPastedTokenIsTakenOnlyWhereItsUnambiguous(t *testing.T) {
 	}
 }
 
-// Where the API doesn't answer for a pasted token, it isn't saved, whatever
-// its shape, setup saying why: a token cut short, as a copy of its first
-// row alone, has a setup token's shape, and saved unchecked would take a
-// working token's place, or add an account with none. Adding and replacing
-// alike.
 func TestAPasteTheAPIDoesntAnswerForIsntSaved(t *testing.T) {
 	for _, f := range []setup.TokenFor{adding, replacing("side")} {
 		for _, tt := range []struct{ name, paste string }{
@@ -1177,10 +1078,8 @@ func TestReopenOpensTheAddressAsItOpenedFirst(t *testing.T) {
 	tests := []struct {
 		name string
 		f    setup.TokenFor
-		// private is the private window's opener, where it's not one that
-		// opens Firefox's.
-		private *fakeOpener
-		// wantBrowser and wantPrivate are the times each opener is asked.
+		// A nil private opens a private Firefox window.
+		private                  *fakeOpener
 		wantBrowser, wantPrivate int
 		wantErr                  bool
 	}{
@@ -1219,9 +1118,6 @@ func TestReopenOpensTheAddressAsItOpenedFirst(t *testing.T) {
 	}
 }
 
-// Neither the token nor the sign-in address is ever in an error MakeToken or
-// PasteToken gives, what they tell, or a log line, though the API's failure,
-// setup-token's screen and the openers' see them.
 func TestMakingATokenNeverTellsTheTokenOrTheAddress(t *testing.T) {
 	var logged bytes.Buffer
 	logs.Init(logs.Options{Level: slog.LevelDebug, Mirror: &logged})

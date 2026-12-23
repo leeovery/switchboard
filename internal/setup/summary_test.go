@@ -17,7 +17,6 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// The summary's lines, in the steps' order.
 const (
 	accountsLine = iota
 	primingLine
@@ -26,8 +25,6 @@ const (
 	skillLine
 )
 
-// lineOf is the summary's line at, every step passed through, failing the
-// test unless there's a line a step before Done, named as setup names it.
 func lineOf(t *testing.T, s setup.Summary, at int) setup.StepLine {
 	t.Helper()
 	s.At = setup.StepDone
@@ -44,7 +41,6 @@ func lineOf(t *testing.T, s setup.Summary, at int) setup.StepLine {
 	return lines[at]
 }
 
-// checkStepLine checks got is marked mark, says detail, and has add under it.
 func checkStepLine(t *testing.T, got setup.StepLine, mark setup.Mark, detail, add string) {
 	t.Helper()
 	if got.Mark != mark || got.Detail != detail || got.Add != add {
@@ -61,7 +57,6 @@ func TestEveryStepToldNothingIsPassedThrough(t *testing.T) {
 	}
 }
 
-// summedLines are the lines, each its label, mark and detail, in turn.
 func summedLines(lines []setup.StepLine) []string {
 	var got []string
 	for _, l := range lines {
@@ -229,9 +224,7 @@ func TestTheAccountsLineCountsAsTheStatusLineDoes(t *testing.T) {
 	}
 }
 
-// primingSkipped is the Priming line's detail where every account is on
-// Ultra: short enough for one line of setup's at its least width, 95, from
-// the detail's column, 26.
+// Short enough for one line at setup's least width, 95, from the detail's column, 26.
 const primingSkipped = "skipped: every account is on Ultra, with no 5-hour window to start"
 
 func TestThePrimingLine(t *testing.T) {
@@ -319,8 +312,6 @@ func TestTheSkillLine(t *testing.T) {
 	}
 }
 
-// unlinked takes switchboard's claude link out of a world, for the step to
-// create.
 func unlinked(t *testing.T, w *world) {
 	t.Helper()
 	if err := os.Remove(filepath.Join(w.bin, "claude")); err != nil {
@@ -328,8 +319,6 @@ func unlinked(t *testing.T, w *world) {
 	}
 }
 
-// misled has switchboard's claude link in a world lead to another
-// switchboard, ~/go/bin/switchboard, for the step to repair.
 func misled(t *testing.T, w *world) {
 	t.Helper()
 	unlinked(t, w)
@@ -339,12 +328,11 @@ func misled(t *testing.T, w *world) {
 func TestTheClaudeLinksLineAsTheStepFindsIt(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay changes a world that's done, before the step.
+		// lay changes a world that's done.
 		lay  func(t *testing.T, w *world)
 		mark setup.Mark
 		want string
-		// add is what's to be put in place by hand, <line> standing for
-		// switchboard's line.
+		// In add, <line> is switchboard's line.
 		add string
 	}{
 		{name: "done, the link in place, as on a run again", mark: setup.Done, want: "your shell runs it"},

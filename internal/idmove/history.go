@@ -15,8 +15,6 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 )
 
-// historyIn is the history's files in the state directory stateDir, opened
-// afresh, by now's clock, as where no router keeps them.
 func historyIn(stateDir string, now func() time.Time) History {
 	files := readings.Files(readings.Dir(stateDir), logger)
 	return History{
@@ -26,13 +24,7 @@ func historyIn(stateDir string, now func() time.Time) History {
 	}
 }
 
-// rewriteHistory writes the history in h anew, as rename has it, each line
-// as rewritingLines rewrites it: the readings history first, which the
-// request ledger's summaries read, then the router's events, then the
-// ledger's days, a day's lines with its summary. A kind of file whose lines
-// rename leaves as they are is passed over. stopped is told of each day's
-// files once they're written, by step, then their name and their date. It
-// stops, failing, once ctx ends.
+// The readings history goes first, as the ledger's summaries read it.
 func rewriteHistory(ctx context.Context, h History, rename ledger.Renaming, step string, stopped func(string) error) error {
 	for _, kind := range []struct {
 		files *dayfile.Files
@@ -63,9 +55,6 @@ func rewriteHistory(ctx context.Context, h History, rename ledger.Renaming, step
 	return nil
 }
 
-// rewriteAll writes each day's files anew, each line as line makes it,
-// telling stopped of each, as rewriteHistory says. It stops, failing, once
-// ctx ends.
 func rewriteAll(ctx context.Context, files *dayfile.Files, line func([]byte) []byte, step string, stopped func(string) error) error {
 	dates, err := files.All()
 	if err != nil {
@@ -85,10 +74,6 @@ func rewriteAll(ctx context.Context, files *dayfile.Files, line func([]byte) []b
 	return nil
 }
 
-// HoldsHistory reports whether the state directory stateDir holds any
-// history: a day of the request ledger's lines, or its summary, of the
-// router's events, or of the readings history. It opens nothing, and fails
-// where their folders can't be listed.
 func HoldsHistory(stateDir string) (bool, error) {
 	for _, files := range []*dayfile.Files{
 		ledger.Files(ledger.Dir(stateDir), logger), events.Files(ledger.Dir(stateDir), logger), readings.Files(readings.Dir(stateDir), logger),
@@ -102,8 +87,6 @@ func HoldsHistory(stateDir string) (bool, error) {
 	return len(summarised) > 0, err
 }
 
-// ledgerDates are the dates of the days the ledger holds lines or a summary
-// of, oldest first, each once.
 func ledgerDates(l *ledger.Ledger) ([]string, error) {
 	lined, err := l.Files().All()
 	if err != nil {
@@ -116,10 +99,6 @@ func ledgerDates(l *ledger.Ledger) ([]string, error) {
 	return sortedOnce(append(lined, summarised...)), nil
 }
 
-// rewritingLines rewrites a line as rename has it, n saying where it names
-// accounts and pools and gives its pool: each account it names renamed, and
-// each pool, then, where it names no pool, given the pool rename gives the
-// work of the requests that named none.
 func rewritingLines(n names, rename ledger.Renaming) func([]byte) []byte {
 	pools := names{values: n.pools}
 	return func(line []byte) []byte {
@@ -136,7 +115,6 @@ func rewritingLines(n names, rename ledger.Renaming) func([]byte) []byte {
 	}
 }
 
-// readClock reads now, else the system's clock.
 func readClock(now func() time.Time) time.Time {
 	if now == nil {
 		return time.Now()
@@ -144,7 +122,6 @@ func readClock(now func() time.Time) time.Time {
 	return now()
 }
 
-// drawnFrom is what random ids are drawn from: r, else crypto/rand's.
 func drawnFrom(r io.Reader) io.Reader {
 	if r == nil {
 		return rand.Reader
@@ -152,9 +129,6 @@ func drawnFrom(r io.Reader) io.Reader {
 	return r
 }
 
-// markDone marks a move done in the state directory stateDir, writing the
-// time given, in UTC, to the file of the given name, as Moved and PoolsMoved
-// read it.
 func markDone(stateDir, name string, at time.Time) error {
 	return atomicfile.Write(filepath.Join(stateDir, name), []byte(at.UTC().Format(time.RFC3339)+"\n"), 0o600)
 }

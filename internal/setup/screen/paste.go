@@ -10,12 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// pasteCard is the card pasting an account's token, as the screen holds it:
-// whose token it saves, as the token card it opened from had it; that card,
-// where the paste card goes back to it, as tokenCard.backTo has it; its one
-// field, hidden, and where the card stands on it; and whether the token's
-// being checked and saved, when it takes no key, and how that ends, kept
-// for Run, as the screen can go before it hears.
 type pasteCard struct {
 	form
 	f        setup.TokenFor
@@ -25,29 +19,21 @@ type pasteCard struct {
 	kept     chan pastedMsg
 }
 
-// pasting is m with the paste card open for the token f says, in the token
-// card's place, its field empty, going back to from, where it's set.
 func (m Model) pasting(f setup.TokenFor, from *tokenCard) Model {
 	m.token = nil
 	m.paste = &pasteCard{chosen: setup.TokenField, f: f, from: from, token: entry{hidden: true}}
 	return m
 }
 
-// drawn is the card as dashboard.Setup draws it.
 func (c pasteCard) drawn() *dashboard.SetupPasteCard {
 	return &dashboard.SetupPasteCard{Name: c.f.Name(), Token: c.token.field(!c.checking), Checking: c.checking, Why: c.why}
 }
 
-// pasted is the card with text pasted into its field, as entry has it.
 func (c pasteCard) pasted(text string) pasteCard {
 	c.retyped(&c.token, c.token.pasted(text))
 	return c
 }
 
-// pastePressed acts on a key at the paste card: esc closes it, saving
-// nothing, and adding no account it was to add, back to the card it opened
-// from, where it goes back; enter saves the token, as pasteSaving has it;
-// and its field takes the keys it takes, as entry has them.
 func (m Model) pastePressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch key.String() {
 	case "esc":
@@ -63,11 +49,7 @@ func (m Model) pastePressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// pasteSaving saves the token pasted with PasteToken, as a writing action,
-// compared with the accounts read, the card checking it, its spinner moving,
-// and taking no key till it's answered. It waits, doing nothing, while any
-// account's check is out, so the token's compared with every one the run
-// will know.
+// It does nothing while any account's check is out, so the token is compared with every account.
 func (m Model) pasteSaving() (tea.Model, tea.Cmd) {
 	if m.status.checksOut() {
 		return m, nil
@@ -80,14 +62,11 @@ func (m Model) pasteSaving() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(m.jobs.write(pasteToken(m.steps, card.f, card.token.value(), card.kept)), m.armSpin())
 }
 
-// pastedMsg is what PasteToken answered, saving the paste card's token.
 type pastedMsg struct {
 	tokened setup.Tokened
 	err     error
 }
 
-// pasteToken is the job that saves the token pasted for f, with PasteToken,
-// how it ended its outcome, and kept on kept, which holds it.
 func pasteToken(steps Steps, f setup.TokenFor, pasted string, kept chan<- pastedMsg) job {
 	return func(ctx context.Context) tea.Msg {
 		tokened, err := steps.PasteToken(ctx, f, pasted)
@@ -97,18 +76,6 @@ func pasteToken(steps Steps, f setup.TokenFor, pasted string, kept chan<- pasted
 	}
 }
 
-// pasteSaved takes in what PasteToken answered, while the paste card is
-// open: saved, as tokenSaved has it, the card closed; failing, where the
-// card goes back to a token made but unsaved, the card it opened from back
-// in its place, as a token made that couldn't be saved, as notSaved has it,
-// why made safe to show, without what's pasted, and noted in the log, the
-// accounts read again, as the save may have changed them, the step going
-// on, as a made token's that isn't saved does; failing otherwise, the step
-// failed, as tokenSaved has it, the card closed, the token still on the
-// clipboard; cancelled, the card closed; asked which account it's for, the
-// card asking which in its place; else, saving nothing, why, as setup words
-// it, said under the field, which is emptied, as nothing in it shows to put
-// right, the card open to paste again.
 func (m Model) pasteSaved(msg pastedMsg) (Model, tea.Cmd) {
 	if m.paste == nil {
 		return m, nil
@@ -140,11 +107,6 @@ func (m Model) pasteSaved(msg pastedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// tokenSaved is m once a token for f's account, id once saved, the making
-// numbered making's where it's one made, is saved, as err says: the makings
-// it saved held no longer, as savedFor has it, the accounts read again, the
-// row chosen moving to the account once they're read; or failing, the step
-// failed, not saved, as changed has it.
 func (m Model) tokenSaved(f setup.TokenFor, making int, id string, err error) (Model, tea.Cmd) {
 	if err == nil {
 		m.madeFor, m.held = id, m.held.savedFor(f, making)

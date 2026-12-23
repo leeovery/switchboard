@@ -13,16 +13,11 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// offerTop is the offer card's top edge at 160×37, over linkLeft: its body
-// seven rows, the line wrapped onto two, so the card is twelve rows tall,
-// centred down the screen by the dashboard Card's one rule.
+// The line wraps onto two rows, so the card is twelve rows tall.
 const offerTop = (37 - 12) / 2
 
-// offerTitle is the offer card's top edge as it starts, naming the file.
 const offerTitle = "╭─ ADD A LINE TO ~/.zshrc ─"
 
-// lineAdded is what AddLine leaves where it adds the line: as Link found it,
-// but the line added, the shell to ask again.
 var lineAdded = func() setup.LinkFound {
 	found := situated(setup.LineAdded, "switchboard's line added to the end of ~/.zshrc")
 	found.Shell.Said.Mark = setup.Done
@@ -69,7 +64,6 @@ func TestEnterAtTheOfferCardAddsTheLine(t *testing.T) {
 		name  string
 		added setup.LinkFound
 		again []setup.LinkFound
-		// asked is whether the shell is asked again, at once, without r.
 		asked bool
 		want  map[int]string
 	}{
@@ -196,20 +190,12 @@ func TestNAndEscCloseTheOfferCardOntoTheByHandPage(t *testing.T) {
 	}
 }
 
-// linkForCompletions is the link made, and zsh running switchboard's claude
-// by a PATH kept in another file, switchboard's line offered for ~/.zshrc
-// for its completions alone.
 var linkForCompletions = func() setup.LinkFound {
 	found := situated(setup.OfferCompletions, "runs switchboard's claude · switchboard's completions aren't loaded: its line isn't in ~/.zshrc")
 	found.Shell.Said.Mark = setup.Done
 	return found
 }()
 
-// Where the shell runs switchboard's claude already, the line offered for
-// its completions opens the offer card, as it does once, naming them;
-// declined, there's nothing left to put right by hand, so the step ends,
-// the hook installed, as where nothing's offered; added, the shell's asked
-// again, as any line added has it.
 func TestTheLineOfferedForTheCompletionsEndsTheStepDeclined(t *testing.T) {
 	h := linkHarness(t, linkForCompletions)
 	if h.model.offer == nil {
@@ -296,8 +282,6 @@ func TestWhileTheLineIsAddedOrTheShellAskedOnlyQAndCtrlCAct(t *testing.T) {
 	}
 }
 
-// addTillReleased is setup's steps whose AddLine says it's started, and ends
-// only once it's let go, saying it has.
 type addTillReleased struct {
 	*fakeSteps
 	started, release, ended chan struct{}
@@ -369,13 +353,11 @@ func TestTheLineIsAddedAsAWritingActionNeverRunOnceSetupsLeftWhileAnotherWrites(
 	h.model = New(ctx, h.config(dashboard.SetupLink))
 	h.update(tea.WindowSizeMsg{Width: 160, Height: 37})
 	h.start()
-	// Another writing action holds the writing actions' one place.
 	h.model.jobs.writing <- struct{}{}
 	next, cmd := h.model.Update(named["enter"])
 	h.model = next.(Model)
 	adding := make(chan []tea.Msg, 1)
 	go func() { adding <- h.run(cmd) }()
-	// Time for the write to reach its turn, so setup's left as it waits there.
 	time.Sleep(overlap)
 	if !quits(h.press("q")) {
 		t.Fatal("q while the line's added doesn't leave")

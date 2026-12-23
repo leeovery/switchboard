@@ -13,16 +13,12 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// linkedMsg is what the claude link step found, as Link found it, or as
-// AskAgain found it, again, or why it failed.
 type linkedMsg struct {
 	found setup.LinkFound
 	again bool
 	err   error
 }
 
-// linkClaude is the claude link step's action: Link, stopping once its
-// context is done, as asked has it.
 func linkClaude(steps Steps) job {
 	return func(ctx context.Context) tea.Msg {
 		found, err := steps.Link(ctx)
@@ -30,9 +26,7 @@ func linkClaude(steps Steps) job {
 	}
 }
 
-// asked is what the claude link step found, as msg says, once its asking
-// of the shell, under ctx, ends: nothing where ctx is done, as setup's
-// leaving stopped the asking, so what it found isn't what the shell runs.
+// Once ctx is done the asking was stopped, so what it found isn't what the shell runs.
 func asked(ctx context.Context, msg linkedMsg) tea.Msg {
 	if ctx.Err() != nil {
 		return nil
@@ -40,23 +34,13 @@ func asked(ctx context.Context, msg linkedMsg) tea.Msg {
 	return msg
 }
 
-// asking reports whether the claude link step asks the user's login shell
-// now which claude it runs: under way, before it has ended.
 func (m Model) asking() bool {
 	w := m.walk
 	return w.step == dashboard.SetupLink && !w.done && !m.linkEnded
 }
 
-// linked takes in what the claude link step found, as found and made safe
-// to show, where it found it: where Link, asking first, found switchboard's
-// line to offer, for the shell to find switchboard's claude or for its
-// completions, the card offering to add it opens over the page, as it does
-// once, never on asking again; else, where it's final, as ShellFound's
-// Final has it, the step ends, as ending has it; anywhere else, the step
-// done, its page showing how to put it right by hand. Where it failed, the
-// step failed, as its error says, what it found with the error never said,
-// as it isn't what the step left; but an interrupt from outside the
-// terminal as it asked leaves setup, as q does.
+// The offer card opens only after Link, never on asking again. What a failed step found is never
+// shown, as it isn't what the step left.
 func (m Model) linked(msg linkedMsg) (Model, tea.Cmd) {
 	switch {
 	case m.walk.step != dashboard.SetupLink:
@@ -79,17 +63,11 @@ func (m Model) linked(msg linkedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// checkable reports whether r asks the shell again: at the claude link step,
-// done, before it has ended, where what it found leaves something to put
-// right by hand that asking again can tell is.
 func (m Model) checkable() bool {
 	w := m.walk
 	return w.step == dashboard.SetupLink && w.done && w.failed == nil && !m.linkEnded && m.found != nil && m.found.Shell.Remedy().Checkable
 }
 
-// checkingAgain asks the shell again which claude it runs, as AskAgain does,
-// from what the step found, the step under way till it answers, its page
-// saying so, its spinner moving.
 func (m Model) checkingAgain() (Model, tea.Cmd) {
 	steps, found := m.steps, *m.found
 	m.walk = m.walk.keeping()
@@ -101,14 +79,10 @@ func (m Model) checkingAgain() (Model, tea.Cmd) {
 	return m, tea.Batch(again, m.armSpin())
 }
 
-// offerCard is the card offering to add switchboard's line to the startup
-// file, as the screen holds it: whether the line's being added, when it
-// takes no key but q.
 type offerCard struct {
 	adding bool
 }
 
-// drawn is the card as dashboard.Setup draws it: nil where it isn't open.
 func (c *offerCard) drawn() *dashboard.SetupOfferCard {
 	if c == nil {
 		return nil
@@ -116,11 +90,6 @@ func (c *offerCard) drawn() *dashboard.SetupOfferCard {
 	return &dashboard.SetupOfferCard{Adding: c.adding}
 }
 
-// offerPressed acts on a key at the offer card: while the line's added, q
-// leaves, as ctrl+c does, and no other key acts; else enter adds the line,
-// as addingLine has it, and n or esc closes the card, the line left to add
-// by hand, as the page then shows, but where the shell runs switchboard's
-// claude already, the step ended, as there's nothing left to put right.
 func (m Model) offerPressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	k := key.String()
 	switch {
@@ -139,16 +108,11 @@ func (m Model) offerPressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// addedMsg is what AddLine left, adding switchboard's line, or why it
-// failed.
 type addedMsg struct {
 	found setup.LinkFound
 	err   error
 }
 
-// addingLine adds switchboard's line, which what the step found offers, with
-// AddLine, as a writing action, which never starts once the jobs' context is
-// done: the card says so, its spinner moving, till it's added.
 func (m Model) addingLine() (Model, tea.Cmd) {
 	steps, found := m.steps, *m.found
 	m.walk = m.walk.keeping()
@@ -160,12 +124,6 @@ func (m Model) addingLine() (Model, tea.Cmd) {
 	return m, tea.Batch(add, m.armSpin())
 }
 
-// added takes in what AddLine left, the card closed: the line added, the
-// shell asked again at once, as checkingAgain has it; where that's final,
-// as ShellFound's Final has it, the step ended; anything else, made safe to
-// show, the page showing how to put it right by hand. Where it failed, the
-// step failed, as its error says, what it returned with the error never
-// said.
 func (m Model) added(msg addedMsg) (Model, tea.Cmd) {
 	m.offer = nil
 	if msg.err != nil {
@@ -183,8 +141,6 @@ func (m Model) added(msg addedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// linkEntered moves on to the Skill once the claude link step has ended;
-// before then, enter leaves what's left by hand for now, ending the step.
 func (m Model) linkEntered() (tea.Model, tea.Cmd) {
 	if m.linkEnded {
 		return m.movedOn()
@@ -192,15 +148,11 @@ func (m Model) linkEntered() (tea.Model, tea.Cmd) {
 	return m.ending()
 }
 
-// hookedMsg is what the session hook's install said.
 type hookedMsg struct {
 	said setup.Said
 }
 
-// ending ends the claude link step, installing the session hook, a writing
-// action, once whatever the step found: the step is under way till it's
-// installed, as hooked has it, so the walk moves on, and the Skill writes,
-// only once it has.
+// The step is under way till the hook is installed, so Skill doesn't write before it has.
 func (m Model) ending() (Model, tea.Cmd) {
 	m.walk = m.walk.keeping()
 	m.linkEnded, m.walk.done = true, false
@@ -210,8 +162,6 @@ func (m Model) ending() (Model, tea.Cmd) {
 	}))
 }
 
-// hooked takes in what the session hook's install said, its detail made
-// safe to show, the claude link step, which waits on it, done.
 func (m Model) hooked(msg hookedMsg) Model {
 	said := msg.said
 	said.Detail = prose.Clean(said.Detail)
@@ -220,9 +170,7 @@ func (m Model) hooked(msg hookedMsg) Model {
 	return m
 }
 
-// cleanLink is found, what the claude link step found, what it shows made
-// safe to show, what it offers to copy keeping its spacing, as copied: nil
-// where it's nil. File is left as it is, as setup writes to it.
+// cleanLink leaves File as it is, as setup writes to it. What's offered to copy keeps its spacing.
 func cleanLink(found *setup.LinkFound) *setup.LinkFound {
 	if found == nil {
 		return nil

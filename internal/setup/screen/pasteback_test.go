@@ -16,17 +16,11 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// The ends of a making that made the token but saved nothing, which give
-// it back to copy: unread, and not saved.
 var (
 	madeUnread   = setup.Tokened{Result: setup.TokenUnread, Why: "setup-token showed an error", Shown: []string{"Your OAuth token (valid for 1 year):", "test-token-made"}}
 	madeNotSaved = setup.Tokened{Result: setup.TokenNotSaved, Why: "write the token file: permission denied", Shown: []string{"test-token-made"}}
 )
 
-// esc at a paste card opened from a card that gives a token made back to
-// copy, unread or not saved, goes back to that card, the token there to copy
-// again, and p opens the paste card again; opened from any other card, esc
-// closes it, with no card behind it.
 func TestEscAtThePasteCardGoesBackToATokenMadeButUnsaved(t *testing.T) {
 	tests := []struct {
 		name string
@@ -69,11 +63,6 @@ func TestEscAtThePasteCardGoesBackToATokenMadeButUnsaved(t *testing.T) {
 	}
 }
 
-// A paste that fails, opened from a card that gives a token made back to
-// copy, fails no step: the card it opened from comes back as a token made
-// that couldn't be saved, why the paste's, never what was pasted, then
-// what the card showed, the token, or setup-token's lines, to copy again,
-// p pasting and esc closing, as that card's do.
 func TestAPasteThatFailsGoesBackToATokenMadeButUnsaved(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -123,20 +112,12 @@ func TestAPasteThatFailsGoesBackToATokenMadeButUnsaved(t *testing.T) {
 	}
 }
 
-// ctrl+c at a paste card leaves setup as the card it opened from would,
-// where that gives a token made back to copy: Run gives it back, unread or
-// not saved; opened from any other card, Run gives nothing back. A paste
-// being checked as the screen goes that saves the token ends that, though
-// its answer lands once the screen has gone; one that fails there doesn't,
-// and is logged, as nothing else can show it.
 func TestRunGivesATokenMadeBackThroughThePasteCard(t *testing.T) {
 	tests := []struct {
 		name string
 		ends setup.Tokened
-		// pasted is whether enter's pressed at the paste card, which p opens
-		// at the card the making ends at, and ctrl+c once the paste has
-		// begun, which ends once the screen has gone, failing with pasteErr
-		// where it's set; else ctrl+c's pressed at the paste card.
+		// pasted presses enter at the paste card, then ctrl+c once the paste has begun. Else ctrl+c is
+		// pressed without pasting.
 		pasted   bool
 		pasteErr error
 		unsaved  *setup.Tokened
@@ -171,8 +152,7 @@ func TestRunGivesATokenMadeBackThroughThePasteCard(t *testing.T) {
 				}
 			}}
 			if tt.pasted {
-				// ctrl+c typed with enter can end the screen before the paste
-				// takes its turn, which it then never does.
+				// ctrl+c typed with enter can end the screen before the paste takes its turn.
 				term.then, term.last, term.lastReady = "px\r", "\x03", begun
 			}
 			type ran struct {
@@ -206,11 +186,6 @@ func TestRunGivesATokenMadeBackThroughThePasteCard(t *testing.T) {
 	}
 }
 
-// After a paste of a token made but unsaved fails, the accounts are read
-// again, the failure is noted in the log once, of the account, without
-// what was pasted; then p and a paste that saves close the card, the step
-// going on, the account's row chosen once the accounts are read, and
-// nothing's left to give back.
 func TestAfterAFailedPasteAPasteThatSavesClosesTheCard(t *testing.T) {
 	for _, ends := range []setup.Tokened{madeUnread, madeNotSaved} {
 		t.Run(ends.Why, func(t *testing.T) {
@@ -254,10 +229,6 @@ func TestAfterAFailedPasteAPasteThatSavesClosesTheCard(t *testing.T) {
 	}
 }
 
-// ctrl+c once a paste of a token made but unsaved has failed, the screen
-// up, the not-saved card back, gives back the making's own outcome, as it
-// ended: unread still unread, or not saved, each with its own why and what
-// it showed.
 func TestRunGivesBackTheMakingsOwnOutcomeAfterAFailedPaste(t *testing.T) {
 	for _, ends := range []setup.Tokened{madeUnread, madeNotSaved} {
 		t.Run(ends.Why, func(t *testing.T) {

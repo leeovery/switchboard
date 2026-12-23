@@ -22,19 +22,14 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// thisFirst is the id of this Mac's first pool in the folder tests.
 const thisFirst = "b2n8"
 
-// thisMacPooled is this Mac's accounts record, as its moves made it: its
-// accounts as thisMac has them, and its first pool.
 func thisMacPooled() identity.Record {
 	r := thisMac()
 	r.Pools = []identity.PoolEntry{{ID: thisFirst, Added: now, First: true}}
 	return r
 }
 
-// putPooledRecord writes the accounts record of the accounts and pools
-// given in dir.
 func putPooledRecord(t *testing.T, dir string, accounts []identity.Entry, pools []identity.PoolEntry) {
 	t.Helper()
 	data, err := identity.Record{Accounts: accounts, Pools: pools}.Encode()
@@ -44,23 +39,18 @@ func putPooledRecord(t *testing.T, dir string, accounts []identity.Entry, pools 
 	writeFile(t, identity.NewFile(dir).Path(), string(data))
 }
 
-// requestOf is a request line's request.
 func requestOf(l []byte) string {
 	var line ledger.Line
 	_ = json.Unmarshal(l, &line)
 	return line.Request
 }
 
-// kindOf is an event's kind.
 func kindOf(l []byte) string {
 	var e status.Event
 	_ = json.Unmarshal(l, &e)
 	return e.Kind
 }
 
-// A folder from before pools, of version 1 or 2, has every request line,
-// event of a kind that names its pool and summary given this Mac's first
-// pool as it's taken in, its accounts renamed as ever, every total kept.
 func TestAFolderFromBeforePoolsIsGivenThisMacsFirstPool(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -120,10 +110,6 @@ func TestAFolderFromBeforePoolsIsGivenThisMacsFirstPool(t *testing.T) {
 	}
 }
 
-// Once the first pool this Mac's record notes is no longer configured, as
-// after pool remove of an emptied Default, a folder from before pools is
-// given the config's first, as idmove.FirstOf has it, as work in no pool is
-// everywhere: never the pool removed, which no pool's read shows.
 func TestAFolderFromBeforePoolsIsGivenTheConfigsFirstOnceTheOneNotedIsRemoved(t *testing.T) {
 	f := newFolder(t, export.Manifest{Install: thisInstall, Version: 1})
 	record := thisMacPooled()
@@ -158,9 +144,6 @@ func TestAFolderFromBeforePoolsIsRefusedWhereThisMacNotesNoFirstPool(t *testing.
 	}
 }
 
-// A folder since pools has its record's pools joined to this Mac's, matched
-// by id, else added as the other Mac keeps them, and its lines that name no
-// pool given its Mac's first, as they're read there, never this Mac's.
 func TestAFolderSincePoolsJoinsItsPoolsAndGivesALineInNoPoolItsMacsFirst(t *testing.T) {
 	f := newFolder(t, export.Manifest{Install: otherInstall, IDs: true, Accounts: true})
 	putPooledRecord(t, f.state, thisMac().Accounts, []identity.PoolEntry{
@@ -196,18 +179,8 @@ func TestAFolderSincePoolsJoinsItsPoolsAndGivesALineInNoPoolItsMacsFirst(t *test
 	}
 }
 
-// A day of this Mac's own, moved to pools, reads as the same day of a folder
-// it exported before pools reads given its first pool as it's taken in, so
-// an import of that folder finds every line held already.
-// poolsHere is the pool this Mac's config has in the tests of another Mac's
-// pools taken in, unlike the other Mac's first.
 const poolsHere = "h3r3"
 
-// otherMacsFolder is the folder another Mac exported since pools, holding
-// its config, as the fixture's install moved to pools makes them, staged in
-// a folder of its own, its export.json as m says, and its record's pools
-// marked configured there, as its export marks them; and the id of that
-// Mac's first pool.
 func otherMacsFolder(t *testing.T, m export.Manifest) (string, string) {
 	t.Helper()
 	mac := newIDsFixture(t)
@@ -222,10 +195,6 @@ func otherMacsFolder(t *testing.T, m export.Manifest) (string, string) {
 	return folder, first
 }
 
-// thisMacsOwn is this Mac's record in the tests of another Mac's pools taken
-// in: the accounts of the folder's record, as one Mac taking over from
-// another joins them, and its own first pool; and how its config places
-// those accounts, each in the pool poolOf gives it.
 func thisMacsOwn(t *testing.T, folder string, poolOf func(id string) string) (identity.Record, idmove.Here) {
 	t.Helper()
 	theirs, err := identity.NewFile(folder).Read()
@@ -242,11 +211,6 @@ func thisMacsOwn(t *testing.T, folder string, poolOf func(id string) string) (id
 	return record, h
 }
 
-// A folder since pools holding its Mac's config has each of its Mac's pools
-// renamed, as it's taken in, onto the pool here holding the accounts that
-// config puts in it: every request line, every event that names its pool
-// and every summary names the pool here, and the other Mac's pool isn't
-// added to the record.
 func TestAFolderHoldingItsMacsConfigNamesThePoolHereHoldingItsAccounts(t *testing.T) {
 	folder, theirs := otherMacsFolder(t, export.Manifest{Install: otherInstall, IDs: true, Accounts: true, Config: true})
 	record, h := thisMacsOwn(t, folder, func(string) string { return poolsHere })
@@ -292,8 +256,6 @@ func TestAFolderHoldingItsMacsConfigNamesThePoolHereHoldingItsAccounts(t *testin
 	}
 }
 
-// A folder whose Mac's pool holds accounts in more than one pool here keeps
-// that pool apart, its lines naming it as they did, and says so.
 func TestAFolderWhosePoolsAccountsAreSplitHereKeepsItApart(t *testing.T) {
 	folder, theirs := otherMacsFolder(t, export.Manifest{Install: otherInstall, IDs: true, Accounts: true, Config: true})
 	split := map[string]string{workID: poolsHere}
@@ -317,12 +279,6 @@ func TestAFolderWhosePoolsAccountsAreSplitHereKeepsItApart(t *testing.T) {
 	}
 }
 
-// A Mac a config is laid down on, its accounts record seeded from the
-// folder the config came from, as import lays one down, starts as any Mac
-// does once setup gives each account its token: the move onto the ids finds
-// every account decided, asking for no organization, and leaves the config
-// and every id as they were; and the move to pools notes the config's first
-// pool, the folder's, writing nothing in the config.
 func TestAMacSeededFromAnotherMacsFolderMovesAsItFirstStarts(t *testing.T) {
 	folder, theirs := otherMacsFolder(t, export.Manifest{Install: otherInstall, IDs: true, Accounts: true, Config: true})
 	laid := readFile(t, export.ConfigFile(folder))
@@ -360,8 +316,6 @@ func TestAMacSeededFromAnotherMacsFolderMovesAsItFirstStarts(t *testing.T) {
 	}
 }
 
-// placing writes the copy of its Mac's config in the Mac's folder at folder,
-// putting each account given in the pool given it.
 func placing(t *testing.T, folder string, pools map[string]string) {
 	t.Helper()
 	var text string
@@ -371,10 +325,8 @@ func placing(t *testing.T, folder string, pools map[string]string) {
 	writeFile(t, export.ConfigFile(folder), text)
 }
 
-// relayed is a copy of the Mac's folder at from, as a Mac that imported it,
-// with the install given, exports it again: its lines as they were, its
-// record keeping the pool with the given id as another Mac's, never
-// configured, and its own pool, b0b0, first, holding its accounts.
+// relayed's record keeps the pool as another Mac's, never configured, and puts its own pool,
+// b0b0, first, holding its accounts.
 func relayed(t *testing.T, from, install, pool string) string {
 	t.Helper()
 	folder := t.TempDir()
@@ -394,17 +346,11 @@ func relayed(t *testing.T, from, install, pool string) string {
 	return folder
 }
 
-// A pool's history relayed through another Mac's folder, as a Mac that
-// imported it exports it again, is taken in as the pool here that the folder
-// of the Mac that configures it takes it in as, whichever comes first,
-// never kept apart; but where two folders take it in as different pools
-// here, the relayed history stays apart.
 func TestAPoolRelayedThroughAnotherMacIsTakenInAsItsOwnMacsFolderTakesItIn(t *testing.T) {
 	const relayer, clasher = "0a0a0a0a0a0a0a0a", "0c0c0c0c0c0c0c0c"
 	tests := []struct {
 		name string
-		// clash adds a third Mac's folder that configures the pool too,
-		// putting another account in it.
+		// clash adds a third Mac's folder that configures the pool with another account.
 		clash, relayedFirst bool
 		want                string
 	}{
@@ -455,19 +401,11 @@ func TestAPoolRelayedThroughAnotherMacIsTakenInAsItsOwnMacsFolderTakesItIn(t *te
 	}
 }
 
-// A pool is placed alike whatever the order of the folders imported: its own
-// Mac's folder, one relaying its history and a third Mac's configuring it
-// too, which holds its lines as well. Every copy of a line, in whichever
-// folder, names the one pool, so whichever the router takes in first, the
-// line goes there; the pool here holding every account the two Macs' configs
-// put in it, else the pool kept apart, both its Macs saying why alike, and
-// the import listing it once.
 func TestAPoolIsPlacedAlikeWhateverTheOrderOfTheFolders(t *testing.T) {
 	const relayer, third = "0a0a0a0a0a0a0a0a", "0c0c0c0c0c0c0c0c"
 	tests := []struct {
 		name string
-		// own and other are the accounts the pool's own Mac's config and the
-		// third Mac's put in it.
+		// own and other are what the pool's own Mac and the third Mac put in it.
 		own, other []string
 		want       string
 		apart      string
@@ -539,7 +477,6 @@ func TestAPoolIsPlacedAlikeWhateverTheOrderOfTheFolders(t *testing.T) {
 	}
 }
 
-// inPool puts each account of ids in pool, as placing takes them.
 func inPool(ids []string, pool string) map[string]string {
 	pools := make(map[string]string, len(ids))
 	for _, id := range ids {
@@ -548,10 +485,6 @@ func inPool(ids []string, pool string) map[string]string {
 	return pools
 }
 
-// A folder whose export.json says it holds its Mac's config is refused
-// where it doesn't, as a sync not done leaves it, and where its copy
-// doesn't read: its pools can't be told without it, and lines taken in apart
-// would stay apart.
 func TestAFolderWhoseConfigIsntThereOrDoesntReadIsRefused(t *testing.T) {
 	tests := []struct {
 		name string
@@ -585,10 +518,6 @@ func TestAFolderWhoseConfigIsntThereOrDoesntReadIsRefused(t *testing.T) {
 	}
 }
 
-// A copy of its Mac's config the folder's export.json doesn't say it holds
-// isn't the folder's, as one whose removal a sync hasn't carried yet, or one
-// an older switchboard left behind: the folder is taken in as one holding
-// none, whether that copy reads or not.
 func TestAConfigTheFoldersExportJSONDoesntClaimIsPassedOver(t *testing.T) {
 	tests := []struct {
 		name string
@@ -643,11 +572,6 @@ func TestALineMovedToPoolsReadsAsTheSameLineImportedFromBeforePools(t *testing.T
 	}
 }
 
-// This Mac's own folder, exported since pools, as a backup of the same Mac
-// is, has nothing renamed as it's taken in, every line and summary naming
-// its pool already: nothing in it is written, anew or beside, as each of its
-// folders' times tells, so an import of a year's backup reads its days but
-// compresses none of them again.
 func TestThisMacsOwnFolderSincePoolsHasNoDayWrittenAnew(t *testing.T) {
 	mac := newIDsFixture(t)
 	first := mac.pooled(t)
@@ -677,8 +601,7 @@ func TestThisMacsOwnFolderSincePoolsHasNoDayWrittenAnew(t *testing.T) {
 	}
 }
 
-// looks are how each file and folder in dir looks, by its path, as Stat
-// gives it: a folder's time moves on as a file's made or removed in it.
+// A folder's modification time moves when a file is made or removed in it.
 func looks(t *testing.T, dir string) map[string]os.FileInfo {
 	t.Helper()
 	files := make(map[string]os.FileInfo)
@@ -696,7 +619,6 @@ func looks(t *testing.T, dir string) map[string]os.FileInfo {
 	return files
 }
 
-// linesOf are the lines of every day of files, each as it's held, in order.
 func linesOf(t *testing.T, files *dayfile.Files) []string {
 	t.Helper()
 	dates, err := files.All()
@@ -716,7 +638,6 @@ func linesOf(t *testing.T, files *dayfile.Files) []string {
 	return lines
 }
 
-// copyTree copies the file or directory at from to to, every file in it.
 func copyTree(t *testing.T, from, to string) {
 	t.Helper()
 	err := filepath.WalkDir(from, func(path string, d os.DirEntry, err error) error {

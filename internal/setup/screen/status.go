@@ -9,44 +9,30 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// status is what the status line, and the Accounts page, are said of:
-// whether a router answers and the accounts, as Standing and Review last
-// answered, each asked together, as the screen starts and whenever askAgain
-// asks, and each account's token as ReviewOf has checked it. An answer to an
-// ask before the last is dropped, so the line says what it says until the
-// last ask answers.
+// status is what the status line and Accounts page go by. An answer to an earlier ask than the
+// last is dropped.
 type status struct {
-	// asked numbers the asks made.
 	asked int
-	// standing is nil until Standing first answers; reviewed is set once
-	// Review first answers, and review is the accounts it read, each token
-	// as checked so far, nil where it's read none.
+	// standing is nil until first answered, and review nil where no account has been read.
 	standing *setup.RouterStanding
 	reviewed bool
 	review   *setup.Review
-	// read is the ask the review was read in answer to.
-	read int
-	// checking are the ids of the accounts whose tokens ReviewOf is
-	// checking.
+	read     int
 	checking []string
 }
 
-// standingMsg is what Standing answered to the ask numbered ask.
 type standingMsg struct {
 	ask      int
 	standing setup.RouterStanding
 	err      error
 }
 
-// reviewMsg is what Review answered to the ask numbered ask.
 type reviewMsg struct {
 	ask    int
 	review setup.Review
 	err    error
 }
 
-// checkedMsg is what ReviewOf answered of the account id, asked of the
-// review read in the ask numbered read.
 type checkedMsg struct {
 	read int
 	id   string
@@ -54,15 +40,12 @@ type checkedMsg struct {
 	err  error
 }
 
-// asking is s with an ask more made.
 func (s status) asking() status {
 	s.asked++
 	return s
 }
 
-// line is the status line's parts, as setup.StatusLine has them: none until
-// Standing and Review have both first answered, as the router's part goes by
-// the accounts.
+// The line is empty till both answer, as the router's part goes by the accounts.
 func (s status) line() []setup.Part {
 	if s.standing == nil || !s.reviewed {
 		return nil
@@ -70,9 +53,6 @@ func (s status) line() []setup.Part {
 	return setup.StatusLine(*s.standing, s.review)
 }
 
-// standingAnswered takes in what Standing answered, but for an answer to an
-// ask before the last, and one failing, as it does only once its context is
-// done.
 func (s status) standingAnswered(msg standingMsg) status {
 	if msg.err != nil || msg.ask < s.asked {
 		return s
@@ -81,11 +61,6 @@ func (s status) standingAnswered(msg standingMsg) status {
 	return s
 }
 
-// reviewAnswered takes in what Review answered, but for an answer to an ask
-// before the last, each token checked before kept as it was checked while
-// it's the same token, as setup.Review.Keeping has it; one failing leaves
-// the accounts as they were read before, where they were, noting why in the
-// log.
 func (s status) reviewAnswered(msg reviewMsg) status {
 	if msg.ask < s.asked {
 		return s
@@ -103,11 +78,8 @@ func (s status) reviewAnswered(msg reviewMsg) status {
 	return s
 }
 
-// checkAnswered takes in what ReviewOf answered, noting why in the log where
-// it failed: asked of the review as it was read, folded in as
-// setup.Review.Checked has it; asked of one read before, as
-// setup.Review.Keeping has it, which keeps it only where it's of the token
-// read since, and drops a failure, so the token read since is checked.
+// An answer asked of an earlier read is kept only if it's of the same token. A failure is
+// dropped, so the token read since is checked.
 func (s status) checkAnswered(msg checkedMsg) status {
 	s.checking = slices.DeleteFunc(slices.Clone(s.checking), func(id string) bool { return id == msg.id })
 	if msg.err != nil {
@@ -128,14 +100,10 @@ func (s status) checkAnswered(msg checkedMsg) status {
 	return s
 }
 
-// checksOut reports whether any account's token is still to be checked, or
-// being checked, so its organization isn't known yet.
 func (s status) checksOut() bool {
 	return len(s.checking) > 0 || len(s.unchecked()) > 0
 }
 
-// unchecked are the ids of the review's accounts whose tokens are read but
-// not yet checked, nor being checked.
 func (s status) unchecked() []string {
 	if s.review == nil {
 		return nil
@@ -149,8 +117,6 @@ func (s status) unchecked() []string {
 	return ids
 }
 
-// ask is the command that asks Standing and Review, beside whatever else
-// runs, their answers the ask's as last numbered.
 func (m Model) ask() tea.Cmd {
 	ask, steps := m.status.asked, m.steps
 	return tea.Batch(
@@ -165,16 +131,11 @@ func (m Model) ask() tea.Cmd {
 	)
 }
 
-// askAgain asks Standing and Review again, as a step that changes either has
-// them asked.
 func (m Model) askAgain() (Model, tea.Cmd) {
 	m.status = m.status.asking()
 	return m, m.ask()
 }
 
-// check is m with every account whose token is read but not yet checked,
-// nor being checked, being checked, and the command that checks them with
-// ReviewOf, all at once, beside whatever else runs.
 func (m Model) check() (Model, tea.Cmd) {
 	ids, read, steps := m.status.unchecked(), m.status.read, m.steps
 	if len(ids) == 0 {

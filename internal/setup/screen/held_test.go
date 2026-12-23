@@ -10,8 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-// madePersonalUnsaved is a harness of frame 3's accounts, personal's token
-// made but not saved, as madeNotSaved has it, its card closed with esc.
 func madePersonalUnsaved(t *testing.T) *harness {
 	t.Helper()
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving}, ends: &madeNotSaved}, 1)
@@ -24,8 +22,6 @@ func madePersonalUnsaved(t *testing.T) *harness {
 	return h
 }
 
-// remake is h with t pressed on the row downs rows down, its making ending
-// as ends has it, for account id.
 func remake(t *testing.T, h *harness, downs int, id string, ends setup.Tokened) {
 	t.Helper()
 	h.steps.making = fakeMaking{steps: []setup.Making{privately, approving}, ends: &ends}
@@ -39,13 +35,8 @@ func remake(t *testing.T, h *harness, downs int, id string, ends setup.Tokened) 
 	h.hearAll(3)
 }
 
-// personalLeft is personal's token made but unsaved, as setup gives it back.
 var personalLeft = TokenLeft{For: "Personal", Tokened: madeNotSaved}
 
-// Every token the screen makes is held till a save of it is known done,
-// whatever's made after: a second making, side's, that's cancelled or saved,
-// leaves personal's token made but unsaved given back, and only it, each by
-// the account it's for.
 func TestEveryTokenMadeIsHeldTillItsSaved(t *testing.T) {
 	tests := []struct {
 		name string
@@ -72,9 +63,6 @@ func TestEveryTokenMadeIsHeldTillItsSaved(t *testing.T) {
 	}
 }
 
-// A configured account's token saved is every token made for it saved: a
-// second making for personal that saves leaves nothing of the first given
-// back.
 func TestATokenSavedForAnAccountIsEveryOneMadeForItSaved(t *testing.T) {
 	h := madePersonalUnsaved(t)
 	remake(t, h, 0, "personal", saved)
@@ -83,8 +71,6 @@ func TestATokenSavedForAnAccountIsEveryOneMadeForItSaved(t *testing.T) {
 	}
 }
 
-// addTeam is h with team being added from + add an account, the row downs
-// rows down, its making ending as ends has it.
 func addTeam(h *harness, downs int, ends setup.Tokened) {
 	h.steps.making = fakeMaking{steps: []setup.Making{privately, approving, madeIt, checkIt}, ends: &ends}
 	for range downs {
@@ -97,9 +83,6 @@ func addTeam(h *harness, downs int, ends setup.Tokened) {
 	h.hearAll(5)
 }
 
-// Two accounts to add that share a label can be different subscriptions, so
-// a save of one's token is no save of the other's: team's second making
-// saved, its first, unsaved, is still given back.
 func TestATokenSavedToAddAnAccountIsItsMakingsAlone(t *testing.T) {
 	first := setup.Tokened{Result: setup.TokenNotSaved, Why: "write the token file: permission denied", Shown: []string{madeTeam}}
 	h := accountsHarness(t, frame3Steps())
@@ -116,16 +99,12 @@ func TestATokenSavedToAddAnAccountIsItsMakingsAlone(t *testing.T) {
 	}
 }
 
-// teamNotSaved is team's token made but not saved, shown to copy.
 var teamNotSaved = setup.Tokened{Result: setup.TokenNotSaved, Why: "write the token file: permission denied", Shown: []string{madeTeam}}
 
-// A paste saving an added account's token made but unsaved settles its
-// making, whether the screen hears it or has gone by then; and settles that
-// making's alone, team's first token, made before, still given back.
 func TestAPasteToAddAnAccountSavesItsMaking(t *testing.T) {
 	tests := []struct {
 		name string
-		// first has team added once before, its token made, unsaved.
+		// first has team added once before, its token made and unsaved.
 		first bool
 		// gone saves the paste once the screen has gone.
 		gone bool
@@ -163,10 +142,6 @@ func TestAPasteToAddAnAccountSavesItsMaking(t *testing.T) {
 	}
 }
 
-// A configured account is named by its label, as the user knows it, not by
-// its id, which switchboard generates: personal's id k3m9, its cards are
-// titled Personal, and its token given back is Personal's, while its token
-// is still made for k3m9.
 func TestAConfiguredAccountIsNamedByItsLabel(t *testing.T) {
 	steps := frame3Steps()
 	steps.review.Accounts[1].ID = "k3m9"
@@ -203,8 +178,6 @@ func TestAConfiguredAccountIsNamedByItsLabel(t *testing.T) {
 	}
 }
 
-// A token made but unsaved that's then saved, by a paste in its place or by
-// the user's answer to which account it's for, is given back no longer.
 func TestATokenMadeThenSavedIsntGivenBack(t *testing.T) {
 	t.Run("a paste", func(t *testing.T) {
 		h := pastingFor(t, madeNotSaved)
@@ -223,9 +196,6 @@ func TestATokenMadeThenSavedIsntGivenBack(t *testing.T) {
 	})
 }
 
-// A paste or an answer that ends once the screen has gone settles its own
-// making's token alone: personal's, made before, unsaved, is still given
-// back, beside the other's where its save didn't save it.
 func TestWhatEndsOnceTheScreenWentLeavesTheOtherMakingsHeld(t *testing.T) {
 	answerNotSaved := setup.Tokened{Result: setup.TokenNotSaved, Why: "the config changed while it was being edited", Shown: []string{madeTeam}}
 	t.Run("an answer saved", func(t *testing.T) {
@@ -258,8 +228,6 @@ func TestWhatEndsOnceTheScreenWentLeavesTheOtherMakingsHeld(t *testing.T) {
 	})
 }
 
-// A making that ended showing no token to copy is given back only where its
-// card is open, so one retried isn't given back once for each try.
 func TestAMakingRetriedIsGivenBackOnce(t *testing.T) {
 	unread := setup.Tokened{Result: setup.TokenNotSaved, Why: "setup couldn't read the token"}
 	tests := []struct {
@@ -287,8 +255,6 @@ func TestAMakingRetriedIsGivenBackOnce(t *testing.T) {
 	}
 }
 
-// A making that fails with no token made, which the screen showed, is held
-// no longer: setup left gives nothing back of it, nor logs its failure again.
 func TestAMakingThatFailedIsntHeld(t *testing.T) {
 	h := tokening(t, fakeMaking{steps: []setup.Making{privately, approving}, err: errors.New("save the token: no space left on device")}, 1)
 	h.steps.nextMake(t)

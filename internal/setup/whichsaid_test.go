@@ -10,10 +10,6 @@ import (
 	"github.com/leeovery/switchboard/internal/identity"
 )
 
-// The card asking which account a token is for says why it asks, as the
-// API named the token's organization or didn't; then offers a new account
-// first, then each account the token may be, by the label it last showed,
-// else its id, seen last on the day it was removed in the clock's zone.
 func TestAskingSaysWhyAndOffersEachAccountTheTokenMayBe(t *testing.T) {
 	east := time.FixedZone("UTC+1", 60*60)
 	now := time.Date(2026, 10, 27, 17, 42, 0, 0, east)
@@ -47,8 +43,6 @@ func TestAskingSaysWhyAndOffersEachAccountTheTokenMayBe(t *testing.T) {
 	}
 }
 
-// Each choice answers as Asking offers it: the first a new account, then
-// each account the token may be, by its id.
 func TestAnsweredIsTheAnswerOfTheChoiceAtItsPlace(t *testing.T) {
 	asked := &Asked{Question: accounts.Question{Named: true, Choices: []identity.Entry{{ID: "spare"}, {ID: "old"}}}}
 	for choice, want := range []accounts.Answer{{New: true}, {ID: "spare"}, {ID: "old"}} {
@@ -58,8 +52,6 @@ func TestAnsweredIsTheAnswerOfTheChoiceAtItsPlace(t *testing.T) {
 	}
 }
 
-// The token's cards name an account by its label, as the user knows it,
-// where it has one, else by its id.
 func TestTheTokensCardsNameTheAccount(t *testing.T) {
 	account := config.NewAccount{ID: "work", Label: "Work"}
 	if got := (TokenFor{Account: account, Add: true}).Name(); got != "Work" {

@@ -10,42 +10,25 @@ import (
 	"github.com/leeovery/switchboard/internal/service"
 )
 
-// Summary is how setup stands, as the walk through its steps leaves it,
-// which the screen's Done page says a line a step, and setup prints as it
-// leaves: the step it stands at, why that step failed, where it did, and
-// what each step told, nil for a step that told nothing.
+// Summary is how setup stands. A nil outcome is a step that told nothing.
 type Summary struct {
-	// At is the step setup stands at: StepDone once every other is passed
-	// through.
 	At Step
-	// Failure is why the step at At failed, made safe to show: "" where it
-	// didn't.
+	// Failure is "" if the step at At didn't fail, and is safe to show.
 	Failure string
-	// Review is the accounts, as the status line last read them.
-	Review *Review
-	// Primed is the Priming step as it last read it, its day as it last
-	// read or set it.
+	Review  *Review
 	Primed  *Primed
 	Service *Serviced
 	Link    *LinkFound
 	Skill   *Said
 }
 
-// StepLine is a step's line in the summary: its row, labelled with the
-// step's name, and its detail; and under it, Add, what the claude link step
-// leaves to put in place by hand, to copy: "" for every other. Directory is
-// set where Add is the bin directory, to put first on PATH, rather than a
-// line for a startup file.
+// Add is "" if there's nothing to copy. Directory means Add is the bin directory, not a line.
 type StepLine struct {
 	Said
 	Add       string
 	Directory bool
 }
 
-// Lines are the summary's lines, a step a line, in the steps' order, up to
-// the step it stands at. A step passed through says what it told, else ✓
-// alone; the step it stands at says why it failed, where it did, else what
-// it told, where it told anything; a step not reached has no line.
 func (s Summary) Lines() []StepLine {
 	var lines []StepLine
 	for _, step := range Steps()[:StepDone] {
@@ -66,8 +49,6 @@ func (s Summary) Lines() []StepLine {
 	return lines
 }
 
-// told is the step's line, as its outcome words it, but for its label, and
-// whether it told anything to word.
 func (s Summary) told(step Step) (StepLine, bool) {
 	switch step {
 	case StepAccounts:
@@ -87,7 +68,6 @@ func (s Summary) told(step Step) (StepLine, bool) {
 	return StepLine{}, false
 }
 
-// lineOf is the line say words of outcome, where there's one.
 func lineOf[O any](outcome *O, say func(O) Said) (StepLine, bool) {
 	if outcome == nil {
 		return StepLine{}, false
@@ -95,10 +75,6 @@ func lineOf[O any](outcome *O, say func(O) Said) (StepLine, bool) {
 	return StepLine{Said: say(*outcome)}, true
 }
 
-// said is the accounts' line: how many there are, and how many have
-// working tokens, as counted has it; then the primary, as primariesSaid has
-// it. It's a warning where any token isn't working, a pool has no primary,
-// or there are no accounts.
 func (r Review) said() Said {
 	if len(r.Accounts) == 0 {
 		return Said{Mark: Warning, Detail: "none"}
@@ -110,15 +86,12 @@ func (r Review) said() Said {
 	return said
 }
 
-// primariesSaid says the primary, and what's reserved on it for the Claude
-// apps, where any is, or that none is the primary, of two or more: once
-// there's a second pool, each pool's with accounts, in the config's order,
-// by its label, the Claude apps' reserve the first pool's primary's alone.
 func (r Review) primariesSaid() string {
 	if len(r.Pools) < 2 {
 		return primarySaid("primary: ", "none is the primary", r.Accounts, true)
 	}
 	var said strings.Builder
+	// Only the first pool's primary has a reserve for the Claude apps.
 	for _, p := range r.Pools {
 		in := slices.DeleteFunc(slices.Clone(r.Accounts), func(a Reviewed) bool { return !config.SamePool(a.Pool, p.ID) })
 		if len(in) > 0 {
@@ -129,9 +102,6 @@ func (r Review) primariesSaid() string {
 	return said.String()
 }
 
-// primarySaid says the primary of accounts, one pool's, after lead, by its
-// label, as Name has it, made safe to show, with what's reserved on it for the
-// Claude apps where apps says they're its, and any is; else none, as given.
 func primarySaid(lead, none string, accounts []Reviewed, apps bool) string {
 	i := slices.IndexFunc(accounts, func(a Reviewed) bool { return a.Primary })
 	if i < 0 {
@@ -144,13 +114,7 @@ func primarySaid(lead, none string, accounts []Reviewed, apps bool) string {
 	return said
 }
 
-// counted is how many accounts there are, and how many have working tokens,
-// as the status line counts them, such as "3, all working"; but where any
-// token went unchecked, and none is still to be checked, as the status
-// line's count takes an unchecked token for working: every one unchecked,
-// "3, all unchecked", or "1, unchecked" of one, as working says it of one;
-// else how many of each kind there are, in tokenKinds' order and words, so
-// they add up, such as "3: 1 working, 1 unchecked, 1 refused".
+// working takes an unchecked token for working, so any unchecked are spelled out here.
 func (r Review) counted() string {
 	accounts := prose.Grouped(len(r.Accounts))
 	switch unchecked := r.countOf(TokenUnchecked); {
@@ -170,9 +134,7 @@ func (r Review) counted() string {
 	return accounts + ": " + strings.Join(counts, ", ")
 }
 
-// tokenKinds are the kinds of token the accounts' line counts where any went
-// unchecked, in its order, each as it names them: every state a token
-// checked, or not, can be left in.
+// tokenKinds must hold every TokenState, or the counts don't add up.
 var tokenKinds = []struct {
 	state TokenState
 	named string
@@ -185,7 +147,6 @@ var tokenKinds = []struct {
 	{NoToken, "without a token"},
 }
 
-// countOf is how many of the accounts' tokens stand as state.
 func (r Review) countOf(state TokenState) int {
 	n := 0
 	for _, a := range r.Accounts {
@@ -196,8 +157,6 @@ func (r Review) countOf(state TokenState) int {
 	return n
 }
 
-// said is priming's line: skipped, and why, whatever day is set; else on,
-// over the day, or off.
 func (p Primed) said() Said {
 	switch {
 	case p.Skipped:
@@ -208,11 +167,6 @@ func (p Primed) said() Said {
 	return Said{Mark: Done, Detail: "on, " + prose.ClockSpan(p.Day.Start, p.Day.End)}
 }
 
-// said is the service's line: where the step failed, why, as its first
-// failed row says it; else installed, and updated where it was installed
-// afresh, then how its router answered, where it saw it, made safe to show,
-// and what the step left for the user to do, a row's detail each. It's a
-// warning where the router answered unhealthy, or anything's left to do.
 func (s Serviced) said() Said {
 	if i := slices.IndexFunc(s.Said, func(said Said) bool { return said.Mark == Failed }); i >= 0 {
 		return Said{Mark: Failed, Detail: s.Said[i].summed().Detail}
@@ -238,28 +192,17 @@ func (s Serviced) said() Said {
 	return said
 }
 
-// news reports whether a row of the service step's, by its label, tells
-// what the step did, never anything left for the user to do.
 func news(label string) bool {
 	return label == updatedLabel || label == restartingLabel || label == restartedLabel || label == routerLabel
 }
 
-// line is the claude link's line, as stated has it, and under it what the
-// situation's remedy puts in place first, to copy, where it puts anything:
-// the line, or the bin directory.
 func (f LinkFound) line() StepLine {
 	l := f.stated()
 	l.Add, l.Directory = f.Shell.Remedy().first()
 	return l
 }
 
-// stated is the claude link's line, as the situation the step left says it,
-// each in words of its own, after what the step did to the link: ✓ where a
-// new terminal's claude goes through it; else ! and what keeps it from it,
-// an alias in front of PATH's claude first, where one runs something else,
-// and how to put it right. "it" is the link, as the line's label names it;
-// but where the alias leads, or where the link led before its repair,
-// standing between the label and the link, the link is named.
+// stated calls the link "it", and names it if other text stands between it and the line's label.
 func (f LinkFound) stated() StepLine {
 	sh := f.Shell
 	if f.Made == LinkNotMade {
@@ -314,9 +257,6 @@ func (f LinkFound) stated() StepLine {
 	return warning("setup can't check " + it + " for your shell. Put this directory first on your PATH:")
 }
 
-// notTaking says what keeps switchboard's line, there in its startup file,
-// from taking effect, and how to put it right; or that setup couldn't ask
-// the shell whether it does.
 func (f LinkFound) notTaking() string {
 	sh := f.Shell
 	switch {
@@ -328,8 +268,6 @@ func (f LinkFound) notTaking() string {
 	return "something after switchboard's line in " + sh.Where + " changes PATH. Move the line to the end of " + sh.Where + ", or what changes PATH after it to before it"
 }
 
-// did is what the step did to the claude link, as its line says it: created,
-// or repaired, and where it led; "" for a link found in place.
 func (f LinkFound) did() string {
 	switch f.Made {
 	case LinkCreated:
@@ -340,8 +278,6 @@ func (f LinkFound) did() string {
 	return ""
 }
 
-// after is detail after what the step did to the claude link, joined by
-// sep: detail alone where it did nothing to it.
 func (f LinkFound) after(sep, detail string) string {
 	if did := f.did(); did != "" {
 		return did + sep + detail
@@ -349,9 +285,6 @@ func (f LinkFound) after(sep, detail string) string {
 	return detail
 }
 
-// summed is a row as a step's line has it, the skill's or the failed row of
-// another step: its label, as the detail, lowered; then for one that failed,
-// why.
 func (s Said) summed() Said {
 	detail := lowered(s.Label)
 	if s.Mark == Failed {

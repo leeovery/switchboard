@@ -37,8 +37,6 @@ func TestATokenIsToldAsTheReviewsTokenColumnHasIt(t *testing.T) {
 	}
 }
 
-// checkedAll is the review with every account checked with ReviewOf, each
-// answer folded in as Checked has it.
 func checkedAll(t *testing.T, s *setup.Setup, review setup.Review) setup.Review {
 	t.Helper()
 	for _, a := range review.Accounts {
@@ -166,8 +164,6 @@ func TestAnAnswerAskedBeforeTheReviewWasReadIsKeptOfTheSameTokenAlone(t *testing
 	}
 }
 
-// slicesSameRows reports whether two reviews' rows are alike, as sameRow
-// has it.
 func slicesSameRows(a, b []setup.Reviewed) bool {
 	if len(a) != len(b) {
 		return false

@@ -14,13 +14,11 @@ import (
 	"github.com/leeovery/switchboard/internal/shell"
 )
 
-// row is a Said as setup's screen draws it.
 type row struct {
 	mark          setup.Mark
 	label, detail string
 }
 
-// rows are said as the screen draws them, the world's root written <root>.
 func (w *world) rows(said []setup.Said) []row {
 	var out []row
 	for _, s := range w.rootedSaid(said) {
@@ -29,8 +27,6 @@ func (w *world) rows(said []setup.Said) []row {
 	return out
 }
 
-// link takes the claude link step as Setup.Link does, failing the test where
-// it fails.
 func (w *world) link(t *testing.T) setup.LinkFound {
 	t.Helper()
 	found, err := w.setup(t).Link(t.Context())
@@ -40,12 +36,8 @@ func (w *world) link(t *testing.T) setup.LinkFound {
 	return found
 }
 
-// binByHand is switchboard's bin directory in the world, written from $HOME,
-// as setup offers it to put first on PATH by hand.
 const binByHand = "$HOME/.local/share/switchboard/bin"
 
-// checkRemedy checks what found's remedy puts in place is the world's own:
-// switchboard's line for the user's shell, or switchboard's bin directory.
 func (w *world) checkRemedy(t *testing.T, found setup.LinkFound) {
 	t.Helper()
 	r := found.Shell.Remedy()
@@ -67,16 +59,11 @@ func TestLinkSaysTheLinkOnItsRow(t *testing.T) {
 	const leftAlone = "not made: ~/.local/share/switchboard/bin/claude is there already, and isn't a link, so it's left alone: move it aside, then run setup again"
 	tests := []struct {
 		name string
-		// lay changes the world, which is done but for switchboard's claude
-		// link, before the step.
-		lay  func(t *testing.T, w *world)
-		want row
-		// made is what the step did to the link, and led where a link it
-		// repaired led.
-		made setup.LinkMade
-		led  string
-		// wantShell is the shell's row, where the step stops before it asks
-		// the shell.
+		// lay changes a world that's done but for switchboard's claude link.
+		lay       func(t *testing.T, w *world)
+		want      row
+		made      setup.LinkMade
+		led       string
 		wantShell *row
 	}{
 		{name: "made", want: row{setup.Done, "Link", leads}, made: setup.LinkCreated},
@@ -181,7 +168,7 @@ func TestLinkSaysTheLinkOnItsRow(t *testing.T) {
 func TestLinkWritesTheShellFiles(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay changes the world, which is done, before the step.
+		// lay changes a world that's done.
 		lay func(t *testing.T, w *world)
 	}{
 		{name: "each this switchboard's already"},
@@ -242,18 +229,13 @@ func TestLinkFindsWhereTheLoginShellLeavesIt(t *testing.T) {
 	const didntAnswer = "it didn't answer within 15s"
 	tests := []struct {
 		name string
-		// lay changes the world, which is done but for switchboard's line in
-		// .zshrc, before the step.
-		lay  func(t *testing.T, w *world)
-		want setup.Situation
-		// wantRow is the shell's row; wantFile its startup file, from the
-		// home, where it names one, and wantLine set where it names
-		// switchboard's line.
-		wantRow  row
-		wantFile string
-		wantLine bool
-		wantLast bool
-		// wantUnasked is set where the shell couldn't be asked.
+		// lay changes a world that's done but for switchboard's line in .zshrc.
+		lay         func(t *testing.T, w *world)
+		want        setup.Situation
+		wantRow     row
+		wantFile    string
+		wantLine    bool
+		wantLast    bool
 		wantUnasked bool
 	}{
 		{
@@ -485,9 +467,6 @@ func TestLinkFindsWhereTheLoginShellLeavesIt(t *testing.T) {
 	}
 }
 
-// checkLineFound checks found names file, from the home, as its startup
-// file, written from ~ as Where, "" for none, and switchboard's line where
-// line is set.
 func (w *world) checkLineFound(t *testing.T, found setup.ShellFound, file string, line bool) {
 	t.Helper()
 	wantFile, wantWhere := "", ""
@@ -502,8 +481,6 @@ func (w *world) checkLineFound(t *testing.T, found setup.ShellFound, file string
 	}
 }
 
-// offered is what the claude link step finds in a world that's done but
-// for switchboard's line in .zshrc, which it offers.
 func offered(t *testing.T) (*world, setup.LinkFound) {
 	t.Helper()
 	w := newWorld(t)
@@ -538,15 +515,8 @@ func TestAddLineAddsTheLineOffered(t *testing.T) {
 	}
 }
 
-// completionsMissing is the login shell's answer where PATH finds
-// switchboard's claude, and the shell can take switchboard's completions
-// but hasn't them.
 var completionsMissing = shell.Answer{Kind: shell.Link, Completions: shell.CompletionsMissing}
 
-// offeredForCompletions is what the claude link step finds in a world that's
-// done but for switchboard's line in .zshrc, where the shell runs
-// switchboard's claude by a PATH kept in another file: the line offered for
-// its completions.
 func offeredForCompletions(t *testing.T) (*world, setup.LinkFound) {
 	t.Helper()
 	w := newWorld(t)
@@ -562,10 +532,6 @@ func offeredForCompletions(t *testing.T) (*world, setup.LinkFound) {
 	return w, found
 }
 
-// The line offered for the completions alone is added as any line offered
-// is, the shell to ask again; one that can't be added leaves the step as it
-// was, nothing to put right by hand, saying why, and that the completions
-// don't load.
 func TestAddLineAddsTheLineOfferedForTheCompletions(t *testing.T) {
 	w, found := offeredForCompletions(t)
 	added, err := w.setup(t).AddLine(found)
@@ -601,8 +567,7 @@ func TestAddLineAddsTheLineOfferedForTheCompletions(t *testing.T) {
 func TestAddLineAddsTheLineOnce(t *testing.T) {
 	tests := []struct {
 		name string
-		// text is what .zshrc reads once the user has put a line there since
-		// the step offered one, <line> standing for switchboard's.
+		// In text, <line> is switchboard's line.
 		text     string
 		want     setup.Situation
 		wantSaid setup.Said
@@ -715,20 +680,15 @@ func TestAddLineRefusesWhereNoLineIsOffered(t *testing.T) {
 func TestAskAgainSortsTheSituationAfresh(t *testing.T) {
 	tests := []struct {
 		name string
-		// lay changes the world, which is done but for switchboard's line in
-		// .zshrc, before the step; meanwhile after it; then again before the
-		// shell is asked again, after add, where it's set, adds the line as
-		// AddLine does.
+		// lay changes a world that's done but for switchboard's line in .zshrc, meanwhile runs after
+		// the step, and again before the shell is asked again, after add has added the line.
 		lay, meanwhile, again func(t *testing.T, w *world)
 		add                   bool
 		was, want             setup.Situation
-		// wantSaid is the shell's row, and wantFile its startup file, from
-		// the home, "" for none.
-		wantSaid setup.Said
-		wantFile string
-		wantLast bool
-		// wantFront is what an alias in front runs, as the step words it.
-		wantFront string
+		wantSaid              setup.Said
+		wantFile              string
+		wantLast              bool
+		wantFront             string
 	}{
 		{
 			name: "offered, the line added, and run",

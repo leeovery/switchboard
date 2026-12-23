@@ -18,18 +18,11 @@ import (
 	"github.com/leeovery/switchboard/internal/tokens"
 )
 
-// registered are steps whose accounts are setup's own, in a config file and
-// a state directory of the test's: Review, ReviewOf, CheckAdding,
-// EditAccount, RemoveAccount, MakeToken, Reopen and PasteToken answer as
-// setup does, through the registry, and every other step as fakeSteps does.
-// No account has a token, so none is checked, unless a test gives it one,
-// and the registry what checks it.
 type registered struct {
 	*fakeSteps
 	setup *setup.Setup
 }
 
-// newRegistered is registered steps of the config given.
 func newRegistered(t *testing.T, config string) *registered {
 	t.Helper()
 	dir := t.TempDir()
@@ -43,7 +36,6 @@ func newRegistered(t *testing.T, config string) *registered {
 		Record:     identity.NewFile(filepath.Join(dir, "state")),
 		Now:        func() time.Time { return start },
 	}
-	// The process's own interrupts are left alone: no test sends one.
 	hold := func(chan<- os.Signal) func() { return func() {} }
 	return &registered{fakeSteps: newFakeSteps(), setup: &setup.Setup{Accounts: registry, Hold: hold}}
 }
@@ -80,7 +72,6 @@ func (s *registered) PasteToken(ctx context.Context, f setup.TokenFor, pasted st
 	return s.setup.PasteToken(ctx, f, pasted)
 }
 
-// config is what the config file reads.
 func (s *registered) config(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile(s.setup.Accounts.ConfigPath)
@@ -90,8 +81,6 @@ func (s *registered) config(t *testing.T) string {
 	return string(data)
 }
 
-// registeredHarness is a harness opening on Accounts, its steps the
-// registered steps given, started.
 func registeredHarness(t *testing.T, steps *registered) *harness {
 	t.Helper()
 	h := newHarness(t, dashboard.SetupAccounts)
@@ -105,13 +94,8 @@ func registeredHarness(t *testing.T, steps *registered) *harness {
 	return h
 }
 
-// threeAccounts is a config of three accounts, work the primary, marked.
 const threeAccounts = "[[account]]\nid = \"work\"  # do not edit: links the account to its history\nprimary = true\n\n[[account]]\nid = \"personal\"  # do not edit: links the account to its history\n\n[[account]]\nid = \"side\"  # do not edit: links the account to its history\n"
 
-// The primary removed, two left with none marked, p on the account chosen,
-// the first, marks it in the config, and enter moves on: through setup's
-// own steps, as the first, the primary only for want of a mark, must be
-// marked so.
 func TestRemovingThePrimaryThenPOnTheFirstMovesOn(t *testing.T) {
 	steps := newRegistered(t, threeAccounts)
 	h := registeredHarness(t, steps)
@@ -134,8 +118,6 @@ func TestRemovingThePrimaryThenPOnTheFirstMovesOn(t *testing.T) {
 	}
 }
 
-// Once a change is made, the account keys and enter wait till the accounts
-// are read again, so none acts on a row the change has taken out.
 func TestTheAccountKeysWaitTillAChangeIsReadAgain(t *testing.T) {
 	h := removing(t, frame3Steps(), 2)
 	var readAgain []tea.Msg
@@ -163,9 +145,6 @@ func TestTheAccountKeysWaitTillAChangeIsReadAgain(t *testing.T) {
 	}
 }
 
-// A removal that takes the account out of the config but can't delete its
-// token file fails the step, saying so, and the accounts are read again,
-// without it.
 func TestARemovalThatLeavesItsTokenFileSaysSo(t *testing.T) {
 	steps := newRegistered(t, threeAccounts)
 	file := steps.setup.Accounts.Tokens.Path("side")
