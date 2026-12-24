@@ -2,9 +2,6 @@
   "leeovery/agentic-skills/go": {
     "ref": "v0.2.0",
     "commit": "f46b4809f2189932c0cf817686435d17839b7ee8",
-    "agents": [
-      "claude"
-    ],
     "files": [
       ".claude/skills/go-actions/",
       ".claude/skills/go-actions/SKILL.md",
@@ -58,9 +55,21 @@
       ".claude/skills/go-types/references/money.go",
       ".claude/skills/go-types/references/named-types.md"
     ],
-    "type": "plugin",
+    "type": "pack",
     "cloneUrl": "https://github.com/leeovery/agentic-skills.git",
     "installedAt": "2026-10-13T12:50:06.872Z",
     "constraint": "^0.2.0"
+  },
+  "leeovery/agentic-skills/design-terminal": {
+    "ref": "design/v0.2.0",
+    "commit": "b84de864e79bee6530ac18b2ff91724f929909c4",
+    "files": [
+      ".claude/skills/design-terminal/"
+    ],
+    "type": "skill",
+    "cloneUrl": "https://github.com/leeovery/agentic-skills.git",
+    "installedAt": "2026-12-24T00:23:16.589Z",
+    "constraint": "^0.2.0",
+    "sourceSubpath": "design/skills/design-terminal"
   }
 }
