@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-25
+
+Claude can now get its guide to using switchboard from switchboard itself.
+
+✨ Added
+- `switchboard agent` prints the guide Claude follows to use switchboard — the installed Claude Code skill is now a single line telling Claude to run it first.
+
+🐛 Fixed
+- The dashboard's help now gives more typical examples of side requests — saying what a subagent is doing, checking an action in auto mode and searching the web.
+
 ## [1.6.0] - 2026-12-23
 
 See where your tokens' worth goes, by who asked for them and by kind of token.
