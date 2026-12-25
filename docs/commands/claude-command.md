@@ -187,8 +187,8 @@ Inside a pool, the rules above narrow to the pool:
 | Claude Code's own login | Refused inside a fence, and inside a session of a fenced pool. |
 | No account of the pool has a usable token | `claude` starts nothing, unless the config has one pool only and it isn't fenced. |
 
-- **Routed,** the router is told the pool in a header, and `SWITCHBOARD_POOL` holds its id for the
-  skill.
+- **Routed,** the router is told the pool in a header, and `SWITCHBOARD_POOL` holds its id for
+  Claude.
 - **Claude Code's own login** is what `--direct` and a start without switchboard use. It could go
   out on any account, so `claude` refuses it inside a fence, and inside a session of a fenced pool.
 - **If the config can't be read,** `claude` takes the fences from the config file, or else from

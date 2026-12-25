@@ -26,6 +26,7 @@ page lists them, and holds what every command shares.
 | | [`import`](commands/import.md) | Brings other Macs' records into this one. |
 | Plumbing | [`run`](commands/run.md) | Starts Claude Code through the router. It's what `claude` runs. |
 | | [`serve`](commands/serve.md) | Runs the router in the foreground. |
+| | [`agent`](commands/agent.md) | Prints the guide Claude follows to use switchboard. |
 | Help and version | `help` | `switchboard help` lists the commands. `switchboard help <command>` shows one command's help. |
 | | `version` | Prints switchboard's version. `--version` and `-v` do the same. |
 
@@ -85,7 +86,7 @@ exception, below. If a command is refused for a pool, see
 [Troubleshooting: commands in a pool](troubleshooting/pool-commands.md).
 
 The folder you run a verb in never chooses its pool, because that could act on a pool you didn't
-know you were in. Inside a session, the skill has Claude pass `--pool "$SWITCHBOARD_POOL"`, the
+know you were in. Inside a session, Claude passes `--pool "$SWITCHBOARD_POOL"`, the
 session's own pool.
 
 - **A verb given accounts or a session** finds them in whatever pool they're in. With `--pool`, it

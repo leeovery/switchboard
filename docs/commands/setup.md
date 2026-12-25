@@ -29,7 +29,7 @@ When you leave, `setup` prints a line for each step into the scrollback:
 | Priming | Asks for your working day, so your accounts' 5-hour windows reset one after another. |
 | Service | Installs the LaunchAgent that keeps the router running. |
 | `claude` link | Puts switchboard's `claude` first on your `PATH`, and installs the session hook. |
-| Skill | Writes the skill that tells Claude about switchboard. |
+| Skill | Writes the skill that has Claude run `switchboard agent`. |
 | Done | Shows where each step stands, and what to run next. |
 
 Each page shows what its step found and did, one fact a row. Its keys are on the last row.
@@ -197,11 +197,13 @@ say so. See [The session hook](../reference/session-hook.md).
 ## Skill: what Claude knows about switchboard
 
 The Skill step writes a Claude Code skill at `skills/switchboard/SKILL.md`, in `~/.claude` or in
-`$CLAUDE_CONFIG_DIR`. The skill tells Claude what switchboard does under `claude`, so no session
-needs it explained.
+`$CLAUDE_CONFIG_DIR`. The skill is one line, which has Claude run
+[`switchboard agent`](agent.md) before any other switchboard command. That command prints the guide
+Claude follows, so no session needs switchboard explained.
 
 Switchboard owns the file. When a new version brings a new skill, `setup` replaces the file, edits
-and all, and so does the router as it starts. See
+and all, and so does the router as it starts. If you remove the skill, it stays removed until you
+run `setup` again. See
 [Claude and switchboard](../claude-and-switchboard.md).
 
 ## Done: where each step stands

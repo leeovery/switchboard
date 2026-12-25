@@ -1,6 +1,6 @@
-// Package skill is the Claude Code skill switchboard carries and installs. It
-// owns the installed copy, and replaces it with each new version, edits and
-// all.
+// Package skill is the Claude Code skill switchboard carries and installs, and
+// the guide it sends Claude to. It owns the installed copy, and replaces it with
+// each new version, edits and all.
 package skill
 
 import (
@@ -22,9 +22,16 @@ import (
 //go:embed SKILL.md
 var text []byte
 
+//go:embed guide.md
+var guide string
+
 // An HTML comment in the body, as Claude Code takes only the frontmatter keys
 // it knows.
 var versionLine = regexp.MustCompile(`(?m)^<!-- switchboard skill version: (\d+) -->$`)
+
+func Guide() string {
+	return guide
+}
 
 func Version() int {
 	return versionOf(text)

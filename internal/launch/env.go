@@ -42,7 +42,7 @@ const (
 	claudeKey = "claude"
 )
 
-// PoolEnv tells the skill which pool the session is in. The session can change
+// PoolEnv tells Claude which pool the session is in. The session can change
 // it, so the pool is read back from setEnv's mark instead.
 const PoolEnv = "SWITCHBOARD_POOL"
 

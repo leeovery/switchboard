@@ -30,8 +30,8 @@ On the dashboard, press `p` to open the routing card. Pick an account with `spac
 move the running sessions too, and press `enter` to apply. On the session page of a running session, `p` pins
 only that session.
 
-Or ask Claude, for example "move this session to side" or "send new sessions to work". The
-switchboard skill runs the same `pin` commands for it.
+Or ask Claude, for example "move this session to side" or "send new sessions to work". Claude
+runs the same `pin` commands for you.
 
 ## What happens
 

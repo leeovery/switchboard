@@ -2,8 +2,9 @@
 
 Claude can read how much of every account is used, how fast each window is being spent, and when each
 resets. So you can ask Claude where a session stands, or to plan a long job around what's left.
-`switchboard setup` installs a skill that teaches Claude the commands, so no session needs
-switchboard explained.
+`switchboard setup` installs a skill that has Claude run
+[`switchboard agent`](commands/agent.md). That command prints a guide to switchboard, so no session
+needs it explained.
 
 <p align="center"><img src="../art/claude.webp" alt="switchboard usage: each account's week, 5-hour window and model week, with how much is used, how fast it can be spent and still last, and when it resets or runs out" width="840"></p>
 
@@ -45,12 +46,13 @@ switchboard pin q4tx \
 - When you ask, Claude pins new sessions to an account, moves running sessions there, or moves one
   session only.
 - Inside a pool, Claude reads and acts on that pool only. The pool id is in `$SWITCHBOARD_POOL`, and
-  the skill has Claude pass it as `--pool`. Outside a pool the variable is empty, and `--pool ""`
+  Claude passes it as `--pool`. Outside a pool the variable is empty, and `--pool ""`
   counts as no flag.
 
 ## Good to know
 
 - With one account, Claude still paces its work on live usage.
+- The guide comes from the program, so it always matches the version you have installed.
 - The skill is a file that switchboard owns, in `~/.claude/skills/switchboard/`. When an upgrade
   brings a new version of the skill, the router replaces your copy as it starts. Any edits you made
   to it are lost. If you remove the skill, it stays removed until you run `switchboard setup` again.
