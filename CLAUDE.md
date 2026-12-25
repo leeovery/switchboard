@@ -37,6 +37,8 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
   through switchboard. `setuptoken` makes an account's token by running `claude setup-token` on a
   terminal of its own and reading it off the screen. `shell` writes switchboard's file for each
   shell and the line that loads it, and asks the user's login shell which `claude` it runs.
+  The guidance Claude follows is `internal/skill/guide.md`, which `switchboard agent` prints; the
+  installed skill only says to run it.
 - **One owner per fact.** Each fact is worked out once, in `status` or `views`, and every tab and
   verb reads it there, never again in a drawing package or a command. The guards hold it
   (`status/guard_test.go`, `views/guard_test.go`, `prose/guard_test.go`, built on

@@ -6,13 +6,13 @@
 # CLAUDE.md, CHANGELOG.md, .mint.toml, .press.toml, .ledger.toml and the
 # release shim at the root, docs/, ideas/, art/ and the design record in
 # .ledger/, .claude/settings.json and testdata/vhs/README.md, which no gate
-# reads. Anything else, the skill's SKILL.md and the frames in testdata/vhs/
-# among them, may be read by a test or built in, and .claude/skills/ holds Go
-# that gofmt reads. The walk back, along first parents, stops at a commit that
-# changes anything else, at a merge, at the first commit, or after 50 commits,
-# and then the gates run in full, through scripts/gate, as they do when the
-# checkout has changes of its own outside the inert paths, untracked files
-# included.
+# reads. Anything else, the skill's SKILL.md and guide.md and the frames in
+# testdata/vhs/ among them, may be read by a test or built in, and
+# .claude/skills/ holds Go that gofmt reads. The walk back, along first
+# parents, stops at a commit that changes anything else, at a merge, at the
+# first commit, or after 50 commits, and then the gates run in full, through
+# scripts/gate, as they do when the checkout has changes of its own outside the
+# inert paths, untracked files included.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd -P)

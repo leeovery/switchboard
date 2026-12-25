@@ -142,6 +142,7 @@ func TestUsageOnlyFollowsCommandLineMistakes(t *testing.T) {
 		{name: "unknown log level for the service", args: []string{"service", "install", "--log-level", "loud"}, wantUsage: true},
 		{name: "service install without a config", args: []string{"service", "install", "--config", "missing.toml"}, wantUsage: false},
 		{name: "service install without launchctl", args: []string{"service", "install"}, wantUsage: false},
+		{name: "unexpected agent argument", args: []string{"agent", "extra"}, wantUsage: true},
 		{name: "unexpected version argument", args: []string{"version", "extra"}, wantUsage: true},
 	}
 	for _, tt := range tests {

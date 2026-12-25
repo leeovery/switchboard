@@ -24,7 +24,7 @@ gets these:
 | `ANTHROPIC_BASE_URL` | The address the router says it listens on. |
 | `ANTHROPIC_CUSTOM_HEADERS` | A line for each switchboard header the router reads, added to any headers you set. |
 | `CLAUDE_CODE_GATEWAY_HINT_HEADERS` | `1`, unless your environment sets it already. |
-| `SWITCHBOARD_POOL` | The id of the pool the session is in, for the skill to name to the verbs. |
+| `SWITCHBOARD_POOL` | The id of the pool the session is in, for Claude to pass to the verbs as `--pool`. |
 | `SWITCHBOARD_PROJECT` | The path of the project the session runs in. |
 | `SWITCHBOARD_SET` | What `claude` set of these, and the values of yours it replaced. |
 | `SWITCHBOARD_STARTED` | A mark on every `claude` that switchboard starts, routed or not. |
