@@ -40,7 +40,7 @@ post_release = [
 # set; the rest are mint's record of the exclusion check's answers at past
 # releases.
 [release]
-diff_exclude = [".claude/**", "CLAUDE.md", ".ledger/**", ".ledger.toml", "docs/**", "ideas/**", "scripts/**", "**/*_test.go", "**/testdata/**", "testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml"]
+diff_exclude = [".claude/**", "CLAUDE.md", ".ledger/**", ".ledger.toml", "docs/**", "ideas/**", "scripts/**", "**/*_test.go", "**/testdata/**", "testdata/", "art/", "internal/views/viewstest/", "demo/", "internal/testguard/", "internal/tokens/tokenstest/", ".gitignore", "internal/status/statustest/", "internal/capture/", "CONTRIBUTING.md", "internal/claude/claudetest/", "release", ".press.toml", ".golangci.yml", ".agntc/"]
 # The skill switchboard installs for Claude, and the guide switchboard agent
 # prints, ship in each binary, so their changes belong in the notes.
 diff_keep = ["internal/skill/SKILL.md", "internal/skill/guide.md"]
