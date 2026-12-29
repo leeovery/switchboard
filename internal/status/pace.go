@@ -23,9 +23,6 @@ type Pace struct {
 	CanTake float64 `json:"can_take"`
 	// When more next comes back. Zero if none does in the week ahead.
 	Until time.Time `json:"until,omitzero"`
-	// What the pool's long-running sessions are told, once it has been too fast or
-	// too slow for long enough.
-	Advice pace.Advice `json:"advice,omitempty"`
 	// What a hundredth of the largest account's week is worth in dollars, 0 while
 	// that isn't known.
 	PercentWorth float64 `json:"percent_worth,omitzero"`
@@ -90,7 +87,7 @@ type PaceTold struct {
 func PaceOf(r pace.Reading, until time.Time) Pace {
 	of := shareOf(r.Capacity.Largest)
 	p := Pace{
-		Used: of(r.Used), CanTake: of(r.Capacity.Rate), Until: until, Advice: r.Advice, PercentWorth: r.ProWeek * r.Capacity.Largest / 100,
+		Used: of(r.Used), CanTake: of(r.Capacity.Rate), Until: until, PercentWorth: r.ProWeek * r.Capacity.Largest / 100,
 		Sessions: []PacedSession{},
 	}
 	switch {

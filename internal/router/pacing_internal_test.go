@@ -521,8 +521,8 @@ func TestAPoolThatUsedNothingForAnHourIsPlayedOnlyWhenAsked(t *testing.T) {
 		}
 		w.checkUntold(apiBuild, "the pool is idle")
 		idle := w.pace("")
-		if !about(idle.CanTake, 0.54/96, 0.02) || !idle.Until.Equal(w.up.weeks[workToken].ResetsAt) || idle.Used != 0 || idle.Advice != "" {
-			t.Errorf("asked, the idle pool's pace is %+v, want what it can take and until when, and no advice", idle)
+		if !about(idle.CanTake, 0.54/96, 0.02) || !idle.Until.Equal(w.up.weeks[workToken].ResetsAt) || idle.Used != 0 {
+			t.Errorf("asked, the idle pool's pace is %+v, want what it can take and until when, with nothing used", idle)
 		}
 		asked := w.state.paces.lastPlayed("")
 		time.Sleep(time.Second)

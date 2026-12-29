@@ -14,7 +14,6 @@ import (
 
 	"github.com/leeovery/switchboard/internal/cli"
 	"github.com/leeovery/switchboard/internal/ledger"
-	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/readings"
 	"github.com/leeovery/switchboard/internal/router"
@@ -34,7 +33,7 @@ const (
 func tooFast() status.Pace {
 	return status.Pace{
 		PoolID: "b2n8", PoolLabel: "Default", From: october(7, 12, 12, 0), To: october(7, 13, 12, 0),
-		Used: 0.027, CanTake: 0.0222, Until: october(11, 1, 0, 0), Advice: pace.AdviceEase, PercentWorth: 2,
+		Used: 0.027, CanTake: 0.0222, Until: october(11, 1, 0, 0), PercentWorth: 2,
 		Sessions: []status.PacedSession{
 			{ID: pacedBuild, Name: "api-build", Used: 0.0095, Worth: 1.9, ComeTo: 0.0078, Main: 0.0015, Subagents: []status.PacedSubagent{
 				{ID: "a51f03c2d4e5f6071", Used: 0.005, Worth: 1}, {ID: "b62a14d3e5f607182", Used: 0.003, Worth: 0.6},
@@ -47,18 +46,18 @@ func tooFast() status.Pace {
 	}
 }
 
-func using(used float64, advice pace.Advice) func(*status.Pace) {
-	return func(p *status.Pace) { p.Used, p.Advice = used, advice }
+func using(used float64) func(*status.Pace) {
+	return func(p *status.Pace) { p.Used = used }
 }
 
 // It uses 1.8% an hour, so each may go up by the same share.
 func withRoom(p *status.Pace) {
-	using(0.0182, pace.AdviceRoom)(p)
+	using(0.0182)(p)
 	p.Sessions[0].ComeTo, p.Sessions[1].ComeTo = 0.0116, 0.0089
 }
 
 func ableToTakeNothing(p *status.Pace) {
-	p.CanTake, p.Advice = 0, pace.AdviceNone
+	p.CanTake = 0
 	for i := range p.Sessions {
 		p.Sessions[i].ComeTo = 0
 	}
@@ -70,7 +69,7 @@ func justStarted(p *status.Pace) {
 
 // A session's own part of an unknown use is unknown too.
 func unknownUse(p *status.Pace) {
-	p.Unknown, p.Used, p.PercentWorth, p.Advice = status.PaceTooLittleUse, 0, 0, pace.AdviceNone
+	p.Unknown, p.Used, p.PercentWorth = status.PaceTooLittleUse, 0, 0
 	for i := range p.Sessions {
 		s := &p.Sessions[i]
 		s.Used, s.Main, s.ComeTo, s.Untold = 0, 0, 0, ""
@@ -168,13 +167,7 @@ docs-build  0.73 → 0.89
 77aa88bb    0.40         too new to be told
 notes       0.02         too small to be told
 `},
-		{name: "too fast, but not for long enough for sessions to be told", change: using(0.027, pace.AdviceNone), want: `pool Default · last hour
-
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
-ease off     to 82% of what's being used
-` + pacedSessions},
-		{name: "within 10%", change: using(0.024, pace.AdviceNone), want: `pool Default · last hour
+		{name: "within 10%", change: using(0.024), want: `pool Default · last hour
 
 using        2.4% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
@@ -253,7 +246,7 @@ session      api-build
 using        0.95% of an account an hour
 room to      go up to 1.16%
 ` + parts},
-		{name: "on pace", session: pacedBuild, change: using(0.022, pace.AdviceNone), want: `
+		{name: "on pace", session: pacedBuild, change: using(0.022), want: `
 session      api-build
 using        0.95% of an account an hour
 on pace
@@ -309,7 +302,7 @@ func TestPaceSaysHowMuchRoomANearlyIdlePoolHas(t *testing.T) {
 		{used: 0.00015, want: "over 10 times as much"},
 	} {
 		t.Run(tt.want, func(t *testing.T) {
-			got := pacedText(t, using(tt.used, pace.AdviceRoom))
+			got := pacedText(t, using(tt.used))
 			if want := "room for     " + tt.want + "\n"; !strings.Contains(got, want) {
 				t.Errorf("switchboard pace, using %v of 0.0222, printed\n%s\nwant it to hold %q", tt.used, got, want)
 			}
@@ -339,6 +332,13 @@ func TestPaceRefusesASessionItCantTell(t *testing.T) {
 				t.Errorf("switchboard pace --session %s = %+v, want %+v", given, got, want)
 			}
 		})
+	}
+}
+
+func TestPaceSinceSaysASessionUsedNothingInTheSpan(t *testing.T) {
+	want := result{stderr: "Error: no session 77aa used anything since then: an earlier --since reaches further back\n", code: 1}
+	if got := run(t, spentSince(t, 0.16, nil), "pace", "--session", "77aa", "--since", "3h", "--pool", "b2n8"); got != want {
+		t.Errorf("switchboard pace --session 77aa --since 3h = %+v, want %+v", got, want)
 	}
 }
 
@@ -448,7 +448,7 @@ func TestPaceGivesTheSameFiguresAsJSON(t *testing.T) {
 }
 
 func TestPaceGivesNoAdviceAsJSONWhereTheTextHasNoArrow(t *testing.T) {
-	for name, change := range map[string]func(*status.Pace){"on pace": using(0.022, pace.AdviceNone), "unknown": unknownUse} {
+	for name, change := range map[string]func(*status.Pace){"on pace": using(0.022), "unknown": unknownUse} {
 		t.Run(name, func(t *testing.T) {
 			doc := pacedDocument(t, change)
 			if doc.Advice != "" || doc.Scale != 0 || slices.ContainsFunc(doc.Sessions, func(s pacedSessionJSON) bool { return s.ComeTo != nil }) {

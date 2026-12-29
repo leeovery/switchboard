@@ -115,6 +115,9 @@ print nothing if it hasn't, so an ordinary tool call adds no tokens.
 | A subagent ran the tool | Nothing |
 | The router doesn't answer within a quarter of a second | Nothing |
 
+The router forgets who it told as it restarts. It then says nothing for half an hour, and after that
+a session can hear again within an hour of the last time.
+
 ```json
 {
   "hookSpecificOutput": {

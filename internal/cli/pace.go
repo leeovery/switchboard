@@ -150,9 +150,16 @@ func sessionPaced(opts paceOptions, paces []views.Paced) (views.PoolPace, error)
 	case named.Several != nil:
 		return views.PoolPace{}, several(opts.session, named.Several)
 	case !found:
-		return views.PoolPace{}, fmt.Errorf("no session %s used anything lately: switchboard pace lists those that did, and --since reaches further back", redact.Text(prose.Clean(opts.session)))
+		return views.PoolPace{}, fmt.Errorf("no session %s used anything %s", redact.Text(prose.Clean(opts.session)), opts.noneUsed())
 	}
 	return shown, nil
+}
+
+func (o paceOptions) noneUsed() string {
+	if o.since != "" {
+		return "since then: an earlier --since reaches further back"
+	}
+	return "lately: switchboard pace lists those that did, and --since reaches further back"
 }
 
 func writePace(out io.Writer, heading string, p views.PoolPace, now time.Time) error {
