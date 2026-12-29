@@ -65,7 +65,7 @@ Some commands differ:
 | `status --session` | `1` if the router isn't running or hasn't seen the session, so a statusline can tell. |
 | `service status` | `0` whatever it finds, a router that's down included. `1` only if it can't look. |
 | `events -f`, `logs -f`, `dashboard` and `serve` | `0` when interrupted, and for `serve` when terminated, once it has stopped. |
-| `hook session-start` | Always `0`. |
+| `hook claude-code`, which Claude Code runs | Always `0`. |
 
 ## Reading a pool
 

@@ -13,9 +13,9 @@ import (
 
 	"github.com/leeovery/switchboard/internal/atomicfile"
 	"github.com/leeovery/switchboard/internal/config"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/redact"
 	"github.com/leeovery/switchboard/internal/service"
-	"github.com/leeovery/switchboard/internal/sessionhook"
 	"github.com/leeovery/switchboard/internal/setup"
 	"github.com/leeovery/switchboard/internal/shell"
 	"github.com/leeovery/switchboard/internal/skill"
@@ -29,8 +29,8 @@ func newUninstallCommand(a *app) *cobra.Command {
 		Short: "Take away what setup put on this Mac, before brew uninstall",
 		Long: `Take away what setup put on this Mac, a line each: the service, as service
 uninstall takes it away; the line setup added to the shell's startup file,
-and switchboard's own files for the shells; switchboard's entry in Claude
-Code's SessionStart hooks, every other setting and hook left as it is; the
+and switchboard's own files for the shells; switchboard's hooks in Claude
+Code's settings, every other setting and hook left as it is; the
 skill; and the claude link. The config, the accounts' token files and the
 recorded history stay, so a reinstall carries on where it left off, unless
 --all takes them too. The export's folder is never touched, nor switchboard's
@@ -54,7 +54,7 @@ const (
 	serviceLabel = "Service"
 	lineLabel    = "Startup line"
 	shellLabel   = "Shell files"
-	hookLabel    = "Session hook"
+	hooksLabel   = "Hooks"
 	skillLabel   = "Skill"
 	linkLabel    = "claude link"
 	dataLabel    = "Data"
@@ -100,7 +100,7 @@ func (a *app) uninstall(ctx context.Context, out, errOut io.Writer, all bool) er
 
 func labelRows() [][]string {
 	var rows [][]string
-	for _, label := range []string{serviceLabel, lineLabel, shellLabel, hookLabel, skillLabel, linkLabel, dataLabel, keptLabel, configLabel, stateLabel, exportLabel} {
+	for _, label := range []string{serviceLabel, lineLabel, shellLabel, hooksLabel, skillLabel, linkLabel, dataLabel, keptLabel, configLabel, stateLabel, exportLabel} {
 		rows = append(rows, []string{doneMark, label, ""})
 	}
 	return rows
@@ -111,8 +111,8 @@ func (a *app) uninstallPieces(ctx context.Context, u *uninstalling, errOut io.Wr
 	if err := a.uninstallTheShell(ctx, u); err != nil {
 		return err
 	}
-	path, removed, err := a.uninstallTheHook()
-	u.outcome(hookLabel, "removed from "+path, removed, err)
+	path, removed, err := a.uninstallTheHooks()
+	u.outcome(hooksLabel, "removed from "+path, removed, err)
 	path, removed, err = a.uninstallTheSkill()
 	u.outcome(skillLabel, "removed "+path, removed, err)
 	a.uninstallTheLink(u)
@@ -236,13 +236,13 @@ func anyRemoved(files []shell.File) bool {
 	return false
 }
 
-func (a *app) uninstallTheHook() (string, bool, error) {
-	path, err := sessionhook.Path(a.Getenv, a.HomeDir)
+func (a *app) uninstallTheHooks() (string, bool, error) {
+	files, err := hooks.In(a.Getenv, a.HomeDir)
 	if err != nil {
 		return "", false, err
 	}
-	removed, err := sessionhook.Uninstall(path)
-	return path, removed, err
+	removed, err := files.Uninstall()
+	return files.Settings, removed, err
 }
 
 func (a *app) uninstallTheSkill() (string, bool, error) {

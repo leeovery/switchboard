@@ -32,11 +32,12 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
   the binary, and `filestate` tells whether a file has changed.
 - **Showing it:** `dashboard` draws (Lip Gloss), `dashboard/watch` runs it (Bubble Tea), `theme`
   colours it, and `swipe` reads which way the Mac scrolls. `cli` holds the commands, kept thin.
-  `setup`, `accounts`, `service`, `skill`, `sessionhook` and `shell` install and manage;
-  `sessionhook` also answers Claude Code's SessionStart hook, telling a session that didn't start
-  through switchboard. `setuptoken` makes an account's token by running `claude setup-token` on a
-  terminal of its own and reading it off the screen. `shell` writes switchboard's file for each
-  shell and the line that loads it, and asks the user's login shell which `claude` it runs.
+  `setup`, `accounts`, `service`, `skill`, `hooks` and `shell` install and manage; `hooks` owns
+  switchboard's hooks in Claude Code's settings, kept up to date as the router starts, and what each
+  says: a session that didn't start through switchboard is told. `setuptoken` makes an account's
+  token by running `claude setup-token` on a terminal of its own and reading it off the screen.
+  `shell` writes switchboard's file for each shell and the line that loads it, and asks the user's
+  login shell which `claude` it runs.
   The guidance Claude follows is `internal/skill/guide.md`, which `switchboard agent` prints; the
   installed skill only says to run it.
 - **One owner per fact.** Each fact is worked out once, in `status` or `views`, and every tab and

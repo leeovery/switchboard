@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/leeovery/switchboard/internal/claude/claudetest"
-	"github.com/leeovery/switchboard/internal/sessionhook"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/setup"
 )
 
-func TestSessionHookSays(t *testing.T) {
+func TestHooksSay(t *testing.T) {
 	const at = "<root>/claude/settings.json"
-	const does = "Claude Code says so when a session doesn't start through switchboard · " + at
-	const without = "setup carries on without it, so a session that doesn't go through switchboard won't say so: "
+	const does = "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · " + at
+	const without = "setup carries on without them, so no session says it isn't through switchboard, or hears the pool's pace: "
 	tests := []struct {
 		name string
 		// lay changes a world that's done.
@@ -29,27 +29,27 @@ func TestSessionHookSays(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			want:        setup.Said{Mark: setup.Done, Label: "Session hook", Detail: does},
+			want:        setup.Said{Mark: setup.Done, Label: "Hooks", Detail: does},
 			wantWritten: true,
 		},
 		{
 			name: "running another switchboard: put right",
 			lay: func(t *testing.T, w *world) {
-				if _, err := sessionhook.Install(w.settings, w.goInstalled(t)); err != nil {
+				if _, err := w.hookFiles().Install(w.goInstalled(t)); err != nil {
 					t.Fatal(err)
 				}
 			},
-			want:        setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "put right: " + does},
+			want:        setup.Said{Mark: setup.Done, Label: "Hooks", Detail: "put right: " + does},
 			wantWritten: true,
 		},
 		{
 			name: "in place: nothing written",
-			want: setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "in place: " + does},
+			want: setup.Said{Mark: setup.Done, Label: "Hooks", Detail: "in place: " + does},
 		},
 		{
 			name:     "settings that aren't an object: left as they are, a warning, carrying on",
 			lay:      func(t *testing.T, w *world) { writeFile(t, w.settings, "[]\n", 0o644) },
-			want:     setup.Said{Mark: setup.Warning, Label: "Session hook", Detail: without + at + ": not a JSON object"},
+			want:     setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: without + at + ": not a JSON object"},
 			wantLeft: true,
 		},
 		{
@@ -60,8 +60,8 @@ func TestSessionHookSays(t *testing.T) {
 			},
 			want: setup.Said{
 				Mark:   setup.Warning,
-				Label:  "Session hook",
-				Detail: without + "switchboard is running as sb here, so the session hook isn't installed: run setup as switchboard",
+				Label:  "Hooks",
+				Detail: without + "switchboard is running as sb here, so the hooks aren't installed: run setup as switchboard",
 			},
 			wantLeft: true,
 		},
@@ -75,9 +75,9 @@ func TestSessionHookSays(t *testing.T) {
 			}
 			before := w.snapshot(t)
 
-			got := w.setup(t).SessionHook()
+			got := w.setup(t).Hooks()
 			if said := w.rootedSaid([]setup.Said{got})[0]; said != tt.want {
-				t.Errorf("SessionHook() = %+v, want %+v", said, tt.want)
+				t.Errorf("Hooks() = %+v, want %+v", said, tt.want)
 			}
 			if tt.wantWritten {
 				before[w.settings] = w.snapshot(t)[w.settings]
@@ -86,8 +86,8 @@ func TestSessionHookSays(t *testing.T) {
 			if tt.wantLeft {
 				return
 			}
-			if got, err := sessionhook.Install(w.settings, w.switchboard); err != nil || got != sessionhook.InPlace {
-				t.Errorf("the session hook in %s: %v, %v; want it in place, running %s", w.settings, got, err, w.switchboard)
+			if got, err := w.hookFiles().Install(w.switchboard); err != nil || got != hooks.InPlace {
+				t.Errorf("the hooks in %s: %v, %v; want them in place, running %s", w.settings, got, err, w.switchboard)
 			}
 		})
 	}

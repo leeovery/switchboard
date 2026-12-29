@@ -558,7 +558,7 @@ func (s *fakeSteps) AddLine(found setup.LinkFound) (setup.LinkFound, error) {
 	return s.lineAdded, s.lineErr
 }
 
-func (s *fakeSteps) SessionHook() setup.Said {
+func (s *fakeSteps) Hooks() setup.Said {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hooks++

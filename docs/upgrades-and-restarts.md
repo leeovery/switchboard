@@ -30,6 +30,8 @@ switchboard service restart
 - Any valid change to the config makes a restart due, even one already taken up. A new token makes
   none.
 - A router you started by hand with `serve` only logs that a restart is due.
+- As it starts, the router brings switchboard's hooks in Claude Code's settings up to date, and adds
+  one that's new to the version. One you took out stays out. See [The hooks](reference/hooks.md).
 - Before it restarts, the router asks the new version whether it can start from your config. If
   not, it puts off the restart and goes on running the old version.
 

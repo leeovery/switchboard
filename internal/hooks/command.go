@@ -1,11 +1,17 @@
-package sessionhook
+package hooks
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
-const subcommand = "hook session-start"
+// Up to 1.7, hook alone printed its help and succeeded, which Claude Code would
+// give Claude. An older switchboard refuses a word it doesn't know.
+const subcommand = "hook claude-code"
+
+// Another version's command may put more words after hook.
+var tail = regexp.MustCompile(`^ hook( [\w./=-]+)* \|\| true$`)
 
 const binaryName = "switchboard"
 
@@ -19,22 +25,23 @@ func shellQuoted(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// isOurCommand takes only what Command gives, so a user's hook that merely
-// mentions switchboard isn't taken for ours.
-func isOurCommand(command string) bool {
+// pathIn returns the switchboard a command of ours runs. It takes only the shape
+// Command gives, so a user's hook that merely mentions switchboard isn't ours.
+func pathIn(command string) (string, bool) {
 	rest, ok := strings.CutPrefix(command, "[ -x ")
 	if !ok {
-		return false
+		return "", false
 	}
 	guarded, rest, ok := cutQuoted(rest)
 	if !ok {
-		return false
+		return "", false
 	}
 	if rest, ok = strings.CutPrefix(rest, " ] && "); !ok {
-		return false
+		return "", false
 	}
 	run, rest, ok := cutQuoted(rest)
-	return ok && rest == " "+subcommand+" || true" && run == guarded && filepath.Base(run) == binaryName
+	ours := ok && run == guarded && filepath.Base(run) == binaryName && tail.MatchString(rest)
+	return run, ours
 }
 
 func cutQuoted(s string) (word, rest string, ok bool) {

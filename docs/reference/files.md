@@ -8,8 +8,8 @@ ls ~/.local/state/switchboard
 ```
 
 ```
-accounts.json  control.sock  history  ledger
-logs  prefs.json  state.json  tokens
+accounts.json  control.sock  history  hooks.json
+ledger  logs  prefs.json  state.json  tokens
 ```
 
 ## Where each thing lives
@@ -25,7 +25,7 @@ logs  prefs.json  state.json  tokens
 | The notifications app | `~/.local/share/switchboard/Switchboard.app` | `$XDG_DATA_HOME` |
 | The LaunchAgent | `~/Library/LaunchAgents/io.github.leeovery.switchboard.plist` | Nothing |
 | The skill | `~/.claude/skills/switchboard/SKILL.md` | `$CLAUDE_CONFIG_DIR` |
-| The session hook | `~/.claude/settings.json`, under `hooks.SessionStart` | `$CLAUDE_CONFIG_DIR` |
+| The hooks | `~/.claude/settings.json`, under `hooks` | `$CLAUDE_CONFIG_DIR` |
 
 - `$SWITCHBOARD_CONFIG` names the config file itself, and `$SWITCHBOARD_THEMES_DIR` the themes
   folder itself.
@@ -47,7 +47,7 @@ logs  prefs.json  state.json  tokens
   written from, which says whether the app is current.
 - **`.Switchboard.app.lock`** sits beside the app too. Two switchboards writing the app out take
   turns under it.
-- **The session hook** has a page of its own: [The session hook](session-hook.md).
+- **The hooks** have a page of their own: [The hooks](hooks.md).
 
 ## Your shell startup file
 
@@ -82,6 +82,7 @@ the file a login bash reads, and terminals on macOS start a login bash.
 | `ledger/requests-<date>.jsonl` | The [request ledger](ledger.md), a file a day. |
 | `ledger/day-<date>.json` | The [day summary](day-summary.md) of each day. |
 | `ledger/events-<date>.jsonl` | The [router events](events.md), a file a day. |
+| `hooks.json` | Which [hooks](hooks.md) switchboard has placed in Claude Code's settings, so one you take out stays out. |
 | `install-id` | The id of this install: 16 lowercase hex characters. |
 | `import/` | The folders an import copied in, for the router to take in. |
 | `import.lock` | The lock an import holds while it runs. |

@@ -11,7 +11,7 @@ var (
 	linkMade     = setup.Said{Mark: setup.Done, Label: "Link", Detail: "~/.local/share/switchboard/bin/claude → switchboard"}
 	shellOwn     = setup.Said{Mark: setup.Warning, Label: "Your shell", Detail: "runs Claude Code's own claude, ~/.local/bin/claude, so its sessions aren't routed"}
 	shellThrough = setup.Said{Mark: setup.Done, Label: "Your shell", Detail: "runs switchboard's claude: asked just now, as a new terminal starts it"}
-	hookOn       = setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "Claude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json"}
+	hookOn       = setup.Said{Mark: setup.Done, Label: "Hooks", Detail: "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · ~/.claude/settings.json"}
 )
 
 const (
@@ -94,11 +94,11 @@ func TestTheLinkPagesByHandInks(t *testing.T) {
 	}
 }
 
-func TestTheShellRunningSwitchboardsClaudeTheLinkPageSaysSoAndTheSessionHook(t *testing.T) {
+func TestTheShellRunningSwitchboardsClaudeTheLinkPageSaysSoAndTheHooks(t *testing.T) {
 	checkLinkRows(t, textOf(linkScreen(through).Draw(160, 37, Look{})), map[int]string{
 		8:  textsAt(160, map[int]string{2: "✓", 5: "Link", 26: linkMade.Detail}),
 		10: textsAt(160, map[int]string{2: "✓", 5: "Your shell", 26: shellThrough.Detail}),
-		12: textsAt(160, map[int]string{2: "✓", 5: "Session hook", 26: hookOn.Detail}),
+		12: textsAt(160, map[int]string{2: "✓", 5: "Hooks", 26: hookOn.Detail}),
 		36: blanks(134) + "enter next: Skill   q quit",
 	})
 }
@@ -168,8 +168,8 @@ func TestTheLinkPageShowsTheRemedyInSetupsWords(t *testing.T) {
 	}
 }
 
-func TestOnceTheStepHasEndedByHandItsLinesAreGoneTheSessionHookUnderTheShell(t *testing.T) {
-	notInstalled := setup.Said{Mark: setup.Warning, Label: "Session hook", Detail: "setup carries on without it: settings.json doesn't parse"}
+func TestOnceTheStepHasEndedByHandItsLinesAreGoneTheHooksUnderTheShell(t *testing.T) {
+	notInstalled := setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: "setup carries on without it: settings.json doesn't parse"}
 	tests := []struct {
 		name   string
 		change func(*Setup)
@@ -179,11 +179,11 @@ func TestOnceTheStepHasEndedByHandItsLinesAreGoneTheSessionHookUnderTheShell(t *
 			36: blanks(154) + "q quit",
 		}},
 		{name: "the hook installed", change: func(s *Setup) { s.Linking.Ended, s.Linking.Hook = true, &hookOn }, want: map[int]string{
-			12: textsAt(160, map[int]string{2: "✓", 5: "Session hook", 26: hookOn.Detail}),
+			12: textsAt(160, map[int]string{2: "✓", 5: "Hooks", 26: hookOn.Detail}),
 			36: blanks(134) + "enter next: Skill   q quit",
 		}},
 		{name: "the hook not installed", change: func(s *Setup) { s.Linking.Ended, s.Linking.Hook = true, &notInstalled }, want: map[int]string{
-			12: textsAt(160, map[int]string{2: "!", 5: "Session hook", 26: notInstalled.Detail}),
+			12: textsAt(160, map[int]string{2: "!", 5: "Hooks", 26: notInstalled.Detail}),
 			36: blanks(134) + "enter next: Skill   q quit",
 		}},
 	}

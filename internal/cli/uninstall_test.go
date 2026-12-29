@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/leeovery/switchboard/internal/cli"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/routercopy"
-	"github.com/leeovery/switchboard/internal/sessionhook"
 	"github.com/leeovery/switchboard/internal/shell"
 	"github.com/leeovery/switchboard/internal/skill"
 )
@@ -85,7 +85,7 @@ func (w *uninstallWorld) lay(t *testing.T) {
 		writeAt(t, w.startupFiles[i], theirs+shell.Line(sh, shell.InitFile(w.shellDir, sh), w.home)+"\n")
 	}
 	writeAt(t, w.settings, theirSettings)
-	if _, err := sessionhook.Install(w.settings, homebrewBinary); err != nil {
+	if _, err := w.hookFiles().Install(homebrewBinary); err != nil {
 		t.Fatal(err)
 	}
 	if err := skill.Install(w.skill); err != nil {
@@ -101,6 +101,10 @@ func (w *uninstallWorld) lay(t *testing.T) {
 	writeAt(t, filepath.Join(w.configDir, "themes", "lake.theme"), "")
 	writeAt(t, filepath.Join(w.stateDir, "tokens", "work"), "test-token-work\n")
 	writeAt(t, filepath.Join(w.stateDir, "ledger", "day-2026-11-08.json"), "{}\n")
+}
+
+func (w *uninstallWorld) hookFiles() hooks.Files {
+	return hooks.Files{Settings: w.settings, Record: filepath.Join(w.stateDir, "hooks.json")}
 }
 
 func writeAt(t *testing.T, path, text string) {
@@ -135,7 +139,7 @@ func (w *uninstallWorld) rowsBut(instead map[string]string) string {
 		{"Startup line", "removed from " + w.startupFiles[1]},
 		{"Startup line", "removed from " + w.startupFiles[2]},
 		{"Shell files", "removed from " + w.shellDir},
-		{"Session hook", "removed from " + w.settings},
+		{"Hooks", "removed from " + w.settings},
 		{"Skill", "removed " + w.skill},
 		{"claude link", "removed " + w.link},
 		{"Data", "removed " + w.dataDir},
@@ -155,7 +159,7 @@ func (w *uninstallWorld) rowsBut(instead map[string]string) string {
 var absentRows = uninstallRow("✓", "Service", "not there") +
 	uninstallRow("✓", "Startup line", "not there") +
 	uninstallRow("✓", "Shell files", "not there") +
-	uninstallRow("✓", "Session hook", "not there") +
+	uninstallRow("✓", "Hooks", "not there") +
 	uninstallRow("✓", "Skill", "not there") +
 	uninstallRow("✓", "claude link", "not there")
 
@@ -170,6 +174,9 @@ func (w *uninstallWorld) checkPiecesGone(t *testing.T, runs int) {
 		checkText(t, file, theirs)
 	}
 	checkText(t, w.settings, theirSettings)
+	if _, err := os.Stat(w.hookFiles().Record); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("%s: %v, want it gone", w.hookFiles().Record, err)
+	}
 	if _, uninstalled := w.deps.Notifier.(*recordingNotifier).counts(); uninstalled != runs {
 		t.Errorf("the notifications' app was removed %d times, want once each uninstall", uninstalled)
 	}
@@ -359,10 +366,10 @@ func TestUninstallGoesOnPastAPieceThatFails(t *testing.T) {
 			},
 		},
 		{
-			name:   "the session hook, in settings Claude Code can't read: left as they are",
+			name:   "the hooks, in settings Claude Code can't read: left as they are",
 			breaks: func(t *testing.T, w *uninstallWorld) { writeAt(t, w.settings, "not json") },
 			instead: func(w *uninstallWorld) map[string]string {
-				return map[string]string{"Session hook": uninstallRow("✗", "Session hook", "failed: "+w.settings+": line 1, column 2: invalid character 'o' in literal null (expecting 'u')")}
+				return map[string]string{"Hooks": uninstallRow("✗", "Hooks", "failed: "+w.settings+": line 1, column 2: invalid character 'o' in literal null (expecting 'u')")}
 			},
 			kept: func(w *uninstallWorld) []string { return []string{w.settings} },
 		},
@@ -385,7 +392,7 @@ func TestUninstallGoesOnPastAPieceThatFails(t *testing.T) {
 			if tt.kept != nil {
 				checkThere(t, tt.kept(w)...)
 			}
-			if _, broken := tt.instead(w)["Session hook"]; broken {
+			if _, broken := tt.instead(w)["Hooks"]; broken {
 				checkText(t, w.settings, string(settings))
 			}
 		})

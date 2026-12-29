@@ -10,7 +10,7 @@
 [48;2;46;52;64m                                                                                                                                                                [m
 [48;2;46;52;64m  [m[1;38;2;167;196;146;48;2;46;52;64m✓  [m[38;2;229;233;240;48;2;46;52;64mYour shell           [m[38;2;147;158;178;48;2;46;52;64mruns switchboard's claude: asked just now, as a new terminal starts it                                                                [m
 [48;2;46;52;64m                                                                                                                                                                [m
-[48;2;46;52;64m  [m[1;38;2;167;196;146;48;2;46;52;64m✓  [m[38;2;229;233;240;48;2;46;52;64mSession hook         [m[38;2;147;158;178;48;2;46;52;64mClaude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json                                        [m
+[48;2;46;52;64m  [m[1;38;2;167;196;146;48;2;46;52;64m✓  [m[38;2;229;233;240;48;2;46;52;64mHooks                [m[38;2;147;158;178;48;2;46;52;64mClaude Code says when a session doesn't start through switchboard, and how the pool's pace stands · ~/.claude/settings.json           [m
 [48;2;46;52;64m                                                                                                                                                                [m
 [48;2;46;52;64m                                                                                                                                                                [m
 [48;2;46;52;64m                                                                                                                                                                [m
