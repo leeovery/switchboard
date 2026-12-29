@@ -1,4 +1,4 @@
-package sessionhook
+package hooks
 
 import (
 	"bytes"
@@ -20,8 +20,11 @@ type Outcome int
 const (
 	InPlace Outcome = iota
 	Installed
-	// PutRight is the entry corrected or moved, or its duplicates removed.
+	// PutRight is an entry corrected, moved or added beside others of
+	// switchboard's, or its duplicates removed.
 	PutRight
+	// Absent is no entry of switchboard's, so nothing written.
+	Absent
 )
 
 const newFileMode fs.FileMode = 0o644
@@ -35,49 +38,78 @@ var readFile = os.ReadFile
 
 var bom = []byte("\xef\xbb\xbf")
 
-// Install puts switchboard's entry in the settings file at path, or puts it
-// right, leaving every other setting and hook as it was.
-func Install(path, switchboard string) (Outcome, error) {
+// Install puts switchboard's hooks in Claude Code's settings, or puts them right,
+// one the user took out included, leaving every other setting and hook as it was.
+func (f Files) Install(switchboard string) (Outcome, error) {
 	if name := filepath.Base(switchboard); name != binaryName {
-		return InPlace, fmt.Errorf("switchboard is running as %s here, so the session hook isn't installed: run setup as %s", name, binaryName)
-	}
-	target, err := atomicfile.Target(path)
-	if err != nil {
-		return InPlace, fmt.Errorf("follow %s: %w", path, err)
+		return InPlace, fmt.Errorf("switchboard is running as %s here, so the hooks aren't installed: run setup as %s", name, binaryName)
 	}
 	var outcome Outcome
-	err = rewrite(target, func(settings *object) (bool, error) {
+	err := f.edit("the hooks were written into it", "run setup again", func(settings *object) (bool, error) {
 		var err error
-		outcome, err = place(settings, Command(switchboard))
+		outcome, err = place(settings, func(string) (string, bool) { return switchboard, true })
 		return outcome != InPlace, err
 	})
-	switch {
-	case errors.Is(err, errChanged):
-		return InPlace, fmt.Errorf("%s kept changing as the session hook was written into it, so it's left as it is: run setup again", path)
-	case err != nil:
-		return InPlace, fmt.Errorf("%s: %w", path, err)
+	if err != nil {
+		return InPlace, err
+	}
+	placed, err := f.placed()
+	if err != nil {
+		logger.Warn("can't read which hooks switchboard placed before, so noting them afresh", "error", err)
+	}
+	f.notePlaced(placed)
+	return outcome, nil
+}
+
+// Refresh puts the hooks installed right, each still running the switchboard it
+// names, and adds those new to this version. One the user took out stays out,
+// and with none installed it does nothing.
+func (f Files) Refresh() (Outcome, error) {
+	placed, err := f.placed()
+	if err != nil {
+		return InPlace, err
+	}
+	var outcome Outcome
+	err = f.edit("the hooks were brought up to date", "the router tries again as it next starts", func(settings *object) (bool, error) {
+		var err error
+		outcome, err = refresh(settings, placed)
+		return outcome == PutRight, err
+	})
+	if err != nil {
+		return InPlace, err
+	}
+	if outcome != Absent {
+		f.notePlaced(placed)
 	}
 	return outcome, nil
 }
 
-func Uninstall(path string) (bool, error) {
-	target, err := atomicfile.Target(path)
-	if err != nil {
-		return false, fmt.Errorf("follow %s: %w", path, err)
-	}
+func (f Files) Uninstall() (bool, error) {
 	var removed bool
-	err = rewrite(target, func(settings *object) (bool, error) {
+	err := f.edit("the hooks were taken out of it", "run switchboard uninstall again", func(settings *object) (bool, error) {
 		var err error
 		removed, err = remove(settings)
 		return removed, err
 	})
+	if err != nil {
+		return false, err
+	}
+	return removed, f.removeRecord()
+}
+
+func (f Files) edit(doing, instead string, change func(*object) (bool, error)) error {
+	target, err := atomicfile.Target(f.Settings)
+	if err != nil {
+		return fmt.Errorf("follow %s: %w", f.Settings, err)
+	}
+	err = rewrite(target, change)
 	switch {
 	case errors.Is(err, errChanged):
-		return false, fmt.Errorf("%s kept changing as the session hook was taken out of it, so it's left as it is: run switchboard uninstall again", path)
+		return fmt.Errorf("%s kept changing as %s, so it's left as it is: %s", f.Settings, doing, instead)
 	case err != nil:
-		return false, fmt.Errorf("%s: %w", path, err)
+		return fmt.Errorf("%s: %w", f.Settings, err)
 	}
-	return removed, nil
+	return nil
 }
 
 func rewrite(target string, change func(*object) (bool, error)) error {

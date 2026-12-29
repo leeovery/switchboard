@@ -12,7 +12,7 @@ switchboard uninstall
 ✓  Service       removed ~/Library/LaunchAgents/io.github.leeovery.switchboard.plist
 ✓  Startup line  removed from ~/.zshrc
 ✓  Shell files   removed from ~/.local/share/switchboard/shell
-✓  Session hook  removed from ~/.claude/settings.json
+✓  Hooks         removed from ~/.claude/settings.json
 ✓  Skill         removed ~/.claude/skills/switchboard/SKILL.md
 ✓  claude link   removed ~/.local/share/switchboard/bin/claude
 ✓  Data          removed ~/.local/share/switchboard
@@ -37,7 +37,8 @@ The paths it prints are whole. They're written from `~` here.
    notifications app.
 2. **The startup line** that `setup` added to your shell startup files, and the shell files that
    the line loads, with the bash completions.
-3. **The session hook,** the entry `setup` added to the SessionStart hooks in `settings.json`. Every other setting and hook stays as it is.
+3. **The hooks,** the entries `setup` added to `settings.json`, and the record of them in the state
+   directory. Every other setting and hook stays as it is.
 4. **The skill,** in the Claude Code config directory.
 5. **The `claude` link** in the switchboard bin directory, if it's a link to a `switchboard`.
    Anything else named `claude` there stays, and `uninstall` says so.

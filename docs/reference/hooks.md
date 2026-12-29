@@ -1,0 +1,90 @@
+# The hooks
+
+`setup` adds three hooks to Claude Code's settings. They tell you when a session starts without
+going through switchboard, and tell a long-running session how the pool's pace stands. For why a
+session misses switchboard, see [Claude and switchboard](../claude-and-switchboard.md). For pace,
+see [Pace](../pace.md).
+
+| Hook | Runs | What it's for |
+|---|---|---|
+| `SessionStart` | As a session starts, resumes, is cleared or is compacted | Say that a session doesn't go through switchboard |
+| `UserPromptSubmit` | As you send a prompt | Tell a long-running session how the pool's pace stands |
+| `PostToolUse` | After each tool Claude runs | Tell a long-running session how the pool's pace stands |
+
+```json
+{
+  "hooks": [
+    {
+      "type": "command",
+      "command": "<the command below>",
+      "timeout": 5
+    }
+  ]
+}
+```
+
+All three run the same command, which is one line in the file. Here it's broken over lines, for
+switchboard installed by Homebrew:
+
+```bash
+[ -x '/opt/homebrew/bin/switchboard' ] &&
+  '/opt/homebrew/bin/switchboard' \
+  hook || true
+```
+
+The command goes by the event that Claude Code names on its input.
+
+## The entries
+
+- Each entry is a group of its own under its event in `settings.json`, such as
+  `hooks.SessionStart`, with no matcher.
+- The path is the one `setup` ran from.
+- Switchboard knows an entry by the shape of its command: the same path in both places, naming a
+  binary called `switchboard`, then `hook`.
+
+| If an entry | `setup` | The router, as it starts |
+|---|---|---|
+| Is right | Leaves it as it is | Leaves it as it is |
+| Has another version's command, or another timeout | Puts it right | Puts it right |
+| Sits under a matcher that doesn't run it every time | Puts it right | Puts it right |
+| Names a different path | Puts it right | Keeps the path |
+| Is new to this version | Adds it | Adds it, if another of the hooks is there |
+| Was taken out by you | Puts it back | Leaves it out |
+
+An empty matcher, `null` and `*` each run the hook every time. Your other hooks and settings stay
+as they are.
+
+## To go without one
+
+Take the entry out of `settings.json`, and it stays out through restarts and upgrades. Run
+`switchboard setup` again to put it back. If you take out all three, the router adds none.
+
+The router tells a hook you took out from a new one by `hooks.json`, in the
+[state directory](files.md). It lists the hooks that switchboard has placed.
+
+## What a session starting prints
+
+Every `claude` that switchboard starts carries a mark, `SWITCHBOARD_STARTED`. The
+`SessionStart` hook reads it.
+
+| If the session | `switchboard hook` prints |
+|---|---|
+| Carries the mark | Nothing |
+| Has no mark, and is starting or resumed | The notice below |
+| Has no mark, and was cleared or compacted | Nothing, because it said so as it started |
+| Sends input the hook can't read | The notice below, if it has no mark |
+
+```json
+{"systemMessage": "<the notice>"}
+```
+
+The notice is one line. Here it's broken to fit:
+
+```text
+This session isn't going through switchboard, as
+the claude that started it isn't switchboard's:
+from a terminal, switchboard setup puts that right;
+an app that runs its own Claude Code isn't routed.
+```
+
+Claude Code shows the notice to you. It adds nothing to what Claude is told.

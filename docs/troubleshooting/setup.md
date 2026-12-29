@@ -32,9 +32,9 @@ account, so it's worth keeping.
 switchboard setup
 ```
 
-## `setup` carries on without the session hook
+## `setup` carries on without the hooks
 
-`setup` adds the session hook to Claude Code's `settings.json`, and leaves the file as it is
+`setup` adds the hooks to Claude Code's `settings.json`, and leaves the file as it is
 if it can't read it. It says why, then carries on.
 
 | If `setup` says | Then |
@@ -44,9 +44,13 @@ if it can't read it. It says why, then carries on.
 | The file kept changing | Claude Code was writing it at the same time. Run `switchboard setup` again. |
 | `switchboard is running as sb here` | Run `setup` as `switchboard`, by the path you installed it at. |
 
-The file doesn't read if it isn't a JSON object, if `hooks` isn't an object, or if
-`hooks.SessionStart` isn't an array. `switchboard is running as sb here` means you ran switchboard
-by another name, such as a link of your own.
+The file doesn't read if it isn't a JSON object, if `hooks` isn't an object, or if one of
+`SessionStart`, `UserPromptSubmit` and `PostToolUse` in it isn't an array.
+`switchboard is running as sb here` means you ran switchboard by another name, such as a link of
+your own.
+
+As it starts, the router brings the hooks up to date in the same file. If it can't, it leaves the
+file as it is, logs `can't bring the hooks up to date` with why, and routes on.
 
 ## The Service step installs the service again
 

@@ -28,7 +28,7 @@ When you leave, `setup` prints a line for each step into the scrollback:
 | Accounts | Lists your accounts and checks each token. Adds, edits and removes accounts. |
 | Priming | Asks for your working day, so your accounts' 5-hour windows reset one after another. |
 | Service | Installs the LaunchAgent that keeps the router running. |
-| `claude` link | Puts switchboard's `claude` first on your `PATH`, and installs the session hook. |
+| `claude` link | Puts switchboard's `claude` first on your `PATH`, and installs the hooks. |
 | Skill | Writes the skill that has Claude run `switchboard agent`. |
 | Done | Shows where each step stands, and what to run next. |
 
@@ -188,11 +188,14 @@ If your shell still runs another `claude`, or you use an alias, see
 [Troubleshooting: the claude link](../troubleshooting/claude-link.md). It says which startup file
 gets the line, and what each message means.
 
-### The session hook
+### The hooks
 
-Then `setup` installs the session hook in Claude Code's `settings.json`, leaving your other
-settings and hooks as they are. The hook makes a session that didn't start through switchboard
-say so. See [The session hook](../reference/session-hook.md).
+Then `setup` installs three hooks in Claude Code's `settings.json`, leaving your other settings
+and hooks as they are. One makes a session that didn't start through switchboard say so. The other
+two tell a long-running session how the [pool's pace](../pace.md) stands.
+
+The router keeps the hooks up to date as it starts. If you take one out, it stays out until you run
+`setup` again. See [The hooks](../reference/hooks.md).
 
 ## Skill: what Claude knows about switchboard
 

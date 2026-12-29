@@ -1,4 +1,4 @@
-package sessionhook_test
+package hooks_test
 
 import (
 	"os"
@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leeovery/switchboard/internal/sessionhook"
+	"github.com/leeovery/switchboard/internal/hooks"
 )
 
 func TestUninstall(t *testing.T) {
@@ -31,20 +31,20 @@ func TestUninstall(t *testing.T) {
 		},
 		{
 			name:        "ours alone in hooks with others: SessionStart taken out, the others kept",
-			before:      new("{\n  \"hooks\": {\n    \"Stop\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n"),
+			before:      new("{\n  \"hooks\": {\n    \"Stop\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n"),
 			want:        new("{\n  \"hooks\": {\n    \"Stop\": []\n  }\n}\n"),
 			wantRemoved: true,
 		},
 		{
 			name:        "ours in a group with a user's hook: theirs kept in its group",
 			before:      new(session(group(usersHook, ours("          ", switchboard)))),
-			want:        new(session(group(usersHook))),
+			want:        new("{\n  \"hooks\": {\n" + event("SessionStart", group(usersHook)) + "\n  }\n}\n"),
 			wantRemoved: true,
 		},
 		{
 			name:        "ours three times, by other paths and under a matcher: every one taken out",
 			before:      new(session(ourGroup(oldSwitchboard), matched(`"compact"`, usersHook, ours("          ", switchboard)), ourGroup(switchboard))),
-			want:        new(session(matched(`"compact"`, usersHook))),
+			want:        new("{\n  \"hooks\": {\n" + event("SessionStart", matched(`"compact"`, usersHook)) + "\n  }\n}\n"),
 			wantRemoved: true,
 		},
 	}
@@ -59,7 +59,7 @@ func TestUninstall(t *testing.T) {
 				}
 			}
 
-			got, err := sessionhook.Uninstall(path)
+			got, err := files(path).Uninstall()
 			if err != nil || got != tt.wantRemoved {
 				t.Fatalf("Uninstall() = %v, %v, want %v", got, err, tt.wantRemoved)
 			}
@@ -91,14 +91,14 @@ func TestUninstallThenInstallPutsTheEntryBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	writeFile(t, path, othersAfter, 0o644)
 
-	if removed, err := sessionhook.Uninstall(path); err != nil || !removed {
+	if removed, err := files(path).Uninstall(); err != nil || !removed {
 		t.Fatalf("Uninstall() = %v, %v, want it removed", removed, err)
 	}
-	if removed, err := sessionhook.Uninstall(path); err != nil || removed {
+	if removed, err := files(path).Uninstall(); err != nil || removed {
 		t.Errorf("Uninstall(), again = %v, %v, want nothing there to remove", removed, err)
 	}
-	if got, err := sessionhook.Install(path, switchboard); err != nil || got != sessionhook.Installed {
-		t.Fatalf("Install() = %v, %v, want %v", got, err, sessionhook.Installed)
+	if got, err := files(path).Install(switchboard); err != nil || got != hooks.Installed {
+		t.Fatalf("Install() = %v, %v, want %v", got, err, hooks.Installed)
 	}
 	if written := readFile(t, path); written != othersAfter {
 		t.Errorf("Install() after Uninstall() wrote\n%s\nwant\n%s", written, othersAfter)
@@ -121,7 +121,7 @@ func TestUninstallLeavesASettingsFileItCantReadAlone(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "settings.json")
 			writeFile(t, path, tt.before, 0o644)
 
-			got, err := sessionhook.Uninstall(path)
+			got, err := files(path).Uninstall()
 			if err == nil || !strings.HasPrefix(err.Error(), path+": ") || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("Uninstall() = %v, %v, want an error naming %s and saying %q", got, err, path, tt.wantErr)
 			}
@@ -144,7 +144,7 @@ func TestUninstallWritesThroughALink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if removed, err := sessionhook.Uninstall(path); err != nil || !removed {
+	if removed, err := files(path).Uninstall(); err != nil || !removed {
 		t.Fatalf("Uninstall() = %v, %v, want it removed", removed, err)
 	}
 	if target, err := os.Readlink(path); err != nil || target != "../dotfiles/claude-settings.json" {
@@ -159,7 +159,7 @@ func TestUninstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	writeFile(t, path, onlyOurs, 0o644)
 	reads := 0
-	sessionhook.SetReadFile(t, func(name string) ([]byte, error) {
+	hooks.SetReadFile(t, func(name string) ([]byte, error) {
 		reads++
 		if reads == 2 {
 			writeFile(t, path, "{\n  \"model\": \"sonnet\",\n"+strings.TrimPrefix(onlyOurs, "{\n"), 0o644)
@@ -167,7 +167,7 @@ func TestUninstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 		return os.ReadFile(name)
 	})
 
-	if removed, err := sessionhook.Uninstall(path); err != nil || !removed {
+	if removed, err := files(path).Uninstall(); err != nil || !removed {
 		t.Fatalf("Uninstall() = %v, %v, want it removed", removed, err)
 	}
 	if want, written := "{\n  \"model\": \"sonnet\"\n}\n", readFile(t, path); written != want {

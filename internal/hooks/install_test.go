@@ -1,4 +1,4 @@
-package sessionhook_test
+package hooks_test
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leeovery/switchboard/internal/sessionhook"
+	"github.com/leeovery/switchboard/internal/hooks"
 )
 
 const (
@@ -21,11 +21,15 @@ const (
 	oldSwitchboard = "/Users/test/go/bin/switchboard"
 )
 
+func files(settings string) hooks.Files {
+	return hooks.Files{Settings: settings, Record: filepath.Join(filepath.Dir(settings), "state", "hooks.json")}
+}
+
 func command(path string) string {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(sessionhook.Command(path)); err != nil {
+	if err := enc.Encode(hooks.Command(path)); err != nil {
 		panic(err)
 	}
 	return strings.TrimSuffix(b.String(), "\n")
@@ -43,7 +47,16 @@ func ourGroup(path string) string {
 	return "      {\n        \"hooks\": [\n" + ours("          ", path) + "\n        ]\n      }"
 }
 
-var onlyOurs = "{\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n"
+var (
+	onlyOurs = session(ourGroup(switchboard))
+	// restOfOurs follows SessionStart's groups to the end of hooks.
+	restOfOurs  = ",\n" + event("UserPromptSubmit", ourGroup(switchboard)) + ",\n" + event("PostToolUse", ourGroup(switchboard))
+	restCompact = `"UserPromptSubmit":[{"hooks":[` + oursCompact + `]}],"PostToolUse":[{"hooks":[` + oursCompact + `]}]`
+)
+
+func event(name string, groups ...string) string {
+	return "    \"" + name + "\": [\n" + strings.Join(groups, ",\n") + "\n    ]"
+}
 
 // The keys are in no sorted order, on purpose.
 var (
@@ -83,7 +96,19 @@ var (
       }`
 	othersTail = `
     ],
-    "Stop": []
+    "Stop": [],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/bin/format \"$FILE\" && true",
+            "timeout": 1e1
+          }
+        ]
+      }`
+	othersEnd = `
   },
   "statusLine": {
     "type": "command",
@@ -91,12 +116,14 @@ var (
   }
 }
 `
-	othersBefore = othersHead + othersTail
-	othersAfter  = othersHead + ",\n" + ourGroup(switchboard) + othersTail
+	othersBefore = othersHead + othersTail + "\n    ]" + othersEnd
+	othersAfter  = othersHead + ",\n" + ourGroup(switchboard) + othersTail + ",\n" + ourGroup(switchboard) + "\n    ],\n" +
+		event("UserPromptSubmit", ourGroup(switchboard)) + othersEnd
 )
 
+// session has switchboard's hooks for the other events in place.
 func session(groups ...string) string {
-	return "{\n  \"hooks\": {\n    \"SessionStart\": [\n" + strings.Join(groups, ",\n") + "\n    ]\n  }\n}\n"
+	return "{\n  \"hooks\": {\n" + event("SessionStart", groups...) + restOfOurs + "\n  }\n}\n"
 }
 
 func group(hooks ...string) string {
@@ -117,47 +144,47 @@ func TestInstall(t *testing.T) {
 		// nil means no file.
 		before      *string
 		want        string
-		wantOutcome sessionhook.Outcome
+		wantOutcome hooks.Outcome
 	}{
-		{name: "missing", want: onlyOurs, wantOutcome: sessionhook.Installed},
-		{name: "empty", before: new(""), want: onlyOurs, wantOutcome: sessionhook.Installed},
-		{name: "only spaces", before: new(" \n\t\n"), want: onlyOurs, wantOutcome: sessionhook.Installed},
-		{name: "an empty object", before: new("{}\n"), want: onlyOurs, wantOutcome: sessionhook.Installed},
+		{name: "missing", want: onlyOurs, wantOutcome: hooks.Installed},
+		{name: "empty", before: new(""), want: onlyOurs, wantOutcome: hooks.Installed},
+		{name: "only spaces", before: new(" \n\t\n"), want: onlyOurs, wantOutcome: hooks.Installed},
+		{name: "an empty object", before: new("{}\n"), want: onlyOurs, wantOutcome: hooks.Installed},
 		{
 			name:        "other settings and hooks, a user's naming switchboard among them: ours added, theirs as they were",
 			before:      new(othersBefore),
 			want:        othersAfter,
-			wantOutcome: sessionhook.Installed,
+			wantOutcome: hooks.Installed,
 		},
 		{
-			name:        "hooks without SessionStart: SessionStart added after the others",
+			name:        "hooks without our events: ours added after the others",
 			before:      new("{\n  \"hooks\": {\n    \"Stop\": []\n  }\n}\n"),
-			want:        "{\n  \"hooks\": {\n    \"Stop\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n",
-			wantOutcome: sessionhook.Installed,
+			want:        "{\n  \"hooks\": {\n    \"Stop\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n",
+			wantOutcome: hooks.Installed,
 		},
 		{
 			name:        "hooks given twice: the last, which Claude Code reads, taken, the first left as it is",
 			before:      new(`{"hooks": [], "hooks": {}}`),
-			want:        "{\n  \"hooks\": [],\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n",
-			wantOutcome: sessionhook.Installed,
+			want:        "{\n  \"hooks\": [],\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n",
+			wantOutcome: hooks.Installed,
 		},
 		{
 			name:        "ours, right: nothing written",
 			before:      new(onlyOurs),
 			want:        onlyOurs,
-			wantOutcome: sessionhook.InPlace,
+			wantOutcome: hooks.InPlace,
 		},
 		{
 			name:        "ours, right, written another way: nothing written",
-			before:      new(`{"hooks":{"SessionStart":[{"hooks":[{"timeout":5.0,"command":` + command(switchboard) + `,"type":"command"}]}]}}`),
-			want:        `{"hooks":{"SessionStart":[{"hooks":[{"timeout":5.0,"command":` + command(switchboard) + `,"type":"command"}]}]}}`,
-			wantOutcome: sessionhook.InPlace,
+			before:      new(`{"hooks":{"SessionStart":[{"hooks":[{"timeout":5.0,"command":` + command(switchboard) + `,"type":"command"}]}],` + restCompact + `}}`),
+			want:        `{"hooks":{"SessionStart":[{"hooks":[{"timeout":5.0,"command":` + command(switchboard) + `,"type":"command"}]}],` + restCompact + `}}`,
+			wantOutcome: hooks.InPlace,
 		},
 		{
 			name:        "ours, by another path: put right",
 			before:      new(session(ourGroup(oldSwitchboard))),
 			want:        onlyOurs,
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name: "ours, by another type and timeout, a key of its own kept: put right in place",
@@ -166,80 +193,80 @@ func TestInstall(t *testing.T) {
 				"          }\n        ]\n      }\n    ]\n  }\n}\n"),
 			want: "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n" +
 				"            \"command\": " + command(switchboard) + ",\n            \"statusMessage\": \"checking\",\n            \"timeout\": 5\n" +
-				"          }\n        ]\n      }\n    ]\n  }\n}\n",
-			wantOutcome: sessionhook.PutRight,
+				"          }\n        ]\n      }\n    ]" + restOfOurs + "\n  }\n}\n",
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "ours, in a group with a user's hook, by another path: put right there",
 			before:      new(session(group(usersHook, ours("          ", oldSwitchboard)))),
 			want:        session(group(usersHook, ours("          ", switchboard))),
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "ours, three times: the first put right, the others removed, with the group they leave empty",
 			before:      new(session(ourGroup(oldSwitchboard), group(usersHook, ours("          ", switchboard)), ourGroup(switchboard))),
 			want:        session(ourGroup(switchboard), group(usersHook)),
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "ours, right, then again: the second removed",
 			before:      new(session(ourGroup(switchboard), ourGroup(oldSwitchboard))),
 			want:        onlyOurs,
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        `ours, right, under "*", which matches every session: in place`,
 			before:      new(session(matched(`"*"`, ours("          ", switchboard)))),
 			want:        session(matched(`"*"`, ours("          ", switchboard))),
-			wantOutcome: sessionhook.InPlace,
+			wantOutcome: hooks.InPlace,
 		},
 		{
 			name:        "ours, right, under an empty matcher: in place",
 			before:      new(session(matched(`""`, ours("          ", switchboard)))),
 			want:        session(matched(`""`, ours("          ", switchboard))),
-			wantOutcome: sessionhook.InPlace,
+			wantOutcome: hooks.InPlace,
 		},
 		{
 			name:        "ours, under a matcher alone: taken out, with its group, and ours put in a group of its own",
 			before:      new(session(matched(`"startup"`, ours("          ", switchboard)))),
 			want:        onlyOurs,
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "ours, under compact with a user's hook: taken out, theirs left, and ours put in a group of its own",
 			before:      new(session(matched(`"compact"`, usersHook, ours("          ", switchboard)))),
 			want:        session(matched(`"compact"`, usersHook), ourGroup(switchboard)),
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "ours, under a matcher before ours right: the one under the matcher taken out",
 			before:      new(session(matched(`"resume"`, ours("          ", switchboard)), ourGroup(switchboard))),
 			want:        onlyOurs,
-			wantOutcome: sessionhook.PutRight,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "groups not shaped as Claude Code reads them: left as the user's",
 			before:      new(session(`      "a group that isn't an object"`, `      {"hooks": "not an array"}`, `      {"matcher": "x"}`, group(`          "a hook that isn't an object"`))),
 			want:        session(`      "a group that isn't an object"`, "      {\n        \"hooks\": \"not an array\"\n      }", "      {\n        \"matcher\": \"x\"\n      }", group(`          "a hook that isn't an object"`), ourGroup(switchboard)),
-			wantOutcome: sessionhook.Installed,
+			wantOutcome: hooks.PutRight,
 		},
 		{
 			name:        "SessionStart given twice: the last read, where ours is right",
-			before:      new("{\n  \"hooks\": {\n    \"SessionStart\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n"),
-			want:        "{\n  \"hooks\": {\n    \"SessionStart\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n",
-			wantOutcome: sessionhook.InPlace,
+			before:      new("{\n  \"hooks\": {\n    \"SessionStart\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n"),
+			want:        "{\n  \"hooks\": {\n    \"SessionStart\": [],\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n",
+			wantOutcome: hooks.InPlace,
 		},
 		{
 			name:        "a group's hooks given twice, the first ours: the last read, which isn't, so ours added",
 			before:      new(`{"hooks":{"SessionStart":[{"hooks":[` + oursCompact + `],"hooks":[]}]}}`),
 			want:        session("      {\n        \"hooks\": [\n"+ours("          ", switchboard)+"\n        ],\n        \"hooks\": []\n      }", ourGroup(switchboard)),
-			wantOutcome: sessionhook.Installed,
+			wantOutcome: hooks.Installed,
 		},
 		{
 			name:        "a hook's command given twice, the first ours: the last read, which isn't, so ours added",
 			before:      new(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + command(switchboard) + `,"command":"~/bin/notes"}]}]}}`),
 			want:        session(group("          {\n            \"type\": \"command\",\n            \"command\": "+command(switchboard)+",\n            \"command\": \"~/bin/notes\"\n          }"), ourGroup(switchboard)),
-			wantOutcome: sessionhook.Installed,
+			wantOutcome: hooks.Installed,
 		},
 	}
 	for _, tt := range tests {
@@ -253,7 +280,7 @@ func TestInstall(t *testing.T) {
 				}
 			}
 
-			got, err := sessionhook.Install(path, switchboard)
+			got, err := files(path).Install(switchboard)
 			if err != nil || got != tt.wantOutcome {
 				t.Fatalf("Install() = %v, %v, want %v", got, err, tt.wantOutcome)
 			}
@@ -271,7 +298,7 @@ func TestInstall(t *testing.T) {
 			if info.Mode().Perm() != wantMode {
 				t.Errorf("the settings file's mode is %v, want %v", info.Mode().Perm(), wantMode)
 			}
-			if tt.wantOutcome == sessionhook.InPlace && !info.ModTime().Equal(long) {
+			if tt.wantOutcome == hooks.InPlace && !info.ModTime().Equal(long) {
 				t.Errorf("the settings file was modified at %v, want it left as it was, at %v", info.ModTime(), long)
 			}
 		})
@@ -300,13 +327,14 @@ func TestInstallRefuses(t *testing.T) {
 		{name: "hooks an array", before: `{"hooks": []}`, wantErr: "hooks: not a JSON object"},
 		{name: "hooks null", before: `{"hooks": null}`, wantErr: "hooks: not a JSON object"},
 		{name: "SessionStart an object", before: `{"hooks": {"SessionStart": {}}}`, wantErr: "hooks.SessionStart: not a JSON array"},
+		{name: "PostToolUse an object, after an event that's right", before: `{"hooks": {"SessionStart": [], "PostToolUse": {}}}`, wantErr: "hooks.PostToolUse: not a JSON array"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "settings.json")
 			writeFile(t, path, tt.before, 0o644)
 
-			got, err := sessionhook.Install(path, switchboard)
+			got, err := files(path).Install(switchboard)
 			if err == nil || !strings.HasPrefix(err.Error(), path+": ") || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("Install() = %v, %v, want an error naming %s and saying %q", got, err, path, tt.wantErr)
 			}
@@ -329,8 +357,8 @@ func TestInstallWritesThroughALink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, err := sessionhook.Install(path, switchboard); err != nil || got != sessionhook.Installed {
-		t.Fatalf("Install() = %v, %v, want %v", got, err, sessionhook.Installed)
+	if got, err := files(path).Install(switchboard); err != nil || got != hooks.Installed {
+		t.Fatalf("Install() = %v, %v, want %v", got, err, hooks.Installed)
 	}
 	if target, err := os.Readlink(path); err != nil || target != "../dotfiles/claude-settings.json" {
 		t.Errorf("%s leads to %q (%v), want the link left as it was", path, target, err)
@@ -347,22 +375,22 @@ func TestInstallByAPathWithAQuote(t *testing.T) {
 	const quoted = "/Users/test/it's/switchboard"
 	path := filepath.Join(t.TempDir(), "settings.json")
 
-	if got, err := sessionhook.Install(path, quoted); err != nil || got != sessionhook.Installed {
-		t.Fatalf("Install() = %v, %v, want %v", got, err, sessionhook.Installed)
+	if got, err := files(path).Install(quoted); err != nil || got != hooks.Installed {
+		t.Fatalf("Install() = %v, %v, want %v", got, err, hooks.Installed)
 	}
-	want := `[ -x '/Users/test/it'\''s/switchboard' ] && '/Users/test/it'\''s/switchboard' hook session-start || true`
-	if got := sessionhook.Command(quoted); got != want {
+	want := `[ -x '/Users/test/it'\''s/switchboard' ] && '/Users/test/it'\''s/switchboard' hook || true`
+	if got := hooks.Command(quoted); got != want {
 		t.Errorf("Command(%q) = %s, want %s", quoted, got, want)
 	}
 	if !strings.Contains(readFile(t, path), command(quoted)) {
 		t.Errorf("the settings hold\n%s\nwant the command %s", readFile(t, path), command(quoted))
 	}
 	for _, again := range []string{quoted, switchboard} {
-		wantOutcome := sessionhook.InPlace
+		wantOutcome := hooks.InPlace
 		if again != quoted {
-			wantOutcome = sessionhook.PutRight
+			wantOutcome = hooks.PutRight
 		}
-		if got, err := sessionhook.Install(path, again); err != nil || got != wantOutcome {
+		if got, err := files(path).Install(again); err != nil || got != wantOutcome {
 			t.Errorf("Install(%q) again = %v, %v, want %v", again, got, err, wantOutcome)
 		}
 	}
@@ -378,8 +406,8 @@ func TestInstallRefusesASwitchboardByAnotherName(t *testing.T) {
 			writeFile(t, path, *before, 0o644)
 		}
 
-		got, err := sessionhook.Install(path, "/Users/test/bin/sb")
-		if want := "switchboard is running as sb here, so the session hook isn't installed: run setup as switchboard"; err == nil || err.Error() != want {
+		got, err := files(path).Install("/Users/test/bin/sb")
+		if want := "switchboard is running as sb here, so the hooks aren't installed: run setup as switchboard"; err == nil || err.Error() != want {
 			t.Errorf("Install() = %v, %v, want the error %q", got, err, want)
 		}
 		if before == nil {
@@ -398,16 +426,19 @@ func TestOursIsKnownByItsShape(t *testing.T) {
 		command string
 		ours    bool
 	}{
-		{name: "ours", command: sessionhook.Command(switchboard), ours: true},
-		{name: "ours, by a path with quotes", command: sessionhook.Command("/x/'a'/''/switchboard"), ours: true},
-		{name: "ours, by a path with spaces", command: sessionhook.Command("/Users/test/My Apps/switchboard"), ours: true},
+		{name: "ours", command: hooks.Command(switchboard), ours: true},
+		{name: "ours, by a path with quotes", command: hooks.Command("/x/'a'/''/switchboard"), ours: true},
+		{name: "ours, by a path with spaces", command: hooks.Command("/Users/test/My Apps/switchboard"), ours: true},
+		{name: "ours, as another version words it", command: "[ -x '" + oldSwitchboard + "' ] && '" + oldSwitchboard + "' hook session-start --quiet=1 || true", ours: true},
+		{name: "ours, another program run after it", command: "[ -x '" + switchboard + "' ] && '" + switchboard + "' hook && ~/bin/notes || true"},
+		{name: "a subcommand that begins with hook", command: "[ -x '" + switchboard + "' ] && '" + switchboard + "' hooks || true"},
 		{name: "two paths", command: "[ -x '" + switchboard + "' ] && '" + oldSwitchboard + "' hook session-start || true"},
-		{name: "a binary named otherwise", command: sessionhook.Command("/opt/homebrew/bin/switchboard-notes")},
-		{name: "a binary in a directory named switchboard", command: sessionhook.Command("/opt/switchboard/bin/notes")},
+		{name: "a binary named otherwise", command: hooks.Command("/opt/homebrew/bin/switchboard-notes")},
+		{name: "a binary in a directory named switchboard", command: hooks.Command("/opt/switchboard/bin/notes")},
 		{name: "unguarded", command: "'" + switchboard + "' hook session-start"},
 		{name: "unquoted", command: "[ -x " + switchboard + " ] && " + switchboard + " hook session-start || true"},
 		{name: "another subcommand", command: "[ -x '/x' ] && '/x' status --session || true"},
-		{name: "something after", command: sessionhook.Command(switchboard) + "; echo hi"},
+		{name: "something after", command: hooks.Command(switchboard) + "; echo hi"},
 		{name: "an unended quote", command: "[ -x '/x ] && '/x' hook session-start || true"},
 	}
 	for _, tt := range tests {
@@ -416,11 +447,11 @@ func TestOursIsKnownByItsShape(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "settings.json")
 			writeFile(t, path, settings, 0o644)
 
-			want := sessionhook.Installed
+			want := hooks.Installed
 			if tt.ours {
-				want = sessionhook.PutRight
+				want = hooks.PutRight
 			}
-			if got, err := sessionhook.Install(path, switchboard); err != nil || got != want {
+			if got, err := files(path).Install(switchboard); err != nil || got != want {
 				t.Errorf("Install() over %s = %v, %v, want %v", tt.command, got, err, want)
 			}
 		})
@@ -446,7 +477,7 @@ func TestInstallFailsWhereItCantWrite(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 
 	path := filepath.Join(dir, "settings.json")
-	got, err := sessionhook.Install(path, switchboard)
+	got, err := files(path).Install(switchboard)
 	if err == nil || !strings.HasPrefix(err.Error(), path+": write Claude Code's settings: ") {
 		t.Errorf("Install() = %v, %v, want it to fail writing the settings", got, err)
 	}
@@ -481,7 +512,7 @@ func TestInstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	writeFile(t, path, "{}\n", 0o644)
 	reads := 0
-	sessionhook.SetReadFile(t, func(name string) ([]byte, error) {
+	hooks.SetReadFile(t, func(name string) ([]byte, error) {
 		reads++
 		if reads == 2 {
 			writeFile(t, path, "{\n  \"model\": \"sonnet\"\n}\n", 0o644)
@@ -489,10 +520,10 @@ func TestInstallStartsAgainFromAFileChangedMeanwhile(t *testing.T) {
 		return os.ReadFile(name)
 	})
 
-	if got, err := sessionhook.Install(path, switchboard); err != nil || got != sessionhook.Installed {
-		t.Fatalf("Install() = %v, %v, want %v", got, err, sessionhook.Installed)
+	if got, err := files(path).Install(switchboard); err != nil || got != hooks.Installed {
+		t.Fatalf("Install() = %v, %v, want %v", got, err, hooks.Installed)
 	}
-	want := "{\n  \"model\": \"sonnet\",\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]\n  }\n}\n"
+	want := "{\n  \"model\": \"sonnet\",\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n"
 	if written := readFile(t, path); written != want {
 		t.Errorf("Install() wrote\n%s\nwant\n%s", written, want)
 	}
@@ -511,7 +542,7 @@ func TestInstallGivesUpOnAFileThatKeepsChanging(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	writeFile(t, path, "{}\n", 0o644)
 	reads := 0
-	sessionhook.SetReadFile(t, func(name string) ([]byte, error) {
+	hooks.SetReadFile(t, func(name string) ([]byte, error) {
 		reads++
 		if reads%2 == 0 {
 			writeFile(t, path, fmt.Sprintf("{\"changes\": %d}\n", reads), 0o644)
@@ -519,8 +550,8 @@ func TestInstallGivesUpOnAFileThatKeepsChanging(t *testing.T) {
 		return os.ReadFile(name)
 	})
 
-	got, err := sessionhook.Install(path, switchboard)
-	if want := path + " kept changing as the session hook was written into it, so it's left as it is: run setup again"; err == nil || err.Error() != want {
+	got, err := files(path).Install(switchboard)
+	if want := path + " kept changing as the hooks were written into it, so it's left as it is: run setup again"; err == nil || err.Error() != want {
 		t.Errorf("Install() = %v, %v, want the error %q", got, err, want)
 	}
 	if reads != 8 {
@@ -537,19 +568,19 @@ func TestTheCommandRunsUnderSh(t *testing.T) {
 	switchboard := filepath.Join(t.TempDir(), `it's a $HOME \n dir`, "switchboard")
 	writeFile(t, switchboard, "#!/bin/sh\nprintf '%s\\n' \"$*\" > '"+ran+"'\n", 0o700)
 	sh := func() error {
-		return exec.Command("/bin/sh", "-c", sessionhook.Command(switchboard)).Run()
+		return exec.Command("/bin/sh", "-c", hooks.Command(switchboard)).Run()
 	}
 
 	if err := sh(); err != nil {
-		t.Fatalf("sh -c %s: %v", sessionhook.Command(switchboard), err)
+		t.Fatalf("sh -c %s: %v", hooks.Command(switchboard), err)
 	}
-	if got := readFile(t, ran); got != "hook session-start\n" {
-		t.Errorf("switchboard ran with %q, want %q", got, "hook session-start\n")
+	if got := readFile(t, ran); got != "hook\n" {
+		t.Errorf("switchboard ran with %q, want %q", got, "hook\n")
 	}
 
 	writeFile(t, switchboard, "#!/bin/sh\nexit 3\n", 0o700)
 	if err := sh(); err != nil {
-		t.Errorf("sh -c %s, switchboard failing: %v, want it to succeed all the same", sessionhook.Command(switchboard), err)
+		t.Errorf("sh -c %s, switchboard failing: %v, want it to succeed all the same", hooks.Command(switchboard), err)
 	}
 
 	if err := os.Remove(switchboard); err != nil {
@@ -559,7 +590,7 @@ func TestTheCommandRunsUnderSh(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := sh(); err != nil {
-		t.Errorf("sh -c %s, switchboard gone: %v, want it to succeed doing nothing", sessionhook.Command(switchboard), err)
+		t.Errorf("sh -c %s, switchboard gone: %v, want it to succeed doing nothing", hooks.Command(switchboard), err)
 	}
 	if _, err := os.Stat(ran); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("%s: %v, want nothing run", ran, err)

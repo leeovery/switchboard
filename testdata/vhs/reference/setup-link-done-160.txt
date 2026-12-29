@@ -10,7 +10,7 @@ CLAUDE LINK  ──────────────────────�
 
   ✓  Your shell           runs switchboard's claude: asked just now, as a new terminal starts it
 
-  ✓  Session hook         Claude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json
+  ✓  Hooks                Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · ~/.claude/settings.json
 
 
 

@@ -15,7 +15,7 @@ order, then find your symptom in the table below.
 | Symptom | Page |
 |---|---|
 | `claude` isn't switchboard's, or a session says it isn't routed | [`claude` doesn't go through switchboard](troubleshooting/claude-link.md) |
-| The `setup` screen is too small, won't copy, or carries on without the session hook | [The `setup` screen](troubleshooting/setup.md) |
+| The `setup` screen is too small, won't copy, or carries on without the hooks | [The `setup` screen](troubleshooting/setup.md) |
 | `claude` won't start: the router is down | [The router](troubleshooting/router.md) |
 | A session went to an unexpected account | [The router](troubleshooting/router.md) |
 | An account still reads out after a reset by hand | [The router](troubleshooting/router.md) |

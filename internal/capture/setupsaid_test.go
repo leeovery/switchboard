@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/leeovery/switchboard/internal/claude/claudetest"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/service"
 	"github.com/leeovery/switchboard/internal/setup"
 	"github.com/leeovery/switchboard/internal/shell"
@@ -59,7 +60,7 @@ func newSaidHome(t *testing.T) *saidHome {
 		Getenv:    getenv,
 		Interrupt: func(ctx context.Context) (context.Context, context.CancelFunc) { return context.WithCancel(ctx) },
 		SkillFile: filepath.Join(h.home, ".claude", "skills", "switchboard", "SKILL.md"),
-		Settings:  filepath.Join(h.home, ".claude", "settings.json"),
+		HookFiles: hooks.Files{Settings: filepath.Join(h.home, ".claude", "settings.json"), Record: filepath.Join(h.home, "state", "hooks.json")},
 	}
 	return h
 }
@@ -97,7 +98,7 @@ func TestSetupsFixturesSayWhatSetupsStepsSay(t *testing.T) {
 	}
 	checkSaid(t, "shell running switchboard's claude", through.link.Shell.Said, again.Shell.Said)
 
-	checkSaid(t, "session hook", left.hook, h.setup.SessionHook())
+	checkSaid(t, "hooks", left.hook, h.setup.Hooks())
 
 	installed, err := h.setup.Skill()
 	if err != nil {

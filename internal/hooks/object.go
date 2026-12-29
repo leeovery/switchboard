@@ -1,4 +1,4 @@
-package sessionhook
+package hooks
 
 import (
 	"bytes"

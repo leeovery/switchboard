@@ -651,7 +651,7 @@ func TestSetupsStepsAreSetUpAsTheCLIFindsThem(t *testing.T) {
 		"Router: healthy",
 		"Link: ",
 		"Your shell: ",
-		"Session hook: ",
+		"Hooks: ",
 		"Installed: ",
 	}
 	if len(said) != len(want) {
@@ -763,7 +763,7 @@ func takeSteps(t *testing.T, ctx context.Context, steps screen.Steps) []string {
 			t.Fatalf("asking the shell again: %v", err)
 		}
 	}
-	tell(found.Shell.Said, steps.SessionHook())
+	tell(found.Shell.Said, steps.Hooks())
 	skillSaid, err := steps.Skill()
 	if err != nil {
 		t.Fatalf("the skill step: %v", err)

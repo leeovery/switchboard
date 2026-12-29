@@ -310,6 +310,6 @@ unpriced.
 
 - **Tokens:** each account keeps its token in a file of its own, `<state dir>/tokens/<id>`. How
   switchboard reads and writes those files is on [Tokens](reference/tokens.md).
-- **The session hook:** `setup` adds one entry to Claude Code's `settings.json`, and leaves the
-  rest of that file alone. There is nothing in it to set. What it does is on
-  [The session hook](reference/session-hook.md).
+- **The hooks:** `setup` adds three entries to Claude Code's `settings.json`, and leaves the
+  rest of that file alone. There is nothing in them to set. What they do is on
+  [The hooks](reference/hooks.md).

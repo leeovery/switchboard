@@ -26,6 +26,7 @@ import (
 	"github.com/leeovery/switchboard/internal/claude"
 	"github.com/leeovery/switchboard/internal/cli"
 	"github.com/leeovery/switchboard/internal/handover"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/router"
 	"github.com/leeovery/switchboard/internal/routercopy"
@@ -938,6 +939,77 @@ func TestServeBringsTheSkillUpToDate(t *testing.T) {
 			}
 			if current := found.Installed && !found.Rewritten; current != tt.wantCurrent {
 				t.Errorf("once serve has started, the copy there is %+v, want this switchboard's: %v", found, tt.wantCurrent)
+			}
+		})
+	}
+}
+
+func TestServeBringsTheHooksUpToDate(t *testing.T) {
+	const asReleased = `{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x '/opt/homebrew/bin/switchboard' ] && '/opt/homebrew/bin/switchboard' hook session-start || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+`
+	tests := []struct {
+		name string
+		// Empty means no file.
+		settings      string
+		wantLog       []string
+		wantInstalled bool
+	}{
+		{
+			name:          "the hook an earlier version installed",
+			settings:      asReleased,
+			wantLog:       []string{"level=INFO", `msg="brought the hooks up to date"`},
+			wantInstalled: true,
+		},
+		{
+			name:    "none",
+			wantLog: []string{"level=INFO", `msg="no hooks installed to bring up to date; setup installs them"`},
+		},
+		{
+			name:     "settings that don't read: left as they are, and the router starts",
+			settings: "not json",
+			wantLog:  []string{"level=WARN", `msg="can't bring the hooks up to date"`, "line 1, column 2"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			claudeDir := t.TempDir()
+			srv := newServeSetup(t, fakeClaudeAPI(t), map[string]string{"CLAUDE_CONFIG_DIR": claudeDir})
+			path := filepath.Join(claudeDir, "settings.json")
+			if tt.settings != "" {
+				writeAt(t, path, tt.settings)
+			}
+
+			stop := srv.start(t)
+			if log := srv.routerLog(t); !hasLine(log, append(tt.wantLog, "path="+path)...) {
+				t.Errorf("router.log reads\n%s\nwant a line with %q", log, tt.wantLog)
+			}
+			if !tt.wantInstalled {
+				if got, err := os.ReadFile(path); string(got) != tt.settings || (tt.settings == "") != errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("%s holds %q (%v), want it as it was, %q", path, got, err, tt.settings)
+				}
+				return
+			}
+			stop()
+			files := hooks.Files{Settings: path, Record: filepath.Join(srv.state, "hooks.json")}
+			if got, err := files.Install("/opt/homebrew/bin/switchboard"); err != nil || got != hooks.InPlace {
+				t.Errorf("Install() once serve has started = %v, %v, want every hook in place", got, err)
+			}
+			if _, err := os.Stat(files.Record); err != nil {
+				t.Errorf("no record of the hooks placed: %v", err)
 			}
 		})
 	}

@@ -13,7 +13,7 @@ import (
 )
 
 type SetupLinkPage struct {
-	// Ended is set once the step has installed the session hook, which it does once,
+	// Ended is set once the step has installed the hooks, which it does once,
 	// whatever it found.
 	Asking, Ended bool
 	Hook          *setup.Said
