@@ -165,7 +165,7 @@ func TestInstall(t *testing.T) {
 		{
 			name:        "hooks given twice: the last, which Claude Code reads, taken, the first left as it is",
 			before:      new(`{"hooks": [], "hooks": {}}`),
-			want:        "{\n  \"hooks\": [],\n  \"hooks\": {\n    \"SessionStart\": [\n" + ourGroup(switchboard) + "\n    ]" + restOfOurs + "\n  }\n}\n",
+			want:        `{"hooks": [], "hooks": ` + valueOf(onlyOurs) + "}",
 			wantOutcome: hooks.Installed,
 		},
 		{
@@ -259,13 +259,13 @@ func TestInstall(t *testing.T) {
 		{
 			name:        "a group's hooks given twice, the first ours: the last read, which isn't, so ours added",
 			before:      new(`{"hooks":{"SessionStart":[{"hooks":[` + oursCompact + `],"hooks":[]}]}}`),
-			want:        session("      {\n        \"hooks\": [\n"+ours("          ", switchboard)+"\n        ],\n        \"hooks\": []\n      }", ourGroup(switchboard)),
+			want:        `{"hooks":` + valueOf(session("      {\n        \"hooks\": [\n"+ours("          ", switchboard)+"\n        ],\n        \"hooks\": []\n      }", ourGroup(switchboard))) + "}",
 			wantOutcome: hooks.Installed,
 		},
 		{
 			name:        "a hook's command given twice, the first ours: the last read, which isn't, so ours added",
 			before:      new(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + command(switchboard) + `,"command":"~/bin/notes"}]}]}}`),
-			want:        session(group("          {\n            \"type\": \"command\",\n            \"command\": "+command(switchboard)+",\n            \"command\": \"~/bin/notes\"\n          }"), ourGroup(switchboard)),
+			want:        `{"hooks":` + valueOf(session(group("          {\n            \"type\": \"command\",\n            \"command\": "+command(switchboard)+",\n            \"command\": \"~/bin/notes\"\n          }"), ourGroup(switchboard))) + "}",
 			wantOutcome: hooks.Installed,
 		},
 	}
@@ -326,8 +326,6 @@ func TestInstallRefuses(t *testing.T) {
 		{name: "an object, then more", before: "{} {}", wantErr: "not a JSON object: more follows it"},
 		{name: "hooks an array", before: `{"hooks": []}`, wantErr: "hooks: not a JSON object"},
 		{name: "hooks null", before: `{"hooks": null}`, wantErr: "hooks: not a JSON object"},
-		{name: "SessionStart an object", before: `{"hooks": {"SessionStart": {}}}`, wantErr: "hooks.SessionStart: not a JSON array"},
-		{name: "PostToolUse an object, after an event that's right", before: `{"hooks": {"SessionStart": [], "PostToolUse": {}}}`, wantErr: "hooks.PostToolUse: not a JSON array"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -378,7 +376,7 @@ func TestInstallByAPathWithAQuote(t *testing.T) {
 	if got, err := files(path).Install(quoted); err != nil || got != hooks.Installed {
 		t.Fatalf("Install() = %v, %v, want %v", got, err, hooks.Installed)
 	}
-	want := `[ -x '/Users/test/it'\''s/switchboard' ] && '/Users/test/it'\''s/switchboard' hook || true`
+	want := `[ -x '/Users/test/it'\''s/switchboard' ] && '/Users/test/it'\''s/switchboard' hook claude-code || true`
 	if got := hooks.Command(quoted); got != want {
 		t.Errorf("Command(%q) = %s, want %s", quoted, got, want)
 	}
@@ -574,8 +572,8 @@ func TestTheCommandRunsUnderSh(t *testing.T) {
 	if err := sh(); err != nil {
 		t.Fatalf("sh -c %s: %v", hooks.Command(switchboard), err)
 	}
-	if got := readFile(t, ran); got != "hook\n" {
-		t.Errorf("switchboard ran with %q, want %q", got, "hook\n")
+	if got := readFile(t, ran); got != "hook claude-code\n" {
+		t.Errorf("switchboard ran with %q, want %q", got, "hook claude-code\n")
 	}
 
 	writeFile(t, switchboard, "#!/bin/sh\nexit 3\n", 0o700)

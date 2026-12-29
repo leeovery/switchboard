@@ -29,10 +29,10 @@ switchboard installed by Homebrew:
 ```bash
 [ -x '/opt/homebrew/bin/switchboard' ] &&
   '/opt/homebrew/bin/switchboard' \
-  hook || true
+  hook claude-code || true
 ```
 
-The command goes by the event that Claude Code names on its input.
+`switchboard hook claude-code` goes by the event that Claude Code names on its input.
 
 ## The entries
 
@@ -41,6 +41,7 @@ The command goes by the event that Claude Code names on its input.
 - The path is the one `setup` ran from.
 - Switchboard knows an entry by the shape of its command: the same path in both places, naming a
   binary called `switchboard`, then `hook`.
+- If one event holds two of switchboard's entries, one is kept.
 
 | If an entry | `setup` | The router, as it starts |
 |---|---|---|
@@ -51,8 +52,20 @@ The command goes by the event that Claude Code names on its input.
 | Is new to this version | Adds it | Adds it, if another of the hooks is there |
 | Was taken out by you | Puts it back | Leaves it out |
 
-An empty matcher, `null` and `*` each run the hook every time. Your other hooks and settings stay
-as they are.
+An empty matcher, `null` and `*` each run the hook every time.
+
+## What's rewritten in settings.json
+
+`setup`, `uninstall` and the router write the file only if an entry has to change. They lay out the
+value of `hooks` afresh, two spaces a level, with your own hooks in it as they were and in their
+order. Everything outside `hooks` stays as it was, byte for byte.
+
+| If | Then |
+|---|---|
+| The file is a link, such as into your dotfiles | The file it leads to is written, and the link stays. |
+| The file is read-only | The router leaves it, and logs that once a start. `setup` still writes it. |
+| An event in `hooks` isn't an array | It's left alone, and the hooks of the other events are put right. |
+| The file doesn't read as JSON, or `hooks` isn't an object | It's left alone. |
 
 ## To go without one
 
@@ -67,12 +80,12 @@ The router tells a hook you took out from a new one by `hooks.json`, in the
 Every `claude` that switchboard starts carries a mark, `SWITCHBOARD_STARTED`. The
 `SessionStart` hook reads it.
 
-| If the session | `switchboard hook` prints |
+| If the session | `switchboard hook claude-code` prints |
 |---|---|
 | Carries the mark | Nothing |
 | Has no mark, and is starting or resumed | The notice below |
 | Has no mark, and was cleared or compacted | Nothing, because it said so as it started |
-| Sends input the hook can't read | The notice below, if it has no mark |
+| Sends input the hook can't read | Nothing |
 
 ```json
 {"systemMessage": "<the notice>"}

@@ -31,6 +31,6 @@ func withoutHooks(err error) Said {
 	return Said{
 		Mark:   Warning,
 		Label:  hooksLabel,
-		Detail: "setup carries on without them, so a session that doesn't go through switchboard won't say so: " + err.Error(),
+		Detail: "setup carries on without them, so no session says it isn't through switchboard, or hears the pool's pace: " + err.Error(),
 	}
 }

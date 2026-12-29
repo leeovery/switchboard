@@ -114,7 +114,6 @@ func TestUninstallLeavesASettingsFileItCantReadAlone(t *testing.T) {
 		{name: "junk", before: "not json", wantErr: "line 1, column 2: invalid character 'o'"},
 		{name: "cut short", before: `{"hooks": {"SessionStart": [` + oursCompact, wantErr: "it ends before its JSON does"},
 		{name: "hooks an array", before: `{"hooks": []}`, wantErr: "hooks: not a JSON object"},
-		{name: "SessionStart an object", before: `{"hooks": {"SessionStart": {}}}`, wantErr: "hooks.SessionStart: not a JSON array"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

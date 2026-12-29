@@ -11,10 +11,19 @@ import (
 )
 
 func newHookCommand(a *app) *cobra.Command {
-	return &cobra.Command{
+	hook := &cobra.Command{
 		Use:    "hook",
-		Short:  "Answer the hooks Claude Code runs, which setup installs",
+		Short:  "The hooks other programs run, which setup installs",
 		Hidden: true,
+		// Runnable, so a mistyped subcommand is an error rather than help.
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
+		},
+	}
+	hook.AddCommand(&cobra.Command{
+		Use:   "claude-code",
+		Short: "Answer the hooks Claude Code runs",
 		Long: `Run by Claude Code for each hook setup installs, it reads Claude Code's
 input on stdin and goes by the event that names. As a session starts, it tells
 one that didn't start through switchboard so, and that switchboard setup puts
@@ -23,7 +32,8 @@ it right. On any other event it says nothing. It always succeeds.`,
 		Run: func(cmd *cobra.Command, _ []string) {
 			a.hook(cmd.InOrStdin(), cmd.OutOrStdout())
 		},
-	}
+	})
+	return hook
 }
 
 // hook never fails, so never holds the session up.

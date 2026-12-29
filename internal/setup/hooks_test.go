@@ -13,7 +13,7 @@ import (
 func TestHooksSay(t *testing.T) {
 	const at = "<root>/claude/settings.json"
 	const does = "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · " + at
-	const without = "setup carries on without them, so a session that doesn't go through switchboard won't say so: "
+	const without = "setup carries on without them, so no session says it isn't through switchboard, or hears the pool's pace: "
 	tests := []struct {
 		name string
 		// lay changes a world that's done.

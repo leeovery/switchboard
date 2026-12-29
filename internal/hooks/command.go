@@ -6,7 +6,9 @@ import (
 	"strings"
 )
 
-const subcommand = "hook"
+// Up to 1.7, hook alone printed its help and succeeded, which Claude Code would
+// give Claude. An older switchboard refuses a word it doesn't know.
+const subcommand = "hook claude-code"
 
 // Another version's command may put more words after hook.
 var tail = regexp.MustCompile(`^ hook( [\w./=-]+)* \|\| true$`)

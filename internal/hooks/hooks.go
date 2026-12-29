@@ -16,13 +16,11 @@ const (
 	PostToolUse      = "PostToolUse"
 )
 
-// events are those switchboard installs a hook in.
 var events = []string{SessionStart, UserPromptSubmit, PostToolUse}
 
 var logger = logs.For("hooks")
 
 type Files struct {
-	// Settings is Claude Code's settings file.
 	Settings string
 	// Record keeps the events switchboard has placed a hook in, which tells one
 	// the user took out from one new to this version.

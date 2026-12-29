@@ -13,7 +13,7 @@ import (
 )
 
 func asReleased(path string) string {
-	return strings.ReplaceAll(ourGroup(path), " hook || true", " hook session-start || true")
+	return strings.ReplaceAll(ourGroup(path), " hook claude-code || true", " hook session-start || true")
 }
 
 func hooked(events ...string) string {
@@ -88,6 +88,13 @@ func TestRefresh(t *testing.T) {
 			before:      hooked(event("PostToolUse", strings.Replace(matched(`"Bash"`, ours("          ", oldSwitchboard)), `"timeout": 5`, `"timeout": 60`, 1))),
 			record:      allPlaced,
 			want:        hooked(event("PostToolUse", old)),
+			wantRecord:  allPlaced,
+			wantOutcome: hooks.PutRight,
+		},
+		{
+			name:        "two, the first under a matcher: the path of the one run every time kept, for those added too",
+			before:      hooked(event("SessionStart", matched(`"resume"`, ours("          ", switchboard)), asReleased(oldSwitchboard))),
+			want:        hooked(event("SessionStart", old), event("UserPromptSubmit", old), event("PostToolUse", old)),
 			wantRecord:  allPlaced,
 			wantOutcome: hooks.PutRight,
 		},

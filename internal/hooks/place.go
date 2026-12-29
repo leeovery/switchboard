@@ -19,9 +19,9 @@ func entry(command string) object {
 
 // place puts the hook of each event right, or adds it, running the switchboard
 // that runs gives. An event runs doesn't give one for is left as it is.
-func place(settings *object, runs func(event string) (string, bool)) (Outcome, error) {
+func place(s *settings, runs func(event string) (string, bool)) Outcome {
 	found, changed := false, false
-	err := editEvents(settings, func(event string, groups []json.RawMessage) ([]json.RawMessage, bool) {
+	s.editEvents(func(event string, groups []json.RawMessage) ([]json.RawMessage, bool) {
 		switchboard, ok := runs(event)
 		if !ok {
 			return groups, false
@@ -32,113 +32,65 @@ func place(settings *object, runs func(event string) (string, bool)) (Outcome, e
 		return groups, p.changed
 	})
 	switch {
-	case err != nil:
-		return InPlace, err
-	case !found:
-		return Installed, nil
+	case found && changed:
+		return PutRight
 	case changed:
-		return PutRight, nil
+		return Installed
 	}
-	return InPlace, nil
+	return InPlace
 }
 
-func refresh(settings *object, placed []string) (Outcome, error) {
-	installed, err := installedIn(settings)
-	if err != nil {
-		return InPlace, err
+func refresh(s *settings, placed []string) Outcome {
+	all := installedIn(s)
+	if len(all) == 0 {
+		return Absent
 	}
-	if len(installed) == 0 {
-		return Absent, nil
-	}
-	return place(settings, func(event string) (string, bool) {
-		for _, h := range installed {
-			if h.event == event {
-				return h.switchboard, true
-			}
+	return place(s, func(event string) (string, bool) {
+		its := slices.DeleteFunc(slices.Clone(all), func(h installedHook) bool { return h.event != event })
+		if len(its) > 0 {
+			return named(its), true
 		}
-		return installed[0].switchboard, !slices.Contains(placed, event)
+		return named(all), !slices.Contains(placed, event)
 	})
 }
 
 type installedHook struct {
 	event, switchboard string
+	everything         bool
 }
 
-func installedIn(settings *object) ([]installedHook, error) {
+// named returns the switchboard that the first hook run every time names, else
+// the first of all.
+func named(installed []installedHook) string {
+	i := slices.IndexFunc(installed, func(h installedHook) bool { return h.everything })
+	return installed[max(i, 0)].switchboard
+}
+
+func installedIn(s *settings) []installedHook {
 	var installed []installedHook
-	err := editEvents(settings, func(event string, groups []json.RawMessage) ([]json.RawMessage, bool) {
-		for _, raw := range groups {
-			_, hooks, _ := parseGroup(raw)
+	for _, event := range events {
+		for _, raw := range s.groups[event] {
+			group, hooks, _ := parseGroup(raw)
 			for _, hook := range hooks {
 				if switchboard, ok := switchboardIn(hook); ok {
-					installed = append(installed, installedHook{event: event, switchboard: switchboard})
+					installed = append(installed, installedHook{event: event, switchboard: switchboard, everything: matchesEverything(group)})
 				}
 			}
 		}
-		return groups, false
-	})
-	return installed, err
+	}
+	return installed
 }
 
-func remove(settings *object) (bool, error) {
+func remove(s *settings) bool {
 	removed := false
-	err := editEvents(settings, func(_ string, groups []json.RawMessage) ([]json.RawMessage, bool) {
+	s.editEvents(func(_ string, groups []json.RawMessage) ([]json.RawMessage, bool) {
 		// kept from the start, so every one of switchboard's goes.
 		p := placer{kept: true}
 		groups = p.groups(groups)
 		removed = removed || p.found
 		return groups, p.found
 	})
-	return removed, err
-}
-
-// editEvents gives edit the groups of each of switchboard's events, and writes
-// back those it says it edited.
-func editEvents(settings *object, edit func(event string, groups []json.RawMessage) ([]json.RawMessage, bool)) error {
-	hooks := object{}
-	if raw, ok := settings.get("hooks"); ok {
-		var err error
-		if hooks, err = parseObject(raw); err != nil {
-			return fmt.Errorf("hooks: %w", err)
-		}
-	}
-	edited := false
-	for _, event := range events {
-		groups, err := groupsOf(hooks, event)
-		if err != nil {
-			return err
-		}
-		groups, changed := edit(event, groups)
-		if !changed {
-			continue
-		}
-		edited = true
-		if len(groups) == 0 {
-			hooks.remove(event)
-		} else {
-			hooks.set(event, encodeArray(groups))
-		}
-	}
-	switch {
-	case !edited:
-	case len(hooks) == 0:
-		settings.remove("hooks")
-	default:
-		settings.set("hooks", hooks.encode())
-	}
-	return nil
-}
-
-func groupsOf(hooks object, event string) ([]json.RawMessage, error) {
-	raw, ok := hooks.get(event)
-	if !ok {
-		return nil, nil
-	}
-	groups, err := parseArray(raw)
-	if err != nil {
-		return nil, fmt.Errorf("hooks.%s: %w", event, err)
-	}
-	return groups, nil
+	return removed
 }
 
 type placer struct {

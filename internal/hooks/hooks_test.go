@@ -69,17 +69,17 @@ func TestReadInput(t *testing.T) {
 		{name: "neither", input: `{"session_id":"abc"}`, want: hooks.Input{Session: "abc"}},
 		{name: "a null source", input: `{"source":null}`},
 		{name: "as long as is read", input: "{}" + strings.Repeat(" ", longest-2)},
-		{name: "longer than is read", input: "{}" + strings.Repeat(" ", longest-1), want: hooks.Input{Event: "SessionStart"}, wantErr: true},
-		{name: "a source that isn't a string", input: `{"source":5}`, want: hooks.Input{Event: "SessionStart"}, wantErr: true},
+		{name: "longer than is read", input: "{}" + strings.Repeat(" ", longest-1), wantErr: true},
+		{name: "a source that isn't a string", input: `{"source":5}`, wantErr: true},
 		{
 			name:    "an event, but a field that isn't a string",
 			input:   `{"agent_id":5,"hook_event_name":"PostToolUse"}`,
-			want:    hooks.Input{Event: "PostToolUse"},
 			wantErr: true,
 		},
-		{name: "no input", want: hooks.Input{Event: "SessionStart"}, wantErr: true},
-		{name: "junk", input: "not json", want: hooks.Input{Event: "SessionStart"}, wantErr: true},
-		{name: "JSON that isn't an object", input: `["startup"]`, want: hooks.Input{Event: "SessionStart"}, wantErr: true},
+		{name: "no input", wantErr: true},
+		{name: "cut short past its event", input: `{"hook_event_name":"SessionStart","source":"startup"`, wantErr: true},
+		{name: "junk", input: "not json", wantErr: true},
+		{name: "JSON that isn't an object", input: `["startup"]`, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -91,8 +91,8 @@ func TestReadInput(t *testing.T) {
 	}
 
 	failing := errors.New("broken pipe")
-	if got, err := hooks.ReadInput(errReader{failing}); !errors.Is(err, failing) || got.Event != "SessionStart" {
-		t.Errorf("ReadInput(a failing reader) = %+v, %v; want a session starting, and %v", got, err, failing)
+	if got, err := hooks.ReadInput(errReader{failing}); !errors.Is(err, failing) || got != (hooks.Input{}) {
+		t.Errorf("ReadInput(a failing reader) = %+v, %v; want nothing, and %v", got, err, failing)
 	}
 }
 

@@ -21,15 +21,15 @@ type Input struct {
 	Source string `json:"source"`
 }
 
-// ReadInput takes an input it can't read for a session starting. It's to be
-// used even with an error, which is only why it couldn't be read whole.
 func ReadInput(r io.Reader) (Input, error) {
 	var in Input
-	err := decode(r, &in)
-	if in.Event == "" && (err != nil || in.Source != "") {
+	if err := decode(r, &in); err != nil {
+		return Input{}, err
+	}
+	if in.Event == "" && in.Source != "" {
 		in.Event = SessionStart
 	}
-	return in, err
+	return in, nil
 }
 
 func decode(r io.Reader, in *Input) error {

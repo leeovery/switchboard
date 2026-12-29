@@ -17,6 +17,12 @@ var (
 type member struct {
 	key   string
 	value json.RawMessage
+	// end is where value ends in the JSON it was parsed from.
+	end int
+}
+
+func (m member) start() int {
+	return m.end - len(m.value)
 }
 
 // object is a JSON object in the order it's written, which a map would lose.
@@ -41,7 +47,7 @@ func parseObject(data []byte) (object, error) {
 		if err := dec.Decode(&value); err != nil {
 			return nil, err
 		}
-		o = append(o, member{key: key, value: value})
+		o = append(o, member{key: key, value: value, end: int(dec.InputOffset())})
 	}
 	if err := expectDelim(dec, '}'); err != nil {
 		return nil, err

@@ -394,7 +394,7 @@ func TestEnterLeavesTheClaudeLinkStepInstallingTheHooksOnceBeforeTheSkill(t *tes
 }
 
 func TestLeavingByHandEndsTheStepTheHooksRowUnderTheShells(t *testing.T) {
-	notInstalled := setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: "setup carries on without them, so a session that doesn't go through switchboard won't say so: settings.json doesn't parse"}
+	notInstalled := setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: "setup carries on without them, so no session says it isn't through switchboard, or hears the pool's pace: settings.json doesn't parse"}
 	for _, hook := range []setup.Said{hookInstalled, notInstalled} {
 		t.Run(hook.Detail, func(t *testing.T) {
 			h := byHandHarness(t, linkLeft)

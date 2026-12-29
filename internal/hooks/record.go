@@ -32,12 +32,12 @@ func (f Files) placed() ([]string, error) {
 	return r.Placed, nil
 }
 
-// notePlaced adds this version's events to before, keeping a later version's.
+// notePlaced adds this version's events to before, but for those left out.
 // The hooks stand whether or not it can, so a failure is only logged.
-func (f Files) notePlaced(before []string) {
+func (f Files) notePlaced(before, leftOut []string) {
 	now := slices.Clone(before)
 	for _, event := range events {
-		if !slices.Contains(now, event) {
+		if !slices.Contains(now, event) && !slices.Contains(leftOut, event) {
 			now = append(now, event)
 		}
 	}

@@ -44,13 +44,16 @@ if it can't read it. It says why, then carries on.
 | The file kept changing | Claude Code was writing it at the same time. Run `switchboard setup` again. |
 | `switchboard is running as sb here` | Run `setup` as `switchboard`, by the path you installed it at. |
 
-The file doesn't read if it isn't a JSON object, if `hooks` isn't an object, or if one of
-`SessionStart`, `UserPromptSubmit` and `PostToolUse` in it isn't an array.
+The file doesn't read if it isn't a JSON object, or if `hooks` isn't an object. If one of
+`SessionStart`, `UserPromptSubmit` and `PostToolUse` isn't an array, `setup` names it and installs
+the hooks of the others.
+
 `switchboard is running as sb here` means you ran switchboard by another name, such as a link of
 your own.
 
-As it starts, the router brings the hooks up to date in the same file. If it can't, it leaves the
-file as it is, logs `can't bring the hooks up to date` with why, and routes on.
+As it starts, the router brings the hooks up to date in the same file. If it can't, for example
+because the file is read-only, it leaves the file as it is, logs
+`can't bring the hooks up to date` with why, and routes on.
 
 ## The Service step installs the service again
 
