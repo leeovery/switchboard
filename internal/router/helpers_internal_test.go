@@ -115,7 +115,7 @@ func testConfig(now func() time.Time, prober Prober, read func(id string) (token
 	}
 }
 
-func newTestRouterOf(t *testing.T, cfg Config) *Router {
+func newTestRouterOf(t testing.TB, cfg Config) *Router {
 	t.Helper()
 	r, err := New(cfg)
 	if err != nil {

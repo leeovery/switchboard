@@ -290,6 +290,10 @@ func (r *Router) Control() http.Handler {
 		writeJSON(w, r.pacing.reading(rd))
 	}))
 	mux.HandleFunc("POST /pace/told", func(w http.ResponseWriter, req *http.Request) {
+		if req.Context().Err() != nil {
+			// A hook that has given up tells its session nothing, so it isn't counted as told.
+			return
+		}
 		told, tell := r.pacing.tell(req.URL.Query().Get("session"))
 		if !tell {
 			w.WriteHeader(http.StatusNoContent)

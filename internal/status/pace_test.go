@@ -76,9 +76,9 @@ func TestAPaceIsInSharesOfTheLargestAccount(t *testing.T) {
 
 func TestAPaceToldIsInSharesOfTheLargestAccount(t *testing.T) {
 	got := status.PaceToldOf(pace.Telling{
-		Advice: pace.AdviceRoom, Capacity: pace.Capacity{Rate: 2, Largest: 8}, PoolUsed: 4, Used: 1, ComeTo: 0.5, Lowest: 0.25, Highest: 0.75,
+		Advice: pace.AdviceRoom, Capacity: pace.Capacity{Rate: 2, Largest: 8}, PoolUsed: 4, Used: 1, ComeTo: 0.5, Subagents: 3, Lowest: 0.25, Highest: 0.75,
 	})
-	want := status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.5, CanTake: 0.25, Used: 0.125, ComeTo: 0.0625, Lowest: 0.03125, Highest: 0.09375}
+	want := status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.5, CanTake: 0.25, Used: 0.125, ComeTo: 0.0625, Subagents: 3, Lowest: 0.03125, Highest: 0.09375}
 	if got != want {
 		t.Errorf("PaceToldOf() = %+v, want %+v", got, want)
 	}

@@ -80,9 +80,10 @@ type PaceTold struct {
 	CanTake  float64     `json:"can_take"`
 	Used     float64     `json:"used"`
 	ComeTo   float64     `json:"come_to"`
-	// Of its subagents' uses. Both are 0 if it had none.
-	Lowest  float64 `json:"lowest,omitzero"`
-	Highest float64 `json:"highest,omitzero"`
+	// The subagents that used anything in the hour, and the range of their uses.
+	Subagents int     `json:"subagents,omitzero"`
+	Lowest    float64 `json:"lowest,omitzero"`
+	Highest   float64 `json:"highest,omitzero"`
 }
 
 // until is when more comes back than r's capacity.
@@ -120,7 +121,7 @@ func PaceToldOf(t pace.Telling) PaceTold {
 	of := shareOf(t.Capacity.Largest)
 	return PaceTold{
 		Advice: t.Advice, PoolUsed: of(t.PoolUsed), CanTake: of(t.Capacity.Rate), Used: of(t.Used), ComeTo: of(t.ComeTo),
-		Lowest: of(t.Lowest), Highest: of(t.Highest),
+		Subagents: t.Subagents, Lowest: of(t.Lowest), Highest: of(t.Highest),
 	}
 }
 

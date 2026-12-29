@@ -30,6 +30,16 @@ func PercentSet(share float64) string {
 	return cmp.Or(whole, "0") + places + "%"
 }
 
+// PercentTenths is "2.7%", for shares of a few percent.
+func PercentTenths(share float64) string {
+	return Tenths(share*100) + "%"
+}
+
+// Points is a share in hundredths, as "0.95" is of 0.0095.
+func Points(share float64) string {
+	return toPlaces(share*100, 2)
+}
+
 func PercentWhole() string {
 	return Percent(1)
 }

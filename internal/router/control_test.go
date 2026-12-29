@@ -894,6 +894,54 @@ func TestClientHistoryOfARouterFromBeforeItGaveOne(t *testing.T) {
 	}
 }
 
+func TestClientPace(t *testing.T) {
+	rt := newRouter(t, "http://127.0.0.1:1")
+	client := router.NewClient(serveControl(t, rt))
+
+	got, err := client.Pace(t.Context())
+	if err != nil {
+		t.Fatalf("Pace() error = %v", err)
+	}
+	// Built without Run, the router judges no pace.
+	if got.Unknown != status.PaceStarting || got.Sessions == nil {
+		t.Errorf("Pace() = %+v, want none known, as nothing's judged", got)
+	}
+	if told, tell, err := client.PaceTold(t.Context(), sessionID); tell || err != nil {
+		t.Errorf("PaceTold() = %+v, %t, %v, want nothing to tell", told, tell, err)
+	}
+}
+
+func TestClientPaceOfARouterFromBeforeItGaveOne(t *testing.T) {
+	path := filepath.Join(shortTempDir(t), "control.sock")
+	serveOn(t, path, http.NewServeMux())
+	client := router.NewClient(path)
+
+	if _, err := client.Pace(t.Context()); !errors.Is(err, router.ErrNoPace) {
+		t.Errorf("Pace() error = %v, want ErrNoPace", err)
+	}
+	if _, tell, err := client.PaceTold(t.Context(), sessionID); tell || !errors.Is(err, router.ErrNoPace) {
+		t.Errorf("PaceTold() = %t, error %v, want ErrNoPace", tell, err)
+	}
+}
+
+func TestClientPaceToldWaitsNoLongerThanASessionCanSpare(t *testing.T) {
+	path := filepath.Join(shortTempDir(t), "control.sock")
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /pace/told", func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	})
+	serveOn(t, path, mux)
+
+	began := time.Now()
+	_, tell, err := router.NewClient(path).PaceTold(t.Context(), sessionID)
+	if took := time.Since(began); tell || !errors.Is(err, context.DeadlineExceeded) || took > 5*time.Second {
+		t.Errorf("PaceTold() = %t, error %v after %v, want it given up on in a quarter of a second", tell, err, took)
+	}
+}
+
 func TestClientWithoutARouter(t *testing.T) {
 	dir := shortTempDir(t)
 	stale := filepath.Join(dir, "stale.sock")
@@ -942,6 +990,12 @@ func TestClientWithoutARouter(t *testing.T) {
 			}
 			if _, err := client.History(t.Context(), "5h", 5*time.Minute); !errors.Is(err, router.ErrNotRunning) || errors.Is(err, router.ErrNoHistory) {
 				t.Errorf("History() error = %v, want ErrNotRunning, and not ErrNoHistory", err)
+			}
+			if _, err := client.Pace(t.Context()); !errors.Is(err, router.ErrNotRunning) || errors.Is(err, router.ErrNoPace) {
+				t.Errorf("Pace() error = %v, want ErrNotRunning, and not ErrNoPace", err)
+			}
+			if _, _, err := client.PaceTold(t.Context(), sessionID); !errors.Is(err, router.ErrNotRunning) {
+				t.Errorf("PaceTold() error = %v, want ErrNotRunning", err)
 			}
 			if _, err := client.Stream(t.Context()); !errors.Is(err, router.ErrNotRunning) || errors.Is(err, router.ErrNoStream) {
 				t.Errorf("Stream() error = %v, want ErrNotRunning, and not ErrNoStream", err)

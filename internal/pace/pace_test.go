@@ -425,10 +425,10 @@ func TestATellingHasThePoolsUseTheSessionsAndItsSubagents(t *testing.T) {
 			t.Errorf("Ask().%s = %v points an hour, want %v", f.name, f.got/point, f.want)
 		}
 	}
-	if got.Advice != AdviceEase || got.Capacity.Largest != largest {
-		t.Errorf("Ask() = %+v, want to ease, of an account of %v", got, largest)
+	if got.Advice != AdviceEase || got.Capacity.Largest != largest || got.Subagents != 3 {
+		t.Errorf("Ask() = %+v, want to ease, of an account of %v, and three subagents", got, largest)
 	}
-	if alone, ok := p.ask("docs-build"); !ok || alone.Lowest != 0 || alone.Highest != 0 {
+	if alone, ok := p.ask("docs-build"); !ok || alone.Subagents != 0 || alone.Lowest != 0 || alone.Highest != 0 {
 		t.Errorf("Ask() = %+v, %t for a session without subagents, want none of their uses", alone, ok)
 	}
 }

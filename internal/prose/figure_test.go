@@ -57,6 +57,24 @@ func TestPercentShortStaysBelowItsEndAndAtItsUse(t *testing.T) {
 	}
 }
 
+func TestASmallShareInTenthsOfAPercentAndInPoints(t *testing.T) {
+	tests := []struct {
+		share         float64
+		tenth, points string
+	}{
+		{share: 0, tenth: "0.0%", points: "0.00"},
+		{share: 0.02713, tenth: "2.7%", points: "2.71"},
+		{share: 0.0095, tenth: "1.0%", points: "0.95"},
+		{share: 0.02, tenth: "2.0%", points: "2.00"},
+		{share: 0.1234, tenth: "12.3%", points: "12.34"},
+	}
+	for _, tt := range tests {
+		if tenth, points := prose.PercentTenths(tt.share), prose.Points(tt.share); tenth != tt.tenth || points != tt.points {
+			t.Errorf("%v is %q and %q, want %q and %q", tt.share, tenth, points, tt.tenth, tt.points)
+		}
+	}
+}
+
 func TestPercentSet(t *testing.T) {
 	tests := []struct {
 		share float64

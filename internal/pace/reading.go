@@ -68,7 +68,8 @@ type Telling struct {
 	// The pool's use, as in Reading, and the session's.
 	PoolUsed, Used float64
 	ComeTo         float64
-	// Its subagents' uses, 0 if it had none.
+	// The subagents that used anything in the hour, and the range of their uses.
+	Subagents       int
 	Lowest, Highest float64
 }
 
@@ -105,7 +106,7 @@ func (p *Pool) Ask(id string, at time.Time) (Telling, bool) {
 	p.told[id] = before
 	t := Telling{Advice: advice, Capacity: p.capacity, PoolUsed: p.used, Used: use.Used, ComeTo: use.ComeTo}
 	if n := len(use.Subagents); n > 0 {
-		t.Lowest, t.Highest = use.Subagents[n-1].Used, use.Subagents[0].Used
+		t.Subagents, t.Lowest, t.Highest = n, use.Subagents[n-1].Used, use.Subagents[0].Used
 	}
 	return t, true
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/events"
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -39,6 +40,7 @@ func TestEachEventIsFiledAsTheDocumentGivesIt(t *testing.T) {
 		Pinned{Account: "side", Session: "0b5c6f2e", By: ByDashboard},
 		Unpinned{Accounts: []string{"work", "side"}, Force: true, By: ByCLI},
 		Unpinned{Account: "side", Session: "0b5c6f2e", By: ByDashboard},
+		Paced{Session: "0b5c6f2e", Dir: "~/Code/api-build", Project: "~/Code/api-build", Pool: "q7mt", Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078},
 	} {
 		r.hear(e)
 	}
@@ -60,7 +62,7 @@ func TestEachEventIsFiledAsTheDocumentGivesIt(t *testing.T) {
 	for _, line := range got {
 		kinds = append(kinds, line.Kind)
 	}
-	for _, kind := range []string{status.EventStarted, status.EventLimit, status.EventMoved, status.EventRefused, status.EventHealth, status.EventPrimed, status.EventRestart, status.EventPressure, status.EventRoom, status.EventPin, status.EventAuto} {
+	for _, kind := range []string{status.EventStarted, status.EventLimit, status.EventMoved, status.EventRefused, status.EventHealth, status.EventPrimed, status.EventRestart, status.EventPressure, status.EventRoom, status.EventPin, status.EventAuto, status.EventPaced} {
 		if !slices.Contains(kinds, kind) {
 			t.Errorf("the files hold the kinds %q, want one of %s", kinds, kind)
 		}

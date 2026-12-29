@@ -202,9 +202,12 @@ func TestALongRunningSessionIsToldOfItsPoolsPaceOnceInAnHour(t *testing.T) {
 		uses := asks{mainOf(apiBuild): 1, {apiBuild, "a1"}: 0.4, {apiBuild, "a2"}: 0.6}
 		w.work(3*time.Hour, uses)
 
+		gone, leave := context.WithCancel(t.Context())
+		leave()
+		w.Control().ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(gone, http.MethodPost, "/pace/told?session="+apiBuild, nil))
 		told, ok := w.told(apiBuild)
 		if !ok {
-			t.Fatalf("api-build was told nothing three hours in, the pool's pace %+v", w.pace(""))
+			t.Fatalf("api-build, whose first hook had given up, was told nothing three hours in, the pool's pace %+v", w.pace(""))
 		}
 		// 0.54 of the week is left for some 97 hours.
 		can := 0.54 / 97
@@ -213,7 +216,7 @@ func TestALongRunningSessionIsToldOfItsPoolsPaceOnceInAnHour(t *testing.T) {
 			got, want float64
 		}{
 			{"pool_used", told.PoolUsed, 0.02}, {"can_take", told.CanTake, can}, {"used", told.Used, 0.02}, {"come_to", told.ComeTo, can},
-			{"lowest", told.Lowest, 0.004}, {"highest", told.Highest, 0.006},
+			{"subagents", float64(told.Subagents), 2}, {"lowest", told.Lowest, 0.004}, {"highest", told.Highest, 0.006},
 		} {
 			if !about(f.got, f.want, 0.02) {
 				t.Errorf("api-build was told a %s of %v, want about %v", f.name, f.got, f.want)
@@ -406,6 +409,9 @@ func TestTheFirstPoolTakesThePaceKeptFromBeforePools(t *testing.T) {
 		p := w.pace(defaultPool)
 		if p.PercentWorth != was.PercentWorth || len(p.Sessions) != 1 {
 			t.Errorf("with pools, the first's pace is %+v, want the %+v from before", p, was)
+		}
+		if other := w.pace(acmePool); len(other.Sessions) != 0 {
+			t.Errorf("with pools, Acme's pace is %+v, want nothing from before them", other)
 		}
 		if _, ok := w.told(apiBuild); !ok {
 			t.Error("api-build, last routed before pools, was told nothing in the first pool, want it told")
