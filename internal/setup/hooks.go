@@ -1,6 +1,10 @@
 package setup
 
-import "github.com/leeovery/switchboard/internal/hooks"
+import (
+	"errors"
+
+	"github.com/leeovery/switchboard/internal/hooks"
+)
 
 func (s *Setup) Hooks() Said {
 	switchboard, err := s.Binary()
@@ -11,7 +15,11 @@ func (s *Setup) Hooks() Said {
 	path := s.HookFiles.Settings
 	outcome, err := s.HookFiles.Install(switchboard)
 	does := "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · " + s.fromHome(path)
+	leftOut, some := errors.AsType[*hooks.LeftOutError](err)
 	switch {
+	case some:
+		logger.Warn("installed the hooks but for some events, left alone as they hold no array", "path", path, "events", leftOut.Events)
+		return Said{Mark: Warning, Label: hooksLabel, Detail: leftOut.Error() + " · " + s.fromHome(path)}
 	case err != nil:
 		logger.Warn("can't install the hooks", "path", path, "error", err)
 		return withoutHooks(err)

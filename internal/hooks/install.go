@@ -39,7 +39,7 @@ var readFile = os.ReadFile
 
 // Install puts switchboard's hooks in Claude Code's settings, or puts them right,
 // one the user took out included, leaving every other setting and hook as it was.
-// An event it can't put one in is an error, the others' in place.
+// Where it can't in every event, the error is a *LeftOutError.
 func (f Files) Install(switchboard string) (Outcome, error) {
 	if name := filepath.Base(switchboard); name != binaryName {
 		return InPlace, fmt.Errorf("switchboard is running as %s here, so the hooks aren't installed: run setup as %s", name, binaryName)
@@ -58,10 +58,23 @@ func (f Files) Install(switchboard string) (Outcome, error) {
 		logger.Warn("can't read which hooks switchboard placed before, so noting them afresh", "error", err)
 	}
 	f.notePlaced(placed, unread)
-	if len(unread) > 0 {
-		return outcome, fmt.Errorf("%s: hooks.%s: %w", f.Settings, strings.Join(unread, ", hooks."), errNotArray)
+	switch len(unread) {
+	case 0:
+		return outcome, nil
+	case len(events):
+		return InPlace, fmt.Errorf("%s: hooks.%s: %w", f.Settings, strings.Join(unread, ", hooks."), errNotArray)
 	}
-	return outcome, nil
+	return outcome, &LeftOutError{Events: unread}
+}
+
+// LeftOutError is the events of the user's that hold no array, left alone, with
+// the hooks of the others in place.
+type LeftOutError struct {
+	Events []string
+}
+
+func (e *LeftOutError) Error() string {
+	return "in place but for " + strings.Join(e.Events, " and ") + ", left alone: " + errNotArray.Error()
 }
 
 // Refresh puts the hooks installed right, each still running the switchboard it

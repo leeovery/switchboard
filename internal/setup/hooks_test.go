@@ -14,6 +14,7 @@ func TestHooksSay(t *testing.T) {
 	const at = "<root>/claude/settings.json"
 	const does = "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · " + at
 	const without = "setup carries on without them, so no session says it isn't through switchboard, or hears the pool's pace: "
+	const noArrays = `{"hooks": {"SessionStart": {}, "UserPromptSubmit": {}, "PostToolUse": {}}}`
 	tests := []struct {
 		name string
 		// lay changes a world that's done.
@@ -50,6 +51,19 @@ func TestHooksSay(t *testing.T) {
 			name:     "settings that aren't an object: left as they are, a warning, carrying on",
 			lay:      func(t *testing.T, w *world) { writeFile(t, w.settings, "[]\n", 0o644) },
 			want:     setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: without + at + ": not a JSON object"},
+			wantLeft: true,
+		},
+		{
+			name:        "an event that isn't an array: left alone, the others installed, a warning saying so",
+			lay:         func(t *testing.T, w *world) { writeFile(t, w.settings, `{"hooks": {"PostToolUse": {}}}`, 0o644) },
+			want:        setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: "in place but for PostToolUse, left alone: not a JSON array · " + at},
+			wantWritten: true,
+			wantLeft:    true,
+		},
+		{
+			name:     "no event an array: left as they are, a warning, carrying on",
+			lay:      func(t *testing.T, w *world) { writeFile(t, w.settings, noArrays, 0o644) },
+			want:     setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: without + at + ": hooks.SessionStart, hooks.UserPromptSubmit, hooks.PostToolUse: not a JSON array"},
 			wantLeft: true,
 		},
 		{

@@ -66,7 +66,7 @@ func (s *settings) editEvents(edit func(event string, groups []json.RawMessage) 
 		groups, edited := edit(event, s.groups[event])
 		switch {
 		case !edited:
-		case len(groups) == 0:
+		case len(groups) == 0 && !s.hooks.doubled(event):
 			s.hooks.remove(event)
 		default:
 			s.hooks.set(event, encodeArray(groups))
@@ -108,8 +108,7 @@ func (s *settings) withoutHooks() []byte {
 	if i < 0 {
 		return s.data
 	}
-	// Taking out the last of two would bring the first back into force.
-	if slices.ContainsFunc(s.top[:i], func(m member) bool { return m.key == hooksKey }) {
+	if s.top.doubled(hooksKey) {
 		return splice(s.data, s.top[i].start(), s.top[i].end, []byte("{}"))
 	}
 	if i > 0 {
