@@ -227,20 +227,24 @@ func TestAPaceToldsRowNamesItsSessionAndSaysWhichWayFirstAtEachWidth(t *testing.
 		want  []string
 	}{
 		{width: 52, want: []string{
-			"↕ 10:00:00  paced               told to ease off, f…",
-			"↕ 11:00:00  paced               told there's room,…",
+			"↕ 10:00:00  paced               told to ease off: 0…",
+			"↕ 11:00:00  paced               told there's room:…",
+		}},
+		{width: 73, want: []string{
+			"↕ 10:00:00  paced                      told to ease off: 0.95% → 0.78% o…",
+			"↕ 11:00:00  paced                      told there's room: 0.60% → 0.88%…",
 		}},
 		{width: 80, want: []string{
-			"↕ 10:00:00  paced                      told to ease off, from 0.95% to 0.78% of…",
-			"↕ 11:00:00  paced                      told there's room, from 0.60% to 0.88% o…",
+			"↕ 10:00:00  paced                      told to ease off: 0.95% → 0.78% of an ac…",
+			"↕ 11:00:00  paced                      told there's room: 0.60% → 0.88% of an a…",
 		}},
 		{width: 100, want: []string{
-			"↕ 10:00:00  d28c api           paced                      told to ease off, from 0.95% to 0.78% of…",
-			"↕ 11:00:00  d28c api           paced                      told there's room, from 0.60% to 0.88% of…",
+			"↕ 10:00:00  d28c api           paced                      told to ease off: 0.95% → 0.78% of an acc…",
+			"↕ 11:00:00  d28c api           paced                      told there's room: 0.60% → 0.88% of an ac…",
 		}},
 		{width: 160, want: []string{
-			"↕ 10:00:00  d28c api           paced                      told to ease off, from 0.95% to 0.78% of an account an hour",
-			"↕ 11:00:00  d28c api           paced                      told there's room, from 0.60% to 0.88% of an account an hour",
+			"↕ 10:00:00  d28c api           paced                      told to ease off: 0.95% → 0.78% of an account an hour",
+			"↕ 11:00:00  d28c api           paced                      told there's room: 0.60% → 0.88% of an account an hour",
 		}},
 	}
 	for _, tt := range tests {

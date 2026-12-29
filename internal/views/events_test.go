@@ -137,9 +137,9 @@ func TestEachKindOfEventIsToldInTheLogsWords(t *testing.T) {
 		{name: "the router healthy again", event: status.Event{Kind: status.EventHealth},
 			kind: "health", what: "healthy again"},
 		{name: "a session told to ease off", event: status.Event{Kind: status.EventPaced, Session: "s1", Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078},
-			kind: "paced", what: "told to ease off, from 0.95% to 0.78% of an account an hour"},
+			kind: "paced", what: "told to ease off: 0.95% → 0.78% of an account an hour"},
 		{name: "a session told there's room", event: status.Event{Kind: status.EventPaced, Session: "s1", Advice: pace.AdviceRoom, Used: 0.006, ComeTo: 0.0088},
-			kind: "paced", what: "told there's room, from 0.60% to 0.88% of an account an hour"},
+			kind: "paced", what: "told there's room: 0.60% → 0.88% of an account an hour"},
 		{name: "a kind from a later router", event: status.Event{Kind: "eclipse", Account: "work", Reason: "it went dark"},
 			kind: "eclipse", account: "work", what: "it went dark"},
 	}

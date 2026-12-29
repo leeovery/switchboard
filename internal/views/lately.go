@@ -133,8 +133,7 @@ type latelyTeller struct {
 	dirs SessionDirs
 }
 
-// A pace told is left out: it befell no account, and one an hour from each long
-// session would crowd out what did.
+// A pace told is left out on purpose: only the Log shows it.
 var latelyTellers = map[string]func(t latelyTeller, e status.Event, f eventFact) (full, short Said){
 	status.EventStarted:  latelyTeller.started,
 	status.EventMoved:    latelyTeller.moved,

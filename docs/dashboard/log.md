@@ -32,8 +32,9 @@ move, a window primed or reset. Every move the router makes is there, with the r
 `personal reached its limit   61k cached again, $0.61`.
 
 A `paced` line shows what a long-running session was told about the pace of its pool, for example
-`told to ease off, from 0.95% to 0.78% of an account an hour`. Its details name the session, project
-and pool, and give both figures. LATELY leaves these lines out on every page.
+`told to ease off: 0.95% → 0.78% of an account an hour`. Its details name the session, the
+project and the pool, if you have several, and give both figures. LATELY leaves these lines out on
+every page.
 
 ## Choosing what shows
 

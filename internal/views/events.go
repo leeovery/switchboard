@@ -282,7 +282,7 @@ func loggedHealth(e status.Event, _ eventFact, _ time.Time) (status.Words, statu
 }
 
 func loggedPace(e status.Event, _ eventFact, _ time.Time) (status.Words, status.Words) {
-	return nil, clause(paceTold(e) + ", from " + percentOfAnAccount(e.Used) + " to " + accountAnHour(e.ComeTo))
+	return nil, clause(paceTold(e) + ": " + prose.PercentHundredths(e.Used) + " → " + accountAnHour(e.ComeTo))
 }
 
 func paceTold(e status.Event) string {
@@ -292,12 +292,8 @@ func paceTold(e status.Event) string {
 	return "told to ease off"
 }
 
-func percentOfAnAccount(share float64) string {
-	return prose.Points(share) + "%"
-}
-
 func accountAnHour(share float64) string {
-	return percentOfAnAccount(share) + " of an account an hour"
+	return prose.PercentHundredths(share) + " of an account an hour"
 }
 
 func moving(f eventFact, asTheyCome bool) status.Words {

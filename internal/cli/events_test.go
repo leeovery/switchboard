@@ -255,7 +255,7 @@ func TestEventsTellThePaceASessionWasTold(t *testing.T) {
 	args := []string{"events", "--since", "12:40"}
 	for _, form := range prettyForms() {
 		t.Run(form.name, func(t *testing.T) {
-			got, want := form.run(t, deps, args...), "Wed 7 Oct 2026, so far\n  12:45      5b0e7c1a  paced    told to ease off, from 0.95% to 0.78% of an account an hour\n"
+			got, want := form.run(t, deps, args...), "Wed 7 Oct 2026, so far\n  12:45      5b0e7c1a  paced    told to ease off: 0.95% → 0.78% of an account an hour\n"
 			if got.stdout != want || got.code != 0 {
 				t.Errorf("events printed\n%s(%d, %s)\nwant\n%s", got.stdout, got.code, got.stderr, want)
 			}
