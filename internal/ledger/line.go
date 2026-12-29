@@ -166,6 +166,11 @@ func (l *Line) CountedSession() string {
 	return l.Session
 }
 
+// A negative time taken counts as 0, so a request never ends before it arrived.
+func (l *Line) EndedAt() time.Time {
+	return l.At.Add(time.Duration(max(l.TotalMS, 0)) * time.Millisecond)
+}
+
 func (l *Line) Failed() bool {
 	return l.Ending().Failed()
 }

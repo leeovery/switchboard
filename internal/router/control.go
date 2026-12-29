@@ -286,6 +286,17 @@ func (r *Router) Control() http.Handler {
 		}
 		writeJSON(w, r.windowHistory(asked, rd))
 	}))
+	mux.HandleFunc("GET /pace", r.forPool(func(w http.ResponseWriter, _ *http.Request, rd poolRead) {
+		writeJSON(w, r.pacing.reading(rd))
+	}))
+	mux.HandleFunc("POST /pace/told", func(w http.ResponseWriter, req *http.Request) {
+		told, tell := r.pacing.tell(req.URL.Query().Get("session"))
+		if !tell {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		writeJSON(w, told)
+	})
 	mux.HandleFunc("GET /stream", r.forPool(r.serveStream))
 	mux.HandleFunc("GET /import", r.serveImportRunning)
 	mux.HandleFunc("POST /import", r.serveImport)

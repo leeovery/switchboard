@@ -13,6 +13,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/logs"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/prime"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
@@ -175,6 +176,8 @@ const (
 	// A restart falling due, or held because the binary refuses to start.
 	EventRestart = "restart"
 	EventHealth  = "health"
+	// A long-running session told to ease off, or that there's room for more.
+	EventPaced = "paced"
 )
 
 // EventsKept spans the ids of the events the router holds, of every pool. Zero
@@ -194,8 +197,8 @@ type Event struct {
 	Account string `json:"account,omitempty"`
 	// The accounts a pool's pin names, in the config's order.
 	Accounts []string `json:"accounts,omitempty"`
-	// Only a session's start or move, a pin and an auto name one. One of those
-	// with none is from before pools, so is the first pool's.
+	// Only a session's start or move, a pin, an auto and a pace told name one. One
+	// of those with none is from before pools, so is the first pool's.
 	Pool    string `json:"pool,omitempty"`
 	Session string `json:"session,omitempty"`
 	Model   string `json:"model,omitempty"`
@@ -233,6 +236,11 @@ type Event struct {
 	ForcedBy int `json:"forced_by,omitzero"`
 	// Of a cap, the reserve as it was reached.
 	Reserve float64 `json:"reserve,omitzero"`
+	// Of a pace told, what the session used and what it was to come to, each a
+	// share of the pool's largest account an hour.
+	Advice pace.Advice `json:"advice,omitempty"`
+	Used   float64     `json:"used,omitzero"`
+	ComeTo float64     `json:"come_to,omitzero"`
 	// Family is "" if every request was refused.
 	Status int    `json:"status,omitzero"`
 	Family string `json:"family,omitempty"`
@@ -251,6 +259,7 @@ func (e Event) Same(o Event) bool {
 		e.Reason == o.Reason && e.Held == o.Held && slices.Equal(e.Windows, o.Windows) && maps.EqualFunc(e.Joined, o.Joined, time.Time.Equal) && e.Until.Equal(o.Until) &&
 		maps.EqualFunc(e.Resets, o.Resets, time.Time.Equal) &&
 		e.Since.Equal(o.Since) && e.Count == o.Count && e.Limit == o.Limit && e.ForcedBy == o.ForcedBy && e.Reserve == o.Reserve &&
+		e.Advice == o.Advice && e.Used == o.Used && e.ComeTo == o.ComeTo &&
 		e.Status == o.Status && e.Family == o.Family && e.Move == o.Move && e.Force == o.Force && e.By == o.By
 }
 

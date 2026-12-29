@@ -243,6 +243,8 @@ type state struct {
 	hold   forecast.Hold
 	// A copy of the sessions' pins, kept up by repin.
 	pins pins
+	// Under a lock of its own, which is taken with s.mu held, never before it.
+	paces *paces
 }
 
 func newState(accounts accounts, pools *membership, policy score.Policy, family func(string) string, now func() time.Time, changed, routine func()) *state {
@@ -260,8 +262,10 @@ func newState(accounts accounts, pools *membership, policy score.Policy, family 
 		grouped:  pools.current(),
 		days:     make(map[string]forecast.Day),
 		joined:   make(map[string]poolsJoined),
+		paces:    &paces{},
 	}
 	s.sizes = s.sizesIn(s.grouped)
+	s.pacePools()
 	for _, a := range accounts {
 		s.usage[a.ID] = &usage{
 			windows:       make(map[string]quota.Window),

@@ -179,6 +179,7 @@ func (r *Router) serve(ctx context.Context, ls listeners) error {
 		looked.Go(func() { r.primer.run(looking) })
 	}
 	looked.Go(func() { r.rounds.run(looking) })
+	looked.Go(func() { r.pacing.run(looking) })
 	looked.Go(func() { r.exports.run(looking, r.upkeep.firstLook()) })
 	looked.Go(func() { r.moving.run(looking, r.historyFiles, r.takeUpPools) })
 	// The requests still in flight as the router stops change what's saved and

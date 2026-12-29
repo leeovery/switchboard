@@ -111,6 +111,24 @@ func countable(v float64) bool {
 	return v > 0 && !math.IsInf(v, 1)
 }
 
+// NeedsFrom is how far back Judge reads what was spent, by the rises so far, for a
+// pool whose history is still to be taken up.
+func (p *Pool) NeedsFrom(largest float64, at time.Time) time.Time {
+	now := minuteOf(at)
+	from := now - sessionSpan
+	rises := p.risen.between(now-poolSpan, now)
+	if first, _ := marking(rises, largest); first >= 0 {
+		from = min(from, rises[first].at+1)
+	}
+	return from.start()
+}
+
+// Spending is whether the pool used anything in the hour before at.
+func (p *Pool) Spending(at time.Time) bool {
+	now := minuteOf(at)
+	return len(p.spent.between(now-hour, now)) > 0
+}
+
 // Judge is for each minute, the capacity known or not: it's also what forgets
 // use too old to count.
 func (p *Pool) Judge(c Capacity, at time.Time) {
@@ -146,16 +164,20 @@ func (p *Pool) forget() {
 func (p *Pool) worth() float64 {
 	now, largest := minuteOf(p.at), p.capacity.Largest
 	rises := p.risen.between(now-poolSpan, now)
-	first := len(rises) - 1
-	var risen float64
-	for ; first > 0 && risen < worthOver*largest-score.Tolerance; first-- {
-		risen += rises[first].of
-	}
+	first, risen := marking(rises, largest)
 	if risen <= 0 || risen < worthLeast*largest-score.Tolerance {
 		return 0
 	}
-	// The first rise is of use before it: it only marks where the dollars start.
 	return p.spent.between(rises[first].at+1, rises[len(rises)-1].at+1).total() / risen
+}
+
+// marking is the rise the dollars start after, as it's of use before it, and how
+// much the ones since come to. first is -1 if there are none.
+func marking(rises sums, largest float64) (first int, risen float64) {
+	for first = len(rises) - 1; first > 0 && risen < worthOver*largest-score.Tolerance; first-- {
+		risen += rises[first].of
+	}
+	return first, risen
 }
 
 // inHour is of the hour that ended ago before the last Judge.

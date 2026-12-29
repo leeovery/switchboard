@@ -106,6 +106,10 @@ func (r *recent) take(e Event, now time.Time) {
 	case SessionStarted:
 		r.add(status.Event{Kind: status.EventStarted, Account: e.Account, Session: bounded(e.Session), Model: bounded(e.Model), Dir: e.Dir, Project: e.Project, Reason: e.Reason,
 			Pool: e.Pool}, now)
+	case Paced:
+		r.add(status.Event{
+			Kind: status.EventPaced, Session: bounded(e.Session), Dir: e.Dir, Project: e.Project, Pool: e.Pool, Advice: e.Advice, Used: e.Used, ComeTo: e.ComeTo,
+		}, now)
 	case LimitReached:
 		r.reached(e, now)
 	case Moved:

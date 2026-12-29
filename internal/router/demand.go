@@ -50,10 +50,23 @@ func (s *state) regroup() *poolTable {
 	}
 	maps.DeleteFunc(s.days, func(pool string, _ forecast.Day) bool { return !t.within(pool) })
 	s.sizes, s.grouped = s.sizesIn(t), t
+	s.pacePools()
 	if s.joinPools(s.now().UTC()) {
 		s.changed()
 	}
 	return t
+}
+
+// s.mu must be held.
+func (s *state) pacePools() {
+	largest := make(map[string]float64)
+	for _, pool := range s.grouped.each() {
+		largest[pool] = 0
+		for _, a := range s.grouped.routed(pool, s.accounts) {
+			largest[pool] = max(largest[pool], s.sizes[a.ID])
+		}
+	}
+	s.paces.regroup(largest, s.grouped.first)
 }
 
 // The pools first coming in moves no account. s.mu must be held.
@@ -75,7 +88,9 @@ func (s *state) forgetMoved(was, now *poolTable) {
 func (s *state) rose(in placing, id, key string, rise float64, at time.Time) {
 	pool, placed := in(id)
 	if key == s.policy.Perishable && placed {
-		s.days[pool] = s.days[pool].Rose(rise*s.sizes[id], at)
+		weeks := rise * s.sizes[id]
+		s.days[pool] = s.days[pool].Rose(weeks, at)
+		s.paces.rose(pool, weeks, at)
 	}
 }
 

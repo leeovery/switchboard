@@ -163,7 +163,6 @@ func (t Table) Worth(model, geo string, usage json.RawMessage, date string) (Wor
 	return t.priced(model, geo, billOf(countsOf(usage)), false, date)
 }
 
-// Only tests reach it, the reference SummedSpend is held to.
 func (t Table) Request(l *Line, date string) (Worth, bool) {
 	return t.priced(l.Model, l.Shape.InferenceGeo, billOf(countsOf(l.worthUsage())), l.unmetered(), date)
 }

@@ -11,12 +11,13 @@ const steadyWithin = 0.005
 // Steady is the highest steady pace, in Pro weeks an hour, at which the pool
 // plays its 7 days without running out. until is when room next comes back after
 // it would run out any faster, zero if none does within the play. ok is false
-// with no room at Now. The pool's Day isn't read, and each Fast says only what is
-// held where. It costs some dozen plays.
+// with no room at Now, and until is then when some next comes. The pool's Day
+// isn't read, and each Fast says only what is held where. It costs some dozen
+// plays.
 func Steady(p Pool) (rate float64, until time.Time, ok bool) {
 	start := newPlay(p)
 	if !start.roomAt(p.Now) {
-		return 0, time.Time{}, false
+		return 0, start.roomAfter(p.Now), false
 	}
 	lasts, tooFast := 0.0, start.twiceOver()
 	short := playSteady(p, tooFast)

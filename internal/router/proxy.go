@@ -64,6 +64,7 @@ type proxy struct {
 	emit           func(Event)
 	stream         *stream
 	ledger         *requestLedger
+	pacing         *pacing
 	routing        *inFlight
 	now            func() time.Time
 	// What the reverse proxy reports itself, such as an upstream failing
@@ -583,7 +584,9 @@ func (p *proxy) done(r *http.Request, ex *exchange) {
 	if forgottenOnceDone(ex.newSession, ex.status) {
 		p.forget(ex)
 	}
-	p.ledger.note(p.line(ex, r.Header, f))
+	line := p.line(ex, r.Header, f)
+	p.pacing.ended(line)
+	p.ledger.note(line)
 	if ex.status != 0 {
 		p.health.record(ex.arrived, ex.failed || f.broken)
 	}

@@ -49,6 +49,11 @@ func (l *requestLedger) importDay(ctx context.Context, day ledger.StagedDay) (le
 }
 
 // The ledger must be open.
+func (l *requestLedger) ended(ctx context.Context, from, now time.Time, take func(*ledger.Line)) {
+	l.opened.Load().Ended(ctx, from, now, take)
+}
+
+// The ledger must be open.
 func (l *requestLedger) roundNow(ctx context.Context) error {
 	return l.opened.Load().RoundNow(ctx)
 }

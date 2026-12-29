@@ -11,16 +11,24 @@ import (
 // Reading is as of the last Judge. Every use is over the hour before it, in Pro
 // weeks an hour.
 type Reading struct {
+	// Zero before the first Judge.
+	At       time.Time
 	Capacity Capacity
 	Used     float64
-	// Known is false until the pool's week has risen enough to say how much of it
-	// a dollar is. Every Used is then 0, whatever the Dollars.
-	Known bool
+	// What a Pro week is worth in dollars, 0 until the pool's week has risen enough
+	// to say. Every Used is then 0, whatever the Dollars.
+	ProWeek float64
 	// Advice is AdviceNone until the pool has leaned one way for long enough.
 	Advice Advice
 	// Those that used anything in the last two hours, which can be nothing in the
 	// last one. The most use first.
 	Sessions []SessionUse
+}
+
+// Span is the hour every use is over: the minute under way isn't in it.
+func (r Reading) Span() (from, to time.Time) {
+	to = minuteOf(r.At).start()
+	return to.Add(-time.Hour), to
 }
 
 type SessionUse struct {
@@ -65,7 +73,7 @@ type Telling struct {
 }
 
 func (p *Pool) Reading() Reading {
-	r := Reading{Capacity: p.capacity, Used: p.used, Known: p.proWeek > 0, Advice: p.advice()}
+	r := Reading{At: p.at, Capacity: p.capacity, Used: p.used, ProWeek: p.proWeek, Advice: p.advice()}
 	for id, s := range p.sessions {
 		r.Sessions = append(r.Sessions, p.useOf(id, s))
 	}

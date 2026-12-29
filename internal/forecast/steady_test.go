@@ -178,15 +178,24 @@ func TestAPoolWithNoRoomNowHasNoPace(t *testing.T) {
 	tests := []struct {
 		name     string
 		accounts []Account
+		// Zero if room never comes back.
+		until time.Time
 	}{
 		{name: "no accounts"},
-		{name: "every account out", accounts: []Account{account("work", week(1, quota.Day)), account("personal", week(1, 2*quota.Day))}},
-		{name: "none taking requests yet", accounts: []Account{account("work", week(0, quota.Day), barredUntil(time.Hour))}},
+		{name: "every account refused for good", accounts: []Account{account("work", week(0, quota.Day), refused)}},
+		{
+			name:     "every account out, till the first resets",
+			accounts: []Account{account("work", week(1, 2*quota.Day)), account("personal", week(1, quota.Day))}, until: now.Add(quota.Day),
+		},
+		{
+			name:     "none taking requests yet, till the first does",
+			accounts: []Account{account("work", week(0, quota.Day), barredUntil(time.Hour))}, until: now.Add(time.Hour),
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if rate, until, ok := Steady(poolOf(tt.accounts...)); ok || rate != 0 || !until.IsZero() {
-				t.Errorf("Steady() = %v, %v, %t, want nothing", rate, until, ok)
+			if rate, until, ok := Steady(poolOf(tt.accounts...)); ok || rate != 0 || !until.Equal(tt.until) {
+				t.Errorf("Steady() = %v, %v, %t, want nothing until %v", rate, until, ok, tt.until)
 			}
 		})
 	}

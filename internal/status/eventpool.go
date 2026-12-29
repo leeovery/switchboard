@@ -42,7 +42,7 @@ func AccountPlacedIn(account, pool string, poolOf func(account string) (string, 
 
 func KindNamesItsPool(kind string) bool {
 	switch kind {
-	case EventStarted, EventMoved, EventPin, EventAuto:
+	case EventStarted, EventMoved, EventPin, EventAuto, EventPaced:
 		return true
 	}
 	return false

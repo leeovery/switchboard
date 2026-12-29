@@ -122,11 +122,8 @@ func TestAProWeeksWorthIsTheDollarsBetweenItsRises(t *testing.T) {
 
 			p.Judge(Capacity{Rate: 1, Largest: tt.largest}, now)
 
-			if got := p.proWeek * point; !near(got, tt.want) {
-				t.Errorf("a point is worth $%v, want $%v", got, tt.want)
-			}
-			if got, want := p.Reading().Known, tt.want > 0; got != want {
-				t.Errorf("Reading().Known = %t, want %t", got, want)
+			if got := p.Reading().ProWeek * point; !near(got, tt.want) {
+				t.Errorf("Reading() has a point worth $%v, want $%v", got, tt.want)
 			}
 		})
 	}
@@ -144,7 +141,7 @@ func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 	got := p.Reading()
 
 	want := Reading{
-		Capacity: Capacity{Rate: 2 * point, Largest: largest}, Used: 2 * point, Known: true,
+		At: p.at, Capacity: Capacity{Rate: 2 * point, Largest: largest}, Used: 2 * point, ProWeek: dollars / point,
 		Sessions: []SessionUse{
 			{
 				ID: "api-build", Name: "Build the API", Used: 1.5 * point, Kind: SessionLongRunning, ComeTo: 1.5 * point, Main: 0.5 * point, Dollars: 1.5 * dollars,
@@ -162,6 +159,7 @@ func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 func rounded(r Reading) Reading {
 	round := func(v *float64) { *v = math.Round(*v*1e5) / 1e5 }
 	round(&r.Used)
+	r.ProWeek = math.Round(r.ProWeek*100) / 100
 	r.Sessions = slices.Clone(r.Sessions)
 	for i := range r.Sessions {
 		s := &r.Sessions[i]
@@ -201,7 +199,7 @@ func TestUseCountsWhereItBelongsInWhateverOrderItComes(t *testing.T) {
 		return p.Reading()
 	}
 	want := reading(history)
-	if !want.Known || len(want.Sessions) != 3 {
+	if want.ProWeek == 0 || len(want.Sessions) != 3 {
 		t.Fatalf("Reading() = %+v, want a worth and three sessions", want)
 	}
 
@@ -216,6 +214,73 @@ func TestUseCountsWhereItBelongsInWhateverOrderItComes(t *testing.T) {
 				t.Errorf("Reading() = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+// Four points an hour, so the tenth last is some two and a half hours back.
+func TestWhatWasSpentFromWhereAPoolNeedsItReadsAsAllOfItDoes(t *testing.T) {
+	type noted struct {
+		Request
+		points float64
+	}
+	history := func(from time.Duration, points float64) []noted {
+		var all []noted
+		for i := range int(from / time.Minute) {
+			n := noted{At: now.Add(-from + time.Duration(i)*time.Minute), Session: "api-build", Dollars: float64(1 + i%7)}
+			if i%15 == 0 {
+				n.points = points
+			}
+			all = append(all, n)
+		}
+		return all
+	}
+	tests := []struct {
+		name    string
+		history []noted
+		// How far back it needs.
+		want time.Duration
+	}{
+		{name: "ten points in the last three hours", history: history(23*time.Hour, 1), want: 164 * time.Minute},
+		{name: "ten points in the last hour", history: history(23*time.Hour, 5), want: 2 * time.Hour},
+		{name: "fewer than ten points in the day", history: history(23*time.Hour, 0.1), want: 23*time.Hour - time.Minute},
+		{name: "rises over a day old", history: history(30*time.Hour, 0.05), want: 24*time.Hour - time.Minute},
+		{name: "no rise", history: history(23*time.Hour, 0), want: 2 * time.Hour},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			whole, taken := NewPool(), NewPool()
+			for _, n := range tt.history {
+				whole.Rose(n.points*point, n.At)
+				taken.Rose(n.points*point, n.At)
+			}
+			from := taken.NeedsFrom(largest, now)
+			for _, n := range tt.history {
+				whole.Spent(n.Request)
+				if !n.At.Before(from) {
+					taken.Spent(n.Request)
+				}
+			}
+			c := Capacity{Rate: point, Largest: largest}
+			whole.Judge(c, now)
+			taken.Judge(c, now)
+
+			if got := now.Sub(from); got != tt.want {
+				t.Errorf("NeedsFrom() is %v back, want %v", got, tt.want)
+			}
+			if got, want := taken.Reading(), whole.Reading(); !reflect.DeepEqual(rounded(got), rounded(want)) {
+				t.Errorf("Reading() = %+v, want %+v, as of all that was spent", got, want)
+			}
+		})
+	}
+}
+
+func TestAPoolIsSpendingWhileItUsedAnythingInTheHourBefore(t *testing.T) {
+	p := NewPool()
+	p.Spent(Request{At: now, Dollars: 1})
+	for ago, want := range map[time.Duration]bool{0: false, time.Minute: true, time.Hour: true, 61 * time.Minute: false} {
+		if got := p.Spending(now.Add(ago)); got != want {
+			t.Errorf("Spending() = %t %v after its one request, want %t", got, ago, want)
+		}
 	}
 }
 
@@ -276,7 +341,7 @@ func TestWithoutWhatAPointIsWorthSessionsAreInOrderOfTheirDollars(t *testing.T) 
 
 	got := p.Reading()
 
-	want := Reading{Capacity: Capacity{Rate: point, Largest: largest}, Sessions: []SessionUse{
+	want := Reading{At: now, Capacity: Capacity{Rate: point, Largest: largest}, Sessions: []SessionUse{
 		{ID: "docs-build", Dollars: 35, Subagents: []SubagentUse{{ID: "b2", Dollars: 20}, {ID: "b1", Dollars: 10}}},
 		{ID: "api-build", Dollars: 10},
 	}}

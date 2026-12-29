@@ -835,7 +835,6 @@ func (p peeked) endedBefore(stop time.Time) bool {
 	return p.timed && p.end.Before(stop)
 }
 
-// A negative time taken counts as 0, so a request never ends before it arrived.
 func sessionPeekedIn(id string) func(data []byte) (peeked, bool) {
 	held := sessionHeldIn(id)
 	return func(data []byte) (peeked, bool) {
@@ -849,7 +848,7 @@ func sessionPeekedIn(id string) func(data []byte) (peeked, bool) {
 			h, ok := held(data)
 			return peeked{Held: h}, ok
 		}
-		p := peeked{end: of.At.Add(time.Duration(max(of.TotalMS, 0)) * time.Millisecond), timed: true}
+		p := peeked{end: (&Line{At: of.At, TotalMS: of.TotalMS}).EndedAt(), timed: true}
 		if of.Session != id {
 			return p, true
 		}

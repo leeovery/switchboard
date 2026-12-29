@@ -13,6 +13,10 @@ func minuteOf(t time.Time) minute {
 	return minute(t.Unix() / 60)
 }
 
+func (m minute) start() time.Time {
+	return time.Unix(int64(m)*60, 0).UTC()
+}
+
 type sum struct {
 	at minute
 	of float64
