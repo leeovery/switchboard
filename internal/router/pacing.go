@@ -2,6 +2,8 @@ package router
 
 import (
 	"context"
+	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/leeovery/switchboard/internal/dayfile"
@@ -53,7 +55,7 @@ func (p *pacing) takeUp(ctx context.Context) {
 	from, own := p.paces.needFrom(now), p.started.Truncate(time.Millisecond)
 	requests := 0
 	p.ledger.ended(ctx, from, now, func(l *ledger.Line) {
-		if l.At.Before(own) {
+		if l.At.Before(own) && p.state.counted(l.Account, l.At) {
 			p.ended(l)
 			requests++
 		}
@@ -108,14 +110,30 @@ func (p *pacing) reading(rd poolRead) status.Pace {
 	return paced
 }
 
-// It reports false if the session isn't to be told now.
-func (p *pacing) tell(session string) (status.PaceTold, bool) {
+const untilQuery = "until"
+
+func untilSaid(at time.Time) string {
+	return strconv.FormatInt(at.UnixMilli(), 10)
+}
+
+// Zero if none was given, or it can't be read.
+func untilIn(query url.Values) time.Time {
+	ms, err := strconv.ParseInt(query.Get(untilQuery), 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms)
+}
+
+// It reports false if the session isn't to be told now. The hook asking gives up
+// at until.
+func (p *pacing) tell(session string, until time.Time) (status.PaceTold, bool) {
 	routed, seen := p.sessions.poolOf(session)
 	pool, stands := p.state.pools.current().standing(routed)
 	if !seen || !stands {
 		return status.PaceTold{}, false
 	}
-	telling, tell := p.paces.ask(pool, bounded(session), p.now())
+	telling, tell := p.paces.ask(pool, bounded(session), until, p.now)
 	if !tell {
 		return status.PaceTold{}, false
 	}

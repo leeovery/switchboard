@@ -433,6 +433,18 @@ func TestATellingHasThePoolsUseTheSessionsAndItsSubagents(t *testing.T) {
 	}
 }
 
+func TestAJudgementOverTwoMinutesOldIsntTold(t *testing.T) {
+	p := play()
+	p.run(3*time.Hour, uses{main("api-build"): 4}, 2)
+
+	if told, ok := p.Ask("api-build", p.at.Add(2*time.Minute+time.Second)); ok {
+		t.Errorf("Ask() = %+v just over two minutes after the last Judge, want nothing", told)
+	}
+	if _, ok := p.Ask("api-build", p.at.Add(2*time.Minute)); !ok {
+		t.Error("Ask() told nothing two minutes after the last Judge, want it told")
+	}
+}
+
 func TestEverySessionIsToldTheSameProportion(t *testing.T) {
 	for _, tt := range []struct {
 		name string

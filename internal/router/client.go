@@ -272,8 +272,11 @@ func (c *Client) PaceInEveryPool(ctx context.Context) ([]status.Pace, error) {
 // PaceTold gives what the session is to be told now, and counts it as told. It
 // reports false if that's nothing.
 func (c *Client) PaceTold(ctx context.Context, session string) (status.PaceTold, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, toldTimeout)
+	defer cancel()
+	until, _ := ctx.Deadline()
 	var told status.PaceTold
-	err := c.call(ctx, toldTimeout, http.MethodPost, pathOf("/pace/told", url.Values{"session": {session}}), nil, &told)
+	err := c.ask(ctx, http.MethodPost, pathOf("/pace/told", url.Values{"session": {session}, untilQuery: {untilSaid(until)}}), nil, &told)
 	if d, ok := errors.AsType[declined](err); ok && d.status == http.StatusNoContent {
 		return status.PaceTold{}, false, nil
 	}

@@ -3,8 +3,10 @@ package router
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -45,6 +48,7 @@ func mainOf(session string) asker { return asker{session: session} }
 
 // weekUpstream answers each request as using what its asker does in a minute.
 type weekUpstream struct {
+	now   func() time.Time
 	mu    sync.Mutex
 	weeks map[string]quota.Window
 	asks  asks
@@ -61,7 +65,7 @@ func (u *weekUpstream) RoundTrip(r *http.Request) (*http.Response, error) {
 	week := u.weeks[token]
 	week.Utilization += points / 100
 	u.weeks[token] = week
-	u.spent = append(u.spent, pace.Request{At: time.Now(), Session: of.session, Subagent: of.subagent, Dollars: points * pointDollars})
+	u.spent = append(u.spent, pace.Request{At: u.now(), Session: of.session, Subagent: of.subagent, Dollars: points * pointDollars})
 	h := http.Header{"Content-Type": {"application/json"}}
 	h.Set("Anthropic-Ratelimit-Unified-7d-Utilization", strconv.FormatFloat(week.Utilization, 'f', -1, 64))
 	h.Set("Anthropic-Ratelimit-Unified-7d-Reset", strconv.FormatInt(week.ResetsAt.Unix(), 10))
@@ -84,29 +88,54 @@ func (u *weekUpstream) inHourTo(to time.Time, session string) float64 {
 
 type pacedWorld struct {
 	*Router
-	t    *testing.T
-	cfg  Config
-	up   *weekUpstream
+	t   *testing.T
+	cfg Config
+	up  *weekUpstream
+	// The account a session is pinned to, if any.
+	on map[string]string
+	// pass lets time by, each pool judged as it does.
+	pass func(time.Duration)
 	stop func()
+}
+
+// newPacedWorld's time is synctest's, and the router's goroutines run.
+func newPacedWorld(t *testing.T, accounts config.Accounts, pools config.Pools) *pacedWorld {
+	t.Helper()
+	w := pacedWorldOn(t, time.Now, accounts, pools)
+	w.pass = time.Sleep
+	w.start(true)
+	return w
+}
+
+// newSteppedWorld's time goes only as pass says, a minute at a time, and none of
+// the router's goroutines run.
+func newSteppedWorld(t *testing.T, now func() time.Time, pass func(time.Duration)) *pacedWorld {
+	t.Helper()
+	w := pacedWorldOn(t, now, onlyWork, nil)
+	w.pass = func(d time.Duration) {
+		pass(d)
+		w.pacing.judge()
+	}
+	w.Router = newTestRouterOf(t, w.cfg)
+	w.proxy.transport = w.up
+	return w
 }
 
 // Each account is an Ultra, 40% through a week that resets in 100 hours, so one
 // alone can take 0.6% of it an hour.
-func newPacedWorld(t *testing.T, accounts config.Accounts, pools config.Pools) *pacedWorld {
+func pacedWorldOn(t *testing.T, now func() time.Time, accounts config.Accounts, pools config.Pools) *pacedWorld {
 	t.Helper()
-	cfg := testConfig(time.Now, &stubProber{}, poolTokens.Read)
+	cfg := testConfig(now, &stubProber{}, poolTokens.Read)
 	cfg.Accounts, cfg.Pools, cfg.StateDir = slices.Clone(accounts), pools, t.TempDir()
-	week := quota.Window{Key: "7d", Utilization: 0.4, ResetsAt: time.Now().Add(100 * time.Hour)}
-	up := &weekUpstream{weeks: make(map[string]quota.Window), asks: make(asks)}
+	week := quota.Window{Key: "7d", Utilization: 0.4, ResetsAt: now().Add(100 * time.Hour)}
+	up := &weekUpstream{now: now, weeks: make(map[string]quota.Window), asks: make(asks)}
 	for i := range cfg.Accounts {
 		cfg.Accounts[i].Plan = config.PlanUltra
 	}
 	for _, token := range poolTokens {
 		up.weeks[token] = week
 	}
-	w := &pacedWorld{t: t, cfg: cfg, up: up}
-	w.start(true)
-	return w
+	return &pacedWorld{t: t, cfg: cfg, up: up, on: make(map[string]string)}
 }
 
 var onlyWork = config.Accounts{{ID: "work", Label: "Work", Primary: true}}
@@ -145,20 +174,20 @@ func (w *pacedWorld) work(long time.Duration, uses asks) {
 	w.up.mu.Unlock()
 	for range int(long / time.Minute) {
 		for of := range uses {
-			w.ask(of, "")
+			w.ask(of)
 		}
-		time.Sleep(time.Minute)
+		w.pass(time.Minute)
 	}
 }
 
-func (w *pacedWorld) ask(of asker, pool string) {
+func (w *pacedWorld) ask(of asker) {
 	w.t.Helper()
 	req := claudeCodeAsks(w.t.Context(), "/v1/messages", of.session, strings.NewReader(opusAsked))
 	req.Header.Set(claude.AgentHeader, of.subagent)
 	req.Header.Set(DirHeader, "~/Code/"+of.session)
 	req.Header.Set(ProjectHeader, "~/Code/"+of.session)
 	req.Header.Set(NameHeader, of.session+" (named)")
-	req.Header.Set(PoolHeader, pool)
+	req.Header.Set(PinHeader, w.on[of.session])
 	rec := httptest.NewRecorder()
 	w.Proxy().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -168,13 +197,22 @@ func (w *pacedWorld) ask(of asker, pool string) {
 
 func (w *pacedWorld) told(session string) (status.PaceTold, bool) {
 	w.t.Helper()
-	rec := askControl(w.t, w.Router, http.MethodPost, "/pace/told?session="+session, "")
+	return w.toldBy(session, "&"+untilQuery+"="+untilSaid(w.cfg.Now().Add(toldTimeout)))
+}
+
+func (w *pacedWorld) toldBy(session, until string) (status.PaceTold, bool) {
+	w.t.Helper()
+	rec := askControl(w.t, w.Router, http.MethodPost, "/pace/told?session="+session+until, "")
 	if rec.Code == http.StatusNoContent && rec.Body.Len() == 0 {
 		return status.PaceTold{}, false
 	}
 	var told status.PaceTold
 	decodedOK(w.t, rec, &told)
 	return told, true
+}
+
+func (w *pacedWorld) toldEvents() []status.Event {
+	return slices.DeleteFunc(w.recent.events(), func(e status.Event) bool { return e.Kind != status.EventPaced })
 }
 
 func (w *pacedWorld) checkUntold(session, why string) {
@@ -202,12 +240,9 @@ func TestALongRunningSessionIsToldOfItsPoolsPaceOnceInAnHour(t *testing.T) {
 		uses := asks{mainOf(apiBuild): 1, {apiBuild, "a1"}: 0.4, {apiBuild, "a2"}: 0.6}
 		w.work(3*time.Hour, uses)
 
-		gone, leave := context.WithCancel(t.Context())
-		leave()
-		w.Control().ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(gone, http.MethodPost, "/pace/told?session="+apiBuild, nil))
 		told, ok := w.told(apiBuild)
 		if !ok {
-			t.Fatalf("api-build, whose first hook had given up, was told nothing three hours in, the pool's pace %+v", w.pace(""))
+			t.Fatalf("api-build was told nothing three hours in, the pool's pace %+v", w.pace(""))
 		}
 		// 0.54 of the week is left for some 97 hours.
 		can := 0.54 / 97
@@ -233,12 +268,7 @@ func TestALongRunningSessionIsToldOfItsPoolsPaceOnceInAnHour(t *testing.T) {
 			t.Errorf("api-build was told %+v, %t an hour on, want to ease off again", again, ok)
 		}
 
-		var paced []status.Event
-		for _, e := range w.recent.events() {
-			if e.Kind == status.EventPaced {
-				paced = append(paced, e)
-			}
-		}
+		paced := w.toldEvents()
 		if len(paced) != 2 {
 			t.Fatalf("the router tells of %d sessions told, want one for each of the two times", len(paced))
 		}
@@ -313,7 +343,7 @@ func TestARestartTakesUpWhatThePoolsUsedAndCountsNothingTwice(t *testing.T) {
 		}
 		w.checkUntold(apiBuild, "what was used isn't taken up yet")
 		// Its line is in the ledger before the ledger is read.
-		w.ask(mainOf(apiBuild), "")
+		w.ask(mainOf(apiBuild))
 		time.Sleep(time.Second)
 		synctest.Wait()
 		if lines := ledgerLines(t, ledger.Dir(w.cfg.StateDir)); lines[len(lines)-1].At.Before(w.pacing.started) {
@@ -345,6 +375,135 @@ func TestARestartTakesUpWhatThePoolsUsedAndCountsNothingTwice(t *testing.T) {
 			t.Errorf("the pace has %d sessions, want the two", len(after.Sessions))
 		}
 	})
+}
+
+func TestARestartLeavesOutTheRequestsOfAnAccountWhoseRisesItLeavesOut(t *testing.T) {
+	both := config.Accounts{{ID: "work", Label: "Work", Pool: defaultPool, Primary: true}, {ID: "side", Label: "Side", Pool: defaultPool}}
+	tests := []struct {
+		name  string
+		after func(cfg *Config)
+	}{
+		{name: "an account configured no more", after: func(cfg *Config) { cfg.Accounts = cfg.Accounts[:1] }},
+		{name: "an account in no pool now", after: func(cfg *Config) { cfg.Accounts[1].Pool = "" }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				w := newPacedWorld(t, both, onePool)
+				w.on[apiBuild], w.on[docsBuild] = "work", "side"
+				w.work(6*time.Hour, asks{mainOf(apiBuild): 1, mainOf(docsBuild): 3})
+				w.stop()
+
+				tt.after(&w.cfg)
+				w.start(true)
+				time.Sleep(time.Second)
+				synctest.Wait()
+				p := w.pace(defaultPool)
+				if !about(p.PercentWorth, pointDollars, 0.02) || !about(p.Used, 0.01, 0.02) || len(p.Sessions) != 1 || p.Sessions[0].ID != apiBuild {
+					t.Errorf("without side, the pace is %+v, want a percent worth $%v, and work's use alone, 1%% of an account", p, pointDollars)
+				}
+			})
+		})
+	}
+}
+
+func TestAHookThatGaveUpLeavesItsSessionToBeTold(t *testing.T) {
+	var ago atomic.Int64
+	ago.Store(int64(3 * time.Hour))
+	w := newSteppedWorld(t, func() time.Time { return time.Now().Add(-time.Duration(ago.Load())) }, func(d time.Duration) { ago.Add(-int64(d)) })
+	w.work(3*time.Hour, asks{mainOf(apiBuild): 2})
+	path := filepath.Join(shortDir(t), "control.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	began := time.Now()
+	if _, _, err := NewClient(path).PaceTold(t.Context(), apiBuild); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("PaceTold() error = %v before the router serves, want it given up on", err)
+	}
+	gaveUp := time.Now()
+	control, answered := w.Control(), make(chan time.Time, 1)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		control.ServeHTTP(rw, r)
+		answered <- untilIn(r.URL.Query())
+	}))
+	_ = srv.Listener.Close()
+	srv.Listener = ln
+	srv.Start()
+	t.Cleanup(srv.Close)
+	select {
+	case until := <-answered:
+		if until.Before(began.Add(toldTimeout).Truncate(time.Millisecond)) || until.After(gaveUp) {
+			t.Errorf("the client said it would give up at %v, want when it did, from %v to %v", until, began.Add(toldTimeout), gaveUp)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the router never took up the request given up on")
+	}
+
+	if paced := w.toldEvents(); len(paced) != 0 {
+		t.Errorf("the router tells of api-build told, %+v, want no event of a hook that gave up", paced)
+	}
+	if _, ok := w.toldBy(apiBuild, "&until="+untilSaid(time.Now().Add(time.Hour))); !ok {
+		t.Error("api-build was told nothing by the next hook, want it told")
+	}
+}
+
+func TestASessionIsToldNothingWithoutAWholeWaitToHearIt(t *testing.T) {
+	clock := newSleepingClock(t)
+	w := newSteppedWorld(t, clock.read, clock.pass)
+	w.work(3*time.Hour, asks{mainOf(apiBuild): 2})
+	for name, until := range map[string]string{
+		"no deadline":                  "",
+		"a deadline that doesn't read": "&until=soon",
+		"a deadline now":               "&until=" + untilSaid(clock.read()),
+		"a deadline past":              "&until=" + untilSaid(clock.read().Add(-time.Second)),
+	} {
+		if told, ok := w.toldBy(apiBuild, until); ok {
+			t.Errorf("with %s, api-build was told %+v, want nothing", name, told)
+		}
+	}
+	// So the wait for the pool counts.
+	w.state.paces.ask("", apiBuild, clock.read(), func() time.Time {
+		if w.state.paces.mu.TryLock() {
+			w.state.paces.mu.Unlock()
+			t.Error("the time was read before the pool was held, want it read once it is")
+		}
+		return clock.read()
+	})
+	if _, ok := w.told(apiBuild); !ok || len(w.toldEvents()) != 1 {
+		t.Errorf("a hook in time was told %t, and %d tellings have an event, want it told, and it alone", ok, len(w.toldEvents()))
+	}
+}
+
+func TestASleepIsntTheLastHour(t *testing.T) {
+	clock := newSleepingClock(t)
+	w := newSteppedWorld(t, clock.read, clock.pass)
+	uses := asks{mainOf(apiBuild): 2}
+	w.work(3*time.Hour, uses)
+
+	clock.sleep(8 * time.Hour)
+	w.checkUntold(apiBuild, "the last judgement is from before a night asleep")
+	w.pass(time.Minute)
+	w.checkUntold(apiBuild, "the pool used nothing in the last hour, all of it asleep")
+}
+
+func TestATellingsHourRunsOnThroughASleep(t *testing.T) {
+	clock := newSleepingClock(t)
+	w := newSteppedWorld(t, clock.read, clock.pass)
+	uses := asks{mainOf(apiBuild): 4}
+	w.work(3*time.Hour, uses)
+	if _, ok := w.told(apiBuild); !ok {
+		t.Fatal("api-build was told nothing three hours in")
+	}
+	w.work(20*time.Minute, uses)
+	clock.sleep(20 * time.Minute)
+	w.work(19*time.Minute, uses)
+	w.checkUntold(apiBuild, "it was told 59 minutes ago, 20 of them asleep")
+	w.work(time.Minute, uses)
+	if _, ok := w.told(apiBuild); !ok {
+		t.Error("api-build was told nothing an hour on, 20 minutes of it asleep, want it told again")
+	}
 }
 
 func TestAPoolThatUsedNothingForAnHourIsPlayedOnlyWhenAsked(t *testing.T) {

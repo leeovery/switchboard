@@ -32,11 +32,7 @@ import (
 // moves are done.
 func importingConfig(t *testing.T) Config {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "sb")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := shortDir(t)
 	if err := identity.NewFile(dir).Update(func(r *identity.Record) error {
 		r.Pools = []identity.PoolEntry{{ID: "q7mt", Added: start, First: true}}
 		return nil

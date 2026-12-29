@@ -10,6 +10,9 @@ const (
 	stands = 30 * time.Minute
 	// The least time between two tellings of a session, of either kind.
 	apart = time.Hour
+	// How old a judgement can be told of. Judge is for each minute, but none comes
+	// while a Mac sleeps, nor for up to a minute after.
+	fresh = 2 * time.Minute
 	// The least a long-running session uses in each of the last two hours, as a
 	// share of the largest account an hour.
 	longRunning = 0.002
