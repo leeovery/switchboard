@@ -97,6 +97,11 @@ func TestUninstallTakesTheHooksFromBeforeOtherSettings(t *testing.T) {
 	}{
 		{name: "first", before: "{\n\t\"hooks\": " + ours + ",\n\n\t\"model\": \"opus\"\n}", want: "{\n\t\"model\": \"opus\"\n}"},
 		{name: "in the middle", before: "{\"a\": 1,\n\t\"hooks\": " + ours + " ,\n\t\"b\": [2, 3]}", want: "{\"a\": 1 ,\n\t\"b\": [2, 3]}"},
+		{
+			name:   "an event given twice, ours alone in the last: the first kept from coming back",
+			before: `{"hooks": {"SessionStart": [{"hooks": []}], "SessionStart": [{"hooks": [` + oursCompact + `]}]}}`,
+			want:   "{\"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": []\n      }\n    ],\n    \"SessionStart\": []\n  }}",
+		},
 		{name: "after hooks Claude Code doesn't read: those kept from coming back", before: `{"hooks": {"Stop": []}, "hooks": ` + ours + "}", want: `{"hooks": {"Stop": []}, "hooks": {}}`},
 	}
 	for _, tt := range tests {
@@ -144,7 +149,7 @@ func TestAnEventThatIsntAnArrayIsLeftAndTheOthersPlaced(t *testing.T) {
 		f := files(filepath.Join(t.TempDir(), "settings.json"))
 		writeFile(t, f.Settings, hooked(theirs), 0o600)
 		_, err := f.Install(switchboard)
-		if want := f.Settings + ": hooks.PostToolUse: not a JSON array"; err == nil || err.Error() != want {
+		if want := "in place but for PostToolUse, left alone: not a JSON array"; err == nil || err.Error() != want {
 			t.Errorf("Install() error = %v, want %q", err, want)
 		}
 		checkFile(t, f.Settings, "", placed, time.Time{})
@@ -179,7 +184,7 @@ func TestInstallSaysEveryEventThatIsntAnArray(t *testing.T) {
 	f := files(filepath.Join(t.TempDir(), "settings.json"))
 	writeFile(t, f.Settings, `{"hooks":{"SessionStart":{},"PostToolUse":null}}`, 0o600)
 	_, err := f.Install(switchboard)
-	if want := f.Settings + ": hooks.SessionStart, hooks.PostToolUse: not a JSON array"; err == nil || err.Error() != want {
+	if want := "in place but for SessionStart and PostToolUse, left alone: not a JSON array"; err == nil || err.Error() != want {
 		t.Errorf("Install() error = %v, want %q", err, want)
 	}
 }

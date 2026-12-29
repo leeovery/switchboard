@@ -101,6 +101,13 @@ func (o *object) remove(key string) {
 	*o = slices.DeleteFunc(*o, func(m member) bool { return m.key == key })
 }
 
+// doubled is whether key is written twice, so that removing the last would bring
+// the first into force.
+func (o object) doubled(key string) bool {
+	first := slices.IndexFunc(o, func(m member) bool { return m.key == key })
+	return first != o.index(key)
+}
+
 func (o object) index(key string) int {
 	for i, m := range slices.Backward(o) {
 		if m.key == key {

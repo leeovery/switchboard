@@ -67,6 +67,19 @@ func TestTheStepsLogWhatTheyChangeButNoToken(t *testing.T) {
 	}
 }
 
+func TestTheHooksLeftOutAreLogged(t *testing.T) {
+	w := newWorld(t)
+	writeFile(t, w.settings, `{"hooks": {"PostToolUse": {}}}`, 0o644)
+	log := logstest.Capture(t)
+
+	w.setup(t).Hooks()
+
+	want := []string{"level=WARN", `msg="installed the hooks but for some events, left alone as they hold no array"`, "events=[PostToolUse]", "path=" + w.settings}
+	if !log.Has(want...) {
+		t.Errorf("the log reads\n%s\nwant a line with %q", log, want)
+	}
+}
+
 func TestTakingEachStepAgainChangesNothing(t *testing.T) {
 	w := newWorld(t)
 	w.done(t)
