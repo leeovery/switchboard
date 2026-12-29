@@ -56,4 +56,5 @@ Every worth is in US dollars, at API prices.
 
 While `unknown` is there, each `used` is `0` and only `worth` counts.
 
-With `--session`, `sessions` holds that session only, and the rest is still of the whole pool.
+With `--session`, `sessions` holds that session only, or nothing while `unknown` is `starting`. The
+rest is still of the whole pool.

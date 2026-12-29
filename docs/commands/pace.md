@@ -48,6 +48,7 @@ largest in the pool.
 | `can take  nothing until …` | No account has room, and when one next does. |
 | `ease off  to 82% …` | The pool is used more than 10% too fast, and what to come down to. |
 | `room for  22% more` | The pool is used more than 10% too slowly, and how much more it can take. |
+| `room for  3 times as much` | The same, for a pool that's nearly idle. It says no more than `over 10 times as much`. |
 | `on pace` | Use is within 10% of what the pool can take. |
 
 The time after `can take` is left out if no reset in the week ahead would raise the figure.
@@ -88,8 +89,8 @@ main      0.15
 ```
 
 `main` is the conversation itself. Each other line is a subagent, by the start of the id Claude Code
-gives it. Name the session by its id, or by as much of it as is unique among those listed. Without
-`--pool`, `pace` finds the session in whatever pool it's in.
+gives it. Name the session by its id, or by as much of it as is unique among the sessions that used
+anything in the last two hours. Without `--pool`, `pace` finds the session in whatever pool it's in.
 
 ## Longer than an hour: `--since`
 
@@ -99,7 +100,8 @@ to reach back more than an hour.
 - The figures are still an hour's use, averaged over the whole span.
 - There are no arrows, because the advice goes by the last hour only.
 - `can take` still says what the pool can take now.
-- If the span starts before your record does, it counts from the start of the record.
+- If the span starts before the first request of the pool, it counts from that request.
+- If an account changed pools in the span, or was removed, percents go by what 1% is worth lately.
 
 ## When the use isn't known yet
 
