@@ -83,7 +83,7 @@ func (a *app) pace(ctx context.Context, out io.Writer, opts paceOptions) error {
 		return writeJSON(out, shown)
 	}
 	heading := prose.PoolLed(poolNamed(a.poolsStanding(ctx), shown.PoolLabel, shown.Pool), shown.Span(now))
-	return writePace(out, heading, shown, now, opts.session != "")
+	return writePace(out, heading, shown, now)
 }
 
 // paces is the one pool's asked for, or every pool's, for a session to be found
@@ -155,20 +155,16 @@ func sessionPaced(opts paceOptions, paces []views.Paced) (views.PoolPace, error)
 	return shown, nil
 }
 
-func writePace(out io.Writer, heading string, p views.PoolPace, now time.Time, session bool) error {
-	facts, rows := p.Facts(now), p.Rows()
-	if session {
-		facts, rows = p.SessionFacts(), p.Parts()
-	}
+func writePace(out io.Writer, heading string, p views.PoolPace, now time.Time) error {
 	var b strings.Builder
 	b.WriteString(heading + "\n\n")
-	for _, f := range facts {
+	for _, f := range p.Facts(now) {
 		b.WriteString(strings.TrimRight(fmt.Sprintf("%-*s%s", views.PaceLabelCells, f.Label, f.Says), " ") + "\n")
 	}
 	if why := p.Why(); len(why) > 0 {
 		b.WriteString("\n" + strings.Join(why, "\n") + "\n")
 	}
-	if len(rows) > 0 {
+	if rows := p.Rows(); len(rows) > 0 {
 		b.WriteString("\n")
 		if err := writeTable(&b, rows); err != nil {
 			return err

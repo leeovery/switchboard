@@ -42,7 +42,7 @@ to about 0.78%.
 - To ease off, Claude lets its running subagents finish and doesn't replace them all, or gives the
   next ones less to spend.
 - With room to spare, Claude brings forward work you've already planned, and never makes work up.
-- Your word wins. If you tell Claude to keep going at full speed, it does.
+- Your word wins: if you tell Claude to keep going at full speed, it does.
 
 ## Good to know
 
@@ -50,8 +50,8 @@ to about 0.78%.
   line.
 - **It's quiet.** A session hears at most once an hour, and the hook costs no tokens while it says
   nothing. A session that's new or small hears nothing.
-- **It covers the shared week only.** The 5-hour window and the week of a single model aren't part of
-  pace. [Runway](dashboard/runway.md) shows those.
+- **It covers the shared week only.** The 5-hour window and the week of a single model aren't part
+  of pace. [Runway](dashboard/runway.md) shows those.
 - **It can't reach a session between turns.** Claude hears as a turn starts or after a tool runs, so
   an idle session hears nothing.
 

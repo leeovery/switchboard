@@ -10,6 +10,7 @@ import (
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/prose"
+	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 )
 
@@ -35,6 +36,8 @@ type PoolPace struct {
 	Sessions     []PaceSession `json:"sessions"`
 
 	lastHour bool
+	// Sessions hold the one asked for alone, so Facts and Rows are of it.
+	one bool
 }
 
 type PaceSession struct {
@@ -118,7 +121,8 @@ func withoutSliver(dollars float64) float64 {
 }
 
 // PaceNamed finds the one session given names among the paces. A session in several pools is shown
-// in the one it used most in. It reports false if none has it.
+// in the one it used most in. If none has it but the router is still reading a pool's use, it's that
+// pool's pace, which says so. It reports false if none has it otherwise.
 func PaceNamed(given string, paces []Paced) (PoolPace, SessionNamed, bool) {
 	var ids []string
 	for _, p := range paces {
@@ -136,9 +140,14 @@ func PaceNamed(given string, paces []Paced) (PoolPace, SessionNamed, bool) {
 		}
 	}
 	if found == nil {
-		return PoolPace{}, named, false
+		i := slices.IndexFunc(paces, func(p Paced) bool { return !p.since && p.Unknown == status.PaceStarting })
+		if i < 0 || named.Several != nil {
+			return PoolPace{}, named, false
+		}
+		return PoolPaceOf(paces[i]), named, true
 	}
 	shown := in.shown()
+	shown.one = true
 	shown.Sessions = []PaceSession{in.session(*found, shown.Advice)}
 	return shown, named, true
 }
@@ -161,6 +170,9 @@ func (p PoolPace) Span(now time.Time) string {
 }
 
 func (p PoolPace) Facts(now time.Time) []PaceFact {
+	if p.one {
+		return p.sessionFacts(now)
+	}
 	if p.Used == nil {
 		return append([]PaceFact{{"using", "not known yet"}}, p.capacityAlone(now)...)
 	}
@@ -171,15 +183,26 @@ func (p PoolPace) Facts(now time.Time) []PaceFact {
 	case p.Advice == pace.AdviceRoom && p.Scale == 0:
 		facts = append(facts, PaceFact{"room for", "all of it"})
 	case p.Advice == pace.AdviceRoom:
-		facts = append(facts, PaceFact{"room for", prose.Percent(p.Scale-1) + " more"})
+		facts = append(facts, PaceFact{"room for", p.more()})
 	case p.onPace():
 		facts = append(facts, PaceFact{"on pace", ""})
 	}
 	return facts
 }
 
+// more never says more times than there's room for.
+func (p PoolPace) more() string {
+	switch times := int(p.Scale + score.Tolerance); {
+	case times >= 10:
+		return "over 10 times as much"
+	case times >= 2:
+		return prose.Times(times) + " as much"
+	}
+	return prose.Percent(p.Scale-1) + " more"
+}
+
 func (p PoolPace) onPace() bool {
-	return p.lastHour && p.CanTake > 0 && p.Advice == pace.AdviceNone
+	return p.lastHour && p.Used != nil && p.CanTake > 0 && p.Advice == pace.AdviceNone
 }
 
 const anHour = " of an account an hour"
@@ -229,8 +252,12 @@ func (p PoolPace) Why() []string {
 	return why
 }
 
-// Rows are a session's name, figures and note, its name cut so a row fits PaceCells.
+// Rows are each session's name, figures and note, or the parts of the one asked for. A name is cut
+// so its row fits PaceCells.
 func (p PoolPace) Rows() [][]string {
+	if p.one {
+		return p.parts()
+	}
 	rows := make([][]string, len(p.Sessions))
 	var figures, notes int
 	for i, s := range p.Sessions {
@@ -275,14 +302,17 @@ func (s PaceSession) note() string {
 	return ""
 }
 
-// SessionFacts are of the one session PaceNamed found.
-func (p PoolPace) SessionFacts() []PaceFact {
+func (p PoolPace) sessionFacts(now time.Time) []PaceFact {
 	s := p.Sessions[0]
 	facts := []PaceFact{{"session", prose.Truncate(s.shownName(), PaceCells-PaceLabelCells)}}
 	if p.Used == nil {
-		return append(facts, PaceFact{"used", p.figure(s.PaceUse)})
+		facts = append(facts, PaceFact{"used", p.figure(s.PaceUse)})
+	} else {
+		facts = append(facts, PaceFact{"using", prose.PercentHundredths(s.Used) + anHour})
 	}
-	facts = append(facts, PaceFact{"using", prose.PercentHundredths(s.Used) + anHour})
+	if p.CanTake <= 0 {
+		facts = append(facts, PaceFact{"can take", p.canTakeNothing(now)})
+	}
 	switch {
 	case s.ComeTo > 0 && p.Advice == pace.AdviceEase:
 		facts = append(facts, PaceFact{"ease off", "to " + prose.PercentHundredths(s.ComeTo)})
@@ -296,8 +326,8 @@ func (p PoolPace) SessionFacts() []PaceFact {
 	return facts
 }
 
-// Parts are the session's main conversation and its subagents, the most use first.
-func (p PoolPace) Parts() [][]string {
+// The session's main conversation and its subagents, the most use first.
+func (p PoolPace) parts() [][]string {
 	s := p.Sessions[0]
 	type part struct {
 		name string

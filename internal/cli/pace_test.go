@@ -51,6 +51,23 @@ func using(used float64, advice pace.Advice) func(*status.Pace) {
 	return func(p *status.Pace) { p.Used, p.Advice = used, advice }
 }
 
+// It uses 1.8% an hour, so each may go up by the same share.
+func withRoom(p *status.Pace) {
+	using(0.0182, pace.AdviceRoom)(p)
+	p.Sessions[0].ComeTo, p.Sessions[1].ComeTo = 0.0116, 0.0089
+}
+
+func ableToTakeNothing(p *status.Pace) {
+	p.CanTake, p.Advice = 0, pace.AdviceNone
+	for i := range p.Sessions {
+		p.Sessions[i].ComeTo = 0
+	}
+}
+
+func justStarted(p *status.Pace) {
+	*p = status.Pace{PoolID: p.PoolID, PoolLabel: p.PoolLabel, CanTake: p.CanTake, Until: p.Until, Unknown: status.PaceStarting}
+}
+
 // A session's own part of an unknown use is unknown too.
 func unknownUse(p *status.Pace) {
 	p.Unknown, p.Used, p.PercentWorth, p.Advice = status.PaceTooLittleUse, 0, 0, pace.AdviceNone
@@ -140,12 +157,17 @@ using        2.7% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
 ease off     to 82% of what's being used
 ` + pacedSessions},
-		{name: "with room", change: using(0.0182, pace.AdviceRoom), want: `pool Default · last hour
+		{name: "with room", change: withRoom, want: `pool Default · last hour
 
 using        1.8% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
 room for     22% more
-` + pacedSessions},
+
+api-build   0.95 → 1.16  2 subagents
+docs-build  0.73 → 0.89
+77aa88bb    0.40         too new to be told
+notes       0.02         too small to be told
+`},
 		{name: "too fast, but not for long enough for sessions to be told", change: using(0.027, pace.AdviceNone), want: `pool Default · last hour
 
 using        2.7% of an account an hour
@@ -164,12 +186,7 @@ using        2.7% of an account an hour
 can take     2.2%
 ease off     to 82% of what's being used
 ` + pacedSessions},
-		{name: "able to take nothing", change: func(p *status.Pace) {
-			p.CanTake, p.Advice = 0, pace.AdviceNone
-			for i := range p.Sessions {
-				p.Sessions[i].ComeTo = 0
-			}
-		}, want: `pool Default · last hour
+		{name: "able to take nothing", change: ableToTakeNothing, want: `pool Default · last hour
 
 using        2.7% of an account an hour
 can take     nothing until more comes back Sun 01:00
@@ -189,9 +206,7 @@ until        more comes back Sun 01:00
 Too little was used in the last day to measure by.
 What's below is worth at API prices.
 ` + pacedWorths},
-		{name: "with the router just started", change: func(p *status.Pace) {
-			*p = status.Pace{PoolID: p.PoolID, PoolLabel: p.PoolLabel, CanTake: p.CanTake, Until: p.Until, Unknown: status.PaceStarting}
-		}, want: `pool Default · last hour
+		{name: "with the router just started", change: justStarted, want: `pool Default · last hour
 
 using        not known yet
 can take     2.2% of an account an hour
@@ -233,15 +248,20 @@ session      api-build
 using        0.95% of an account an hour
 ease off     to 0.78%
 ` + parts},
-		{name: "with room", session: "0b5c6", change: func(p *status.Pace) { p.Used, p.Sessions[0].ComeTo = 0.018, 0.0117 }, want: `
+		{name: "with room", session: "0b5c6", change: withRoom, want: `
 session      api-build
 using        0.95% of an account an hour
-room to      go up to 1.17%
+room to      go up to 1.16%
 ` + parts},
 		{name: "on pace", session: pacedBuild, change: using(0.022, pace.AdviceNone), want: `
 session      api-build
 using        0.95% of an account an hour
 on pace
+` + parts},
+		{name: "with nothing to take", session: "0b5c6", change: ableToTakeNothing, want: `
+session      api-build
+using        0.95% of an account an hour
+can take     nothing until more comes back Sun 01:00
 ` + parts},
 		{name: "too new", session: "77", want: `
 session      77aa88bb
@@ -273,6 +293,37 @@ main      $0.30
 				t.Errorf("switchboard pace --session %s printed\n%s\nwant\n%s", tt.session, got, want)
 			}
 		})
+	}
+}
+
+func TestPaceSaysHowMuchRoomANearlyIdlePoolHas(t *testing.T) {
+	for _, tt := range []struct {
+		used float64
+		want string
+	}{
+		{used: 0.0112, want: "98% more"},
+		{used: 0.0111, want: "twice as much"},
+		{used: 0.0074, want: "3 times as much"},
+		{used: 0.00223, want: "9 times as much"},
+		{used: 0.00222, want: "over 10 times as much"},
+		{used: 0.00015, want: "over 10 times as much"},
+	} {
+		t.Run(tt.want, func(t *testing.T) {
+			got := pacedText(t, using(tt.used, pace.AdviceRoom))
+			if want := "room for     " + tt.want + "\n"; !strings.Contains(got, want) {
+				t.Errorf("switchboard pace, using %v of 0.0222, printed\n%s\nwant it to hold %q", tt.used, got, want)
+			}
+		})
+	}
+}
+
+func TestPaceOfASessionSaysTheRouterIsStillStartingAsThePoolsDoes(t *testing.T) {
+	whole := pacedText(t, justStarted)
+	if got := pacedText(t, justStarted, "--session", "0b5c6f2e"); got != whole {
+		t.Errorf("switchboard pace --session 0b5c6f2e, the router just started, printed\n%s\nwant what switchboard pace does\n%s", got, whole)
+	}
+	if doc := pacedDocument(t, justStarted, "--session", "0b5c6f2e"); doc.Unknown != "starting" || len(doc.Sessions) != 0 {
+		t.Errorf("switchboard pace --session 0b5c6f2e, the router just started, printed %+v, want it unknown, as starting, with no session", doc)
 	}
 }
 
@@ -543,11 +594,14 @@ func TestPaceSinceOfASessionSplitsItOverTheSpan(t *testing.T) {
 	}
 }
 
-// Spread over 30 days, the use would read some fifty times too low.
-func TestPaceSinceBeginsNoEarlierThanThePoolsWork(t *testing.T) {
-	doc := pacedDocumentFrom(t, spentSince(t, 0.16, nil), "--since", "30d")
-	if want := october(7, 0, 0, 0); !doc.From.Equal(want) {
-		t.Errorf("switchboard pace --since 30d printed from %v, want %v, when the pool's record begins", doc.From, want)
+// Counted from the day's midnight, the use would read less than half what it was.
+func TestPaceSinceBeginsNoEarlierThanThePoolsFirstRequest(t *testing.T) {
+	for since, want := range map[string]time.Time{"30d": october(7, 8, 0, 0), "05:00": october(7, 8, 0, 0), "09:12": october(7, 9, 12, 0)} {
+		t.Run(since, func(t *testing.T) {
+			if doc := pacedDocumentFrom(t, spentSince(t, 0.16, nil), "--since", since); !doc.From.Equal(want) {
+				t.Errorf("switchboard pace --since %s printed from %v, want %v, as the pool's first request came at 08:00", since, doc.From, want)
+			}
+		})
 	}
 }
 

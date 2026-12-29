@@ -30,13 +30,23 @@ type PaceSpan struct {
 }
 
 // PaceSince is now's pace with its use taken over the span. The use is measured by what the span's
-// own rises were worth, or by the router's worth if they're too few.
+// own rises were worth, or by the router's worth if they're too few, or can't be the pool's alone.
 func (p PoolRead) PaceSince(now status.Pace, in PaceSpan) Paced {
 	of := paceSums{sessions: make(map[string]*sessionSum)}
-	for h := range p.Lines(in.Lines) {
-		of.add(&h.Line, in.Prices)
+	sizes := p.sizes(in.Accounts)
+	// A request says which pool it was in, but a rise only whose it was. So the two part where an
+	// account has changed pools, or gone.
+	parted := false
+	for h := range in.Lines {
+		kept := p.keeps(h.Pool)
+		if _, there := sizes[h.Account]; h.Counted() && h.Account != "" && there != kept {
+			parted = true
+		}
+		if kept {
+			of.add(&h.Line, in.Prices)
+		}
 	}
-	if risen := p.risen(in); risen >= pace.WorthOver-score.Tolerance && of.dollars > 0 {
+	if risen := in.risen(sizes); !parted && risen >= pace.WorthOver-score.Tolerance && of.dollars > 0 {
 		now.PercentWorth, now.Unknown = of.dollars/risen/100, ""
 	}
 	now.From, now.To, now.Advice = in.From.UTC(), in.To.UTC(), pace.AdviceNone
@@ -105,20 +115,20 @@ func (p *paceSums) paced(rate func(dollars float64) float64) []status.PacedSessi
 	return paced
 }
 
-// risen is how far the shared weeks of the pool's accounts rose in the span, summed as a share of
-// the largest one's.
-func (p PoolRead) risen(in PaceSpan) float64 {
+// risen is how far the shared weeks of the accounts sized rose in the span, summed as a share of the
+// largest one's.
+func (in PaceSpan) risen(sizes map[string]float64) float64 {
 	week := claude.Policy().Perishable
 	length, ok := quota.Length(week)
-	if !ok {
+	if !ok || len(sizes) == 0 {
 		return 0
 	}
-	sizes, usual, largest := p.sizes(in.Accounts)
 	climbs := make(map[string]*ledger.Climb)
 	var risen float64
 	// A week's readings before the span say where each account stood as it began.
 	for r := range in.Readings.Between(in.From.Add(-length), in.To) {
-		if r.Key != week || !p.reads(r.Account) {
+		size, sized := sizes[r.Account]
+		if r.Key != week || !sized {
 			continue
 		}
 		climb, ok := climbs[r.Account]
@@ -127,25 +137,35 @@ func (p PoolRead) risen(in PaceSpan) float64 {
 			climbs[r.Account] = climb
 		}
 		if by, took := climb.Take(r.Window(), r.At); took && !r.At.Before(in.From) {
-			risen += by * cmp.Or(sizes[r.Account], usual)
+			risen += by * size
 		}
 	}
-	return risen / largest
+	return risen / slices.Max(slices.Collect(maps.Values(sizes)))
 }
 
-// In Pro weeks. An account since removed takes the usual size.
-func (p PoolRead) sizes(accounts config.Accounts) (sizes map[string]float64, usual, largest float64) {
+// In Pro weeks, of the accounts configured in the pool now.
+func (p PoolRead) sizes(accounts config.Accounts) map[string]float64 {
 	var ids, plans []string
 	for _, a := range accounts {
 		if p.reads(a.ID) {
 			ids, plans = append(ids, a.ID), append(plans, a.Plan)
 		}
 	}
-	each, most := ledger.Pricing.Sizes(plans)
-	sizes, usual = make(map[string]float64, len(ids)), float64(most)
+	each, _ := ledger.Pricing.Sizes(plans)
+	sizes := make(map[string]float64, len(ids))
 	for i, id := range ids {
 		sizes[id] = float64(each[i])
-		largest = max(largest, sizes[id])
 	}
-	return sizes, usual, cmp.Or(largest, usual)
+	return sizes
+}
+
+// FirstRequest is of the pool's among lines, which are oldest first. It reads no further, and
+// reports false if there's none.
+func (p PoolRead) FirstRequest(lines iter.Seq[ledger.Held]) (time.Time, bool) {
+	for h := range p.Lines(lines) {
+		if h.Counted() {
+			return h.At, true
+		}
+	}
+	return time.Time{}, false
 }
