@@ -1,0 +1,139 @@
+package pace
+
+import (
+	"cmp"
+	"slices"
+	"time"
+
+	"github.com/leeovery/switchboard/internal/score"
+)
+
+// Reading is as of the last Judge. Every use is over the hour before it, in Pro
+// weeks an hour.
+type Reading struct {
+	Capacity Capacity
+	Used     float64
+	// Known is false until the pool's week has risen enough to say what a request
+	// is worth. Every use then reads 0.
+	Known bool
+	// Advice is AdviceNone until the pool has leaned one way for long enough.
+	Advice Advice
+	// Those that used anything in the hour, the most first.
+	Sessions []SessionUse
+}
+
+type SessionUse struct {
+	ID, Name string
+	Used     float64
+	Kind     SessionKind
+	// ComeTo is its share of what the pool can take, all sessions scaled alike. 0
+	// unless it's long-running and the pool's capacity is known.
+	ComeTo float64
+	// The main conversation's own part of Used.
+	Main float64
+	// The most use first.
+	Subagents []SubagentUse
+}
+
+type SubagentUse struct {
+	ID   string
+	Used float64
+}
+
+type SessionKind int
+
+const (
+	SessionUnknown SessionKind = iota
+	SessionLongRunning
+	// SessionSmall used too little in the last hour, and SessionNew in the hour
+	// before it.
+	SessionSmall
+	SessionNew
+)
+
+type Telling struct {
+	Advice   Advice
+	Capacity Capacity
+	// The pool's use, as in Reading, and the session's.
+	PoolUsed, Used float64
+	ComeTo         float64
+	// Its subagents' uses, 0 if it had none.
+	Lowest, Highest float64
+}
+
+func (p *Pool) Reading() Reading {
+	r := Reading{Capacity: p.capacity, Used: p.used, Known: p.proWeek > 0, Advice: p.advice()}
+	for id, s := range p.sessions {
+		if use := p.useOf(id, s); use.Used > 0 {
+			r.Sessions = append(r.Sessions, use)
+		}
+	}
+	slices.SortFunc(r.Sessions, func(a, b SessionUse) int {
+		return cmp.Or(cmp.Compare(b.Used, a.Used), cmp.Compare(a.ID, b.ID))
+	})
+	return r
+}
+
+// Ask gives what a session's main conversation is to be told now. A true answer
+// counts as told.
+func (p *Pool) Ask(id string, at time.Time) (Telling, bool) {
+	advice, before := p.advice(), p.told[id]
+	if advice == AdviceNone || at.Sub(before.last) < apart || advice == AdviceRoom && p.toldOfRoom(before) {
+		return Telling{}, false
+	}
+	s, ok := p.sessions[id]
+	if !ok {
+		return Telling{}, false
+	}
+	use := p.useOf(id, s)
+	if use.Kind != SessionLongRunning {
+		return Telling{}, false
+	}
+	before.last = at
+	if advice == AdviceRoom {
+		before.room = at
+	}
+	p.told[id] = before
+	t := Telling{Advice: advice, Capacity: p.capacity, PoolUsed: p.used, Used: use.Used, ComeTo: use.ComeTo}
+	if n := len(use.Subagents); n > 0 {
+		t.Lowest, t.Highest = use.Subagents[n-1].Used, use.Subagents[0].Used
+	}
+	return t, true
+}
+
+func (p *Pool) useOf(id string, s *session) SessionUse {
+	u := SessionUse{ID: id, Name: s.name}
+	var before float64
+	for subagent, spent := range s.spent {
+		used := p.rate(*spent, 0)
+		u.Used += used
+		before += p.rate(*spent, hour)
+		switch {
+		case subagent == "":
+			u.Main = used
+		case used > 0:
+			u.Subagents = append(u.Subagents, SubagentUse{ID: subagent, Used: used})
+		}
+	}
+	slices.SortFunc(u.Subagents, func(a, b SubagentUse) int {
+		return cmp.Or(cmp.Compare(b.Used, a.Used), cmp.Compare(a.ID, b.ID))
+	})
+	u.Kind = p.kindOf(u.Used, before)
+	if u.Kind == SessionLongRunning && p.used > 0 {
+		u.ComeTo = u.Used * p.capacity.Rate / p.used
+	}
+	return u
+}
+
+func (p *Pool) kindOf(used, before float64) SessionKind {
+	least := longRunning*p.capacity.Largest - score.Tolerance
+	switch {
+	case p.proWeek <= 0:
+		return SessionUnknown
+	case used < least:
+		return SessionSmall
+	case before < least:
+		return SessionNew
+	}
+	return SessionLongRunning
+}
