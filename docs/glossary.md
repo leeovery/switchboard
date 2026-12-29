@@ -43,10 +43,17 @@ part of the record, kept for 400 days unless you set another length.
 **Limit.** The most of a window that Claude lets an account use. An account at a limit can't take
 more requests in that window until it resets.
 
+**Long-running session.** A session that used at least 0.2% of an account in each of the last two
+hours. Only a long-running session is told of the [pace](pace.md) of its pool.
+
 **Margin.** How much busier your use could get before the pool runs out within the week ahead. If
 the forecast has the pool running out, the margin says when, and how much less use would last.
 The pool runs out when no account has room for new work. [Runway](dashboard/runway.md) and
 `switchboard status` show it after the room of the pool, such as `lasts the week, 15% to spare`.
+
+**Pace.** How fast sessions use the shared week of a pool's accounts, in percent of an account an
+hour. The pace a pool can take is the most that still lasts to every reset ahead. An even pace is
+something else: where steady use would have put a window by now, drawn as `┃`. See [Pace](pace.md).
 
 **Past period.** A period that ends before today: for example `yesterday`, `last week` or
 `30 days to 1 Sep`. `<` steps back to one, and `n` goes back to now. The heading names a past

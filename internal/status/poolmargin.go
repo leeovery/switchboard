@@ -5,6 +5,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/forecast"
 	"github.com/leeovery/switchboard/internal/prose"
+	"github.com/leeovery/switchboard/internal/score"
 )
 
 // The zero value says nothing: there's no forecast, fewer than two accounts, or
@@ -67,6 +68,36 @@ func (p PoolMargin) spare() Words {
 	}
 }
 
+// MarginSaid is a PoolMargin for JSON, its figures as fractions.
+type MarginSaid struct {
+	Lasts bool `json:"lasts"`
+	// How much busier the pool could get and last, nil if it runs out.
+	Spare   *float64  `json:"spare,omitempty"`
+	RunsOut time.Time `json:"runs_out,omitzero"`
+	// How much less use would last. 0 if not even MarginReach less would.
+	Less float64 `json:"less,omitzero"`
+}
+
+func (d Document) WithMargin(now time.Time, policy score.Policy) Document {
+	d.Margin = d.At(now, policy).PoolMargin().said()
+	return d
+}
+
+func (p PoolMargin) said() *MarginSaid {
+	switch p.margin.Kind {
+	case forecast.MarginLasts:
+		return &MarginSaid{Lasts: true, Spare: new(shareOfPace(p.margin.Spare))}
+	case forecast.MarginRunsOut:
+		return &MarginSaid{RunsOut: p.margin.RunsOut, Less: shareOfPace(p.margin.Less)}
+	case forecast.MarginNone:
+	}
+	return nil
+}
+
+func shareOfPace(percent int) float64 {
+	return float64(percent) / 100
+}
+
 func percentOf(n int) string {
-	return prose.Percent(float64(n) / 100)
+	return prose.Percent(shareOfPace(n))
 }

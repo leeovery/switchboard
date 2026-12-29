@@ -132,7 +132,7 @@ func (a *app) printDocument(ctx context.Context, out io.Writer, opts usageOption
 	if err != nil {
 		return err
 	}
-	return writeJSON(out, doc)
+	return writeJSON(out, a.toPrint(doc))
 }
 
 type layoutFlag config.Layout

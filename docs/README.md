@@ -16,6 +16,7 @@ Find the page for what you want to do. Each line says what the page answers.
 - [Pools](pools.md): how to keep client work on its own accounts.
 - [Claude and switchboard](claude-and-switchboard.md): how Claude reads your limits and paces its
   work.
+- [Pace](pace.md): how long builds share the week, so it lasts and none is wasted.
 - [Your record](your-record.md): what switchboard keeps, and what your use would cost at API
   prices.
 - [Staggered resets](staggered-resets.md): how your accounts come back one at a time.

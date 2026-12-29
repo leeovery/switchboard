@@ -101,3 +101,38 @@ an app that runs its own Claude Code isn't routed.
 ```
 
 Claude Code shows the notice to you. It adds nothing to what Claude is told.
+
+## What the pace hooks print
+
+`UserPromptSubmit` and `PostToolUse` ask the router whether the session has anything to hear. They
+print nothing if it hasn't, so an ordinary tool call adds no tokens.
+
+| If | `switchboard hook claude-code` prints |
+|---|---|
+| The pool has been more than 10% too fast for half an hour | The line below, once an hour while that lasts |
+| The pool has been more than 10% too slow for half an hour | The line, saying there's room, once until the pace has come back |
+| The session isn't long-running, or didn't start through switchboard | Nothing |
+| A subagent ran the tool | Nothing |
+| The router doesn't answer within a quarter of a second | Nothing |
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "additionalContext": "<the line>"
+  }
+}
+```
+
+The line goes to Claude, and you don't see it in the session. Here it's broken to fit:
+
+```text
+Switchboard: the pool is being used at 2.7% of an
+account an hour, and can take 2.2%. This session
+used 0.95 in the last hour: ease to about 0.78. Its
+subagents used 0.11 to 0.17 each. For each one's
+use: `switchboard pace --session 0b5c6f2e`. What to
+do: `switchboard agent`.
+```
+
+Each line told is an [event](events.md) too, so the Log shows it.

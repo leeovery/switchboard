@@ -26,6 +26,11 @@ func TestEachDataVerbsJSONCarriesItsSchemaFirst(t *testing.T) {
 		deps, _ := ledgerDeps(t)
 		return deps
 	}
+	paced := func(t *testing.T) cli.Deps {
+		deps := pooledDeps(t, false)
+		servePaces(t, deps, map[string]status.Pace{"b2n8": tooFast()})
+		return deps
+	}
 	tests := []struct {
 		args []string
 		deps func(t *testing.T) cli.Deps
@@ -39,6 +44,7 @@ func TestEachDataVerbsJSONCarriesItsSchemaFirst(t *testing.T) {
 		{args: []string{"history", "--windows", "--json"}, deps: weeksDeps},
 		{args: []string{"requests", "--json"}, deps: ledgered},
 		{args: []string{"events", "--json"}, deps: eventsDeps},
+		{args: []string{"pace", "--json"}, deps: paced},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {

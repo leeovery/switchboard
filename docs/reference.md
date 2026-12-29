@@ -38,6 +38,7 @@ Start with [Reading the JSON](reference/reading-the-json.md): the rules there ho
 | [`history` JSON](reference/history-json.md) | The days, the year, the months, and how worth is priced. |
 | [`history` JSON: the account blocks](reference/history-accounts-json.md) | Weeks, tokens, totals, plans and capacity. |
 | [`sessions` JSON](reference/sessions-json.md) | The sessions of today, and the page of one session. |
+| [`pace` JSON](reference/pace-json.md) | How fast a pool is used, against the most it can take, and by which session. |
 | [`pool` JSON](reference/pool-json.md) | Every pool, with its fence and its accounts. |
 
 ## The router

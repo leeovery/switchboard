@@ -64,6 +64,7 @@ A document that falls back for `before pools` is of every account, never of one 
 | `prime` | object | The priming schedule. Left out if priming is off. |
 | `coming_up` | list of objects | What happens next to the accounts, soonest first. |
 | `demand` | object | The pool's use, as the week forecast takes it. From the router only. |
+| `margin` | object | How near the pool is to running out. From the router only. |
 | `sessions` | number | How many sessions the router has routed in the pool in the last hour. |
 
 - **`pin.move`** is `true` if the pin moved the running sessions too.
@@ -129,6 +130,24 @@ prime, and of an account kept back from every request.
 - **`demand` is left out** if the router has read no account.
 
 How the week forecast uses these is in [Routing rules](routing.md).
+
+### `margin`
+
+`margin` says what `status` says in words after the room of the pool, such as
+`lasts the week, 15% to spare`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `lasts` | boolean | Whether the pool lasts the week ahead at its rate over the last day. |
+| `spare` | number | If it lasts, how much more use it would still last at: `0.15` is 15% more. |
+| `runs_out` | time | If it doesn't last, when no account has room left. |
+| `less` | number | If it doesn't last, how much less use would last. |
+
+- **The steps are 5%.** So `spare` is `0` if 5% more use would run the pool out.
+- **The most `spare` says is `0.55`,** which means 55% or more.
+- **`less` is left out** if not even 50% less use would last.
+- **`margin` is left out** in a pool with one account, or with no room now.
+- **[`pace`](../commands/pace.md) can differ,** because it goes by the last hour.
 
 ## The router
 

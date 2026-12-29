@@ -27,6 +27,10 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
   every account at a moment. `views` builds each view's data from that, the router's sessions and
   request stream, and the recorded files: one function a view, read alike by the dashboard and the
   verbs. `prose` words every plain value.
+- **Pace:** `pace` judges how fast each pool uses its week against the most it can take, which
+  `forecast` plays, and what each long-running session is to come to. The router keeps one for each
+  pool (`paces`, `pacing`), the hook tells a session (`hooks`, `cli`), and `switchboard pace` shows
+  it, built and worded in `views` (`poolpace`, `pacesince`).
 - **Its own files:** `identity` makes each account's and pool's id and keeps the accounts record,
   `idmove` moves the record onto those ids and to pools, `routercopy` keeps the router's own copy of
   the binary, and `filestate` tells whether a file has changed.

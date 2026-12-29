@@ -14,6 +14,7 @@ import (
 	"github.com/leeovery/switchboard/internal/readings"
 	"github.com/leeovery/switchboard/internal/redact"
 	"github.com/leeovery/switchboard/internal/router"
+	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/views"
 )
@@ -45,6 +46,18 @@ func (a *app) requestDays(p filedPool, dir string, cfg *config.Config, now time.
 
 func (p filedPool) sessions(r stateReaders) views.Ledger {
 	return p.read.Ledger(r.ledger)
+}
+
+// from is moved up to where the pool's work begins, so no use is spread over
+// time before it, but never within the last hour.
+func (a *app) paceSince(p filedPool, now status.Pace, dir string, cfg *config.Config, from, to time.Time) views.Paced {
+	if _, began := a.requestDays(p, dir, cfg, to); began.After(from) {
+		from = score.Earlier(began, to.Add(-time.Hour))
+	}
+	return p.read.PaceSince(now, views.PaceSpan{
+		From: from, To: to, Lines: a.ledgerReader(dir, cfg, a.Now).Lines(from), Readings: readings.NewReader(dir, logger),
+		Accounts: cfg.Accounts, Prices: ledger.Pricing,
+	})
 }
 
 func (p filedPool) windows(dir string, accounts config.Accounts, from, now time.Time) views.Windows {

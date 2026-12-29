@@ -24,7 +24,7 @@ switchboard status --json | head -4
 
 | What prints it | Where `schema` goes |
 |---|---|
-| `status`, `usage`, `history`, `sessions` and `pool`, with any flag | The first field of the object |
+| `status`, `usage`, `pace`, `history`, `sessions` and `pool`, with any flag | The first field of the object |
 | `requests` and `events` | Put first on each stored line, before the fields of the line itself |
 | The files in the state directory | Nowhere: the files hold no schema |
 

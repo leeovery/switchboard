@@ -179,7 +179,8 @@ judges it.
 
 Past a day, the run-out shows the day only, because a forecast that far out can miss by a day. How
 much busier the pool could get before it runs out is its margin, on
-[Runway](../dashboard/runway.md).
+[Runway](../dashboard/runway.md). The same forecast says how much the pool can take an hour and still
+last, for [Pace](../pace.md).
 
 ## Related
 
