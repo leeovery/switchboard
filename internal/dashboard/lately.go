@@ -21,6 +21,7 @@ type eventKind struct {
 var eventKinds = []eventKind{
 	{kind: status.EventStarted, mark: span{"▲", accentInk}, means: "a session first seen"},
 	{kind: status.EventMoved, mark: span{"▸", keyMarkInk}, means: "a session moved to another account"},
+	{kind: status.EventPaced, mark: span{"↕", keyMarkInk}, means: "a session told its pool's pace"},
 	{kind: status.EventPressure, mark: span{"◔", warningInk}, means: "an account under pressure"},
 	{kind: status.EventCap, mark: span{"╎", warningInk}, means: "an account at its cap"},
 	{kind: status.EventLimit, mark: span{"■", errorInk}, means: "an account at its limit"},

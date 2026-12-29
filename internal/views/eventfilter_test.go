@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/leeovery/switchboard/internal/events"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/views"
 	"github.com/leeovery/switchboard/internal/views/viewstest"
@@ -24,6 +25,7 @@ var filtered = []status.Event{
 	{ID: 6, At: october(7, 11, 30), Kind: status.EventAuto, Accounts: []string{"work", "side", "personal"}, By: "dashboard"},
 	{ID: 7, At: october(7, 12, 0), Kind: status.EventHealth, Reason: "most requests failing"},
 	{ID: 8, At: october(7, 12, 30), Kind: status.EventRestart, Reason: status.RestartForConfig},
+	{ID: 9, At: october(7, 12, 45), Kind: status.EventPaced, Session: mover, Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078},
 }
 
 func filteredBy(f views.EventFilter) views.EventsTable {
@@ -39,14 +41,15 @@ func TestTheEventFilterKeepsThoseTickedOrEveryOneWhereNoneIs(t *testing.T) {
 		filter views.EventFilter
 		want   []int
 	}{
-		{name: "nothing ticked", want: []int{1, 2, 3, 4, 5, 6, 7, 8}},
+		{name: "nothing ticked", want: []int{1, 2, 3, 4, 5, 6, 7, 8, 9}},
 		{name: "a kind", filter: views.EventFilter{Kinds: []string{status.EventCap}}, want: []int{3}},
+		{name: "the paces told", filter: views.EventFilter{Kinds: []string{status.EventPaced}}, want: []int{9}},
 		{name: "two kinds", filter: views.EventFilter{Kinds: []string{status.EventStarted, status.EventMoved}}, want: []int{1, 2}},
 		{name: "an account a move left", filter: views.EventFilter{Accounts: []string{"side"}}, want: []int{1, 2, 4, 5, 6}},
 		{name: "an account the global pin alone names", filter: views.EventFilter{Accounts: []string{"personal"}}, want: []int{4, 6}},
 		{name: "two accounts", filter: views.EventFilter{Accounts: []string{"personal", "work"}}, want: []int{2, 3, 4, 6}},
 		{name: "a session", filter: views.EventFilter{Sessions: []string{older}}, want: []int{1, 2}},
-		{name: "a session's own pin", filter: views.EventFilter{Sessions: []string{mover}}, want: []int{5}},
+		{name: "a session's own pin and the pace it was told", filter: views.EventFilter{Sessions: []string{mover}}, want: []int{5, 9}},
 		{name: "a kind and an account", filter: views.EventFilter{Kinds: []string{status.EventPin}, Accounts: []string{"side"}}, want: []int{4, 5}},
 		{name: "a kind and a session", filter: views.EventFilter{Kinds: []string{status.EventMoved}, Sessions: []string{older}}, want: []int{2}},
 		{name: "choices none keeps", filter: views.EventFilter{Kinds: []string{status.EventCap}, Sessions: []string{older}}},
@@ -67,17 +70,17 @@ func TestTheEventFilterKeepsThoseTickedOrEveryOneWhereNoneIs(t *testing.T) {
 func TestTodaysEventsAreCountedByKindAccountAndSession(t *testing.T) {
 	c := filteredBy(views.EventFilter{Accounts: []string{"personal"}}).Today
 	want := views.EventCount{
-		All: 8, Shown: 2,
+		All: 9, Shown: 2,
 		Kinds: map[string]int{
 			status.EventStarted: 1, status.EventMoved: 1, status.EventCap: 1, status.EventPin: 2, status.EventAuto: 1,
-			status.EventHealth: 1, status.EventRestart: 1,
+			status.EventHealth: 1, status.EventRestart: 1, status.EventPaced: 1,
 		},
 		Accounts: map[string]int{"work": 4, "side": 5, "personal": 2},
-		Sessions: map[string]int{older: 2, mover: 1},
+		Sessions: map[string]int{older: 2, mover: 2},
 	}
-	if c.All != want.All || c.Shown != want.Shown || c.Hidden() != 6 ||
+	if c.All != want.All || c.Shown != want.Shown || c.Hidden() != 7 ||
 		!maps.Equal(c.Kinds, want.Kinds) || !maps.Equal(c.Accounts, want.Accounts) || !maps.Equal(c.Sessions, want.Sessions) {
-		t.Errorf("today's events count %+v, hiding %d; want %+v, hiding 6", c, c.Hidden(), want)
+		t.Errorf("today's events count %+v, hiding %d; want %+v, hiding 7", c, c.Hidden(), want)
 	}
 }
 

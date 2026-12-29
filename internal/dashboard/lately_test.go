@@ -36,6 +36,7 @@ func TestLATELYsMarksAreOneAKindInTheirColours(t *testing.T) {
 	}{
 		{kind: status.EventStarted, glyph: "▲", token: theme.AccentMode},
 		{kind: status.EventMoved, glyph: "▸", token: theme.AccentKey},
+		{kind: status.EventPaced, glyph: "↕", token: theme.AccentKey},
 		{kind: status.EventPressure, glyph: "◔", token: theme.AccentAttention},
 		{kind: status.EventCap, glyph: "╎", token: theme.AccentAttention},
 		{kind: status.EventLimit, glyph: "■", token: theme.StateDestructive},
@@ -62,6 +63,7 @@ func TestTheKindsOfEventAreOneTableOfMarksWordsAndMeanings(t *testing.T) {
 	want := []struct{ word, means string }{
 		{"started", "a session first seen"},
 		{"moved", "a session moved to another account"},
+		{"paced", "a session told its pool's pace"},
 		{"pressure", "an account under pressure"},
 		{"cap", "an account at its cap"},
 		{"limit", "an account at its limit"},

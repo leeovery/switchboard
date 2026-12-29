@@ -235,7 +235,7 @@ func (f *eventFacts) take(e status.Event) eventFact {
 	case status.EventPressure:
 		f.pressed(e)
 	}
-	if e.Force && f.pool != nil {
+	if (e.Force || e.Kind == status.EventPaced) && f.pool != nil {
 		fact.pool = f.pool(e.Pool)
 	}
 	return fact

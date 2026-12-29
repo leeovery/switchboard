@@ -3,11 +3,13 @@ package dashboard
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/theme"
 	"github.com/leeovery/switchboard/internal/views"
@@ -212,6 +214,43 @@ func TestTheEventsDrawEachKindOfRowAtEachWidth(t *testing.T) {
 		if tt.last != "" && !endsAtTheLast(c, rows, f.top()+1, tt.width, tt.last) {
 			t.Errorf("at %d columns, no row ends at the last column with %q", tt.width, tt.last)
 		}
+	}
+}
+
+func TestAPaceToldsRowNamesItsSessionAndSaysWhichWayFirstAtEachWidth(t *testing.T) {
+	told := func(id int, advice pace.Advice, used, comeTo float64) status.Event {
+		return status.Event{ID: id, At: logDay.Add(time.Duration(id) * time.Hour), Kind: status.EventPaced, Session: "d28c0b1e", Dir: "~/Code/api", Advice: advice, Used: used, ComeTo: comeTo}
+	}
+	p := eventsShown(told(1, pace.AdviceEase, 0.0095, 0.0078), told(2, pace.AdviceRoom, 0.006, 0.0088))
+	tests := []struct {
+		width int
+		want  []string
+	}{
+		{width: 52, want: []string{
+			"↕ 10:00:00  paced               told to ease off, f…",
+			"↕ 11:00:00  paced               told there's room,…",
+		}},
+		{width: 80, want: []string{
+			"↕ 10:00:00  paced                      told to ease off, from 0.95% to 0.78% of…",
+			"↕ 11:00:00  paced                      told there's room, from 0.60% to 0.88% o…",
+		}},
+		{width: 100, want: []string{
+			"↕ 10:00:00  d28c api           paced                      told to ease off, from 0.95% to 0.78% of…",
+			"↕ 11:00:00  d28c api           paced                      told there's room, from 0.60% to 0.88% of…",
+		}},
+		{width: 160, want: []string{
+			"↕ 10:00:00  d28c api           paced                      told to ease off, from 0.95% to 0.78% of an account an hour",
+			"↕ 11:00:00  d28c api           paced                      told there's room, from 0.60% to 0.88% of an account an hour",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(strconv.Itoa(tt.width), func(t *testing.T) {
+			f := logFrameOf(p, tt.width, 24)
+			got := textOf(f.Draw(logAccounts(), logDayNoon))[f.top()+1 : f.top()+3]
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("at %d columns, the rows read\n%s\nwant\n%s", tt.width, strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+			}
+		})
 	}
 }
 

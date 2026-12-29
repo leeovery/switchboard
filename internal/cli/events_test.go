@@ -16,6 +16,7 @@ import (
 	"github.com/leeovery/switchboard/internal/dayfile"
 	"github.com/leeovery/switchboard/internal/events"
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/views/viewstest"
 )
@@ -243,6 +244,30 @@ func TestEventsTellAHoldLiftedAcrossARestartWhenItLifted(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestEventsTellThePaceASessionWasTold(t *testing.T) {
+	deps := eventsDeps(t)
+	told := eventLine(runTwo, 2, status.Event{At: october(7, 12, 45, 0), Kind: status.EventPaced, Session: sessionA, Dir: "~/Code/api", Project: "~/Code/api",
+		Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078})
+	fileEvent(t, deps, "2026-10-07", told)
+	args := []string{"events", "--since", "12:40"}
+	for _, form := range prettyForms() {
+		t.Run(form.name, func(t *testing.T) {
+			got, want := form.run(t, deps, args...), "Wed 7 Oct 2026, so far\n  12:45      5b0e7c1a  paced    told to ease off, from 0.95% to 0.78% of an account an hour\n"
+			if got.stdout != want || got.code != 0 {
+				t.Errorf("events printed\n%s(%d, %s)\nwant\n%s", got.stdout, got.code, got.stderr, want)
+			}
+		})
+	}
+	for _, form := range jsonForms() {
+		t.Run(form.name, func(t *testing.T) {
+			got, want := form.run(t, deps, args...), printedJSON(t, told)
+			if got.stdout != want || got.code != 0 || !strings.Contains(want, `"advice":"ease","used":0.0095,"come_to":0.0078`) {
+				t.Errorf("events printed\n%s(%d, %s)\nwant\n%s", got.stdout, got.code, got.stderr, want)
+			}
+		})
 	}
 }
 

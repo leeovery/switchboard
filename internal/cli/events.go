@@ -42,8 +42,8 @@ files, so it needs no router.
 ago, as 3h or 2d. -f, --follow then prints a line each time the router files
 one, a changed event again, whole, until interrupted.
 
-It lists one pool's events: a session's start or move, and a pin, by the
-pool each was filed in, one from before pools the first pool's; what befell
+It lists one pool's events: a session's start or move, a pace it was told, and
+a pin, by the pool each was filed in, one from before pools the first pool's; what befell
 an account, by the pool it's in now; and the router's own in every pool. ` + readingAPool + `
 Without a config to read, it lists every event.
 

@@ -242,8 +242,11 @@ func TestOverviewHelpKeysEachMarkAsThePageDrawsIt(t *testing.T) {
 		explains(t, "SESSIONS", line{runningDoing(views.Activity{Doing: views.Asking})})
 		explains(t, "SESSIONS", line{runningDoing(views.Activity{Doing: views.Answering, Chars: 4800})})
 	})
-	t.Run("every event's mark", func(t *testing.T) {
+	t.Run("the mark of every event LATELY tells", func(t *testing.T) {
 		for _, k := range eventKinds {
+			if !views.InLately(k.kind) {
+				continue
+			}
 			t.Run(k.kind, func(t *testing.T) { explains(t, "LATELY", line{k.mark}) })
 		}
 	})

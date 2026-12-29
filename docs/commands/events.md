@@ -35,6 +35,7 @@ switchboard events [--since <when>] [-f] \
 The events cover:
 
 - sessions started and moved;
+- long-running sessions told their pool's pace;
 - accounts under pressure, at a cap or a limit, refused, primed, and open again;
 - accounts on a [hold](../glossary.md) because Anthropic refused their usage read;
 - accounts found holding another subscription's token;
@@ -70,7 +71,7 @@ event by the rule in the [events reference](../reference/events.md).
 
 | Event | Listed under |
 |---|---|
-| A session started or moved, or a pin | The pool it was filed in. An event from before pools counts as the first pool. |
+| A session started, moved or told a pace, or a pin | The pool it was filed in. An event from before pools counts as the first pool. |
 | Something that befell an account | The pool the account is in now. A removed account goes by the pool the accounts record keeps for it. |
 | The router itself, such as a restart | Every pool. |
 
