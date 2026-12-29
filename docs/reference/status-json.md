@@ -183,7 +183,8 @@ first pool its config now holds. A router from before pools leaves `move` out. S
 Each event has the fields of a [router event](events.md), without `run`. They name accounts and
 pools by id only. A document of one pool holds these events:
 
-- the starts and moves of its sessions, and its pins, by the pool each recorded;
+- the starts and moves of its sessions, the paces they were told, and its pins, by the pool each
+  recorded;
 - what befell an account, by the pool it's in now, or the pool the accounts record keeps for a
   removed account;
 - the router's own events.

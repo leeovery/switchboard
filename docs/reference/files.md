@@ -102,7 +102,7 @@ the file a login bash reads, and terminals on macOS start a login bash.
 - **A second import is refused** while `import.lock` is taken.
 - **`pools.moved`** means the move gave the first pool to everything from before pools. That's
   every request line, every day summary, and every event that names a pool: `started`, `moved`,
-  `pin` and `auto`.
+  `paced`, `pin` and `auto`.
 - **`install-id`** names the folder an export writes for this Mac. The first export makes it, and
   nothing replaces it. See [`export`](../commands/export.md).
 - **`import/`** holds one folder for each Mac imported, as `1/`, `2/` and on. Each holds its

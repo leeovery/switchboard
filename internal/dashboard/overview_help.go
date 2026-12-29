@@ -118,8 +118,12 @@ func stateGlyph(kind status.RoutingKind, means string) glyph {
 }
 
 func latelyGlyphs() []glyph {
+	return eventGlyphs(slices.DeleteFunc(slices.Clone(eventKinds), func(k eventKind) bool { return !views.InLately(k.kind) }))
+}
+
+func eventGlyphs(kinds []eventKind) []glyph {
 	var glyphs []glyph
-	for _, k := range eventKinds {
+	for _, k := range kinds {
 		i := slices.IndexFunc(glyphs, func(g glyph) bool { return g.drawn[0] == k.mark })
 		if i < 0 {
 			glyphs = append(glyphs, glyph{drawn: line{k.mark}, means: k.means})

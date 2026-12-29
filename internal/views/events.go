@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/prose"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -137,6 +138,7 @@ var tellers = map[string]func(e status.Event, f eventFact, at time.Time) (accoun
 	status.EventAuto:     loggedAuto,
 	status.EventRestart:  loggedRestart,
 	status.EventHealth:   loggedHealth,
+	status.EventPaced:    loggedPace,
 }
 
 func loggedStart(e status.Event, _ eventFact, _ time.Time) (status.Words, status.Words) {
@@ -277,6 +279,21 @@ func loggedHealth(e status.Event, _ eventFact, _ time.Time) (status.Words, statu
 		return nil, clause("unhealthy: " + reason)
 	}
 	return nil, clause("healthy again")
+}
+
+func loggedPace(e status.Event, _ eventFact, _ time.Time) (status.Words, status.Words) {
+	return nil, clause(paceTold(e) + ": " + prose.PercentHundredths(e.Used) + " → " + accountAnHour(e.ComeTo))
+}
+
+func paceTold(e status.Event) string {
+	if e.Advice == pace.AdviceRoom {
+		return "told there's room"
+	}
+	return "told to ease off"
+}
+
+func accountAnHour(share float64) string {
+	return prose.PercentHundredths(share) + " of an account an hour"
 }
 
 func moving(f eventFact, asTheyCome bool) status.Words {

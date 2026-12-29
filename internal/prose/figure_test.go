@@ -75,6 +75,25 @@ func TestASmallShareInTenthsOfAPercentAndInPoints(t *testing.T) {
 	}
 }
 
+func TestPercentHundredths(t *testing.T) {
+	tests := []struct {
+		share float64
+		want  string
+	}{
+		{share: 0, want: "0.00%"},
+		{share: 0.006, want: "0.60%"},
+		{share: 0.0095, want: "0.95%"},
+		{share: 0.1234, want: "12.34%"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			if got := prose.PercentHundredths(tt.share); got != tt.want {
+				t.Errorf("PercentHundredths(%v) = %q, want %q", tt.share, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestPercentSet(t *testing.T) {
 	tests := []struct {
 		share float64

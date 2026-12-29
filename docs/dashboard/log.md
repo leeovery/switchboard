@@ -31,6 +31,11 @@ Events has a line for each thing the router decides or notices: a session starti
 move, a window primed or reset. Every move the router makes is there, with the reason, for example
 `personal reached its limit   61k cached again, $0.61`.
 
+A `paced` line shows what a long-running session was told about the pace of its pool, for example
+`told to ease off: 0.95% → 0.78% of an account an hour`. Its details name the session, the
+project and the pool, if you have several, and give both figures. LATELY leaves these lines out on
+every page.
+
 ## Choosing what shows
 
 Press `f` to open a panel that sets the columns and which lines show. It can add these columns to

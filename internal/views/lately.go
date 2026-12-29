@@ -35,11 +35,13 @@ type side struct {
 	tell  func(t latelyTeller, e status.Event, f eventFact) (kind string, full, short Said)
 }
 
+func InLately(kind string) bool {
+	_, ok := latelyTellers[kind]
+	return ok
+}
+
 var overview = side{
-	tells: func(e status.Event) bool {
-		_, ok := latelyTellers[e.Kind]
-		return ok
-	},
+	tells: func(e status.Event) bool { return InLately(e.Kind) },
 	tell: func(t latelyTeller, e status.Event, f eventFact) (string, Said, Said) {
 		full, short := latelyTellers[e.Kind](t, e, f)
 		return e.Kind, full, short
@@ -131,6 +133,7 @@ type latelyTeller struct {
 	dirs SessionDirs
 }
 
+// A pace told is left out on purpose: only the Log shows it.
 var latelyTellers = map[string]func(t latelyTeller, e status.Event, f eventFact) (full, short Said){
 	status.EventStarted:  latelyTeller.started,
 	status.EventMoved:    latelyTeller.moved,

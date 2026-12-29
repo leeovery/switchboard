@@ -52,8 +52,10 @@ func TestLogHelpExplainsEachMarkAsTheTableDrawsIt(t *testing.T) {
 		t.Errorf("Requests' help explains the marks %v, want %v", got, want)
 	}
 	events, _ := logHelpPart("EVENTS")
-	if !slices.EqualFunc(events.glyphs, latelyGlyphs(), func(a, b glyph) bool { return slices.Equal(a.drawn, b.drawn) && a.means == b.means }) {
-		t.Errorf("Events' help explains %v, want LATELY's marks, %v", events.glyphs, latelyGlyphs())
+	told := glyph{drawn: line{{"↕", keyMarkInk}}, means: "a session told its pool's pace"}
+	marks := slices.Insert(latelyGlyphs(), 2, told)
+	if !slices.EqualFunc(events.glyphs, marks, func(a, b glyph) bool { return slices.Equal(a.drawn, b.drawn) && a.means == b.means }) {
+		t.Errorf("Events' help explains %v, want LATELY's marks and a pace told's, %v", events.glyphs, marks)
 	}
 }
 
