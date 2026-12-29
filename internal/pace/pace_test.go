@@ -134,7 +134,7 @@ func TestAProWeeksWorthIsTheDollarsBetweenItsRises(t *testing.T) {
 
 func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 	p := play()
-	p.run(2*time.Hour, uses{main("api-build"): 6, main("gone"): 1}, 2)
+	p.run(2*time.Hour, uses{main("api-build"): 6, main("ended"): 1}, 2)
 	p.Spent(Request{At: p.at.Add(-time.Minute), Session: "api-build", Name: "Build the API", Dollars: 0.0001})
 	p.run(time.Hour, uses{
 		main("api-build"): 0.5, {"api-build", "a1"}: 0.4, {"api-build", "a2"}: 0.6,
@@ -147,10 +147,11 @@ func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 		Capacity: Capacity{Rate: 2 * point, Largest: largest}, Used: 2 * point, Known: true,
 		Sessions: []SessionUse{
 			{
-				ID: "api-build", Name: "Build the API", Used: 1.5 * point, Kind: SessionLongRunning, ComeTo: 1.5 * point, Main: 0.5 * point,
-				Subagents: []SubagentUse{{ID: "a2", Used: 0.6 * point}, {ID: "a1", Used: 0.4 * point}},
+				ID: "api-build", Name: "Build the API", Used: 1.5 * point, Kind: SessionLongRunning, ComeTo: 1.5 * point, Main: 0.5 * point, Dollars: 1.5 * dollars,
+				Subagents: []SubagentUse{{ID: "a2", Dollars: 0.6 * dollars, Used: 0.6 * point}, {ID: "a1", Dollars: 0.4 * dollars, Used: 0.4 * point}},
 			},
-			{ID: "docs-build", Used: 0.3 * point, Kind: SessionNew, Subagents: []SubagentUse{{ID: "b1", Used: 0.3 * point}}},
+			{ID: "docs-build", Dollars: 0.3 * dollars, Used: 0.3 * point, Kind: SessionNew, Subagents: []SubagentUse{{ID: "b1", Dollars: 0.3 * dollars, Used: 0.3 * point}}},
+			{ID: "ended", Kind: SessionSmall},
 		},
 	}
 	if !reflect.DeepEqual(rounded(got), rounded(want)) {
@@ -164,11 +165,13 @@ func rounded(r Reading) Reading {
 	r.Sessions = slices.Clone(r.Sessions)
 	for i := range r.Sessions {
 		s := &r.Sessions[i]
+		round(&s.Dollars)
 		round(&s.Used)
 		round(&s.ComeTo)
 		round(&s.Main)
 		s.Subagents = slices.Clone(s.Subagents)
 		for j := range s.Subagents {
+			round(&s.Subagents[j].Dollars)
 			round(&s.Subagents[j].Used)
 		}
 	}
@@ -263,13 +266,22 @@ func TestALongRunningSessionUsedEnoughInEachOfTheLastTwoHours(t *testing.T) {
 	}
 }
 
-func TestASessionsKindIsntKnownWithoutWhatAPointIsWorth(t *testing.T) {
-	p := NewPool()
-	p.Spent(Request{At: now.Add(-time.Minute), Session: "api-build", Dollars: 100})
+func TestWithoutWhatAPointIsWorthSessionsAreInOrderOfTheirDollars(t *testing.T) {
+	p, at := NewPool(), now.Add(-time.Minute)
+	p.Spent(Request{At: at, Session: "api-build", Dollars: 10})
+	p.Spent(Request{At: at, Session: "docs-build", Dollars: 5})
+	p.Spent(Request{At: at, Session: "docs-build", Subagent: "b1", Dollars: 10})
+	p.Spent(Request{At: at, Session: "docs-build", Subagent: "b2", Dollars: 20})
 	p.Judge(Capacity{Rate: point, Largest: largest}, now)
 
-	if got := p.useOf("api-build", p.sessions["api-build"]).Kind; got != SessionUnknown {
-		t.Errorf("api-build's kind is %d, want %d", got, SessionUnknown)
+	got := p.Reading()
+
+	want := Reading{Capacity: Capacity{Rate: point, Largest: largest}, Sessions: []SessionUse{
+		{ID: "docs-build", Dollars: 35, Subagents: []SubagentUse{{ID: "b2", Dollars: 20}, {ID: "b1", Dollars: 10}}},
+		{ID: "api-build", Dollars: 10},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Reading() = %+v, want %+v", got, want)
 	}
 }
 
@@ -292,12 +304,13 @@ func TestTheVerdictStandsOnceThePoolHasLeanedOneWayForHalfAnHour(t *testing.T) {
 		{name: "under for 30 minutes", spells: []spell{{31, 0.89}}, want: AdviceRoom},
 		{name: "under for 29 minutes", spells: []spell{{30, 0.89}}},
 		{name: "under by less than the gap", spells: []spell{{60, 0.91}}},
-		{name: "over, wobbling across the gap as it's held", spells: []spell{{10, 1.12}, {5, 1.08}, {5, 1.12}, {11, 1.01}}, want: AdviceEase},
-		{name: "standing over, then wobbling across the gap", spells: []spell{{40, 1.2}, {10, 1.05}, {10, 1.15}, {40, 1.02}}, want: AdviceEase},
-		{name: "standing under, then wobbling across the gap", spells: []spell{{40, 0.8}, {10, 0.95}, {10, 0.85}, {40, 0.98}}, want: AdviceRoom},
-		{name: "over, back to the pace, then over again for 29 minutes", spells: []spell{{40, 1.2}, {1, 0.999}, {30, 1.2}}},
-		{name: "under, back to the pace, then under again for 29 minutes", spells: []spell{{40, 0.8}, {1, 1.001}, {30, 0.8}}},
-		{name: "back to the pace, within the gap the other way", spells: []spell{{40, 1.2}, {60, 0.95}}},
+		{name: "standing over, then a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.09}}},
+		{name: "standing under, then a minute inside the gap", spells: []spell{{40, 0.8}, {1, 0.91}}},
+		{name: "over for 29 minutes since a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.09}, {30, 1.2}}},
+		{name: "over for 30 minutes since a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.09}, {31, 1.2}}, want: AdviceEase},
+		{name: "under for 29 minutes since a minute inside the gap", spells: []spell{{40, 0.8}, {1, 0.91}, {30, 0.8}}},
+		{name: "under for 30 minutes since a minute inside the gap", spells: []spell{{40, 0.8}, {1, 0.91}, {31, 0.8}}, want: AdviceRoom},
+		{name: "wobbling across the gap", spells: []spell{{20, 1.12}, {5, 1.08}, {20, 1.12}, {5, 1.08}, {20, 1.12}}},
 		{name: "straight from over to under", spells: []spell{{40, 1.2}, {30, 0.8}}},
 		{name: "straight from over to under for 30 minutes", spells: []spell{{40, 1.2}, {31, 0.8}}, want: AdviceRoom},
 		{name: "what it can take not known", spells: []spell{{40, 1.2}, {1, none}}},
@@ -411,8 +424,10 @@ func TestRoomIsSaidOnceInEachSpellOfIt(t *testing.T) {
 	p.run(5*time.Hour, use, 4)
 	p.checkAsk(t, "api-build", AdviceNone)
 
-	// Not knowing for a while isn't the pace coming back.
+	// Neither not knowing for a while nor coming inside the gap is the pace coming
+	// back.
 	p.run(time.Hour, use, 0)
+	p.run(time.Hour, use, 2.1)
 	p.run(time.Hour, use, 4)
 	p.checkAsk(t, "api-build", AdviceNone)
 

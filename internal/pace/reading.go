@@ -13,31 +13,34 @@ import (
 type Reading struct {
 	Capacity Capacity
 	Used     float64
-	// Known is false until the pool's week has risen enough to say what a request
-	// is worth. Every use then reads 0.
+	// Known is false until the pool's week has risen enough to say how much of it
+	// a dollar is. Every Used is then 0, whatever the Dollars.
 	Known bool
 	// Advice is AdviceNone until the pool has leaned one way for long enough.
 	Advice Advice
-	// Those that used anything in the hour, the most first.
+	// Those that used anything in the last two hours, which can be nothing in the
+	// last one. The most use first.
 	Sessions []SessionUse
 }
 
 type SessionUse struct {
 	ID, Name string
-	Used     float64
-	Kind     SessionKind
+	// What its requests in the hour would have cost.
+	Dollars float64
+	Used    float64
+	Kind    SessionKind
 	// ComeTo is its share of what the pool can take, all sessions scaled alike. 0
 	// unless it's long-running and the pool's capacity is known.
 	ComeTo float64
 	// The main conversation's own part of Used.
 	Main float64
-	// The most use first.
+	// Those that used anything in the hour, the most first.
 	Subagents []SubagentUse
 }
 
 type SubagentUse struct {
-	ID   string
-	Used float64
+	ID            string
+	Dollars, Used float64
 }
 
 type SessionKind int
@@ -64,12 +67,10 @@ type Telling struct {
 func (p *Pool) Reading() Reading {
 	r := Reading{Capacity: p.capacity, Used: p.used, Known: p.proWeek > 0, Advice: p.advice()}
 	for id, s := range p.sessions {
-		if use := p.useOf(id, s); use.Used > 0 {
-			r.Sessions = append(r.Sessions, use)
-		}
+		r.Sessions = append(r.Sessions, p.useOf(id, s))
 	}
 	slices.SortFunc(r.Sessions, func(a, b SessionUse) int {
-		return cmp.Or(cmp.Compare(b.Used, a.Used), cmp.Compare(a.ID, b.ID))
+		return cmp.Or(cmp.Compare(b.Dollars, a.Dollars), cmp.Compare(a.ID, b.ID))
 	})
 	return r
 }
@@ -105,20 +106,21 @@ func (p *Pool) useOf(id string, s *session) SessionUse {
 	u := SessionUse{ID: id, Name: s.name}
 	var before float64
 	for subagent, spent := range s.spent {
-		used := p.rate(*spent, 0)
-		u.Used += used
-		before += p.rate(*spent, hour)
+		dollars := p.inHour(*spent, 0)
+		u.Dollars += dollars
+		before += p.inHour(*spent, hour)
 		switch {
 		case subagent == "":
-			u.Main = used
-		case used > 0:
-			u.Subagents = append(u.Subagents, SubagentUse{ID: subagent, Used: used})
+			u.Main = p.proWeeks(dollars)
+		case dollars > 0:
+			u.Subagents = append(u.Subagents, SubagentUse{ID: subagent, Dollars: dollars, Used: p.proWeeks(dollars)})
 		}
 	}
+	u.Used = p.proWeeks(u.Dollars)
 	slices.SortFunc(u.Subagents, func(a, b SubagentUse) int {
-		return cmp.Or(cmp.Compare(b.Used, a.Used), cmp.Compare(a.ID, b.ID))
+		return cmp.Or(cmp.Compare(b.Dollars, a.Dollars), cmp.Compare(a.ID, b.ID))
 	})
-	u.Kind = p.kindOf(u.Used, before)
+	u.Kind = p.kindOf(u.Used, p.proWeeks(before))
 	if u.Kind == SessionLongRunning && p.used > 0 {
 		u.ComeTo = u.Used * p.capacity.Rate / p.used
 	}

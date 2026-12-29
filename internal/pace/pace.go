@@ -26,7 +26,7 @@ type judgement struct {
 	proWeek float64
 	// In Pro weeks an hour.
 	used float64
-	// leans is which way the pool has gone since since, however briefly.
+	// leans is which way the pool has been past the gap since since, however briefly.
 	leans Advice
 	since time.Time
 	// When the pool last used all it can take, which ends a spell of room.
@@ -117,7 +117,7 @@ func (p *Pool) Judge(c Capacity, at time.Time) {
 	p.at, p.capacity = at, c
 	p.forget()
 	p.proWeek = p.worth()
-	p.used = p.rate(p.spent, 0)
+	p.used = p.proWeeks(p.inHour(p.spent, 0))
 	if to := p.leaning(); to != p.leans {
 		p.leans, p.since = to, at
 	}
@@ -158,13 +158,17 @@ func (p *Pool) worth() float64 {
 	return p.spent.between(rises[first].at+1, rises[len(rises)-1].at+1).total() / risen
 }
 
-// rate is over the hour that ended ago before the last Judge.
-func (p *Pool) rate(spent sums, ago minute) float64 {
+// inHour is of the hour that ended ago before the last Judge.
+func (p *Pool) inHour(spent sums, ago minute) float64 {
+	to := minuteOf(p.at) - ago
+	return spent.between(to-hour, to).total()
+}
+
+func (p *Pool) proWeeks(dollars float64) float64 {
 	if p.proWeek <= 0 {
 		return 0
 	}
-	to := minuteOf(p.at) - ago
-	return spent.between(to-hour, to).total() / p.proWeek
+	return dollars / p.proWeek
 }
 
 func (p *Pool) paced() bool {
@@ -176,9 +180,9 @@ func (p *Pool) leaning() Advice {
 	switch {
 	case !p.paced():
 		return AdviceNone
-	case p.used > can*(1+gap), p.leans == AdviceEase && p.used > can:
+	case p.used > can*(1+gap):
 		return AdviceEase
-	case p.used < can*(1-gap), p.leans == AdviceRoom && p.used < can:
+	case p.used < can*(1-gap):
 		return AdviceRoom
 	}
 	return AdviceNone
