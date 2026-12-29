@@ -55,26 +55,41 @@ func TestEndedGivesTheRequestsThatEndedSinceTheLastFiledFirst(t *testing.T) {
 	}
 }
 
-func TestEndedReadsNoFurtherBackThanItNeeds(t *testing.T) {
+func TestEndedGivesWhatWasFiledBeforeAnImportsOlderLines(t *testing.T) {
+	_, dir, history := stateDirs(t)
+	now := on(0, 12, 0)
+	date := now.Format(time.DateOnly)
+	imported := make([]ledger.Line, 2000)
+	for i := range imported {
+		imported[i] = tookIn("imported", on(0, 5, 0), time.Second)
+	}
+	holdLines(t, dir, date, tookIn("before the import", on(0, 11, 0), time.Second))
+	holdLines(t, dir, date, imported...)
+	holdLines(t, dir, date, tookIn("since the import", on(0, 11, 30), time.Second))
+
+	got := sessionsOf(endedSince(t.Context(), openedAt(dir, history, now), on(0, 10, 0), now))
+
+	if want := []string{"since the import", "before the import"}; !slices.Equal(got, want) {
+		t.Errorf("Ended() gives %q, want %q", got, want)
+	}
+}
+
+func TestEndedDecodesNoLineOfAnHourOrMoreBeforeItNeeds(t *testing.T) {
 	log := logstest.Capture(t)
 	_, dir, history := stateDirs(t)
 	now := on(0, 12, 0)
 	date := now.Format(time.DateOnly)
-	appendTo(t, dir, "requests-"+date+".jsonl", "not a line\n")
-	lines := make([]ledger.Line, 1000)
-	for i := range lines {
-		lines[i] = tookIn("earlier", on(0, 9, 0), time.Second)
-	}
-	holdLines(t, dir, date, append(lines, tookIn("wanted", on(0, 11, 0), time.Second))...)
+	undecodable := `{"at":"` + on(0, 9, 0).UTC().Format(time.RFC3339Nano) + `",` + "\n"
+	appendTo(t, dir, "requests-"+date+".jsonl", undecodable)
+	holdLines(t, dir, date, tookIn("wanted", on(0, 11, 0), time.Second))
 	l := openedAt(dir, history, now)
+	unread := []string{"level=WARN", `msg="request ledger lines unread"`, "lines=1"}
 
-	if got := sessionsOf(endedSince(t.Context(), l, on(0, 10, 0), now)); !slices.Equal(got, []string{"wanted"}) {
-		t.Errorf("Ended() gives %q, want the one that ended since", got)
+	if got := sessionsOf(endedSince(t.Context(), l, on(0, 10, 1), now)); !slices.Equal(got, []string{"wanted"}) || log.Has(unread...) {
+		t.Errorf("Ended() gives %q, and the log reads\n%s\nwant the one that ended since, and nothing of the line an hour earlier", got, log)
 	}
-	if unread := []string{"level=WARN", `msg="request ledger lines unread"`}; log.Has(unread...) {
-		t.Errorf("log reads\n%s\nwant nothing of the day's first line, as a thousand that ended before it's needed come after it", log)
-	} else if endedSince(t.Context(), l, on(0, 8, 0), now); !log.Has(append(unread, "lines=1")...) {
-		t.Errorf("log reads\n%s\nwant the first line told of once it's read", log)
+	if endedSince(t.Context(), l, on(0, 10, 0), now); !log.Has(unread...) {
+		t.Errorf("log reads\n%s\nwant the line told of once it's decoded", log)
 	}
 }
 
@@ -113,6 +128,7 @@ func TestEndedGivesALineThatSaysWhoseItWasAndPricesAsItsOwn(t *testing.T) {
 	_, dir, history := stateDirs(t)
 	now := on(0, 12, 0)
 	plain := tookIn("one", on(0, 11, 0), time.Second)
+	plain.Account = "work"
 	plain.Name, plain.Pool, plain.AgentID = "API build", "b2n8", "a1"
 	inTheUS, check, unmetered, unknown := plain, plain, plain, plain
 	inTheUS.Shape.InferenceGeo = "us"
@@ -131,7 +147,7 @@ func TestEndedGivesALineThatSaysWhoseItWasAndPricesAsItsOwn(t *testing.T) {
 	}
 	for i, line := range got {
 		want := filed[i]
-		if line.Session != want.Session || line.Name != want.Name || line.Pool != want.Pool || line.AgentID != want.AgentID || line.Kind != want.Kind ||
+		if line.Session != want.Session || line.Name != want.Name || line.Pool != want.Pool || line.Account != want.Account || line.AgentID != want.AgentID || line.Kind != want.Kind ||
 			!line.EndedAt().Equal(want.EndedAt()) {
 			t.Errorf("Ended() gives %+v, want whose %+v was", line, want)
 		}

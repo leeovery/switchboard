@@ -88,7 +88,7 @@ func (p *Pool) Reading() Reading {
 // counts as told.
 func (p *Pool) Ask(id string, at time.Time) (Telling, bool) {
 	advice, before := p.advice(), p.told[id]
-	if advice == AdviceNone || at.Sub(before.last) < apart || advice == AdviceRoom && p.toldOfRoom(before) {
+	if advice == AdviceNone || at.Sub(p.at) > fresh || at.Sub(before.last) < apart || advice == AdviceRoom && p.toldOfRoom(before) {
 		return Telling{}, false
 	}
 	s, ok := p.sessions[id]

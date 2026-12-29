@@ -54,11 +54,7 @@ func TestAClientWhoseRequestTheRouterClosedUnreadFindsItNotRunning(t *testing.T)
 }
 
 func TestARouterClosingEachConnectionAsItAcceptsItIsNotRunningToItsClient(t *testing.T) {
-	dir, err := os.MkdirTemp("", "sb")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := shortDir(t)
 	path := filepath.Join(dir, "control.sock")
 	ln, err := net.Listen("unix", path)
 	if err != nil {

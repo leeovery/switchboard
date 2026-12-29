@@ -121,7 +121,13 @@ func (ps *paces) reading(pool string) (r pace.Reading, until time.Time) {
 	return r, until
 }
 
-func (ps *paces) ask(pool, session string, now time.Time) (t pace.Telling, tell bool) {
-	ps.in(pool, func(p *poolPace) { t, tell = p.Ask(session, now) })
+// Nothing is told from until on, as a true answer counts as told. The time is
+// read with the lock held, so waiting for it counts.
+func (ps *paces) ask(pool, session string, until time.Time, now func() time.Time) (t pace.Telling, tell bool) {
+	ps.in(pool, func(p *poolPace) {
+		if at := now(); at.Before(until) {
+			t, tell = p.Ask(session, at)
+		}
+	})
 	return t, tell
 }

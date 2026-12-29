@@ -86,12 +86,29 @@ func (s *state) forgetMoved(was, now *poolTable) {
 // rise is a share of the window. Only the shared week counts. s.mu must be
 // held, the pools regrouped.
 func (s *state) rose(in placing, id, key string, rise float64, at time.Time) {
-	pool, placed := in(id)
-	if key == s.policy.Perishable && placed {
-		weeks := rise * s.sizes[id]
+	pool, size, counts := s.countsIn(in, id)
+	if key == s.policy.Perishable && counts {
+		weeks := rise * size
 		s.days[pool] = s.days[pool].Rose(weeks, at)
 		s.paces.rose(pool, weeks, at)
 	}
+}
+
+// An account's use counts for the pool it was in, by its size. It reports false
+// for one in no pool then, or with no size, as it's configured no more or is in
+// no pool now. s.mu must be held.
+func (s *state) countsIn(in placing, id string) (pool string, size float64, counts bool) {
+	pool, placed := in(id)
+	size = s.sizes[id]
+	return pool, size, placed && size > 0
+}
+
+// Whether seed counted the account's rises then, so what it spent counts too.
+func (s *state) counted(id string, at time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, _, counts := s.countsIn(s.inAt(at), id)
+	return counts
 }
 
 // It reports false for an account in no pool.

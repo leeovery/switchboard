@@ -9,7 +9,8 @@ import (
 )
 
 // Pool is one pool's use and the verdict on it. A caller sharing one between
-// goroutines holds a lock of its own for every method.
+// goroutines holds a lock of its own for every method. Its times are the wall
+// clock's: the monotonic clock leaves out a Mac's sleep.
 type Pool struct {
 	// In dollars, and in Pro weeks.
 	spent, risen sums
