@@ -8,6 +8,7 @@ import (
 	"github.com/leeovery/switchboard/internal/export"
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/logs"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/status"
 )
 
@@ -30,6 +31,7 @@ func everyKind(one, other string) []kindOfEvent {
 		{event: status.Event{Kind: status.EventRoom, Account: one, Windows: []string{"five_hour"}}},
 		{event: status.Event{Kind: status.EventPin, Account: other, Accounts: []string{other, one}, By: "cli"}, namesPool: true},
 		{event: status.Event{Kind: status.EventAuto, Accounts: []string{other, one}, By: "dashboard"}, namesPool: true},
+		{event: status.Event{Kind: status.EventPaced, Session: session, Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078}, namesPool: true},
 		{event: status.Event{Kind: status.EventRestart, Reason: status.RestartForConfig}},
 		{event: status.Event{Kind: status.EventHealth, Reason: "most requests failing"}},
 	}
@@ -102,8 +104,8 @@ func TestAnEventMovedToPoolsReadsInTheFirstPool(t *testing.T) {
 			t.Errorf("the %s event, naming pool %q, is in %q, the config's first, want the first moved, %q, alone", e.Kind, e.Pool, client, first)
 		}
 	}
-	if read != 4 {
-		t.Errorf("read %d events of the kinds that name their pool, want the day's four", read)
+	if read != 5 {
+		t.Errorf("read %d events of the kinds that name their pool, want the day's five", read)
 	}
 }
 

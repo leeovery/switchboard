@@ -28,6 +28,7 @@ switchboard events --json | tail -1 \
 |---|---|
 | `started` | A session went to an account for the first time. |
 | `moved` | A session moved to another account. |
+| `paced` | A long-running session was told to ease off, or that there's room for more. |
 | `pressure` | An account came under pressure. |
 | `cap` | A window of an account reached its reserve. |
 | `limit` | An account reached its limit. |
@@ -59,7 +60,7 @@ switchboard events --json | tail -1 \
 | `account` | string | The account the event befell. |
 | `accounts` | list of strings | On a pool's `pin` or `auto`, the accounts its pin names, in the config order. |
 | `pool` | string | The id of the pool the event is of. |
-| `session` | string | The session that started or moved, or whose own pin changed. |
+| `session` | string | The session that started, moved or was told a pace, or whose own pin changed. |
 | `model` | string | The model whose requests started or moved. |
 | `dir` | string | The directory the session ran in, with your home as `~`. |
 | `project` | string | The repository that directory is in, as the [request ledger](ledger.md) gives it. |
@@ -79,6 +80,7 @@ switchboard events --json | tail -1 \
 | Kind | `pool` is |
 |---|---|
 | `started` and `moved` | The pool the request of the session was routed within |
+| `paced` | The pool whose pace the session was told |
 | `pin` and `auto`, for a pool | The pool whose pin was set or cleared |
 | `pin` and `auto`, for one session | The pool the session pin was set or cleared in |
 | Any other kind | Left out |
@@ -143,8 +145,12 @@ Once the move is done, an event of these kinds without a pool is in the first po
 | `family` | string | On `refused`, if the API refused the request rather than the token, the model family it bars. |
 | `move` | boolean | On `pin`, set if the pin moves the running sessions too. |
 | `force` | boolean | On `pin` and `auto`, set if the pin cleared the pin of every session. |
+| `advice` | string | On `paced`, what the session was told: `ease`, to ease off, or `room`, that there's room for more. |
+| `used` | number | On `paced`, the use of the session in the last hour, as a share of an account. `0.0095` is 0.95%. |
+| `come_to` | number | On `paced`, the use an hour the session was told to come to, as a share of an account. |
 | `by` | string | What set or cleared a pin: `cli`, `dashboard` or `router`. |
 
+- **`used` and `come_to`** are shares of the largest account in the pool, by plan size.
 - **`force`** clears only the session pins in its own pool, if there are pools.
 - **`by` is `router`** on an `auto` event for a pool pin the router dropped as the pools changed.
   That happens if its accounts left the pool, the pool went, or a later pin replaced it.

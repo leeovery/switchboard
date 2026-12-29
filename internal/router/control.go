@@ -286,6 +286,19 @@ func (r *Router) Control() http.Handler {
 		}
 		writeJSON(w, r.windowHistory(asked, rd))
 	}))
+	mux.HandleFunc("GET /pace", r.forPool(func(w http.ResponseWriter, _ *http.Request, rd poolRead) {
+		writeJSON(w, r.pacing.reading(rd))
+	}))
+	mux.HandleFunc("POST /pace/told", func(w http.ResponseWriter, req *http.Request) {
+		// The request's context can't say that the hook has given up: net/http looks
+		// for its connection closing only once this is called.
+		told, tell := r.pacing.tell(req.URL.Query().Get("session"), untilIn(req.URL.Query()))
+		if !tell {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		writeJSON(w, told)
+	})
 	mux.HandleFunc("GET /stream", r.forPool(r.serveStream))
 	mux.HandleFunc("GET /import", r.serveImportRunning)
 	mux.HandleFunc("POST /import", r.serveImport)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/claude"
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/prose"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
@@ -182,6 +183,8 @@ func (d detailing) headline() status.Words {
 			return clause("the router is healthy again")
 		}
 		return clause("the router turned unhealthy")
+	case status.EventPaced:
+		return slices.Concat(id, clause(" "+paceTold(e)))
 	}
 	return slices.Concat(who, clause(" "+KindWord(e.Kind)))
 }
@@ -242,6 +245,8 @@ func (d detailing) happened() []DetailItem {
 		items.add("put off", saidWords(restartHeld(e)))
 	case status.EventHealth:
 		items.add("why", saidWords(prose.Clean(e.Reason)))
+	case status.EventPaced:
+		items = d.paced()
 	}
 	return items
 }
@@ -282,6 +287,21 @@ func (d detailing) pinned() itemList {
 	} else {
 		items.add("set from", saidWords(setFrom[e.By]))
 	}
+	return items
+}
+
+func (d detailing) paced() itemList {
+	e := d.event
+	comeTo := "ease to"
+	if e.Advice == pace.AdviceRoom {
+		comeTo = "go up to"
+	}
+	var items itemList
+	items.add("session", d.sessionWords())
+	items.add("project", valued(projectNamedAlone(d.row.Project)))
+	items.add("pool", valued(prose.Clean(d.fact.pool)))
+	items.add("used", valued(accountAnHour(e.Used)))
+	items.add(comeTo, valued(accountAnHour(e.ComeTo)))
 	return items
 }
 

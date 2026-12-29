@@ -12,6 +12,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/claude"
 	"github.com/leeovery/switchboard/internal/config"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/status"
 )
@@ -387,6 +388,49 @@ func TestALimitReachedAgainWhoseEventIsNoLongerKeptIsDropped(t *testing.T) {
 	got := r.events()
 	if !reflect.DeepEqual(got[1:], before[:len(before)-1]) || got[0].Kind != status.EventMoved || got[0].Limit != 0 {
 		t.Errorf("events() = %+v, want them as they were, but for the move, counted in no limit: %+v", got, before)
+	}
+}
+
+func TestSessionsToldTheirPacePushNoOtherEventOutOfThoseKept(t *testing.T) {
+	type heard struct {
+		event Event
+		times int
+	}
+	limit := heard{LimitReached{Account: "work", Windows: []string{"5h"}, Until: start.Add(time.Hour), Limit: 1}, 1}
+	paced := func(times int) heard {
+		return heard{Paced{Session: "one", Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078}, times}
+	}
+	others := func(times int) heard { return heard{RestartDue{Reason: "upgraded"}, times} }
+	tests := []struct {
+		name  string
+		heard []heard
+		kept  int
+		limit bool
+	}{
+		{name: "sixty told after a limit", heard: []heard{limit, paced(60)}, kept: 61, limit: true},
+		{name: "ninety-nine told after it", heard: []heard{limit, paced(99)}, kept: 100, limit: true},
+		{name: "a hundred told after it", heard: []heard{limit, paced(100)}, kept: 100},
+		{name: "forty-nine others after it, among those told", heard: []heard{paced(5), limit, paced(20), others(49), paced(10)}, kept: 85, limit: true},
+		{name: "fifty others after it, among those told", heard: []heard{paced(5), limit, paced(20), others(50), paced(10)}, kept: 80},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newTestRouter(t, at(start), &stubProber{})
+			for _, h := range tt.heard {
+				for range h.times {
+					r.recent.hear(h.event)
+				}
+			}
+			kept := r.Status().Events
+			if limited := slices.ContainsFunc(kept, func(e status.Event) bool { return e.Kind == status.EventLimit }); limited != tt.limit || len(kept) != tt.kept {
+				t.Errorf("the document has %d events, the limit among them %t, want %d, %t", len(kept), limited, tt.kept, tt.limit)
+			}
+			for i, e := range kept {
+				if want := kept[0].ID - i; e.ID != want {
+					t.Fatalf("event %d back has the id %d, want %d, with none left out", i, e.ID, want)
+				}
+			}
+		})
 	}
 }
 

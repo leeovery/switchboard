@@ -1,4 +1,4 @@
-package sessionhook_test
+package hooks_test
 
 import (
 	"os"

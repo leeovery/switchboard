@@ -61,6 +61,12 @@ func (s usageSource) Read(ctx context.Context, r status.Read) (status.Document, 
 	return doc, router.Health{}, err
 }
 
+// The router leaves the margin out, as working it out for every document it
+// builds would cost too much.
+func (a *app) toPrint(doc status.Document) status.Document {
+	return doc.WithMargin(a.Now(), claude.Policy())
+}
+
 type routerRead struct {
 	doc      status.Document
 	health   router.Health

@@ -30,6 +30,7 @@ var (
 	ErrNoHistory = errors.New("the router can't be asked for a window's history")
 	ErrNoStream  = errors.New("the router can't be asked for its request stream")
 	ErrNoImport  = errors.New("the router can't be asked to import")
+	ErrNoPace    = errors.New("the router can't be asked for the pool's pace")
 )
 
 type ExportUnderWay struct {
@@ -44,6 +45,8 @@ const (
 	clientTimeout  = 5 * time.Second
 	refreshTimeout = refreshWait + clientTimeout
 	restartTimeout = checkTimeout + clientTimeout
+	// A hook asks at every tool call, and the session waits on it.
+	toldTimeout = 250 * time.Millisecond
 	// A router writes a few kilobytes at most. The rest is room for fields to
 	// come.
 	streamLineMost = 1 << 20
@@ -244,20 +247,50 @@ func (c *Client) History(ctx context.Context, window string, step time.Duration)
 	var h History
 	query := url.Values{"window": {window}, "step": {step.String()}}
 	err := c.call(ctx, clientTimeout, http.MethodGet, c.inPool("/history", query), nil, &h)
-	if d, ok := errors.AsType[declined](err); ok && d.status == http.StatusNotFound && d.reason == "" {
-		return History{}, fmt.Errorf("%w: %w", ErrNoHistory, err)
-	}
-	if err != nil {
+	if err = unknownPath(err, ErrNoHistory); err != nil {
 		return History{}, err
 	}
 	return h, nil
+}
+
+func (c *Client) Pace(ctx context.Context) (status.Pace, error) {
+	var p status.Pace
+	if err := unknownPath(c.call(ctx, clientTimeout, http.MethodGet, c.inPool("/pace", nil), nil, &p), ErrNoPace); err != nil {
+		return status.Pace{}, err
+	}
+	return p, nil
+}
+
+func (c *Client) PaceInEveryPool(ctx context.Context) ([]status.Pace, error) {
+	h, err := c.Health(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return inEveryPool(ctx, c, h, (*Client).Pace)
+}
+
+// PaceTold gives what the session is to be told now, and counts it as told. It
+// reports false if that's nothing.
+func (c *Client) PaceTold(ctx context.Context, session string) (status.PaceTold, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, toldTimeout)
+	defer cancel()
+	until, _ := ctx.Deadline()
+	var told status.PaceTold
+	err := c.ask(ctx, http.MethodPost, pathOf("/pace/told", url.Values{"session": {session}, untilQuery: {untilSaid(until)}}), nil, &told)
+	if d, ok := errors.AsType[declined](err); ok && d.status == http.StatusNoContent {
+		return status.PaceTold{}, false, nil
+	}
+	if err = unknownPath(err, ErrNoPace); err != nil {
+		return status.PaceTold{}, false, err
+	}
+	return told, true, nil
 }
 
 // Import waits as long as ctx lets it, as it takes longer the more history
 // there is.
 func (c *Client) Import(ctx context.Context) (Imported, error) {
 	var imported Imported
-	if err := noImport(c.ask(ctx, http.MethodPost, "/import", nil, &imported)); err != nil {
+	if err := unknownPath(c.ask(ctx, http.MethodPost, "/import", nil, &imported), ErrNoImport); err != nil {
 		return Imported{}, err
 	}
 	return imported, nil
@@ -265,15 +298,16 @@ func (c *Client) Import(ctx context.Context) (Imported, error) {
 
 func (c *Client) ImportRunning(ctx context.Context) (bool, error) {
 	var running importRunning
-	if err := noImport(c.call(ctx, clientTimeout, http.MethodGet, "/import", nil, &running)); err != nil {
+	if err := unknownPath(c.call(ctx, clientTimeout, http.MethodGet, "/import", nil, &running), ErrNoImport); err != nil {
 		return false, err
 	}
 	return running.Running, nil
 }
 
-func noImport(err error) error {
+// unknownPath adds no to an answer from a router that doesn't know the path.
+func unknownPath(err, no error) error {
 	if d, ok := errors.AsType[declined](err); ok && d.status == http.StatusNotFound && d.reason == "" {
-		return fmt.Errorf("%w: %w", ErrNoImport, err)
+		return fmt.Errorf("%w: %w", no, err)
 	}
 	return err
 }
@@ -306,10 +340,7 @@ func (c *Client) openStream(ctx context.Context, cancel context.CancelFunc) (*ht
 		}
 		return nil, fmt.Errorf("ask the router: no answer within %v", clientTimeout)
 	}
-	if d, ok := errors.AsType[declined](err); ok && d.status == http.StatusNotFound && d.reason == "" {
-		return nil, fmt.Errorf("%w: %w", ErrNoStream, err)
-	}
-	return resp, err
+	return resp, unknownPath(err, ErrNoStream)
 }
 
 func readStream(ctx context.Context, body io.Reader, events chan<- StreamEvent) {

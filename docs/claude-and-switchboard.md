@@ -40,6 +40,8 @@ switchboard pin q4tx \
 - Claude names accounts to you by their labels, such as `work`, and gives commands the ids.
 - When you ask for a long job paced to a reset, Claude works through it by the rate and run-out
   that switchboard reports.
+- While a pool is used too fast or too slowly, Claude in each long-running session is told, at most
+  once an hour, and what to come to. See [Pace](pace.md).
 - Claude looks back with `sessions`, `requests`, `history` and `events`. It sees your sessions,
   their requests and what they were worth at API prices.
 - When you ask, Claude pins new sessions to an account, moves running sessions there, or moves one
@@ -57,30 +59,31 @@ switchboard pin q4tx \
 - `setup` also adds a hook that runs as every session starts or resumes. If the session didn't
   start through switchboard, the hook shows you a line saying so. The desktop app and an editor's
   own Claude Code are two such cases.
-- Claude isn't told, because a hook message to Claude would go into every prompt of a headless
-  `claude -p` run.
+- Claude isn't told of that, because a hook message to Claude would go into every prompt of a
+  headless `claude -p` run.
 - A move costs a cold cache: the first turn on the new account costs about 40 times a warm turn.
 
 ## Reference
 
-These are the verbs for agents. Off a terminal, such as in Claude's Bash tool, `status`, `sessions`,
-`requests`, `history` and `events` print JSON with no flag. `--pretty` prints the text instead.
-`status --session` prints a label unless you add `--json`, and `pin` prints a line of text.
+These are the verbs for agents. Off a terminal, such as in Claude's Bash tool, `status`, `pace`,
+`sessions`, `requests`, `history` and `events` print JSON with no flag. `--pretty` prints the text
+instead. `status --session` prints a label unless you add `--json`, and `pin` prints a line of text.
 
 | Command | What Claude gets |
 |---|---|
-| `switchboard status` | Every account's windows: use, pace, resets, and what keeps the account back. |
+| `switchboard status` | Every account's windows: use, even pace, resets, and what keeps the account back. |
 | `switchboard status --session <id>` | The label of the account the session is on. Add `--json` for JSON. |
 | `switchboard status --refresh` | A fresh probe of each account that can take no request, after you reset a limit by hand on claude.ai. |
+| `switchboard pace` | How fast the pool is used, against the most it can take, and by which session. |
 | `switchboard sessions [<id>]` | Today's sessions, or one session's page with its turns. |
 | `switchboard requests` | Today's requests, one JSON object a line. `--since` reaches further back. |
 | `switchboard history` | The last 30 days, summed up and priced against the plans. |
 | `switchboard events` | What the router decided and noticed: moves, limits, pins and refusals. |
 | `switchboard pin <id>` | Sends new sessions to that account. `--move` and `--session` move running ones. |
 
-Each command prints what the matching dashboard view draws, built by the same code, so the two
-never disagree. Every flag is in [Commands](commands.md), and every JSON field is in
-[Reference](reference.md). If a session says it isn't going through switchboard, see
+If a command has a matching dashboard view, the same code builds both, so the two never disagree.
+Every flag is in [Commands](commands.md), and every JSON field is in [Reference](reference.md). If a
+session says it isn't going through switchboard, see
 [Troubleshooting](troubleshooting/claude-link.md).
 
 ## Related

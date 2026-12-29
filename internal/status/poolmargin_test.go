@@ -1,6 +1,7 @@
 package status_test
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
@@ -241,5 +242,41 @@ func TestAMomentUnderAnotherPolicyPlaysItsMarginAgain(t *testing.T) {
 
 	if got := played(); got != 2 {
 		t.Errorf("the margin was played %d times, want twice, once for each policy", got)
+	}
+}
+
+func TestADocumentPrintedGivesItsPoolsMarginAsFractions(t *testing.T) {
+	runsOut := built.Add(5 * day)
+	tests := []struct {
+		name   string
+		margin forecast.Margin
+		want   string
+	}{
+		{name: "lasting 15% busier", margin: forecast.Margin{Kind: forecast.MarginLasts, Spare: 15}, want: `{"lasts":true,"spare":0.15}`},
+		{name: "lasting, but not a step busier", margin: forecast.Margin{Kind: forecast.MarginLasts}, want: `{"lasts":true,"spare":0}`},
+		{
+			name: "lasting at 20% less", margin: forecast.Margin{Kind: forecast.MarginRunsOut, RunsOut: runsOut, Less: 20},
+			want: `{"lasts":false,"runs_out":"` + runsOut.Format(time.RFC3339) + `","less":0.2}`,
+		},
+		{
+			name: "not lasting at 50% less", margin: forecast.Margin{Kind: forecast.MarginRunsOut, RunsOut: runsOut},
+			want: `{"lasts":false,"runs_out":"` + runsOut.Format(time.RFC3339) + `"}`,
+		},
+		{name: "with none to say", want: "null"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status.MarginIs(t, tt.margin)
+			doc := sharing().WorkedOut(policy)
+			if doc.Margin != nil {
+				t.Errorf("WorkedOut() gives the margin %+v, want none until it's printed", doc.Margin)
+			}
+
+			got, err := json.Marshal(doc.WithMargin(built, policy).Margin)
+
+			if err != nil || string(got) != tt.want {
+				t.Errorf("WithMargin() gives %s, %v, want %s", got, err, tt.want)
+			}
+		})
 	}
 }

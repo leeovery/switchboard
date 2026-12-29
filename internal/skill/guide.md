@@ -12,9 +12,10 @@ The accounts can be split into pools. A session started inside a pool's director
 worktree of a repository inside them, is routed across that pool's accounts alone, and one started
 outside every fence across the unfenced pool's.
 A session started through switchboard has its pool's id in `$SWITCHBOARD_POOL`: pass
-`--pool "$SWITCHBOARD_POOL"` to every `status`, `usage`, `sessions`, `requests`, `history`,
-`events` and `pin`, so you read and act on your own pool, named explicitly. It's empty with a
-config without pools or in a session not started through switchboard, and `--pool ""` is no flag.
+`--pool "$SWITCHBOARD_POOL"` to every `status`, `usage`, `pace`, `sessions`, `requests`,
+`history`, `events` and `pin`, so you read and act on your own pool, named explicitly. It's empty
+with a config without pools or in a session not started through switchboard, and `--pool ""` is no
+flag.
 `switchboard pool` lists the pools, their directories and accounts. A pool since removed, or another
 Mac's brought in by `import`, keeps its history: `requests`, `history`, `sessions` and `events`
 read it with `--pool` and its id.
@@ -22,12 +23,12 @@ read it with `--pool` and its id.
 - To find the account a session is on, run `switchboard status --session <id>`. Your own session's
   id is in `$CLAUDE_CODE_SESSION_ID`, and Claude Code's `/status` shows a session's id.
 
-`status`, `usage`, `sessions`, `requests`, `history` and `events` print JSON in your Bash tool, as
-anywhere their output isn't a terminal, with no flag. `status --session <id>` alone doesn't: it
-prints the account's label there too, for a statusline, and JSON, the account by its id, only with
-`--json`. Just after an upgrade that made the account ids, the commands that read the history may
-say it waits on its move onto them: `switchboard status` says what holds the move up, and they work
-once it's done.
+`status`, `usage`, `pace`, `sessions`, `requests`, `history` and `events` print JSON in your Bash
+tool, as anywhere their output isn't a terminal, with no flag. `status --session <id>` alone
+doesn't: it prints the account's label there too, for a statusline, and JSON, the account by its
+id, only with `--json`. Just after an upgrade that made the account ids, the commands that read the
+history may say it waits on its move onto them: `switchboard status` says what holds the move up,
+and they work once it's done.
 
 - To see every account's usage, run `switchboard status`. It prints the status document: each
   account's windows, with how much of each is used, as a fraction, and when it resets; each window's
@@ -47,7 +48,11 @@ once it's done.
   next, the router's health, and, where the config's `[export] dir` names a folder, how the router's
   hourly export of the history into it stands: when one last succeeded, why the last failed, in
   plain words, and when the one under way began, as one waiting on macOS asking the user to allow it
-  waits.
+  waits. `demand` gives the pool's pace over the last 24 hours, its `day` in Pro weeks an hour, 10
+  to an Ultra account and 5 to a Max one, so 0.32 is 3.2% of an Ultra account an hour. `margin`
+  says whether the pool lasts the week ahead at that pace: `lasts` with `spare`, how much more it
+  could be used and still last, or `runs_out`, when nothing has room left, with `less`, how much
+  less use would last, left out if not even half would.
 - After a limit is reset by hand on claude.ai, run `switchboard status --refresh`, which has the
   router first probe each account that can take no request, however lately it read it, but never
   twice in a minute, so it sees the reset.
@@ -69,8 +74,14 @@ once it's done.
   worked in, whether there are as many accounts as the use needs, or with `--windows`, each window's
   readings; or
   `switchboard events`, the router's events, a JSON object a line: sessions started and moved,
-  limits, caps, refusals, holds, primes and pins. `--since` reaches back to a day, a time today or
-  a while ago: `2026-10-01`, `14:00`, `2d`.
+  limits, caps, refusals, holds, primes, pins, and the paces sessions were told. `--since` reaches
+  back to a day, a time today or a while ago: `2026-10-01`, `14:00`, `2d`.
+- To see how fast the pool is used against the most it can take, run `switchboard pace`: its use
+  over the last hour, `used`, and what it `can_take`, each a share of its largest account an hour,
+  and every session that used anything. While the pool is more than 10% off what it can take,
+  `advice` says which way, `ease` or `room`, and each long-running session has `come_to`, its share
+  of what the pool can take. On pace, neither is there. `--session <id>` splits one session by
+  subagent, and `--since` shows who used what over longer. See Pace, below.
 - `switchboard usage` is the user's printout of every account's windows, and `switchboard dashboard`
   their live dashboard, of one pool: the pool the verbs act on, or with `--pool <id>` that pool,
   `P` turning to the next. Point the user to them when they want to look, rather than running them;
@@ -85,6 +96,24 @@ once it's done.
   `pin auto --force` clears the own pins of the pool's sessions too.
 - To read the router's log, which says why each request went to its account, run
   `switchboard logs`.
+
+Pace: the sessions of a pool share its accounts' weeks, and the aim is to use every week in full by
+its reset, with never a time when nothing has room. While the pool is used too fast or too slowly, a
+hook gives a long-running session a line that starts `Switchboard: the pool is being used at`, at
+most once an hour. It says what this session used, and what to come to, and every long-running
+session is asked for the same proportion.
+
+- To ease off, let the subagents that are running finish and don't replace them all, or make the
+  next ones cheaper, with a smaller model or lower effort. Never stop work halfway.
+- With room for more, bring forward work already planned. Never invent work to fill it.
+- Where the user has said otherwise in this session, the user's word wins.
+- Run `switchboard pace` unasked at two moments: to choose what to cut, as `--session` with your own
+  id shows which subagent is heavy, and before starting a batch of subagents, to see there's room
+  for it.
+
+`status` and `pace` can differ: `demand` and `margin` go by the last 24 hours, and `pace` by the
+last hour, so a burst shows in `pace` first. Pace is of the shared week alone: watch the 5-hour
+window and a model's own week in `status`.
 
 A move to another account costs one slower turn while the cache rebuilds there. A Claude Opus 5.6,
 Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Fable 5.2 or Claude Haiku 5.5 session that moves also

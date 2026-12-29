@@ -152,13 +152,13 @@ type hookedMsg struct {
 	said setup.Said
 }
 
-// The step is under way till the hook is installed, so Skill doesn't write before it has.
+// The step is under way till the hooks are installed, so Skill doesn't write before they are.
 func (m Model) ending() (Model, tea.Cmd) {
 	m.walk = m.walk.keeping()
 	m.linkEnded, m.walk.done = true, false
 	steps := m.steps
 	return m, m.jobs.write(m.walk.keep(func(context.Context) tea.Msg {
-		return hookedMsg{said: steps.SessionHook()}
+		return hookedMsg{said: steps.Hooks()}
 	}))
 }
 

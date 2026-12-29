@@ -25,7 +25,7 @@ const (
 var (
 	linkRow       = setup.Said{Mark: setup.Done, Label: "Link", Detail: "~/.local/share/switchboard/bin/claude → switchboard"}
 	shellThrough  = setup.Said{Mark: setup.Done, Label: "Your shell", Detail: "runs switchboard's claude: asked just now, as a new terminal starts it"}
-	hookInstalled = setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "Claude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json"}
+	hookInstalled = setup.Said{Mark: setup.Done, Label: "Hooks", Detail: "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · ~/.claude/settings.json"}
 	linkThrough   = setup.LinkFound{Made: setup.LinkCreated, Said: []setup.Said{linkRow}, Shell: setup.ShellFound{Situation: setup.Through, Said: shellThrough}}
 	linkLeft      = situated(setup.OfferLine, "runs Claude Code's own claude, ~/.local/bin/claude, so its sessions aren't routed")
 	errNoLink     = errors.New("make switchboard's bin directory: mkdir ~/.local/share/switchboard: permission denied")
@@ -159,7 +159,7 @@ func TestWhileTheShellIsAskedAgainThePageSaysSoUnderTheLinksRow(t *testing.T) {
 	}
 }
 
-func TestTheShellRunningSwitchboardsClaudeIsDoneOnceTheSessionHookIsInstalled(t *testing.T) {
+func TestTheShellRunningSwitchboardsClaudeIsDoneOnceTheHooksAreInstalled(t *testing.T) {
 	h := newHarness(t, dashboard.SetupLink)
 	hooking := h.update(linkedMsg{found: linkThrough})
 	wantRows(t, h.rows(), map[int]string{
@@ -177,7 +177,7 @@ func TestTheShellRunningSwitchboardsClaudeIsDoneOnceTheSessionHookIsInstalled(t 
 		36: keyLine("", skillRight),
 	})
 	if h.steps.hooks != 1 {
-		t.Errorf("the session hook was installed %d times, want once", h.steps.hooks)
+		t.Errorf("the hooks were installed %d times, want once", h.steps.hooks)
 	}
 }
 
@@ -235,7 +235,7 @@ func TestByHandTheShellsRowSaysTheSituationInSetupsWords(t *testing.T) {
 	}
 }
 
-func TestUnreachedTheStepEndsAtOnceTheSessionHookInstalled(t *testing.T) {
+func TestUnreachedTheStepEndsAtOnceTheHooksInstalled(t *testing.T) {
 	tests := []struct {
 		name  string
 		found setup.LinkFound
@@ -256,7 +256,7 @@ func TestUnreachedTheStepEndsAtOnceTheSessionHookInstalled(t *testing.T) {
 			h.steps.found = tt.found
 			h.start()
 			if h.steps.hooks != 1 {
-				t.Errorf("the session hook was installed %d times as Link answered, before any key, want once", h.steps.hooks)
+				t.Errorf("the hooks were installed %d times as Link answered, before any key, want once", h.steps.hooks)
 			}
 			wantRows(t, h.rows(), map[int]string{
 				6:  linkPurpose,
@@ -275,7 +275,7 @@ func TestUnreachedTheStepEndsAtOnceTheSessionHookInstalled(t *testing.T) {
 				t.Errorf("enter reaches %s, want the Skill", got.Title())
 			}
 			if h.steps.hooks != 1 || len(h.steps.askedOf) != 0 {
-				t.Errorf("the session hook was installed %d times, the shell asked again %d; want once, and never", h.steps.hooks, len(h.steps.askedOf))
+				t.Errorf("the hooks were installed %d times, the shell asked again %d; want once, and never", h.steps.hooks, len(h.steps.askedOf))
 			}
 		})
 	}
@@ -349,7 +349,7 @@ func TestCAndDCopyTheLineAndTheDirectoryWhole(t *testing.T) {
 	}
 }
 
-func TestEnterLeavesTheClaudeLinkStepInstallingTheSessionHookOnceBeforeTheSkill(t *testing.T) {
+func TestEnterLeavesTheClaudeLinkStepInstallingTheHooksOnceBeforeTheSkill(t *testing.T) {
 	tests := []struct {
 		name  string
 		found setup.LinkFound
@@ -380,11 +380,11 @@ func TestEnterLeavesTheClaudeLinkStepInstallingTheSessionHookOnceBeforeTheSkill(
 				t.Errorf("enter reaches %s, want the Skill", got.Title())
 			}
 			if h.steps.hooks != 1 || h.steps.skills != 1 {
-				t.Errorf("the session hook was installed %d times, the skill written %d; want each once", h.steps.hooks, h.steps.skills)
+				t.Errorf("the hooks were installed %d times, the skill written %d; want each once", h.steps.hooks, h.steps.skills)
 			}
 			h.pressAndDeliver("enter")
 			if h.steps.hooks != 1 {
-				t.Errorf("the session hook was installed %d times, want once", h.steps.hooks)
+				t.Errorf("the hooks were installed %d times, want once", h.steps.hooks)
 			}
 			if got := h.model.page().At; got != dashboard.SetupDone {
 				t.Errorf("enter at the Skill reaches %s, want Done", got.Title())
@@ -393,8 +393,8 @@ func TestEnterLeavesTheClaudeLinkStepInstallingTheSessionHookOnceBeforeTheSkill(
 	}
 }
 
-func TestLeavingByHandEndsTheStepTheSessionHooksRowUnderTheShells(t *testing.T) {
-	notInstalled := setup.Said{Mark: setup.Warning, Label: "Session hook", Detail: "setup carries on without it, so a session that doesn't go through switchboard won't say so: settings.json doesn't parse"}
+func TestLeavingByHandEndsTheStepTheHooksRowUnderTheShells(t *testing.T) {
+	notInstalled := setup.Said{Mark: setup.Warning, Label: "Hooks", Detail: "setup carries on without them, so no session says it isn't through switchboard, or hears the pool's pace: settings.json doesn't parse"}
 	for _, hook := range []setup.Said{hookInstalled, notInstalled} {
 		t.Run(hook.Detail, func(t *testing.T) {
 			h := byHandHarness(t, linkLeft)
@@ -408,7 +408,7 @@ func TestLeavingByHandEndsTheStepTheSessionHooksRowUnderTheShells(t *testing.T) 
 			})
 			for _, key := range []string{"c", "d", "r", "enter"} {
 				if msgs := h.press(key); len(msgs) != 0 {
-					t.Errorf("%s while the session hook installs sends %v, want nothing", key, msgs)
+					t.Errorf("%s while the hooks install sends %v, want nothing", key, msgs)
 				}
 			}
 			h.deliver(hooking...)
@@ -528,14 +528,14 @@ type hookTillReleased struct {
 	started, release, ended chan struct{}
 }
 
-func (s *hookTillReleased) SessionHook() setup.Said {
+func (s *hookTillReleased) Hooks() setup.Said {
 	close(s.started)
 	<-s.release
 	defer close(s.ended)
-	return s.fakeSteps.SessionHook()
+	return s.fakeSteps.Hooks()
 }
 
-func TestLeavingAsTheSessionHookInstallsWaitsForIt(t *testing.T) {
+func TestLeavingAsTheHooksInstallWaitsForThem(t *testing.T) {
 	tests := []struct {
 		name  string
 		found setup.LinkFound
@@ -573,11 +573,11 @@ func TestLeavingAsTheSessionHookInstallsWaitsForIt(t *testing.T) {
 			select {
 			case <-steps.started:
 			case <-time.After(time.Minute):
-				t.Fatal("a minute on, the session hook hadn't begun installing")
+				t.Fatal("a minute on, the hooks hadn't begun installing")
 			}
 			select {
 			case <-returned:
-				t.Fatal("run() returned while the session hook installed, want it to wait for it to end")
+				t.Fatal("run() returned while the hooks were being installed, want it to wait for them to end")
 			case <-time.After(overlap):
 			}
 			close(steps.release)
@@ -585,7 +585,7 @@ func TestLeavingAsTheSessionHookInstallsWaitsForIt(t *testing.T) {
 			select {
 			case <-steps.ended:
 			default:
-				t.Error("run() returned before the session hook was installed")
+				t.Error("run() returned before the hooks were installed")
 			}
 			if !sameLeft(how(left), Left{Ending: Paused}) {
 				t.Errorf("run() left setup %+v, want it paused", left)

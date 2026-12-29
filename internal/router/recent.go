@@ -11,7 +11,13 @@ import (
 	"github.com/leeovery/switchboard/internal/status"
 )
 
-const maxEvents = 50
+const (
+	// Sessions told their pace aren't counted: LATELY reads the events kept but
+	// leaves those out, so they'd push what it shows out of it.
+	maxEvents = 50
+	// They count towards this.
+	maxWithPaced = 100
+)
 
 // recent is kept in memory only, so a restart starts the events afresh, with
 // ids from 1.
@@ -24,7 +30,7 @@ type recent struct {
 	nudge chan struct{}
 
 	mu sync.Mutex
-	// kept is oldest first.
+	// kept is oldest first, its ids consecutive.
 	kept    []happening
 	last    int
 	files   *events.Writer
@@ -106,6 +112,10 @@ func (r *recent) take(e Event, now time.Time) {
 	case SessionStarted:
 		r.add(status.Event{Kind: status.EventStarted, Account: e.Account, Session: bounded(e.Session), Model: bounded(e.Model), Dir: e.Dir, Project: e.Project, Reason: e.Reason,
 			Pool: e.Pool}, now)
+	case Paced:
+		r.add(status.Event{
+			Kind: status.EventPaced, Session: bounded(e.Session), Dir: e.Dir, Project: e.Project, Pool: e.Pool, Advice: e.Advice, Used: e.Used, ComeTo: e.ComeTo,
+		}, now)
 	case LimitReached:
 		r.reached(e, now)
 	case Moved:
@@ -150,10 +160,21 @@ func (r *recent) keep(h happening, now time.Time) *happening {
 	h.ID, h.At = r.last, now
 	h.mark()
 	r.kept = append(r.kept, h)
-	if len(r.kept) > maxEvents {
-		r.kept = slices.Delete(r.kept, 0, len(r.kept)-maxEvents)
-	}
+	r.kept = slices.Delete(r.kept, 0, oldestKept(r.kept))
 	return &r.kept[len(r.kept)-1]
+}
+
+func oldestKept(told []happening) int {
+	others := 0
+	for i, h := range slices.Backward(told) {
+		if h.Kind != status.EventPaced {
+			others++
+		}
+		if others > maxEvents || len(told)-i > maxWithPaced {
+			return i + 1
+		}
+	}
+	return 0
 }
 
 // r.mu must be held.

@@ -27,16 +27,21 @@ verbs that print JSON for agents, and through a skill that tells Claude about it
   every account at a moment. `views` builds each view's data from that, the router's sessions and
   request stream, and the recorded files: one function a view, read alike by the dashboard and the
   verbs. `prose` words every plain value.
+- **Pace:** `pace` judges how fast each pool uses its week against the most it can take, which
+  `forecast` plays, and what each long-running session is to come to. The router keeps one for each
+  pool (`paces`, `pacing`), the hook tells a session (`hooks`, `cli`), and `switchboard pace` shows
+  it, built and worded in `views` (`poolpace`, `pacesince`).
 - **Its own files:** `identity` makes each account's and pool's id and keeps the accounts record,
   `idmove` moves the record onto those ids and to pools, `routercopy` keeps the router's own copy of
   the binary, and `filestate` tells whether a file has changed.
 - **Showing it:** `dashboard` draws (Lip Gloss), `dashboard/watch` runs it (Bubble Tea), `theme`
   colours it, and `swipe` reads which way the Mac scrolls. `cli` holds the commands, kept thin.
-  `setup`, `accounts`, `service`, `skill`, `sessionhook` and `shell` install and manage;
-  `sessionhook` also answers Claude Code's SessionStart hook, telling a session that didn't start
-  through switchboard. `setuptoken` makes an account's token by running `claude setup-token` on a
-  terminal of its own and reading it off the screen. `shell` writes switchboard's file for each
-  shell and the line that loads it, and asks the user's login shell which `claude` it runs.
+  `setup`, `accounts`, `service`, `skill`, `hooks` and `shell` install and manage; `hooks` owns
+  switchboard's hooks in Claude Code's settings, kept up to date as the router starts, and what each
+  says: a session that didn't start through switchboard is told. `setuptoken` makes an account's
+  token by running `claude setup-token` on a terminal of its own and reading it off the screen.
+  `shell` writes switchboard's file for each shell and the line that loads it, and asks the user's
+  login shell which `claude` it runs.
   The guidance Claude follows is `internal/skill/guide.md`, which `switchboard agent` prints; the
   installed skill only says to run it.
 - **One owner per fact.** Each fact is worked out once, in `status` or `views`, and every tab and

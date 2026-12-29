@@ -179,11 +179,7 @@ type holding struct {
 
 func newHolding(t *testing.T) holding {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "sb")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := shortDir(t)
 	r := newTestRouter(t, at(start), &stubProber{})
 	r.cfg.StateDir = dir
 	proxy, err := net.Listen("tcp", "127.0.0.1:0")

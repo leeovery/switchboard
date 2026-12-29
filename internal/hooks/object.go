@@ -1,4 +1,4 @@
-package sessionhook
+package hooks
 
 import (
 	"bytes"
@@ -17,6 +17,12 @@ var (
 type member struct {
 	key   string
 	value json.RawMessage
+	// end is where value ends in the JSON it was parsed from.
+	end int
+}
+
+func (m member) start() int {
+	return m.end - len(m.value)
 }
 
 // object is a JSON object in the order it's written, which a map would lose.
@@ -41,7 +47,7 @@ func parseObject(data []byte) (object, error) {
 		if err := dec.Decode(&value); err != nil {
 			return nil, err
 		}
-		o = append(o, member{key: key, value: value})
+		o = append(o, member{key: key, value: value, end: int(dec.InputOffset())})
 	}
 	if err := expectDelim(dec, '}'); err != nil {
 		return nil, err
@@ -93,6 +99,13 @@ func (o *object) set(key string, value json.RawMessage) {
 
 func (o *object) remove(key string) {
 	*o = slices.DeleteFunc(*o, func(m member) bool { return m.key == key })
+}
+
+// doubled is whether key is written twice, so that removing the last would bring
+// the first into force.
+func (o object) doubled(key string) bool {
+	first := slices.IndexFunc(o, func(m member) bool { return m.key == key })
+	return first != o.index(key)
 }
 
 func (o object) index(key string) int {

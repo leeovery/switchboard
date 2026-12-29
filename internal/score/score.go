@@ -155,7 +155,10 @@ type Choice struct {
 // all are. Within 20% of the highest, the soonest tiebreak reset wins, an unknown or past one
 // last. preferred is kept unless another scores 20% higher.
 func (p Policy) Pick(candidates []Candidate, applies func(key string) bool, preferred string, now time.Time) (Choice, bool) {
-	ratings := p.qualifying(candidates, applies, now)
+	// The forecast picks thousands of times a play: few enough accounts are rated
+	// off the heap.
+	var few [8]rating
+	ratings := p.qualifying(few[:0], candidates, applies, now)
 	if len(ratings) == 0 {
 		return Choice{}, false
 	}
@@ -205,7 +208,11 @@ func spending(candidates []Candidate, pinned []string) []Candidate {
 }
 
 func among(ratings []rating) []rating {
-	if relieved := slices.DeleteFunc(slices.Clone(ratings), func(r rating) bool { return r.pressure.Under }); len(relieved) > 0 {
+	under := func(r rating) bool { return r.pressure.Under }
+	if !slices.ContainsFunc(ratings, under) {
+		return ratings
+	}
+	if relieved := slices.DeleteFunc(slices.Clone(ratings), under); len(relieved) > 0 {
 		return relieved
 	}
 	return ratings
@@ -216,9 +223,14 @@ func best(ratings []rating, preferred string) string {
 	if i := slices.IndexFunc(ratings, func(r rating) bool { return r.id == preferred }); i >= 0 && !worthMoving(highest, ratings[i].score) {
 		return preferred
 	}
-	near := slices.DeleteFunc(slices.Clone(ratings), func(r rating) bool { return !nearEnough(r.score, highest) })
-	// MinFunc returns the first of equals, which settles a full tie by order.
-	return slices.MinFunc(near, rank).id
+	var first *rating
+	for i := range ratings {
+		// The first of equals stays, which settles a full tie by order.
+		if r := &ratings[i]; nearEnough(r.score, highest) && (first == nil || rank(*r, *first) < 0) {
+			first = r
+		}
+	}
+	return first.id
 }
 
 func passedOver(ratings []rating, regardless string) rating {
@@ -238,8 +250,7 @@ type rating struct {
 	pressure Pressure
 }
 
-func (p Policy) qualifying(candidates []Candidate, applies func(string) bool, now time.Time) []rating {
-	var ratings []rating
+func (p Policy) qualifying(ratings []rating, candidates []Candidate, applies func(string) bool, now time.Time) []rating {
 	for _, c := range candidates {
 		score, ok := p.Perishability(c.Windows, c.Reserve, now)
 		if !ok || !Available(c.Windows, c.Reserve, applies, now) {
@@ -265,12 +276,13 @@ func (p Policy) untilTiebreak(windows []quota.Window, applies func(string) bool,
 }
 
 func shortestUse(windows []quota.Window, applies func(string) bool, now time.Time) float64 {
-	applicable := slices.DeleteFunc(slices.Clone(windows), func(w quota.Window) bool { return !applies(w.Key) })
-	if len(applicable) == 0 {
-		return 0
+	var shortest *quota.Window
+	for i := range windows {
+		if w := &windows[i]; applies(w.Key) && (shortest == nil || quota.Compare(*w, *shortest) < 0) {
+			shortest = w
+		}
 	}
-	shortest := slices.MinFunc(applicable, quota.Compare)
-	if shortest.ResetBy(now) {
+	if shortest == nil || shortest.ResetBy(now) {
 		return 0
 	}
 	return shortest.Utilization

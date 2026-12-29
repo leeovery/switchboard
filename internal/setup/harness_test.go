@@ -21,11 +21,11 @@ import (
 	"github.com/leeovery/switchboard/internal/accounts"
 	"github.com/leeovery/switchboard/internal/claude/claudetest"
 	"github.com/leeovery/switchboard/internal/config"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/identity"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/router"
 	"github.com/leeovery/switchboard/internal/service"
-	"github.com/leeovery/switchboard/internal/sessionhook"
 	"github.com/leeovery/switchboard/internal/setup"
 	"github.com/leeovery/switchboard/internal/shell"
 	"github.com/leeovery/switchboard/internal/skill"
@@ -115,6 +115,10 @@ func (w *world) goInstalled(t *testing.T) string {
 	return claudetest.Program(t, filepath.Join(w.root, "go", "bin", "switchboard"))
 }
 
+func (w *world) hookFiles() hooks.Files {
+	return hooks.Files{Settings: w.settings, Record: filepath.Join(w.state, "hooks.json")}
+}
+
 func (w *world) startable(start service.Start) error {
 	w.checked = append(w.checked, strings.TrimSpace(start.StateDir+" "+start.ConfigFile+" "+start.LogLevel))
 	return w.unstartable
@@ -202,7 +206,7 @@ func (w *world) setup(t *testing.T) *setup.Setup {
 		Interrupt:    w.interruptible,
 		Hold:         w.interrupts.hold,
 		SkillFile:    w.skill,
-		Settings:     w.settings,
+		HookFiles:    w.hookFiles(),
 	}
 }
 
@@ -251,7 +255,7 @@ func (w *world) done(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.addLine(t)
-	if _, err := sessionhook.Install(w.settings, w.switchboard); err != nil {
+	if _, err := w.hookFiles().Install(w.switchboard); err != nil {
 		t.Fatal(err)
 	}
 	if err := skill.Install(w.skill); err != nil {

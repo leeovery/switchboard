@@ -8,6 +8,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/claude"
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/views"
@@ -249,6 +250,32 @@ func TestLATELYTellsAMoveOfNoReasonWithoutAColon(t *testing.T) {
 	moved := sentenceOf(t, status.Event{At: at(13, 0), Kind: status.EventMoved, Session: "db8a71e3", From: "personal", To: "work"}, at(16, 0))
 	if got, want := moved.Full.String(), "db8a moved personal → work"; got != want {
 		t.Errorf("the move reads %q, want %q", got, want)
+	}
+}
+
+func TestNoLATELYTellsAPaceASessionWasTold(t *testing.T) {
+	doc := latelyOf(
+		status.Event{At: at(15, 0), Kind: status.EventPaced, Session: "c61b2f8d", Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078},
+		status.Event{At: at(14, 0), Kind: status.EventRoom, Account: "work"},
+	)
+	m := doc.At(at(16, 0), claude.Policy())
+	held := views.EventsSince(time.Time{}, m, at(9, 0), nil)
+	tests := []struct {
+		name string
+		told []views.Sentence
+	}{
+		{name: "the Overview's", told: views.Lately(m, 12, views.SessionDirs{})},
+		{name: "an account's", told: views.AccountLately(m, "work", 12, views.SessionDirs{})},
+		{name: "every account's", told: views.AccountLately(m, "", 12, views.SessionDirs{})},
+		{name: "every account's, up to a past day", told: views.AccountLatelyTo(m, held, "", at(16, 0), 12, views.SessionDirs{})},
+		{name: "Runway's", told: views.RunwayLately(m, held)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if len(tt.told) != 1 || tt.told[0].Kind != status.EventRoom {
+				t.Errorf("LATELY tells %+v, want the room alone, not the pace told after it", tt.told)
+			}
+		})
 	}
 }
 

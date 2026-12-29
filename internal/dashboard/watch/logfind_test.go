@@ -14,6 +14,7 @@ import (
 	"github.com/leeovery/switchboard/internal/events"
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/logs"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/views"
 )
@@ -474,6 +475,27 @@ func TestTheEventsOfASessionPausedAtTheirTopReadBackPastItsFirstLine(t *testing.
 	}
 	if !slices.ContainsFunc(h.model.log.page.Events.Rows, func(e views.LogEvent) bool { return e.At.Equal(lost) }) {
 		t.Errorf("the Events through api, paused at their top, never show it started two days back, the tables spanning from %s", h.model.log.from.Date)
+	}
+}
+
+func TestTheEventsOfAFoundSessionTellThePaceItWasTold(t *testing.T) {
+	state := t.TempDir()
+	writeLines(t, state, ranIn("0a000001", apiSession, "~/Code/api", -10*time.Minute), ranIn("0a000002", webSession, "~/Code/web", -9*time.Minute))
+	told := func(id int, session string) events.Line {
+		return events.Line{ID: id, At: past(-5 * time.Minute), Kind: status.EventPaced, Session: session, Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078, Run: past(-day)}
+	}
+	writeEvents(t, state, told(1, apiSession), told(2, webSession))
+	h := newHarness(t, probedWithoutTheRouter())
+	onTheLog(h, state)
+	h.model.cfg.Events = events.NewReader(state, h.clock.Now, logs.For("watch"))
+	h.start()
+
+	h.typed("/", "a", "p", "i")
+	h.keys(enter)
+	h.typed("]")
+	rows := h.model.log.page.Events.Rows
+	if len(rows) != 1 || rows[0].Kind != status.EventPaced || rows[0].Session != apiSession {
+		t.Errorf("found, api's Events are %+v, want the pace it was told alone", rows)
 	}
 }
 

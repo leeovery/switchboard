@@ -431,7 +431,7 @@ func linkThrough(now time.Time) setupSteps {
 	return steps
 }
 
-var hookInstalled = setup.Said{Mark: setup.Done, Label: "Session hook", Detail: "Claude Code says so when a session doesn't start through switchboard · ~/.claude/settings.json"}
+var hookInstalled = setup.Said{Mark: setup.Done, Label: "Hooks", Detail: "Claude Code says when a session doesn't start through switchboard, and how the pool's pace stands · ~/.claude/settings.json"}
 
 func (s setupSteps) Standing(context.Context) (setup.RouterStanding, error) {
 	return s.standing, nil
@@ -502,7 +502,7 @@ func (s setupSteps) AddLine(found setup.LinkFound) (setup.LinkFound, error) {
 	return found, nil
 }
 
-func (s setupSteps) SessionHook() setup.Said {
+func (s setupSteps) Hooks() setup.Said {
 	return s.hook
 }
 

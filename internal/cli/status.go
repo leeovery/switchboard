@@ -81,7 +81,7 @@ switchboard service install (or switchboard serve).
 				return err
 			}
 			if a.printsJSON(form, out) {
-				err = writeJSON(out, doc)
+				err = writeJSON(out, a.toPrint(doc))
 			} else {
 				m := a.withOthers(cmd.Context(), doc).At(a.Now(), claude.Policy())
 				_, err = io.WriteString(out, a.unrouted()+a.momentHeading(cmd.Context(), m)+m.Text(a.running(cmd.Context(), m)...))

@@ -201,6 +201,7 @@ type Router struct {
 	imports  *imports
 	exports  *exports
 	moving   *moving
+	pacing   *pacing
 	// nil if the router posts none.
 	notifications *notifications
 	started       time.Time
@@ -258,6 +259,7 @@ func New(cfg Config) (*Router, error) {
 	inFlight := newInFlight()
 	stream := newStream(cfg.Now)
 	requests := newRequestLedger(cfg.Ledger, ledger.CapsOf(cfg.Accounts, cfg.Policy.Shared), cfg.Digester, cfg.Now)
+	pacing := newPacing(state, sessions, requests, cfg.Policy, cfg.Now, emit)
 	history.pruning, history.held = requests.summariseBeforePrune, moving.holds
 	moving.released = func() {
 		requests.roundAgain()
@@ -282,6 +284,7 @@ func New(cfg Config) (*Router, error) {
 		ledger:    requests,
 		imports:   newImports(),
 		moving:    moving,
+		pacing:    pacing,
 		probes:    probes,
 		health:    health,
 		proxy: &proxy{
@@ -300,6 +303,7 @@ func New(cfg Config) (*Router, error) {
 			emit:           emit,
 			stream:         stream,
 			ledger:         requests,
+			pacing:         pacing,
 			routing:        newInFlight(),
 			now:            cfg.Now,
 			errorLog:       logs.StdLogger("router", slog.LevelWarn),
@@ -367,12 +371,18 @@ func (r *Router) accountStatus(id string) status.Account {
 	return a
 }
 
+// All that a pool's forecasts are played from.
+func playable(state *state, sessions *sessions, rd poolRead) status.Document {
+	pin := rd.pin(sessions.pinsNow(), state.accounts)
+	doc := state.documentOf(rd, pin.Accounts)
+	doc.Pin = pin
+	return doc
+}
+
 func (r *Router) assembled(rd poolRead) status.Document {
 	now := r.cfg.Now()
-	pin := rd.pin(r.sessions.pinsNow(), r.accounts)
-	doc := r.state.documentOf(rd, pin.Accounts)
+	doc := playable(r.state, r.sessions, rd)
 	doc.PoolID, doc.PoolLabel = rd.named()
-	doc.Pin = pin
 	doc.Router = r.health.report()
 	doc.Restart = r.upkeep.restartDue()
 	doc.Moving = r.moving.report()

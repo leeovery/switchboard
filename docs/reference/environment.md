@@ -34,7 +34,7 @@ gets these:
 - **`SWITCHBOARD_PROJECT`** is set on a session that goes direct too.
 - **`SWITCHBOARD_SET`** lets a `claude` started inside the session start from your own
   environment. It also names the `claude` it was set for.
-- **`SWITCHBOARD_STARTED`** is what the [session hook](session-hook.md) reads.
+- **`SWITCHBOARD_STARTED`** is what the [SessionStart hook](hooks.md) reads.
 - **A `claude` started inside the session** joins the session through `SWITCHBOARD_STARTED` and
   `SWITCHBOARD_SET`, as the session's `claude` started with them. Its pool and project are the ones
   `SWITCHBOARD_SET` records, even if `SWITCHBOARD_POOL` or `SWITCHBOARD_PROJECT` has changed since.

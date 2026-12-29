@@ -10,10 +10,10 @@ import (
 
 	"github.com/leeovery/switchboard/internal/accounts"
 	"github.com/leeovery/switchboard/internal/dashboard"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/interrupts"
 	"github.com/leeovery/switchboard/internal/launch"
 	"github.com/leeovery/switchboard/internal/service"
-	"github.com/leeovery/switchboard/internal/sessionhook"
 	"github.com/leeovery/switchboard/internal/setup"
 	"github.com/leeovery/switchboard/internal/setup/screen"
 	"github.com/leeovery/switchboard/internal/shell"
@@ -26,7 +26,7 @@ func newSetupCommand(a *app) *cobra.Command {
 		Short: "Walk through setting switchboard up, or what's left of it, full screen",
 		Long: `Walk through setting switchboard up, full screen, a page a step: the
 accounts, each one's token, made with claude setup-token, and which is the
-primary; priming; the service; the claude link and the session hook; and the
+primary; priming; the service; the claude link and the hooks; and the
 skill. Each step says what's done already, and does only what isn't, so
 setup is safe to run again.
 
@@ -137,7 +137,7 @@ func (a *app) newSetup(root *cobra.Command) (*setup.Setup, error) {
 	if s.SkillFile, err = skill.Path(a.Getenv, a.HomeDir); err != nil {
 		return nil, err
 	}
-	if s.Settings, err = sessionhook.Path(a.Getenv, a.HomeDir); err != nil {
+	if s.HookFiles, err = hooks.In(a.Getenv, a.HomeDir); err != nil {
 		return nil, err
 	}
 	if s.Shells, err = a.shellFiles(root); err != nil {

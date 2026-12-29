@@ -11,7 +11,7 @@ Start with [Reading the JSON](reference/reading-the-json.md): the rules there ho
 | Page | What it holds |
 |---|---|
 | [Where the files are](reference/files.md) | Every file and folder switchboard keeps, where it lives, and how long it stays. |
-| [The session hook](reference/session-hook.md) | The entry `setup` adds to Claude Code's settings, and what it prints. |
+| [The hooks](reference/hooks.md) | The entries `setup` adds to Claude Code's settings, how they're kept up to date, and what they print. |
 | [What `claude` sets](reference/environment.md) | The variables and headers a routed session starts with. |
 | [Tokens](reference/tokens.md) | Where each account's token is kept, and the `.taken` file that says when it was taken. |
 | [Account labels and config edits](reference/account-labels.md) | How `accounts` tidies and refuses a label, and how it writes the config. |
@@ -38,6 +38,7 @@ Start with [Reading the JSON](reference/reading-the-json.md): the rules there ho
 | [`history` JSON](reference/history-json.md) | The days, the year, the months, and how worth is priced. |
 | [`history` JSON: the account blocks](reference/history-accounts-json.md) | Weeks, tokens, totals, plans and capacity. |
 | [`sessions` JSON](reference/sessions-json.md) | The sessions of today, and the page of one session. |
+| [`pace` JSON](reference/pace-json.md) | How fast a pool is used, against the most it can take, and by which session. |
 | [`pool` JSON](reference/pool-json.md) | Every pool, with its fence and its accounts. |
 
 ## The router

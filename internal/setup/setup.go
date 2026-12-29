@@ -10,6 +10,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/accounts"
 	"github.com/leeovery/switchboard/internal/config"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/interrupts"
 	"github.com/leeovery/switchboard/internal/logs"
 	"github.com/leeovery/switchboard/internal/router"
@@ -24,7 +25,7 @@ var ErrNoTerminal = errors.New(`setup asks as it goes, so it needs a terminal: r
   1. Accounts: switchboard accounts add <label>, with --primary for the one the browser and the Claude apps are signed into, and switchboard accounts token <id> for one without a usable token
   2. Priming, optionally: day = "HH:MM-HH:MM" in the config's [prime] table
   3. The service: switchboard service install, or switchboard service restart once it's installed
-  4. The claude link: a link named claude to "$(command -v switchboard)" in switchboard's bin directory, ~/.local/share/switchboard/bin, or $XDG_DATA_HOME/switchboard/bin, and that directory first on PATH; setup alone writes switchboard's file for the shell, with its completions, and the line in the shell's startup file that reads it. The session hook: setup alone writes it
+  4. The claude link: a link named claude to "$(command -v switchboard)" in switchboard's bin directory, ~/.local/share/switchboard/bin, or $XDG_DATA_HOME/switchboard/bin, and that directory first on PATH; setup alone writes switchboard's file for the shell, with its completions, and the line in the shell's startup file that reads it. The hooks: setup alone writes them
   5. The skill: setup alone writes it`)
 
 var errNoAccount = errors.New("no account is configured, so setup stops here: run it again to add one, or switchboard accounts add <label>")
@@ -52,10 +53,10 @@ type Setup struct {
 	// Hold holds interrupts while a token, which lasts a year, is saved: nil uses os/signal.
 	// Saving, if set, is told of the first, on its own goroutine, possibly after MakeToken has
 	// returned, so it must keep its output in order with the caller's.
-	Hold   interrupts.Holder
-	Saving func()
-	// Settings is Claude Code's settings file, where the session hook goes.
-	SkillFile, Settings string
+	Hold      interrupts.Holder
+	Saving    func()
+	SkillFile string
+	HookFiles hooks.Files
 
 	changed bool
 	// A zero routerWait is launch.AskTimeout.

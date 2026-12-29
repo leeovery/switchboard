@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/leeovery/switchboard/internal/cli"
-	"github.com/leeovery/switchboard/internal/sessionhook"
+	"github.com/leeovery/switchboard/internal/hooks"
 )
 
-var notice = string(sessionhook.Notice(nil, false))
+var notice = string(hooks.Notice(hooks.Input{Event: hooks.SessionStart}, false))
 
-func TestSessionStartHook(t *testing.T) {
+func TestHook(t *testing.T) {
 	tests := []struct {
 		name   string
 		input  string
@@ -25,10 +25,13 @@ func TestSessionStartHook(t *testing.T) {
 		{name: "resumed", input: `{"source":"resume"}`, speaks: true},
 		{name: "cleared", input: `{"source":"clear"}`},
 		{name: "compacted", input: `{"source":"compact"}`},
-		{name: "without a source", input: `{"session_id":"abc"}`, speaks: true},
-		{name: "without input", input: "", speaks: true},
-		{name: "junk", input: "not json\n", speaks: true},
-		{name: "past what's read", input: `{"source":"clear","padding":"` + strings.Repeat("x", 64<<10) + `"}`, speaks: true},
+		{name: "without an event or a source", input: `{"session_id":"abc"}`},
+		{name: "a turn starting", input: `{"session_id":"abc","hook_event_name":"UserPromptSubmit","prompt":"hello"}`},
+		{name: "a tool done, its response 5 MB", input: `{"hook_event_name":"PostToolUse","tool_response":"` + strings.Repeat("x", 5<<20) + `"}`},
+		{name: "without input", input: ""},
+		{name: "junk", input: "not json\n"},
+		{name: "cut short", input: `{"hook_event_name":"SessionStart","source":"startup`},
+		{name: "longer than is read", input: `{"source":"startup"}` + strings.Repeat(" ", 64<<20)},
 	}
 	for _, tt := range tests {
 		for _, marked := range []bool{false, true} {
@@ -47,37 +50,37 @@ func TestSessionStartHook(t *testing.T) {
 				if tt.speaks && !marked {
 					want.stdout = notice
 				}
-				if got := runWithInput(t, deps, tt.input, "hook", "session-start"); got != want {
-					t.Errorf("switchboard hook session-start = %+v, want %+v", got, want)
+				if got := runWithInput(t, deps, tt.input, "hook", "claude-code"); got != want {
+					t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)
 				}
 			})
 		}
 	}
 }
 
-func TestSessionStartHookLogsWhatItCantRead(t *testing.T) {
+func TestHookLogsWhatItCantRead(t *testing.T) {
 	deps := testDeps(nil, t.TempDir())
 
-	got := runWithInput(t, deps, strings.Repeat(" ", 64<<10+1), "hook", "session-start")
-	if want := (result{stdout: notice}); got != want {
-		t.Errorf("switchboard hook session-start = %+v, want %+v", got, want)
+	got := runWithInput(t, deps, "not json", "hook", "claude-code")
+	if want := (result{}); got != want {
+		t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)
 	}
-	if log := readLog(t, deps, "cli.log"); !hasLine(log, "level=WARN", `msg="can't read the session hook's input"`) {
+	if log := readLog(t, deps, "cli.log"); !hasLine(log, "level=WARN", `msg="can't read the hook's input"`) {
 		t.Errorf("cli.log reads\n%s\nwant the input that couldn't be read noted", log)
 	}
 }
 
-func TestSessionStartHookReadsNothingFromATerminal(t *testing.T) {
+func TestHookReadsNothingFromATerminal(t *testing.T) {
 	deps := testDeps(nil, t.TempDir())
 	deps.TerminalInput = func(io.Reader) bool { return true }
 
-	got := execute(t, deps, unreadable{t}, &bytes.Buffer{}, "hook", "session-start")
+	got := execute(t, deps, unreadable{t}, &bytes.Buffer{}, "hook", "claude-code")
 	if want := (result{stdout: notice}); got != want {
-		t.Errorf("switchboard hook session-start = %+v, want %+v", got, want)
+		t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)
 	}
 }
 
-func TestSessionStartHookSucceedsWhateverFails(t *testing.T) {
+func TestHookSucceedsWhateverFails(t *testing.T) {
 	t.Run("its log can't be written", func(t *testing.T) {
 		home := t.TempDir()
 		blocked := filepath.Join(home, "a-file")
@@ -86,26 +89,26 @@ func TestSessionStartHookSucceedsWhateverFails(t *testing.T) {
 		}
 		deps := testDeps(map[string]string{"XDG_STATE_HOME": filepath.Join(blocked, "state")}, home)
 
-		got := runWithInput(t, deps, `{"source":"startup"}`, "hook", "session-start")
+		got := runWithInput(t, deps, `{"source":"startup"}`, "hook", "claude-code")
 		if want := (result{stdout: notice}); got != want {
-			t.Errorf("switchboard hook session-start = %+v, want %+v", got, want)
+			t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)
 		}
 	})
 	t.Run("there's no home, so no log", func(t *testing.T) {
 		deps := testDeps(nil, "")
 		deps.HomeDir = func() (string, error) { return "", errors.New("no home") }
 
-		got := runWithInput(t, deps, `{"source":"startup"}`, "hook", "session-start")
+		got := runWithInput(t, deps, `{"source":"startup"}`, "hook", "claude-code")
 		if want := (result{stdout: notice}); got != want {
-			t.Errorf("switchboard hook session-start = %+v, want %+v", got, want)
+			t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)
 		}
 	})
 	t.Run("its output can't be written", func(t *testing.T) {
 		deps := testDeps(nil, t.TempDir())
 
-		got := execute(t, deps, strings.NewReader(`{"source":"startup"}`), failingWriter{}, "hook", "session-start")
+		got := execute(t, deps, strings.NewReader(`{"source":"startup"}`), failingWriter{}, "hook", "claude-code")
 		if want := (result{}); got != want {
-			t.Errorf("switchboard hook session-start = %+v, want %+v", got, want)
+			t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)
 		}
 		if log := readLog(t, deps, "cli.log"); !hasLine(log, "level=WARN", `msg="can't tell the session it isn't going through switchboard"`) {
 			t.Errorf("cli.log reads\n%s\nwant the failed write noted", log)
@@ -113,10 +116,17 @@ func TestSessionStartHookSucceedsWhateverFails(t *testing.T) {
 	})
 }
 
-func TestTheHookCommandsAreHidden(t *testing.T) {
+func TestHookRefusesASubcommandItDoesntHave(t *testing.T) {
+	got := runWithInput(t, testDeps(nil, t.TempDir()), `{"source":"startup"}`, "hook", "session-start")
+	if got.code == 0 || !strings.Contains(got.stderr, `unknown command "session-start"`) {
+		t.Errorf("switchboard hook session-start = %+v, want it refused", got)
+	}
+}
+
+func TestTheHookCommandIsHidden(t *testing.T) {
 	got := run(t, testDeps(nil, t.TempDir()), "--help")
 	if got.code != 0 || strings.Contains(got.stdout, "hook") {
-		t.Errorf("switchboard --help = %+v, want the hook commands left out", got)
+		t.Errorf("switchboard --help = %+v, want the hook command left out", got)
 	}
 }
 

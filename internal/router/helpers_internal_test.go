@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -115,7 +116,7 @@ func testConfig(now func() time.Time, prober Prober, read func(id string) (token
 	}
 }
 
-func newTestRouterOf(t *testing.T, cfg Config) *Router {
+func newTestRouterOf(t testing.TB, cfg Config) *Router {
 	t.Helper()
 	r, err := New(cfg)
 	if err != nil {
@@ -138,6 +139,17 @@ func assignFor(s *sessions, req Request, d decision, at time.Time) {
 
 func at(t time.Time) func() time.Time {
 	return func() time.Time { return t }
+}
+
+// t.TempDir's path can be too long for a unix socket on macOS.
+func shortDir(t testing.TB) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "sb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
 }
 
 type testClock struct {

@@ -18,6 +18,7 @@ import (
 	"github.com/leeovery/switchboard/internal/claude"
 	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/handover"
+	"github.com/leeovery/switchboard/internal/hooks"
 	"github.com/leeovery/switchboard/internal/logs"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/router"
@@ -100,6 +101,7 @@ func (a *app) serve(ctx context.Context, root *cobra.Command) error {
 	cfg.Move, cfg.PoolMove, cfg.Unhealed = a.mover(path, stateDir, files, cfg), a.poolMover(path, stateDir), unhealed
 	tighten(files)
 	a.refreshSkill()
+	a.refreshHooks()
 	a.refreshShellFiles(root)
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -290,6 +292,25 @@ func (a *app) refreshSkill() {
 		logger.Info("brought the skill up to date", "path", path, "was", found.Was, "version", skill.Version())
 	default:
 		logger.Info("the skill is up to date", "path", path, "version", found.Was)
+	}
+}
+
+func (a *app) refreshHooks() {
+	files, err := hooks.In(a.Getenv, a.HomeDir)
+	if err != nil {
+		logger.Warn("can't find the hooks to bring them up to date", "error", err)
+		return
+	}
+	outcome, err := files.Refresh()
+	switch {
+	case err != nil:
+		logger.Warn("can't bring the hooks up to date", "path", files.Settings, "error", err)
+	case outcome == hooks.Absent:
+		logger.Info("no hooks installed to bring up to date; setup installs them", "path", files.Settings)
+	case outcome == hooks.PutRight:
+		logger.Info("brought the hooks up to date", "path", files.Settings)
+	default:
+		logger.Info("the hooks are up to date", "path", files.Settings)
 	}
 }
 

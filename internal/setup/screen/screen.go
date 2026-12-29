@@ -43,7 +43,7 @@ type Steps interface {
 	Link(ctx context.Context) (setup.LinkFound, error)
 	AskAgain(ctx context.Context, found setup.LinkFound) (setup.LinkFound, error)
 	AddLine(found setup.LinkFound) (setup.LinkFound, error)
-	SessionHook() setup.Said
+	Hooks() setup.Said
 }
 
 type Config struct {

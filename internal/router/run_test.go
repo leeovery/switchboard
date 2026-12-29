@@ -454,6 +454,32 @@ func TestTheRouterSummarisesItsLedgersDaysWithItsReadingsHistory(t *testing.T) {
 	}
 }
 
+func TestTheRouterTakesUpWhatItsPoolsUsedAsItStarts(t *testing.T) {
+	cfg := runConfig(t, "http://127.0.0.1:1")
+	asked := now.Add(-30 * time.Minute)
+	file := filepath.Join(cfg.StateDir, "ledger", "requests-"+asked.Local().Format(time.DateOnly)+".jsonl")
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"at":"` + asked.UTC().Format(time.RFC3339) + `","request":"3f2a91c4","kind":"message","session":"` + sessionID + `","model":"` + opus +
+		`","account":"work","reason":"sticky","status":200,"attempts":1,"total_ms":1000,"usage":{"output_tokens":100000}}` + "\n"
+	if err := os.WriteFile(file, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	runRouter(t, cfg)
+	client := router.NewClient(router.SocketPath(cfg.StateDir))
+	var got status.Pace
+	waitUntil(t, "the router judges its pool's pace", func() bool {
+		var err error
+		got, err = client.Pace(t.Context())
+		return err == nil && got.Unknown != status.PaceStarting
+	})
+	if len(got.Sessions) != 1 || got.Sessions[0].ID != sessionID || got.Sessions[0].Worth != 2 {
+		t.Errorf("the pool's sessions used %+v, want the one in the ledger, its request worth $2", got.Sessions)
+	}
+}
+
 func TestARestartedRouterStillTakesAReplacedTokenForItsAccounts(t *testing.T) {
 	const renewed = "test-token-work-renewed"
 	up := newAccountsAPI(t)

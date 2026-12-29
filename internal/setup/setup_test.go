@@ -32,7 +32,7 @@ func firstRun(t *testing.T, s *setup.Setup) {
 	if _, err := s.AddLine(found); err != nil {
 		t.Fatalf("AddLine() error = %v", err)
 	}
-	s.SessionHook()
+	s.Hooks()
 	if _, err := s.Skill(); err != nil {
 		t.Fatalf("Skill() error = %v", err)
 	}
@@ -53,7 +53,7 @@ func TestTheStepsLogWhatTheyChangeButNoToken(t *testing.T) {
 		{"level=INFO", `msg="linked claude to switchboard"`, "component=setup", "link=" + filepath.Join(w.bin, "claude"), "switchboard=" + w.switchboard},
 		{"level=INFO", `msg="wrote switchboard's file for a shell"`, "component=setup", "path=" + filepath.Join(w.shellDir, "init.zsh")},
 		{"level=INFO", `msg="added switchboard's line to the shell's startup file"`, "component=setup", "path=" + filepath.Join(w.home, ".zshrc")},
-		{"level=INFO", `msg="installed the session hook"`, "component=setup", "path=" + w.settings},
+		{"level=INFO", `msg="installed the hooks"`, "component=setup", "path=" + w.settings},
 		{"level=INFO", `msg="installed the skill"`, "component=setup", "path=" + w.skill},
 	} {
 		if !log.Has(want...) {
@@ -64,6 +64,19 @@ func TestTheStepsLogWhatTheyChangeButNoToken(t *testing.T) {
 		if strings.Contains(log.String(), token) {
 			t.Errorf("the log shows a token:\n%s", log)
 		}
+	}
+}
+
+func TestTheHooksLeftOutAreLogged(t *testing.T) {
+	w := newWorld(t)
+	writeFile(t, w.settings, `{"hooks": {"PostToolUse": {}}}`, 0o644)
+	log := logstest.Capture(t)
+
+	w.setup(t).Hooks()
+
+	want := []string{"level=WARN", `msg="installed the hooks but for some events, left alone as they hold no array"`, "events=[PostToolUse]", "path=" + w.settings}
+	if !log.Has(want...) {
+		t.Errorf("the log reads\n%s\nwant a line with %q", log, want)
 	}
 }
 
@@ -82,8 +95,8 @@ func TestTakingEachStepAgainChangesNothing(t *testing.T) {
 	if found, err := s.Link(t.Context()); err != nil || found.Shell.Situation != setup.Through {
 		t.Fatalf("Link() = %+v, %v; want claude going through switchboard", found.Shell, err)
 	}
-	if said := s.SessionHook(); said.Mark != setup.Done {
-		t.Errorf("SessionHook() = %+v, want it in place", said)
+	if said := s.Hooks(); said.Mark != setup.Done {
+		t.Errorf("Hooks() = %+v, want it in place", said)
 	}
 	if _, err := s.Skill(); err != nil {
 		t.Fatalf("Skill() error = %v", err)
@@ -114,8 +127,8 @@ func TestATemporaryBuildIsRefusedBeforeAnyStepChangesAnything(t *testing.T) {
 	if _, err := s.Link(t.Context()); err == nil || err.Error() != want {
 		t.Errorf("Link() error = %v, want %q", err, want)
 	}
-	if said := s.SessionHook(); said.Mark != setup.Warning || !strings.HasSuffix(said.Detail, want) {
-		t.Errorf("SessionHook() = %+v, want a warning saying %q", said, want)
+	if said := s.Hooks(); said.Mark != setup.Warning || !strings.HasSuffix(said.Detail, want) {
+		t.Errorf("Hooks() = %+v, want a warning saying %q", said, want)
 	}
 	w.checkUnchanged(t, before)
 }

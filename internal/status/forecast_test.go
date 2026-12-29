@@ -431,3 +431,27 @@ func TestADocumentWithoutDemandPlaysNoForecast(t *testing.T) {
 		t.Errorf("the forecast was played %d times, want none: a document without demand has nothing to play", got)
 	}
 }
+
+// Half of one week and a fifth of another, sized alike, last to the first reset
+// in 100 hours at 0.7% of a week an hour.
+func TestASteadyPaceIsTheMostTheDocumentsPoolCanTake(t *testing.T) {
+	doc := forecasting(routerDocOf(
+		on(readAt("work", windowIn("7d", 0.5, 100*time.Hour)), fastAt("7d", 0.005)),
+		on(readAt("personal", windowIn("7d", 0.8, 6*day)), fastAt("7d", 0.005)),
+	), 0.01, holdingNone...)
+
+	rate, until, ok := doc.SteadyPace(policy)
+
+	if !ok || math.Abs(rate-0.007) > 0.007/200 || !until.Equal(built.Add(100*time.Hour)) {
+		t.Errorf("SteadyPace() = %v until %v, %t, want 0.007 until %v", rate, until, ok, built.Add(100*time.Hour))
+	}
+}
+
+func TestADocumentWithoutDemandHasNoSteadyPace(t *testing.T) {
+	doc := forecastable()
+	doc.Demand = nil
+
+	if rate, until, ok := doc.SteadyPace(policy); ok || rate != 0 || !until.IsZero() {
+		t.Errorf("SteadyPace() = %v until %v, %t, want none", rate, until, ok)
+	}
+}

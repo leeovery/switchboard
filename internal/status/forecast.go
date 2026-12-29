@@ -52,6 +52,16 @@ func (d Document) poolMargin() forecast.Margin {
 	return ahead.margin
 }
 
+// SteadyPace is forecast.Steady of the document's pool, played afresh at each
+// call: a caller that needs it more than once keeps it.
+func (d Document) SteadyPace(policy score.Policy) (rate float64, until time.Time, ok bool) {
+	pool, ok := d.forecastPool(policy)
+	if !ok {
+		return 0, time.Time{}, false
+	}
+	return forecast.Steady(pool)
+}
+
 func (d Document) withWeeks(policy score.Policy) Document {
 	if d.weeks != nil && d.weeks.policy.Equal(policy) {
 		return d

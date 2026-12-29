@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/quota"
 	"github.com/leeovery/switchboard/internal/score"
 	"github.com/leeovery/switchboard/internal/status"
@@ -26,6 +27,17 @@ type SessionStarted struct {
 	Pool    string
 	Dir     string
 	Project string
+}
+
+// Paced is a long-running session told to ease off, or that there's room for
+// more. Used and ComeTo are shares of the pool's largest account an hour.
+type Paced struct {
+	Session      string
+	Dir          string
+	Project      string
+	Pool         string
+	Advice       pace.Advice
+	Used, ComeTo float64
 }
 
 // LimitReached has no Windows if the upstream gave only its overall verdict.
@@ -167,6 +179,7 @@ type Unpinned struct {
 }
 
 func (SessionStarted) event() {}
+func (Paced) event()          {}
 func (LimitReached) event()   {}
 func (LimitLifted) event()    {}
 func (Moved) event()          {}

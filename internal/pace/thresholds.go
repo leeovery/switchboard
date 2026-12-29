@@ -1,0 +1,31 @@
+package pace
+
+import "time"
+
+const (
+	// How far over or under what the pool can take its use must be, as a share of
+	// what it can take.
+	gap = 0.10
+	// How long the pool must lean one way before sessions are told.
+	stands = 30 * time.Minute
+	// The least time between two tellings of a session, of either kind.
+	apart = time.Hour
+	// How old a judgement can be told of. Judge is for each minute, but none comes
+	// while a Mac sleeps, nor for up to a minute after.
+	fresh = 2 * time.Minute
+	// The least a long-running session uses in each of the last two hours, as a
+	// share of the largest account an hour.
+	longRunning = 0.002
+	// A Pro week's worth isn't known under worthLeast of the largest account's week.
+	worthLeast = 0.03
+)
+
+// WorthOver is how much of the largest account's week a worth is measured over.
+const WorthOver = 0.10
+
+const (
+	hour minute = 60
+	// How far back the pool's sums go, and a session's.
+	poolSpan    = 24 * hour
+	sessionSpan = 2 * hour
+)

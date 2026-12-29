@@ -111,8 +111,9 @@ Detail shows one account, or all of them, chosen from a list on the left. It fil
   rule above them names them: `the last nine weeks`.
 - **WORTH:** what the use was worth at API prices over the period, with the peak.
 - **SESSIONS:** the sessions on the account now.
-- **LATELY:** every event the router reports, down to the key line. The rest scrolls, as
-  `▼ 12 more below` says.
+- **LATELY:** what happened to the accounts, down to the key line. The rest scrolls, as
+  `▼ 12 more below` says. It leaves out cleared pins, restarts, the health of the router and the
+  paces sessions were told, which [the Log](log.md) shows.
 
 At 12 months, the weeks are the latest that fit, with a count of the rest on the left: `‹ 38 more`.
 

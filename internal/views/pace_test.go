@@ -1,0 +1,57 @@
+package views_test
+
+import (
+	"testing"
+
+	"github.com/leeovery/switchboard/internal/pace"
+	"github.com/leeovery/switchboard/internal/status"
+	"github.com/leeovery/switchboard/internal/views"
+)
+
+func TestPaceLineTellsASessionWhatItUsedAndWhatToComeTo(t *testing.T) {
+	const pooled = "Switchboard: the pool is being used at 2.7% of an account an hour, and can take 2.2%. This session used 0.95 in the last hour: "
+	tests := []struct {
+		name string
+		of   func(p *status.PaceTold)
+		want string
+	}{
+		{
+			name: "too fast, with subagents",
+			want: pooled + "ease to about 0.78. Its subagents used 0.11 to 0.17 each. For each one's use: `switchboard pace --session 0b5c6f2e`. What to do: `switchboard agent`.",
+		},
+		{
+			name: "too fast, with one subagent",
+			of:   func(p *status.PaceTold) { p.Subagents, p.Lowest = 1, p.Highest },
+			want: pooled + "ease to about 0.78. Its subagent used 0.17. For each one's use: `switchboard pace --session 0b5c6f2e`. What to do: `switchboard agent`.",
+		},
+		{
+			name: "too fast, its subagents' uses reading alike",
+			of:   func(p *status.PaceTold) { p.Lowest = 0.00168 },
+			want: pooled + "ease to about 0.78. Its subagents used 0.17 each. For each one's use: `switchboard pace --session 0b5c6f2e`. What to do: `switchboard agent`.",
+		},
+		{
+			name: "too fast, with no subagents",
+			of:   func(p *status.PaceTold) { p.Subagents, p.Lowest, p.Highest = 0, 0, 0 },
+			want: pooled + "ease to about 0.78. What to do: `switchboard agent`.",
+		},
+		{
+			name: "with room for more",
+			of: func(p *status.PaceTold) {
+				*p = status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.017, CanTake: 0.02, Used: 0.0075, ComeTo: 0.0088}
+			},
+			want: "Switchboard: the pool is being used at 1.7% of an account an hour, and can take 2.0%. This session used 0.75 in the last hour: " +
+				"there's room to go up to about 0.88. What to do: `switchboard agent`.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			told := status.PaceTold{Advice: pace.AdviceEase, PoolUsed: 0.02713, CanTake: 0.0222, Used: 0.0095, ComeTo: 0.00778, Subagents: 6, Lowest: 0.0011, Highest: 0.0017}
+			if tt.of != nil {
+				tt.of(&told)
+			}
+			if got := views.PaceLine(told, "0b5c6f2e-7d41-4a3b-9c8e-1f2a3b4c5d6e"); got != tt.want {
+				t.Errorf("PaceLine() is\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}

@@ -37,6 +37,7 @@ func TestAnEventIsOfThePoolItRecordedElseOfItsAccountsElseOfEvery(t *testing.T) 
 		{name: "a move in the pool it recorded", event: status.Event{Kind: status.EventMoved, From: "work", To: "side", Pool: acme}, first: firstPool, in: []string{acme}},
 		{name: "a pin in the pool it recorded", event: status.Event{Kind: status.EventPin, Accounts: []string{"side"}, Pool: acme}, first: firstPool, in: []string{acme}},
 		{name: "an auto in the pool it recorded", event: status.Event{Kind: status.EventAuto, Pool: firstPool}, first: firstPool, in: []string{firstPool}},
+		{name: "a pace told in the pool it recorded", event: status.Event{Kind: status.EventPaced, Pool: acme}, first: firstPool, in: []string{acme}},
 		{name: "a start naming no pool, as before pools, is the first's", event: status.Event{Kind: status.EventStarted, Account: "work"}, first: firstPool, in: []string{firstPool}},
 		{name: "a move naming no pool is the first's", event: status.Event{Kind: status.EventMoved, From: "side", To: "work"}, first: firstPool, in: []string{firstPool}},
 		{name: "a pin naming no pool is the first's", event: status.Event{Kind: status.EventPin, Accounts: []string{"work"}}, first: firstPool, in: []string{firstPool}},

@@ -9,6 +9,7 @@ import (
 
 	"github.com/leeovery/switchboard/internal/events"
 	"github.com/leeovery/switchboard/internal/ledger"
+	"github.com/leeovery/switchboard/internal/pace"
 	"github.com/leeovery/switchboard/internal/prose"
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/views"
@@ -246,6 +247,10 @@ func TestEachKindsDetailsSayWhatHappened(t *testing.T) {
 			headline: "the router turned unhealthy", happened: []string{"why: most requests failing"}},
 		{name: "the router well again", event: status.Event{Kind: status.EventHealth},
 			headline: "the router is healthy again"},
+		{name: "a session told to ease off", event: status.Event{Kind: status.EventPaced, Session: older, Dir: "~/Code/api/server", Project: "~/Code/api", Pool: "q7mt", Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078},
+			headline: "server told to ease off", happened: []string{"session: 0a1b server", "project: api", "used: 0.95% of an account an hour", "ease to: 0.78% of an account an hour"}},
+		{name: "a session told there's room, its project not known", event: status.Event{Kind: status.EventPaced, Session: older, Advice: pace.AdviceRoom, Used: 0.006, ComeTo: 0.0088},
+			headline: "0a1b told there's room", happened: []string{"session: 0a1b", "used: 0.60% of an account an hour", "go up to: 0.88% of an account an hour"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -350,6 +355,23 @@ func TestAForcedPinsCardNamesThePoolWhereThereAreSeveral(t *testing.T) {
 	}
 	if got, want := itemsSaid(d.Happened), "own pins: pool Acme's sessions' cleared"; !slices.Contains(got, want) {
 		t.Errorf("the card's items are %q, want %q among them", got, want)
+	}
+}
+
+func TestAPaceToldsCardNamesItsPoolWhereThereAreSeveral(t *testing.T) {
+	at, run := october(7, 13, 0), october(7, 8, 0)
+	told := status.Event{ID: 1, At: at, Kind: status.EventPaced, Session: older, Pool: "q7mt", Advice: pace.AdviceEase, Used: 0.0095, ComeTo: 0.0078}
+	read := views.ReadEvents(nil, at, at).Look(liveAt([]status.Event{told}, at), run)
+	acme := func(id string) string { return map[string]string{"q7mt": "Acme"}[id] }
+	d, ok := views.LogEvents(views.LogEventSources{From: at, Events: read, PoolNamed: acme, Now: at}).Details(views.EventKey{Run: run, ID: 1}, views.LogRead{})
+	if !ok {
+		t.Fatal("there are no details of the event")
+	}
+	if got, want := itemsSaid(d.Happened), "pool: Acme"; !slices.Contains(got, want) {
+		t.Errorf("the card's items are %q, want %q among them", got, want)
+	}
+	if d.Then != nil || d.Followed != nil || d.KnownFrom != nil {
+		t.Errorf("the card tells of an account, %+v, what followed, %+v, and what it's known from, %+v; want none of them", d.Then, d.Followed, d.KnownFrom)
 	}
 }
 

@@ -26,7 +26,7 @@ func (f Frame) logHelp() []helpPart {
 					"with why. A move's cost is what writing its session's context again on the new account was worth, unpriced " +
 					"where the price table doesn't know the model."),
 			},
-			glyphs: latelyGlyphs(),
+			glyphs: eventGlyphs(eventKinds),
 		},
 		{
 			heading: "COLUMNS",
