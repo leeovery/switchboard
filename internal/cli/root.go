@@ -127,7 +127,7 @@ func NewRootCommand(deps Deps) *cobra.Command {
 	root.PersistentFlags().StringVar(&a.configPath, "config", "",
 		"config file (default $SWITCHBOARD_CONFIG, else $XDG_CONFIG_HOME/switchboard/config.toml, else ~/.config/switchboard/config.toml)")
 	root.SetFlagErrorFunc(hideTokens)
-	root.AddCommand(newAccountsCommand(a), newSetupCommand(a), newUninstallCommand(a), newStatusCommand(a), newUsageCommand(a), newDashboardCommand(a), newRequestsCommand(a),
+	root.AddCommand(newAccountsCommand(a), newSetupCommand(a), newUninstallCommand(a), newStatusCommand(a), newUsageCommand(a), newPaceCommand(a), newDashboardCommand(a), newRequestsCommand(a),
 		newHistoryCommand(a), newSessionsCommand(a), newEventsCommand(a), newExportCommand(a), newImportCommand(a), newLogsCommand(a), newServeCommand(a), newPinCommand(a), newRunCommand(a),
 		newServiceCommand(a), newVersionCommand(a), newHookCommand(a), newPoolCommand(a), newAgentCommand())
 	return root

@@ -34,6 +34,10 @@ func (p PoolRead) holds(account string) bool {
 	return !p.none && status.AccountIn(account, p.ID, p.PoolOf)
 }
 
+func (p PoolRead) reads(account string) bool {
+	return p.every() || p.holds(account)
+}
+
 func (p PoolRead) every() bool {
 	return p.ID == "" && !p.none
 }
@@ -265,7 +269,7 @@ func (p PoolRead) Windows(w Windows) Windows {
 	if p.every() {
 		return w
 	}
-	return Windows{Windows: slices.DeleteFunc(slices.Clone(w.Windows), func(r WindowReadings) bool { return !p.holds(r.Account) })}
+	return Windows{Windows: slices.DeleteFunc(slices.Clone(w.Windows), func(r WindowReadings) bool { return !p.reads(r.Account) })}
 }
 
 func (p PoolRead) Shows(e status.Event) bool {

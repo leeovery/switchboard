@@ -127,8 +127,10 @@ type Document struct {
 	// After GeneratedAt, soonest first.
 	ComingUp []Upcoming `json:"coming_up,omitempty"`
 	// nil if the router has read no account, and in a probed document.
-	Demand   *Demand   `json:"demand,omitempty"`
-	Accounts []Account `json:"accounts"`
+	Demand *Demand `json:"demand,omitempty"`
+	// nil but in what a command prints, as working it out costs a dozen plays.
+	Margin   *MarginSaid `json:"margin,omitempty"`
+	Accounts []Account   `json:"accounts"`
 
 	// Played once and shared by every moment of the document. nil if not played
 	// yet, or there's nothing to play.

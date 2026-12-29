@@ -33,6 +33,8 @@ curl -s --unix-socket control.sock \
 | `DELETE /pin` | Clears a pool's pin. |
 | `POST /refresh` | Probes the accounts whose usage is older than `{"max_age": "30m"}`. |
 | `GET /history` | Each account's use of a window over its current length, for the charts. |
+| `GET /pace` | How fast a pool is used, against the most it can take, and what each session used. |
+| `POST /pace/told?session=<id>` | What a session is to be told of the pace now, or a 204 if nothing. |
 | `GET /stream` | Each routed request as it happens, a JSON object a line, kept open. |
 | `POST /restart` | Restarts the router now, without waiting for a quiet moment. |
 | `GET /import` and `POST /import` | Whether an import is running, and taking in a staged import. |
@@ -41,6 +43,7 @@ curl -s --unix-socket control.sock \
 - **`POST /refresh`** also probes the accounts that can take no request anyway. It answers with the
   status document. With `"spaced": true`, it leaves out an account whose last read Anthropic
   refused, until that account's backoff ends.
+- **`POST /pace/told`** counts what it answers as told, so asking takes the session's turn.
 - **`GET /stream`** names the `pool` of each request, by id, if the config has pools.
 - **`POST /restart`** refuses with a 409, saying why, if the router can't restart.
 
@@ -100,8 +103,8 @@ That case is described in [The accounts record](accounts-record.md).
 
 ## Choosing a pool
 
-`GET /status`, `GET /sessions`, `GET /history`, `GET /stream`, `POST /refresh` and `DELETE /pin`
-each act for one pool:
+`GET /status`, `GET /sessions`, `GET /history`, `GET /pace`, `GET /stream`, `POST /refresh` and
+`DELETE /pin` each act for one pool:
 
 | If | They act for |
 |---|---|

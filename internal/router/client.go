@@ -261,6 +261,14 @@ func (c *Client) Pace(ctx context.Context) (status.Pace, error) {
 	return p, nil
 }
 
+func (c *Client) PaceInEveryPool(ctx context.Context) ([]status.Pace, error) {
+	h, err := c.Health(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return inEveryPool(ctx, c, h, (*Client).Pace)
+}
+
 // PaceTold gives what the session is to be told now, and counts it as told. It
 // reports false if that's nothing.
 func (c *Client) PaceTold(ctx context.Context, session string) (status.PaceTold, bool, error) {

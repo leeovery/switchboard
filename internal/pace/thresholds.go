@@ -13,11 +13,12 @@ const (
 	// The least a long-running session uses in each of the last two hours, as a
 	// share of the largest account an hour.
 	longRunning = 0.002
-	// A Pro week's worth is measured over the last worthOver of the largest
-	// account's week, and isn't known under worthLeast.
-	worthOver  = 0.10
+	// A Pro week's worth isn't known under worthLeast of the largest account's week.
 	worthLeast = 0.03
 )
+
+// WorthOver is how much of the largest account's week a worth is measured over.
+const WorthOver = 0.10
 
 const (
 	hour minute = 60

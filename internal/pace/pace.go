@@ -174,7 +174,7 @@ func (p *Pool) worth() float64 {
 // marking is the rise the dollars start after, as it's of use before it, and how
 // much the ones since come to. first is -1 if there are none.
 func marking(rises sums, largest float64) (first int, risen float64) {
-	for first = len(rises) - 1; first > 0 && risen < worthOver*largest-score.Tolerance; first-- {
+	for first = len(rises) - 1; first > 0 && risen < WorthOver*largest-score.Tolerance; first-- {
 		risen += rises[first].of
 	}
 	return first, risen
@@ -198,13 +198,18 @@ func (p *Pool) paced() bool {
 }
 
 func (p *Pool) leaning() Advice {
-	can := p.capacity.Rate
-	switch {
-	case !p.paced():
+	if !p.paced() {
 		return AdviceNone
-	case p.used > can*(1+gap):
+	}
+	return Leans(p.used, p.capacity.Rate)
+}
+
+// Leans judges one moment, where a session is told only of a lean that has stood.
+func Leans(used, can float64) Advice {
+	switch {
+	case used > can*(1+gap):
 		return AdviceEase
-	case p.used < can*(1-gap):
+	case used < can*(1-gap):
 		return AdviceRoom
 	}
 	return AdviceNone

@@ -80,7 +80,7 @@ run-out within a day shows a time, and one further ahead shows a day.
 After the room of the pool comes its margin. Two examples are `lasts the week, 15% to spare`
 and `runs out ~Sat · lasts if you use 20% less`. The margin says how much busier your use could
 get before the pool runs out within the week. The words are the ones Runway shows, and
-[Runway](../dashboard/runway.md) explains them. The JSON doesn't hold the margin.
+[Runway](../dashboard/runway.md) explains them.
 
 A verified Ultra account has no 5-hour window, and its line reads `no 5-hour window`. An Ultra
 account not yet verified keeps its 5-hour window.
@@ -99,6 +99,7 @@ The JSON is what Claude and scripts read. It holds:
 - extra usage, if the API reports it;
 - the pool: the room of the pool's accounts added up, or of only the pinned ones while the pool's
   pin is in force, and their mean use;
+- the margin of that pool: whether it lasts the week, or when it runs out, and by how much;
 - each account's plan, and the rates the week forecasts go by;
 - what's coming up, soonest first: limits lifting, windows running out or resetting, and primes;
 - how the hourly export stands, if `[export]` sets a folder.
@@ -164,4 +165,5 @@ switchboard status --json -r
 
 - [Claude and switchboard](../claude-and-switchboard.md): how Claude reads `status` for you.
 - [Limits and routing](../limits-and-routing.md): windows, reserves and pressure.
+- [`pace`](pace.md): how fast the pool is used over the last hour, and by which session.
 - [`usage`](usage.md): the windows alone, as a table.

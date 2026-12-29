@@ -17,6 +17,7 @@ page lists them, and holds what every command shares.
 | | [`service`](commands/service.md) | Manages the LaunchAgent that keeps the router running. |
 | | [`uninstall`](commands/uninstall.md) | Takes away what `setup` put on this Mac, before `brew uninstall`. |
 | Checking in | [`status`](commands/status.md) | Prints every account's usage as text, or the status document as JSON. |
+| | [`pace`](commands/pace.md) | Shows how fast a pool is used, against the most it can take, and by which session. |
 | | [`logs`](commands/logs.md) | Shows the last lines of the router log or the CLI log. |
 | Looking back | [`requests`](commands/requests.md) | Lists the requests in the ledger. |
 | | [`history`](commands/history.md) | Sums up the days in the ledger, priced, and judges whether you have enough accounts. |
@@ -69,8 +70,8 @@ Some commands differ:
 
 ## Reading a pool
 
-These verbs read or act on one pool, and take `--pool <id>`: `status`, `usage`, `sessions`,
-`requests`, `history`, `events`, `dashboard` and `pin`. Name the pool by the id that
+These verbs read or act on one pool, and take `--pool <id>`: `status`, `usage`, `pace`,
+`sessions`, `requests`, `history`, `events`, `dashboard` and `pin`. Name the pool by the id that
 `switchboard pool` lists. `--pool ""` is the same as leaving it out. See [Pools](pools.md).
 
 | Without `--pool`, if | The verb reads |
@@ -95,5 +96,5 @@ session's own pool.
   The JSON gives `pool` and `pool_label`.
 - **A removed pool keeps its record.** `requests`, `history`, `sessions` and `events` read it with
   `--pool <id>`, marked `pool Acme (removed 6 Oct)`. A pool of another Mac that `import` kept
-  apart shows as `pool Client (not configured here)`. `status`, `usage` and `pin` refuse such a
-  pool.
+  apart shows as `pool Client (not configured here)`. `status`, `usage`, `pace` and `pin` refuse
+  such a pool.
