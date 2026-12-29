@@ -3,7 +3,7 @@ package ledger
 import "slices"
 
 // From https://platform.claude.com/docs/en/about-claude/pricing, read on 7 October 2026 and checked
-// on 11 October, 17 November and 22 December. The Mythos models, open only to verified
+// on 11 October, 17 November, and 22 and 29 December. The Mythos models, open only to verified
 // organizations, and those retired before the ledger began on 7 October aren't in it. One retired
 // since keeps its row, as Claude Sonnet 4.5 does (retired 30 November 2026), for the requests
 // recorded of it.
