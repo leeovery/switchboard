@@ -298,10 +298,10 @@ func widestGonePeriod(t *testing.T) views.Period {
 
 func readoutDrawn(t *testing.T, pieces []piece) (said string, x, y int, ok bool) {
 	t.Helper()
-	first := slices.IndexFunc(pieces, func(p piece) bool { return p.click.On == OnPress && p.click.Key == "-" })
+	first := slices.IndexFunc(pieces, func(p piece) bool { return p.click.On == OnKey && p.click.Key == "-" })
 	signs := 0
 	for _, p := range pieces {
-		if p.click.On == OnStep || p.click.On == OnPress {
+		if p.click.On == OnStep || p.click.On == OnKey {
 			signs++
 		}
 	}
@@ -447,7 +447,7 @@ func TestTheHeadingRowsSubTabsAndStepsAreTargetsWhereTheyreDrawn(t *testing.T) {
 			text string
 		}{
 			{on: OnSubTab, sub: 0, text: " Compare "}, {on: OnSubTab, sub: 1, text: " Detail "},
-			{on: OnPress, key: "-", text: "-"}, {on: OnPress, key: "+", text: "+"},
+			{on: OnKey, key: "-", text: "-"}, {on: OnKey, key: "+", text: "+"},
 			{on: OnStep, step: -1, text: "<"}, {on: OnStep, step: 1, text: ">"},
 		}
 		if len(targets) != len(want) {
@@ -553,7 +553,7 @@ func TestAPhonesReadoutSitsBesideTheHeadingWhereItFits(t *testing.T) {
 					}
 					var signs []int
 					for _, p := range f.headingPieces() {
-						if p.click.On == OnStep || p.click.On == OnPress {
+						if p.click.On == OnStep || p.click.On == OnKey {
 							signs = append(signs, p.y)
 						}
 					}
@@ -700,7 +700,7 @@ func besideWhole(t *testing.T, f Frame, name string) {
 	var said strings.Builder
 	var before, stepAt int
 	for _, p := range f.headingPieces() {
-		if p.click.On == OnPress && p.click.Key == "-" {
+		if p.click.On == OnKey && p.click.Key == "-" {
 			stepAt = p.x
 			break
 		}

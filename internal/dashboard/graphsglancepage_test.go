@@ -145,7 +145,7 @@ func TestGraphsHeadsGlanceAndWhenYouWorkSideBySide(t *testing.T) {
 		t.Fatalf("the headings that are targets press %q, want g and h", keys)
 	}
 	for _, tt := range f.Targets(trio(), printNow) {
-		if tt.On != OnPress {
+		if tt.On != OnKey || tt.Y == f.Height-1 {
 			continue
 		}
 		section, _ := GraphsSectionKeyed(tt.Key)

@@ -38,7 +38,8 @@ func carriedShown(shown watch.Shown) (string, error) {
 	return string(data), nil
 }
 
-func (a *app) takeShown() (watch.Shown, bool) {
+// Being carried anything says it's a restart, whether or not it can be read.
+func (a *app) takeShown() (shown watch.Shown, restarted bool, unread error) {
 	value := a.Getenv(shownVariable)
 	getenv, environ := a.Getenv, a.Environ
 	a.Getenv = func(key string) string {
@@ -49,14 +50,10 @@ func (a *app) takeShown() (watch.Shown, bool) {
 	}
 	a.Environ = func() []string { return withoutVariable(environ(), shownVariable) }
 	if value == "" {
-		return watch.Shown{}, false
+		return watch.Shown{}, false, nil
 	}
-	shown, err := shownIn(value)
-	if err != nil {
-		logger.Warn("can't read what the dashboard showed before it restarted; opening as the preferences keep it", "error", err)
-		return watch.Shown{}, false
-	}
-	return shown, true
+	shown, unread = shownIn(value)
+	return shown, true, unread
 }
 
 func shownIn(value string) (watch.Shown, error) {

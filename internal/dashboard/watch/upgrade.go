@@ -162,21 +162,20 @@ func (m Model) noteRestart() {
 func (m Model) shownNow() Shown {
 	prefs := m.keeping.shown
 	if m.coloured() {
-		prefs.Choice = m.choice
-		for _, c := range m.keeping.unkept {
-			if c.pick != (pick{}) {
-				c.change(&prefs)
-			}
-		}
+		prefs.Choice = m.choiceToBe()
 	}
 	return Shown{Prefs: prefs, Pool: m.cfg.Pool.ID}
 }
 
-func (m Model) restartFailed(msg restartFailedMsg) Model {
+func (m Model) restartFailed(msg restartFailedMsg) (Model, tea.Cmd) {
 	logger.Warn("can't restart onto the upgrade; carrying on as this version until the binary changes again", "version", m.cfg.Upgrade.Version, "error", msg.err)
 	m.upgrade.asking, m.upgrade.restart, m.upgrade.declined = false, nil, msg.binary
-	return m
+	return m.onBackdrop(m.backdrop.TakenBack(m.now()))
 }
+
+// Bubble Tea 2.0.10 may still be stopping its renderer's ticker as Run starts. A Run that
+// fails at once has it stop the ticker of the renderer started again: a frozen screen.
+const rendererStopsWithin = 100 * time.Millisecond
 
 // Runs with the terminal given back: puts back its background, throws away what was
 // typed and never read, and keeps the last preferences before it replaces the process.
@@ -195,7 +194,11 @@ func (r *restarting) Run() error {
 	if r.unread != nil {
 		r.unread()
 	}
-	return r.gate.keepThen(r.prefs, now.unkept, func() error { return r.exec(now.shown) })
+	err := r.gate.keepThen(r.prefs, now.unkept, func() error { return r.exec(now.shown) })
+	if err != nil {
+		time.Sleep(rendererStopsWithin)
+	}
+	return err
 }
 
 func (r *restarting) SetStdin(io.Reader) {}

@@ -53,7 +53,7 @@ func (m Model) pageKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "shift+tab":
 		return afresh.turn(-1)
 	case "t":
-		return afresh.openPicker()
+		return afresh.openThemes()
 	}
 	return m, nil
 }
@@ -207,9 +207,6 @@ var scrollKeys = []dashboard.Key{{Key: "j k", Does: "scroll"}, {Key: "PgUp PgDn"
 // q isn't listed while the find is open, as it types. A page of toggles leaves a
 // phone only P: the rest are in its help.
 func (m Model) keyLine(f dashboard.Frame, now time.Time) dashboard.KeyLine {
-	if m.picker.open {
-		return dashboard.KeyLine{Groups: [][]dashboard.Key{m.picker.keys(), {dashboard.Quit}}, Lead: dashboard.KeysAfter, Note: m.noted(now)}
-	}
 	if m.finding() {
 		return dashboard.KeyLine{Groups: [][]dashboard.Key{findKeys()}, Note: m.noted(now)}
 	}

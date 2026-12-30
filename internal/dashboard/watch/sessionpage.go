@@ -295,7 +295,7 @@ func (m Model) sessionKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		return m.openTurn()
 	case "t":
-		return m.openPicker()
+		return m.openThemes()
 	}
 	return m, nil
 }
@@ -307,7 +307,7 @@ func (m Model) loadingKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "tab", "shift+tab":
 		return m.pageKey(key)
 	case "t":
-		return m.openPicker()
+		return m.openThemes()
 	}
 	return m, nil
 }

@@ -25,6 +25,10 @@ type Card struct {
 	scroll cardScroll
 	lit    bodyRows
 	of     *ofLine
+	// In the blank row over the keys, so it moves nothing.
+	note line
+	// live leaves the page behind unfaded, and low stands the card just over the key line.
+	live, low bool
 }
 
 type ofLine struct {
@@ -93,8 +97,11 @@ func (f Frame) CardScrolling() Scrolling {
 func (k Card) box(width, height int) (x, y, w, h int) {
 	h = len(k.shown(height)) + chrome(len(k.keys) > 0)
 	y = max((height-h)/2, 0)
-	if k.of != nil && k.of.placed {
+	switch {
+	case k.of != nil && k.of.placed:
 		y = k.of.top
+	case k.low:
+		y = max(height-1-h, 0)
 	}
 	return (width - k.width) / 2, y, k.width, h
 }
@@ -129,6 +136,7 @@ func (k Card) draw(c *canvas) {
 		c.surface(x+cardInset-1+from, y+2+row, cells, hue{token: theme.BgSelection})
 	}
 	if keys {
+		c.line(x+cardInset, y+height-3, k.note.fit(content))
 		c.right(x+k.width-cardInset, y+height-2, keyRow(k.keys).fit(content))
 	}
 	c.text(x, y+height-1, "╰"+rule(inside)+"╯", dimInk)

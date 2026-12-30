@@ -145,7 +145,7 @@ func (f Fixture) config(size watch.Size, now func() time.Time) watch.Config {
 		cfg.Turn = turnNowhere
 	}
 	cfg.Ledger, cfg.Readings, cfg.Events = f.readers(now)
-	dressed(&cfg, f.theme, f.colourless)
+	dressed(&cfg, f.theme, f.picked, f.colourless)
 	return cfg
 }
 
@@ -156,13 +156,22 @@ func (f Fixture) readers(now func() time.Time) (views.Ledger, views.Readings, vi
 	return f.records.readers(now)
 }
 
-func dressed(cfg *watch.Config, t theme.Theme, colourless bool) {
+func dressed(cfg *watch.Config, t theme.Theme, p picked, colourless bool) {
 	if colourless {
 		return
 	}
-	cfg.Choice, cfg.Pair = theme.One(t.Slug), theme.Pair{Light: t, Dark: t}
-	themes := &themes{listing: listing(t), prefs: theme.Prefs{Choice: cfg.Choice}}
-	cfg.Themes, cfg.Prefs = themes, themes
+	listing := listing(t)
+	cfg.Choice = p.choice(t)
+	cfg.Pair = listing.Pair(cfg.Choice)
+	// A theme's file may have a built-in's slug, which would be listed in its place.
+	switch p {
+	case oneFixed:
+		cfg.Pair = theme.Pair{Light: t, Dark: t}
+	case aPairWithDay:
+		cfg.Pair.Dark = t
+	}
+	themes := &themes{listing: listing, prefs: theme.Prefs{Choice: cfg.Choice}}
+	cfg.Themes, cfg.Prefs, cfg.AsksTheme = themes, themes, true
 }
 
 // Nord's canvas, as a tape's terminal reports it.
@@ -180,10 +189,10 @@ func (t *themes) List() theme.Listing {
 	return t.listing
 }
 
-func (t *themes) Chosen() theme.Choice {
+func (t *themes) Chosen() (theme.Choice, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.prefs.Choice
+	return t.prefs.Choice, nil
 }
 
 func (t *themes) Update(change func(*theme.Prefs)) error {

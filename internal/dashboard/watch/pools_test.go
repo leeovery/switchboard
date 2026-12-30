@@ -251,7 +251,7 @@ func TestAClickOnThePoolsLabelTurnsToTheNextPool(t *testing.T) {
 	h.start()
 	clickLabel := func(label string) {
 		t.Helper()
-		i := slices.IndexFunc(h.targets(), func(t dashboard.Target) bool { return t.On == dashboard.OnPress && t.Key == "P" })
+		i := slices.IndexFunc(h.targets(), func(t dashboard.Target) bool { return t.On == dashboard.OnKey && t.Key == "P" })
 		if i < 0 {
 			t.Fatalf("the page has no target pressing P among %+v", h.targets())
 		}

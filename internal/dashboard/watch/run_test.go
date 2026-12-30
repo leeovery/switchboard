@@ -39,6 +39,7 @@ func TestTheBackgroundIsPutBackAndWhatWasTypedUnreadThrownAwayHoweverTheWatchSto
 		want   string
 	}{
 		{name: "the terminal said its background", answer: "\x1b]11;rgb:1a1a/1b1b/2626\x07", want: ansi.SetBackgroundColor("#1a1b26")},
+		{name: "the terminal said its background and its mode", answer: "\x1b]11;rgb:1a1a/1b1b/2626\x07\x1b[?997;1n", want: ansi.ResetBackgroundColor},
 		{name: "the terminal said nothing", want: ansi.ResetBackgroundColor},
 	}
 	for _, stop := range stops {
@@ -49,8 +50,8 @@ func TestTheBackgroundIsPutBackAndWhatWasTypedUnreadThrownAwayHoweverTheWatchSto
 				if (err != nil) != stop.wantError {
 					t.Errorf("run() error = %v, want an error: %v", err, stop.wantError)
 				}
-				if !strings.HasSuffix(w.out, terminal.want) {
-					t.Errorf("the watch's output ends %q, want the background put back with %q", tail(w.out), terminal.want)
+				if want := ansi.ResetModeLightDark + terminal.want; !strings.HasSuffix(w.out, want) {
+					t.Errorf("the watch's output ends %q, want the reports ended and the background put back with %q", tail(w.out), want)
 				}
 				if len(w.unread) != 1 || w.unread[0] != w.out {
 					t.Errorf("what was typed unread was thrown away %d times, the output then ending %q; want once, after the watch's last",
@@ -85,6 +86,9 @@ func TestABackgroundNeverSetIsLeftAlone(t *testing.T) {
 			}
 			if strings.Contains(w.out, "\x1b]11;#") || strings.Contains(w.out, ansi.ResetBackgroundColor) {
 				t.Errorf("the watch's output %q sets or resets the background, want it left alone", tail(w.out))
+			}
+			if asks := strings.Contains(w.out, "2031"); asks != (cfg.Themes != nil) {
+				t.Errorf("the watch's output %q has the terminal's turns reported: %v, want it only in colour", tail(w.out), asks)
 			}
 		})
 	}

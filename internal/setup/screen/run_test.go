@@ -143,8 +143,8 @@ func TestRunPutsTheBackgroundBackAndSaysHowSetupWasLeft(t *testing.T) {
 	if err != nil || !sameLeft(how(left), Left{Ending: Paused}) {
 		t.Errorf("run() = %+v, %v; want setup paused, no error", left, err)
 	}
-	if want := ansi.SetBackgroundColor("#1a1b26"); !strings.HasSuffix(out, want) {
-		t.Errorf("the screen's output ends %q, want the background put back with %q", out[max(len(out)-80, 0):], want)
+	if want := ansi.ResetModeLightDark + ansi.SetBackgroundColor("#1a1b26"); !strings.HasSuffix(out, want) {
+		t.Errorf("the screen's output ends %q, want the reports ended and the background put back with %q", out[max(len(out)-80, 0):], want)
 	}
 	thrownAwayOnceLast(t, unread, out)
 }
@@ -171,8 +171,8 @@ func TestAStepsPanicStopsTheScreenAndPutsTheBackgroundBack(t *testing.T) {
 	if !errors.Is(err, tea.ErrProgramPanic) {
 		t.Errorf("run() error = %v, want the panic Bubble Tea recovered from", err)
 	}
-	if want := ansi.SetBackgroundColor("#1a1b26"); !strings.HasSuffix(out, want) {
-		t.Errorf("the screen's output ends %q, want the background put back with %q", out[max(len(out)-80, 0):], want)
+	if want := ansi.ResetModeLightDark + ansi.SetBackgroundColor("#1a1b26"); !strings.HasSuffix(out, want) {
+		t.Errorf("the screen's output ends %q, want the reports ended and the background put back with %q", out[max(len(out)-80, 0):], want)
 	}
 	thrownAwayOnceLast(t, unread, out)
 }
@@ -207,8 +207,8 @@ func TestAPanicAsTheScreenOpensIsLoggedAndPutsTheBackgroundBack(t *testing.T) {
 	if !errors.Is(err, tea.ErrProgramPanic) {
 		t.Errorf("run() error = %v, want the panic Bubble Tea recovered from", err)
 	}
-	if want := ansi.SetBackgroundColor("#1a1b26"); !strings.HasSuffix(out, want) {
-		t.Errorf("the screen's output ends %q, want the background put back with %q", out[max(len(out)-80, 0):], want)
+	if want := ansi.ResetModeLightDark + ansi.SetBackgroundColor("#1a1b26"); !strings.HasSuffix(out, want) {
+		t.Errorf("the screen's output ends %q, want the reports ended and the background put back with %q", out[max(len(out)-80, 0):], want)
 	}
 	if !log.Has("level=ERROR", "panicked", "a bug", "stack=") {
 		t.Errorf("the log reads\n%s\nwant Review's panic, and where it was", log)

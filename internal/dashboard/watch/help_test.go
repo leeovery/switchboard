@@ -45,9 +45,9 @@ func TestHelpTakesEveryKeyButCtrlC(t *testing.T) {
 		}
 	}
 	if !h.inHelp() || h.model.sections != (dashboard.Sections{}) || h.model.by != dashboard.ByWindow || h.model.scroll != 0 || h.model.view != dashboard.Overview ||
-		len(h.source.orders) > 0 || h.model.fetching || h.model.picker.open {
-		t.Errorf("with help open, keys acted: sections %v, by %v, scrolled %d, showing %q, orders %q, reading %v, picker open %v; want them all taken by help",
-			h.model.sections.Names(), h.model.by, h.model.scroll, h.model.view, h.source.orders, h.model.fetching, h.model.picker.open)
+		len(h.source.orders) > 0 || h.model.fetching {
+		t.Errorf("with help open, keys acted: sections %v, by %v, scrolled %d, showing %q, orders %q, reading %v; want them all taken by help",
+			h.model.sections.Names(), h.model.by, h.model.scroll, h.model.view, h.source.orders, h.model.fetching)
 	}
 	if !quits(h.press("ctrl+c")) {
 		t.Error("with help open, ctrl+c didn't quit, want it to")
@@ -128,7 +128,7 @@ func TestHelpListsEveryKeyThatWorksAndTheKeyLineTheMostUsed(t *testing.T) {
 	}
 }
 
-func TestHelpListsTheThemePickerInColour(t *testing.T) {
+func TestHelpListsTheThemesInColour(t *testing.T) {
 	h := newHarness(t, calm())
 	h.model.cfg.Themes = &fakeThemes{}
 	h.start()

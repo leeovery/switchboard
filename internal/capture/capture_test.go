@@ -243,7 +243,9 @@ func TestAFixtureIsDrawnInItsTheme(t *testing.T) {
 	}
 }
 
-func TestAThemeFileTakingABuiltInsSlugIsListedAsReserved(t *testing.T) {
+// Nord on black, in a file that takes nord's slug.
+func nordFile(t *testing.T) theme.Theme {
+	t.Helper()
 	nord, _ := theme.Builtin("nord")
 	var file strings.Builder
 	for tok := theme.TextPrimary; tok <= theme.TextOnAttention; tok++ {
@@ -257,15 +259,34 @@ func TestAThemeFileTakingABuiltInsSlugIsListedAsReserved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return fileNord
+}
 
+func TestAThemeFileTakingABuiltInsSlugIsDrawnInItsOwnColours(t *testing.T) {
+	const black = "48;2;0;0;0"
+	f := fixture(t, "overview-default-160").InTheme(nordFile(t))
+	if !strings.Contains(f.Frame(f.Size), black) {
+		t.Error("the fixture isn't drawn on the file's black")
+	}
+
+	s, err := ScenarioNamed("routing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content := played(t, s.InTheme(nordFile(t))).l.View().Content; !strings.Contains(content, black) {
+		t.Error("the scenario isn't drawn on the file's black")
+	}
+}
+
+func TestAThemeFileTakingABuiltInsSlugIsListedAsReserved(t *testing.T) {
 	var named []string
-	for _, e := range listing(fileNord).Entries {
+	for _, e := range listing(nordFile(t)).Entries {
 		if e.Name == "nord" || e.Name == "nord.theme" {
 			named = append(named, e.Name+" "+e.Slug)
 		}
 	}
 	if want := []string{"nord nord", "nord.theme "}; !slices.Equal(named, want) {
-		t.Errorf("the picker lists %q of nord, want %q: the built-in, and the file, which can't be picked", named, want)
+		t.Errorf("the themes list %q of nord, want %q: the built-in, and the file, which can't be picked", named, want)
 	}
 }
 

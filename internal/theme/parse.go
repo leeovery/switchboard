@@ -8,7 +8,7 @@ import (
 	"unicode"
 )
 
-// The theme picker shows these beside a theme, so each is a word or two.
+// The dashboard shows these beside a theme, so each is a word or two.
 const (
 	badName       = "bad name"
 	reservedName  = "reserved name"

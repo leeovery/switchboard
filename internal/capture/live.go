@@ -59,8 +59,16 @@ func (s Scenario) play(ctx context.Context, b *base, elapsed func() time.Duratio
 		Scrolling:  swipe.Natural,
 	}
 	cfg.Ledger, cfg.Readings, cfg.Events = t.readers()
-	dressed(&cfg, s.theme, s.colourless)
+	dressed(&cfg, s.theme, pickedFor(s.theme), s.colourless)
 	return live{Model: watch.New(ctx, cfg), now: now, after: after, theme: s.theme, coloured: !s.colourless}
+}
+
+// The terminal is dark, so a pair would never show a theme that isn't.
+func pickedFor(t theme.Theme) picked {
+	if t.Mode() == theme.DarkMode {
+		return aPairWithDay
+	}
+	return oneFixed
 }
 
 func waitFor(ctx context.Context, d time.Duration) bool {
@@ -347,8 +355,8 @@ func (l live) keycaps(line string, keys []string, canvas color.Color) string {
 	return ansi.Truncate(line, keep, "") + ansi.ResetStyle + gapStyle.Render(strings.Repeat(" ", width-capsWidth-keep)) + caps.String()
 }
 
-// showing matches canvas to the scenario's theme, or to a built-in the theme
-// picker is previewing.
+// showing matches canvas to the scenario's theme, or to a built-in the
+// themes are previewing.
 func (l live) showing(canvas color.Color) (theme.Theme, bool) {
 	if canvas == nil || !l.coloured {
 		return theme.Theme{}, false

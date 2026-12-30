@@ -73,12 +73,13 @@ account is probed anyway, so --refresh changes nothing.
 It prints one pool's accounts. ` + readingAPool + ` Where there's more
 than one pool, the printout names the one printed first.
 
-The windows are printed in the theme chosen in the dashboard's picker, or the
-pair of tokyo-night-day for a light terminal and nord for a dark one, which
-the terminal is asked, on the terminal's own background. NO_COLOR, or a
-terminal that shows no colour, prints them without colour. Off a terminal, as
---pretty prints them, they have none either, unless CLICOLOR_FORCE asks for
-it.`,
+The windows are printed on the terminal's own background, in the theme picked
+in the dashboard for a dark terminal or for a light one, which the terminal is
+asked: tokyo-night and tokyo-night-day until one is picked. A theme fixed in
+the dashboard prints them on either, but one made for the other kind of
+terminal gives way to the theme picked for this one. NO_COLOR, or a terminal
+that shows no colour, prints them without colour. Off a terminal, as --pretty
+prints them, they have none either, unless CLICOLOR_FORCE asks for it.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()

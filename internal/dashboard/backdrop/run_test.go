@@ -2,17 +2,23 @@ package backdrop_test
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 	"weak"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/leeovery/switchboard/internal/dashboard"
 	"github.com/leeovery/switchboard/internal/dashboard/backdrop"
+	"github.com/leeovery/switchboard/internal/theme"
 )
 
 func TestTheMouseMovingOrLetGoNeverReachesTheScreen(t *testing.T) {
@@ -189,7 +195,7 @@ func TestRunThrowsAwayWhatWasTypedUnreadLastHoweverTheScreenStops(t *testing.T) 
 	}
 	for _, tt := range stops {
 		t.Run(tt.name, func(t *testing.T) {
-			screen := stopping{back: backdrop.Backdrop{}.DrawIn(lakeTheme(t)), stop: tt.stop}
+			screen := stopping{back: backdrop.New().DrawIn(lakeTheme(t)), stop: tt.stop}
 			var out bytes.Buffer
 			var unread []string
 			_, err := backdrop.Run(screen, &out, func() { unread = append(unread, out.String()) }, tea.WithInput(nil), tea.WithoutSignals())
@@ -197,11 +203,136 @@ func TestRunThrowsAwayWhatWasTypedUnreadLastHoweverTheScreenStops(t *testing.T) 
 			if (err != nil) != tt.wantError {
 				t.Errorf("Run() error = %v, want an error: %v", err, tt.wantError)
 			}
-			if !strings.HasSuffix(out.String(), ansi.ResetBackgroundColor) {
-				t.Errorf("the screen's output ends %q, want the background put back", out.String())
+			if want := ansi.ResetModeLightDark + ansi.ResetBackgroundColor; !strings.HasSuffix(out.String(), want) {
+				t.Errorf("the screen's output ends %q, want the terminal's reports ended and its background put back, %q", out.String(), want)
 			}
 			if len(unread) != 1 || unread[0] != out.String() {
 				t.Errorf("what was typed unread was thrown away %d times, the output then %q; want once, after the screen's last", len(unread), unread)
+			}
+		})
+	}
+}
+
+// turnable is a terminal that answers as it's asked, and turns light once the screen is
+// dark. What it types reaches the screen in the order it was asked.
+type turnable struct {
+	mu     sync.Mutex
+	writes []string
+	light  bool
+	types  chan string
+}
+
+const (
+	reportsDark  = "\x1b[?997;1n"
+	reportsLight = "\x1b[?997;2n"
+)
+
+func (term *turnable) Write(p []byte) (int, error) {
+	term.mu.Lock()
+	defer term.mu.Unlock()
+	term.writes = append(term.writes, string(p))
+	if strings.Contains(string(p), asksBackground) {
+		term.types <- map[bool]string{false: "\x1b]11;rgb:1a1a/1b1b/2626\x07", true: "\x1b]11;rgb:fafa/fafa/fafa\x07"}[term.light]
+	}
+	if strings.Contains(string(p), asksMode) {
+		term.types <- map[bool]string{false: reportsDark, true: reportsLight}[term.light]
+	}
+	return len(p), nil
+}
+
+func (term *turnable) turn() {
+	term.mu.Lock()
+	defer term.mu.Unlock()
+	term.light = true
+	term.types <- reportsLight
+}
+
+// turning is a screen that has its terminal turn once it's drawn dark, and stops as it's
+// drawn light.
+type turning struct {
+	back  backdrop.Backdrop
+	pair  theme.Pair
+	in    theme.Theme
+	turn  func()
+	stop  tea.Cmd
+	clock func() time.Time
+}
+
+func (s turning) Init() tea.Cmd {
+	return backdrop.Ask(func(time.Duration, tea.Msg) tea.Cmd { return nil })
+}
+
+func (s turning) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var asks tea.Cmd
+	var afresh bool
+	switch msg := msg.(type) {
+	case tea.BackgroundColorMsg:
+		if s.back, afresh, _ = s.back.Answered(msg.Color, s.pair, opened); afresh {
+			s.back, s.in = s.back.DrawInForce(s.pair)
+		}
+		if s.in.Slug == s.pair.Light.Slug {
+			return s, s.stop
+		}
+	case backdrop.SaysDark:
+		s.back, asks = s.back.Reported(msg, s.clock())
+		s.turn()
+	case backdrop.SaysLight:
+		s.back, asks = s.back.Reported(msg, s.clock())
+	case tea.RawMsg:
+		s.back, asks = s.back.Written(msg, s.clock())
+	}
+	return s, asks
+}
+
+func (s turning) View() tea.View {
+	v := tea.NewView(s.in.Slug)
+	if s.back.Settled() {
+		v.BackgroundColor = s.back.Background(dashboard.Screen(s.in))
+	}
+	return v
+}
+
+func (s turning) Backdrop() backdrop.Backdrop {
+	return s.back
+}
+
+func TestARunFollowsTheTerminalAndLeavesItReportingNothing(t *testing.T) {
+	t.Setenv("TEA_TRACE", "")
+	t.Setenv("TEA_DEBUG", "")
+	stops := []struct {
+		name      string
+		stop      tea.Cmd
+		wantError bool
+	}{
+		{name: "a quit", stop: tea.Quit},
+		{name: "a panic Bubble Tea recovers from", stop: func() tea.Msg { panic("a bug") }, wantError: true},
+	}
+	for _, tt := range stops {
+		t.Run(tt.name, func(t *testing.T) {
+			term := &turnable{types: make(chan string, 16)}
+			in, typing := io.Pipe()
+			t.Cleanup(func() { _ = typing.Close(); close(term.types) })
+			go func() {
+				for typed := range term.types {
+					_, _ = io.WriteString(typing, typed)
+				}
+			}()
+			screen := turning{back: backdrop.New(), pair: defaultPair(t), turn: term.turn, stop: tt.stop, clock: time.Now}
+			// Only a screen that never turns takes this long.
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			last, err := backdrop.Run(screen, term, func() {}, tea.WithInput(in), tea.WithoutSignals(), tea.WithContext(ctx))
+
+			if (err != nil) != tt.wantError || last.in.Slug != screen.pair.Light.Slug {
+				t.Fatalf("Run() stops drawn in %q, %v, want %s, an error: %v", last.in.Slug, err, screen.pair.Light.Slug, tt.wantError)
+			}
+			for _, want := range []string{asksBackground + asksMode, reset + asksBackground + ansi.SetBackgroundColor(hex(screen.pair.Dark.Colour(theme.Canvas)))} {
+				if !slices.ContainsFunc(term.writes, func(w string) bool { return strings.Contains(w, want) }) {
+					t.Errorf("no one write of %q holds %q", term.writes, want)
+				}
+			}
+			if got := term.writes[len(term.writes)-1]; got != endReports+reset {
+				t.Errorf("the last write is %q, want the reports ended and the background reset, %q", got, endReports+reset)
 			}
 		})
 	}

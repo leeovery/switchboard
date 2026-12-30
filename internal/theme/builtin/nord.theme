@@ -1,5 +1,4 @@
-# Nord (nordtheme.com): the dashboard's palette from the start, and the dark
-# half of the default pair.
+# Nord (nordtheme.com): the dashboard's palette from the start.
 #
 # Its 19 base tokens port Nord. Two of Nord's colours are corrected, each as
 # little as it takes to read as text must: state.destructive against this

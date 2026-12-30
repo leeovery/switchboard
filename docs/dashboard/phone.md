@@ -40,6 +40,7 @@ What a phone shows follows from its width. Each of these happens at that width i
   SESSIONS give way column by column. See [Projects](projects.md).
 - **Accounts:** `against it` and `against` give only the ratio for `all accounts`. If an account
   has no `plan`, they add how many of the plans it's over, compact: `4.4× · 2/3`.
+- **The themes card:** it takes the lower half of the screen, and scrolls. See [Themes](themes.md).
 - **The session page:** it keeps the number, start, length, requests, worth and accounts of each
   turn at every width. See [the session page](session-page.md).
 

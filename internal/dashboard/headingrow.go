@@ -304,9 +304,9 @@ func periodPieces(d dialed) []piece {
 		when = warningInk
 	}
 	return []piece{
-		{line: line{{"-", signInk(d.shorterOff)}}, click: Target{On: OnPress, Key: "-"}},
+		{line: line{{"-", signInk(d.shorterOff)}}, click: Target{On: OnKey, Key: "-"}},
 		{line: line{{" " + d.ranged + " ", mutedInk}}},
-		{line: line{{"+", signInk(d.longerOff)}}, click: Target{On: OnPress, Key: "+"}},
+		{line: line{{"+", signInk(d.longerOff)}}, click: Target{On: OnKey, Key: "+"}},
 		{line: line{spaces(2)}},
 		{line: line{{"<", signInk(d.backOff)}}, click: Target{On: OnStep, Step: -1}},
 		{line: line{{" " + d.when + " ", when}}},

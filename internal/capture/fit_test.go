@@ -66,8 +66,8 @@ func holdsItsChromeAt(t *testing.T, m watch.Model, at swept) {
 	}
 }
 
-// The page faded behind a card, help or the theme picker draws the title row's name plain, else
-// bold.
+// The page faded behind a card or help draws the title row's name plain, else bold. Behind the
+// themes it isn't faded.
 func withNothingOver(t *testing.T, m watch.Model, size watch.Size) watch.Model {
 	t.Helper()
 	for range 3 {
@@ -75,13 +75,19 @@ func withNothingOver(t *testing.T, m watch.Model, size watch.Size) watch.Model {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if g[0][1].glyph == 'S' && g[0][1].bold {
+		if g[0][1].glyph == 'S' && g[0][1].bold && !themesOver(g) {
 			return m
 		}
 		m = deliver(m, tea.KeyPressMsg{Code: tea.KeyEscape})
 	}
 	t.Fatal("after esc three times, the page is still faded behind something open over it")
 	return m
+}
+
+func themesOver(g grid) bool {
+	return slices.ContainsFunc(g.text(), func(row string) bool {
+		return strings.Contains(row, "╭─ THEMES ─") || strings.Contains(row, "╭─ PICK YOUR THEME ─")
+	})
 }
 
 func accountNames(f Fixture) []string {

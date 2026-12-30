@@ -266,7 +266,7 @@ func (f Frame) wideRouting(c *canvas, t routingTable, r accountRouting, y, rows,
 	c.line(at.sessions, y, line{r.sessionsCounted()})
 	trace := bounds{x: at.trace, y: y, width: at.traceCells, rows: rows}
 	f.drawTrace(c, r.trace, t.now, trace, r.faded)
-	c.right(f.rateEdge(trace), y+rows-1, line{r.rate(t.now)})
+	c.right(f.Width, y+rows-1, line{r.rate(t.now)})
 }
 
 func (f Frame) narrowRouting(c *canvas, t routingTable, r accountRouting, y, namesFrom int) {
@@ -279,7 +279,7 @@ func (f Frame) narrowRouting(c *canvas, t routingTable, r accountRouting, y, nam
 	f.drawStanding(c, r, at.names, y, standingWords(saidBeside(r.standing, r.pinned), true, end-wordsGap-at.names))
 	trace := bounds{x: at.trace, y: y + 1, width: at.traceCells, rows: 1}
 	f.drawTrace(c, r.trace, t.now, trace, r.faded)
-	c.right(f.rateEdge(trace), y+1, line{r.sessionsCounted(), spaces(2), r.rate(t.now)})
+	c.right(f.Width, y+1, line{r.sessionsCounted(), spaces(2), r.rate(t.now)})
 }
 
 func (f Frame) drawStanding(c *canvas, r accountRouting, x, y int, words line) {
@@ -449,7 +449,7 @@ func (f Frame) besideAccount(c *canvas, t routingTable, r accountRouting, x int,
 		func(y int) {
 			trace := f.besideTrace(x, y)
 			f.drawTrace(c, r.trace, t.now, trace, r.faded)
-			c.right(f.rateEdge(trace), y, line{r.rate(t.now)})
+			c.right(f.Width, y, line{r.rate(t.now)})
 		})
 }
 
@@ -462,7 +462,7 @@ func (f Frame) besidePool(c *canvas, t routingTable, x int, rows []int) {
 		func(y int) {
 			trace := f.besideTrace(x, y)
 			f.drawCells(c, t.poolTrace.Cells(trace.width, t.now), trace, false)
-			c.right(f.rateEdge(trace), y, line{rateOf(t.poolTrace.Rate(t.now), false).numbered(Number{Kind: NumberRate})})
+			c.right(f.Width, y, line{rateOf(t.poolTrace.Rate(t.now), false).numbered(Number{Kind: NumberRate})})
 		})
 }
 

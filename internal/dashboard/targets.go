@@ -30,10 +30,8 @@ const (
 	OnTab Clicked = iota + 1
 	OnSubTab
 	OnStep
+	// OnKey presses Key.
 	OnKey
-	// OnPress is something on the page whose click presses Key. Unlike OnKey, it acts
-	// on nothing while the theme picker is open.
-	OnPress
 	OnRow
 	OnSection
 	OnAccount
@@ -91,7 +89,7 @@ func (f Frame) poolTarget() []Target {
 	if cells == 0 {
 		return nil
 	}
-	return []Target{{X: pill.width() + poolGap, Y: 0, Width: cells, On: OnPress, Key: "P"}}
+	return []Target{{X: pill.width() + poolGap, Y: 0, Width: cells, On: OnKey, Key: "P"}}
 }
 
 func (f Frame) keyTargets() []Target {

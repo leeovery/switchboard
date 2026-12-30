@@ -326,8 +326,8 @@ func TestTheNumberKeysMAndItsTabsOwnKeysDoNothingOnASessionsPage(t *testing.T) {
 
 			h.keyed("0 1 2 3 m " + tt.keys)
 			h.keys(tt.also...)
-			if h.model.open != nothingOpen || h.model.finding() || h.model.picker.open {
-				t.Errorf("after the keys, a card is open %v, the find %v, the picker %v; want nothing open", h.model.open != nothingOpen, h.model.finding(), h.model.picker.open)
+			if h.model.open != nothingOpen || h.model.finding() {
+				t.Errorf("after the keys, a card is open %v, the find %v; want nothing open", h.model.open != nothingOpen, h.model.finding())
 			}
 			if got := h.view(); got != page {
 				t.Errorf("after the keys, the page reads\n%s\nwant it as it was\n%s", got, page)

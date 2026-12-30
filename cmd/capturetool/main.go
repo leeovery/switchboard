@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/leeovery/switchboard/internal/capture"
@@ -153,7 +154,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	flags.SetOutput(stderr)
 	flags.StringVar(&o.fixture, "fixture", "", "the fixture to draw: "+strings.Join(capture.Names(), ", "))
 	flags.StringVar(&o.scenario, "scenario", "", "the scenario to play, full screen, in real time: "+strings.Join(capture.ScenarioNames(), ", "))
-	flags.StringVar(&o.theme, "theme", theme.DefaultDark, "the theme to draw it in: a built-in's slug, or the path of a .theme file")
+	flags.StringVar(&o.theme, "theme", capture.FramesTheme, "the theme to draw it in: a built-in's slug, or the path of a .theme file")
 	flags.BoolVar(&o.print, "print", false, "print its frame once, as text, rather than run it full screen")
 	flags.StringVar(&o.size, "size", "", "with --print, the terminal's size as WxH, such as 160x34: the fixture's own unless given")
 	flags.BoolVar(&o.ansi, "ansi", false, "with --print, print its colours too")
@@ -214,6 +215,9 @@ func fullScreen(m tea.Model, out io.Writer, refusal string) error {
 		return errors.New(refusal)
 	}
 	_, err := tea.NewProgram(m, tea.WithOutput(out)).Run()
+	// A scenario's dashboard has the terminal report its turns between light and dark, and
+	// the next would be typed at the shell.
+	_, _ = io.WriteString(out, ansi.ResetModeLightDark)
 	if err != nil && !errors.Is(err, tea.ErrInterrupted) {
 		return fmt.Errorf("run it full screen: %w", err)
 	}

@@ -189,7 +189,7 @@ func (f Frame) graphsTargets() []Target {
 	for _, s := range laid.sections {
 		if paged.shows(f.Scroll, s.at) {
 			head := s.head()
-			targets = append(targets, Target{X: head.x, Y: f.top() + head.y - from, Width: head.width, On: OnPress, Key: s.section.Key()})
+			targets = append(targets, Target{X: head.x, Y: f.top() + head.y - from, Width: head.width, On: OnKey, Key: s.section.Key()})
 		}
 	}
 	return targets

@@ -1,6 +1,7 @@
 package theme_test
 
 import (
+	"cmp"
 	"image/color"
 	"math"
 	"slices"
@@ -11,15 +12,21 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
+var builtIns = []string{
+	"amber", "catppuccin-latte", "catppuccin-mocha", "exchange", "github-dark", "github-light", "gitlab-dark-grey", "gitlab-light",
+	"gruvbox-dark", "gruvbox-light", "horizon", "nord", "nord-light", "nord-wave", "rose-pine", "rose-pine-dawn", "terminal",
+	"tokyo-night", "tokyo-night-day",
+}
+
 func TestTheBuiltIns(t *testing.T) {
 	var slugs []string
 	for _, b := range theme.Builtins() {
 		slugs = append(slugs, b.Slug)
 	}
-	if want := []string{"amber", "exchange", "gitlab-dark-grey", "horizon", "nord", "nord-wave", "terminal", "tokyo-night", "tokyo-night-day"}; !slices.Equal(slugs, want) {
-		t.Errorf("Builtins() = %q, want %q", slugs, want)
+	if !slices.Equal(slugs, builtIns) {
+		t.Errorf("Builtins() = %q, want %q", slugs, builtIns)
 	}
-	for _, slug := range []string{theme.DefaultLight, theme.DefaultDark, theme.Terminal} {
+	for _, slug := range []string{theme.StarterLight, theme.StarterDark, theme.Terminal} {
 		if _, ok := theme.Builtin(slug); !ok {
 			t.Errorf("Builtin(%q) found none", slug)
 		}
@@ -89,7 +96,17 @@ func TestAThemeSuitsTheBackgroundsOfItsOwnDarkness(t *testing.T) {
 		{slug: "horizon", onDark: true},
 		{slug: "gitlab-dark-grey", onDark: true},
 		{slug: "amber", onDark: true},
+		{slug: "catppuccin-mocha", onDark: true},
+		{slug: "gruvbox-dark", onDark: true},
+		{slug: "rose-pine", onDark: true},
+		{slug: "github-dark", onDark: true},
 		{slug: "tokyo-night-day", onLight: true},
+		{slug: "nord-light", onLight: true},
+		{slug: "gitlab-light", onLight: true},
+		{slug: "catppuccin-latte", onLight: true},
+		{slug: "gruvbox-light", onLight: true},
+		{slug: "rose-pine-dawn", onLight: true},
+		{slug: "github-light", onLight: true},
 		{slug: theme.Terminal, onDark: true, onLight: true},
 	}
 	for _, tt := range tests {
@@ -204,6 +221,41 @@ func TestTheBuiltInsAsTheirSheetsDrawThem(t *testing.T) {
 		{slug: "gitlab-dark-grey", want: map[theme.Token]string{
 			theme.Canvas: "#222222", theme.TextPrimary: "#FFFFFF", theme.AccentPrimary: "#AD95E9", theme.BgSelection: "#3A3644",
 		}},
+		{slug: "nord-light", want: map[theme.Token]string{
+			theme.Canvas: "#E5E9F0", theme.TextPrimary: "#2E3440", theme.AccentPrimary: "#916D8A", theme.AccentKey: "#205867", theme.StateDestructive: "#A74C56",
+			theme.VizFamily1: "#628D8D", theme.VizAccount3: "#628D8D",
+		}},
+		{slug: "gitlab-light", want: map[theme.Token]string{
+			theme.Canvas: "#FAFAFF", theme.TextPrimary: "#303030", theme.AccentPrimary: "#583CAC", theme.AccentKey: "#006CD8", theme.StateDestructive: "#A31700",
+		}},
+		{slug: "catppuccin-mocha", want: map[theme.Token]string{
+			theme.Canvas: "#1E1E2E", theme.TextPrimary: "#CDD6F4", theme.AccentPrimary: "#CBA6F7", theme.AccentKey: "#89B4FA", theme.StateDestructive: "#F38BA8",
+			theme.VizFamily4: "#FAB387", theme.VizAccount4: "#FAB387",
+		}},
+		{slug: "catppuccin-latte", want: map[theme.Token]string{
+			theme.Canvas: "#EFF1F5", theme.TextPrimary: "#4C4F69", theme.AccentPrimary: "#8839EF", theme.AccentKey: "#1B63F2", theme.StateDestructive: "#D20F39",
+		}},
+		{slug: "gruvbox-dark", want: map[theme.Token]string{
+			theme.Canvas: "#282828", theme.TextPrimary: "#EBDBB2", theme.AccentPrimary: "#FABD2F", theme.AccentKey: "#83A598", theme.StateDestructive: "#FF4F39",
+		}},
+		{slug: "gruvbox-light", want: map[theme.Token]string{
+			theme.Canvas: "#FBF1C7", theme.TextPrimary: "#3C3836", theme.AccentPrimary: "#AE6F04", theme.AccentKey: "#076678", theme.StateDestructive: "#9D0006",
+			theme.VizRamp2: "#AE6F03", theme.VizRamp3: "#AF3A03",
+		}},
+		{slug: "rose-pine", want: map[theme.Token]string{
+			theme.Canvas: "#191724", theme.TextPrimary: "#E0DEF4", theme.AccentPrimary: "#EBBCBA", theme.AccentKey: "#9CCFD8", theme.StateDestructive: "#EB6F92",
+			theme.VizFamily4: "#31748F", theme.VizAccount4: "#31748F",
+		}},
+		{slug: "rose-pine-dawn", want: map[theme.Token]string{
+			theme.Canvas: "#FAF4ED", theme.TextPrimary: "#464261", theme.AccentPrimary: "#286983", theme.AccentKey: "#3B7984", theme.StateDestructive: "#A7586F",
+			theme.VizRamp2: "#B27100", theme.VizFamily2: "#907AA9", theme.VizFamily3: "#CA7773", theme.VizAccount1: "#6D8F89", theme.VizAccount2: "#CA7773",
+		}},
+		{slug: "github-dark", want: map[theme.Token]string{
+			theme.Canvas: "#0D1117", theme.TextPrimary: "#F0F6FC", theme.AccentPrimary: "#4493F8", theme.AccentKey: "#1CB0AB", theme.StateDestructive: "#F85149",
+		}},
+		{slug: "github-light", want: map[theme.Token]string{
+			theme.Canvas: "#FFFFFF", theme.TextPrimary: "#1F2328", theme.AccentPrimary: "#0969DA", theme.AccentKey: "#106E75", theme.StateDestructive: "#D1242F",
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.slug, func(t *testing.T) {
@@ -217,32 +269,179 @@ func TestTheBuiltInsAsTheirSheetsDrawThem(t *testing.T) {
 	}
 }
 
-// Amber is monochrome by intent. The terminal theme's fourth hue is its own foreground, nil.
-func TestEveryBuiltInGivesFourAccountHuesApart(t *testing.T) {
-	for _, b := range theme.Builtins() {
-		if b.Slug == "amber" {
-			continue
+const (
+	huesApart  = 8.0
+	stepsApart = 4.5
+	sameRed    = 10.0
+	fromCanvas = 3.0
+	// The percentages are written in the bar's colours too.
+	barFromCanvas    = 3.6
+	barFromSelection = 3.0
+)
+
+const amberIs = "amber is few-coloured by design: one phosphor in every token"
+
+// The terminal theme's colours are whatever the terminal makes them.
+func builtInsThatPaint() []theme.Theme {
+	return slices.DeleteFunc(theme.Builtins(), func(b theme.Theme) bool { return !b.Paints() })
+}
+
+func TestEveryBuiltInsModelFamiliesTellApart(t *testing.T) {
+	fewColours := map[string]string{
+		"amber":    amberIs,
+		"exchange": "exchange is few-coloured by design: brass in both accent.primary and accent.key",
+	}
+	// Its Sonnet and Haiku, shipped before this floor, are 7.97 apart.
+	floors := map[string]float64{"tokyo-night-day": 7.9}
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			if why, few := fewColours[b.Slug]; few {
+				t.Skip(why)
+			}
+			tellApart(t, b, theme.VizFamily1, theme.VizFamily4, cmp.Or(floors[b.Slug], huesApart))
+		})
+	}
+}
+
+func TestEveryBuiltInsAccountsTellApart(t *testing.T) {
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			if b.Slug == "amber" {
+				t.Skip(amberIs)
+			}
+			tellApart(t, b, theme.VizAccount1, theme.VizAccount4, huesApart)
+		})
+	}
+}
+
+func tellApart(t *testing.T, b theme.Theme, first, last theme.Token, floor float64) {
+	t.Helper()
+	for i := first; i <= last; i++ {
+		for j := i + 1; j <= last; j++ {
+			if got := apart(b.Colour(i), b.Colour(j)); got < floor {
+				t.Errorf("%s's %s and %s are %.2f apart, want %v at least", b.Slug, i, j, got, floor)
+			}
 		}
-		for i := theme.VizAccount1; i <= theme.VizAccount4; i++ {
-			for j := i + 1; j <= theme.VizAccount4; j++ {
-				if b.Colour(i) == b.Colour(j) {
-					t.Errorf("%s's %s and %s are both %v", b.Slug, i, j, b.Colour(i))
+	}
+}
+
+func TestEveryBuiltInsBarFillsInStepsThatTellApart(t *testing.T) {
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			for i := theme.VizRamp1; i < theme.VizRamp4; i++ {
+				if got := apart(b.Colour(i), b.Colour(i+1)); got < stepsApart {
+					t.Errorf("%s's %s and %s are %.2f apart, want %v at least", b.Slug, i, i+1, got, stepsApart)
 				}
+			}
+		})
+	}
+}
+
+func TestEveryBuiltInsBarStartsAtItsGoodColour(t *testing.T) {
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			if b.Slug == "amber" {
+				t.Skip(amberIs)
+			}
+			first := b.Colour(theme.VizRamp1)
+			if apart(first, b.Colour(theme.StatePositive)) >= apart(first, b.Colour(theme.StateDestructive)) {
+				t.Errorf("%s's %s, %s, is nearer its state.destructive than its state.positive", b.Slug, theme.VizRamp1, hex(first))
+			}
+		})
+	}
+}
+
+func TestEveryBuiltInsBarEndsAtItsRed(t *testing.T) {
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			last := b.Colour(theme.VizRamp4)
+			if got := apart(last, b.Colour(theme.StateDestructive)); got > sameRed {
+				t.Errorf("%s's %s, %s, is %.2f from its state.destructive, want %v at most", b.Slug, theme.VizRamp4, hex(last), got, sameRed)
+			}
+			if second, third := apart(b.Colour(theme.VizRamp2), last), apart(b.Colour(theme.VizRamp3), last); third >= second {
+				t.Errorf("%s's %s is %.2f from its last step and %s %.2f, want the third nearer", b.Slug, theme.VizRamp2, second, theme.VizRamp3, third)
+			}
+		})
+	}
+}
+
+func TestEveryBuiltInsFamiliesAndAccountsStandOutFromItsCanvas(t *testing.T) {
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			standOut(t, b, theme.VizFamily1, theme.VizFamily4, theme.Canvas, fromCanvas)
+			standOut(t, b, theme.VizAccount1, theme.VizAccount4, theme.Canvas, fromCanvas)
+		})
+	}
+}
+
+func TestEveryBuiltInsBarReadsOnItsCanvasAsItsPercentagesMust(t *testing.T) {
+	// Its red, Nord's own as published and shipped before this floor, is 3.05 to 1.
+	floors := map[string]float64{"nord": fromCanvas}
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			standOut(t, b, theme.VizRamp1, theme.VizRamp4, theme.Canvas, cmp.Or(floors[b.Slug], barFromCanvas))
+		})
+	}
+}
+
+func TestEveryBuiltInsBarReadsOnItsSelectionAsItsPercentagesMust(t *testing.T) {
+	// Shipped before this floor: the reds of exchange, 2.96 to 1, nord, 2.11, and nord-wave, 2.82,
+	// and tokyo-night-day's viz.ramp.3, 2.96.
+	floors := map[string]float64{"exchange": 2.95, "nord": 2.1, "nord-wave": 2.8, "tokyo-night-day": 2.95}
+	for _, b := range builtInsThatPaint() {
+		t.Run(b.Slug, func(t *testing.T) {
+			standOut(t, b, theme.VizRamp1, theme.VizRamp4, theme.BgSelection, cmp.Or(floors[b.Slug], barFromSelection))
+		})
+	}
+}
+
+func standOut(t *testing.T, b theme.Theme, first, last, surface theme.Token, floor float64) {
+	t.Helper()
+	for tok := first; tok <= last; tok++ {
+		if ratio := contrast(b.Colour(tok), b.Colour(surface)); ratio < floor {
+			t.Errorf("%s's %s on its %s contrasts %.2f to 1, want %v at least", b.Slug, tok, surface, ratio, floor)
+		}
+	}
+}
+
+// OKLab's distance, times 100.
+func apart(a, b color.Color) float64 {
+	al, aa, ab := theme.OKLab(a)
+	bl, ba, bb := theme.OKLab(b)
+	return 100 * math.Hypot(al-bl, math.Hypot(aa-ba, ab-bb))
+}
+
+func TestTheTerminalThemeGivesFourAccountsHuesOfTheirOwn(t *testing.T) {
+	term, _ := theme.Builtin(theme.Terminal)
+	for i := theme.VizAccount1; i <= theme.VizAccount4; i++ {
+		for j := i + 1; j <= theme.VizAccount4; j++ {
+			if term.Colour(i) == term.Colour(j) {
+				t.Errorf("the terminal theme's %s and %s are both %v", i, j, term.Colour(i))
 			}
 		}
 	}
 }
 
 func TestEveryBuiltInsTextReadsOnItsSurfaces(t *testing.T) {
-	for _, b := range theme.Builtins() {
-		if !b.Paints() {
-			continue
-		}
-		for _, pair := range [][2]theme.Token{{theme.TextPrimary, theme.Canvas}, {theme.TextOnSelection, theme.BgSelection}} {
-			if ratio := contrast(b.Colour(pair[0]), b.Colour(pair[1])); ratio < 4.5 {
-				t.Errorf("%s's %s on its %s contrasts %.2f to 1, want 4.5 at least, as text must", b.Slug, pair[0], pair[1], ratio)
+	tests := []struct {
+		text, surface theme.Token
+		floor         float64
+	}{
+		{text: theme.TextPrimary, surface: theme.Canvas, floor: 4.5},
+		{text: theme.TextOnSelection, surface: theme.BgSelection, floor: 4.5},
+		{text: theme.TextOnAttention, surface: theme.BgAttention, floor: 4.5},
+		{text: theme.StateDestructive, surface: theme.Canvas, floor: 3},
+		{text: theme.AccentAttention, surface: theme.Canvas, floor: 3},
+		{text: theme.StatePositive, surface: theme.Canvas, floor: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text.String()+" on "+tt.surface.String(), func(t *testing.T) {
+			for _, b := range builtInsThatPaint() {
+				if ratio := contrast(b.Colour(tt.text), b.Colour(tt.surface)); ratio < tt.floor {
+					t.Errorf("%s's %s on its %s contrasts %.2f to 1, want %v at least", b.Slug, tt.text, tt.surface, ratio, tt.floor)
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -263,14 +462,14 @@ func luminance(c color.Color) float64 {
 	return 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
 }
 
-func TestTheDefaultPairIsALightAndADarkTheme(t *testing.T) {
-	light, _ := theme.Builtin(theme.DefaultLight)
-	dark, _ := theme.Builtin(theme.DefaultDark)
-	if theme.Dark(light.Colour(theme.Canvas)) {
-		t.Errorf("the light default, %s, has a dark canvas", light.Slug)
+func TestTheStartersAreTokyoNightsForEachMode(t *testing.T) {
+	light, _ := theme.Builtin(theme.StarterLight)
+	dark, _ := theme.Builtin(theme.StarterDark)
+	if light.Slug != "tokyo-night-day" || light.Mode() != theme.LightMode {
+		t.Errorf("the light starter is %s, of mode %d; want tokyo-night-day, for a light terminal", light.Slug, light.Mode())
 	}
-	if !theme.Dark(dark.Colour(theme.Canvas)) {
-		t.Errorf("the dark default, %s, has a light canvas", dark.Slug)
+	if dark.Slug != "tokyo-night" || dark.Mode() != theme.DarkMode {
+		t.Errorf("the dark starter is %s, of mode %d; want tokyo-night, for a dark terminal", dark.Slug, dark.Mode())
 	}
 }
 

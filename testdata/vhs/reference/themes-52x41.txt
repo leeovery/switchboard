@@ -1,0 +1,41 @@
+ SWITCHBOARD                     Thu 1 Oct  14:42:07
+
+ Overview  Accounts  Projects
+ Sessions  Runway  Trends  Log
+
+● healthy · auto · 6 sessions · new → ▲ side
+
+USAGE  ─────────────────────────────────────────── u
+
+WEEK
+
+ work             ▏ ┃    ╎  34%  out ~Sat
+ personal   ◆        ▉┃     66%  out ~Sat
+ side       ▲      ┃   ▍    78%  out ~Fri
+────────────────────────────────────────────────────
+ Σ pool              ┃      59%  1.2 of 3 left
+
+5-HOUR
+
+ work               ┃    ╎  95%  cap · back 17:10
+ pe╭─ THEMES ───────────────────────────────────╮
+ si│                                            │
+───│  Dark                                      │───
+ Σ │    amber                                   │
+   │    catppuccin-mocha                        │
+┃ e│    exchange                                │
+╎ c│    github-dark                             │
+   │    gitlab-dark-grey                        │
+ROU│    gruvbox-dark                            │─ r
+   │    horizon                                 │
+COM│    nord                            ● dark  │─ c
+   │    nord-wave                               │
+16:│    rose-pine                               │48m
+17:│    tokyo-night                             │28m
+18:│                                            │08m
+~Fr│  Light                                     │ 1h
+~Sa│  ▼ 8 more                                  │15h
+   │                                            │
+LAT│     enter make fixed   ↑↓ move   esc done  │─ l
+   ╰────────────────────────────────────────────╯
+tab views   ? keys and toggles   q quit

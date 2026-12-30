@@ -99,7 +99,7 @@ func TestAClickOnThePoolsLabelPressesP(t *testing.T) {
 			f := Frame{Width: tt.width, Height: 37, View: Overview, Pool: pool, Policy: printPolicy}
 			var pressing []Target
 			for _, target := range f.Targets(routed(), printNow) {
-				if target.On == OnPress && target.Y == 0 {
+				if target.On == OnKey && target.Y == 0 {
 					pressing = append(pressing, target)
 				}
 			}
@@ -194,7 +194,7 @@ func TestAPoolWithNoAccountsDrawsItsPageOnEveryTab(t *testing.T) {
 				}
 			}
 			for _, target := range f.Targets(doc, printNow) {
-				if pools := target.On == OnPress && target.Key == "P" && target.Y == 0; target.On != OnTab && target.On != OnKey && !pools {
+				if onPage := target.On == OnKey && target.Y < f.Height-1 && (target.Key != "P" || target.Y != 0); target.On != OnTab && target.On != OnKey || onPage {
 					t.Errorf("a click on %+v acts, want only the tabs, the pool's label and the key line's keys to", target)
 				}
 			}

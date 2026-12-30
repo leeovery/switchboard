@@ -53,15 +53,17 @@ func TestEachTargetSitsOverWhatItsDrawingPutThere(t *testing.T) {
 			case OnStep:
 				want = map[int]string{-1: "<", 1: ">"}[tt.Step]
 			case OnKey:
+				if tt.Y < f.Height-1 {
+					if drawn := under(rows, tt); pressedOver(drawn, tt.Key) {
+						presses, want = append(presses, tt.Key), drawn
+					}
+					break
+				}
 				i := slices.IndexFunc(f.keysAt(), func(k keyAt) bool { return k.key.Key == tt.Key })
 				keys, want = append(keys, tt.Key), f.keysAt()[i].key.words().plain()
 			case OnSection:
 				if heading := under(rows, tt); strings.HasPrefix(heading, tt.Section.heading()+" ") && strings.HasSuffix(heading, "─ "+tt.Section.Key()) {
 					want = heading
-				}
-			case OnPress:
-				if drawn := under(rows, tt); pressedOver(drawn, tt.Key) {
-					presses, want = append(presses, tt.Key), drawn
 				}
 			case OnRow:
 				if drawn := under(rows, tt); strings.TrimSpace(drawn) != "" {

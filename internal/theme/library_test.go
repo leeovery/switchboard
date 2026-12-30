@@ -81,7 +81,7 @@ func TestListPassesOverDotfiles(t *testing.T) {
 	symlink(t, "someone@machine.42:1790933400", filepath.Join(dir, ".#lake.theme"))
 	lib := theme.NewLibrary(dir)
 
-	if got, want := listed(lib.List()), []string{"amber", "exchange", "gitlab-dark-grey", "horizon", "lake", "nord", "nord-wave", "terminal", "tokyo-night", "tokyo-night-day"}; !slices.Equal(got, want) {
+	if got, want := listed(lib.List()), builtInsAnd("lake"); !slices.Equal(got, want) {
 		t.Errorf("List() lists %q, want %q, past the files whose names start with a dot", got, want)
 	}
 }
@@ -127,8 +127,10 @@ func TestListListsEveryThemeLoadedOrNot(t *testing.T) {
 		t.Errorf("List() problem = %v, want none", got.Problem)
 	}
 	want := []string{
-		"amber", "broken: missing tokens", "dangling: unreadable", "exchange", "gitlab-dark-grey", "horizon", "lake", "linked", "nord",
-		"nord-wave", "nord.theme: reserved name", "shout.THEME: bad name", "terminal", "tokyo-night", "tokyo-night-day", "Upper.theme: bad name",
+		"amber", "broken: missing tokens", "catppuccin-latte", "catppuccin-mocha", "dangling: unreadable", "exchange", "github-dark", "github-light",
+		"gitlab-dark-grey", "gitlab-light", "gruvbox-dark", "gruvbox-light", "horizon", "lake", "linked", "nord", "nord-light", "nord-wave",
+		"nord.theme: reserved name", "rose-pine", "rose-pine-dawn", "shout.THEME: bad name", "terminal", "tokyo-night", "tokyo-night-day",
+		"Upper.theme: bad name",
 	}
 	if listed := listed(got); !slices.Equal(listed, want) {
 		t.Errorf("List() lists\n%q\nwant\n%q", listed, want)
@@ -158,7 +160,7 @@ func TestListWithoutAThemesDirectoryListsTheBuiltIns(t *testing.T) {
 		if got.Problem != nil {
 			t.Errorf("List() of %q: problem = %v, want none, as no directory is no theme", dir, got.Problem)
 		}
-		if listed, want := listed(got), []string{"amber", "exchange", "gitlab-dark-grey", "horizon", "nord", "nord-wave", "terminal", "tokyo-night", "tokyo-night-day"}; !slices.Equal(listed, want) {
+		if listed, want := listed(got), builtIns; !slices.Equal(listed, want) {
 			t.Errorf("List() of %q lists %q, want the built-ins, %q", dir, listed, want)
 		}
 	}
@@ -247,6 +249,10 @@ func TestReadFileReadsAThemeWhateverItsNamed(t *testing.T) {
 	if _, err := theme.ReadFile(filepath.Join(t.TempDir(), "gone.theme")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("ReadFile() of no file: error = %v, want it not to exist", err)
 	}
+}
+
+func builtInsAnd(slugs ...string) []string {
+	return slices.Sorted(slices.Values(slices.Concat(builtIns, slugs)))
 }
 
 func listed(l theme.Listing) []string {

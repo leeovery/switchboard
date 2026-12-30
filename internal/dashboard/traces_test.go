@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/leeovery/switchboard/internal/status"
 	"github.com/leeovery/switchboard/internal/theme"
 	"github.com/leeovery/switchboard/internal/views"
@@ -204,87 +202,6 @@ func TestAFramesTracesDrawItsRequestsAMinuteToItsScale(t *testing.T) {
 			if got := rowOf(c, rows[1]); !strings.HasSuffix(got, " "+rate.text) || end.ink != rate.ink {
 				t.Errorf("%s: %s's last row ends %q, its last cell %+v; want %q in %+v", tt.name, a.ID, got[len(got)-8:], *end, rate.text, rate.ink)
 			}
-		}
-	}
-}
-
-func TestATraceUnderASlideOverKeepsNowsEndAndItsRate(t *testing.T) {
-	doc, listed, traces := tracedWorld()
-	tests := []struct {
-		name  string
-		width int
-		shown Sections
-		by    By
-		scale float64
-	}{
-		{name: "ROUTING, two rows an account", width: 160, shown: SectionsNamed([]string{"routing"}), scale: 16},
-		{name: "ROUTING two rows an account", width: 80, shown: SectionsNamed([]string{"routing"}), scale: 16},
-		{name: "beside USAGE's blocks", width: 160, shown: SectionsNamed([]string{"usage", "routing"}), by: ByAccount, scale: 18},
-		{name: "SESSIONS", width: 160, shown: SectionsNamed([]string{"sessions"}), scale: 16},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			f := frameOf(tt.width, 60)
-			f.Sections, f.By, f.Sessions, f.Traces = tt.shown, tt.by, listed, traces
-			covered := f
-			covered.Covered = PickerWidth(tt.width)
-			whole, under := f.overviewDrawn(doc, routedAt), covered.overviewDrawn(doc, routedAt)
-			if len(*under.traces) == 0 || len(*under.traces) != len(*whole.traces) {
-				t.Fatalf("it draws %d traces under the slide-over, want as many as without it, %d", len(*under.traces), len(*whole.traces))
-			}
-			edge := tt.width - covered.Covered
-			for i, w := range *whole.traces {
-				u := (*under.traces)[i]
-				if u.at.x != w.at.x || u.at.width != w.at.width-covered.Covered || !slices.Equal(u.cells, w.cells[covered.Covered:]) {
-					t.Errorf("trace %d is %d cells from column %d, %v; want its newest %d of %v, from column %d", i, u.at.width, u.at.x, u.cells, w.at.width-covered.Covered, w.cells, w.at.x)
-				}
-				rate := rowOf(under, u.at.y+u.at.rows-1)
-				if !strings.HasSuffix(rate, "/min") || ansi.StringWidth(rate) != edge {
-					t.Errorf("trace %d's last row reads %q, want its rate ending at the slide-over's edge, column %d", i, rate, edge)
-				}
-			}
-			if got := covered.traceScale(*under.traces); got != tt.scale {
-				t.Errorf("scaled to %v, want %v, the busiest of the columns that show", got, tt.scale)
-			}
-		})
-	}
-}
-
-func TestARateNeverMovesOntoTheWordsBeforeItsTrace(t *testing.T) {
-	doc, listed, traces := tracedWorld()
-	for _, tc := range []struct {
-		name   string
-		height int
-		shown  Sections
-	}{
-		{name: "ROUTING and SESSIONS", height: 37, shown: SectionsNamed([]string{"usage", "routing", "sessions"})},
-		{name: "ROUTING alone", height: 60, shown: SectionsNamed([]string{"routing"})},
-	} {
-		for width := 100; width <= 130; width++ {
-			t.Run(fmt.Sprintf("%s at %d columns", tc.name, width), func(t *testing.T) {
-				f := frameOf(width, tc.height)
-				f.Sections, f.Sessions, f.Traces = tc.shown, listed, traces
-				covered := f
-				covered.Covered = PickerWidth(width)
-				whole, under := f.overviewDrawn(doc, routedAt), covered.overviewDrawn(doc, routedAt)
-				starts := map[int]int{}
-				for _, tr := range *under.traces {
-					for y := tr.at.y; y < tr.at.y+tr.at.rows; y++ {
-						starts[y] = tr.at.x
-					}
-				}
-				for y := range whole.height() {
-					before := width
-					if x, ok := starts[y]; ok {
-						before = x
-					}
-					// A trace's top row can be blank in the newest cells, which the slide-over leaves.
-					cut := func(c *canvas) string { return strings.TrimRight(ansi.Truncate(rowOf(c, y), before, ""), " ") }
-					if got, want := cut(under), cut(whole); got != want {
-						t.Errorf("row %d reads %q before column %d under the slide-over, want %q", y, got, before, want)
-					}
-				}
-			})
 		}
 	}
 }

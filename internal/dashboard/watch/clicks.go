@@ -11,10 +11,12 @@ import (
 func (m Model) clicked(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	click := msg.Mouse()
 	switch {
-	case click.Button != tea.MouseLeft || m.onPicker(click.X):
+	case click.Button != tea.MouseLeft:
 		return m, nil
 	case m.open == logPanelOpen:
 		return m.clickedLogPanel(click.X, click.Y), nil
+	case m.open == themesOpen:
+		return m.clickedThemes(click.X, click.Y), nil
 	case m.open != nothingOpen:
 		return m, nil
 	}
@@ -36,9 +38,6 @@ func targetAt(targets []dashboard.Target, x, y int) (dashboard.Target, bool) {
 }
 
 func (m Model) clickedOn(t dashboard.Target) (tea.Model, tea.Cmd) {
-	if m.picker.open && !pickerTakes(t.On) {
-		return m, nil
-	}
 	if next, cmd, ok := m.accountsClick(t); ok {
 		return next, cmd
 	}
@@ -57,7 +56,7 @@ func (m Model) clickedOn(t dashboard.Target) (tea.Model, tea.Cmd) {
 		}
 	case dashboard.OnStep:
 		return m.pressed(stepPress(t.Step))
-	case dashboard.OnKey, dashboard.OnPress:
+	case dashboard.OnKey:
 		if press, ok := pressOf(t.Key); ok {
 			return m.pressed(press)
 		}
@@ -75,22 +74,12 @@ func (m Model) clickedOn(t dashboard.Target) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// The press goes to the picker, as every key does while it's open. A click on the
-// page under it would press the page's key into the picker.
-func pickerTakes(on dashboard.Clicked) bool {
-	return on == dashboard.OnKey
-}
-
 func (m Model) clickedLine(at int) (tea.Model, tea.Cmd) {
 	if m.log.page.Lit(at) {
 		return m.openLogCard()
 	}
 	m.log.page = m.log.page.ChoseLine(at, m.logRows())
 	return m, nil
-}
-
-func (m Model) onPicker(x int) bool {
-	return m.picker.open && x >= m.size.Width-dashboard.PickerWidth(m.size.Width)
 }
 
 // A pair moves either way, so a click presses the way on: ↓, ] and →.

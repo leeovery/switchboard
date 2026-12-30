@@ -10,6 +10,8 @@ container, and it's safe to record beside a live router.
 
 Every tape draws the dashboard in `tokyo-night`, capturetool's `--theme`, in a terminal of Tokyo
 Night's own colours, its `Set Theme`; the themes clip and the theme stills draw the others.
+A scenario drawn in a dark theme plays with a pair picked: that theme for dark, and
+`tokyo-night-day` for light.
 
 ```bash
 demo/record.sh                # every tape: record it, then make its art
@@ -23,7 +25,7 @@ demo/record.sh routing help   # the tapes named
 | `tour` | `routing` | 160 × 37 | `art/tour.webp`, `.mp4`: the README's lead: a tour of the dashboard's pages, a moment on each, Sessions' List and Trends' YEAR among them |
 | `routing` | `routing` | 160 × 37 | `art/routing.webp`, `.mp4`: the routing card in `docs/dashboard/routing-card.md`, the Overview, then the card pinning new and running sessions to side |
 | `dashboard` | `dashboard` | 160 × 37 | `art/dashboard.webp`, `.mp4`: one account's Overview, its cards on Trends, then Runway's week |
-| `themes` | `routing` | 160 × 37 | `art/themes.webp`, `.mp4`: the theme picker, previewing the built-ins over the Overview, from tokyo-night |
+| `themes` | `routing` | 160 × 37 | `art/themes.webp`, `.mp4`: the themes card over the Overview, the dashboard redrawn in seven of the built-ins, dark then light, from tokyo-night |
 | `repatch` | `repatch` | 160 × 37 | `art/repatch.webp`, `.mp4`: Sessions as personal reaches its limit |
 | `runway-week` | `routing` | 160 × 37 | `art/runway-week.webp`, a still: Runway over the week |
 | `graphs` | fixture `graphs-160x37` | 160 × 37 | `art/graphs.webp`, a still: Trends' burn-down cards, a card an account over its week, two a row |
@@ -41,7 +43,7 @@ demo/record.sh routing help   # the tapes named
 | `claude` | fixture `usage-160` | 160 × 14 | `art/claude.webp`, a still: usage's printout, every account's windows with their use, pace and resets, as Claude reads them |
 | `staggered-resets` | fixture `log-events-160` | 160 × 37 | `art/staggered-resets.webp`, a still: the Log's Events, each account primed in turn, its 5-hour window resetting at a time of its own |
 | `notifications` | `repatch` | 160 × 37 | `art/notifications.webp`, a still: the Overview once personal has reached its 5-hour limit, LATELY telling of it and the 2 sessions moved to side |
-| `theme-picker` | `routing` | 160 × 37 | `art/theme-picker.webp`, a still: the theme picker over the Overview, previewing tokyo-night-day |
+| `theme-picker` | `routing` | 160 × 37 | `art/theme-picker.webp`, a still: the themes card over the Overview, drawn in rose-pine-dawn |
 | `theme-tokyo-night` | fixture `overview-default-160` | 160 × 37 | `art/theme-tokyo-night.webp`, a still: the Overview in `tokyo-night` |
 | `theme-tokyo-night-day` | fixture `overview-default-160` | 160 × 37 | `art/theme-tokyo-night-day.webp`, a still: the Overview in `tokyo-night-day` |
 | `theme-nord` | fixture `overview-default-160` | 160 × 37 | `art/theme-nord.webp`, a still: the Overview in `nord` |
@@ -51,6 +53,16 @@ demo/record.sh routing help   # the tapes named
 | `theme-terminal` | fixture `overview-default-160` | 160 × 37 | `art/theme-terminal.webp`, a still: the Overview in `terminal` |
 | `theme-amber` | fixture `overview-default-160` | 160 × 37 | `art/theme-amber.webp`, a still: the Overview in `amber` |
 | `theme-exchange` | fixture `overview-default-160` | 160 × 37 | `art/theme-exchange.webp`, a still: the Overview in `exchange` |
+| `theme-catppuccin-latte` | fixture `overview-default-160` | 160 × 37 | `art/theme-catppuccin-latte.webp`, a still: the Overview in `catppuccin-latte` |
+| `theme-catppuccin-mocha` | fixture `overview-default-160` | 160 × 37 | `art/theme-catppuccin-mocha.webp`, a still: the Overview in `catppuccin-mocha` |
+| `theme-github-dark` | fixture `overview-default-160` | 160 × 37 | `art/theme-github-dark.webp`, a still: the Overview in `github-dark` |
+| `theme-github-light` | fixture `overview-default-160` | 160 × 37 | `art/theme-github-light.webp`, a still: the Overview in `github-light` |
+| `theme-gitlab-light` | fixture `overview-default-160` | 160 × 37 | `art/theme-gitlab-light.webp`, a still: the Overview in `gitlab-light` |
+| `theme-gruvbox-dark` | fixture `overview-default-160` | 160 × 37 | `art/theme-gruvbox-dark.webp`, a still: the Overview in `gruvbox-dark` |
+| `theme-gruvbox-light` | fixture `overview-default-160` | 160 × 37 | `art/theme-gruvbox-light.webp`, a still: the Overview in `gruvbox-light` |
+| `theme-nord-light` | fixture `overview-default-160` | 160 × 37 | `art/theme-nord-light.webp`, a still: the Overview in `nord-light` |
+| `theme-rose-pine` | fixture `overview-default-160` | 160 × 37 | `art/theme-rose-pine.webp`, a still: the Overview in `rose-pine` |
+| `theme-rose-pine-dawn` | fixture `overview-default-160` | 160 × 37 | `art/theme-rose-pine-dawn.webp`, a still: the Overview in `rose-pine-dawn` |
 
 ## The scenarios
 
@@ -126,7 +138,7 @@ frames to `finalize.sh`, which makes the art:
   losslessly. The lead clip, about 35 seconds at 30 frames a second, is about 750 KB.
 - **The art.** For a clip, an animated WebP, which GitHub shows inline, at the frames' 30 a
   second, and an H.264 MP4 of the same frames; for a still, a lossless WebP of the last frame.
-  Each frame is set in a margin of its own canvas, as the theme picker changes it.
+  Each frame is set in a margin of its own canvas, as the themes card changes it.
 - **The size.** JetBrains Mono at 17px makes a cell 10 × 22 px, so the 160 × 37 clips are
   1648 × 862 with their margin: twice the 840 px the README shows them at, so a high-density
   screen draws them sharp.

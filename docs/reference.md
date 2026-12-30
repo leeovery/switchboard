@@ -14,6 +14,7 @@ Start with [Reading the JSON](reference/reading-the-json.md): the rules there ho
 | [The hooks](reference/hooks.md) | The entries `setup` adds to Claude Code's settings, how they're kept up to date, and what they print. |
 | [What `claude` sets](reference/environment.md) | The variables and headers a routed session starts with. |
 | [Tokens](reference/tokens.md) | Where each account's token is kept, and the `.taken` file that says when it was taken. |
+| [Theme files](reference/theme-files.md) | The format of a theme of your own, every token, and how the background is put back. |
 | [Account labels and config edits](reference/account-labels.md) | How `accounts` tidies and refuses a label, and how it writes the config. |
 
 ## The record

@@ -37,6 +37,7 @@ type Fixture struct {
 	by         dashboard.By
 	windows    []string
 	theme      theme.Theme
+	picked     picked
 	colourless bool
 	// A zero scale keeps the frames' usual.
 	scale float64
@@ -141,9 +142,11 @@ func localMoment() time.Time {
 
 var worldsNow = sync.OnceValue(func() accountWorlds { return newAccountWorlds(localMoment()) })
 
+const FramesTheme = "nord"
+
 func framesTheme() theme.Theme {
-	nord, _ := theme.Builtin(theme.DefaultDark)
-	return nord
+	t, _ := theme.Builtin(FramesTheme)
+	return t
 }
 
 // A printout is named after the frame it draws.
@@ -207,6 +210,33 @@ type page struct {
 	looked   *looked
 	pool     status.ShownPool
 	nerdFont bool
+	picked   picked
+}
+
+// picked is what's saved of the themes. The frames' theme is fixed unless it says otherwise.
+type picked int
+
+const (
+	oneFixed picked = iota
+	// The frames' theme for dark, and another for light.
+	aPair
+	// The theme for dark, and the starter for light.
+	aPairWithDay
+	// The dashboard opens on the starter, asking.
+	noneYet
+)
+
+func (p picked) choice(t theme.Theme) theme.Choice {
+	switch p {
+	case aPair:
+		return theme.Choice{Light: "nord-light", Dark: t.Slug}
+	case aPairWithDay:
+		return theme.Choice{Light: theme.StarterLight, Dark: t.Slug}
+	case noneYet:
+		return theme.Choice{}
+	default:
+		return theme.One(t.Slug)
+	}
 }
 
 // looked is a page's moment as a later look has it: at the earlier one, the
@@ -242,7 +272,7 @@ func (p page) fixture(worlds accountWorlds) Fixture {
 	return Fixture{
 		Name: p.name, Size: p.size, now: now, router: router, keys: slices.Clone(p.keys), before: p.before,
 		theme: framesTheme(), records: w.records(), accounts: w.accounts, removed: removedOf(w.gone), moved: movedOf(w.gone, p.pool.ID), view: p.view, log: p.log, scale: p.scale, loading: p.loading,
-		pool: p.pool, nerdFont: p.nerdFont,
+		pool: p.pool, nerdFont: p.nerdFont, picked: p.picked,
 	}
 }
 
@@ -284,6 +314,11 @@ var pages = []page{
 	{name: "overview-default-pool-160", size: wide(37), world: accountWorlds.auto, pool: defaultPool},
 	{name: "overview-acme-73x61", size: watch.Size{Width: 73, Height: 61}, world: accountWorlds.acme, pool: acmePool},
 	{name: "empty-pool-160", size: wide(37), world: accountWorlds.noAccounts, pool: emptyPool},
+	{name: "themes-160", size: wide(37), world: accountWorlds.auto, picked: aPair, keys: keysOf("t")},
+	{name: "themes-52x41", size: watch.Size{Width: 52, Height: 41}, world: accountWorlds.auto, picked: aPair, keys: keysOf("t")},
+	{name: "themes-fixed-73x61", size: watch.Size{Width: 73, Height: 61}, world: accountWorlds.auto, keys: keysOf("t")},
+	{name: "themes-first-160", size: wide(37), world: accountWorlds.auto, picked: noneYet},
+	{name: "themes-first-52x41", size: watch.Size{Width: 52, Height: 41}, world: accountWorlds.auto, picked: noneYet},
 	{name: "routing-auto-160", size: wide(37), world: accountWorlds.auto, keys: keysOf("p")},
 	{name: "routing-two-160", size: wide(37), world: accountWorlds.auto, keys: slices.Concat(keysOf("p"), tickBelow(2), tickBelow(1))},
 	{name: "routing-move-160", size: wide(37), world: accountWorlds.auto, keys: slices.Concat(keysOf("p"), tickBelow(2), keysOf("m"))},
