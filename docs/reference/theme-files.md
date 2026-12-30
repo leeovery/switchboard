@@ -106,6 +106,9 @@ base tokens.
 
 The colours are brought down to what the terminal shows.
 
+A percentage is written in a colour of the bar. On a highlighted row, that colour or your red may be
+hard to read. The dashboard then lightens or darkens it there, and nowhere else.
+
 ## The background, painted and put back
 
 The dashboard paints the theme's `canvas` on every cell, and sets the terminal's own background to

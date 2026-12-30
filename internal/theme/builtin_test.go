@@ -275,8 +275,8 @@ const (
 	sameRed    = 10.0
 	fromCanvas = 3.0
 	// The percentages are written in the bar's colours too.
-	barFromCanvas    = 3.6
-	barFromSelection = 3.0
+	barFromCanvas = 3.6
+	fromSelection = 3.0
 )
 
 const amberIs = "amber is few-coloured by design: one phosphor in every token"
@@ -384,13 +384,18 @@ func TestEveryBuiltInsBarReadsOnItsCanvasAsItsPercentagesMust(t *testing.T) {
 	}
 }
 
-func TestEveryBuiltInsBarReadsOnItsSelectionAsItsPercentagesMust(t *testing.T) {
-	// Shipped before this floor: the reds of exchange, 2.96 to 1, nord, 2.11, and nord-wave, 2.82,
-	// and tokyo-night-day's viz.ramp.3, 2.96.
-	floors := map[string]float64{"exchange": 2.95, "nord": 2.1, "nord-wave": 2.8, "tokyo-night-day": 2.95}
+func TestEveryBuiltInsBarAndRedReadOnItsSelectionAsWordsInThemMust(t *testing.T) {
 	for _, b := range builtInsThatPaint() {
 		t.Run(b.Slug, func(t *testing.T) {
-			standOut(t, b, theme.VizRamp1, theme.VizRamp4, theme.BgSelection, cmp.Or(floors[b.Slug], barFromSelection))
+			for _, tok := range []theme.Token{theme.StateDestructive, theme.VizRamp1, theme.VizRamp2, theme.VizRamp3, theme.VizRamp4} {
+				own, written := b.Colour(tok), b.OnSelection(tok)
+				if ratio := contrast(written, b.Colour(theme.BgSelection)); ratio < fromSelection {
+					t.Errorf("%s's %s on its bg.selection contrasts %.2f to 1, want %v at least", b.Slug, tok, ratio, fromSelection)
+				}
+				if contrast(own, b.Colour(theme.BgSelection)) >= fromSelection && written != own {
+					t.Errorf("%s's %s is written %s on its bg.selection, want %s, which reads there", b.Slug, tok, hex(written), hex(own))
+				}
+			}
 		})
 	}
 }
