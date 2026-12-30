@@ -33,7 +33,7 @@ COM│    nord                            ● dark  │─ c
 16:│    rose-pine                               │48m
 17:│    tokyo-night                             │28m
 18:│                                            │08m
-~Fr│                                            │ 1h
+~Fr│  Light                                     │ 1h
 ~Sa│  ▼ 8 more                                  │15h
    │                                            │
 LAT│     enter make fixed   ↑↓ move   esc done  │─ l

@@ -261,7 +261,7 @@ func TestGraphsHasNoFiveHour(t *testing.T) {
 
 func pressed(f Frame) (keys []string, rows []int) {
 	for _, tt := range f.Targets(threeRouted(), now) {
-		if tt.On == OnPress {
+		if tt.On == OnKey && tt.Y < f.Height-1 {
 			keys, rows = append(keys, tt.Key), append(rows, tt.Y)
 		}
 	}
@@ -272,7 +272,7 @@ func TestGraphsHeadingIsATargetThatPressesItsKeyWhileItShows(t *testing.T) {
 	f := graphsFrame(160, 120, everyGraphsSection())
 	rows := textOf(f.Draw(threeRouted(), now))
 	for _, tt := range f.Targets(threeRouted(), now) {
-		if tt.On != OnPress {
+		if tt.On != OnKey || tt.Y == f.Height-1 {
 			continue
 		}
 		section, _ := GraphsSectionKeyed(tt.Key)

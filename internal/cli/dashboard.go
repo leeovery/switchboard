@@ -143,7 +143,8 @@ highlighted for a dark terminal, or for a light one, as its own background is,
 and pressed again fixes it whatever the terminal is, or unfixes it. The
 dashboard follows the terminal between the two picked as it turns dark or
 light. With none picked for the terminal as it is, it opens on tokyo-night or
-tokyo-night-day and the list of themes, and esc keeps those two.
+tokyo-night-day and the list of themes, and esc keeps them wherever you've
+picked none.
 
 Themes of your own are <slug>.theme files in
 $SWITCHBOARD_THEMES_DIR, else $XDG_CONFIG_HOME/switchboard/themes, else
@@ -199,7 +200,7 @@ func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOption
 	t := a.themes()
 	kept, unread := t.load()
 	if unread != nil {
-		logger.Warn("can't read what the dashboard keeps; opening as if it kept nothing, asking for no theme", "error", unread)
+		logger.Warn("can't read what the dashboard keeps, so asks for no theme", "error", unread)
 	}
 	if restarted {
 		kept = before.Prefs

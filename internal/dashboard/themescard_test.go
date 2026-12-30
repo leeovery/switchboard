@@ -232,8 +232,8 @@ func TestAScrolledCardKeepsItsGroupsHeading(t *testing.T) {
 	}
 	c = themesCardOn("amber", theme.Choice{}).Fitted(52, 41)
 	rows = unpadded(c.reads(52, 41))
-	if last := rows[len(rows)-1]; last != "▼ 8 more" || rows[len(rows)-2] == "Light" {
-		t.Errorf("on the dark themes, the card ends\n%s\nwant no heading over nothing, then ▼ 8 more", strings.Join(rows[len(rows)-3:], "\n"))
+	if foot := rows[len(rows)-2:]; !slices.Equal(foot, []string{"Light", "▼ 8 more"}) {
+		t.Errorf("on the dark themes, the card ends\n%s\nwant Light named, then its 8 counted", strings.Join(foot, "\n"))
 	}
 }
 
@@ -264,8 +264,9 @@ func TestTheCardThatAsksSaysWhatFor(t *testing.T) {
 		c := themesCardOn("nord", tt.choice)
 		c.Ask = AskFor(tt.choice, tt.dark)
 		k := c.card(Frame{Width: 160, Height: 60})
-		if got := k.body[0].plain(); k.title != tt.title || got != tt.says && !strings.HasPrefix(tt.says, got) {
-			t.Errorf("with %+v kept, dark %v, it's titled %q and starts %q, want %q and %q", tt.choice, tt.dark, k.title, got, tt.title, tt.says)
+		want := plains(line{{tt.says, secondaryInk}}.wrap(k.width - 2*cardInset))
+		if got := plains(k.body[:len(want)]); k.title != tt.title || !slices.Equal(got, want) {
+			t.Errorf("with %+v kept, dark %v, it's titled %q and starts %q, want %q and %q", tt.choice, tt.dark, k.title, got, tt.title, want)
 		}
 	}
 }
@@ -326,5 +327,70 @@ func TestTheThemeAtACellIsTheOneDrawnThere(t *testing.T) {
 	y, h := boxed(c, 160, 60)
 	if row, ok := c.At(160, 60, 80, y+h-4); ok {
 		t.Errorf("a cell of the theme that doesn't load gives %s, want none", c.Rows[row].Name)
+	}
+}
+
+func notLoading(n int) []theme.Entry {
+	var broken []theme.Entry
+	for i := range n {
+		slug := fmt.Sprintf("a-lake-%d", i)
+		broken = append(broken, theme.Entry{Name: slug, Slug: slug, Problem: &theme.Problem{Reason: "bad colour"}})
+	}
+	return broken
+}
+
+func TestEveryRowOfAScrolledCardCanBeBroughtIntoView(t *testing.T) {
+	for _, broken := range []int{0, 3, 30} {
+		for height := 10; height <= 60; height++ {
+			c := themesCardOn("amber", theme.Choice{}, notLoading(broken)...)
+			seen := make(map[string]bool)
+			look := func() {
+				for _, row := range unpadded(c.reads(52, height)) {
+					name, _, _ := strings.Cut(row, " ")
+					seen[name] = true
+				}
+			}
+			last := len(c.Rows) - broken - 1
+			for ; c.Cursor <= last; c.Cursor++ {
+				c = c.Fitted(52, height)
+				look()
+			}
+			c.Cursor = last
+			for range broken + 1 {
+				c = c.ScrolledOn(52, height)
+				look()
+			}
+			for _, e := range c.Rows {
+				if !seen[e.Name] {
+					t.Fatalf("with %d broken at %d rows, going down never shows %s; the last reads\n%s", broken, height, e.Name, strings.Join(c.reads(52, height), "\n"))
+				}
+			}
+		}
+	}
+}
+
+func TestOnTheLastThemeThatLoadsTheCardScrollsToItsEnd(t *testing.T) {
+	c := themesCardOn("terminal", theme.Choice{}, notLoading(3)...)
+	for _, size := range [][2]int{{160, 28}, {52, 41}} {
+		rows := unpadded(c.Fitted(size[0], size[1]).reads(size[0], size[1]))
+		if got := strings.Join(rows, "\n"); strings.Contains(got, "▼") || !strings.Contains(got, "terminal") || !strings.HasSuffix(got, "a-lake-2 ⚠ bad colour") {
+			t.Errorf("at %v on terminal, the card reads\n%s\nwant it scrolled to its end", size, got)
+		}
+	}
+}
+
+func TestTheReasonAThemeDoesntLoadIsCutOnlyWithoutRoom(t *testing.T) {
+	const long = "a-theme-of-the-users-own-with-a-rather-long-name"
+	entry := theme.Entry{Name: long, Slug: long, Problem: &theme.Problem{Reason: "missing tokens"}}
+	for mark, kept := range map[string]theme.Choice{"": {}, "  ● light": {Light: long}} {
+		c := themesCardOn("nord", kept, entry)
+		rows := c.reads(160, 120)
+		if got, want := rows[len(rows)-1], long+"  ⚠ missing tokens"+mark; !strings.HasSuffix(got, want) {
+			t.Errorf("at 160 columns, its row reads %q, want it to end %q", got, want)
+		}
+		rows = c.reads(52, 120)
+		if got, want := rows[len(rows)-1], "  ⚠"+mark; !strings.HasSuffix(got, want) {
+			t.Errorf("at 52 columns, its row reads %q, want it to end %q", got, want)
+		}
 	}
 }

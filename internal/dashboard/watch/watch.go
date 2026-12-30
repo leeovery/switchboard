@@ -95,7 +95,7 @@ type Config struct {
 	Turn func(ctx context.Context, from string, ask PoolAsk) (Pooled, error)
 	// PoolRead's zero value reads every pool's work, and views.NoPool none.
 	PoolRead views.PoolRead
-	// ConfigStamp says how the config file stands now, Stamp and Placed how it due as
+	// ConfigStamp says how the config file stands now, Stamp and Placed how it stood as
 	// the pool shown was read. A nil ConfigStamp never finds it changed.
 	ConfigStamp func() filestate.State
 	Stamp       filestate.State
@@ -286,7 +286,7 @@ type Model struct {
 	events     heldEvents
 	pastLately pastLately
 
-	// page is the page as it due when the card opened, which stands still behind it.
+	// page is the page as it stood when the card opened, which stands still behind it.
 	open    opened
 	routing routing
 	help    helping
@@ -540,7 +540,7 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		return m.busied().clicked(msg)
 	case tea.MouseWheelMsg:
-		return m.wheeled(msg), nil
+		return m.busied().wheeled(msg), nil
 	case tea.BackgroundColorMsg:
 		return m.settled(m.backdrop.Answered(msg.Color, m.pair))
 	case backdrop.Unanswered:

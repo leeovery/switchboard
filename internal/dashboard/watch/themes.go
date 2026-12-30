@@ -19,8 +19,10 @@ type Themes interface {
 }
 
 const (
-	tooSmall     = "the terminal's too small for the theme picker"
+	tooSmall     = "the terminal's too small for the themes card"
 	themeNotKept = "couldn't keep the theme: see the log"
+
+	directoryUnread = "can't read the themes directory"
 )
 
 // False under NO_COLOR.
@@ -57,7 +59,7 @@ func (m Model) settled(b backdrop.Backdrop, afresh bool) (Model, tea.Cmd) {
 	m.backdrop = b
 	switch {
 	case afresh && m.open == themesOpen:
-		m = m.askedAfresh()
+		return m.askedAfresh()
 	case afresh:
 		m = m.drawInForce()
 	}
@@ -71,7 +73,8 @@ func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
 
 // themesHeld is what the watch holds of the themes, which a turn of the pool keeps.
 type themesHeld struct {
-	// asks until the terminal has said its mode, or the user does anything first.
+	// asks until the terminal has said its mode or been asked for, or the user does anything
+	// first.
 	asks    bool
 	listing listingFor
 	card    themesCard
@@ -91,7 +94,9 @@ type themesCard struct {
 	rows    []theme.Entry
 	cursor  int
 	top     int
-	ask     dashboard.ThemesAsk
+	past    bool
+	// asked: it opened by itself.
+	asked   bool
 	touched bool
 	note    string
 }
@@ -116,10 +121,11 @@ func (m Model) askForTheme() (Model, tea.Cmd) {
 	if !m.themes.asks || !m.backdrop.Settled() {
 		return m, nil
 	}
-	m.themes.asks = false
 	if m.choice.Picked(m.backdrop.Dark()) {
+		m.themes.asks = m.backdrop.Guessed()
 		return m, nil
 	}
+	m.themes.asks = false
 	return m.listThemes(theAsking)
 }
 
@@ -153,7 +159,7 @@ func (m Model) listThemes(who listingFor) (Model, tea.Cmd) {
 func (m Model) listed(msg listedMsg) (Model, tea.Cmd) {
 	who := m.themes.listing
 	m.themes.listing = nobody
-	if who == nobody || m.open != nothingOpen {
+	if who == nobody || m.open != nothingOpen || who == theAsking && msg.unread {
 		return m, nil
 	}
 	if !msg.unread {
@@ -161,13 +167,14 @@ func (m Model) listed(msg listedMsg) (Model, tea.Cmd) {
 	}
 	m.pair = msg.listing.Pair(m.choice)
 	m = m.drawInForce()
-	card := themesCard{listing: msg.listing, rows: dashboard.ThemeRows(msg.listing, m.choice)}
+	card := themesCard{listing: msg.listing, rows: dashboard.ThemeRows(msg.listing, m.choice), asked: who == theAsking}
 	card.cursor = card.find(m.showing.Slug)
-	if who == theAsking {
-		card.ask = dashboard.AskFor(m.choice, m.backdrop.Dark())
+	if msg.listing.Problem != nil {
+		card.note = directoryUnread
 	}
-	switch fits := m.themesFit(dashboard.ThemesCard{Ask: card.ask}); {
-	case who == theAsking && (card.ask == dashboard.AskNothing || !fits):
+	ask := m.themesAsk(card)
+	switch fits := m.themesFit(dashboard.ThemesCard{Ask: ask}); {
+	case card.asked && (ask == dashboard.AskNothing || !fits):
 		return m, nil
 	case !fits:
 		return m.noting(tooSmall)
@@ -177,19 +184,25 @@ func (m Model) listed(msg listedMsg) (Model, tea.Cmd) {
 }
 
 // A terminal slow to say its mode was asked for the wrong one, and one that turns is asked no
-// longer true. Once the user has touched the card, it stays as they have it.
-func (m Model) askedAfresh() Model {
+// longer true. Once the user has touched the card, the highlight stays where they have it.
+func (m Model) askedAfresh() (Model, tea.Cmd) {
 	card := m.themes.card
-	if card.ask == dashboard.AskNothing || card.touched {
-		return m
+	if !card.asked || card.touched {
+		return m.fitThemes()
+	}
+	if m.themesAsk(card) == dashboard.AskNothing {
+		return m.themesShut(), nil
 	}
 	m = m.drawInForce()
-	card.ask, card.cursor = dashboard.AskFor(m.choice, m.backdrop.Dark()), card.find(m.showing.Slug)
-	if card.ask == dashboard.AskNothing {
-		return m.themesShut()
+	m.themes.card.cursor = card.find(m.showing.Slug)
+	return m.fitThemes()
+}
+
+func (m Model) themesAsk(card themesCard) dashboard.ThemesAsk {
+	if !card.asked {
+		return dashboard.AskNothing
 	}
-	m.themes.card = card
-	return m.themesFitted()
+	return dashboard.AskFor(m.choice, m.backdrop.Dark())
 }
 
 // A theme that didn't load can't be picked.
@@ -219,16 +232,22 @@ func (m Model) themesKey(key string) (tea.Model, tea.Cmd) {
 
 func (m Model) movedThemes(by int) Model {
 	card := m.themes.card
+	if by < 0 && card.past {
+		return m.highlighted(card.cursor)
+	}
 	for i := card.cursor + by; 0 <= i && i < len(card.rows); i += by {
 		if card.rows[i].Problem == nil {
 			return m.highlighted(i)
 		}
 	}
+	if by > 0 {
+		return m.themesScrolled(m.themesDrawn().ScrolledOn(m.size.Width, m.size.Height))
+	}
 	return m
 }
 
 func (m Model) highlighted(row int) Model {
-	m.themes.card.cursor = row
+	m.themes.card.cursor, m.themes.card.past = row, false
 	return m.themesFitted().drawIn(m.themes.card.rows[row].Theme)
 }
 
@@ -280,7 +299,7 @@ func (m Model) themeKept(choice theme.Choice, pair theme.Pair) Model {
 		return m.drawInForce()
 	}
 	t, _ := m.themes.card.theme()
-	m.themes.card.note = ""
+	m.themes.card.note, m.themes.card.past = "", false
 	m.themes.card.rows = dashboard.ThemeRows(m.themes.card.listing, choice)
 	m.themes.card.cursor = m.themes.card.find(t.Slug)
 	return m.themesFitted()
@@ -296,7 +315,7 @@ func (m Model) themeNotKept() (Model, tea.Cmd) {
 
 // One that asked leaves a whole pair behind it, so nobody is asked twice.
 func (m Model) closeThemes() (Model, tea.Cmd) {
-	asked, next := m.themes.card.ask != dashboard.AskNothing, m.choiceToBe()
+	asked, next := m.themes.card.asked, m.choiceToBe()
 	var said tea.Cmd
 	if asked && next != next.WithStarters() {
 		m, said = m.keepChoice(theme.Choice.WithStarters)
@@ -324,15 +343,15 @@ func (m Model) fitThemes() (Model, tea.Cmd) {
 }
 
 func (m Model) themesFitted() Model {
-	m.themes.card.top = m.themesDrawn().Fitted(m.size.Width, m.size.Height).Top
+	return m.themesScrolled(m.themesDrawn().Fitted(m.size.Width, m.size.Height))
+}
+
+func (m Model) themesScrolled(to dashboard.ThemesCard) Model {
+	m.themes.card.top, m.themes.card.past = to.Top, to.Past
 	return m
 }
 
 func (m Model) themesDrawn() dashboard.ThemesCard {
 	card := m.themes.card
-	drawn := dashboard.ThemesCard{Ask: card.ask, Rows: card.rows, Cursor: card.cursor, Top: card.top, Kept: m.choice, Next: m.choiceToBe(), Note: card.note}
-	if drawn.Note == "" && card.listing.Problem != nil {
-		drawn.Note = "can't read the themes directory"
-	}
-	return drawn
+	return dashboard.ThemesCard{Ask: m.themesAsk(card), Rows: card.rows, Cursor: card.cursor, Top: card.top, Past: card.past, Kept: m.choice, Next: m.choiceToBe(), Note: card.note}
 }

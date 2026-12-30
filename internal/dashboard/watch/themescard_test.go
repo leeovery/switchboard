@@ -236,6 +236,10 @@ func TestAThemesDirectoryThatCantBeReadIsNoted(t *testing.T) {
 	themes.listing.Problem = errors.New("permission denied")
 	h.typed("t")
 	h.says("⚠ can't read the themes directory")
+	h.typed("down")
+	if strings.Contains(h.view(), "can't read the themes directory") {
+		t.Error("the note outlasted the next key")
+	}
 }
 
 func TestTheThemesAreReadAndKeptOutsideUpdate(t *testing.T) {
@@ -440,10 +444,18 @@ func TestTheDashboardNeverAsksForATheme(t *testing.T) {
 			h.deliver(tea.MouseClickMsg{X: 1, Y: 1, Button: tea.MouseLeft})
 			answered(h)
 		}},
+		{name: "after a turn of the wheel", do: func(h *harness) {
+			h.deliver(tea.MouseWheelMsg{X: 1, Y: 1, Button: tea.MouseWheelDown})
+			answered(h)
+		}},
 		{name: "after a key while the themes are listed", do: func(h *harness) {
 			listing := h.update(tea.BackgroundColorMsg{Color: darkBackground})
 			h.press("s")
 			h.deliver(listing...)
+		}},
+		{name: "with what's kept unreadable since it started", do: func(h *harness) {
+			h.model.cfg.Themes.(*fakeThemes).unread = errors.New("permission denied")
+			answered(h)
 		}},
 		{name: "with one another dashboard picked meanwhile", do: func(h *harness) {
 			h.model.cfg.Themes.(*fakeThemes).prefs.Dark = "nord"
@@ -501,5 +513,96 @@ func TestACardThatAskedFollowsTheTerminalTillItIsTouched(t *testing.T) {
 	}
 	if h := asked(theme.Choice{Light: "nord-light"}, "up"); !h.themesUp() || h.drawnIn() != "rose-pine" {
 		t.Errorf("once moved, the themes are open: %v, the page in %s; want them open, in rose-pine still", h.themesUp(), h.drawnIn())
+	}
+}
+
+func TestACardThatAskedAsksForTheModeNowAndNothingOnceItHasATheme(t *testing.T) {
+	h, _ := askingHarness(t, theme.Choice{Light: "nord-light"})
+	h.start()
+	h.answer(darkBackground)
+	h.deliver(backdrop.SaysDark{})
+	h.says("Your terminal is dark now.")
+	h.typed("up")
+	h.turned(backdrop.SaysLight{}, lightBackground)
+	h.says("╭─ THEMES ─", "enter use for dark")
+	if strings.Contains(h.view(), "Your terminal is") || h.drawnIn() != "rose-pine" {
+		t.Errorf("turned light, for which one is picked, the screen reads\n%s\nin %s; want nothing asked, in rose-pine still", h.view(), h.drawnIn())
+	}
+	h.turned(backdrop.SaysDark{}, darkBackground)
+	h.says("Your terminal is dark now.")
+	h.typed("enter")
+	h.says("● dark", "● light")
+	if strings.Contains(h.view(), "Your terminal is") {
+		t.Errorf("once one is picked for it, the card still asks:\n%s", h.view())
+	}
+}
+
+func TestATurnThatLeavesTheCardNoRoomToAskClosesIt(t *testing.T) {
+	h, _ := askingHarness(t, theme.Choice{Light: "nord-light"})
+	h.start()
+	h.answer(darkBackground)
+	h.deliver(backdrop.SaysDark{})
+	h.typed("up")
+	h.turned(backdrop.SaysLight{}, lightBackground)
+	h.update(tea.WindowSizeMsg{Width: 150, Height: 10})
+	if !h.themesUp() {
+		t.Fatal("asking nothing, the card closed at 10 rows, want it open")
+	}
+	h.turned(backdrop.SaysDark{}, darkBackground)
+	if h.themesUp() || h.model.note != tooSmall {
+		t.Errorf("with a line to say again and no room for it, the themes are open: %v, noting %q; want them closed, saying why", h.themesUp(), h.model.note)
+	}
+}
+
+func TestATerminalAnsweringLateIsAskedForTheModeItSays(t *testing.T) {
+	late := func(before func(*harness)) *harness {
+		h, _ := askingHarness(t, theme.Choice{Dark: "nord"})
+		h.start()
+		h.answer(nil)
+		if h.themesUp() {
+			t.Fatal("taken for dark, for which one is picked, it asks already")
+		}
+		before(h)
+		return h
+	}
+	h := late(func(h *harness) { h.deliver(tea.BackgroundColorMsg{Color: lightBackground}) })
+	h.says("Your terminal is light now.", "enter use for light")
+
+	h = late(func(h *harness) {
+		h.typed("s")
+		h.deliver(tea.BackgroundColorMsg{Color: lightBackground})
+	})
+	if h.themesUp() {
+		t.Error("after a key, a late answer has it ask, want nothing over what the user is doing")
+	}
+
+	h = late(func(h *harness) {
+		h.deliver(tea.BackgroundColorMsg{Color: darkBackground}, backdrop.SaysDark{})
+		h.turned(backdrop.SaysLight{}, lightBackground)
+	})
+	if h.themesUp() || h.drawnIn() != "tokyo-night-day" {
+		t.Errorf("turned once it had answered late, the themes are open: %v, the page in %s; want the light starter alone", h.themesUp(), h.drawnIn())
+	}
+}
+
+func TestDownScrollsOnToThemesThatDontLoadAndUpComesBack(t *testing.T) {
+	h, themes := settledThemedHarness(t, aPair)
+	for _, slug := range []string{"lake-a", "lake-b", "lake-c", "lake-d", "lake-e", "lake-f", "lake-g", "lake-h"} {
+		themes.listing.Entries = append(themes.listing.Entries, theme.Entry{Name: slug, Slug: slug, Problem: &theme.Problem{Reason: "bad colour"}})
+	}
+	h.update(tea.WindowSizeMsg{Width: 150, Height: 14})
+	h.typed("t")
+	h.highlight("terminal")
+	for range 8 {
+		h.typed("down")
+	}
+	h.says("lake-h")
+	if h.drawnIn() != "terminal" || strings.Contains(h.view(), "▼") {
+		t.Errorf("past the last theme, the page is in %s, the screen reading\n%s\nwant terminal still, the list at its end", h.drawnIn(), h.view())
+	}
+	h.typed("up")
+	h.says("    terminal")
+	if h.drawnIn() != "terminal" {
+		t.Errorf("up from there, the page is in %s, want the highlight brought back before it moves", h.drawnIn())
 	}
 }

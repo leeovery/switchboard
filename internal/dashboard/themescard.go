@@ -19,6 +19,8 @@ type ThemesCard struct {
 	Cursor int
 	// The first line in view as the card was last Fitted.
 	Top int
+	// Past is scrolled on past the highlight, to themes that don't load.
+	Past bool
 	// Kept is what the file holds, which the marks tell, and Next what it's to hold once every
 	// change on its way is kept, which enter changes.
 	Kept, Next theme.Choice
@@ -167,11 +169,11 @@ var (
 func (c ThemesCard) natural() int {
 	widest := 0
 	for _, e := range c.Rows {
-		cells := ansi.StringWidth(prose.Clean(e.Name)) + themeGap + themeMarkCells
+		end := themeMarkCells
 		if e.Problem != nil {
-			cells += ansi.StringWidth(brokenMark) + themeGap
+			end = c.themeWhy(e).width()
 		}
-		widest = max(widest, cells)
+		widest = max(widest, ansi.StringWidth(prose.Clean(e.Name))+themeGap+end)
 	}
 	return max(leastThemesWidth, themeIndent+widest+2*cardInset)
 }
@@ -207,15 +209,50 @@ func (c ThemesCard) Fits(width, height int) bool {
 	return height >= s.least && s.content >= enterLeast
 }
 
-// Fitted scrolls no further than keeps the highlight in view.
+// Fitted scrolls no further than keeps the highlight in view, unless it's Past it.
 func (c ThemesCard) Fitted(width, height int) ThemesCard {
-	lines := c.lines()
-	c.Top = themesShown{lines: lines, room: c.sized(width, height).room}.reaching(c.Top, c.cursorLine(lines)).from
+	shown := c.shown(c.sized(width, height))
+	c.Top, c.Past = shown.from, c.Past && shown.from > c.cursorLine(shown.lines)
 	return c
+}
+
+// ScrolledOn shows more of the themes below the last that loads, which the highlight never
+// reaches.
+func (c ThemesCard) ScrolledOn(width, height int) ThemesCard {
+	shown := c.shown(c.sized(width, height))
+	if shown.below == 0 {
+		return c
+	}
+	for from, below := shown.from, shown.below; shown.below == below; {
+		from++
+		shown = shown.at(from)
+	}
+	c.Top, c.Past = shown.from, true
+	return c
+}
+
+func (c ThemesCard) shown(s themesSized) themesShown {
+	view := themesShown{lines: c.lines(), room: s.room}
+	i := c.cursorLine(view.lines)
+	if c.Past {
+		if past := view.at(min(c.Top, len(view.lines)-1)).filled(); past.from > i {
+			return past
+		}
+	}
+	shown := view.reaching(c.Top, i)
+	if c.onLastThatLoads() {
+		shown = shown.toEnd(i)
+	}
+	return shown.filled()
 }
 
 func (c ThemesCard) cursorLine(lines []themeLine) int {
 	return max(slices.IndexFunc(lines, func(l themeLine) bool { return l.row == c.Cursor }), 0)
+}
+
+func (c ThemesCard) onLastThatLoads() bool {
+	below := c.Rows[min(c.Cursor+1, len(c.Rows)):]
+	return !slices.ContainsFunc(below, func(e theme.Entry) bool { return e.Problem == nil })
 }
 
 // themesShown is the lines in view. Scrolled into a group, its heading stays on top.
@@ -265,11 +302,23 @@ func (s themesShown) reaching(from, i int) themesShown {
 		from++
 		shown = s.at(from)
 	}
-	// A taller screen, or fewer themes, leaves no rows blank at the foot.
-	for from = shown.from - 1; from >= 0 && s.at(from).to == len(s.lines); from-- {
-		shown = s.at(from)
-	}
 	return shown
+}
+
+// toEnd scrolls on as far as line i stays in view.
+func (s themesShown) toEnd(i int) themesShown {
+	for from := s.from + 1; s.to < len(s.lines) && s.at(from).from <= i; from++ {
+		s = s.at(from)
+	}
+	return s
+}
+
+// filled leaves no rows blank at the foot, as a taller screen, or fewer themes, would.
+func (s themesShown) filled() themesShown {
+	for from := s.from - 1; from >= 0 && s.at(from).to == len(s.lines); from-- {
+		s = s.at(from)
+	}
+	return s
 }
 
 func (c ThemesCard) card(f Frame) Card {
@@ -294,21 +343,17 @@ type drawnTheme struct {
 }
 
 func (c ThemesCard) drawn(s themesSized) []drawnTheme {
-	lines := c.lines()
-	shown := themesShown{lines: lines, room: s.room}.reaching(c.Top, c.cursorLine(lines))
+	shown := c.shown(s)
 	var drawn []drawnTheme
 	says := func(said line) { drawn = append(drawn, drawnTheme{said: said, row: noTheme}) }
 	if shown.above > 0 {
 		says(outOfView(shown.above, 0, s.content, cardOut))
 	}
 	if shown.kept {
-		says(sectionHeading(lines[shown.from].group.heading()))
+		says(sectionHeading(shown.lines[shown.from].group.heading()))
 	}
-	for i, l := range lines[shown.from:shown.to] {
+	for _, l := range shown.lines[shown.from:shown.to] {
 		switch {
-		// A heading with none of its themes in view.
-		case l.heading && shown.from+i == shown.to-1:
-			says(nil)
 		case l.heading:
 			says(sectionHeading(l.group.heading()))
 		case l.row == noTheme:
@@ -342,21 +387,32 @@ func (c ThemesCard) themeRow(i, width int) line {
 }
 
 func (c ThemesCard) themeEnd(e theme.Entry, room int) line {
-	var mark line
-	if badge := c.Kept.Badge(e.Slug); badge != "" {
-		mark = line{{badge, ink{token: theme.AccentPrimary}}}
-	}
 	if e.Problem == nil {
-		return mark
+		return c.themeMark(e)
 	}
-	if mark != nil {
-		mark = append(line{spaces(themeGap)}, mark...)
-	}
-	why := slices.Concat(line{{brokenMark + " " + e.Problem.Reason, warningInk}}, mark)
-	if why.width() <= room {
+	if why := c.themeWhy(e); why.width() <= room {
 		return why
 	}
-	return slices.Concat(line{{brokenMark, warningInk}}, mark)
+	return c.brokenEnd(e, brokenMark)
+}
+
+func (c ThemesCard) themeMark(e theme.Entry) line {
+	if badge := c.Kept.Badge(e.Slug); badge != "" {
+		return line{{badge, ink{token: theme.AccentPrimary}}}
+	}
+	return nil
+}
+
+func (c ThemesCard) themeWhy(e theme.Entry) line {
+	return c.brokenEnd(e, brokenMark+" "+e.Problem.Reason)
+}
+
+func (c ThemesCard) brokenEnd(e theme.Entry, says string) line {
+	end := line{{says, warningInk}}
+	if mark := c.themeMark(e); mark != nil {
+		end = slices.Concat(end, line{spaces(themeGap)}, mark)
+	}
+	return end
 }
 
 func (c ThemesCard) keys(width int) []Key {

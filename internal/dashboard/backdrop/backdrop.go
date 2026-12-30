@@ -64,6 +64,11 @@ func (b Backdrop) Dark() bool {
 	return b.dark
 }
 
+// Guessed: the terminal has yet to say, and may still.
+func (b Backdrop) Guessed() bool {
+	return b.settled && !b.heard && b.asked.at.IsZero()
+}
+
 // A background that's a canvas the screen paints may be left from an exit it
 // couldn't catch, so it's never set back: OSC 111 resets instead. Only the first
 // answer counts, unless it's been asked again since.

@@ -56,7 +56,7 @@ func (m Model) clickedOn(t dashboard.Target) (tea.Model, tea.Cmd) {
 		}
 	case dashboard.OnStep:
 		return m.pressed(stepPress(t.Step))
-	case dashboard.OnKey, dashboard.OnPress:
+	case dashboard.OnKey:
 		if press, ok := pressOf(t.Key); ok {
 			return m.pressed(press)
 		}

@@ -460,8 +460,8 @@ func TestWhileTheThemesAreOpenAClickOnThePageDoesNothing(t *testing.T) {
 		{name: "a tab", opened: onTheOverview(""), target: is(dashboard.OnTab, func(t dashboard.Target) bool { return t.Tab == dashboard.Accounts })},
 		{name: "a line of the Log's", opened: onTheLogsLines, target: is(dashboard.OnRow, func(t dashboard.Target) bool { return t.Row == 1 })},
 		{name: "a section's heading", opened: onTheOverview(""), target: is(dashboard.OnSection, func(dashboard.Target) bool { return true })},
-		{name: "a Graphs section's heading", opened: onGraphs, target: is(dashboard.OnPress, func(t dashboard.Target) bool { return t.Key == "w" })},
-		{name: "the Log's ▼ N new", opened: onTheLogPaused, target: is(dashboard.OnPress, func(t dashboard.Target) bool { return t.Key == "end" })},
+		{name: "a Graphs section's heading", opened: onGraphs, target: is(dashboard.OnKey, func(t dashboard.Target) bool { return t.Key == "w" })},
+		{name: "the Log's ▼ N new", opened: onTheLogPaused, target: is(dashboard.OnKey, func(t dashboard.Target) bool { return t.Key == "end" })},
 		{name: "a session's row", opened: onTheOverview("s c l"), target: is(dashboard.OnSession, func(t dashboard.Target) bool { return t.Session == idD28C })},
 		{name: "a turn's row", opened: onPage(""), target: is(dashboard.OnTurn, func(t dashboard.Target) bool { return t.Turn == 2 })},
 		{name: "a request's row of the turn open", opened: onPage("enter"), target: is(dashboard.OnRequest, func(t dashboard.Target) bool { return t.Row == 1 })},
@@ -643,7 +643,7 @@ func TestAClickOnTheLogChoosesALineFollowsAgainAndShowsASubTab(t *testing.T) {
 
 	writeLines(t, state, arrived("0a000003", "work", -3*time.Minute))
 	h.read(probedWithoutTheRouter())
-	fresh := target(dashboard.OnPress, func(t dashboard.Target) bool { return t.Key == "end" && t.Y == h.model.size.Height-2 })
+	fresh := target(dashboard.OnKey, func(t dashboard.Target) bool { return t.Key == "end" && t.Y == h.model.size.Height-2 })
 	h.click(fresh.X, fresh.Y)
 	if h.model.log.page.Paused() {
 		t.Error("a click on ▼ 1 new left the table paused, want it following")
@@ -662,10 +662,6 @@ func onKey(key string) func(dashboard.Target) bool {
 
 func onStep(way int) func(dashboard.Target) bool {
 	return func(t dashboard.Target) bool { return t.On == dashboard.OnStep && t.Step == way }
-}
-
-func onPress(key string) func(dashboard.Target) bool {
-	return func(t dashboard.Target) bool { return t.On == dashboard.OnPress && t.Key == key }
 }
 
 // A pair is sent as its way on.
