@@ -115,8 +115,8 @@ func TestEachTapePlaysItsScenarioAsItsCuesAreTimedFor(t *testing.T) {
 			},
 			shows: []shows{
 				{at: 1.1, says: []string{"ROUTING   auto"}, theme: "tokyo-night"},
-				{at: 2.1, says: []string{"╭─ THEMES ─", "● fixed", "enter dark only"}, theme: "tokyo-night"},
-				{at: 3.3, says: []string{"enter make fixed"}, theme: "rose-pine"},
+				{at: 2.1, says: []string{"╭─ THEMES ─", "● dark", "● light", "enter make fixed"}, not: []string{"● fixed"}, theme: "tokyo-night"},
+				{at: 3.3, says: []string{"enter use for dark"}, theme: "rose-pine"},
 				{at: 4.5, theme: "nord-wave"},
 				{at: 5.7, theme: "nord"},
 				{at: 6.3, theme: "tokyo-night"},
@@ -129,8 +129,8 @@ func TestEachTapePlaysItsScenarioAsItsCuesAreTimedFor(t *testing.T) {
 		},
 		{
 			tape: "theme-picker", scenario: "routing", theme: "tokyo-night", size: wide(37),
-			keys:  []press{{3, keysOf("t")}, {3.3, down}},
-			shows: []shows{{at: 5, says: []string{"╭─ THEMES ─", "● fixed", "enter make fixed"}, theme: "catppuccin-latte"}},
+			keys:  []press{{3, keysOf("t")}, {3.3, repeated(downKey, 6)}},
+			shows: []shows{{at: 5, says: []string{"╭─ THEMES ─", "● dark", "● light", "enter use for light"}, theme: "rose-pine-dawn"}},
 		},
 		{
 			tape: "runway-week", scenario: "routing", theme: "tokyo-night", size: wide(37),
@@ -193,6 +193,42 @@ func TestEachTapePlaysItsScenarioAsItsCuesAreTimedFor(t *testing.T) {
 				}
 				if shown := p.themeShown(); want.theme != "" && shown != want.theme {
 					t.Errorf("%vs in, it's drawn in %q, want %q", want.at, shown, want.theme)
+				}
+			}
+		})
+	}
+}
+
+func TestAScenarioPlaysWithAPairOnlyInADarkTheme(t *testing.T) {
+	tests := []struct {
+		theme     string
+		says, not []string
+	}{
+		{theme: "amber", says: []string{"● dark", "● light", "enter make fixed"}, not: []string{"● fixed"}},
+		{theme: "rose-pine-dawn", says: []string{"● fixed", "enter light only"}, not: []string{"● dark", "● light"}},
+		{theme: "terminal", says: []string{"● fixed", "enter use the pair"}, not: []string{"● dark", "● light"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.theme, func(t *testing.T) {
+			s, err := ScenarioNamed("routing")
+			if err != nil {
+				t.Fatal(err)
+			}
+			th, ok := theme.Builtin(tt.theme)
+			if !ok {
+				t.Fatalf("no built-in theme %q", tt.theme)
+			}
+			p := played(t, s.InTheme(th))
+			p.press(1, keysOf("t")...)
+			screen := p.screen()
+			for _, says := range tt.says {
+				if !strings.Contains(screen, says) {
+					t.Errorf("the themes show\n%s\nwant %q", screen, says)
+				}
+			}
+			for _, not := range tt.not {
+				if strings.Contains(screen, not) {
+					t.Errorf("the themes show\n%s\nwant no %q", screen, not)
 				}
 			}
 		})

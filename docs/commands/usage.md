@@ -199,10 +199,23 @@ The name column never moves as `▲` moves between accounts.
 
 ## Colour
 
-`usage` draws in the dashboard's theme, brought down to what the terminal shows, with no
-background of its own. See [Themes](../dashboard/themes.md). With `NO_COLOR` set, or on a
-terminal that shows no colour, a bar fills with `█` and leaves its track as spaces. Names and
-percentages stay bold.
+`usage` prints in the themes you picked in the dashboard, on the terminal's own background. It asks
+the terminal what that background is, and takes one that doesn't say for dark.
+
+| If | `usage` prints in |
+|---|---|
+| you fixed a theme that suits that background | the fixed theme |
+| you fixed a theme made for the other kind | the theme you picked for this one |
+| you fixed none | the theme you picked for that background |
+
+If you picked none for that background, it prints in `tokyo-night` on dark and `tokyo-night-day` on
+light.
+
+To pick a theme, see [Themes](../dashboard/themes.md). The colours are brought down to what the
+terminal shows.
+
+With `NO_COLOR` set, or on a terminal that shows no colour, a bar fills with `█` and leaves its
+track as spaces. Names and percentages stay bold.
 
 ## Examples
 

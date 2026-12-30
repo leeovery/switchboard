@@ -75,9 +75,9 @@ go build ./...
   expected ones: `spf13/cobra` for commands; `charm.land/bubbletea/v2` and `charm.land/lipgloss/v2`
   for the dashboard, with `charmbracelet/colorprofile`, `charmbracelet/x/ansi`,
   `charmbracelet/x/term` and `charmbracelet/ultraviolet`, whose types Bubble Tea passes a
-  terminal's reports of light and dark on as; `BurntSushi/toml` for config; `golang.org/x/sys` for the system calls
-  `syscall` lacks; and `golang.org/x/text` to compare folders as macOS does. No helper or utility
-  libraries: no `samber/*`, no `testify`, no `lo`.
+  terminal's reports of light and dark on as; `BurntSushi/toml` for config; `golang.org/x/sys` for
+  the system calls `syscall` lacks; and `golang.org/x/text` to compare folders as macOS does. No
+  helper or utility libraries: no `samber/*`, no `testify`, no `lo`.
 - **Layout:** `cmd/switchboard` holds `main`. Everything else lives under `internal/`, one package
   per concern.
 - **Tests:** the standard `testing` package, table-driven where cases differ only by data, and

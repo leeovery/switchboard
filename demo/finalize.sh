@@ -21,6 +21,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 art="$(cd "$here/.." && pwd)/art"
 fps=30 # the tapes' Framerate
 pad=24 # the margin round the screen, in px
+cellw=10 cellh=22 # a cell of the tapes' font, in px
 
 still=false
 if [ "${1:-}" = "--still" ]; then
@@ -46,11 +47,21 @@ for name in "$@"; do
   size="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$src/frame-text-00001.png")"
   w="${size%,*}" h="${size#*,}"
 
+  # vhs 2.0.1 writes all the terminal's area, where those before it wrote its
+  # cells alone. ttyd centres the cells in what's left past a margin of 5px a
+  # side and xterm's scrollbar, 14px wide.
+  whole="${size/,/:}:0:0"
+  if ((w % cellw || h % cellh)); then
+    cols=$(((w - 24) / cellw)) rows=$(((h - 10) / cellh))
+    whole="$((cols * cellw)):$((rows * cellh)):$(((w - cols * cellw) / 2)):$(((h - rows * cellh) / 2))"
+    w=$((cols * cellw)) h=$((rows * cellh))
+  fi
+
   # The cursor's layer over the text's, on a margin of the screen's own
-  # canvas, which the theme picker changes as it goes: its top-right pixel's,
+  # canvas, which the themes card changes as it goes: its top-right pixel's,
   # above the clock, as the title's badge paints the top-left.
   ffmpeg -v error -y -framerate "$fps" -i "$src/frame-text-%05d.png" -framerate "$fps" -i "$src/frame-cursor-%05d.png" \
-    -filter_complex "[0][1]overlay=format=rgb,split[screen][corner];[corner]crop=1:1:$((w - 1)):0,scale=$((w + 2 * pad)):$((h + 2 * pad)):flags=neighbor[margin];[margin][screen]overlay=$pad:$pad:format=rgb" \
+    -filter_complex "[0][1]overlay=format=rgb,crop=$whole,split[screen][corner];[corner]crop=1:1:$((w - 1)):0,scale=$((w + 2 * pad)):$((h + 2 * pad)):flags=neighbor[margin];[margin][screen]overlay=$pad:$pad:format=rgb" \
     -pix_fmt rgb24 "$frames/f%05d.png"
 
   echo "==> $name"

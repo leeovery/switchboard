@@ -57,6 +57,10 @@ fast if the last hour is more than 5% over that and the last 20 minutes are over
 slow if the last hour is more than 10% under. An even pace is something else: where steady use would
 have put a window by now, drawn as `┃`. See [Pace](pace.md).
 
+**Pair.** The two themes you pick for the dashboard, one for a dark terminal and one for a light one.
+A fixed theme is drawn in place of the pair, whatever the terminal is. See
+[Themes](dashboard/themes.md).
+
 **Past period.** A period that ends before today: for example `yesterday`, `last week` or
 `30 days to 1 Sep`. `<` steps back to one, and `n` goes back to now. The heading names a past
 period in a colour of its own, and what tells the moment leaves, as

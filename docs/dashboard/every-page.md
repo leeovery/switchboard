@@ -100,10 +100,10 @@ These keys work on every page. The keys of each tab are on its own page: [Overvi
 | `p` | Opens the routing card. See [The routing card](routing-card.md). |
 | `P` | Turns to the next pool, reading the pools afresh. With one pool, says so. See [Running it](running-it.md). |
 | `R` | Refreshes now. |
-| `t` | Opens the theme picker. See [Themes](themes.md). |
+| `t` | Opens the themes card, or closes it. See [Themes](themes.md). |
 | `?` | Opens help for the page. |
 | `esc` | Closes what's open, newest first. |
-| `q` | Quits, except while a card, or the Log's panel or find, is open. Then only their keys act. |
+| `q` | Quits, from the themes card too. While any other card, or the Log's panel or find, is open, only their keys act. |
 | `ctrl-c` | Quits, wherever you are. |
 
 ### Refreshing with `R`
@@ -120,8 +120,7 @@ probes no account twice in a minute. Without the router, `R` probes every accoun
 
 `esc` closes what's open, the newest first:
 
-- a card;
-- the theme picker;
+- a card, such as help or the themes;
 - the Log's `f` panel;
 - the Log's find;
 - a turn opened on the session page.
@@ -225,11 +224,13 @@ Option in iTerm2 and Terminal.app, and Shift in most others.
 | a tab or a sub-tab | Shows it. |
 | the pool label in the title row | Turns to the next pool, as `P` does. After the last pool, turns back to the first. |
 | `-`, `+`, `<` or `>` in the period dial in the heading | Does what the key does: changes the length, or steps the period back or on. |
-| a key on the key line | Does what the key does. For a pair, such as `[ ]`, does what the second key does. Doesn't act on `p pin` or `q quit`. |
+| a key on the key line | Does what the key does. For two keys together, such as `[ ]`, does what the second key does. Doesn't act on `p pin` or `q quit`. |
 | a row that names an account, a project, a session, a line or a turn, or the head of a Compare column | Chooses it, as the arrows would. On the one already chosen, opens it, as `enter` does. |
 | a section heading, on the Overview or Trends | Hides the section. |
 | `▼ 214 new`, on the Log | Follows again. |
 | a tick in the `f` panel on the Log | Ticks it. |
+| a theme on the themes card | Moves the highlight to it. Only `enter` picks it. |
+| anywhere else, while a card is open | Does nothing. |
 
 The wheel scrolls what's under the pointer. Some rows act differently:
 
@@ -239,6 +240,7 @@ The wheel scrolls what's under the pointer. Some rows act differently:
   click then chooses it.
 
 Over the list on Projects, the wheel chooses a project instead of scrolling. The wheel chooses the
-next project as your fingers move down, whichever way your Mac scrolls.
+next project as your fingers move down, whichever way your Mac scrolls. On the themes card, it moves
+the highlight the same way.
 
 No click opens the routing card or acts in it, so a stray click never moves a session.

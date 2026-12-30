@@ -13,7 +13,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-stills=" runway-week graphs phone theme-tokyo-night theme-tokyo-night-day theme-nord theme-nord-wave theme-horizon theme-gitlab-dark-grey theme-terminal theme-amber theme-exchange help trends-year accounts-compare log-requests session overview sessions theme-picker pools projects sessions-list claude staggered-resets notifications "
+stills=" runway-week graphs phone theme-tokyo-night theme-tokyo-night-day theme-nord theme-nord-wave theme-horizon theme-gitlab-dark-grey theme-terminal theme-amber theme-exchange theme-catppuccin-latte theme-catppuccin-mocha theme-github-dark theme-github-light theme-gitlab-light theme-gruvbox-dark theme-gruvbox-light theme-nord-light theme-rose-pine theme-rose-pine-dawn help trends-year accounts-compare log-requests session overview sessions theme-picker pools projects sessions-list claude staggered-resets notifications "
 
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then

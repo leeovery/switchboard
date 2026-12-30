@@ -220,6 +220,8 @@ const (
 	oneFixed picked = iota
 	// The frames' theme for dark, and another for light.
 	aPair
+	// The theme for dark, and the starter for light.
+	aPairWithDay
 	// The dashboard opens on the starter, asking.
 	noneYet
 )
@@ -228,6 +230,8 @@ func (p picked) choice(t theme.Theme) theme.Choice {
 	switch p {
 	case aPair:
 		return theme.Choice{Light: "nord-light", Dark: t.Slug}
+	case aPairWithDay:
+		return theme.Choice{Light: theme.StarterLight, Dark: t.Slug}
 	case noneYet:
 		return theme.Choice{}
 	default:

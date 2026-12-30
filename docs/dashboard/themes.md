@@ -1,141 +1,119 @@
-# Themes: colour the dashboard to suit your terminal
+# Themes: the dashboard turns light and dark with your terminal
 
-The dashboard comes with nine themes, and takes your own. Press `t` to open the picker, and the
-dashboard redraws in each theme as you reach it. You can set one theme for every terminal, or a
-pair: one for a light background and one for a dark one.
+Pick one theme for dark and one for light. The dashboard then changes from one to the other as your
+terminal does, even while it's open. Nineteen themes are built in, and you can add your own. If you
+want the same colours all day, fix one theme.
 
 <div align="center">
-<img src="../../art/themes.webp" alt="The theme picker over the Overview, the dashboard redrawn in each theme the cursor reaches: tokyo-night-day, terminal, nord-wave, nord, horizon, gitlab-dark-grey, exchange and amber, then tokyo-night again" width="840">
+<img src="../../art/themes.webp" alt="The themes card over the Overview, the dashboard redrawn in each theme the highlight reaches: rose-pine, nord-wave and nord, then the light catppuccin-latte, github-light, gitlab-light and gruvbox-light, then tokyo-night again" width="840">
 </div>
 
-*The picker over the Overview, the dashboard redrawn in each theme the cursor reaches.*
+*The themes card, and the dashboard redrawn in each theme you reach.*
 
-A theme names its colours by what they mean and how prominent they are, never by hue.
+## Try it
 
-## Built-in themes
+```bash
+# Open the dashboard, then press t for the themes
+switchboard dashboard
+# Print your usage once, in the same themes
+switchboard usage
+```
+
+`↑` and `↓` move through the card. Press `enter` to use a theme, then `esc` to close.
+
+## What happens
+
+- If you haven't picked a theme, the card opens by itself as you start the dashboard.
+- Each theme you reach redraws the dashboard behind the card, before you pick anything.
+- The card stays open when you press `enter`, so you can pick a dark one and a light one.
+- If you leave one unpicked, you get `tokyo-night` for dark or `tokyo-night-day` for light, marked
+  like a pick.
+- On another device, the dashboard takes that device's mode as the window changes size, if its
+  terminal answers when asked.
+
+## What `enter` does
+
+With no theme fixed:
+
+| `enter` on | Does this | The card says |
+|---|---|---|
+| a theme you haven't picked | Picks it for dark or light, whichever its background is. | `use for dark`, `use for light` |
+| one you've picked | Fixes it, so the dashboard stays in it. | `make fixed` |
+| `terminal` | Fixes it, because it suits both. | `make fixed` |
+
+With one fixed:
+
+| `enter` on | Does this | The card says |
+|---|---|---|
+| the fixed theme | Unfixes it. | `dark only`, `light only`, `use the pair` |
+| any other | Fixes that one instead. | `make fixed` |
+
+Your [pair](../glossary.md) is your theme for dark and your theme for light. It's kept while another
+is fixed. A theme you unfix takes its own place in the pair, and the other half stays as it was.
+`terminal` has no place there, so unfixing it changes neither.
+
+The choice is kept in `prefs.json`: see [Where the files are](../reference/files.md).
+
+## What the marks mean
+
+| Mark | The theme is |
+|---|---|
+| `● dark` | the one for a dark terminal |
+| `● light` | the one for a light terminal |
+| `● both` | the one for both, set in an older version |
+| `● fixed` | the one the dashboard stays in, and the only mark |
+
+## Dark themes
 
 |  |  |
 |:---:|:---:|
-| <img src="../../art/theme-tokyo-night.webp" alt="The Overview in tokyo-night" width="420"><br>`tokyo-night`<br>Tokyo Night. | <img src="../../art/theme-tokyo-night-day.webp" alt="The Overview in tokyo-night-day" width="420"><br>`tokyo-night-day`<br>Tokyo Night, for a light terminal. |
-| <img src="../../art/theme-nord.webp" alt="The Overview in nord" width="420"><br>`nord`<br>The first palette the dashboard had. | <img src="../../art/theme-nord-wave.webp" alt="The Overview in nord-wave" width="420"><br>`nord-wave`<br>Nord on a neutral near-black. |
-| <img src="../../art/theme-horizon.webp" alt="The Overview in horizon" width="420"><br>`horizon`<br>Horizon: pink and peach on a cool blue-grey. | <img src="../../art/theme-gitlab-dark-grey.webp" alt="The Overview in gitlab-dark-grey" width="420"><br>`gitlab-dark-grey`<br>GitLab Dark Grey: neutral greys with a violet selection. |
-| <img src="../../art/theme-amber.webp" alt="The Overview in amber" width="420"><br>`amber`<br>An amber CRT. | <img src="../../art/theme-exchange.webp" alt="The Overview in exchange" width="420"><br>`exchange`<br>The brass and walnut of a telephone exchange. |
-| <img src="../../art/theme-terminal.webp" alt="The Overview in terminal" width="420"><br>`terminal`<br>For a terminal with a transparent or image background. It paints no background, and draws in the sixteen colours of the terminal: here, a Tokyo Night terminal. | |
+| <img src="../../art/theme-amber.webp" alt="The Overview in amber" width="420"><br>`amber`<br>Amber CRT | <img src="../../art/theme-catppuccin-mocha.webp" alt="The Overview in catppuccin-mocha" width="420"><br>`catppuccin-mocha`<br>Soft pastels, mauve first |
+| <img src="../../art/theme-exchange.webp" alt="The Overview in exchange" width="420"><br>`exchange`<br>Telephone-exchange brass and walnut | <img src="../../art/theme-github-dark.webp" alt="The Overview in github-dark" width="420"><br>`github-dark`<br>GitHub's dark theme |
+| <img src="../../art/theme-gitlab-dark-grey.webp" alt="The Overview in gitlab-dark-grey" width="420"><br>`gitlab-dark-grey`<br>Neutral greys, violet selection | <img src="../../art/theme-gruvbox-dark.webp" alt="The Overview in gruvbox-dark" width="420"><br>`gruvbox-dark`<br>Warm and earthy, yellow first |
+| <img src="../../art/theme-horizon.webp" alt="The Overview in horizon" width="420"><br>`horizon`<br>Pink and peach on blue-grey | <img src="../../art/theme-nord.webp" alt="The Overview in nord" width="420"><br>`nord`<br>Cool blues on slate |
+| <img src="../../art/theme-nord-wave.webp" alt="The Overview in nord-wave" width="420"><br>`nord-wave`<br>Nord on near-black | <img src="../../art/theme-rose-pine.webp" alt="The Overview in rose-pine" width="420"><br>`rose-pine`<br>Rose on deep violet |
+| <img src="../../art/theme-tokyo-night.webp" alt="The Overview in tokyo-night" width="420"><br>`tokyo-night`<br>Blue and violet on near-black | |
 
-## The picker
+## Light themes
 
-Press `t` to open the theme picker, a panel at the right, over the dashboard. It lists every
-theme.
+|  |  |
+|:---:|:---:|
+| <img src="../../art/theme-catppuccin-latte.webp" alt="The Overview in catppuccin-latte" width="420"><br>`catppuccin-latte`<br>Mauve on pale grey | <img src="../../art/theme-github-light.webp" alt="The Overview in github-light" width="420"><br>`github-light`<br>GitHub's light theme |
+| <img src="../../art/theme-gitlab-light.webp" alt="The Overview in gitlab-light" width="420"><br>`gitlab-light`<br>Violet on near-white | <img src="../../art/theme-gruvbox-light.webp" alt="The Overview in gruvbox-light" width="420"><br>`gruvbox-light`<br>Earthy colours on cream |
+| <img src="../../art/theme-nord-light.webp" alt="The Overview in nord-light" width="420"><br>`nord-light`<br>Nord on pale blue-grey | <img src="../../art/theme-rose-pine-dawn.webp" alt="The Overview in rose-pine-dawn" width="420"><br>`rose-pine-dawn`<br>Pine on warm white |
+| <img src="../../art/theme-tokyo-night-day.webp" alt="The Overview in tokyo-night-day" width="420"><br>`tokyo-night-day`<br>Tokyo Night, daytime | |
 
-| Key | Does |
-|---|---|
-| `↑` `↓` | Move through the themes. The dashboard is redrawn in each theme as you reach it. |
-| `enter` | Sets the one theme. |
-| `d` `l` | Set the dark or the light half of the pair. If one theme is set, they first ask whether to clear it, and you answer `y` or `n`. |
-| `esc` | Closes the picker, and puts back the theme in force. |
+## `terminal`: your terminal's own colours
 
-A badge says what each theme fills:
+<div align="center">
+<img src="../../art/theme-terminal.webp" alt="The Overview in terminal, in a Tokyo Night terminal" width="420">
+</div>
 
-| Badge | Means |
-|---|---|
-| `●` | the one theme |
-| `● light` | the light half of the pair |
-| `● dark` | the dark half of the pair |
-| `● both` | both halves of the pair |
+`terminal` paints no background, and draws in the terminal's sixteen colours. Use it if your
+background is transparent or an image.
 
-- A theme file that doesn't load is listed with why, such as `bad colour` or `missing tokens`.
-  The log has the detail.
-- While the picker is open, a trace in ROUTING or SESSIONS that it would cover drops its oldest
-  minutes instead. That keeps now and the rate in view.
-- On a narrow screen, if the picker covers the whole trace, the trace stays under it.
+## Themes of your own
 
-## One theme, or a pair
+Put a file named `lake.theme` in `~/.config/switchboard/themes/`, and the card lists `lake` when it
+next opens. The file's `canvas` is its background, and says whether it's for dark or light.
+[Theme files](../reference/theme-files.md) has a whole one to copy.
 
-If you set a pair, the dashboard picks the half to match your terminal:
+## Good to know
 
-- As it starts, the dashboard asks the terminal what its background is.
-- If the terminal doesn't say, the dashboard takes it for a dark one.
-- If you choose nothing, you get the pair of `tokyo-night-day` and `nord`.
-
-## Your own themes
-
-A theme is a file named `<slug>.theme`. The slug is lower-case letters, digits and hyphens.
-
-- Put it in the themes directory, at its top level. See
-  [Where things live](../reference/files.md).
-- Links are followed.
-- The picker reads the directory again each time it opens.
-- A file can't take the slug of a built-in theme.
-
-Each line is `key = #RRGGBB`. A line starting `#` is a comment. Each key appears once.
-
-```
-# Lake: a dark theme.
-text.primary = #ECEFF4
-canvas = #102030
-...
-```
-
-A theme gives all 19 base tokens, or it doesn't load:
-
-- `text.primary`, `text.secondary`, `text.tertiary`, `text.muted`, `text.subtle`, `text.faint`,
-  `text.on-selection` and `text.on-attention`
-- `accent.primary`, `accent.key`, `accent.mode` and `accent.attention`
-- `state.positive` and `state.destructive`
-- `canvas`, `bg.selection`, `bg.attention` and `bg.subtle`
-- `border`.
-
-The charts have tokens of their own. If a file leaves one out, the dashboard works it out from
-the base tokens.
-
-| Token | Colours |
-|---|---|
-| `viz.ramp.1` to `viz.ramp.4` | the fill of a bar, first cell to last; the first, a window that lasts to its reset, on Runway and Trends |
-| `viz.track` | the track of a bar |
-| `viz.pace` | the even-pace mark |
-| `viz.reserve` | the mark for the cap, and the reserve on the cards on Trends |
-| `viz.family.1` to `viz.family.4` | the model families: Opus, Sonnet, Fable and Haiku |
-| `viz.version.1` to `viz.version.6` | the model versions: the newest in a family in the colour of that family, and an older one fainter |
-| `viz.day.0` to `viz.day.4` | the shades of a day in YEAR, and of an hour in WHEN YOU WORK, from one with nothing on it to the busiest |
-| `viz.account.1` to `viz.account.4` | the accounts in POOL on Trends, by place; a fifth on takes the colour four before it, fainter |
-
-A key switchboard doesn't know is passed over.
-
-## Where the choice is kept
-
-The dashboard keeps your choice in `prefs.json` in the state directory, with the other choices
-it remembers (see [Running it](running-it.md)). The dashboard writes this file, and you never
-need to. If the file can't be read, it's set aside as
-`prefs.json.corrupt-<unix time>`, and the defaults stand. The newest three set aside are kept.
-
-## The background
-
-The dashboard paints the theme's background on every cell. It also sets the terminal's own
-background to it, and puts it back as it was when the dashboard stops. That's on `q`, an interrupt
-or a terminate signal, or a crash it catches. A terminal that didn't say what its background was is
-reset to the background its profile sets instead.
-
-[`usage`](../commands/usage.md) paints no background, because it prints into the scrollback:
-
-- It asks the terminal what its background is, and takes the light or dark half of the pair to
-  match.
-- If you chose one theme, it prints in that theme only on a background as dark or as light as the
-  theme's own. Otherwise it uses the half of the default pair for that background.
-
-## Fewer colours, and none
-
-The colours are brought down to what the terminal shows.
-
-With `NO_COLOR` set to anything:
-
-- The dashboard has no colour, and no background. Its glyphs and bold say what colour would.
-- `t` does nothing.
-
-`usage` has no colour either, with `NO_COLOR` set or on a terminal that shows no colour. Its bars
-are then filled in `█`. Printed off a terminal with `usage --pretty`, it has no colour unless
-`CLICOLOR_FORCE` asks for it.
+- **Following needs a terminal that reports the change.** Ghostty does, and tmux passes it on from
+  version 3.6. Kitty from 0.50 doesn't while the dashboard paints its background, so restart the
+  dashboard there.
+- **The card doesn't open by itself** if you press a key, click or scroll first, or if the window is
+  too small.
+- **A theme set with `enter` in an older version is now fixed.** To follow the terminal, press
+  `enter` on it. If you'd set only a dark or a light one, the card asks for the other.
+- **The terminal's background decides.** It can stay dark while the Mac turns light.
+- **`usage` and `setup` use the same themes.** If your fixed theme doesn't suit the terminal's
+  background, `usage` prints in the pair's theme.
+- **With `NO_COLOR` set,** the dashboard has no colour and `t` does nothing.
 
 ## Related
 
-- [`switchboard usage`](../commands/usage.md): the same windows, printed once, in your theme.
-- [Running it](running-it.md): what else the dashboard remembers.
+- [Theme files](../reference/theme-files.md): every token.
+- [`switchboard usage`](../commands/usage.md): your windows, printed.
+- [Running it](running-it.md): what the dashboard remembers.

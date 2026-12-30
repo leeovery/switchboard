@@ -119,7 +119,7 @@ opens on no pool:
 The dashboard keeps some of your choices in `prefs.json`, in the state directory, as they change.
 The next dashboard opens with them. It remembers:
 
-- the theme, or the pair;
+- the themes you picked for dark and for light, and the one you fixed;
 - the tab shown;
 - the sections shown on the Overview, and its `b` grouping;
 - the length of the period, one dial for the whole dashboard;
@@ -143,7 +143,8 @@ It never remembers:
 A file from before the History tab left opens on Trends, with YEAR shown too, and keeps it so.
 If that file kept no Tokens split of its own, Accounts takes the one History kept.
 
-If `prefs.json` can't be read, see [Themes](themes.md) for what happens to it.
+If `prefs.json` is damaged, it's set aside and the dashboard opens as new. See
+[Where the files are](../reference/files.md).
 
 ## Calm: no animation while you're away
 
