@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-30
+
+The dashboard now follows your terminal between light and dark, drawn in the theme you pick for each.
+
+💥 Breaking
+- The theme picker's `d` and `l` keys are gone — press `enter` to use a theme for dark or light, according to its own background, and `enter` again to fix it for both.
+- The default theme on dark terminals is now `tokyo-night` instead of `nord` — pick `nord` with `t` to keep it.
+
+✨ Added
+- The dashboard and setup screen follow your terminal as it turns between light and dark, on terminals that report the change.
+- Ten new built-in themes, for nineteen in all — Catppuccin Latte and Mocha, GitHub Dark and Light, GitLab Light, Gruvbox dark and light, Nord Light, Rosé Pine and Rosé Pine Dawn.
+- The dashboard asks you to pick a theme when it starts with none chosen for your terminal's current light or dark mode.
+
+🔧 Changed
+- The theme picker is now a card that groups themes into dark and light over the undimmed page, and you can also move through it with `j`/`k`, a click or the mouse wheel.
+
+🐛 Fixed
+- Red text and bar colours stay readable on a highlighted row.
+- A failed restart after an upgrade no longer risks leaving the dashboard frozen.
+
 ## [1.9.1] - 2026-12-30
 
 Sessions are asked to ease sooner when a pool is being used too fast, but not once it has slowed by itself.
