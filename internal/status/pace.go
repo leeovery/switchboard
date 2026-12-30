@@ -7,8 +7,8 @@ import (
 )
 
 // Pace is how fast a pool uses its accounts' shared week, against the most it
-// can take. Every use is over the hour from From to To, and is a share of the
-// pool's largest account an hour, as what's to come to is.
+// can take. Every use but Recent is over the hour from From to To, and each is a
+// share of the pool's largest account an hour, as what's to come to is.
 type Pace struct {
 	// "" in a config from before pools.
 	PoolID    string `json:"pool_id,omitempty"`
@@ -19,6 +19,9 @@ type Pace struct {
 	// Why no use is known, so each reads 0. "" if they're known.
 	Unknown PaceUnknown `json:"unknown,omitempty"`
 	Used    float64     `json:"used"`
+	// Over the last pace.RecentMinutes. nil if no use is known, over a longer span,
+	// and from a router too old to say.
+	Recent *float64 `json:"recent,omitempty"`
 	// 0 if the pool has no room.
 	CanTake float64 `json:"can_take"`
 	// When more next comes back. Zero if none does in the week ahead.
@@ -105,6 +108,8 @@ func PaceOf(r pace.Reading, until time.Time) Pace {
 		return p
 	case r.ProWeek <= 0:
 		p.Unknown = PaceTooLittleUse
+	default:
+		p.Recent = new(of(r.Recent))
 	}
 	p.From, p.To = r.Span()
 	for _, s := range r.Sessions {

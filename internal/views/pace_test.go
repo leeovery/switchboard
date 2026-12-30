@@ -9,7 +9,7 @@ import (
 )
 
 func TestPaceLineTellsASessionWhatItUsedAndWhatToComeTo(t *testing.T) {
-	const used = "Switchboard: the pool is being used at 2.7% of an account an hour, and can take 2.2%. This session used 0.95 in the last hour"
+	const used = "Switchboard: the pool is being used at 2.71% of an account an hour, and can take 2.22%. This session used 0.95 in the last hour"
 	const pooled = used + ": "
 	tests := []struct {
 		name string
@@ -51,11 +51,19 @@ func TestPaceLineTellsASessionWhatItUsedAndWhatToComeTo(t *testing.T) {
 			want: used + ", the second most of 3 long-running sessions: ease to about 0.78. What to do: `switchboard agent`.",
 		},
 		{
+			name: "too fast by less than a tenth of a percent",
+			of: func(p *status.PaceTold) {
+				*p = status.PaceTold{Advice: pace.AdviceEase, PoolUsed: 0.0102, CanTake: 0.0096, Used: 0.0075, ComeTo: 0.0069}
+			},
+			want: "Switchboard: the pool is being used at 1.02% of an account an hour, and can take 0.96%. This session used 0.75 in the last hour: " +
+				"ease to about 0.69. What to do: `switchboard agent`.",
+		},
+		{
 			name: "with room for more",
 			of: func(p *status.PaceTold) {
 				*p = status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.017, CanTake: 0.02, Used: 0.0075, ComeTo: 0.0088, Rank: 1, LongRunning: 3}
 			},
-			want: "Switchboard: the pool is being used at 1.7% of an account an hour, and can take 2.0%. This session used 0.75 in the last hour: " +
+			want: "Switchboard: the pool is being used at 1.70% of an account an hour, and can take 2.00%. This session used 0.75 in the last hour: " +
 				"there's room to go up to about 0.88. What to do: `switchboard agent`.",
 		},
 	}

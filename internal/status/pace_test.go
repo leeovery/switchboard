@@ -12,7 +12,7 @@ import (
 // The largest account is eight Pro weeks, so every share is an eighth.
 func pacedReading() pace.Reading {
 	return pace.Reading{
-		At: time.Date(2026, 12, 29, 9, 0, 40, 0, time.UTC), Capacity: pace.Capacity{Rate: 2, Largest: 8}, Used: 4, ProWeek: 500,
+		At: time.Date(2026, 12, 29, 9, 0, 40, 0, time.UTC), Capacity: pace.Capacity{Rate: 2, Largest: 8}, Used: 4, Recent: 3, ProWeek: 500,
 		Sessions: []pace.SessionUse{
 			{
 				ID: "s1", Name: "api-build", Dollars: 1000, Used: 2, Kind: pace.SessionLongRunning, ComeTo: 1, Main: 1.5,
@@ -35,7 +35,7 @@ func TestAPaceIsInSharesOfTheLargestAccount(t *testing.T) {
 		{
 			name:  "judged",
 			until: time.Date(2026, 12, 31, 1, 0, 0, 0, time.UTC),
-			want: `{"from":"2026-12-29T08:00:00Z","to":"2026-12-29T09:00:00Z","used":0.5,"can_take":0.25,"until":"2026-12-31T01:00:00Z","percent_worth":40,"sessions":[` +
+			want: `{"from":"2026-12-29T08:00:00Z","to":"2026-12-29T09:00:00Z","used":0.5,"recent":0.375,"can_take":0.25,"until":"2026-12-31T01:00:00Z","percent_worth":40,"sessions":[` +
 				`{"id":"s1","name":"api-build","used":0.25,"worth":1000,"come_to":0.125,"main":0.1875,"subagents":[{"id":"a1","used":0.0625,"worth":250}]},` +
 				`{"id":"s2","used":0.1875,"worth":750,"untold":"new","main":0.1875},` +
 				`{"id":"s4","used":0.0625,"worth":250,"untold":"lighter","main":0.0625},` +
@@ -55,8 +55,8 @@ func TestAPaceIsInSharesOfTheLargestAccount(t *testing.T) {
 		},
 		{
 			name: "no account's size known",
-			of:   func(r *pace.Reading) { *r = pace.Reading{At: r.At, Used: 1, ProWeek: 500} },
-			want: `{"from":"2026-12-29T08:00:00Z","to":"2026-12-29T09:00:00Z","used":0,"can_take":0,"sessions":[]}`,
+			of:   func(r *pace.Reading) { *r = pace.Reading{At: r.At, Used: 1, Recent: 1, ProWeek: 500} },
+			want: `{"from":"2026-12-29T08:00:00Z","to":"2026-12-29T09:00:00Z","used":0,"recent":0,"can_take":0,"sessions":[]}`,
 		},
 	}
 	for _, tt := range tests {

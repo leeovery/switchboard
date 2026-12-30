@@ -33,7 +33,7 @@ curl -s --unix-socket control.sock \
 | `DELETE /pin` | Clears a pool's pin. |
 | `POST /refresh` | Probes the accounts whose usage is older than `{"max_age": "30m"}`. |
 | `GET /history` | Each account's use of a window over its current length, for the charts. |
-| `GET /pace` | How fast a pool is used, against the most it can take, and what each session used. |
+| `GET /pace` | How fast a pool is used, against the most it can take, and what each session used. `used` is over the last hour, and `recent` over the last 20 minutes, as a share an hour. |
 | `POST /pace/told?session=<id>&until=<ms>` | What a session is to be told of the pace now, or a 204 if nothing. |
 | `GET /stream` | Each routed request as it happens, a JSON object a line, kept open. |
 | `POST /restart` | Restarts the router now, without waiting for a quiet moment. |
@@ -47,6 +47,7 @@ curl -s --unix-socket control.sock \
   is when you stop waiting for the answer, in Unix milliseconds. Without one still to come, the
   answer is always a 204, and nothing counts as told. A session asked nothing gets a 204 too: one
   that others use more than while the pool is too fast, or any in a pool the config tells nothing.
+  So does any session while the pool is slowing.
 - **`GET /stream`** names the `pool` of each request, by id, if the config has pools.
 - **`POST /restart`** refuses with a 409, saying why, if the router can't restart.
 

@@ -20,8 +20,8 @@ switchboard pace --since 1d
 $ switchboard pace
 last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
 
 api-build   1.50 → 1.13  2 subagents
@@ -35,16 +35,16 @@ to about 1.13%. `docs-build` uses less, so it carries on as it is.
 
 ## What happens
 
-- Switchboard works out the most the pool can take an hour and still last to every reset ahead.
-- While use is within 10% of that, a session can use far more than the others, and hears nothing.
-- If use is more than 10% over for half an hour, the biggest long-running sessions are asked to ease
-  first, by a quarter at most each time.
-- If use is more than 10% under for half an hour, every long-running session is told how far up it
-  can go.
-- To ease off, Claude lets its running subagents finish and doesn't replace them all, or gives the
-  next ones less to spend.
-- With room to spare, and a computer that isn't already busy, Claude brings forward work you've
-  already planned, and never makes work up.
+- Near the most the pool can take and still last to every reset, a session can use far more than the
+  others and hear nothing.
+- If use stays more than 5% too fast for half an hour, the biggest long-running sessions are asked
+  to ease first, by a quarter at most.
+- Nobody is asked once the pool is slowing by itself, with the last 20 minutes on average no longer
+  too fast.
+- If use stays more than 10% too slow for half an hour, every long-running session is told how far
+  up it can go.
+- To ease off, Claude lets running subagents finish and starts fewer, and with room to spare, it
+  brings forward work you've already planned.
 - Your word wins: if you tell Claude to keep going at full speed, it does.
 
 ## Turn it off
@@ -68,14 +68,16 @@ session is told. Both keys are in [Configuration](configuration.md).
 
 ## Good to know
 
-- **The line is advice.** The router never slows or stops a session, and a session can ignore the
-  line.
-- **It's quiet.** A session hears at most once an hour, and the hook costs no tokens while it says
-  nothing. A session that's new, small or not asked to ease hears nothing.
+- **The 5% and 10% are of the hourly speed, never of a week's use.** If the pool can take 2.00%
+  of an account an hour, 5% too fast is 2.10% an hour.
+- **Pace isn't the even pace.** The white mark on the dashboard shows where steady use would be by
+  now. Pace is the most the pool can use and still last to each reset. If an account's week is about
+  to come back, pace can run ahead of even.
+- **The line is quiet, and only advice.** A session hears at most once an hour, as a turn starts or
+  after a tool runs, and can ignore it. The router never slows or stops a session, and the hook
+  costs no tokens while it says nothing.
 - **It covers the shared week only.** The 5-hour window and the week of a single model aren't part
   of pace. [Runway](dashboard/runway.md) shows those.
-- **It can't reach a session between turns.** Claude hears as a turn starts or after a tool runs, so
-  an idle session hears nothing.
 
 ## Reference
 

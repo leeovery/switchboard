@@ -55,7 +55,7 @@ func TestTheHookTellsASessionItsPaceOnEitherEvent(t *testing.T) {
 				tellsToEase(w, r)
 			}))
 
-			want := result{stdout: `{"hookSpecificOutput":{"hookEventName":"` + event + `","additionalContext":"Switchboard: the pool is being used at 2.7% of an account an hour, and can take 2.2%. ` +
+			want := result{stdout: `{"hookSpecificOutput":{"hookEventName":"` + event + `","additionalContext":"Switchboard: the pool is being used at 2.70% of an account an hour, and can take 2.20%. ` +
 				"This session used 0.95 in the last hour: ease to about 0.78. What to do: `switchboard agent`.\"}}\n"}
 			if got := runWithInput(t, deps, input, "hook", "claude-code"); got != want {
 				t.Errorf("switchboard hook claude-code = %+v, want %+v", got, want)

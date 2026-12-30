@@ -12,7 +12,7 @@ import (
 // its own work stand. What to do of it is the guide's to say.
 func PaceLine(told status.PaceTold, session string) string {
 	said := []string{
-		"Switchboard: the pool is being used at " + prose.PercentTenths(told.PoolUsed) + " of an account an hour, and can take " + prose.PercentTenths(told.CanTake) + ".",
+		"Switchboard: the pool is being used at " + prose.PercentHundredths(told.PoolUsed) + " of an account an hour, and can take " + prose.PercentHundredths(told.CanTake) + ".",
 		"This session used " + prose.Points(told.Used) + " in the last hour" + amongLongRunning(told) + ": " + comeTo(told) + ".",
 	}
 	if told.Subagents > 0 {
