@@ -374,7 +374,9 @@ func New(ctx context.Context, cfg Config) Model {
 		traffic: traffic{heard: new(views.Hearing)}, held: views.HoldSessions(cfg.Prices), versionNameCells: views.VersionNameCells(cfg.Prices),
 		plansAtMost: views.PlansAtMost(cfg.Accounts, cfg.Prices),
 		keeping:     keeping{gate: new(prefsGate), shown: cfg.Opened},
-		themes:      themesHeld{asks: cfg.AsksTheme && cfg.Themes != nil && cfg.Prefs != nil},
+	}
+	if cfg.AsksTheme && cfg.Themes != nil && cfg.Prefs != nil {
+		m.themes.asksTill = m.now().Add(themeAskedWithin)
 	}
 	m.accounts.shown.Accounts = cfg.Accounts
 	if m.after == nil {
@@ -542,11 +544,11 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		return m.busied().wheeled(msg), nil
 	case tea.BackgroundColorMsg:
-		return m.settled(m.backdrop.Answered(msg.Color, m.pair))
+		return m.settled(m.backdrop.Answered(msg.Color, m.pair, m.now()))
 	case backdrop.Unanswered:
 		return m.settled(m.backdrop.NoAnswer())
 	case backdrop.SaysDark, backdrop.SaysLight:
-		return m.reported(msg)
+		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
 	case tea.RawMsg:
 		return m.onBackdrop(m.backdrop.Written(msg, m.now()))
 	case backdrop.ModeDue:

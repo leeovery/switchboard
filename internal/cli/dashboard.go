@@ -181,7 +181,10 @@ func parseInterval(s string) (time.Duration, error) {
 // The upgrade watch stats the binary, so it's made before anything slow: an
 // upgrade made as the dashboard opens is still seen.
 func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOptions) error {
-	before, restarted := a.takeShown()
+	before, restarted, lost := a.takeShown()
+	if lost != nil {
+		logger.Warn("can't read what the dashboard showed before it restarted; opening as the preferences keep it", "error", lost)
+	}
 	upgrade := a.dashboardUpgrade(opts)
 	if dir, err := config.StateDir(a.Getenv, a.HomeDir); err == nil {
 		if err := a.awaitMove(ctx, out, dir); err != nil {
@@ -202,7 +205,7 @@ func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOption
 	if unread != nil {
 		logger.Warn("can't read what the dashboard keeps, so asks for no theme", "error", unread)
 	}
-	if restarted {
+	if restarted && lost == nil {
 		kept = before.Prefs
 	}
 	// Without a home directory, a session's directory shows whole.

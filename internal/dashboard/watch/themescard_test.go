@@ -484,6 +484,7 @@ func TestATurnToAModeWithNonePickedDrawsTheStarterAndAsksNothing(t *testing.T) {
 	h.start()
 	h.answer(darkBackground)
 	h.deliver(backdrop.SaysDark{})
+	h.clock.now = h.clock.now.Add(themeAskedWithin)
 	h.turned(backdrop.SaysLight{}, lightBackground)
 	if h.themesUp() || h.drawnIn() != "tokyo-night-day" {
 		t.Errorf("turned light, the themes are open: %v, the page in %s; want tokyo-night-day alone", h.themesUp(), h.drawnIn())
@@ -582,24 +583,39 @@ func TestATerminalAnsweringLateIsAskedForTheModeItSays(t *testing.T) {
 	})
 	h.says("Your terminal is light now.", "enter use for light")
 
-	saidDark := map[string]func(*harness){
-		"its background":               func(h *harness) { h.deliver(tea.BackgroundColorMsg{Color: darkBackground}, backdrop.SaysDark{}) },
-		"its mode, never a background": func(h *harness) { h.deliver(backdrop.SaysDark{}) },
-		"light, then a background that's dark": func(h *harness) {
-			h.update(backdrop.ModeDue{})
-			h.turned(backdrop.SaysLight{}, darkBackground)
-			h.turned(backdrop.SaysDark{}, darkBackground)
-		},
-	}
-	for name, says := range saidDark {
-		h = late(func(h *harness) {
-			says(h)
-			h.clock.now = h.clock.now.Add(time.Hour)
-			h.turned(backdrop.SaysLight{}, lightBackground)
-		})
-		if h.themesUp() || h.drawnIn() != "tokyo-night-day" {
-			t.Errorf("turned once it had said %s, the themes are open: %v, the page in %s; want the light starter alone", name, h.themesUp(), h.drawnIn())
+	for within, asks := range map[time.Duration]bool{themeAskedWithin - time.Second: true, themeAskedWithin: false} {
+		for name, says := range map[string]func(*harness){
+			"by an answer": func(h *harness) { h.deliver(tea.BackgroundColorMsg{Color: lightBackground}) },
+			"by a report": func(h *harness) {
+				h.update(backdrop.ModeDue{})
+				h.turned(backdrop.SaysLight{}, lightBackground)
+			},
+		} {
+			h = late(func(h *harness) {
+				h.clock.now = h.clock.now.Add(within)
+				says(h)
+			})
+			if h.themesUp() != asks || h.drawnIn() != "tokyo-night-day" {
+				t.Errorf("said to be light %s, %v after the start, the themes are open: %v, the page in %s; want %v, in the light starter", name, within, h.themesUp(), h.drawnIn(), asks)
+			}
 		}
+	}
+}
+
+func TestACanvasLeftBehindAsksForNoThemeButTheTerminals(t *testing.T) {
+	nord, _ := theme.Builtin("nord")
+	h, _ := askingHarness(t, theme.Choice{Dark: "nord"})
+	h.start()
+	h.answer(nord.Colour(theme.Canvas))
+	h.turned(backdrop.SaysLight{}, lightBackground)
+	h.says("Your terminal is light now.")
+
+	h, _ = askingHarness(t, theme.Choice{Light: "nord-light"})
+	h.start()
+	h.deliver(backdrop.SaysLight{})
+	h.turned(tea.BackgroundColorMsg{Color: nord.Colour(theme.Canvas)}, lightBackground)
+	if h.themesUp() || h.drawnIn() != "nord-light" {
+		t.Errorf("light under a dark canvas left behind, the themes are open: %v, the page in %s; want nord-light alone", h.themesUp(), h.drawnIn())
 	}
 }
 
@@ -631,18 +647,15 @@ func TestDownScrollsOnToThemesThatDontLoadAndUpComesBack(t *testing.T) {
 }
 
 func TestACardThatAskedUntouchedClosesWithoutAWordWhereItNoLongerFits(t *testing.T) {
-	for _, touched := range []bool{false, true} {
+	for touched, want := range map[bool]string{false: "", true: tooSmall} {
 		h, _ := askingHarness(t, theme.Choice{})
 		h.start()
 		h.answer(darkBackground)
-		h.deliver(backdrop.SaysDark{})
 		if touched {
 			h.typed("down")
 		}
-		// Shrunk unseen by the card, as a resize would close it.
-		h.model.size.Height = 10
-		h.turned(backdrop.SaysLight{}, lightBackground)
-		if want := map[bool]string{true: tooSmall}[touched]; h.themesUp() || h.model.note != want {
+		h.update(tea.WindowSizeMsg{Width: 150, Height: 10})
+		if h.themesUp() || h.model.note != want {
 			t.Errorf("touched: %v, the themes are open: %v, noting %q; want them closed, noting %q", touched, h.themesUp(), h.model.note, want)
 		}
 	}

@@ -92,7 +92,7 @@ func TestALateAnswerIsStillHeard(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b, _ := backdrop.New().NoAnswer()
 			b, _ = b.DrawInForce(pair)
-			b, afresh := b.Answered(tt.answer, pair)
+			b, afresh := answer(b, tt.answer, pair)
 
 			if afresh != tt.wantAfresh {
 				t.Errorf("a late answer has the screen drawn afresh %v, want %v", afresh, tt.wantAfresh)
@@ -109,10 +109,10 @@ func TestALateAnswerIsStillHeard(t *testing.T) {
 
 func TestOnlyTheFirstAnswerCounts(t *testing.T) {
 	pair := defaultPair(t)
-	b, _ := backdrop.New().Answered(darkBackground, pair)
+	b, _ := answer(backdrop.New(), darkBackground, pair)
 	b, _ = b.DrawInForce(pair)
 
-	b, afresh := b.Answered(lightBackground, pair)
+	b, afresh := answer(b, lightBackground, pair)
 	if afresh || inForce(b, pair) != pair.Dark.Slug {
 		t.Errorf("a second answer has the screen drawn afresh %v in %s, want neither, %s still", afresh, inForce(b, pair), pair.Dark.Slug)
 	}
@@ -123,7 +123,7 @@ func TestOnlyTheFirstAnswerCounts(t *testing.T) {
 
 func TestTheWaitRunningOutAfterAnAnswerChangesNothing(t *testing.T) {
 	pair := defaultPair(t)
-	b, _ := backdrop.New().Answered(lightBackground, pair)
+	b, _ := answer(backdrop.New(), lightBackground, pair)
 	b, _ = b.DrawInForce(pair)
 
 	b, afresh := b.NoAnswer()
@@ -135,7 +135,7 @@ func TestTheWaitRunningOutAfterAnAnswerChangesNothing(t *testing.T) {
 func TestTheLogSaysHowTheTerminalAnswered(t *testing.T) {
 	log := logstest.Capture(t)
 	b, _ := backdrop.New().NoAnswer()
-	b.Answered(defaultPair(t).Dark.Colour(theme.Canvas), defaultPair(t))
+	answer(b, defaultPair(t).Dark.Colour(theme.Canvas), defaultPair(t))
 
 	if !log.Has(`msg="terminal background"`, "answered=true", "painted=true", "late=true") {
 		t.Errorf("the log reads\n%s\nwant the terminal's background, answered, painted and late", log)
@@ -202,11 +202,16 @@ func TestTheBackgroundIsPutBackAsItWas(t *testing.T) {
 	}
 }
 
-func settle(b backdrop.Backdrop, answer color.Color, pair theme.Pair) (backdrop.Backdrop, bool) {
-	if answer == nil {
+func settle(b backdrop.Backdrop, background color.Color, pair theme.Pair) (backdrop.Backdrop, bool) {
+	if background == nil {
 		return b.NoAnswer()
 	}
-	return b.Answered(answer, pair)
+	return answer(b, background, pair)
+}
+
+func answer(b backdrop.Backdrop, background color.Color, pair theme.Pair) (backdrop.Backdrop, bool) {
+	b, afresh, _ := b.Answered(background, pair, opened)
+	return b, afresh
 }
 
 func defaultPair(t *testing.T) theme.Pair {

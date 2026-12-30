@@ -70,13 +70,13 @@ type asked struct {
 // Reported asks for the background again, as a report says only that something changed:
 // Ghostty reports the Mac's turn though its own theme stays dark. An answer to AskMode is
 // news if it isn't the mode drawn for, as the terminal may be another or its last answer
-// lost.
+// lost, and so is a first report where the background found was painted.
 func (b Backdrop) Reported(report tea.Msg, now time.Time) (Backdrop, tea.Cmd) {
 	if !b.colour {
 		return b, nil
 	}
 	said, news := modeIn(report), b.reports()
-	if b.modeAsked {
+	if b.modeAsked || !news && b.painted {
 		news = said != modeWhen(b.dark)
 	}
 	b.said, b.modeAsked = said, false
@@ -94,7 +94,7 @@ func (b Backdrop) askAgain(now time.Time) (Backdrop, tea.Cmd) {
 
 func (b Backdrop) pastCanvas() question {
 	switch {
-	case !b.set:
+	case !b.set && !b.painted:
 		return question{bytes: ansi.RequestBackgroundColor}
 	case b.canvas == "":
 		return question{bytes: ansi.ResetBackgroundColor + ansi.RequestBackgroundColor}
@@ -118,7 +118,6 @@ func (b Backdrop) answeredAgain(background color.Color) (Backdrop, bool) {
 	if background == nil || rgbHex(background) == b.asked.canvas && modeWhen(theme.Dark(background)) != b.asked.said {
 		return b, false
 	}
-	b.heard = true
 	return b.settle(background)
 }
 

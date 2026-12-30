@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -613,5 +614,18 @@ func TestTheZeroUpgradeNeverRestarts(t *testing.T) {
 	h := newHarness(t, calm())
 	if _, cmd := h.model.upgradeLooked(filestate.Of(rig.path), router.Health{}); cmd != nil || h.model.cfg.Upgrade.Look != nil {
 		t.Error("the zero Upgrade asked about a binary there, or looks at one; want nothing asked, nothing looked at")
+	}
+}
+
+func TestARestartThatFailsWaitsBeforeItTakesTheTerminalBack(t *testing.T) {
+	for _, failed := range []error{errors.New("exec format error"), nil} {
+		synctest.Test(t, func(t *testing.T) {
+			r := &restarting{noted: new(restartNoted), gate: new(prefsGate), exec: func(Shown) error { return failed }}
+			began := time.Now()
+			err := r.Run()
+			if waited := time.Since(began); !errors.Is(err, failed) || (waited >= 100*time.Millisecond) != (failed != nil) {
+				t.Errorf("an exec returning %v had Run return %v after %v, want the same, and 100ms at least only if it failed: Bubble Tea's renderer may still be stopping", failed, err, waited)
+			}
+		})
 	}
 }

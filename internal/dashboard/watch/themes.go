@@ -2,6 +2,7 @@ package watch
 
 import (
 	"slices"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -55,7 +56,7 @@ func (m Model) drawIn(t theme.Theme) Model {
 }
 
 // While the themes are open, the screen stays in the one highlighted.
-func (m Model) settled(b backdrop.Backdrop, afresh bool) (Model, tea.Cmd) {
+func (m Model) settled(b backdrop.Backdrop, afresh bool, asks ...tea.Cmd) (Model, tea.Cmd) {
 	m.backdrop = b
 	switch {
 	case afresh && m.open == themesOpen:
@@ -63,13 +64,8 @@ func (m Model) settled(b backdrop.Backdrop, afresh bool) (Model, tea.Cmd) {
 	case afresh:
 		m = m.drawInForce()
 	}
-	return m.askForTheme()
-}
-
-func (m Model) reported(msg tea.Msg) (Model, tea.Cmd) {
-	m, asks := m.onBackdrop(m.backdrop.Reported(msg, m.now()))
 	m, lists := m.askForTheme()
-	return m, tea.Batch(asks, lists)
+	return m, tea.Batch(append(asks, lists)...)
 }
 
 func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
@@ -77,12 +73,16 @@ func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
 	return m, asks
 }
 
+// themeAskedWithin leaves a slow terminal time to say its mode, and never has a turn long after
+// open the card over a dashboard nobody's at.
+const themeAskedWithin = 10 * time.Second
+
 // themesHeld is what the watch holds of the themes, which a turn of the pool keeps.
 type themesHeld struct {
-	// asks until the terminal has said its mode, or the user does anything first.
-	asks    bool
-	listing listingFor
-	card    themesCard
+	// The card opens by itself till then, or till the user does anything. Zero never has it open.
+	asksTill time.Time
+	listing  listingFor
+	card     themesCard
 }
 
 // listingFor is who a listing of the themes under way is for.
@@ -115,7 +115,7 @@ type listedMsg struct {
 
 // The user is doing something, so nothing comes up over it.
 func (m Model) busied() Model {
-	m.themes.asks = false
+	m.themes.asksTill = time.Time{}
 	if m.themes.listing == theAsking {
 		m.themes.listing = nobody
 	}
@@ -123,14 +123,10 @@ func (m Model) busied() Model {
 }
 
 func (m Model) askForTheme() (Model, tea.Cmd) {
-	if !m.themes.asks || !m.backdrop.Settled() {
+	if !m.now().Before(m.themes.asksTill) || !m.backdrop.Settled() || m.choice.Picked(m.backdrop.Dark()) {
 		return m, nil
 	}
-	if m.choice.Picked(m.backdrop.Dark()) {
-		m.themes.asks = !m.backdrop.Said()
-		return m, nil
-	}
-	m.themes.asks = false
+	m.themes.asksTill = time.Time{}
 	return m.listThemes(theAsking)
 }
 
@@ -195,13 +191,12 @@ func (m Model) askedAfresh() (Model, tea.Cmd) {
 	if !card.asked || card.touched {
 		return m.fitThemes()
 	}
-	// The user never opened it, so it closes without a word.
-	if m.themesAsk(card) == dashboard.AskNothing || !m.themesFit(m.themesDrawn()) {
+	if m.themesAsk(card) == dashboard.AskNothing {
 		return m.themesShut(), nil
 	}
 	m = m.drawInForce()
 	m.themes.card.cursor = card.find(m.showing.Slug)
-	return m.themesFitted(), nil
+	return m.fitThemes()
 }
 
 func (m Model) themesAsk(card themesCard) dashboard.ThemesAsk {
@@ -345,10 +340,14 @@ func (m Model) fitThemes() (Model, tea.Cmd) {
 	switch {
 	case m.open != themesOpen:
 		return m, nil
-	case !m.themesFit(m.themesDrawn()):
+	case m.themesFit(m.themesDrawn()):
+		return m.themesFitted(), nil
+	// The user never opened it, so it closes without a word.
+	case m.themes.card.asked && !m.themes.card.touched:
+		return m.themesShut(), nil
+	default:
 		return m.themesShut().noting(tooSmall)
 	}
-	return m.themesFitted(), nil
 }
 
 func (m Model) themesFitted() Model {

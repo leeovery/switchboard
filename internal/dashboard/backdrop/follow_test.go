@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,11 +81,17 @@ func (f *following) handedOn(asks tea.Cmd) string {
 }
 
 func (f *following) answered(background color.Color) (afresh bool) {
-	f.b, afresh = f.b.Answered(background, f.pair)
+	afresh, _ = f.answeredAsking(background)
+	return afresh
+}
+
+func (f *following) answeredAsking(background color.Color) (afresh bool, asks string) {
+	var again tea.Cmd
+	f.b, afresh, again = f.b.Answered(background, f.pair, f.now)
 	if afresh {
 		f.b, _ = f.b.DrawInForce(f.pair)
 	}
-	return afresh
+	return afresh, written(again)
 }
 
 func (f *following) resized() {
@@ -456,5 +463,69 @@ func TestWithoutColourNothingIsAskedOrWritten(t *testing.T) {
 	}
 	if got := putBack(f.b); got != "" {
 		t.Errorf("PutBack() writes %q, want nothing", got)
+	}
+}
+
+func TestACanvasLeftBehindIsAskedPastWhereTheTerminalSaysTheOtherMode(t *testing.T) {
+	pair := defaultPair(t)
+	nord, _ := theme.Builtin("nord")
+	terminal, _ := theme.Builtin(theme.Terminal)
+	left := nord.Colour(theme.Canvas)
+	tests := []struct {
+		name string
+		pair theme.Pair
+		// own is the terminal's once what's left is reset.
+		own  color.Color
+		want string
+	}{
+		{name: "one light under it", pair: pair, own: lightBackground, want: pair.Light.Slug},
+		{name: "one whose own it is, drawn in another", pair: pair, own: left, want: pair.Dark.Slug},
+		{name: "one whose own it is, drawn in it", pair: theme.Pair{Light: pair.Light, Dark: nord}, own: left, want: "nord"},
+		{name: "drawn in one that paints nothing", pair: theme.Pair{Light: pair.Light, Dark: terminal}, own: lightBackground, want: pair.Light.Slug},
+	}
+	for _, tt := range tests {
+		for _, reportFirst := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, its report first: %v", tt.name, reportFirst), func(t *testing.T) {
+				f := &following{t: t, b: backdrop.New(), pair: tt.pair, now: opened}
+				var asks string
+				if reportFirst {
+					if got := f.reported(backdrop.SaysLight{}); got != "" {
+						t.Fatalf("a report before any background writes %q, want nothing", got)
+					}
+					_, asks = f.answeredAsking(left)
+					if f.b.Settled() {
+						t.Error("what's left settles the screen, want it blank till the terminal's own is known")
+					}
+				} else {
+					f.answered(left)
+					asks = f.reported(backdrop.SaysLight{})
+				}
+				if !strings.HasPrefix(asks, reset+asksBackground) {
+					t.Fatalf("%q is written, want the background asked past what's left, %q", asks, reset+asksBackground)
+				}
+				f.answered(tt.own)
+				if got := inForce(f.b, tt.pair); !f.b.Settled() || got != tt.want {
+					t.Errorf("once answered, settled: %v, %s is in force, want %s", f.b.Settled(), got, tt.want)
+				}
+			})
+		}
+	}
+}
+
+func TestACanvasFoundIsTakenAtItsWordWhereTheTerminalSaysTheSameMode(t *testing.T) {
+	nord, _ := theme.Builtin("nord")
+	for _, reportFirst := range []bool{false, true} {
+		f := &following{t: t, b: backdrop.New(), pair: defaultPair(t), now: opened}
+		var asks, reported string
+		if reportFirst {
+			reported = f.reported(backdrop.SaysDark{})
+		}
+		_, asks = f.answeredAsking(nord.Colour(theme.Canvas))
+		if !reportFirst {
+			reported = f.reported(backdrop.SaysDark{})
+		}
+		if asks+reported != "" || !f.b.Settled() || !f.b.Dark() {
+			t.Errorf("its report first: %v, %q is written, settled: %v, dark: %v; want nothing, settled dark", reportFirst, asks+reported, f.b.Settled(), f.b.Dark())
+		}
 	}
 }
