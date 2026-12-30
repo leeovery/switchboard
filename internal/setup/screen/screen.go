@@ -182,8 +182,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
 	case tea.RawMsg:
 		return m.onBackdrop(m.backdrop.Written(msg, m.now()))
-	case backdrop.SizeStood:
-		return m.onBackdrop(m.backdrop.SizeStood())
+	case backdrop.ModeDue:
+		return m.onBackdrop(m.backdrop.AskMode())
 	case tickMsg:
 		return m, m.armTick()
 	case spinMsg:

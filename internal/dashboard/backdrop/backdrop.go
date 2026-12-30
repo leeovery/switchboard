@@ -26,7 +26,7 @@ type Unanswered struct{}
 // wrong theme. It's one write, as an answer that comes once the screen has gone is
 // typed at the shell.
 func Ask(after func(time.Duration, tea.Msg) tea.Cmd) tea.Cmd {
-	return tea.Batch(tea.Raw(ansi.RequestBackgroundColor+askMode), after(theme.AnswerWithin, Unanswered{}))
+	return tea.Batch(tea.Raw(ansi.RequestBackgroundColor+modeQuestion), after(theme.AnswerWithin, Unanswered{}))
 }
 
 // A zero Backdrop is a screen's without colour, which asks and writes nothing.
@@ -62,7 +62,7 @@ func (b Backdrop) Settled() bool {
 
 // A background that's a canvas the screen paints may be left from an exit it
 // couldn't catch, so it's never set back: OSC 111 resets instead. Only the first
-// answer counts, unless Reported asked again.
+// answer counts, unless it's been asked again since.
 func (b Backdrop) Answered(background color.Color, pair theme.Pair) (Backdrop, bool) {
 	switch {
 	case !b.asked.at.IsZero():

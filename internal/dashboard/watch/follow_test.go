@@ -1,10 +1,14 @@
 package watch
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"image/color"
+	"io"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -105,19 +109,19 @@ func TestAQuestionThePickerMovedUnderIsAskedAgain(t *testing.T) {
 	}
 }
 
-func TestAResizeHasTheTerminalAskedItsModeOnceItStands(t *testing.T) {
+func TestAResizeHasTheTerminalAskedItsModeAgain(t *testing.T) {
 	h := reportingHarness(t, dayAndNord)
 	h.deliver(tea.WindowSizeMsg{Width: 150, Height: 50})
-	if _, ok := h.pending(backdrop.SizeStood{}); ok {
+	if _, ok := h.pending(backdrop.ModeDue{}); ok {
 		t.Fatal("the size the dashboard opened at has its mode asked, want it asked at the start alone")
 	}
 	h.deliver(tea.WindowSizeMsg{Width: 120, Height: 40})
-	tm, ok := h.pending(backdrop.SizeStood{})
+	tm, ok := h.pending(backdrop.ModeDue{})
 	if !ok {
 		t.Fatal("a resize arms no question")
 	}
 	if got := writes(h.update(tm.msg)); got != ansi.SetModeLightDark+ansi.RequestLightDarkReport {
-		t.Errorf("once the size stands, %q is written, want its turns reported and its mode asked", got)
+		t.Errorf("once that is due, %q is written, want its turns reported and its mode asked", got)
 	}
 }
 
@@ -142,4 +146,94 @@ func TestARestartThatFailsAsksTheTerminalAgain(t *testing.T) {
 	}
 	h.deliver(tea.BackgroundColorMsg{Color: lightBackground})
 	h.drawnOn("tokyo-night-day")
+}
+
+// askedTwice closes asked as its output first asks the terminal its mode, and again as it
+// next does.
+type askedTwice struct {
+	lockedBuffer
+	asks         int
+	asked, again chan struct{}
+}
+
+func (o *askedTwice) Write(p []byte) (int, error) {
+	n, err := o.lockedBuffer.Write(p)
+	for range bytes.Count(p, []byte(ansi.RequestLightDarkReport)) {
+		switch o.asks++; o.asks {
+		case 1:
+			close(o.asked)
+		case 2:
+			close(o.again)
+		}
+	}
+	return n, err
+}
+
+func TestARestartThatFailsLeavesTheBackgroundSetOnATerminalThatNeverReports(t *testing.T) {
+	nord, _ := theme.Builtin("nord")
+	terminal, _ := theme.Builtin(theme.Terminal)
+	tests := []struct {
+		name string
+		// The dark half is drawn till the terminal answers, late, that it's light.
+		pair theme.Pair
+		want string
+	}{
+		{name: "a theme that paints: its canvas", pair: theme.Pair{Light: nord, Dark: nord}, want: "#2e3440"},
+		{name: "one that doesn't, after one that does: the background found", pair: theme.Pair{Light: terminal, Dark: nord}, want: "#fafafa"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("TEA_TRACE", "")
+			t.Setenv("TEA_DEBUG", "")
+			rig := newUpgradeRig(t)
+			rig.upgrade(t)
+			rig.health = router.Health{PID: 4242, Version: newVersion}
+			rig.hold = make(chan struct{})
+			cfg := themedConfig()
+			cfg.Pair, cfg.Upgrade = tt.pair, rig.config()
+			cfg.After = func(_ time.Duration, msg tea.Msg) tea.Cmd {
+				if _, ok := msg.(backdrop.Unanswered); ok {
+					return func() tea.Msg { return msg }
+				}
+				return nil
+			}
+			out := &askedTwice{asked: make(chan struct{}), again: make(chan struct{})}
+			var atExec string
+			rig.atExec = func() { atExec = out.String() }
+			late := make(chan struct{})
+			filter := func(_ tea.Model, msg tea.Msg) tea.Msg {
+				switch msg.(type) {
+				case backdrop.Unanswered:
+					close(late)
+				case tea.BackgroundColorMsg:
+					close(rig.hold)
+				}
+				return msg
+			}
+			in, typing := io.Pipe()
+			t.Cleanup(func() { _ = typing.Close() })
+			go func() {
+				<-late
+				<-out.asked
+				_, _ = io.WriteString(typing, "\x1b]11;rgb:fafa/fafa/fafa\x07")
+				<-out.again
+				// The reader from before the restart still waits on the pipe, and may take one.
+				for range 2 {
+					_, _ = io.WriteString(typing, "q")
+				}
+			}()
+			// Only a screen that never asks again takes this long.
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+
+			if err := run(ctx, cfg, out, func() {}, tea.WithInput(in), tea.WithoutSignals(), tea.WithFilter(filter)); err != nil {
+				t.Fatalf("run() error = %v", err)
+			}
+			after := strings.TrimPrefix(out.String(), atExec)
+			carriedOn, _, _ := strings.Cut(after, ansi.ResetBackgroundColor)
+			if want := ansi.SetBackgroundColor(tt.want); atExec == "" || !strings.Contains(carriedOn, want) || !strings.Contains(carriedOn, ansi.RequestLightDarkReport) {
+				t.Errorf("once the restart failed, %q is written before the background is next reset, want it set, %q, and the mode asked", carriedOn, want)
+			}
+		})
+	}
 }

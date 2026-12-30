@@ -35,15 +35,15 @@ func modeIn(report tea.Msg) mode {
 	return modeUnsaid
 }
 
-func modeOf(background color.Color) mode {
-	if theme.Dark(background) {
+func modeWhen(dark bool) mode {
+	if dark {
 		return modeDark
 	}
 	return modeLight
 }
 
-// A terminal answers askMode with a report, and then reports each turn.
-const askMode = ansi.SetModeLightDark + ansi.RequestLightDarkReport
+// A terminal answers modeQuestion with a report, and then reports each turn.
+const modeQuestion = ansi.SetModeLightDark + ansi.RequestLightDarkReport
 
 // tmux before 3.7 reports each background set in a pane, so a question that sets the
 // canvas again draws a report of its own, and each of those another.
@@ -68,18 +68,20 @@ type asked struct {
 }
 
 // Reported asks for the background again, as a report says only that something changed:
-// Ghostty reports the Mac's turn though its own theme stays dark.
+// Ghostty reports the Mac's turn though its own theme stays dark. An answer to AskMode is
+// news if it isn't the mode drawn for, as the terminal may be another or its last answer
+// lost.
 func (b Backdrop) Reported(report tea.Msg, now time.Time) (Backdrop, tea.Cmd) {
 	if !b.colour {
 		return b, nil
 	}
-	said, last, answer := modeIn(report), b.said, b.modeAsked
+	said, news := modeIn(report), b.reports()
+	if b.modeAsked {
+		news = said != modeWhen(b.dark)
+	}
 	b.said, b.modeAsked = said, false
-	// One that answers a resize is from a terminal that has picked the screen up.
-	first := last == modeUnsaid && !answer
-	noNews := answer && said == last
 	ownDoing := said == b.asked.said && now.Sub(b.asked.at) < ownReportWithin
-	if first || noNews || ownDoing {
+	if !news || ownDoing {
 		return b, nil
 	}
 	return b.askAgain(now)
@@ -113,42 +115,47 @@ func (b Backdrop) Written(msg tea.RawMsg, now time.Time) (Backdrop, tea.Cmd) {
 // An answer that's the canvas, and not in the mode reported, is from a terminal that
 // ignored the reset.
 func (b Backdrop) answeredAgain(background color.Color) (Backdrop, bool) {
-	if background == nil || rgbHex(background) == b.asked.canvas && modeOf(background) != b.asked.said {
+	if background == nil || rgbHex(background) == b.asked.canvas && modeWhen(theme.Dark(background)) != b.asked.said {
 		return b, false
 	}
 	return b.settle(background)
 }
 
-const sizeAskedWithin = time.Second
+const resizeAskedAfter = time.Second
 
-type SizeStood struct{}
+type ModeDue struct{}
 
-// Resized has the mode asked again within sizeAskedWithin, by SizeStood: another terminal,
-// never asked to report, may have picked the screen up. The first size is the start's.
+// Resized has ModeDue sent resizeAskedAfter the first change, a drag still under way or
+// not, for AskMode: another terminal, never asked to report, may have picked the screen up.
+// The first size is the start's.
 func (b Backdrop) Resized(after func(time.Duration, tea.Msg) tea.Cmd) (Backdrop, tea.Cmd) {
 	if !b.colour || !b.sized || b.resizing {
 		b.sized = true
 		return b, nil
 	}
 	b.resizing = true
-	return b, after(sizeAskedWithin, SizeStood{})
+	return b, after(resizeAskedAfter, ModeDue{})
 }
 
-func (b Backdrop) SizeStood() (Backdrop, tea.Cmd) {
+func (b Backdrop) AskMode() (Backdrop, tea.Cmd) {
 	b.resizing, b.modeAsked = false, true
-	return b, tea.Raw(askMode)
+	return b, tea.Raw(modeQuestion)
 }
 
-// TakenBack asks all that Ask did, as PutBack ended the reports, for a screen that
-// carries on after it.
+// TakenBack is for a screen that carries on after PutBack, which ended the reports. A
+// terminal that has never reported may have a background set over its profile's, which
+// asking past the canvas would lose, and it has said it already.
 func (b Backdrop) TakenBack(now time.Time) (Backdrop, tea.Cmd) {
 	if !b.colour {
 		return b, nil
 	}
-	b, _ = b.askAgain(now)
 	b.modeAsked = true
+	if !b.reports() {
+		return b, tea.Raw(modeQuestion)
+	}
+	b, _ = b.askAgain(now)
 	q := b.pastCanvas()
-	q.bytes += askMode
+	q.bytes += modeQuestion
 	return b, tea.Raw(q)
 }
 

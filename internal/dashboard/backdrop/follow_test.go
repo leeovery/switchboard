@@ -89,17 +89,17 @@ func (f *following) answered(background color.Color) (afresh bool) {
 
 func (f *following) resized() {
 	f.b, _ = f.b.Resized(func(d time.Duration, msg tea.Msg) tea.Cmd {
-		if msg != (backdrop.SizeStood{}) {
-			f.t.Errorf("a resize arms %#v, want SizeStood", msg)
+		if msg != (backdrop.ModeDue{}) {
+			f.t.Errorf("a resize arms %#v, want ModeDue", msg)
 		}
 		f.armed = append(f.armed, d)
 		return nil
 	})
 }
 
-func (f *following) sizeStood() string {
+func (f *following) modeDue() string {
 	var asks tea.Cmd
-	f.b, asks = f.b.SizeStood()
+	f.b, asks = f.b.AskMode()
 	return written(asks)
 }
 
@@ -302,7 +302,7 @@ func TestAResizeHasTheTerminalAskedToReportOnceASecond(t *testing.T) {
 	if want := []time.Duration{time.Second}; !slices.Equal(f.armed, want) {
 		t.Fatalf("a drag arms %v, want one question, a second on, %v", f.armed, want)
 	}
-	if got := f.sizeStood(); got != asksMode {
+	if got := f.modeDue(); got != asksMode {
 		t.Errorf("a second on, %q is written, want %q", got, asksMode)
 	}
 	if f.resized(); len(f.armed) != 2 {
@@ -322,7 +322,7 @@ func TestTheAnswerToAResizeIsNewsOnlyIfItSaysTheOtherMode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := reporting(t, darkBackground)
-			f.sizeStood()
+			f.modeDue()
 
 			if got := f.reported(tt.answer); (got != "") != tt.asks {
 				t.Errorf("the answer writes %q, want the background asked: %v", got, tt.asks)
@@ -335,12 +335,57 @@ func TestTheAnswerToAResizeIsNewsOnlyIfItSaysTheOtherMode(t *testing.T) {
 	}
 }
 
+func TestTheAnswerToTheStartsQuestionIsNoNewsWhateverItSays(t *testing.T) {
+	f := followed(t, darkBackground)
+	if got := f.reported(backdrop.SaysLight{}); got != "" {
+		t.Errorf("a dark terminal under a light system writes %q as the screen starts, want nothing: its background was asked with it", got)
+	}
+}
+
 func TestAFirstReportThatAnswersAResizeIsNews(t *testing.T) {
 	f := followed(t, darkBackground)
-	f.sizeStood()
+	f.modeDue()
 
 	if got, want := f.reported(backdrop.SaysLight{}), past(f.pair.Dark); got != want {
 		t.Errorf("a terminal's first report, as it's asked after a resize, writes %q, want its background asked, %q: it picked the screen up from another", got, want)
+	}
+}
+
+func TestAResizeRecoversATurnWhoseAnswerWasLost(t *testing.T) {
+	f := reporting(t, darkBackground)
+	f.reported(backdrop.SaysLight{})
+	f.now = f.now.Add(time.Minute)
+	f.modeDue()
+
+	if got, want := f.reported(backdrop.SaysLight{}), past(f.pair.Dark); got != want {
+		t.Errorf("still drawn dark, a terminal that says it's light as it's asked writes %q, want its background asked, %q", got, want)
+	}
+	if !f.answered(lightBackground) || inForce(f.b, f.pair) != f.pair.Light.Slug {
+		t.Errorf("once answered, %s is in force, want %s", inForce(f.b, f.pair), f.pair.Light.Slug)
+	}
+}
+
+func TestATerminalThatHasNeverReportedIsAskedOnlyItsModeOnceTakenBack(t *testing.T) {
+	terminal, _ := theme.Builtin(theme.Terminal)
+	tests := []struct {
+		name  string
+		drawn []theme.Theme
+	}{
+		{name: "a theme that paints in force"},
+		{name: "one that doesn't, after one that does", drawn: []theme.Theme{terminal}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := followed(t, darkBackground)
+			for _, drawn := range tt.drawn {
+				f.b = f.b.DrawIn(drawn)
+			}
+
+			_, asks := f.b.TakenBack(f.now)
+			if got := written(asks); got != asksMode {
+				t.Errorf("TakenBack() writes %q, want only its mode asked, %q: a reset would lose a background set over the profile's", got, asksMode)
+			}
+		})
 	}
 }
 

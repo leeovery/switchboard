@@ -75,18 +75,18 @@ func TestAQuestionTheScreenTurnedUnderIsAskedAgain(t *testing.T) {
 	}
 }
 
-func TestAResizeHasTheTerminalAskedItsModeOnceItStands(t *testing.T) {
+func TestAResizeHasTheTerminalAskedItsModeAgain(t *testing.T) {
 	h := colouredHarness(t, dayAndNord(t))
-	stood := timer{delay: time.Second, msg: backdrop.SizeStood{}}
+	due := timer{delay: time.Second, msg: backdrop.ModeDue{}}
 	h.update(tea.WindowSizeMsg{Width: 160, Height: 37})
-	if slices.Contains(h.timers, stood) {
+	if slices.Contains(h.timers, due) {
 		t.Fatal("the size the screen opened at has its mode asked, want it asked at the start alone")
 	}
 	h.update(tea.WindowSizeMsg{Width: 120, Height: 30})
-	if !slices.Contains(h.timers, stood) {
+	if !slices.Contains(h.timers, due) {
 		t.Fatalf("a resize arms %+v, want the mode asked a second on", h.timers)
 	}
-	if got := writes(h.update(stood.msg)); got != ansi.SetModeLightDark+ansi.RequestLightDarkReport {
-		t.Errorf("once the size stands, %q is written, want its turns reported and its mode asked", got)
+	if got := writes(h.update(due.msg)); got != ansi.SetModeLightDark+ansi.RequestLightDarkReport {
+		t.Errorf("once that is due, %q is written, want its turns reported and its mode asked", got)
 	}
 }
