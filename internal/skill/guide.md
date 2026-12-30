@@ -106,6 +106,8 @@ session is asked for the same proportion.
 - To ease off, let the subagents that are running finish and don't replace them all, or make the
   next ones cheaper, with a smaller model or lower effort. Never stop work halfway.
 - With room for more, bring forward work already planned. Never invent work to fill it.
+- The line knows the pool, not this computer. Before starting more work, check the computer has the
+  processor and memory to spare, and if it's already busy, carry on as you are.
 - Where the user has said otherwise in this session, the user's word wins.
 - Run `switchboard pace` unasked at two moments: to choose what to cut, as `--session` with your own
   id shows which subagent is heavy, and before starting a batch of subagents, to see there's room

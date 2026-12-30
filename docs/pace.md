@@ -41,7 +41,8 @@ to about 0.78%.
 - Every session is asked for the same proportion, so no build has to stop for another.
 - To ease off, Claude lets its running subagents finish and doesn't replace them all, or gives the
   next ones less to spend.
-- With room to spare, Claude brings forward work you've already planned, and never makes work up.
+- With room to spare, and a computer that isn't already busy, Claude brings forward work you've
+  already planned, and never makes work up.
 - Your word wins: if you tell Claude to keep going at full speed, it does.
 
 ## Good to know
