@@ -593,6 +593,7 @@ func TestARestartGivesTheTerminalBackAsAQuitWouldAndTakesItBackInVain(t *testing
 	for _, mode := range []struct{ set, reset string }{
 		{ansi.SetModeAltScreenSaveCursor, ansi.ResetModeAltScreenSaveCursor},
 		{ansi.SetModeMouseButtonEvent, ansi.ResetModeMouseButtonEvent},
+		{ansi.SetModeLightDark, ansi.ResetModeLightDark},
 	} {
 		if strings.LastIndex(atExec, mode.reset) < strings.LastIndex(atExec, mode.set) {
 			t.Errorf("as the process was replaced, %q was left set, want it reset", mode.set)

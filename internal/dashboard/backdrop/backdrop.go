@@ -1,5 +1,6 @@
 // Package backdrop asks the terminal its background, sets it to the theme's
-// canvas where the theme paints one, and puts it back.
+// canvas where the theme paints one, follows the terminal between light and dark,
+// and puts it back.
 package backdrop
 
 import (
@@ -20,13 +21,17 @@ var logger = logs.For("backdrop")
 
 type Unanswered struct{}
 
-// Ask asks by OSC 11, and after theme.AnswerWithin delivers Unanswered. The
-// screen stays blank till one or the other, so it never flashes the wrong theme.
+// Ask asks for the background and the mode, and after theme.AnswerWithin delivers
+// Unanswered. The screen stays blank till one or the other, so it never flashes the
+// wrong theme. It's one write, as an answer that comes once the screen has gone is
+// typed at the shell.
 func Ask(after func(time.Duration, tea.Msg) tea.Cmd) tea.Cmd {
-	return tea.Batch(tea.RequestBackgroundColor, after(theme.AnswerWithin, Unanswered{}))
+	return tea.Batch(tea.Raw(ansi.RequestBackgroundColor+modeQuestion), after(theme.AnswerWithin, Unanswered{}))
 }
 
+// A zero Backdrop is a screen's without colour, which asks and writes nothing.
 type Backdrop struct {
+	colour  bool
 	settled bool
 	// heard: the terminal may answer after Unanswered.
 	heard bool
@@ -36,6 +41,19 @@ type Backdrop struct {
 	// own.
 	original color.Color
 	set      bool
+	// canvas is the one drawn in now, "" for none.
+	canvas string
+	// said is modeUnsaid for a terminal that has never reported. modeAsked has its next
+	// report an answer, no news by itself.
+	said      mode
+	modeAsked bool
+	asked     asked
+	sized     bool
+	resizing  bool
+}
+
+func New() Backdrop {
+	return Backdrop{colour: true}
 }
 
 func (b Backdrop) Settled() bool {
@@ -44,9 +62,12 @@ func (b Backdrop) Settled() bool {
 
 // A background that's a canvas the screen paints may be left from an exit it
 // couldn't catch, so it's never set back: OSC 111 resets instead. Only the first
-// answer counts.
+// answer counts, unless it's been asked again since.
 func (b Backdrop) Answered(background color.Color, pair theme.Pair) (Backdrop, bool) {
-	if b.heard {
+	switch {
+	case !b.asked.at.IsZero():
+		return b.answeredAgain(background)
+	case b.heard:
 		return b, false
 	}
 	painted := paintedBy(background, pair)
@@ -55,17 +76,18 @@ func (b Backdrop) Answered(background color.Color, pair theme.Pair) (Backdrop, b
 		b.original = nil
 	}
 	logger.Debug("terminal background", "answered", background != nil, "painted", painted, "late", b.settled)
-	return b.settle(theme.Dark(background))
+	return b.settle(background)
 }
 
 func (b Backdrop) NoAnswer() (Backdrop, bool) {
 	if b.settled {
 		return b, false
 	}
-	return b.settle(theme.Dark(nil))
+	return b.settle(nil)
 }
 
-func (b Backdrop) settle(dark bool) (Backdrop, bool) {
+func (b Backdrop) settle(background color.Color) (Backdrop, bool) {
+	dark := theme.Dark(background)
 	if b.settled && b.dark == dark {
 		return b, false
 	}
@@ -78,7 +100,10 @@ func (b Backdrop) inForce(pair theme.Pair) theme.Theme {
 }
 
 func (b Backdrop) DrawIn(t theme.Theme) Backdrop {
-	b.set = b.set || t.Paints()
+	b.set, b.canvas = b.set || t.Paints(), ""
+	if t.Paints() {
+		b.canvas = rgbHex(t.Colour(theme.Canvas))
+	}
 	return b
 }
 
@@ -93,17 +118,33 @@ func (b Backdrop) Background(look dashboard.Look) color.Color {
 	if canvas := look.Canvas(); canvas != nil || !b.set {
 		return canvas
 	}
+	return b.found()
+}
+
+// A terminal that reports gets its own back, by OSC 111: a colour set would stay over it
+// at the next turn.
+func (b Backdrop) found() color.Color {
+	if b.reports() {
+		return nil
+	}
 	return b.original
 }
 
+// PutBack ends the reports too, or the next would be typed at the shell.
 func (b Backdrop) PutBack(w io.Writer) {
-	switch {
+	if b.colour {
+		_, _ = io.WriteString(w, ansi.ResetModeLightDark+b.restored())
+	}
+}
+
+func (b Backdrop) restored() string {
+	switch found := b.found(); {
 	case !b.set:
-		return
-	case b.original == nil:
-		_, _ = io.WriteString(w, ansi.ResetBackgroundColor)
+		return ""
+	case found == nil:
+		return ansi.ResetBackgroundColor
 	default:
-		_, _ = io.WriteString(w, ansi.SetBackgroundColor(rgbHex(b.original)))
+		return ansi.SetBackgroundColor(rgbHex(found))
 	}
 }
 

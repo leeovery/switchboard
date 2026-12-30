@@ -92,7 +92,7 @@ func TestALateAnswerIsTakenAsTheBackgroundFound(t *testing.T) {
 			}
 			var out strings.Builder
 			h.model.backdrop.PutBack(&out)
-			if want := ansi.SetBackgroundColor(strings.ToLower(hexOf(tt.answer))); out.String() != want {
+			if want := ansi.ResetModeLightDark + ansi.SetBackgroundColor(strings.ToLower(hexOf(tt.answer))); out.String() != want {
 				t.Errorf("putting the background back writes %q, want %q, the one the terminal said, asked before the canvas was set", out.String(), want)
 			}
 		})
@@ -108,7 +108,7 @@ func TestOnlyTheAnswerToTheOneQuestionIsTaken(t *testing.T) {
 	}
 	var out strings.Builder
 	h.model.backdrop.PutBack(&out)
-	if want := ansi.SetBackgroundColor(strings.ToLower(hexOf(darkBackground))); out.String() != want {
+	if want := ansi.ResetModeLightDark + ansi.SetBackgroundColor(strings.ToLower(hexOf(darkBackground))); out.String() != want {
 		t.Errorf("putting the background back writes %q, want the first answer's, %q", out.String(), want)
 	}
 }
@@ -156,8 +156,8 @@ func TestACanvasOfTheDashboardsOwnIsNeverSetBack(t *testing.T) {
 			}
 			var out strings.Builder
 			h.model.backdrop.PutBack(&out)
-			if out.String() != ansi.ResetBackgroundColor {
-				t.Errorf("putting the background back writes %q, want it reset, %q, never set back to the canvas, maybe an exit's the dashboard couldn't catch", out.String(), ansi.ResetBackgroundColor)
+			if want := ansi.ResetModeLightDark + ansi.ResetBackgroundColor; out.String() != want {
+				t.Errorf("putting the background back writes %q, want it reset, %q, never set back to the canvas, maybe an exit's the dashboard couldn't catch", out.String(), want)
 			}
 		})
 	}
@@ -237,8 +237,8 @@ func TestTheTerminalThemeLeavesTheBackgroundAlone(t *testing.T) {
 	}
 	var out strings.Builder
 	h.model.backdrop.PutBack(&out)
-	if out.Len() > 0 {
-		t.Errorf("in the terminal's theme, putting the background back writes %q, want it never set", out.String())
+	if out.String() != ansi.ResetModeLightDark {
+		t.Errorf("in the terminal's theme, putting the background back writes %q, want the reports ended, %q, the background never set", out.String(), ansi.ResetModeLightDark)
 	}
 }
 
