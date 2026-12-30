@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-30
+
+Sessions are asked to ease sooner when a pool is being used too fast, but not once it has slowed by itself.
+
+✨ Added
+- `switchboard pace` now reports a pool's use over the last 20 minutes as `recent`, and says when a pool that was too fast is slowing.
+
+🔧 Changed
+- Sessions are asked to ease once a pool is more than 5% over what it can take (previously 10%), and only while its last 20 minutes are still too fast.
+- Pool usage and capacity figures are now shown to hundredths of a percent.
+
 ## [1.9.0] - 2026-12-30
 
 When a pool is used too fast, its biggest sessions are now asked to ease off first.
