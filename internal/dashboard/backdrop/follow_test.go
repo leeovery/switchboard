@@ -168,13 +168,27 @@ func TestAReportThatChangesNothingLeavesTheScreen(t *testing.T) {
 	}
 }
 
-func TestAnAnswerThatsTheCanvasSaysNothing(t *testing.T) {
-	f := reporting(t, darkBackground)
-	f.b = f.b.DrawIn(f.pair.Light)
-	f.reported(backdrop.SaysLight{})
+func TestAnAnswerThatsTheCanvasIsTheTerminalsOnlyInTheModeItReported(t *testing.T) {
+	pair := defaultPair(t)
+	tests := []struct {
+		name   string
+		report tea.Msg
+		want   theme.Theme
+	}{
+		{name: "the other mode: the terminal ignored the reset", report: backdrop.SaysDark{}, want: pair.Dark},
+		{name: "the mode reported: its own is the same colour", report: backdrop.SaysLight{}, want: pair.Light},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := reporting(t, darkBackground)
+			f.b = f.b.DrawIn(pair.Light)
+			f.reported(tt.report)
+			f.answered(pair.Light.Colour(theme.Canvas))
 
-	if f.answered(f.pair.Light.Colour(theme.Canvas)) || inForce(f.b, f.pair) != f.pair.Dark.Slug {
-		t.Errorf("an answer that's the light canvas shown puts %s in force, want %s still: the terminal ignored the reset", inForce(f.b, f.pair), f.pair.Dark.Slug)
+			if got := inForce(f.b, pair); got != tt.want.Slug {
+				t.Errorf("a report of %T answered with the light canvas shown puts %s in force, want %s", tt.report, got, tt.want.Slug)
+			}
+		})
 	}
 }
 
@@ -318,6 +332,15 @@ func TestTheAnswerToAResizeIsNewsOnlyIfItSaysTheOtherMode(t *testing.T) {
 				t.Error("the report after the answer writes nothing, want the background asked, as of any report")
 			}
 		})
+	}
+}
+
+func TestAFirstReportThatAnswersAResizeIsNews(t *testing.T) {
+	f := followed(t, darkBackground)
+	f.sizeStood()
+
+	if got, want := f.reported(backdrop.SaysLight{}), past(f.pair.Dark); got != want {
+		t.Errorf("a terminal's first report, as it's asked after a resize, writes %q, want its background asked, %q: it picked the screen up from another", got, want)
 	}
 }
 

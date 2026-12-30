@@ -7,6 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/leeovery/switchboard/internal/theme"
 )
 
 // Bubble Tea passes a terminal's report of its mode on as ultraviolet decodes it.
@@ -31,6 +33,13 @@ func modeIn(report tea.Msg) mode {
 		return modeLight
 	}
 	return modeUnsaid
+}
+
+func modeOf(background color.Color) mode {
+	if theme.Dark(background) {
+		return modeDark
+	}
+	return modeLight
 }
 
 // A terminal answers askMode with a report, and then reports each turn.
@@ -66,7 +75,8 @@ func (b Backdrop) Reported(report tea.Msg, now time.Time) (Backdrop, tea.Cmd) {
 	}
 	said, last, answer := modeIn(report), b.said, b.modeAsked
 	b.said, b.modeAsked = said, false
-	first := last == modeUnsaid
+	// One that answers a resize is from a terminal that has picked the screen up.
+	first := last == modeUnsaid && !answer
 	noNews := answer && said == last
 	ownDoing := said == b.asked.said && now.Sub(b.asked.at) < ownReportWithin
 	if first || noNews || ownDoing {
@@ -100,9 +110,10 @@ func (b Backdrop) Written(msg tea.RawMsg, now time.Time) (Backdrop, tea.Cmd) {
 	return b.askAgain(now)
 }
 
-// An answer that's the canvas is from a terminal that ignored the reset.
+// An answer that's the canvas, and not in the mode reported, is from a terminal that
+// ignored the reset.
 func (b Backdrop) answeredAgain(background color.Color) (Backdrop, bool) {
-	if background == nil || rgbHex(background) == b.asked.canvas {
+	if background == nil || rgbHex(background) == b.asked.canvas && modeOf(background) != b.asked.said {
 		return b, false
 	}
 	return b.settle(background)
