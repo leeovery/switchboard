@@ -82,7 +82,8 @@ and they work once it's done.
   than 5% over what the pool can take, and the last 20 minutes are over it too, `advice` is `ease`;
   while the hour is more than 10% under, `room`. Each long-running session asked then has `come_to`,
   where to head, not a limit; one not asked to ease, as others use more, is `untold` as `lighter`.
-  On pace, or with the last 20 minutes no longer over, none is there. `told` is `false` where the config has sessions told nothing.
+  On pace, or while the hour is over but the last 20 minutes aren't, none is there. `told` is
+  `false` where the config has sessions told nothing.
   `--session <id>` splits one session by subagent, and `--since` shows who used what over longer.
   See Pace, below.
 - `switchboard usage` is the user's printout of every account's windows, and `switchboard dashboard`

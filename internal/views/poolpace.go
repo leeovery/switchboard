@@ -196,7 +196,7 @@ func (p PoolPace) poolFacts(now time.Time) []PaceFact {
 	if p.Used == nil {
 		return append([]PaceFact{{"using", "not known yet"}}, p.capacityAlone(now)...)
 	}
-	facts := []PaceFact{{"using", prose.PercentTenths(*p.Used) + anHour}, {"can take", p.canTake(now)}}
+	facts := []PaceFact{{"using", prose.PercentHundredths(*p.Used) + anHour}, {"can take", p.canTake(now)}}
 	switch {
 	case p.Advice == pace.AdviceEase:
 		facts = append(facts, PaceFact{"ease off", "to " + prose.Percent(p.Scale) + " of what's used, biggest first"})
@@ -205,7 +205,7 @@ func (p PoolPace) poolFacts(now time.Time) []PaceFact {
 	case p.Advice == pace.AdviceRoom:
 		facts = append(facts, PaceFact{"room for", p.more()})
 	case p.slowing:
-		facts = append(facts, PaceFact{"slowing", prose.PercentTenths(*p.Recent) + " an hour in the " + recentSpan()})
+		facts = append(facts, PaceFact{"slowing", prose.PercentHundredths(*p.Recent) + " an hour in the " + recentSpan()})
 	case p.onPace():
 		facts = append(facts, PaceFact{"on pace", ""})
 	}
@@ -237,7 +237,7 @@ func (p PoolPace) canTake(now time.Time) string {
 	if p.CanTake <= 0 {
 		return p.canTakeNothing(now)
 	}
-	most := prose.PercentTenths(p.CanTake)
+	most := prose.PercentHundredths(p.CanTake)
 	if p.Until.IsZero() {
 		return most
 	}
@@ -256,7 +256,7 @@ func (p PoolPace) capacityAlone(now time.Time) []PaceFact {
 	if p.CanTake <= 0 {
 		return []PaceFact{{"can take", p.canTakeNothing(now)}}
 	}
-	facts := []PaceFact{{"can take", prose.PercentTenths(p.CanTake) + anHour}}
+	facts := []PaceFact{{"can take", prose.PercentHundredths(p.CanTake) + anHour}}
 	if !p.Until.IsZero() {
 		facts = append(facts, PaceFact{"until", "more comes back " + prose.Dated(now, p.Until)})
 	}

@@ -111,7 +111,7 @@ print nothing if it hasn't, so an ordinary tool call adds no tokens.
 
 | If | `switchboard hook claude-code` prints |
 |---|---|
-| The pool has been more than 5% too fast for half an hour, and its last 20 minutes are too fast as well | The line below, once an hour while that lasts, to the biggest users |
+| For a whole half hour, the last hour has been more than 5% too fast and the last 20 minutes too fast as well | The line below, once an hour while that lasts, to the biggest users |
 | The last hour was too fast, but the last 20 minutes weren't | Nothing |
 | The pool is too fast, but other sessions use more | Nothing |
 | The pool has been more than 10% too slow for half an hour | The line, saying there's room, once until the pace has come back |
@@ -135,8 +135,8 @@ a session can hear again within an hour of the last time.
 The line goes to Claude, and you don't see it in the session. Here it's broken to fit:
 
 ```text
-Switchboard: the pool is being used at 2.7% of an
-account an hour, and can take 2.2%. This session
+Switchboard: the pool is being used at 2.70% of an
+account an hour, and can take 2.22%. This session
 used 1.50 in the last hour, the most of 2
 long-running sessions: ease to about 1.13. Its
 subagents used 0.45 to 0.80 each. For each one's

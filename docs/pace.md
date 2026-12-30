@@ -20,8 +20,8 @@ switchboard pace --since 1d
 $ switchboard pace
 last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
 
 api-build   1.50 → 1.13  2 subagents
@@ -35,17 +35,16 @@ to about 1.13%. `docs-build` uses less, so it carries on as it is.
 
 ## What happens
 
-- Switchboard works out the most the pool can take an hour and still last to every reset ahead.
-- While use is near that speed, a session can use far more than the others, and hears nothing.
+- Near the most the pool can take and still last to every reset, a session can use far more than the
+  others and hear nothing.
 - If use stays more than 5% too fast for half an hour, the biggest long-running sessions are asked
-  to ease first, by a quarter at most each time. If the last 20 minutes are no longer too fast, the
-  pool is slowing by itself, and nobody is asked.
+  to ease first, by a quarter at most.
+- Nobody is asked once the pool is slowing by itself, with the last 20 minutes on average no longer
+  too fast.
 - If use stays more than 10% too slow for half an hour, every long-running session is told how far
   up it can go.
-- To ease off, Claude lets its running subagents finish and doesn't replace them all, or gives the
-  next ones less to spend.
-- With room to spare, and a computer that isn't already busy, Claude brings forward work you've
-  already planned, and never makes work up.
+- To ease off, Claude lets running subagents finish and starts fewer, and with room to spare, it
+  brings forward work you've already planned.
 - Your word wins: if you tell Claude to keep going at full speed, it does.
 
 ## Turn it off
@@ -69,8 +68,8 @@ session is told. Both keys are in [Configuration](configuration.md).
 
 ## Good to know
 
-- **The 5% and 10% are of the hourly speed, never of a week's use.** If the pool can take 2.0% of an
-  account an hour, 5% too fast is 2.1% an hour.
+- **The 5% and 10% are of the hourly speed, never of a week's use.** If the pool can take 2.00%
+  of an account an hour, 5% too fast is 2.10% an hour.
 - **Pace isn't the even pace.** The white mark on the dashboard shows where steady use would be by
   now. Pace is the most the pool can use and still last to each reset. If an account's week is about
   to come back, pace can run ahead of even.

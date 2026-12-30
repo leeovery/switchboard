@@ -8,8 +8,8 @@ take. Under that, it lists what each session used. For what Claude does with it,
 $ switchboard pace
 last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
 
 api-build   1.50 → 1.13  2 subagents
@@ -39,7 +39,8 @@ the heading names the pool, such as `pool Acme · last hour`.
 ## The pool
 
 Every figure is a percent of one account's shared week. If your plans differ, that account is the
-largest in the pool.
+largest in the pool. How far too fast or too slow the pool is used is a percent of what it can take
+an hour, never of a week.
 
 | Line | What it says |
 |---|---|
@@ -47,7 +48,7 @@ largest in the pool.
 | `can take` | The most the pool can use an hour and still last to every reset ahead, and when more comes back. |
 | `can take  nothing until …` | No account has room, and when one next does. |
 | `ease off  to 82% …` | The pool is used more than 5% too fast, and what the pool should come down to. |
-| `slowing  1.3% an hour …` | The hour was more than 5% too fast, but the last 20 minutes weren't too fast at all. Nobody is asked to ease. |
+| `slowing  1.30% an hour …` | The hour was more than 5% too fast, but the last 20 minutes weren't too fast at all. Nobody is asked to ease. |
 | `room for  22% more` | The pool is used more than 10% too slowly, and how much more it can take. |
 | `room for  3 times as much` | The same, for a pool that's nearly idle. It says no more than `over 10 times as much`. |
 | `on pace` | Use is no more than 5% too fast, and no more than 10% too slow. |

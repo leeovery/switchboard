@@ -27,7 +27,7 @@ type judgement struct {
 	proWeek float64
 	// In Pro weeks an hour, over the last hour and the last RecentMinutes.
 	used, recent float64
-	// leans is which way the pool has been past the gap since since, however briefly.
+	// leans is what Leans has said each minute since since, however briefly.
 	leans Advice
 	since time.Time
 	// When the pool last used all it can take, which ends a spell of room.

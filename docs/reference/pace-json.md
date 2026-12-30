@@ -18,7 +18,7 @@ switchboard pace --json | jq \
 }
 ```
 
-Every use is a share of the largest account's week, an hour. So 0.027 is 2.7% of an account an hour.
+Every use is a share of the largest account's week, an hour. So 0.027 is 2.70% of an account an hour.
 Every worth is in US dollars, at API prices.
 
 ## The pool

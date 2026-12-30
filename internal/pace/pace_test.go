@@ -451,22 +451,30 @@ func TestRecentUseIsTheLast20MinutesAsAnHoursRate(t *testing.T) {
 
 // At 3 points an hour, of the 2 the pool can take, the hour passes the gap 11
 // minutes in.
-func TestABurstIsToldOfOnlyIfItGoesOn(t *testing.T) {
-	burst := func() *played {
+func TestABurstIsToldOfOnceThePoolHasLeanedForHalfAnHour(t *testing.T) {
+	burst := func(long time.Duration) *played {
 		p := play()
 		p.run(2*time.Hour, uses{main("api-build"): 1.9}, 2)
-		p.run(25*time.Minute, uses{main("api-build"): 3}, 2)
+		p.run(long, uses{main("api-build"): 3}, 2)
 		return p
 	}
-	t.Run("over by itself", func(t *testing.T) {
-		p := burst()
+	t.Run("ended after 25 minutes", func(t *testing.T) {
+		p := burst(25 * time.Minute)
 		for range 60 {
 			p.run(time.Minute, uses{main("api-build"): 1}, 2)
 			p.checkAsk(t, "api-build", AdviceNone)
 		}
 	})
+	// The last 20 minutes are an average, still over 6 minutes after it ends.
+	t.Run("ended after 35 minutes", func(t *testing.T) {
+		p := burst(35 * time.Minute)
+		p.run(5*time.Minute, uses{main("api-build"): 1}, 2)
+		p.checkAsk(t, "api-build", AdviceNone)
+		p.run(time.Minute, uses{main("api-build"): 1}, 2)
+		p.checkAsk(t, "api-build", AdviceEase)
+	})
 	t.Run("going on", func(t *testing.T) {
-		p := burst()
+		p := burst(25 * time.Minute)
 		p.run(15*time.Minute, uses{main("api-build"): 3}, 2)
 		p.checkAsk(t, "api-build", AdviceNone)
 		p.run(time.Minute, uses{main("api-build"): 3}, 2)

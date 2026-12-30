@@ -170,14 +170,14 @@ func TestPaceShowsHowThePoolStandsAndWhatEachSessionIsToComeTo(t *testing.T) {
 	}{
 		{name: "too fast", want: `pool Default · last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
 ` + pacedSessions},
 		{name: "too fast, with a long-running session others use more than", change: withALighterOne, want: `pool Default · last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
 
 api-build   0.95 → 0.78  2 subagents
@@ -187,15 +187,15 @@ notes       0.02         too small to be told
 `},
 		{name: "too fast, with telling off", change: tellingNone, want: `pool Default · last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
 telling      off in the config: no session is told
 ` + pacedSessions},
 		{name: "with room", change: withRoom, want: `pool Default · last hour
 
-using        1.8% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        1.82% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 room for     22% more
 
 api-build   0.95 → 1.16  2 subagents
@@ -205,43 +205,49 @@ notes       0.02         too small to be told
 `},
 		{name: "slowing", change: slowing, want: `pool Default · last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
-slowing      1.3% an hour in the last 20 minutes
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
+slowing      1.30% an hour in the last 20 minutes
 ` + unadvisedSessions},
 		{name: "too fast, from a router that gives no recent use", change: fromARouterWithoutRecent, want: `pool Default · last hour
 
-using        2.7% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.70% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 ease off     to 82% of what's used, biggest first
+` + pacedSessions},
+		{name: "too fast by less than a tenth of a percent", change: func(p *status.Pace) { using(0.0102)(p); p.CanTake = 0.0096 }, want: `pool Default · last hour
+
+using        1.02% of an account an hour
+can take     0.96%, until more comes back Sun 01:00
+ease off     to 94% of what's used, biggest first
 ` + pacedSessions},
 		{name: "4% over", change: using(0.0231), want: `pool Default · last hour
 
-using        2.3% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        2.31% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 on pace
 ` + unadvisedSessions},
 		{name: "with no top-up it's tight for", change: func(p *status.Pace) { p.Until = time.Time{} }, want: `pool Default · last hour
 
-using        2.7% of an account an hour
-can take     2.2%
+using        2.70% of an account an hour
+can take     2.22%
 ease off     to 82% of what's used, biggest first
 ` + pacedSessions},
 		{name: "able to take nothing", change: ableToTakeNothing, want: `pool Default · last hour
 
-using        2.7% of an account an hour
+using        2.70% of an account an hour
 can take     nothing until more comes back Sun 01:00
 ` + unadvisedSessions},
 		{name: "with nothing used", change: func(p *status.Pace) { p.Used, p.Recent, p.Sessions = 0, new(0.0), nil }, want: `pool Default · last hour
 
-using        0.0% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+using        0.00% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 room for     all of it
 `},
 		{name: "used too little to measure by", change: unknownUse, want: `pool Default · last hour
 
 using        not known yet
-can take     2.2% of an account an hour
+can take     2.22% of an account an hour
 until        more comes back Sun 01:00
 
 Too little was used in the last day to measure by.
@@ -250,7 +256,7 @@ What's below is worth at API prices.
 		{name: "with the router just started", change: justStarted, want: `pool Default · last hour
 
 using        not known yet
-can take     2.2% of an account an hour
+can take     2.22% of an account an hour
 until        more comes back Sun 01:00
 
 The router started a moment ago, and is still
@@ -645,26 +651,26 @@ func TestPaceSinceMeasuresByWhatTheSpansOwnRisesWereWorth(t *testing.T) {
 		change func(*status.Pace)
 		want   string
 	}{
-		{name: "ten points or more: $16 took 16 of them over 4 hours", risen: 0.16, want: span + `using        4.0% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+		{name: "ten points or more: $16 took 16 of them over 4 hours", risen: 0.16, want: span + `using        4.00% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 
 api-build  3.00  1 subagent
 0b5c9d33   1.00
 `},
-		{name: "fewer: $16 at the router's $2 a point", risen: 0.09, want: span + `using        2.0% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+		{name: "fewer: $16 at the router's $2 a point", risen: 0.09, want: span + `using        2.00% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 
 api-build  1.50  1 subagent
 0b5c9d33   0.50
 `},
-		{name: "ten points or more, where the router can't measure", risen: 0.16, change: unknownUse, want: span + `using        4.0% of an account an hour
-can take     2.2%, until more comes back Sun 01:00
+		{name: "ten points or more, where the router can't measure", risen: 0.16, change: unknownUse, want: span + `using        4.00% of an account an hour
+can take     2.22%, until more comes back Sun 01:00
 
 api-build  3.00  1 subagent
 0b5c9d33   1.00
 `},
 		{name: "fewer, where the router can't measure", risen: 0.09, change: unknownUse, want: span + `using        not known yet
-can take     2.2% of an account an hour
+can take     2.22% of an account an hour
 until        more comes back Sun 01:00
 
 Too little was used in the last day to measure by.
