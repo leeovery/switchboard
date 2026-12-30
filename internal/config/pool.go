@@ -216,6 +216,8 @@ type filePool struct {
 	ID    string   `toml:"id"`
 	Label string   `toml:"label"`
 	Dirs  []string `toml:"dirs"`
+	// nil if the table doesn't say.
+	TellPace *bool `toml:"tell_pace"`
 }
 
 func (p filePool) shownAs() string {
@@ -287,7 +289,7 @@ func readPools(written []filePool, homeDir func() (string, error)) (Pools, error
 func ReadPools(pools []NewPool, homeDir func() (string, error)) (Pools, error) {
 	written := make([]filePool, len(pools))
 	for i, p := range pools {
-		written[i] = filePool(p)
+		written[i] = p.written()
 	}
 	return readPools(written, homeDir)
 }

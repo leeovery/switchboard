@@ -56,6 +56,14 @@ func withRoom(p *status.Pace) {
 	p.Sessions[0].ComeTo, p.Sessions[1].ComeTo = 0.0116, 0.0089
 }
 
+func withALighterOne(p *status.Pace) {
+	p.Sessions[1].ComeTo, p.Sessions[1].Untold = 0, status.UntoldLighter
+}
+
+func tellingNone(p *status.Pace) {
+	p.Told = new(false)
+}
+
 func ableToTakeNothing(p *status.Pace) {
 	p.CanTake = 0
 	for i := range p.Sessions {
@@ -154,7 +162,25 @@ func TestPaceShowsHowThePoolStandsAndWhatEachSessionIsToComeTo(t *testing.T) {
 
 using        2.7% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
-ease off     to 82% of what's being used
+ease off     to 82% of what's used, biggest first
+` + pacedSessions},
+		{name: "too fast, with a long-running session others use more than", change: withALighterOne, want: `pool Default · last hour
+
+using        2.7% of an account an hour
+can take     2.2%, until more comes back Sun 01:00
+ease off     to 82% of what's used, biggest first
+
+api-build   0.95 → 0.78  2 subagents
+docs-build  0.73         others use more
+77aa88bb    0.40         too new to be told
+notes       0.02         too small to be told
+`},
+		{name: "too fast, with telling off", change: tellingNone, want: `pool Default · last hour
+
+using        2.7% of an account an hour
+can take     2.2%, until more comes back Sun 01:00
+ease off     to 82% of what's used, biggest first
+telling      off in the config: no session is told
 ` + pacedSessions},
 		{name: "with room", change: withRoom, want: `pool Default · last hour
 
@@ -177,7 +203,7 @@ on pace
 
 using        2.7% of an account an hour
 can take     2.2%
-ease off     to 82% of what's being used
+ease off     to 82% of what's used, biggest first
 ` + pacedSessions},
 		{name: "able to take nothing", change: ableToTakeNothing, want: `pool Default · last hour
 
@@ -255,6 +281,19 @@ on pace
 session      api-build
 using        0.95% of an account an hour
 can take     nothing until more comes back Sun 01:00
+` + parts},
+		{name: "too fast, with others using more", session: "0b5c9", change: withALighterOne, want: `
+session      docs-build
+using        0.73% of an account an hour
+others use more, so not asked
+
+main  0.73
+`},
+		{name: "too fast, with telling off", session: "0b5c6f2e", change: tellingNone, want: `
+session      api-build
+using        0.95% of an account an hour
+ease off     to 0.78%
+telling      off in the config: no session is told
 ` + parts},
 		{name: "too new", session: "77", want: `
 session      77aa88bb
@@ -375,6 +414,7 @@ type pacedJSON struct {
 	Advice       string             `json:"advice"`
 	Scale        float64            `json:"scale"`
 	PercentWorth float64            `json:"percent_worth"`
+	Told         *bool              `json:"told"`
 	Sessions     []pacedSessionJSON `json:"sessions"`
 }
 
@@ -444,6 +484,24 @@ func TestPaceGivesTheSameFiguresAsJSON(t *testing.T) {
 	}
 	if web.ComeTo != nil || web.Untold != "new" {
 		t.Errorf("switchboard pace printed %+v, want it untold as new, with nothing to come to", web)
+	}
+}
+
+func TestPaceSaysInJSONWhichSessionIsLighterAndThatNoneIsTold(t *testing.T) {
+	doc := pacedDocument(t, withALighterOne)
+	if docs := doc.Sessions[1]; docs.Untold != "lighter" || docs.ComeTo != nil {
+		t.Errorf("switchboard pace printed %+v, want docs-build untold as lighter, with nothing to come to", docs)
+	}
+	if doc.Told != nil {
+		t.Errorf("switchboard pace printed told %t, want it left out while sessions are told", *doc.Told)
+	}
+
+	off := pacedDocument(t, tellingNone)
+	if off.Told == nil || *off.Told {
+		t.Errorf("switchboard pace printed told %v with telling off, want false", off.Told)
+	}
+	if off.Advice != "ease" || off.Sessions[0].ComeTo == nil {
+		t.Errorf("switchboard pace printed %+v with telling off, want the figures all the same", off)
 	}
 }
 

@@ -32,6 +32,9 @@ type judgement struct {
 	since time.Time
 	// When the pool last used all it can take, which ends a spell of room.
 	cameBack time.Time
+	// Those used in the last two hours, the most use first. Made anew at each Judge
+	// and never changed after, as a Reading holds it past the caller's lock.
+	uses []SessionUse
 }
 
 type session struct {
@@ -143,6 +146,7 @@ func (p *Pool) Judge(c Capacity, at time.Time) {
 	if p.paced() && p.used >= c.Rate {
 		p.cameBack = at
 	}
+	p.uses = p.sessionUses()
 }
 
 func (p *Pool) forget() {

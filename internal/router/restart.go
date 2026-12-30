@@ -298,6 +298,10 @@ func (r *restarts) configuredExport() (config.Export, bool) {
 	return r.config.export, r.config.changed
 }
 
+func (r *restarts) configuredPace() (config.Pace, bool) {
+	return r.config.pace, r.config.changed
+}
+
 func (r *restarts) waiting() bool {
 	return r.supervised && r.due() != "" && !r.config.missed && !r.gone && r.held == nil && !r.uncopied
 }
@@ -705,11 +709,12 @@ type configFile struct {
 	valid, missed bool
 	refusal       string
 	// changed is set once the file has made another valid config, which
-	// accounts, pools and export are then from.
+	// accounts, pools, export and pace are then from.
 	changed  bool
 	accounts config.Accounts
 	pools    config.Pools
 	export   config.Export
+	pace     config.Pace
 	load     func(path string) (*config.Config, error)
 }
 
@@ -731,7 +736,7 @@ func (c *configFile) look() {
 		return
 	}
 	c.seen, c.missed = now, false
-	c.valid, c.changed, c.accounts, c.pools, c.export = true, true, cfg.Accounts, cfg.Pools, cfg.Export
+	c.valid, c.changed, c.accounts, c.pools, c.export, c.pace = true, true, cfg.Accounts, cfg.Pools, cfg.Export, cfg.Pace
 	logger.Info("config changed", "path", c.path)
 }
 

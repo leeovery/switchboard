@@ -502,3 +502,40 @@ func TestPoolEditsRefuse(t *testing.T) {
 		})
 	}
 }
+
+func TestEditsKeepWhichPoolsSessionsAreToldOfTheirPace(t *testing.T) {
+	const paced = "# Quiet, but for the client's.\n[pace]\ntell = false  # for now\n\n"
+	const acmes = "dirs  = [\"~/Code/acme\"]\ntell_pace = true  # they ask for it\n"
+	path := writeConfig(t, paced+pooledWith(t, "dirs  = [\"~/Code/acme\"]\n", acmes))
+	want := config.Pace{ByPool: map[string]bool{"q7mt": true}}
+	for name, change := range map[string]func(*config.Draft) error{
+		"adding a pool": func(d *config.Draft) error {
+			return d.AddPool(config.NewPool{ID: "m5r1", Dirs: []string{"/Volumes/Side"}})
+		},
+		"labelling the pool":    func(d *config.Draft) error { return d.SetPoolLabel("q7mt", "Client") },
+		"fencing the pool":      func(d *config.Draft) error { return d.SetPoolDirs("q7mt", []string{"~/Code/client"}) },
+		"removing another pool": func(d *config.Draft) error { return d.RemovePool("h4w2") },
+		"adding an account":     func(d *config.Draft) error { return d.AddAccount(config.NewAccount{ID: "side", Pool: "q7mt"}) },
+		"moving an account":     func(d *config.Draft) error { return d.SetPool("acme", "b2n8") },
+		"removing an account":   func(d *config.Draft) error { return d.RemoveAccount("acme2") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			at := writeConfig(t, readFile(t, path))
+			draft := edit(t, at)
+			if err := change(draft); err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			save(t, draft)
+
+			if cfg, err := load(at); err != nil || !reflect.DeepEqual(cfg.Pace, want) {
+				t.Errorf("once edited, Load() = %+v (%v), want its pace %+v", cfg, err, want)
+			}
+			text := readFile(t, at)
+			for _, kept := range []string{paced, "\ntell_pace = true  # they ask for it\n"} {
+				if !strings.Contains(text, kept) {
+					t.Errorf("once edited, the config reads\n%s\nwant it to keep\n%s", text, kept)
+				}
+			}
+		})
+	}
+}

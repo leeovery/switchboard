@@ -13,12 +13,24 @@ import (
 func PaceLine(told status.PaceTold, session string) string {
 	said := []string{
 		"Switchboard: the pool is being used at " + prose.PercentTenths(told.PoolUsed) + " of an account an hour, and can take " + prose.PercentTenths(told.CanTake) + ".",
-		"This session used " + prose.Points(told.Used) + " in the last hour: " + comeTo(told) + ".",
+		"This session used " + prose.Points(told.Used) + " in the last hour" + amongLongRunning(told) + ": " + comeTo(told) + ".",
 	}
 	if told.Subagents > 0 {
 		said = append(said, subagentsUsed(told)+". For each one's use: `switchboard pace --session "+status.ShortID(session)+"`.")
 	}
 	return strings.Join(append(said, "What to do: `switchboard agent`."), " ")
+}
+
+// amongLongRunning is "" where there's nothing to say of it.
+func amongLongRunning(told status.PaceTold) string {
+	if told.Advice != pace.AdviceEase || told.LongRunning < 2 {
+		return ""
+	}
+	most := "the most"
+	if told.Rank > 1 {
+		most = "the " + prose.Ordinal(told.Rank) + " most"
+	}
+	return ", " + most + " of " + prose.Counted(told.LongRunning, "long-running session")
 }
 
 func comeTo(told status.PaceTold) string {

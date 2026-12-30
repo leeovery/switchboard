@@ -31,9 +31,11 @@ type PoolPace struct {
 	// pace, over a longer span, and if the pool can take nothing.
 	Advice pace.Advice `json:"advice,omitempty"`
 	// CanTake over Used, 0 without Advice or with nothing used.
-	Scale        float64       `json:"scale,omitzero"`
-	PercentWorth float64       `json:"percent_worth,omitzero"`
-	Sessions     []PaceSession `json:"sessions"`
+	Scale        float64 `json:"scale,omitzero"`
+	PercentWorth float64 `json:"percent_worth,omitzero"`
+	// nil while the pool's sessions are told of its pace, false if the config says not to.
+	Told     *bool         `json:"told,omitempty"`
+	Sessions []PaceSession `json:"sessions"`
 
 	lastHour bool
 	// Sessions hold the one asked for alone, so Facts and Rows are of it.
@@ -44,7 +46,7 @@ type PaceSession struct {
 	Session string `json:"session"`
 	Name    string `json:"name,omitempty"`
 	PaceUse
-	// 0 unless the pool leans and the session is long-running.
+	// 0 unless the pool leans and the session is asked to come to something.
 	ComeTo    float64         `json:"come_to,omitzero"`
 	Untold    status.Untold   `json:"untold,omitempty"`
 	Main      PaceUse         `json:"main"`
@@ -86,7 +88,7 @@ func LastHour(p status.Pace) Paced {
 func (p Paced) shown() PoolPace {
 	shown := PoolPace{
 		Pool: p.PoolID, PoolLabel: p.PoolLabel, From: p.From, To: p.To, Unknown: p.Unknown, CanTake: p.CanTake, Until: p.Until,
-		PercentWorth: p.PercentWorth, Sessions: []PaceSession{}, lastHour: !p.since,
+		PercentWorth: p.PercentWorth, Told: p.Told, Sessions: []PaceSession{}, lastHour: !p.since,
 	}
 	if p.Unknown != "" {
 		return shown
@@ -170,16 +172,29 @@ func (p PoolPace) Span(now time.Time) string {
 }
 
 func (p PoolPace) Facts(now time.Time) []PaceFact {
+	facts := p.poolFacts
 	if p.one {
-		return p.sessionFacts(now)
+		facts = p.sessionFacts
 	}
+	return append(facts(now), p.telling()...)
+}
+
+// telling is nil over a longer span, which asks nothing of a session anyway.
+func (p PoolPace) telling() []PaceFact {
+	if !p.lastHour || p.Told == nil || *p.Told {
+		return nil
+	}
+	return []PaceFact{{"telling", "off in the config: no session is told"}}
+}
+
+func (p PoolPace) poolFacts(now time.Time) []PaceFact {
 	if p.Used == nil {
 		return append([]PaceFact{{"using", "not known yet"}}, p.capacityAlone(now)...)
 	}
 	facts := []PaceFact{{"using", prose.PercentTenths(*p.Used) + anHour}, {"can take", p.canTake(now)}}
 	switch {
 	case p.Advice == pace.AdviceEase:
-		facts = append(facts, PaceFact{"ease off", "to " + prose.Percent(p.Scale) + " of what's being used"})
+		facts = append(facts, PaceFact{"ease off", "to " + prose.Percent(p.Scale) + " of what's used, biggest first"})
 	case p.Advice == pace.AdviceRoom && p.Scale == 0:
 		facts = append(facts, PaceFact{"room for", "all of it"})
 	case p.Advice == pace.AdviceRoom:
@@ -294,6 +309,8 @@ func worthOf(dollars float64) ledger.Picodollars {
 
 func (s PaceSession) note() string {
 	switch {
+	case s.Untold == status.UntoldLighter:
+		return "others use more"
 	case s.Untold != "":
 		return "too " + string(s.Untold) + " to be told"
 	case len(s.Subagents) > 0:
@@ -318,6 +335,8 @@ func (p PoolPace) sessionFacts(now time.Time) []PaceFact {
 		facts = append(facts, PaceFact{"ease off", "to " + prose.PercentHundredths(s.ComeTo)})
 	case s.ComeTo > 0:
 		facts = append(facts, PaceFact{"room to", "go up to " + prose.PercentHundredths(s.ComeTo)})
+	case s.Untold == status.UntoldLighter:
+		facts = append(facts, PaceFact{s.note() + ", so not asked", ""})
 	case s.Untold != "":
 		facts = append(facts, PaceFact{s.note(), ""})
 	case p.onPace():

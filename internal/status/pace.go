@@ -26,6 +26,8 @@ type Pace struct {
 	// What a hundredth of the largest account's week is worth in dollars, 0 while
 	// that isn't known.
 	PercentWorth float64 `json:"percent_worth,omitzero"`
+	// nil while the pool's sessions are told of its pace, false if the config says not to.
+	Told *bool `json:"told,omitempty"`
 	// Those that used anything in the last two hours, the most use in the last one
 	// first.
 	Sessions []PacedSession `json:"sessions"`
@@ -47,9 +49,10 @@ type PacedSession struct {
 	Used float64 `json:"used"`
 	// What its requests would have cost through the API, in dollars.
 	Worth float64 `json:"worth"`
-	// 0 unless it's long-running and what the pool can take is known.
+	// 0 unless it's asked to come to something, as the pool stands now.
 	ComeTo float64 `json:"come_to,omitzero"`
-	// Why it's never told, "" for a long-running session or while no use is known.
+	// Why it's told nothing. UntoldLighter is only while the pool is too fast, so a
+	// long-running session has none on pace. "" if no use is known.
 	Untold Untold `json:"untold,omitempty"`
 	// The main conversation's own part.
 	Main      float64         `json:"main"`
@@ -61,6 +64,8 @@ type Untold string
 const (
 	UntoldNew   Untold = "new"
 	UntoldSmall Untold = "small"
+	// A long-running session, with the pool too fast but others using more.
+	UntoldLighter Untold = "lighter"
 )
 
 type PacedSubagent struct {
@@ -77,6 +82,10 @@ type PaceTold struct {
 	CanTake  float64     `json:"can_take"`
 	Used     float64     `json:"used"`
 	ComeTo   float64     `json:"come_to"`
+	// Rank is where its use stands among the LongRunning sessions, 1 the most. 0
+	// from a router too old to say.
+	Rank        int `json:"rank,omitzero"`
+	LongRunning int `json:"long_running,omitzero"`
 	// The subagents that used anything in the hour, and the range of their uses.
 	Subagents int     `json:"subagents,omitzero"`
 	Lowest    float64 `json:"lowest,omitzero"`
@@ -105,20 +114,30 @@ func PaceOf(r pace.Reading, until time.Time) Pace {
 }
 
 func pacedSession(s pace.SessionUse, of func(float64) float64) PacedSession {
-	paced := PacedSession{ID: s.ID, Name: s.Name, Used: of(s.Used), Worth: s.Dollars, ComeTo: of(s.ComeTo), Main: of(s.Main), Untold: whyUntold[s.Kind]}
+	paced := PacedSession{ID: s.ID, Name: s.Name, Used: of(s.Used), Worth: s.Dollars, ComeTo: of(s.ComeTo), Main: of(s.Main), Untold: whyUntold(s)}
 	for _, a := range s.Subagents {
 		paced.Subagents = append(paced.Subagents, PacedSubagent{ID: a.ID, Used: of(a.Used), Worth: a.Dollars})
 	}
 	return paced
 }
 
-var whyUntold = map[pace.SessionKind]Untold{pace.SessionNew: UntoldNew, pace.SessionSmall: UntoldSmall}
+func whyUntold(s pace.SessionUse) Untold {
+	switch {
+	case s.Kind == pace.SessionNew:
+		return UntoldNew
+	case s.Kind == pace.SessionSmall:
+		return UntoldSmall
+	case s.Lighter:
+		return UntoldLighter
+	}
+	return ""
+}
 
 func PaceToldOf(t pace.Telling) PaceTold {
 	of := shareOf(t.Capacity.Largest)
 	return PaceTold{
 		Advice: t.Advice, PoolUsed: of(t.PoolUsed), CanTake: of(t.Capacity.Rate), Used: of(t.Used), ComeTo: of(t.ComeTo),
-		Subagents: t.Subagents, Lowest: of(t.Lowest), Highest: of(t.Highest),
+		Rank: t.Rank, LongRunning: t.LongRunning, Subagents: t.Subagents, Lowest: of(t.Lowest), Highest: of(t.Highest),
 	}
 }
 

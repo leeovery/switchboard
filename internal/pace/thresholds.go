@@ -16,6 +16,9 @@ const (
 	// The least a long-running session uses in each of the last two hours, as a
 	// share of the largest account an hour.
 	longRunning = 0.002
+	// The most and the least a session is asked to cut at once, as shares of its use.
+	mostCut  = 0.25
+	leastCut = 0.05
 	// A Pro week's worth isn't known under worthLeast of the largest account's week.
 	worthLeast = 0.03
 )

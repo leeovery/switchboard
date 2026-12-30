@@ -9,7 +9,8 @@ import (
 )
 
 func TestPaceLineTellsASessionWhatItUsedAndWhatToComeTo(t *testing.T) {
-	const pooled = "Switchboard: the pool is being used at 2.7% of an account an hour, and can take 2.2%. This session used 0.95 in the last hour: "
+	const used = "Switchboard: the pool is being used at 2.7% of an account an hour, and can take 2.2%. This session used 0.95 in the last hour"
+	const pooled = used + ": "
 	tests := []struct {
 		name string
 		of   func(p *status.PaceTold)
@@ -35,9 +36,24 @@ func TestPaceLineTellsASessionWhatItUsedAndWhatToComeTo(t *testing.T) {
 			want: pooled + "ease to about 0.78. What to do: `switchboard agent`.",
 		},
 		{
+			name: "too fast, the only long-running session",
+			of:   func(p *status.PaceTold) { p.Subagents, p.Rank, p.LongRunning = 0, 1, 1 },
+			want: pooled + "ease to about 0.78. What to do: `switchboard agent`.",
+		},
+		{
+			name: "too fast, using the most",
+			of:   func(p *status.PaceTold) { p.Subagents, p.Rank, p.LongRunning = 0, 1, 3 },
+			want: used + ", the most of 3 long-running sessions: ease to about 0.78. What to do: `switchboard agent`.",
+		},
+		{
+			name: "too fast, using the second most",
+			of:   func(p *status.PaceTold) { p.Subagents, p.Rank, p.LongRunning = 0, 2, 3 },
+			want: used + ", the second most of 3 long-running sessions: ease to about 0.78. What to do: `switchboard agent`.",
+		},
+		{
 			name: "with room for more",
 			of: func(p *status.PaceTold) {
-				*p = status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.017, CanTake: 0.02, Used: 0.0075, ComeTo: 0.0088}
+				*p = status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.017, CanTake: 0.02, Used: 0.0075, ComeTo: 0.0088, Rank: 1, LongRunning: 3}
 			},
 			want: "Switchboard: the pool is being used at 1.7% of an account an hour, and can take 2.0%. This session used 0.75 in the last hour: " +
 				"there's room to go up to about 0.88. What to do: `switchboard agent`.",

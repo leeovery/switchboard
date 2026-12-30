@@ -59,6 +59,9 @@ keep = "120d"
 [export]
 dir = "~/Dropbox/Switchboard"
 
+[pace]
+tell = false
+
 [usage]
 by = "account"
 
@@ -158,6 +161,7 @@ label = "Personal"
 		History:       config.History{Keep: 400 * 24 * time.Hour},
 		Ledger:        config.Ledger{Keep: 400 * 24 * time.Hour},
 		Usage:         config.Usage{By: config.ByWindow},
+		Pace:          config.Pace{Tell: true},
 	}
 
 	got, err := load(path)
@@ -630,6 +634,46 @@ func TestLoadWhetherTheDashboardDrawsNerdFontGlyphs(t *testing.T) {
 	}
 }
 
+func TestLoadWhichPoolsSessionsAreToldOfTheirPace(t *testing.T) {
+	const tellsAcme, silencesAcme = "tell_pace = true\n", "tell_pace = false\n"
+	tests := []struct {
+		name, pace, acme string
+		// The pool q7mt is Acme's.
+		wantOthers, wantAcme bool
+	}{
+		{name: "every pool's without the table", wantOthers: true, wantAcme: true},
+		{name: "every pool's with the table empty", pace: "[pace]\n", wantOthers: true, wantAcme: true},
+		{name: "none with it off", pace: "[pace]\ntell = false\n"},
+		{name: "one pool's alone with it off for the rest", pace: "[pace]\ntell = false\n", acme: tellsAcme, wantAcme: true},
+		{name: "all but one pool's", acme: silencesAcme, wantOthers: true},
+		{name: "a pool's own word that says the same", pace: "[pace]\ntell = true\n", acme: tellsAcme, wantOthers: true, wantAcme: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := load(writeConfig(t, tt.pace+`
+[[account]]
+id   = "work"
+pool = "b2n8"
+
+[[pool]]
+id = "b2n8"
+
+[[pool]]
+id   = "q7mt"
+dirs = ["/Volumes/Acme"]
+`+tt.acme))
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			for pool, want := range map[string]bool{"": tt.wantOthers, "b2n8": tt.wantOthers, "q7mt": tt.wantAcme} {
+				if got := cfg.Pace.Tells(pool); got != want {
+					t.Errorf("Load().Pace.Tells(%q) = %t, want %t", pool, got, want)
+				}
+			}
+		})
+	}
+}
+
 var keeps = []struct {
 	table     string
 	byDefault time.Duration
@@ -844,6 +888,8 @@ func TestLoadUndecodableFile(t *testing.T) {
 		{name: "wrong type", config: "listen = 4747\n"},
 		{name: "account as a single table", config: "[account]\nid = \"work\"\n"},
 		{name: "a warning in words", config: "notifications = { warning = \"high\" }\n"},
+		{name: "a pace to tell in words", config: "pace = { tell = \"no\" }\n"},
+		{name: "a pool's pace to tell in words", config: "pool = [{ id = \"b2n8\", tell_pace = \"no\" }]\n"},
 		{name: "a reserve in words", config: "account = [{ id = \"work\", reserve = \"some\" }]\n"},
 		{name: "the primary in words", config: "account = [{ id = \"work\", primary = \"yes\" }]\n"},
 		{name: "a day as a number", config: "prime = { day = 8 }\n"},
@@ -938,6 +984,11 @@ func TestLoadReportsProblems(t *testing.T) {
 			name:   "unknown dashboard key",
 			config: "[dashboard]\nnerd_fonts = true\n" + work,
 			want:   []string{`unknown key "dashboard.nerd_fonts"`},
+		},
+		{
+			name:   "an unknown key of the pace, and one of a pool's",
+			config: "[pace]\ntells = false\n[[account]]\nid = \"work\"\npool = \"b2n8\"\n[[pool]]\nid = \"b2n8\"\ntells_pace = false\n",
+			want:   []string{`unknown key "pace.tells"`, `unknown key "pool.tells_pace"`},
 		},
 		{
 			name:   "unknown prime key",

@@ -72,6 +72,8 @@ order. Everything outside `hooks` stays as it was, byte for byte.
 Take the entry out of `settings.json`, and it stays out through restarts and upgrades. Run
 `switchboard setup` again to put it back. If you take out all three, the router adds none.
 
+To stop only the lines about pace, set `tell` in the [config](../configuration.md) instead.
+
 The router tells a hook you took out from a new one by `hooks.json`, in the
 [state directory](files.md). It lists the hooks that switchboard has placed.
 
@@ -109,9 +111,11 @@ print nothing if it hasn't, so an ordinary tool call adds no tokens.
 
 | If | `switchboard hook claude-code` prints |
 |---|---|
-| The pool has been more than 10% too fast for half an hour | The line below, once an hour while that lasts |
+| The pool has been more than 10% too fast for half an hour | The line below, once an hour while that lasts, to the biggest users |
+| The pool is too fast, but other sessions use more | Nothing |
 | The pool has been more than 10% too slow for half an hour | The line, saying there's room, once until the pace has come back |
 | The session isn't long-running, or didn't start through switchboard | Nothing |
+| The config says to tell no session in the pool | Nothing |
 | A subagent ran the tool | Nothing |
 | The router doesn't answer within a quarter of a second | Nothing |
 
@@ -132,10 +136,13 @@ The line goes to Claude, and you don't see it in the session. Here it's broken t
 ```text
 Switchboard: the pool is being used at 2.7% of an
 account an hour, and can take 2.2%. This session
-used 0.95 in the last hour: ease to about 0.78. Its
-subagents used 0.11 to 0.17 each. For each one's
+used 1.50 in the last hour, the most of 2
+long-running sessions: ease to about 1.13. Its
+subagents used 0.45 to 0.80 each. For each one's
 use: `switchboard pace --session 0b5c6f2e`. What to
 do: `switchboard agent`.
 ```
+
+If only one session is long-running, the line leaves out where it stands.
 
 Each line told is an [event](events.md) too, so the Log shows it.

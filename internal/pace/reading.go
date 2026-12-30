@@ -37,9 +37,12 @@ type SessionUse struct {
 	Dollars float64
 	Used    float64
 	Kind    SessionKind
-	// ComeTo is its share of what the pool can take, all sessions scaled alike. 0
-	// unless it's long-running and the pool's capacity is known.
+	// What it's to come to while the pool leans one way, however briefly. 0 if it's
+	// asked nothing.
 	ComeTo float64
+	// Lighter is a long-running session not asked to ease with the pool too fast,
+	// as others use more.
+	Lighter bool
 	// The main conversation's own part of Used.
 	Main float64
 	// Those that used anything in the hour, the most first.
@@ -68,20 +71,15 @@ type Telling struct {
 	// The pool's use, as in Reading, and the session's.
 	PoolUsed, Used float64
 	ComeTo         float64
+	// Rank is where its use stands among the LongRunning sessions, 1 the most.
+	Rank, LongRunning int
 	// The subagents that used anything in the hour, and the range of their uses.
 	Subagents       int
 	Lowest, Highest float64
 }
 
 func (p *Pool) Reading() Reading {
-	r := Reading{At: p.at, Capacity: p.capacity, Used: p.used, ProWeek: p.proWeek, Advice: p.advice()}
-	for id, s := range p.sessions {
-		r.Sessions = append(r.Sessions, p.useOf(id, s))
-	}
-	slices.SortFunc(r.Sessions, func(a, b SessionUse) int {
-		return cmp.Or(cmp.Compare(b.Dollars, a.Dollars), cmp.Compare(a.ID, b.ID))
-	})
-	return r
+	return Reading{At: p.at, Capacity: p.capacity, Used: p.used, ProWeek: p.proWeek, Advice: p.advice(), Sessions: p.uses}
 }
 
 // Ask gives what a session's main conversation is to be told now. A true answer
@@ -91,12 +89,8 @@ func (p *Pool) Ask(id string, at time.Time) (Telling, bool) {
 	if advice == AdviceNone || at.Sub(p.at) > fresh || at.Sub(before.last) < apart || advice == AdviceRoom && p.toldOfRoom(before) {
 		return Telling{}, false
 	}
-	s, ok := p.sessions[id]
-	if !ok {
-		return Telling{}, false
-	}
-	use := p.useOf(id, s)
-	if use.Kind != SessionLongRunning {
+	use, rank, of := p.standing(id)
+	if use.ComeTo <= 0 {
 		return Telling{}, false
 	}
 	before.last = at
@@ -104,11 +98,37 @@ func (p *Pool) Ask(id string, at time.Time) (Telling, bool) {
 		before.room = at
 	}
 	p.told[id] = before
-	t := Telling{Advice: advice, Capacity: p.capacity, PoolUsed: p.used, Used: use.Used, ComeTo: use.ComeTo}
+	t := Telling{Advice: advice, Capacity: p.capacity, PoolUsed: p.used, Used: use.Used, ComeTo: use.ComeTo, Rank: rank, LongRunning: of}
 	if n := len(use.Subagents); n > 0 {
 		t.Subagents, t.Lowest, t.Highest = n, use.Subagents[n-1].Used, use.Subagents[0].Used
 	}
 	return t, true
+}
+
+// standing is of a long-running session, zero for any other.
+func (p *Pool) standing(id string) (use SessionUse, rank, of int) {
+	for i := range p.uses {
+		if p.uses[i].Kind != SessionLongRunning {
+			continue
+		}
+		of++
+		if p.uses[i].ID == id {
+			use, rank = p.uses[i], of
+		}
+	}
+	return use, rank, of
+}
+
+func (p *Pool) sessionUses() []SessionUse {
+	var uses []SessionUse
+	for id, s := range p.sessions {
+		uses = append(uses, p.useOf(id, s))
+	}
+	slices.SortFunc(uses, func(a, b SessionUse) int {
+		return cmp.Or(cmp.Compare(b.Dollars, a.Dollars), cmp.Compare(a.ID, b.ID))
+	})
+	p.share(uses)
+	return uses
 }
 
 func (p *Pool) useOf(id string, s *session) SessionUse {
@@ -130,9 +150,6 @@ func (p *Pool) useOf(id string, s *session) SessionUse {
 		return cmp.Or(cmp.Compare(b.Dollars, a.Dollars), cmp.Compare(a.ID, b.ID))
 	})
 	u.Kind = p.kindOf(u.Used, p.proWeeks(before))
-	if u.Kind == SessionLongRunning && p.used > 0 {
-		u.ComeTo = u.Used * p.capacity.Rate / p.used
-	}
 	return u
 }
 

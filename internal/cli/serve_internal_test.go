@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -30,6 +31,23 @@ func TestTheRouterIsGivenTheFolderToExportInto(t *testing.T) {
 	}
 	if got, err := cfg.Export.Folder(cfg.HomeDir); err != nil || got != "/Users/test/Dropbox/Switchboard" {
 		t.Errorf("the router finds the folder %q (%v), want it in the home directory given", got, err)
+	}
+}
+
+func TestTheRouterIsGivenWhichPoolsSessionsToTell(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	const text = "[[account]]\nid = \"work\"\npool = \"b2n8\"\n\n[[pool]]\nid = \"b2n8\"\ntell_pace = false\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := &app{Getenv: func(string) string { return "" }, Environ: func() []string { return nil }}
+
+	cfg, _, err := a.startingFrom(t.TempDir(), path)
+	if err != nil {
+		t.Fatalf("startingFrom() error = %v", err)
+	}
+	if want := (config.Pace{Tell: true, ByPool: map[string]bool{"b2n8": false}}); !reflect.DeepEqual(cfg.Pace, want) {
+		t.Errorf("the router tells as %+v, want %+v", cfg.Pace, want)
 	}
 }
 

@@ -20,6 +20,16 @@ func TestANumberIsAWordToTenThenFigures(t *testing.T) {
 	}
 }
 
+func TestAnOrdinalIsAWordToTheTenthThenFigures(t *testing.T) {
+	for n, want := range map[int]string{
+		1: "first", 2: "second", 3: "third", 10: "tenth", 11: "11th", 12: "12th", 13: "13th", 21: "21st", 22: "22nd", 23: "23rd", 24: "24th", 111: "111th", 121: "121st",
+	} {
+		if got := prose.Ordinal(n); got != want {
+			t.Errorf("Ordinal(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
 func TestACountedNounIsOneOrMany(t *testing.T) {
 	tests := []struct {
 		n    int

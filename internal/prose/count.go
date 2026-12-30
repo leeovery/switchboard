@@ -123,3 +123,24 @@ func GroupedWithin(n, most int) string {
 func Grouped(n int) string {
 	return withThousands(strconv.Itoa(n))
 }
+
+var firstTen = []string{"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"}
+
+// Ordinal is "second", or "22nd" past the tenth.
+func Ordinal(n int) string {
+	if n >= 1 && n <= len(firstTen) {
+		return firstTen[n-1]
+	}
+	suffix := "th"
+	if n/10%10 != 1 {
+		switch n % 10 {
+		case 1:
+			suffix = "st"
+		case 2:
+			suffix = "nd"
+		case 3:
+			suffix = "rd"
+		}
+	}
+	return Grouped(n) + suffix
+}

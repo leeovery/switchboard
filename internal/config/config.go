@@ -44,6 +44,7 @@ type Config struct {
 	Export        Export
 	Usage         Usage
 	Dashboard     Dashboard
+	Pace          Pace
 	// In place of the prices switchboard carries.
 	Prices Prices
 }
@@ -268,6 +269,7 @@ type file struct {
 	Export         fileExport    `toml:"export"`
 	Usage          fileUsage     `toml:"usage"`
 	Dashboard      Dashboard     `toml:"dashboard"`
+	Pace           filePace      `toml:"pace"`
 	Prices         Prices        `toml:"prices"`
 }
 
@@ -286,6 +288,10 @@ func (a fileAccount) shownAs() string {
 
 type filePrime struct {
 	Day string `toml:"day"`
+}
+
+type filePace struct {
+	Tell bool `toml:"tell"`
 }
 
 type fileKeep struct {
@@ -345,7 +351,7 @@ func unparsed(path string, err error) error {
 }
 
 func decode(text string) (file, toml.MetaData, error) {
-	f := file{Listen: defaultListen, Upstream: defaultUpstream, Notifications: defaultNotifications}
+	f := file{Listen: defaultListen, Upstream: defaultUpstream, Notifications: defaultNotifications, Pace: filePace{Tell: true}}
 	meta, err := toml.Decode(text, &f)
 	return f, meta, err
 }
@@ -407,6 +413,7 @@ func (f file) config(undecoded []toml.Key, homeDir func() (string, error)) (*Con
 		Export:         export,
 		Usage:          Usage{By: by},
 		Dashboard:      f.Dashboard,
+		Pace:           readPace(f.Pace, f.Pools),
 		Prices:         f.Prices.renamed(),
 	}, nil
 }

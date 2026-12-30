@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
 
+	"github.com/leeovery/switchboard/internal/config"
 	"github.com/leeovery/switchboard/internal/dayfile"
 	"github.com/leeovery/switchboard/internal/ledger"
 	"github.com/leeovery/switchboard/internal/pace"
@@ -26,10 +28,19 @@ type pacing struct {
 	emit     func(Event)
 	// Every request of an earlier router arrived before this.
 	started time.Time
+	// Never nil.
+	telling atomic.Pointer[config.Pace]
 }
 
 func newPacing(state *state, sessions *sessions, requests *requestLedger, policy score.Policy, now func() time.Time, emit func(Event)) *pacing {
-	return &pacing{paces: state.paces, state: state, sessions: sessions, ledger: requests, policy: policy, now: now, emit: emit, started: now()}
+	p := &pacing{paces: state.paces, state: state, sessions: sessions, ledger: requests, policy: policy, now: now, emit: emit, started: now()}
+	p.configure(config.Pace{})
+	return p
+}
+
+// Every pool is judged whatever it says: it's only who is told.
+func (p *pacing) configure(telling config.Pace) {
+	p.telling.Store(&telling)
 }
 
 // The ledger must be open.
@@ -107,6 +118,9 @@ func (p *pacing) reading(rd poolRead) status.Pace {
 	}
 	paced := status.PaceOf(p.paces.reading(rd.pool))
 	paced.PoolID, paced.PoolLabel = rd.named()
+	if !p.telling.Load().Tells(rd.pool) {
+		paced.Told = new(false)
+	}
 	return paced
 }
 
@@ -130,7 +144,7 @@ func untilIn(query url.Values) time.Time {
 func (p *pacing) tell(session string, until time.Time) (status.PaceTold, bool) {
 	routed, seen := p.sessions.poolOf(session)
 	pool, stands := p.state.pools.current().standing(routed)
-	if !seen || !stands {
+	if !seen || !stands || !p.telling.Load().Tells(pool) {
 		return status.PaceTold{}, false
 	}
 	telling, tell := p.paces.ask(pool, bounded(session), until, p.now)

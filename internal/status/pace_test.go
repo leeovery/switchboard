@@ -19,6 +19,7 @@ func pacedReading() pace.Reading {
 				Subagents: []pace.SubagentUse{{ID: "a1", Dollars: 250, Used: 0.5}},
 			},
 			{ID: "s2", Dollars: 750, Used: 1.5, Kind: pace.SessionNew, Main: 1.5},
+			{ID: "s4", Dollars: 250, Used: 0.5, Kind: pace.SessionLongRunning, Lighter: true, Main: 0.5},
 			{ID: "s3", Kind: pace.SessionSmall},
 		},
 	}
@@ -37,6 +38,7 @@ func TestAPaceIsInSharesOfTheLargestAccount(t *testing.T) {
 			want: `{"from":"2026-12-29T08:00:00Z","to":"2026-12-29T09:00:00Z","used":0.5,"can_take":0.25,"until":"2026-12-31T01:00:00Z","percent_worth":40,"sessions":[` +
 				`{"id":"s1","name":"api-build","used":0.25,"worth":1000,"come_to":0.125,"main":0.1875,"subagents":[{"id":"a1","used":0.0625,"worth":250}]},` +
 				`{"id":"s2","used":0.1875,"worth":750,"untold":"new","main":0.1875},` +
+				`{"id":"s4","used":0.0625,"worth":250,"untold":"lighter","main":0.0625},` +
 				`{"id":"s3","used":0,"worth":0,"untold":"small","main":0}]}`,
 		},
 		{
@@ -76,9 +78,9 @@ func TestAPaceIsInSharesOfTheLargestAccount(t *testing.T) {
 
 func TestAPaceToldIsInSharesOfTheLargestAccount(t *testing.T) {
 	got := status.PaceToldOf(pace.Telling{
-		Advice: pace.AdviceRoom, Capacity: pace.Capacity{Rate: 2, Largest: 8}, PoolUsed: 4, Used: 1, ComeTo: 0.5, Subagents: 3, Lowest: 0.25, Highest: 0.75,
+		Advice: pace.AdviceRoom, Capacity: pace.Capacity{Rate: 2, Largest: 8}, PoolUsed: 4, Used: 1, ComeTo: 0.5, Rank: 2, LongRunning: 3, Subagents: 3, Lowest: 0.25, Highest: 0.75,
 	})
-	want := status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.5, CanTake: 0.25, Used: 0.125, ComeTo: 0.0625, Subagents: 3, Lowest: 0.03125, Highest: 0.09375}
+	want := status.PaceTold{Advice: pace.AdviceRoom, PoolUsed: 0.5, CanTake: 0.25, Used: 0.125, ComeTo: 0.0625, Rank: 2, LongRunning: 3, Subagents: 3, Lowest: 0.03125, Highest: 0.09375}
 	if got != want {
 		t.Errorf("PaceToldOf() = %+v, want %+v", got, want)
 	}

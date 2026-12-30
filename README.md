@@ -34,8 +34,8 @@ resumes on a cold cache.
   there use the accounts in that pool. [Pools](docs/pools.md)
 - **Claude paces itself.** Ask Claude to spend what's left before the 08:00 reset without reaching
   100%, and it spreads the work to fit. [Claude and switchboard](docs/claude-and-switchboard.md)
-- **Long builds share the week.** Switchboard tells each long-running session when to ease off and
-  when there's room for more, so the week lasts and none is wasted. [Pace](docs/pace.md)
+- **Long builds share the week.** Switchboard asks the biggest sessions to ease off first, and
+  says when there's room for more, so the week lasts and none is wasted. [Pace](docs/pace.md)
 - **See when you'll run out.** Runway, one of seven dashboard tabs, shows when each account runs
   out at your pace and when it has room again. [Runway](docs/dashboard/runway.md)
 - **Every request, priced.** The record keeps 400 days of requests, and sets what they'd cost at
