@@ -128,6 +128,8 @@ func (t Token) String() string {
 type Theme struct {
 	Slug    string
 	colours [tokens]color.Color
+	// onSelection holds only the colours that don't read on bg.selection as they are.
+	onSelection [tokens]color.Color
 	// faint and reversed are only the terminal theme's.
 	faint, reversed [tokens]bool
 }
@@ -138,6 +140,15 @@ func (t Theme) Colour(tok Token) color.Color {
 		return nil
 	}
 	return t.colours[tok]
+}
+
+// OnSelection is Colour as words are written in it on bg.selection: the bar's colours and the red
+// are lightened, or darkened, where they wouldn't read there.
+func (t Theme) OnSelection(tok Token) color.Color {
+	if c := t.Colour(tok); c == nil || t.onSelection[tok] == nil {
+		return c
+	}
+	return t.onSelection[tok]
 }
 
 func (t Theme) Faint(tok Token) bool {
@@ -211,6 +222,14 @@ func (t *Theme) derive() {
 	}
 	for i, from := range []Token{StatePositive, AccentPrimary, AccentKey, TextTertiary} {
 		or(VizAccount1+Token(i), c[from])
+	}
+	if !t.Paints() {
+		return
+	}
+	for _, tok := range []Token{StateDestructive, VizRamp1, VizRamp2, VizRamp3, VizRamp4} {
+		if contrast(c[tok], c[BgSelection]) < leastContrast {
+			t.onSelection[tok] = readable(c[tok], c[BgSelection])
+		}
 	}
 }
 

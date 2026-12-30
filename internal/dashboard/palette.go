@@ -169,7 +169,15 @@ func (l Look) colour(k ink) color.Color {
 		return nil
 	}
 	h := k.hue()
-	return l.veiled(l.stepped(l.faded(l.glowing(l.unfaded(h), k.glow), h.fade), h.step), k)
+	return l.veiled(l.stepped(l.faded(l.glowing(l.written(k), k.glow), h.fade), h.step), k)
+}
+
+// A bar on a selected row, drawn with ramp, keeps its own colours.
+func (l Look) written(k ink) color.Color {
+	if !k.ramp && k.on.token == theme.BgSelection {
+		return l.theme.OnSelection(k.token)
+	}
+	return l.unfaded(k.hue())
 }
 
 func (l Look) veiled(c color.Color, k ink) color.Color {

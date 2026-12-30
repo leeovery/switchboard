@@ -10,8 +10,11 @@ import (
 func Turned(c color.Color, degrees float64) color.Color {
 	r, g, b, _ := c.RGBA()
 	l, a, bb := toOKLab(linear(r), linear(g), linear(b))
-	chroma := math.Hypot(a, bb)
-	angle := math.Atan2(bb, a) + degrees*math.Pi/180
+	return inSRGB(l, math.Hypot(a, bb), math.Atan2(bb, a)+degrees*math.Pi/180)
+}
+
+// inSRGB eases the chroma till sRGB holds the colour.
+func inSRGB(l, chroma, angle float64) color.Color {
 	for ; chroma > 0; chroma -= chromaEase {
 		if lr, lg, lb := fromOKLab(l, chroma*math.Cos(angle), chroma*math.Sin(angle)); inGamut(lr, lg, lb) {
 			return toRGBA(lr, lg, lb)

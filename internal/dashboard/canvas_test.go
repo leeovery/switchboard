@@ -220,6 +220,36 @@ func TestWithoutColourASurfaceShowsOnlyOnBgSelectionAndTheCursorAndThereReversed
 	}
 }
 
+func TestAPercentageOnASelectedRowIsDrawnToReadThereAndABarAsItWas(t *testing.T) {
+	nord := Screen(builtin(t, "nord"))
+	red, selected := usedInk(0.95, ink{token: theme.VizRamp1}), hue{token: theme.BgSelection}
+	bar := ink{ramp: true, at: 1}
+	c := newCanvas(8, 2)
+	for y := range 2 {
+		c.line(0, y, line{{"95%", red}, {" ███", bar}})
+	}
+	c.surface(0, 1, 8, selected)
+
+	own, readable := nord.theme.Colour(theme.VizRamp4), nord.theme.OnSelection(theme.VizRamp4)
+	if sameColor(own, readable) {
+		t.Fatal("nord's red reads on its bg.selection as it is, want a theme whose red doesn't")
+	}
+	for _, tt := range []struct {
+		name string
+		x, y int
+		want color.Color
+	}{
+		{name: "the percentage", want: own},
+		{name: "the percentage selected", y: 1, want: readable},
+		{name: "the bar", x: 5, want: own},
+		{name: "the bar selected", x: 5, y: 1, want: own},
+	} {
+		if got := nord.colour(c.at(tt.x, tt.y).ink); !sameColor(got, tt.want) {
+			t.Errorf("%s is drawn in %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 func TestEachSelectedRowIsReversedWithoutColourAndOnBgSelectionInColour(t *testing.T) {
 	nord, terminal := Screen(builtin(t, "nord")), Screen(builtin(t, theme.Terminal))
 	selection := hue{token: theme.BgSelection}
