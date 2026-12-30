@@ -181,7 +181,10 @@ func (m Model) freshIn(pooled Pooled) Model {
 	cfg.RunwayShown = dashboard.RunwayKept(m.runwayTab.shown.Kept())
 	cfg.Log = m.log.page.Columns
 	fresh := New(m.ctx, cfg)
-	fresh.choice, fresh.pair, fresh.showing, fresh.backdrop, fresh.picker = m.choice, m.pair, m.showing, m.backdrop, m.picker
+	fresh.choice, fresh.pair, fresh.showing, fresh.backdrop, fresh.themes = m.choice, m.pair, m.showing, m.backdrop, m.themes
+	if m.open == themesOpen {
+		fresh.open = themesOpen
+	}
 	fresh.keeping, fresh.upgrade, fresh.poolTurns, fresh.touched = m.keeping, m.upgrade, m.poolTurns+1, m.touched
 	return fresh
 }
@@ -244,7 +247,7 @@ func stamped(turn int, cmd tea.Cmd) tea.Cmd {
 // dropped.
 func lastsTurns(msg tea.Msg) bool {
 	switch msg.(type) {
-	case prefsKeptMsg, listedMsg, askMsg, upgradeAskedMsg, restartFailedMsg:
+	case prefsKeptMsg, listedMsg, upgradeAskedMsg, restartFailedMsg:
 		return true
 	}
 	return false
@@ -257,7 +260,7 @@ func (m Model) emptyPoolKey(k string) (tea.Model, tea.Cmd) {
 	case "shift+tab":
 		return m.turn(-1)
 	case "t":
-		return m.openPicker()
+		return m.openThemes()
 	}
 	return m, nil
 }

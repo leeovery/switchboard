@@ -72,7 +72,7 @@ func TestChangesMadeWhileAWriteIsUnderWayAreKeptAfterItTheLatestStanding(t *test
 }
 
 func TestAThemePickedAndATabKeyAtOnceAreBothKept(t *testing.T) {
-	h, _ := settledThemedHarness(t, theme.Choice{})
+	h, _ := settledThemedHarness(t, theme.Choice{Dark: "nord"})
 	prefs := newCountedPrefs(t)
 	h.model.cfg.Prefs = prefs
 	h.typed("t", "down")
@@ -83,10 +83,11 @@ func TestAThemePickedAndATabKeyAtOnceAreBothKept(t *testing.T) {
 	h.deliver(held...)
 
 	got := prefs.file.Read()
-	if got.Choice != theme.One("nord-wave") || got.Tab != string(dashboard.Accounts) {
-		t.Errorf("kept the choice %+v and the tab %q, want both, one nord-wave and accounts", got.Choice, got.Tab)
+	want := theme.Choice{Light: theme.StarterLight, Dark: "nord-wave"}
+	if got.Choice != want || got.Tab != string(dashboard.Accounts) {
+		t.Errorf("kept the choice %+v and the tab %q, want both, nord-wave for dark and accounts", got.Choice, got.Tab)
 	}
-	if h.model.choice != theme.One("nord-wave") || h.drawnIn() != "nord-wave" {
+	if h.model.choice != want || h.drawnIn() != "nord-wave" {
 		t.Errorf("drawn by %+v, in %s; want the choice as kept, nord-wave", h.model.choice, h.drawnIn())
 	}
 }
@@ -126,12 +127,13 @@ func TestAWatchQuitJustAfterAKeyKeepsWhatTheKeyChanged(t *testing.T) {
 
 func TestAThemePickedWithNowhereToKeepItStandsAsItWas(t *testing.T) {
 	log := logstest.Capture(t)
-	h, _ := settledThemedHarness(t, theme.Choice{})
+	was := theme.Choice{Dark: "nord"}
+	h, _ := settledThemedHarness(t, was)
 	h.model.cfg.Prefs = nil
 	h.typed("t", "down", "enter")
 
-	if h.model.choice != (theme.Choice{}) || h.model.picker.note != "not kept: see the log" {
-		t.Errorf("the choice is %+v, the picker noting %q; want it as it was, the picker saying it wasn't kept", h.model.choice, h.model.picker.note)
+	if h.model.choice != was || h.model.themes.card.note != themeNotKept {
+		t.Errorf("the choice is %+v, the card noting %q; want it as it was, the card saying it wasn't kept", h.model.choice, h.model.themes.card.note)
 	}
 	if !log.Has("level=WARN", `msg="couldn't keep the theme chosen"`, "theme=nord-wave", `error="there are no preferences to keep it in"`) {
 		t.Errorf("the log reads\n%s\nwant why the choice wasn't kept", log)

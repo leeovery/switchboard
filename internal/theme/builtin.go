@@ -11,9 +11,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+// The starters draw each mode until a theme is picked for it.
 const (
-	DefaultLight = "tokyo-night-day"
-	DefaultDark  = "nord"
+	StarterLight = "tokyo-night-day"
+	StarterDark  = "tokyo-night"
 )
 
 const Terminal = "terminal"

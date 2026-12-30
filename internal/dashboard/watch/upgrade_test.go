@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -417,7 +418,7 @@ func TestARestartCarriesWhatTheDashboardShowsAndKeepsWhatItHadnt(t *testing.T) {
 }
 
 func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
-	h, _ := settledThemedHarness(t, theme.Choice{})
+	h, _ := settledThemedHarness(t, theme.Choice{Dark: "nord"})
 	opened := theme.Prefs{By: "account", Log: theme.LogPrefs{Columns: []string{"model"}}}
 	h.model.keeping.shown = opened
 	h.model.cfg.Prefs = newCountedPrefs(t)
@@ -425,7 +426,7 @@ func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
 	h.deliver(h.update(tabKey)...)
 
 	want := opened
-	want.Tab, want.Choice = string(dashboard.Accounts), theme.One("nord-wave")
+	want.Tab, want.Choice = string(dashboard.Accounts), theme.Choice{Light: theme.StarterLight, Dark: "nord-wave"}
 	if got := h.model.shownNow().Prefs; !reflect.DeepEqual(got, want) {
 		t.Errorf("shown %+v, want %+v", got, want)
 	}
@@ -437,12 +438,12 @@ func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
 }
 
 func TestARestartCarriesAThemePickedAndNotYetKept(t *testing.T) {
-	h, _ := settledThemedHarness(t, theme.Choice{})
+	h, _ := settledThemedHarness(t, theme.Choice{Dark: "nord"})
 	h.model.cfg.Prefs = newCountedPrefs(t)
 	h.typed("t", "down")
 	holdingBack[prefsKeptMsg](h, h.press("enter")...)
 
-	want := theme.One("nord-wave")
+	want := theme.Choice{Light: theme.StarterLight, Dark: "nord-wave"}
 	if h.model.choice == want {
 		t.Fatalf("the watch draws in %+v, want the pick not yet kept", h.model.choice)
 	}
@@ -613,5 +614,18 @@ func TestTheZeroUpgradeNeverRestarts(t *testing.T) {
 	h := newHarness(t, calm())
 	if _, cmd := h.model.upgradeLooked(filestate.Of(rig.path), router.Health{}); cmd != nil || h.model.cfg.Upgrade.Look != nil {
 		t.Error("the zero Upgrade asked about a binary there, or looks at one; want nothing asked, nothing looked at")
+	}
+}
+
+func TestARestartThatFailsWaitsBeforeItTakesTheTerminalBack(t *testing.T) {
+	for _, failed := range []error{errors.New("exec format error"), nil} {
+		synctest.Test(t, func(t *testing.T) {
+			r := &restarting{noted: new(restartNoted), gate: new(prefsGate), exec: func(Shown) error { return failed }}
+			began := time.Now()
+			err := r.Run()
+			if waited := time.Since(began); !errors.Is(err, failed) || (waited >= 100*time.Millisecond) != (failed != nil) {
+				t.Errorf("an exec returning %v had Run return %v after %v, want the same, and 100ms at least only if it failed: Bubble Tea's renderer may still be stopping", failed, err, waited)
+			}
+		})
 	}
 }

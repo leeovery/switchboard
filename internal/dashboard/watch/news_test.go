@@ -145,7 +145,7 @@ func TestAProbeBetweenLooksAtOneRouterForgetsNothingSeen(t *testing.T) {
 }
 
 func TestAFreshEventIsPickedOutOnScreen(t *testing.T) {
-	h, _ := themedHarness(t, theme.Choice{})
+	h, _ := themedHarness(t, theme.One("nord"))
 	h.startRouter(withEvents(2, 1))
 	h.start()
 	h.answer(darkBackground)

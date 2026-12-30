@@ -208,9 +208,9 @@ func TestAPhonesKeyLineGivesItsKeptKeysWayLast(t *testing.T) {
 }
 
 func TestAPhonesKeyLineWithoutItsHelpIsLaidOutAsAWiderOnes(t *testing.T) {
-	picker := KeyLine{Groups: [][]Key{{{Key: "↑↓", Does: "preview"}, {Key: "enter", Does: "set"}, {Key: "esc", Does: "put back"}}}, Lead: 3}
-	if got, want := lastRow(keyed(52, picker)), "↑↓ preview  enter set  esc put back"; got != want {
-		t.Errorf("on a phone, the theme picker's key line reads %q, want %q", got, want)
+	find := KeyLine{Groups: [][]Key{{{Key: "↑↓", Does: "older"}, {Key: "enter", Does: "find"}, {Key: "esc", Does: "clear"}}}, Lead: 3}
+	if got, want := lastRow(keyed(52, find)), "↑↓ older  enter find  esc clear"; got != want {
+		t.Errorf("on a phone, the find's key line reads %q, want %q", got, want)
 	}
 }
 

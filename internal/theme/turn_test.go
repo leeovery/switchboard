@@ -6,11 +6,6 @@ import (
 	"testing"
 )
 
-func labOf(c color.Color) (l, a, b float64) {
-	r, g, bl, _ := c.RGBA()
-	return toOKLab(linear(r), linear(g), linear(bl))
-}
-
 func TestTurnedKeepsTheColoursLightness(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -26,8 +21,8 @@ func TestTurnedKeepsTheColoursLightness(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			turned := Turned(tt.colour, tt.degrees)
-			wantL, wantA, wantB := labOf(tt.colour)
-			gotL, gotA, gotB := labOf(turned)
+			wantL, wantA, wantB := OKLab(tt.colour)
+			gotL, gotA, gotB := OKLab(turned)
 			if math.Abs(gotL-wantL) > 0.01 {
 				t.Errorf("Turned(%v, %v) = %v, lightness %.3f, want %.3f, as the colour's", tt.colour, tt.degrees, turned, gotL, wantL)
 			}
@@ -45,8 +40,8 @@ func TestTurnedKeepsTheColoursLightness(t *testing.T) {
 
 func TestTurnedMovesTheHue(t *testing.T) {
 	lilac := color.RGBA{R: 0xB4, G: 0x8E, B: 0xAD, A: 0xff}
-	_, a, b := labOf(lilac)
-	_, ta, tb := labOf(Turned(lilac, 120))
+	_, a, b := OKLab(lilac)
+	_, ta, tb := OKLab(Turned(lilac, 120))
 	got := math.Mod(math.Atan2(tb, ta)-math.Atan2(b, a)+4*math.Pi, 2*math.Pi) * 180 / math.Pi
 	if math.Abs(got-120) > 3 {
 		t.Errorf("Turned(%v, 120) moves the hue %.1f degrees, want 120", lilac, got)

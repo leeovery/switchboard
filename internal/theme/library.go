@@ -61,7 +61,7 @@ func (l *Library) Pair(c Choice) Pair {
 	return c.pair(func(slug string) (Theme, bool) {
 		t, err := l.Load(slug)
 		if err != nil {
-			l.tell("a chosen theme doesn't load, so its default stands in", "theme", slug, "error", err)
+			l.tell("a chosen theme doesn't load, so another stands in", "theme", slug, "error", err)
 			return Theme{}, false
 		}
 		return t, true

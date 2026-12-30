@@ -276,8 +276,8 @@ func TestAClickOnTheReadoutsSignsStepsItAsTheirKeysDo(t *testing.T) {
 				{name: "<", click: func() { h.clickWhere(onStep(-1)) }, want: last},
 				{name: ">", click: func() { h.clickWhere(onStep(1)) }, want: week},
 				{name: "< again", click: func() { h.clickWhere(onStep(-1)) }, want: last},
-				{name: "+", click: func() { h.clickWhere(onPress("+")) }, want: lastThirty},
-				{name: "-", click: func() { h.clickWhere(onPress("-")) }, want: last},
+				{name: "+", click: func() { h.clickWhere(onKey("+")) }, want: lastThirty},
+				{name: "-", click: func() { h.clickWhere(onKey("-")) }, want: last},
 			}
 			for _, step := range steps {
 				step.click()

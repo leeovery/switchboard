@@ -12,12 +12,9 @@ const phoneUnder = 100
 
 type Frame struct {
 	Width, Height int
-	// Covered is how many cells at the right a slide-over covers, the page drawn whole
-	// under it.
-	Covered int
-	Look    Look
-	View    View
-	Pool    status.ShownPool
+	Look          Look
+	View          View
+	Pool          status.ShownPool
 	// Lost is when the router stopped answering, zero while it answers. Its last
 	// document stays on screen.
 	Lost time.Time
@@ -125,7 +122,9 @@ func (f Frame) finish(c *canvas) *canvas {
 	c.brighten(f.Brightened, f.Look)
 	if f.Card != nil {
 		card := f.Card.card(f)
-		c.fade(card.kept()...)
+		if !card.live {
+			c.fade(card.kept()...)
+		}
 		card.draw(c)
 	}
 	return c

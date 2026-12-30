@@ -95,21 +95,35 @@ func (f PrefsFile) Read() Prefs {
 	return p
 }
 
+// Load is Read, but fails where the file is there and can't be read, so nobody knows what it
+// keeps. A corrupt one, set aside, keeps nothing.
+func (f PrefsFile) Load() (Prefs, error) {
+	p, _, err := f.load()
+	return p, err
+}
+
 func (f PrefsFile) read() (Prefs, map[string]json.RawMessage) {
+	p, others, err := f.load()
+	if err != nil {
+		logger.Warn("can't read the preferences file; the defaults stand", "path", f.path, "error", err)
+	}
+	return p, others
+}
+
+func (f PrefsFile) load() (Prefs, map[string]json.RawMessage, error) {
 	data, err := os.ReadFile(f.path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return Prefs{}, nil
+		return Prefs{}, nil, nil
 	case err != nil:
-		logger.Warn("can't read the preferences file; the defaults stand", "path", f.path, "error", err)
-		return Prefs{}, nil
+		return Prefs{}, nil, fmt.Errorf("read the preferences: %w", err)
 	}
 	p, others, err := prefsOf(data)
 	if err != nil {
 		f.setAside(err)
-		return Prefs{}, nil
+		return Prefs{}, nil, nil
 	}
-	return p, others
+	return p, others, nil
 }
 
 func PrefsOf(data []byte) (Prefs, error) {

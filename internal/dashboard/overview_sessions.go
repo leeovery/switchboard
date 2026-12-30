@@ -257,7 +257,7 @@ func (f Frame) wideRunning(c *canvas, m status.Moment, r views.Running, at runni
 	faded, t := outOfPool(m, r.Account), f.Traces.Sessions[r.Session]
 	trace := bounds{x: at.trace, y: y, width: at.traceCells, rows: 1}
 	f.drawTrace(c, t, now, trace, faded)
-	c.right(f.rateEdge(trace), y, line{traceRate(t, now, faded).numbered(Number{Kind: NumberRate, Account: r.Account, Of: r.Session})})
+	c.right(f.Width, y, line{traceRate(t, now, faded).numbered(Number{Kind: NumberRate, Account: r.Account, Of: r.Session})})
 }
 
 func (f Frame) narrowRunning(c *canvas, m status.Moment, r views.Running, at runningColumns, y int) {

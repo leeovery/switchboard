@@ -69,32 +69,12 @@ func (f Frame) drawTrace(c *canvas, t views.Trace, now time.Time, at bounds, fad
 // A canvas that holds its traces paints them once all are drawn, at the scale they
 // share.
 func (f Frame) drawCells(c *canvas, cells []float64, at bounds, faded bool) {
-	shown, at := f.uncovered(cells[:min(len(cells), max(at.width, 0))], at)
-	t := tracing{on: c, cells: shown, at: at, faded: faded}
+	t := tracing{on: c, cells: cells[:min(len(cells), max(at.width, 0))], at: at, faded: faded}
 	if c.traces == nil {
 		f.paintTrace(t, f.traceScale(nil))
 		return
 	}
 	*c.traces = append(*c.traces, t)
-}
-
-func (f Frame) uncovered(cells []float64, at bounds) ([]float64, bounds) {
-	drop := min(f.covered(at), len(cells))
-	at.width -= drop
-	return cells[drop:], at
-}
-
-// A trace no wider than what's covered gives up nothing, so its rate, which ends
-// that far short of the edge, never lands on the words before it.
-func (f Frame) covered(at bounds) int {
-	if covers := max(f.Covered, 0); at.width > covers {
-		return covers
-	}
-	return 0
-}
-
-func (f Frame) rateEdge(trace bounds) int {
-	return f.Width - f.covered(trace)
 }
 
 func (f Frame) paintTrace(t tracing, scale float64) {

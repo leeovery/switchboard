@@ -253,18 +253,18 @@ func TestTheScreenUpdateDrawsIsTheScreenDrawnAfresh(t *testing.T) {
 		drawn bool
 	}{
 		{name: "a read moving a bar out of view", take: read("studio"), drawn: true},
-		{name: "a key opening the theme picker", take: func() {
-			if h.typed("t"); !h.model.picker.open {
-				t.Fatal("t opened no picker")
+		{name: "a key opening the themes", take: func() {
+			if h.typed("t"); !h.themesUp() {
+				t.Fatal("t opened no themes")
 			}
 		}, drawn: true},
-		{name: "a key in the picker", take: func() { h.typed("down") }, drawn: true},
+		{name: "a key in the themes", take: func() { h.typed("down") }, drawn: true},
 		{name: "a read moving a bar on screen", take: read("studio", "work"), drawn: true},
 		{name: "a frame", take: func() {
 			tm, _ := h.pendingFrame()
 			h.fire(tm)
 		}, drawn: true},
-		{name: "a key in the picker, a frame armed", take: func() { h.typed("down") }},
+		{name: "a key in the themes, a frame armed", take: func() { h.typed("down") }},
 	}
 	for _, step := range steps {
 		step.take()

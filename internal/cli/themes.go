@@ -24,7 +24,7 @@ func (a *app) themes() themes {
 	t := themes{library: theme.NewLibrary(dir)}
 	state, err := config.StateDir(a.Getenv, a.HomeDir)
 	if err != nil {
-		logger.Debug("no state directory: the default themes, and nowhere to keep a choice", "error", err)
+		logger.Debug("no state directory: the starter themes, and nowhere to keep a choice", "error", err)
 		return t
 	}
 	prefs := theme.NewPrefsFile(state, a.Now)
@@ -39,12 +39,20 @@ func (t themes) kept() theme.Prefs {
 	return t.prefs.Read()
 }
 
+func (t themes) load() (theme.Prefs, error) {
+	if t.prefs == nil {
+		return theme.Prefs{}, nil
+	}
+	return t.prefs.Load()
+}
+
 func (t themes) List() theme.Listing {
 	return t.library.List()
 }
 
-func (t themes) Chosen() theme.Choice {
-	return t.kept().Choice
+func (t themes) Chosen() (theme.Choice, error) {
+	kept, err := t.load()
+	return kept.Choice, err
 }
 
 // no-color.org: any value but "" counts.
@@ -52,8 +60,8 @@ func (a *app) noColour() bool {
 	return a.Getenv("NO_COLOR") != ""
 }
 
-// No canvas is painted, so a single chosen theme is used only on a background
-// as dark, or as light, as its own.
+// No canvas is painted, so a fixed theme is used only on a background as dark,
+// or as light, as its own.
 func (a *app) printLook(out io.Writer, shows colorprofile.Profile, t themes, chosen theme.Choice) dashboard.Look {
 	if a.noColour() || shows <= colorprofile.ASCII {
 		return dashboard.NoColour()
@@ -61,9 +69,9 @@ func (a *app) printLook(out io.Writer, shows colorprofile.Profile, t themes, cho
 	background := a.Background(out)
 	dark := theme.Dark(background)
 	in := t.library.Pair(chosen).For(dark)
-	if chosen.IsOne() && !in.Suits(dark) {
-		logger.Debug("the theme chosen doesn't suit the terminal's background, so the default stands in", "theme", in.Slug, "dark", dark)
-		in = t.library.Pair(theme.Choice{}).For(dark)
+	if in.Slug == chosen.Theme && !in.Suits(dark) {
+		logger.Debug("the fixed theme doesn't suit the terminal's background, so the pair's half for it stands in", "theme", in.Slug, "dark", dark)
+		in = t.library.Pair(chosen.Unfixed()).For(dark)
 	}
 	return dashboard.Print(in, background)
 }

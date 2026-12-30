@@ -29,9 +29,8 @@ var tellingPackages = []string{
 const prosePackage = "internal/prose"
 
 var wordingAllowed = []string{
-	// Cells cut, not words: drawn rows the picker and the capture harness lay over.
+	// Cells cut, not words: drawn rows the capture harness lays over.
 	"internal/capture/live.go:live.keycaps",
-	"internal/dashboard/picker.go:Picker.Over",
 	// An error's text quotes the config's price as it gives it.
 	"internal/config/prices.go:checkPrice",
 	// A name, not a span: a window is called "5-hour".

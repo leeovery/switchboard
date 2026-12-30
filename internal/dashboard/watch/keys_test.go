@@ -23,9 +23,9 @@ func TestKeysThePageNoLongerTakesDoNothing(t *testing.T) {
 			h.deliver(msgs...)
 			if quits(msgs) || len(h.source.orders) > 0 || len(h.source.asked) > asked || h.model.note != "" || h.model.open != nothingOpen ||
 				h.model.sections != (dashboard.Sections{}) || h.model.by != dashboard.ByWindow || h.model.view != dashboard.Overview ||
-				h.model.picker.open || h.model.scroll != 0 {
-				t.Errorf("%s acted: orders %q, read %d times, note %q, open %v, sections %v, by %v, showing %q, picker open %v, scrolled %d; want nothing",
-					key, h.source.orders, len(h.source.asked)-asked, h.model.note, h.model.open, h.model.sections.Names(), h.model.by, h.model.view, h.model.picker.open, h.model.scroll)
+				h.model.scroll != 0 {
+				t.Errorf("%s acted: orders %q, read %d times, note %q, open %v, sections %v, by %v, showing %q, scrolled %d; want nothing",
+					key, h.source.orders, len(h.source.asked)-asked, h.model.note, h.model.open, h.model.sections.Names(), h.model.by, h.model.view, h.model.scroll)
 			}
 		})
 	}

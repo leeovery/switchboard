@@ -34,12 +34,12 @@ func (by scrollStep) from(at int, s dashboard.Scrolling) int {
 	return s.ScrolledTo(at, by.rows, by.pages)
 }
 
-// The wheel over Projects' list is the one place it moves a choice, not content. macOS
-// already has content follow the fingers, so only that turn reads which way the Mac
+// The wheel moves a choice, not content, only over Projects' list and in the themes. macOS
+// already has content follow the fingers, so only those turns read which way the Mac
 // scrolls.
 func (m Model) wheeled(msg tea.MouseWheelMsg) Model {
 	way, ok := wheelTurn(msg.Button)
-	if !ok || m.picker.open {
+	if !ok {
 		return m
 	}
 	switch m.open {
@@ -49,6 +49,8 @@ func (m Model) wheeled(msg tea.MouseWheelMsg) Model {
 		m.log.card.scroll = m.wheeledCard(m.log.card.scroll, way, msg)
 	case turnCardOpen:
 		return m.turnCardScrolled(m.wheeledCard(m.session.card.scroll, way, msg))
+	case themesOpen:
+		return m.wheeledThemes(way)
 	case nothingOpen:
 		f, at := m.onScreen()
 		switch f.Under(m.doc, at, msg.X, msg.Y) {

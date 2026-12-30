@@ -37,6 +37,9 @@ type Backdrop struct {
 	heard bool
 	// A terminal that didn't say is taken for dark.
 	dark bool
+	// painted: the background found is a canvas the screen paints, so maybe left from an exit
+	// it couldn't catch, and no word of the terminal's mode.
+	painted bool
 	// original is nil where the terminal didn't say, or said a canvas of the screen's
 	// own.
 	original color.Color
@@ -60,23 +63,32 @@ func (b Backdrop) Settled() bool {
 	return b.settled
 }
 
-// A background that's a canvas the screen paints may be left from an exit it
-// couldn't catch, so it's never set back: OSC 111 resets instead. Only the first
-// answer counts, unless it's been asked again since.
-func (b Backdrop) Answered(background color.Color, pair theme.Pair) (Backdrop, bool) {
+func (b Backdrop) Dark() bool {
+	return b.dark
+}
+
+// One painted is never set back: OSC 111 resets instead. Where the terminal has said the
+// other mode, it's asked past, and the screen isn't settled by it. Only the first answer
+// counts, unless it's been asked again since.
+func (b Backdrop) Answered(background color.Color, pair theme.Pair, now time.Time) (Backdrop, bool, tea.Cmd) {
 	switch {
 	case !b.asked.at.IsZero():
-		return b.answeredAgain(background)
+		b, afresh := b.answeredAgain(background)
+		return b, afresh, nil
 	case b.heard:
-		return b, false
+		return b, false, nil
 	}
-	painted := paintedBy(background, pair)
-	b.heard, b.original = true, background
-	if painted {
+	b.heard, b.painted, b.original = true, paintedBy(background, pair), background
+	if b.painted {
 		b.original = nil
 	}
-	logger.Debug("terminal background", "answered", background != nil, "painted", painted, "late", b.settled)
-	return b.settle(background)
+	logger.Debug("terminal background", "answered", background != nil, "painted", b.painted, "late", b.settled)
+	if b.painted && b.reports() && b.said != modeWhen(theme.Dark(background)) {
+		b, asks := b.askAgain(now)
+		return b, false, asks
+	}
+	b, afresh := b.settle(background)
+	return b, afresh, nil
 }
 
 func (b Backdrop) NoAnswer() (Backdrop, bool) {

@@ -1,0 +1,37 @@
+ SWITCHBOARD    Overview   Accounts   Projects   Sessions   Runway   Trends   Log                                                            Thu 1 Oct  14:42:07
+
+● healthy  ·  auto  ·  6 sessions  ·  new sessions → ▲ side
+                                                         ╭─ PICK YOUR THEME ──────────────────────────╮
+USAGE  ──────────────────────────────────────────────────│                                            │─────────────────────────────────────────────────────── u
+                                                         │  One for dark and one for light.           │
+              WEEK                                       │                                            │
+                                                         │  Dark                                      │
+work                        ▎       ┃                 ╎  │    amber                                   │      ┃                 ▉╎   95%  at cap · back 17:10
+                                                         │    catppuccin-mocha                        │
+personal    ◆                            ┃               │    exchange                                │ ▍          ┃                39%  34%/h till 16:30
+                                                         │    github-dark                             │
+side        ▲                    ┃            ▊          │    gitlab-dark-grey                        │                             13%  21%/h till 18:50
+─────────────────────────────────────────────────────────│    gruvbox-dark                            │─────────────────────────────────────────────────────────
+Σ pool                               ┃▉                  │    horizon                                 │   ┃ ▋                       49%  1.5 of 3 left
+                                                         │    nord                                    │
+              ┃ even pace: where you would be now, used e│    nord-wave                               │new sessions go here
+                                                         │    rose-pine                               │
+ROUTING   auto ──────────────────────────────────────────│    tokyo-night                             │─────────────────────────────────────────────────────── r
+                                                         │                                            │
+work          ● at its cap · back 17:10 · new sessions go│  Light                                     │  ▁▂        ▁▄▄▂
+                                                         │    catppuccin-latte                        │▃▆  ▇▃▅▄▅▆▅▅     ▆▆▅▅▅▅▄▄▄▃▃▃▂▄▃▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁   0/min
+                                                         │    github-light                            │
+personal    ◆ ● open                                     │    gitlab-light                            │                              ▂▃▁
+                                                         │    gruvbox-light                           │▂▃▃▄▄▄▂▁▂▁▁▁▁▂▃▄▄▂▁▁▁▁▁▁▁▁▁▁▂▆   ▅▂▁▁▁▁▁▁▁▁▁▁▁▃▃▃   3/min
+                                                         │    nord-light                              │
+side        ▲ ● open · new sessions come here            │    rose-pine-dawn                          │                                 ▄ ▇   ▇▆▇▅▂▁ ▂▂▃
+                                                         │    tokyo-night-day                         │▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃                   11/min
+                                                         │                                            │nute, last 30 minutes
+                                                         │  Dark and light                            │
+COMING UP  ──────────────────────────────────────────────│    terminal                                │─────────────────────────────────────────────────────── l
+                                                         │                                            │
+16:30  personal's 5-hour resets                          │   enter use for dark   ↑↓ move   esc done  │ed on side
+17:10  work back from its cap                            ╰────────────────────────────────────────────╯ its cap: 3 sessions moved to side
+18:50  side's 5-hour resets                                    in 4h 08m          14:12  ▲ api started on work
+
+tab views     u usage  r routing  s sessions  c coming up  l lately  b by: window     p pin  ? help  q quit

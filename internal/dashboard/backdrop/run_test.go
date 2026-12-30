@@ -267,7 +267,7 @@ func (s turning) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var afresh bool
 	switch msg := msg.(type) {
 	case tea.BackgroundColorMsg:
-		if s.back, afresh = s.back.Answered(msg.Color, s.pair); afresh {
+		if s.back, afresh, _ = s.back.Answered(msg.Color, s.pair, opened); afresh {
 			s.back, s.in = s.back.DrawInForce(s.pair)
 		}
 		if s.in.Slug == s.pair.Light.Slug {

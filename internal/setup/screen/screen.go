@@ -175,9 +175,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		return m.resized(msg)
 	case tea.BackgroundColorMsg:
-		return m.settled(m.backdrop.Answered(msg.Color, m.pair)), nil
+		return m.settled(m.backdrop.Answered(msg.Color, m.pair, m.now()))
 	case backdrop.Unanswered:
-		return m.settled(m.backdrop.NoAnswer()), nil
+		return m.settled(m.backdrop.NoAnswer())
 	case backdrop.SaysDark, backdrop.SaysLight:
 		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
 	case tea.RawMsg:
@@ -372,12 +372,12 @@ func (m Model) look() dashboard.Look {
 	return dashboard.Screen(m.showing)
 }
 
-func (m Model) settled(b backdrop.Backdrop, afresh bool) Model {
+func (m Model) settled(b backdrop.Backdrop, afresh bool, asks ...tea.Cmd) (Model, tea.Cmd) {
 	m.backdrop = b
 	if afresh {
 		m.backdrop, m.showing = b.DrawInForce(m.pair)
 	}
-	return m
+	return m, tea.Batch(asks...)
 }
 
 func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {

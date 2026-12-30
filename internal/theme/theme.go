@@ -157,9 +157,30 @@ func (t Theme) Paints() bool {
 	return t.colours[Canvas] != nil
 }
 
+type Mode int
+
+const (
+	// AnyMode is the terminal theme's alone, as it paints no canvas.
+	AnyMode Mode = iota
+	DarkMode
+	LightMode
+)
+
+func (t Theme) Mode() Mode {
+	switch {
+	case !t.Paints():
+		return AnyMode
+	case Dark(t.colours[Canvas]):
+		return DarkMode
+	default:
+		return LightMode
+	}
+}
+
 // Suits reports whether the theme reads on a terminal with a dark, or light, background.
 func (t Theme) Suits(dark bool) bool {
-	return !t.Paints() || Dark(t.colours[Canvas]) == dark
+	mode := t.Mode()
+	return mode == AnyMode || (mode == DarkMode) == dark
 }
 
 func (t *Theme) derive() {
@@ -220,7 +241,7 @@ func (t Theme) Steps(hue color.Color) [4]color.Color {
 	if !t.Paints() {
 		return [4]color.Color{hue, hue, hue, hue}
 	}
-	return Shades(t.colours[VizDay0], hue, !Dark(t.colours[Canvas]))
+	return Shades(t.colours[VizDay0], hue, t.Mode() == LightMode)
 }
 
 func Shades(base, hue color.Color, light bool) [4]color.Color {
