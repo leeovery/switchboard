@@ -118,6 +118,7 @@ func (b Backdrop) answeredAgain(background color.Color) (Backdrop, bool) {
 	if background == nil || rgbHex(background) == b.asked.canvas && modeWhen(theme.Dark(background)) != b.asked.said {
 		return b, false
 	}
+	b.heard = true
 	return b.settle(background)
 }
 

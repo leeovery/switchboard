@@ -365,6 +365,10 @@ func (c ThemesCard) drawn(s themesSized) []drawnTheme {
 	if shown.below > 0 {
 		says(outOfView(0, shown.below, s.content, cardOut))
 	}
+	// The end of a scrolled list may leave a row spare, and the card's edge never moves.
+	for len(shown.lines) > s.room && len(drawn) < s.room {
+		says(nil)
+	}
 	return drawn
 }
 
@@ -431,7 +435,7 @@ func (c ThemesCard) keys(width int) []Key {
 }
 
 func (c ThemesCard) enterDoes() string {
-	if c.Cursor >= len(c.Rows) || c.Rows[c.Cursor].Problem != nil {
+	if c.Past || c.Cursor >= len(c.Rows) || c.Rows[c.Cursor].Problem != nil {
 		return ""
 	}
 	t := c.Rows[c.Cursor].Theme

@@ -64,9 +64,9 @@ func (b Backdrop) Dark() bool {
 	return b.dark
 }
 
-// Guessed: the terminal has yet to say, and may still.
-func (b Backdrop) Guessed() bool {
-	return b.settled && !b.heard && b.asked.at.IsZero()
+// Said: the terminal has said the mode drawn for, so it's no guess.
+func (b Backdrop) Said() bool {
+	return b.heard || b.said == modeWhen(b.dark)
 }
 
 // A background that's a canvas the screen paints may be left from an exit it

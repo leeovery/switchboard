@@ -546,7 +546,7 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case backdrop.Unanswered:
 		return m.settled(m.backdrop.NoAnswer())
 	case backdrop.SaysDark, backdrop.SaysLight:
-		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
+		return m.reported(msg)
 	case tea.RawMsg:
 		return m.onBackdrop(m.backdrop.Written(msg, m.now()))
 	case backdrop.ModeDue:

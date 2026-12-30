@@ -66,6 +66,12 @@ func (m Model) settled(b backdrop.Backdrop, afresh bool) (Model, tea.Cmd) {
 	return m.askForTheme()
 }
 
+func (m Model) reported(msg tea.Msg) (Model, tea.Cmd) {
+	m, asks := m.onBackdrop(m.backdrop.Reported(msg, m.now()))
+	m, lists := m.askForTheme()
+	return m, tea.Batch(asks, lists)
+}
+
 func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
 	m.backdrop = b
 	return m, asks
@@ -73,8 +79,7 @@ func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
 
 // themesHeld is what the watch holds of the themes, which a turn of the pool keeps.
 type themesHeld struct {
-	// asks until the terminal has said its mode or been asked for, or the user does anything
-	// first.
+	// asks until the terminal has said its mode, or the user does anything first.
 	asks    bool
 	listing listingFor
 	card    themesCard
@@ -122,7 +127,7 @@ func (m Model) askForTheme() (Model, tea.Cmd) {
 		return m, nil
 	}
 	if m.choice.Picked(m.backdrop.Dark()) {
-		m.themes.asks = m.backdrop.Guessed()
+		m.themes.asks = !m.backdrop.Said()
 		return m, nil
 	}
 	m.themes.asks = false
@@ -190,12 +195,13 @@ func (m Model) askedAfresh() (Model, tea.Cmd) {
 	if !card.asked || card.touched {
 		return m.fitThemes()
 	}
-	if m.themesAsk(card) == dashboard.AskNothing {
+	// The user never opened it, so it closes without a word.
+	if m.themesAsk(card) == dashboard.AskNothing || !m.themesFit(m.themesDrawn()) {
 		return m.themesShut(), nil
 	}
 	m = m.drawInForce()
 	m.themes.card.cursor = card.find(m.showing.Slug)
-	return m.fitThemes()
+	return m.themesFitted(), nil
 }
 
 func (m Model) themesAsk(card themesCard) dashboard.ThemesAsk {
@@ -275,6 +281,9 @@ func (c themesCard) theme() (theme.Theme, bool) {
 // What enter does is decided on the choice as it's to be, as the card says it, so pressed again
 // before the first is kept it does what the card then says.
 func (m Model) setTheme() (Model, tea.Cmd) {
+	if m.themes.card.past {
+		return m.highlighted(m.themes.card.cursor), nil
+	}
 	t, ok := m.themes.card.theme()
 	change := m.choiceToBe().ChangeFor(t)
 	if !ok || change == theme.NoChange {

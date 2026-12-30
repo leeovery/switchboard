@@ -343,11 +343,20 @@ func TestEveryRowOfAScrolledCardCanBeBroughtIntoView(t *testing.T) {
 	for _, broken := range []int{0, 3, 30} {
 		for height := 10; height <= 60; height++ {
 			c := themesCardOn("amber", theme.Choice{}, notLoading(broken)...)
-			seen := make(map[string]bool)
+			rowsOf := func(c ThemesCard) int { return len(c.card(Frame{Width: 52, Height: height}).body) }
+			seen, tall := make(map[string]bool), rowsOf(c)
 			look := func() {
-				for _, row := range unpadded(c.reads(52, height)) {
+				inView := make(map[string]bool)
+				rows := unpadded(c.reads(52, height))
+				if got := rowsOf(c); got != tall {
+					t.Fatalf("with %d broken at %d rows on %s, the card is %d rows tall, want %d as when it opened:\n%s", broken, height, c.Rows[c.Cursor].Name, got, tall, strings.Join(rows, "\n"))
+				}
+				for _, row := range rows {
 					name, _, _ := strings.Cut(row, " ")
-					seen[name] = true
+					seen[name], inView[name] = true, true
+				}
+				if on := c.Rows[c.Cursor].Name; inView[on] == c.Past {
+					t.Fatalf("with %d broken at %d rows on %s, scrolled past it: %v, it's in view: %v", broken, height, on, c.Past, inView[on])
 				}
 			}
 			last := len(c.Rows) - broken - 1
@@ -364,6 +373,10 @@ func TestEveryRowOfAScrolledCardCanBeBroughtIntoView(t *testing.T) {
 				if !seen[e.Name] {
 					t.Fatalf("with %d broken at %d rows, going down never shows %s; the last reads\n%s", broken, height, e.Name, strings.Join(c.reads(52, height), "\n"))
 				}
+			}
+			for c.Past = false; c.Cursor >= 0; c.Cursor-- {
+				c = c.Fitted(52, height)
+				look()
 			}
 		}
 	}
