@@ -33,7 +33,7 @@ const (
 func tooFast() status.Pace {
 	return status.Pace{
 		PoolID: "b2n8", PoolLabel: "Default", From: october(7, 12, 12, 0), To: october(7, 13, 12, 0),
-		Used: 0.027, CanTake: 0.0222, Until: october(11, 1, 0, 0), PercentWorth: 2,
+		Used: 0.027, Recent: new(0.03), CanTake: 0.0222, Until: october(11, 1, 0, 0), PercentWorth: 2,
 		Sessions: []status.PacedSession{
 			{ID: pacedBuild, Name: "api-build", Used: 0.0095, Worth: 1.9, ComeTo: 0.0078, Main: 0.0015, Subagents: []status.PacedSubagent{
 				{ID: "a51f03c2d4e5f6071", Used: 0.005, Worth: 1}, {ID: "b62a14d3e5f607182", Used: 0.003, Worth: 0.6},
@@ -47,7 +47,17 @@ func tooFast() status.Pace {
 }
 
 func using(used float64) func(*status.Pace) {
-	return func(p *status.Pace) { p.Used = used }
+	return func(p *status.Pace) { p.Used, p.Recent = used, new(used) }
+}
+
+// The last 20 minutes are down to 1.3% an hour, so the router asks for nothing.
+func slowing(p *status.Pace) {
+	p.Recent = new(0.013)
+	p.Sessions[0].ComeTo, p.Sessions[1].ComeTo = 0, 0
+}
+
+func fromARouterWithoutRecent(p *status.Pace) {
+	p.Recent = nil
 }
 
 // It uses 1.8% an hour, so each may go up by the same share.
@@ -77,7 +87,7 @@ func justStarted(p *status.Pace) {
 
 // A session's own part of an unknown use is unknown too.
 func unknownUse(p *status.Pace) {
-	p.Unknown, p.Used, p.PercentWorth = status.PaceTooLittleUse, 0, 0
+	p.Unknown, p.Used, p.Recent, p.PercentWorth = status.PaceTooLittleUse, 0, nil, 0
 	for i := range p.Sessions {
 		s := &p.Sessions[i]
 		s.Used, s.Main, s.ComeTo, s.Untold = 0, 0, 0, ""
@@ -193,9 +203,21 @@ docs-build  0.73 → 0.89
 77aa88bb    0.40         too new to be told
 notes       0.02         too small to be told
 `},
-		{name: "within 10%", change: using(0.024), want: `pool Default · last hour
+		{name: "slowing", change: slowing, want: `pool Default · last hour
 
-using        2.4% of an account an hour
+using        2.7% of an account an hour
+can take     2.2%, until more comes back Sun 01:00
+slowing      1.3% an hour in the last 20 minutes
+` + unadvisedSessions},
+		{name: "too fast, from a router that gives no recent use", change: fromARouterWithoutRecent, want: `pool Default · last hour
+
+using        2.7% of an account an hour
+can take     2.2%, until more comes back Sun 01:00
+ease off     to 82% of what's used, biggest first
+` + pacedSessions},
+		{name: "4% over", change: using(0.0231), want: `pool Default · last hour
+
+using        2.3% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
 on pace
 ` + unadvisedSessions},
@@ -210,7 +232,7 @@ ease off     to 82% of what's used, biggest first
 using        2.7% of an account an hour
 can take     nothing until more comes back Sun 01:00
 ` + unadvisedSessions},
-		{name: "with nothing used", change: func(p *status.Pace) { p.Used, p.Sessions = 0, nil }, want: `pool Default · last hour
+		{name: "with nothing used", change: func(p *status.Pace) { p.Used, p.Recent, p.Sessions = 0, new(0.0), nil }, want: `pool Default · last hour
 
 using        0.0% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
@@ -277,6 +299,18 @@ session      api-build
 using        0.95% of an account an hour
 on pace
 ` + parts},
+		{name: "slowing", session: pacedBuild, change: slowing, want: `
+session      api-build
+using        0.95% of an account an hour
+slowing      the pool, in the last 20 minutes
+` + parts},
+		{name: "too new, with the pool slowing", session: "77", change: slowing, want: `
+session      77aa88bb
+using        0.40% of an account an hour
+too new to be told
+
+main  0.40
+`},
 		{name: "with nothing to take", session: "0b5c6", change: ableToTakeNothing, want: `
 session      api-build
 using        0.95% of an account an hour
@@ -409,6 +443,7 @@ type pacedJSON struct {
 	To           time.Time          `json:"to"`
 	Unknown      string             `json:"unknown"`
 	Used         *float64           `json:"used"`
+	Recent       *float64           `json:"recent"`
 	CanTake      float64            `json:"can_take"`
 	Until        time.Time          `json:"until"`
 	Advice       string             `json:"advice"`
@@ -464,7 +499,7 @@ func pacedDocumentFrom(t *testing.T, deps cli.Deps, args ...string) pacedJSON {
 func TestPaceGivesTheSameFiguresAsJSON(t *testing.T) {
 	doc := pacedDocument(t, nil)
 
-	if doc.Pool != "b2n8" || doc.PoolLabel != "Default" || doc.Used == nil || *doc.Used != 0.027 || doc.CanTake != 0.0222 || doc.PercentWorth != 2 ||
+	if doc.Pool != "b2n8" || doc.PoolLabel != "Default" || doc.Used == nil || *doc.Used != 0.027 || doc.Recent == nil || *doc.Recent != 0.03 || doc.CanTake != 0.0222 || doc.PercentWorth != 2 ||
 		!doc.Until.Equal(october(11, 1, 0, 0)) || !doc.From.Equal(october(7, 12, 12, 0)) || !doc.To.Equal(october(7, 13, 12, 0)) {
 		t.Errorf("switchboard pace printed %+v, want the router's figures", doc)
 	}
@@ -506,7 +541,7 @@ func TestPaceSaysInJSONWhichSessionIsLighterAndThatNoneIsTold(t *testing.T) {
 }
 
 func TestPaceGivesNoAdviceAsJSONWhereTheTextHasNoArrow(t *testing.T) {
-	for name, change := range map[string]func(*status.Pace){"on pace": using(0.022), "unknown": unknownUse} {
+	for name, change := range map[string]func(*status.Pace){"on pace": using(0.022), "slowing": slowing, "unknown": unknownUse} {
 		t.Run(name, func(t *testing.T) {
 			doc := pacedDocument(t, change)
 			if doc.Advice != "" || doc.Scale != 0 || slices.ContainsFunc(doc.Sessions, func(s pacedSessionJSON) bool { return s.ComeTo != nil }) {
@@ -514,6 +549,9 @@ func TestPaceGivesNoAdviceAsJSONWhereTheTextHasNoArrow(t *testing.T) {
 			}
 			if known := doc.Unknown == ""; known != (doc.Used != nil) {
 				t.Errorf("switchboard pace printed used %v and unknown %q, want one or the other", doc.Used, doc.Unknown)
+			}
+			if (doc.Recent == nil) != (doc.Used == nil) {
+				t.Errorf("switchboard pace printed used %v and recent %v, want both or neither", doc.Used, doc.Recent)
 			}
 		})
 	}
@@ -647,6 +685,9 @@ api-build  $12.00  1 subagent
 
 func TestPaceSinceOfASessionSplitsItOverTheSpan(t *testing.T) {
 	doc := pacedDocumentFrom(t, spentSince(t, 0.16, nil), "--since", "09:12", "--session", "0b5c6f2e")
+	if doc.Recent != nil {
+		t.Errorf("switchboard pace --since 09:12 printed recent %v, want it left out", *doc.Recent)
+	}
 	if doc.Advice != "" || len(doc.Sessions) != 1 || doc.Sessions[0].Main.Worth != 4 || len(doc.Sessions[0].Subagents) != 1 || doc.Sessions[0].Subagents[0].Worth != 8 {
 		t.Errorf("switchboard pace --since 09:12 --session 0b5c6f2e printed %+v, want api-build's $4 of its own and $8 of its subagent, and no advice", doc)
 	}

@@ -49,6 +49,7 @@ func (p PoolRead) PaceSince(now status.Pace, in PaceSpan) Paced {
 	if risen := in.risen(sizes); !parted && risen >= pace.WorthOver-score.Tolerance && of.dollars > 0 {
 		now.PercentWorth, now.Unknown = of.dollars/risen/100, ""
 	}
+	now.Recent = nil
 	now.From, now.To = in.From.UTC(), in.To.UTC()
 	rate := func(float64) float64 { return 0 }
 	if now.Unknown == "" {

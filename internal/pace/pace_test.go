@@ -142,7 +142,7 @@ func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 	got := p.Reading()
 
 	want := Reading{
-		At: p.at, Capacity: Capacity{Rate: 2 * point, Largest: largest}, Used: 2 * point, ProWeek: dollars / point,
+		At: p.at, Capacity: Capacity{Rate: 2 * point, Largest: largest}, Used: 2 * point, Recent: 2 * point, ProWeek: dollars / point,
 		Sessions: []SessionUse{
 			{
 				ID: "api-build", Name: "Build the API", Used: 1.5 * point, Kind: SessionLongRunning, Main: 0.5 * point, Dollars: 1.5 * dollars,
@@ -160,6 +160,7 @@ func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 func rounded(r Reading) Reading {
 	round := func(v *float64) { *v = math.Round(*v*1e5) / 1e5 }
 	round(&r.Used)
+	round(&r.Recent)
 	r.ProWeek = math.Round(r.ProWeek*100) / 100
 	r.Sessions = slices.Clone(r.Sessions)
 	for i := range r.Sessions {
@@ -364,19 +365,21 @@ func TestTheVerdictStandsOnceThePoolHasLeanedOneWayForHalfAnHour(t *testing.T) {
 		spells []spell
 		want   Advice
 	}{
-		{name: "over for 30 minutes", spells: []spell{{31, 1.11}}, want: AdviceEase},
-		{name: "over for 29 minutes", spells: []spell{{30, 1.11}}},
-		{name: "over by less than the gap", spells: []spell{{60, 1.09}}},
+		{name: "over for 30 minutes", spells: []spell{{31, 1.06}}, want: AdviceEase},
+		{name: "over for 29 minutes", spells: []spell{{30, 1.06}}},
+		{name: "well over", spells: []spell{{60, 1.11}}, want: AdviceEase},
+		{name: "over by less than the gap", spells: []spell{{60, 1.04}}},
+		{name: "under by half the gap", spells: []spell{{60, 0.94}}},
 		{name: "under for 30 minutes", spells: []spell{{31, 0.89}}, want: AdviceRoom},
 		{name: "under for 29 minutes", spells: []spell{{30, 0.89}}},
 		{name: "under by less than the gap", spells: []spell{{60, 0.91}}},
-		{name: "standing over, then a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.09}}},
+		{name: "standing over, then a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.04}}},
 		{name: "standing under, then a minute inside the gap", spells: []spell{{40, 0.8}, {1, 0.91}}},
-		{name: "over for 29 minutes since a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.09}, {30, 1.2}}},
-		{name: "over for 30 minutes since a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.09}, {31, 1.2}}, want: AdviceEase},
+		{name: "over for 29 minutes since a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.04}, {30, 1.2}}},
+		{name: "over for 30 minutes since a minute inside the gap", spells: []spell{{40, 1.2}, {1, 1.04}, {31, 1.2}}, want: AdviceEase},
 		{name: "under for 29 minutes since a minute inside the gap", spells: []spell{{40, 0.8}, {1, 0.91}, {30, 0.8}}},
 		{name: "under for 30 minutes since a minute inside the gap", spells: []spell{{40, 0.8}, {1, 0.91}, {31, 0.8}}, want: AdviceRoom},
-		{name: "wobbling across the gap", spells: []spell{{20, 1.12}, {5, 1.08}, {20, 1.12}, {5, 1.08}, {20, 1.12}}},
+		{name: "wobbling across the gap", spells: []spell{{20, 1.07}, {5, 1.03}, {20, 1.07}, {5, 1.03}, {20, 1.07}}},
 		{name: "straight from over to under", spells: []spell{{40, 1.2}, {30, 0.8}}},
 		{name: "straight from over to under for 30 minutes", spells: []spell{{40, 1.2}, {31, 0.8}}, want: AdviceRoom},
 		{name: "what it can take not known", spells: []spell{{40, 1.2}, {1, none}}},
@@ -401,6 +404,100 @@ func TestTheVerdictStandsOnceThePoolHasLeanedOneWayForHalfAnHour(t *testing.T) {
 			p.checkAsk(t, "api-build", tt.want)
 		})
 	}
+}
+
+func TestAPoolLeansByItsHourAndEasesOnlyWhileItsLast20MinutesAreOverToo(t *testing.T) {
+	tests := []struct {
+		name         string
+		used, recent float64
+		want         Advice
+		slowing      bool
+	}{
+		{name: "4% over", used: 1.04, recent: 2},
+		{name: "6% over", used: 1.06, recent: 1.06, want: AdviceEase},
+		{name: "11% over", used: 1.11, recent: 1.11, want: AdviceEase},
+		{name: "over, the last 20 minutes under", used: 1.4, recent: 0.9, slowing: true},
+		{name: "over, the last 20 minutes just at what it can take", used: 1.4, recent: 1, slowing: true},
+		{name: "over, the last 20 minutes just over", used: 1.4, recent: 1.001, want: AdviceEase},
+		{name: "over, nothing used in the last 20 minutes", used: 1.4, slowing: true},
+		{name: "6% under", used: 0.94, recent: 0.94},
+		{name: "11% under", used: 0.89, recent: 0.89, want: AdviceRoom},
+		{name: "11% under, the last 20 minutes over", used: 0.89, recent: 2, want: AdviceRoom},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Leans(tt.used, tt.recent, 1); got != tt.want {
+				t.Errorf("Leans(%v, %v, 1) = %q, want %q", tt.used, tt.recent, got, tt.want)
+			}
+			if got := Slowing(tt.used, tt.recent, 1); got != tt.slowing {
+				t.Errorf("Slowing(%v, %v, 1) = %t, want %t", tt.used, tt.recent, got, tt.slowing)
+			}
+		})
+	}
+}
+
+func TestRecentUseIsTheLast20MinutesAsAnHoursRate(t *testing.T) {
+	p := play()
+	p.run(time.Hour, uses{main("api-build"): 3}, 2)
+	p.run(5*time.Minute, uses{main("api-build"): 1}, 2)
+	if got := p.Reading(); !near(got.Recent, 2.5*point) {
+		t.Errorf("Reading().Recent = %v points an hour, want 2.5, from 15 minutes at 3 and 5 at 1", got.Recent/point)
+	}
+	p.run(15*time.Minute, uses{main("api-build"): 1}, 2)
+	if got := p.Reading(); !near(got.Recent, point) {
+		t.Errorf("Reading().Recent = %v points an hour, want the 1 of the last 20 minutes", got.Recent/point)
+	}
+}
+
+// At 3 points an hour, of the 2 the pool can take, the hour passes the gap 11
+// minutes in.
+func TestABurstIsToldOfOnlyIfItGoesOn(t *testing.T) {
+	burst := func() *played {
+		p := play()
+		p.run(2*time.Hour, uses{main("api-build"): 1.9}, 2)
+		p.run(25*time.Minute, uses{main("api-build"): 3}, 2)
+		return p
+	}
+	t.Run("over by itself", func(t *testing.T) {
+		p := burst()
+		for range 60 {
+			p.run(time.Minute, uses{main("api-build"): 1}, 2)
+			p.checkAsk(t, "api-build", AdviceNone)
+		}
+	})
+	t.Run("going on", func(t *testing.T) {
+		p := burst()
+		p.run(15*time.Minute, uses{main("api-build"): 3}, 2)
+		p.checkAsk(t, "api-build", AdviceNone)
+		p.run(time.Minute, uses{main("api-build"): 3}, 2)
+		p.checkAsk(t, "api-build", AdviceEase)
+	})
+}
+
+func TestAVerdictThatStoodIsntToldOnceThePoolHasSlowed(t *testing.T) {
+	p := play()
+	p.run(3*time.Hour, uses{main("api-build"): 3}, 2)
+	if got := p.Reading().Advice; got != AdviceEase {
+		t.Fatalf("Reading().Advice = %q after three hours too fast, want %q", got, AdviceEase)
+	}
+
+	p.run(10*time.Minute, uses{main("api-build"): 0.5}, 2)
+
+	got := p.Reading()
+	if got.Used <= 2*(1+overGap)*point {
+		t.Fatalf("Reading().Used = %v points, want the hour still past the gap", got.Used/point)
+	}
+	if use := got.Sessions[0]; use.ComeTo != 0 || use.Lighter {
+		t.Errorf("Reading() has api-build %+v with the pool slowing, want it asked nothing", use)
+	}
+	p.checkAsk(t, "api-build", AdviceNone)
+
+	// The last 20 minutes are over again 4 minutes in, and the half hour runs from
+	// then.
+	p.run(33*time.Minute, uses{main("api-build"): 4.5}, 2)
+	p.checkAsk(t, "api-build", AdviceNone)
+	p.run(time.Minute, uses{main("api-build"): 4.5}, 2)
+	p.checkAsk(t, "api-build", AdviceEase)
 }
 
 func TestATellingHasThePoolsUseTheSessionsAndItsSubagents(t *testing.T) {
@@ -476,10 +573,10 @@ func TestTheBiggestUsersAreAskedToEaseFirst(t *testing.T) {
 		{name: "two over the level, the bigger by more than a quarter", long: asked{"a": 4, "b": 2}, can: 3.6, want: asked{"a": 3, "b": 1.8}},
 		{name: "three, two over the level", long: asked{"a": 3, "b": 2.5, "c": 1}, can: 5.4, want: asked{"a": 2.25, "b": 2.2, "c": lighter}},
 		{name: "one far over the rest", long: asked{"a": 10, "b": 1, "c": 0.5}, can: 5, want: asked{"a": 7.5, "b": lighter, "c": lighter}},
-		{name: "two alike, just past the gap", long: asked{"a": 1, "b": 1}, can: 1.81, want: asked{"a": 0.905, "b": 0.905}},
+		{name: "two alike, just past the gap", long: asked{"a": 1, "b": 1}, can: 1.9, want: asked{"a": 0.95, "b": 0.95}},
 		{name: "three alike", long: asked{"a": 1, "b": 1, "c": 1}, can: 2.4, want: asked{"a": 0.8, "b": 0.8, "c": 0.8}},
-		{name: "a cut of just under 5%", long: asked{"a": 3, "b": 2}, can: 3.82, want: asked{"a": 2.25, "b": lighter}},
-		{name: "a cut of 5%", long: asked{"a": 3, "b": 2}, can: 3.8, want: asked{"a": 2.25, "b": 1.9}},
+		{name: "a cut of just under 3%", long: asked{"a": 3, "b": 2}, can: 3.9, want: asked{"a": 2.25, "b": lighter}},
+		{name: "a cut of 3%", long: asked{"a": 3, "b": 2}, can: 3.88, want: asked{"a": 2.25, "b": 1.94}},
 		{name: "a new session's use, off the budget", long: asked{"a": 6, "b": 1}, late: asked{"new": 1}, can: 6.6, want: asked{"a": 4.6, "b": lighter}},
 		{name: "a new session's use, bringing the lighter one over", long: asked{"a": 2, "b": 1}, late: asked{"new": 1.5}, can: 3.3, want: asked{"a": 1.5, "b": 0.9}},
 		{name: "a small session's use, off the budget", long: asked{"a": 2, "small": 0.1}, can: 1.7, want: asked{"a": 1.6}},
@@ -521,7 +618,7 @@ func TestSomeoneIsAskedToEaseHoweverTheUseIsSpread(t *testing.T) {
 			p.used += sessions[i].Used
 		}
 		slices.SortFunc(sessions, func(a, b SessionUse) int { return cmp.Compare(b.Used, a.Used) })
-		p.capacity.Rate = p.used / (1 + gap + 1e-6)
+		p.capacity.Rate = p.used / (1 + overGap + 1e-6)
 
 		p.share(sessions)
 

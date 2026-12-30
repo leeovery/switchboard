@@ -24,8 +24,8 @@ func (p *Pool) share(sessions []SessionUse) {
 	}
 }
 
-// The biggest user is always asked: with the pool over by the gap, its cut is an
-// eleventh of its use at least, past leastCut.
+// The biggest user is always asked: with the pool over by overGap, its cut is a
+// twenty-first of its use at least, past leastCut.
 func (p *Pool) ease(long []*SessionUse) {
 	others := p.used
 	for _, s := range long {

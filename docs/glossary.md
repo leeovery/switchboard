@@ -52,8 +52,10 @@ The pool runs out when no account has room for new work. [Runway](dashboard/runw
 `switchboard status` show it after the room of the pool, such as `lasts the week, 15% to spare`.
 
 **Pace.** How fast sessions use the shared week of a pool's accounts, in percent of an account an
-hour. The pace a pool can take is the most that still lasts to every reset ahead. An even pace is
-something else: where steady use would have put a window by now, drawn as `┃`. See [Pace](pace.md).
+hour. The pace a pool can take is the most that still lasts to every reset ahead. The pool is too
+fast if the last hour is more than 5% over that and the last 20 minutes are over it too. It's too
+slow if the last hour is more than 10% under. An even pace is something else: where steady use would
+have put a window by now, drawn as `┃`. See [Pace](pace.md).
 
 **Past period.** A period that ends before today: for example `yesterday`, `last week` or
 `30 days to 1 Sep`. `<` steps back to one, and `n` goes back to now. The heading names a past

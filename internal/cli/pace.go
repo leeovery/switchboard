@@ -36,11 +36,13 @@ func newPaceCommand(a *app) *cobra.Command {
 take and last to every reset ahead, in percent of an account an hour: of the
 largest, where their plans differ. Then every session that used anything in
 the last hour, the biggest first, with what it's asked to come to while the
-pool is more than 10% off what it can take. Only a long-running session is
-asked, one that has used 0.2% of an account in each of the last two hours. Too
-fast, the biggest of them are asked to ease first, by a quarter at most, and
-one that others use more than isn't asked. With room, each is asked to go up
-by the same proportion. It asks the router, so it needs it running.
+pool is more than 5% over what it can take, or 10% under. A pool that was over,
+but whose last 20 minutes no longer are, is slowing, and asks nothing. Only a
+long-running session is asked, one that has used 0.2% of an account in each of
+the last two hours. Too fast, the biggest of them are asked to ease first, by
+a quarter at most, and one that others use more than isn't asked. With room,
+each is asked to go up by the same proportion. It asks the router, so it needs
+it running.
 
 With tell off in the config's [pace], or tell_pace off in the pool's table, no
 session is told, and pace says so under the same figures.

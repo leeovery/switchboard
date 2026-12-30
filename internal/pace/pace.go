@@ -25,8 +25,8 @@ type judgement struct {
 	capacity Capacity
 	// What a Pro week is worth in dollars, 0 while that isn't known.
 	proWeek float64
-	// In Pro weeks an hour.
-	used float64
+	// In Pro weeks an hour, over the last hour and the last RecentMinutes.
+	used, recent float64
 	// leans is which way the pool has been past the gap since since, however briefly.
 	leans Advice
 	since time.Time
@@ -140,6 +140,7 @@ func (p *Pool) Judge(c Capacity, at time.Time) {
 	p.forget()
 	p.proWeek = p.worth()
 	p.used = p.proWeeks(p.inHour(p.spent, 0))
+	p.recent = p.proWeeks(p.recentHourly())
 	if to := p.leaning(); to != p.leans {
 		p.leans, p.since = to, at
 	}
@@ -191,6 +192,11 @@ func (p *Pool) inHour(spent sums, ago minute) float64 {
 	return spent.between(to-hour, to).total()
 }
 
+func (p *Pool) recentHourly() float64 {
+	to := minuteOf(p.at)
+	return p.spent.between(to-RecentMinutes, to).total() * float64(hour) / RecentMinutes
+}
+
 func (p *Pool) proWeeks(dollars float64) float64 {
 	if p.proWeek <= 0 {
 		return 0
@@ -206,18 +212,27 @@ func (p *Pool) leaning() Advice {
 	if !p.paced() {
 		return AdviceNone
 	}
-	return Leans(p.used, p.capacity.Rate)
+	return Leans(p.used, p.recent, p.capacity.Rate)
 }
 
 // Leans judges one moment, where a session is told only of a lean that has stood.
-func Leans(used, can float64) Advice {
+func Leans(used, recent, can float64) Advice {
 	switch {
-	case used > can*(1+gap):
+	case over(used, can) && recent > can:
 		return AdviceEase
-	case used < can*(1-gap):
+	case used < can*(1-underGap):
 		return AdviceRoom
 	}
 	return AdviceNone
+}
+
+// Slowing is whether the hour was too fast, but what's recent no longer is.
+func Slowing(used, recent, can float64) bool {
+	return over(used, can) && recent <= can
+}
+
+func over(used, can float64) bool {
+	return used > can*(1+overGap)
 }
 
 func (p *Pool) advice() Advice {

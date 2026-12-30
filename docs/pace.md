@@ -36,11 +36,12 @@ to about 1.13%. `docs-build` uses less, so it carries on as it is.
 ## What happens
 
 - Switchboard works out the most the pool can take an hour and still last to every reset ahead.
-- While use is within 10% of that, a session can use far more than the others, and hears nothing.
-- If use is more than 10% over for half an hour, the biggest long-running sessions are asked to ease
-  first, by a quarter at most each time.
-- If use is more than 10% under for half an hour, every long-running session is told how far up it
-  can go.
+- While use is near that speed, a session can use far more than the others, and hears nothing.
+- If use stays more than 5% too fast for half an hour, the biggest long-running sessions are asked
+  to ease first, by a quarter at most each time. If the last 20 minutes are no longer too fast, the
+  pool is slowing by itself, and nobody is asked.
+- If use stays more than 10% too slow for half an hour, every long-running session is told how far
+  up it can go.
 - To ease off, Claude lets its running subagents finish and doesn't replace them all, or gives the
   next ones less to spend.
 - With room to spare, and a computer that isn't already busy, Claude brings forward work you've
@@ -68,14 +69,16 @@ session is told. Both keys are in [Configuration](configuration.md).
 
 ## Good to know
 
-- **The line is advice.** The router never slows or stops a session, and a session can ignore the
-  line.
-- **It's quiet.** A session hears at most once an hour, and the hook costs no tokens while it says
-  nothing. A session that's new, small or not asked to ease hears nothing.
+- **The 5% and 10% are of the hourly speed, never of a week's use.** If the pool can take 2.0% of an
+  account an hour, 5% too fast is 2.1% an hour.
+- **Pace isn't the even pace.** The white mark on the dashboard shows where steady use would be by
+  now. Pace is the most the pool can use and still last to each reset. If an account's week is about
+  to come back, pace can run ahead of even.
+- **The line is quiet, and only advice.** A session hears at most once an hour, as a turn starts or
+  after a tool runs, and can ignore it. The router never slows or stops a session, and the hook
+  costs no tokens while it says nothing.
 - **It covers the shared week only.** The 5-hour window and the week of a single model aren't part
   of pace. [Runway](dashboard/runway.md) shows those.
-- **It can't reach a session between turns.** Claude hears as a turn starts or after a tool runs, so
-  an idle session hears nothing.
 
 ## Reference
 

@@ -46,10 +46,11 @@ largest in the pool.
 | `using` | What every session used in the last hour. |
 | `can take` | The most the pool can use an hour and still last to every reset ahead, and when more comes back. |
 | `can take  nothing until …` | No account has room, and when one next does. |
-| `ease off  to 82% …` | The pool is used more than 10% too fast, and what the pool should come down to. |
+| `ease off  to 82% …` | The pool is used more than 5% too fast, and what the pool should come down to. |
+| `slowing  1.3% an hour …` | The hour was more than 5% too fast, but the last 20 minutes weren't too fast at all. Nobody is asked to ease. |
 | `room for  22% more` | The pool is used more than 10% too slowly, and how much more it can take. |
 | `room for  3 times as much` | The same, for a pool that's nearly idle. It says no more than `over 10 times as much`. |
-| `on pace` | Use is within 10% of what the pool can take. |
+| `on pace` | Use is no more than 5% too fast, and no more than 10% too slow. |
 | `telling  off …` | The [config](../configuration.md) says to tell no session in this pool. |
 
 The time after `can take` is left out if no reset in the week ahead would raise the figure.
@@ -72,8 +73,9 @@ account.
 | `too new to be told` | It used too little in the hour before last to count as long-running. |
 | `too small to be told` | It used less than 0.2% of an account in the last hour. |
 
-There are no arrows while the pool is on pace. An arrow shows as soon as the pool leaves its pace.
-Claude is told only once that has lasted half an hour.
+There are no arrows while the pool is on pace or slowing. An arrow shows as soon as the pool is too
+fast or too slow. Claude is told only once that has lasted half an hour. If the pool slows for even
+a minute, the half hour starts again.
 
 If the pool is used too fast, the biggest users are asked to ease first:
 
@@ -81,7 +83,7 @@ If the pool is used too fast, the biggest users are asked to ease first:
 - The long-running sessions share the rest. Those that use the most are cut to one level, and those
   under that level aren't asked.
 - No session is asked for more than a quarter less at a time.
-- A session whose cut would be under 5% isn't asked.
+- A session whose cut would be under 3% isn't asked.
 
 If the pool has room, every long-running session is told it can go up by the same proportion.
 
@@ -102,6 +104,7 @@ main      0.25
 
 `main` is the conversation itself. Each other line is a subagent, by the start of the id Claude Code
 gives it. A session that isn't asked says `others use more, so not asked` in place of `ease off`.
+While the pool is slowing, it says `slowing  the pool, in the last 20 minutes`.
 
 Name the session by its id, or by as much of it as is unique among the sessions that used
 anything in the last two hours. Without `--pool`, `pace` finds the session in whatever pool it's in.

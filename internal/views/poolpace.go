@@ -24,11 +24,13 @@ type PoolPace struct {
 	To      time.Time          `json:"to,omitzero"`
 	Unknown status.PaceUnknown `json:"unknown,omitempty"`
 	// nil while Unknown.
-	Used    *float64  `json:"used,omitempty"`
+	Used *float64 `json:"used,omitempty"`
+	// As status.Pace has it.
+	Recent  *float64  `json:"recent,omitempty"`
 	CanTake float64   `json:"can_take"`
 	Until   time.Time `json:"until,omitzero"`
-	// How the last hour stands now, where the hook goes by how it has stood for half an hour. "" on
-	// pace, over a longer span, and if the pool can take nothing.
+	// How the pool stands now, where the hook goes by how it has stood for half an hour. "" on pace,
+	// while slowing, over a longer span, and if the pool can take nothing.
 	Advice pace.Advice `json:"advice,omitempty"`
 	// CanTake over Used, 0 without Advice or with nothing used.
 	Scale        float64 `json:"scale,omitzero"`
@@ -38,6 +40,7 @@ type PoolPace struct {
 	Sessions []PaceSession `json:"sessions"`
 
 	lastHour bool
+	slowing  bool
 	// Sessions hold the one asked for alone, so Facts and Rows are of it.
 	one bool
 }
@@ -93,9 +96,11 @@ func (p Paced) shown() PoolPace {
 	if p.Unknown != "" {
 		return shown
 	}
-	shown.Used = &p.Used
+	shown.Used, shown.Recent = &p.Used, p.Recent
 	if shown.lastHour && p.CanTake > 0 {
-		shown.Advice = pace.Leans(p.Used, p.CanTake)
+		recent := *cmp.Or(p.Recent, &p.Used)
+		shown.Advice = pace.Leans(p.Used, recent, p.CanTake)
+		shown.slowing = pace.Slowing(p.Used, recent, p.CanTake)
 	}
 	if shown.Advice != pace.AdviceNone && p.Used > 0 {
 		shown.Scale = p.CanTake / p.Used
@@ -199,6 +204,8 @@ func (p PoolPace) poolFacts(now time.Time) []PaceFact {
 		facts = append(facts, PaceFact{"room for", "all of it"})
 	case p.Advice == pace.AdviceRoom:
 		facts = append(facts, PaceFact{"room for", p.more()})
+	case p.slowing:
+		facts = append(facts, PaceFact{"slowing", prose.PercentTenths(*p.Recent) + " an hour in the " + recentSpan()})
 	case p.onPace():
 		facts = append(facts, PaceFact{"on pace", ""})
 	}
@@ -217,7 +224,11 @@ func (p PoolPace) more() string {
 }
 
 func (p PoolPace) onPace() bool {
-	return p.lastHour && p.Used != nil && p.CanTake > 0 && p.Advice == pace.AdviceNone
+	return p.lastHour && p.Used != nil && p.CanTake > 0 && p.Advice == pace.AdviceNone && !p.slowing
+}
+
+func recentSpan() string {
+	return "last " + prose.Counted(pace.RecentMinutes, "minute")
 }
 
 const anHour = " of an account an hour"
@@ -339,6 +350,8 @@ func (p PoolPace) sessionFacts(now time.Time) []PaceFact {
 		facts = append(facts, PaceFact{s.note() + ", so not asked", ""})
 	case s.Untold != "":
 		facts = append(facts, PaceFact{s.note(), ""})
+	case p.slowing:
+		facts = append(facts, PaceFact{"slowing", "the pool, in the " + recentSpan()})
 	case p.onPace():
 		facts = append(facts, PaceFact{"on pace", ""})
 	}

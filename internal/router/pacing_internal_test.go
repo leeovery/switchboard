@@ -425,6 +425,24 @@ func TestASessionIsToldThatTheresRoom(t *testing.T) {
 	})
 }
 
+func TestASessionIsToldNothingOnceItsPoolHasSlowedByItself(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newPacedWorld(t, onlyWork, nil)
+		w.work(3*time.Hour, asks{{apiBuild, "a1"}: 2})
+		if stood, _ := w.state.paces.reading(""); stood.Advice != pace.AdviceEase {
+			t.Fatalf("the verdict is %q three hours in, want it standing at %q", stood.Advice, pace.AdviceEase)
+		}
+
+		w.work(22*time.Minute, asks{mainOf(apiBuild): 0.3})
+
+		w.checkUntold(apiBuild, "the pool has slowed")
+		p := w.pace("")
+		if p.Recent == nil || !about(*p.Recent, 0.003, 0.1) || p.Used < 2*p.CanTake || len(p.Sessions) != 1 || p.Sessions[0].ComeTo != 0 {
+			t.Errorf("the pace is %+v, want the hour well over, the last 20 minutes at 0.3%% an hour, and nothing asked", p)
+		}
+	})
+}
+
 func TestARestartTakesUpWhatThePoolsUsedAndCountsNothingTwice(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newPacedWorld(t, onlyWork, nil)
@@ -593,9 +611,9 @@ func TestATellingsHourRunsOnThroughASleep(t *testing.T) {
 	if _, ok := w.told(apiBuild); !ok {
 		t.Fatal("api-build was told nothing three hours in")
 	}
-	w.work(20*time.Minute, uses)
+	// The sleep starts the half hour a verdict must stand again.
 	clock.sleep(20 * time.Minute)
-	w.work(19*time.Minute, uses)
+	w.work(39*time.Minute, uses)
 	w.checkUntold(apiBuild, "it was told 59 minutes ago, 20 of them asleep")
 	w.work(time.Minute, uses)
 	if _, ok := w.told(apiBuild); !ok {

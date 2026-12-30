@@ -111,7 +111,8 @@ print nothing if it hasn't, so an ordinary tool call adds no tokens.
 
 | If | `switchboard hook claude-code` prints |
 |---|---|
-| The pool has been more than 10% too fast for half an hour | The line below, once an hour while that lasts, to the biggest users |
+| The pool has been more than 5% too fast for half an hour, and its last 20 minutes are too fast as well | The line below, once an hour while that lasts, to the biggest users |
+| The last hour was too fast, but the last 20 minutes weren't | Nothing |
 | The pool is too fast, but other sessions use more | Nothing |
 | The pool has been more than 10% too slow for half an hour | The line, saying there's room, once until the pace has come back |
 | The session isn't long-running, or didn't start through switchboard | Nothing |
