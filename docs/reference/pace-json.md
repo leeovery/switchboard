@@ -34,6 +34,7 @@ Every worth is in US dollars, at API prices.
 | `advice` | string | `ease` or `room`. Left out while the pool is on pace, and with `--since`. |
 | `scale` | number | What to multiply use by: `can_take` over `used`. Left out without `advice`. |
 | `percent_worth` | number | What 1% of the largest account's week is worth. |
+| `told` | boolean | `false` if the [config](../configuration.md) says to tell no session in the pool. Left out otherwise. |
 | `sessions` | list of objects | Each session that used anything, biggest first. |
 
 - **`unknown` is `starting`** just after the router starts, while it reads what was used before.
@@ -49,10 +50,14 @@ Every worth is in US dollars, at API prices.
 | `session` | string | The whole id of the session. |
 | `name` | string | The [session name](../glossary.md). Left out if it has none. |
 | `used` and `worth` | number | What it used, and what that was worth. |
-| `come_to` | number | What it's asked to come to. Only with `advice`, on a long-running session. |
-| `untold` | string | Why it's never told: `new` or `small`. Left out for a long-running session, and with `--since`. |
+| `come_to` | number | What it's asked to come to. Only with `advice`, on a long-running session that's asked. |
+| `untold` | string | Why it's asked nothing: `new`, `small` or `lighter`. Left out if it's asked, on pace, and with `--since`. |
 | `main` | object | The part of the conversation itself, as `{used, worth}`. |
 | `subagents` | list of objects | The part of each subagent, as `{id, used, worth}`, biggest first. |
+
+- **`untold` is `lighter`** on a long-running session while the pool is used too fast but others use
+  more.
+- **`come_to`** is there with `told` `false` too, though the session doesn't hear it.
 
 While `unknown` is there, each `used` is `0` and only `worth` counts.
 

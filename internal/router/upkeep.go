@@ -13,8 +13,8 @@ import (
 const watchEvery = 3 * time.Second
 
 // upkeep looks at what the router was started from. It takes up the token
-// files, the pools, the folder to export into and the accounts record as it
-// runs. The rest of the config, the binary and the time zone take a restart.
+// files, the pools, the folder to export into, which pools' sessions are told
+// of their pace and the accounts record as it runs. The rest of the config, the binary and the time zone take a restart.
 type upkeep struct {
 	every    time.Duration
 	tokens   *tokenFiles
@@ -24,6 +24,7 @@ type upkeep struct {
 	pools   *membership
 	heal    *poolHealer
 	exports *exports
+	pacing  *pacing
 	// Followed until the config file makes another valid config.
 	started      config.Accounts
 	startedPools config.Pools
@@ -32,7 +33,7 @@ type upkeep struct {
 	lookedOnce   sync.Once
 }
 
-func newUpkeep(cfg Config, as accounts, state *state, changes *changes, primer *primer, inFlight *inFlight, wakes *wakes, exports *exports, record *accountsRecord, emit func(Event)) *upkeep {
+func newUpkeep(cfg Config, as accounts, state *state, changes *changes, primer *primer, inFlight *inFlight, wakes *wakes, exports *exports, pacing *pacing, record *accountsRecord, emit func(Event)) *upkeep {
 	replan := func() {}
 	if primer != nil {
 		replan = primer.replan
@@ -61,6 +62,7 @@ func newUpkeep(cfg Config, as accounts, state *state, changes *changes, primer *
 		pools:        state.pools,
 		heal:         newPoolHealer(cfg),
 		exports:      exports,
+		pacing:       pacing,
 		started:      cfg.Accounts,
 		startedPools: cfg.Pools,
 		record:       record,
@@ -100,6 +102,9 @@ func (u *upkeep) look() {
 	u.pools.follow(accounts, pools)
 	if e, changed := u.restarts.configuredExport(); changed {
 		u.exports.configure(e)
+	}
+	if p, changed := u.restarts.configuredPace(); changed {
+		u.pacing.configure(p)
 	}
 	u.keepRecord()
 	u.lookedOnce.Do(func() { close(u.looked) })

@@ -45,7 +45,8 @@ curl -s --unix-socket control.sock \
   refused, until that account's backoff ends.
 - **`POST /pace/told`** counts what it answers as told, so asking takes the session's turn. `until`
   is when you stop waiting for the answer, in Unix milliseconds. Without one still to come, the
-  answer is always a 204, and nothing counts as told.
+  answer is always a 204, and nothing counts as told. A session asked nothing gets a 204 too: one
+  that others use more than while the pool is too fast, or any in a pool the config tells nothing.
 - **`GET /stream`** names the `pool` of each request, by id, if the config has pools.
 - **`POST /restart`** refuses with a 409, saying why, if the router can't restart.
 

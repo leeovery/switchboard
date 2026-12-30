@@ -125,6 +125,8 @@ type Config struct {
 	// nil digests nothing.
 	Digester ledger.Digester
 	Export   config.Export
+	// A change to it is taken up without a restart. The zero Pace tells no session.
+	Pace config.Pace
 	// nil knows of none.
 	HomeDir  func() (string, error)
 	Listen   string
@@ -260,6 +262,7 @@ func New(cfg Config) (*Router, error) {
 	stream := newStream(cfg.Now)
 	requests := newRequestLedger(cfg.Ledger, ledger.CapsOf(cfg.Accounts, cfg.Policy.Shared), cfg.Digester, cfg.Now)
 	pacing := newPacing(state, sessions, requests, cfg.Policy, cfg.Now, emit)
+	pacing.configure(cfg.Pace)
 	history.pruning, history.held = requests.summariseBeforePrune, moving.holds
 	moving.released = func() {
 		requests.roundAgain()
@@ -317,7 +320,7 @@ func New(cfg Config) (*Router, error) {
 	pools.swapped = r.repool
 	r.file.emit = emit
 	r.exports = newExports(cfg, r.tendHistory, r.restartComing, r.moving.owed)
-	r.upkeep = newUpkeep(cfg, accounts, state, changes, primer, inFlight, awake, r.exports, newAccountsRecord(cfg, accounts, moving.idsOwed), emit)
+	r.upkeep = newUpkeep(cfg, accounts, state, changes, primer, inFlight, awake, r.exports, pacing, newAccountsRecord(cfg, accounts, moving.idsOwed), emit)
 	return r, nil
 }
 

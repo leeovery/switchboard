@@ -69,6 +69,7 @@ The router looks at the config every 3 seconds:
 |---|---|
 | A pool, or which pool an account is in | Taken up within about 3 seconds. |
 | `[export] dir` | Taken up within about 3 seconds. The next export goes to the new folder. |
+| `[pace] tell`, or `tell_pace` in a pool | Taken up within about 3 seconds. |
 | Removing an account | Within about 3 seconds, sessions still on its token count as those of the primary in its pool. |
 | `when_router_down` | Taken up by the next `claude` you start. |
 | `week_starts`, `[usage] by` or `[prices]` | Taken up by the next command you run, and when the dashboard next opens. |
@@ -177,11 +178,13 @@ router makes the first pool, labelled `Default`, as it moves your record onto po
 | `id` | Written by switchboard | Names the pool in commands and records. Don't edit it. |
 | `label` | The id | What screens show, at most 100 characters. |
 | `dirs` | None (unfenced) | The folders the pool is fenced to. |
+| `tell_pace` | What `[pace] tell` says | Whether the long-running sessions of this pool are told of its pace. |
 
 - **`id`** has `# do not edit` written beside it, the same as an account's.
 - **`label`** is kept unique by `pool add` and `pool edit`, ignoring case.
 - **`dirs`** holds absolute paths, or paths starting `~/`. A session started under one of them, or
   in a git worktree of a repository there, uses only this pool.
+- **`tell_pace`** is `true` or `false`, and wins over `[pace] tell` for this pool.
 - Write `dirs` on one line. `pool edit --dirs` can't change an array written across lines.
 
 Switchboard checks these rules as it loads the config:
@@ -235,6 +238,22 @@ What the record holds is on [Your record](your-record.md).
 - Each Mac writes into a folder of its own inside `dir`.
 
 How to use the export for backups and a second Mac is on [Backups and a new Mac](several-macs.md).
+
+## Pace: `[pace]`
+
+```toml
+[pace]
+# no session is told to ease off or do more
+tell = false
+```
+
+| Key | Default | What it does |
+|---|---|---|
+| `tell` | `true` | Tells long-running sessions when their pool is used too fast or has room. |
+
+To choose for one pool, set `tell_pace` in its `[[pool]]` table. With telling off, the router still
+judges each pool, so [`switchboard pace`](commands/pace.md) shows the same figures. What a session
+is told is on [Pace](pace.md).
 
 ## Usage: `[usage]`
 

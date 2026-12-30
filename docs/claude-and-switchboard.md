@@ -40,8 +40,8 @@ switchboard pin q4tx \
 - Claude names accounts to you by their labels, such as `work`, and gives commands the ids.
 - When you ask for a long job paced to a reset, Claude works through it by the rate and run-out
   that switchboard reports.
-- While a pool is used too fast or too slowly, Claude in each long-running session is told, at most
-  once an hour, and what to come to. See [Pace](pace.md).
+- While a pool is used too fast, Claude in the biggest long-running sessions is asked to ease off, at
+  most once an hour. If there's room, each long-running session is told so. See [Pace](pace.md).
 - Claude looks back with `sessions`, `requests`, `history` and `events`. It sees your sessions,
   their requests and what they were worth at API prices.
 - When you ask, Claude pins new sessions to an account, moves running sessions there, or moves one

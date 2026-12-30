@@ -79,9 +79,11 @@ and they work once it's done.
 - To see how fast the pool is used against the most it can take, run `switchboard pace`: its use
   over the last hour, `used`, and what it `can_take`, each a share of its largest account an hour,
   and every session that used anything. While the pool is more than 10% off what it can take,
-  `advice` says which way, `ease` or `room`, and each long-running session has `come_to`, its share
-  of what the pool can take. On pace, neither is there. `--session <id>` splits one session by
-  subagent, and `--since` shows who used what over longer. See Pace, below.
+  `advice` says which way, `ease` or `room`, and each long-running session asked has `come_to`,
+  where to head, not a limit; one not asked to ease, as others use more, is `untold` as `lighter`.
+  On pace, none is there. `told` is `false` where the config has sessions told nothing.
+  `--session <id>` splits one session by subagent, and `--since` shows who used what over longer.
+  See Pace, below.
 - `switchboard usage` is the user's printout of every account's windows, and `switchboard dashboard`
   their live dashboard, of one pool: the pool the verbs act on, or with `--pool <id>` that pool,
   `P` turning to the next. Point the user to them when they want to look, rather than running them;
@@ -100,8 +102,8 @@ and they work once it's done.
 Pace: the sessions of a pool share its accounts' weeks, and the aim is to use every week in full by
 its reset, with never a time when nothing has room. While the pool is used too fast or too slowly, a
 hook gives a long-running session a line that starts `Switchboard: the pool is being used at`, at
-most once an hour. It says what this session used, and what to come to, and every long-running
-session is asked for the same proportion.
+most once an hour. It says what this session used, and what to come to. Too fast, the biggest users
+are asked first, for a quarter less at most each time; on pace, using more than the others is fine.
 
 - To ease off, let the subagents that are running finish and don't replace them all, or make the
   next ones cheaper, with a smaller model or lower effort. Never stop work halfway.

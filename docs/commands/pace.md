@@ -10,11 +10,11 @@ last hour
 
 using        2.7% of an account an hour
 can take     2.2%, until more comes back Sun 01:00
-ease off     to 82% of what's being used
+ease off     to 82% of what's used, biggest first
 
-api-build   0.95 → 0.78  6 subagents
-docs-build  0.73 → 0.60
-web         0.40         too new to be told
+api-build   1.50 → 1.13  2 subagents
+docs-build  0.73         others use more
+web         0.45         too new to be told
 notes       0.02         too small to be told
 ```
 
@@ -46,10 +46,11 @@ largest in the pool.
 | `using` | What every session used in the last hour. |
 | `can take` | The most the pool can use an hour and still last to every reset ahead, and when more comes back. |
 | `can take  nothing until …` | No account has room, and when one next does. |
-| `ease off  to 82% …` | The pool is used more than 10% too fast, and what to come down to. |
+| `ease off  to 82% …` | The pool is used more than 10% too fast, and what the pool should come down to. |
 | `room for  22% more` | The pool is used more than 10% too slowly, and how much more it can take. |
 | `room for  3 times as much` | The same, for a pool that's nearly idle. It says no more than `over 10 times as much`. |
 | `on pace` | Use is within 10% of what the pool can take. |
+| `telling  off …` | The [config](../configuration.md) says to tell no session in this pool. |
 
 The time after `can take` is left out if no reset in the week ahead would raise the figure.
 
@@ -65,13 +66,24 @@ account.
 
 | Mark | Meaning |
 |---|---|
-| `0.95 → 0.78` | A long-running session, and what it's asked to come to. |
-| `6 subagents` | How many of its subagents used anything in the hour. |
+| `1.50 → 1.13` | A long-running session, and what it's asked to come to. |
+| `others use more` | A long-running session that isn't asked to ease. |
+| `2 subagents` | How many of its subagents used anything in the hour. |
 | `too new to be told` | It used too little in the hour before last to count as long-running. |
 | `too small to be told` | It used less than 0.2% of an account in the last hour. |
 
 There are no arrows while the pool is on pace. An arrow shows as soon as the pool leaves its pace.
 Claude is told only once that has lasted half an hour.
+
+If the pool is used too fast, the biggest users are asked to ease first:
+
+- What the new and small sessions used comes off what the pool can take.
+- The long-running sessions share the rest. Those that use the most are cut to one level, and those
+  under that level aren't asked.
+- No session is asked for more than a quarter less at a time.
+- A session whose cut would be under 5% isn't asked.
+
+If the pool has room, every long-running session is told it can go up by the same proportion.
 
 ## One session: `--session`
 
@@ -80,16 +92,18 @@ $ switchboard pace --session 0b5c6f2e
 last hour
 
 session      api-build
-using        0.95% of an account an hour
-ease off     to 0.78%
+using        1.50% of an account an hour
+ease off     to 1.13%
 
-a51f03c2  0.50
-b62a14d3  0.30
-main      0.15
+a51f03c2  0.80
+b62a14d3  0.45
+main      0.25
 ```
 
 `main` is the conversation itself. Each other line is a subagent, by the start of the id Claude Code
-gives it. Name the session by its id, or by as much of it as is unique among the sessions that used
+gives it. A session that isn't asked says `others use more, so not asked` in place of `ease off`.
+
+Name the session by its id, or by as much of it as is unique among the sessions that used
 anything in the last two hours. Without `--pool`, `pace` finds the session in whatever pool it's in.
 
 ## Longer than an hour: `--since`

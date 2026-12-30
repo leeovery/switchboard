@@ -1,6 +1,7 @@
 package pace
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -144,7 +145,7 @@ func TestUseIsOverTheLastHourByPoolSessionAndSubagent(t *testing.T) {
 		At: p.at, Capacity: Capacity{Rate: 2 * point, Largest: largest}, Used: 2 * point, ProWeek: dollars / point,
 		Sessions: []SessionUse{
 			{
-				ID: "api-build", Name: "Build the API", Used: 1.5 * point, Kind: SessionLongRunning, ComeTo: 1.5 * point, Main: 0.5 * point, Dollars: 1.5 * dollars,
+				ID: "api-build", Name: "Build the API", Used: 1.5 * point, Kind: SessionLongRunning, Main: 0.5 * point, Dollars: 1.5 * dollars,
 				Subagents: []SubagentUse{{ID: "a2", Dollars: 0.6 * dollars, Used: 0.6 * point}, {ID: "a1", Dollars: 0.4 * dollars, Used: 0.4 * point}},
 			},
 			{ID: "docs-build", Dollars: 0.3 * dollars, Used: 0.3 * point, Kind: SessionNew, Subagents: []SubagentUse{{ID: "b1", Dollars: 0.3 * dollars, Used: 0.3 * point}}},
@@ -314,8 +315,8 @@ func TestALongRunningSessionUsedEnoughInEachOfTheLastTwoHours(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			p := play()
-			p.run(time.Hour, uses{main("docs-build"): 3, main("api-build"): tt.before}, 1)
-			p.run(time.Hour, uses{main("docs-build"): 3, main("api-build"): tt.last}, 1)
+			p.run(time.Hour, uses{main("docs-build"): 3, main("api-build"): tt.before}, 20)
+			p.run(time.Hour, uses{main("docs-build"): 3, main("api-build"): tt.last}, 20)
 
 			i := slices.IndexFunc(p.Reading().Sessions, func(s SessionUse) bool { return s.ID == "api-build" })
 			if i < 0 {
@@ -417,7 +418,7 @@ func TestATellingHasThePoolsUseTheSessionsAndItsSubagents(t *testing.T) {
 		name      string
 		got, want float64
 	}{
-		{"PoolUsed", got.PoolUsed, 4}, {"Capacity.Rate", got.Capacity.Rate, 2}, {"Used", got.Used, 2}, {"ComeTo", got.ComeTo, 1},
+		{"PoolUsed", got.PoolUsed, 4}, {"Capacity.Rate", got.Capacity.Rate, 2}, {"Used", got.Used, 2}, {"ComeTo", got.ComeTo, 1.5},
 		{"Lowest", got.Lowest, 0.2}, {"Highest", got.Highest, 0.8},
 	}
 	for _, f := range figures {
@@ -445,37 +446,116 @@ func TestAJudgementOverTwoMinutesOldIsntTold(t *testing.T) {
 	}
 }
 
-func TestEverySessionIsToldTheSameProportion(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		can  float64
-		want float64
-	}{
-		{name: "to ease", can: 2, want: 0.5},
-		{name: "of room", can: 6, want: 1.5},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			p := play()
-			p.run(3*time.Hour, uses{main("api-build"): 3, {"docs-build", "b1"}: 1}, tt.can)
+func TestRoomIsGivenToEveryLongRunningSessionInTheSameProportion(t *testing.T) {
+	p := play()
+	p.run(3*time.Hour, uses{main("api-build"): 3, {"docs-build", "b1"}: 1}, 6)
 
-			for _, session := range []string{"api-build", "docs-build"} {
-				if got, ok := p.ask(session); !ok || !near(got.ComeTo/got.Used, tt.want) {
-					t.Errorf("Ask(%q) = %+v, %t, want it to come to %v of its use", session, got, ok, tt.want)
+	for _, session := range []string{"api-build", "docs-build"} {
+		if got, ok := p.ask(session); !ok || !near(got.ComeTo/got.Used, 1.5) {
+			t.Errorf("Ask(%q) = %+v, %t, want it to come to half as much again", session, got, ok)
+		}
+	}
+}
+
+// Of what the pool can take, the sessions that aren't long-running keep all they
+// used, and the long-running ones are cut from the most down to share the rest.
+func TestTheBiggestUsersAreAskedToEaseFirst(t *testing.T) {
+	type asked map[string]float64
+	const lighter = 0
+	tests := []struct {
+		name string
+		// Each session's points an hour: long for three hours, late in the last alone.
+		long, late asked
+		can        float64
+		want       asked
+	}{
+		{name: "one session", long: asked{"a": 2}, can: 1.8, want: asked{"a": 1.8}},
+		{name: "one session, a quarter less at most", long: asked{"a": 2}, can: 1, want: asked{"a": 1.5}},
+		{name: "two, one within its share", long: asked{"a": 3, "b": 1}, can: 3.5, want: asked{"a": 2.5, "b": lighter}},
+		{name: "two over the level", long: asked{"a": 2.2, "b": 2}, can: 3.6, want: asked{"a": 1.8, "b": 1.8}},
+		{name: "two over the level, the bigger by more than a quarter", long: asked{"a": 4, "b": 2}, can: 3.6, want: asked{"a": 3, "b": 1.8}},
+		{name: "three, two over the level", long: asked{"a": 3, "b": 2.5, "c": 1}, can: 5.4, want: asked{"a": 2.25, "b": 2.2, "c": lighter}},
+		{name: "one far over the rest", long: asked{"a": 10, "b": 1, "c": 0.5}, can: 5, want: asked{"a": 7.5, "b": lighter, "c": lighter}},
+		{name: "two alike, just past the gap", long: asked{"a": 1, "b": 1}, can: 1.81, want: asked{"a": 0.905, "b": 0.905}},
+		{name: "three alike", long: asked{"a": 1, "b": 1, "c": 1}, can: 2.4, want: asked{"a": 0.8, "b": 0.8, "c": 0.8}},
+		{name: "a cut of just under 5%", long: asked{"a": 3, "b": 2}, can: 3.82, want: asked{"a": 2.25, "b": lighter}},
+		{name: "a cut of 5%", long: asked{"a": 3, "b": 2}, can: 3.8, want: asked{"a": 2.25, "b": 1.9}},
+		{name: "a new session's use, off the budget", long: asked{"a": 6, "b": 1}, late: asked{"new": 1}, can: 6.6, want: asked{"a": 4.6, "b": lighter}},
+		{name: "a new session's use, bringing the lighter one over", long: asked{"a": 2, "b": 1}, late: asked{"new": 1.5}, can: 3.3, want: asked{"a": 1.5, "b": 0.9}},
+		{name: "a small session's use, off the budget", long: asked{"a": 2, "small": 0.1}, can: 1.7, want: asked{"a": 1.6}},
+		{name: "use of no session, off the budget", long: asked{"a": 2, "": 0.5}, can: 2.2, want: asked{"a": 1.7}},
+		{name: "others using all the pool can take", long: asked{"a": 2, "b": 0.5}, late: asked{"new": 3}, can: 2, want: asked{"a": 1.5, "b": 0.375}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, use := play(), make(uses)
+			for session, points := range tt.long {
+				use[main(session)] = points
+			}
+			p.run(2*time.Hour, use, tt.can)
+			for session, points := range tt.late {
+				use[main(session)] = points
+			}
+			p.run(time.Hour, use, tt.can)
+
+			for _, s := range p.Reading().Sessions {
+				want, long := tt.want[s.ID]
+				if !near(s.ComeTo, want*point) || s.Lighter != (long && want == lighter) {
+					t.Errorf("Reading() has %s come to %v points an hour, lighter %t, want %v", s.ID, s.ComeTo/point, s.Lighter, want)
+				}
+				if told, ok := p.ask(s.ID); ok != (want > 0) || told.ComeTo != s.ComeTo {
+					t.Errorf("Ask(%q) = %+v, %t, want told what Reading() has, %v", s.ID, told, ok, s.ComeTo/point)
 				}
 			}
 		})
 	}
 }
 
-func TestANewSessionBringsWhatTheOthersComeToDown(t *testing.T) {
-	p := play()
-	p.run(3*time.Hour, uses{main("api-build"): 3}, 2)
-	before, _ := p.ask("api-build")
-	p.run(time.Hour, uses{main("api-build"): 3, main("docs-build"): 1}, 2)
-	after, _ := p.ask("api-build")
+func TestSomeoneIsAskedToEaseHoweverTheUseIsSpread(t *testing.T) {
+	spread := rand.New(rand.NewPCG(3, 4))
+	for range 2000 {
+		p := Pool{leans: AdviceEase}
+		sessions := make([]SessionUse, 1+spread.IntN(12))
+		for i := range sessions {
+			sessions[i] = SessionUse{Kind: SessionLongRunning, Used: 0.02 + spread.ExpFloat64()}
+			p.used += sessions[i].Used
+		}
+		slices.SortFunc(sessions, func(a, b SessionUse) int { return cmp.Compare(b.Used, a.Used) })
+		p.capacity.Rate = p.used / (1 + gap + 1e-6)
 
-	if !near(before.ComeTo, 2*point) || !near(after.ComeTo, 1.5*point) {
-		t.Errorf("api-build comes to %v points an hour, then %v beside a new session, want 2, then 1.5", before.ComeTo/point, after.ComeTo/point)
+		p.share(sessions)
+
+		if most := sessions[0]; most.ComeTo <= 0 || most.Lighter {
+			t.Fatalf("share() leaves the biggest user of %+v unasked, of a pool that can take %v", sessions, p.capacity.Rate)
+		}
+	}
+}
+
+func TestALighterSessionIsNeverAskedForOneThatIgnoresTheLine(t *testing.T) {
+	p, use := play(), uses{main("api-build"): 5, main("docs-build"): 1}
+	p.run(3*time.Hour, use, 4)
+	for range 6 {
+		if told, ok := p.ask("api-build"); !ok || !near(told.ComeTo, 3.75*point) {
+			t.Errorf("at %v, Ask() = %+v, %t for the session that ignores it, want it told again to come to 3.75 points", p.at, told, ok)
+		}
+		p.checkAsk(t, "docs-build", AdviceNone)
+		p.run(time.Hour, use, 4)
+	}
+	use[main("docs-build")] = 5
+	p.run(time.Hour, use, 4)
+	p.checkAsk(t, "docs-build", AdviceEase)
+}
+
+func TestATellingSaysWhereTheSessionStandsAmongTheLongRunningOnes(t *testing.T) {
+	p, use := play(), uses{main("a"): 3, main("b"): 2.8, main("c"): 1}
+	p.run(2*time.Hour, use, 5)
+	use[main("new")] = 6
+	p.run(time.Hour, use, 5)
+
+	for i, session := range []string{"a", "b", "c"} {
+		if told, ok := p.ask(session); !ok || told.Rank != i+1 || told.LongRunning != 3 {
+			t.Errorf("Ask(%q) = %+v, %t, want it number %d of 3, the new session left out", session, told, ok, i+1)
+		}
 	}
 }
 
@@ -528,9 +608,10 @@ func TestTheHourBetweenTellingsHoldsWhicheverKindTheyAre(t *testing.T) {
 
 func TestASessionNotToldIsntCountedAsTold(t *testing.T) {
 	p := play()
-	p.run(3*time.Hour, uses{main("docs-build"): 3}, 2)
+	p.run(3*time.Hour, uses{main("docs-build"): 3, main("api-build"): 1}, 3)
 	p.checkAsk(t, "nobody", AdviceNone)
-	p.run(119*time.Minute, uses{main("docs-build"): 3, main("api-build"): 1}, 2)
+	p.checkAsk(t, "api-build", AdviceNone)
+	p.run(30*time.Minute, uses{main("docs-build"): 3, main("api-build"): 3}, 3)
 	p.checkAsk(t, "api-build", AdviceEase)
 }
 

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -93,6 +94,8 @@ type pacedWorld struct {
 	up  *weekUpstream
 	// The account a session is pinned to, if any.
 	on map[string]string
+	// The sessions started in Acme, on its primary's token.
+	inAcme map[string]bool
 	// pass lets time by, each pool judged as it does.
 	pass func(time.Duration)
 	stop func()
@@ -126,7 +129,7 @@ func newSteppedWorld(t *testing.T, now func() time.Time, pass func(time.Duration
 func pacedWorldOn(t *testing.T, now func() time.Time, accounts config.Accounts, pools config.Pools) *pacedWorld {
 	t.Helper()
 	cfg := testConfig(now, &stubProber{}, poolTokens.Read)
-	cfg.Accounts, cfg.Pools, cfg.StateDir = slices.Clone(accounts), pools, t.TempDir()
+	cfg.Accounts, cfg.Pools, cfg.StateDir, cfg.Pace = slices.Clone(accounts), pools, t.TempDir(), config.Pace{Tell: true}
 	week := quota.Window{Key: "7d", Utilization: 0.4, ResetsAt: now().Add(100 * time.Hour)}
 	up := &weekUpstream{now: now, weeks: make(map[string]quota.Window), asks: make(asks)}
 	for i := range cfg.Accounts {
@@ -135,7 +138,7 @@ func pacedWorldOn(t *testing.T, now func() time.Time, accounts config.Accounts, 
 	for _, token := range poolTokens {
 		up.weeks[token] = week
 	}
-	return &pacedWorld{t: t, cfg: cfg, up: up, on: make(map[string]string)}
+	return &pacedWorld{t: t, cfg: cfg, up: up, on: make(map[string]string), inAcme: make(map[string]bool)}
 }
 
 var onlyWork = config.Accounts{{ID: "work", Label: "Work", Primary: true}}
@@ -188,6 +191,10 @@ func (w *pacedWorld) ask(of asker) {
 	req.Header.Set(ProjectHeader, "~/Code/"+of.session)
 	req.Header.Set(NameHeader, of.session+" (named)")
 	req.Header.Set(PinHeader, w.on[of.session])
+	if w.inAcme[of.session] {
+		req.Header.Set(PoolHeader, acmePool)
+		req.Header.Set("Authorization", "Bearer "+personalToken)
+	}
 	rec := httptest.NewRecorder()
 	w.Proxy().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -244,13 +251,13 @@ func TestALongRunningSessionIsToldOfItsPoolsPaceOnceInAnHour(t *testing.T) {
 		if !ok {
 			t.Fatalf("api-build was told nothing three hours in, the pool's pace %+v", w.pace(""))
 		}
-		// 0.54 of the week is left for some 97 hours.
+		// 0.54 of the week is left for some 97 hours, a quarter of what it used.
 		can := 0.54 / 97
 		for _, f := range []struct {
 			name      string
 			got, want float64
 		}{
-			{"pool_used", told.PoolUsed, 0.02}, {"can_take", told.CanTake, can}, {"used", told.Used, 0.02}, {"come_to", told.ComeTo, can},
+			{"pool_used", told.PoolUsed, 0.02}, {"can_take", told.CanTake, can}, {"used", told.Used, 0.02}, {"come_to", told.ComeTo, 0.015}, {"rank", float64(told.Rank), 1}, {"long_running", float64(told.LongRunning), 1},
 			{"subagents", float64(told.Subagents), 2}, {"lowest", told.Lowest, 0.004}, {"highest", told.Highest, 0.006},
 		} {
 			if !about(f.got, f.want, 0.02) {
@@ -281,37 +288,127 @@ func TestALongRunningSessionIsToldOfItsPoolsPaceOnceInAnHour(t *testing.T) {
 	})
 }
 
-func TestSessionsAreToldTheSameProportionAndAShortOneNothing(t *testing.T) {
+func TestTheBiggestSessionIsToldToEaseAndTheRestNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newPacedWorld(t, onlyWork, nil)
-		uses := asks{mainOf(apiBuild): 1.5, {docsBuild, "b1"}: 0.5}
+		uses := asks{mainOf(apiBuild): 1.5, {docsBuild, "b1"}: 0.21}
 		w.work(150*time.Minute, uses)
-		uses[mainOf(web)] = 1
+		uses[mainOf(web)] = 0.2
 		w.work(30*time.Minute, uses)
 
-		api, apiTold := w.told(apiBuild)
-		docs, docsTold := w.told(docsBuild)
-		if !apiTold || !docsTold {
-			t.Fatalf("told api-build %t and docs-build %t, want both", apiTold, docsTold)
-		}
-		if share := api.CanTake / api.PoolUsed; !about(api.ComeTo/api.Used, share, 1e-9) || !about(docs.ComeTo/docs.Used, share, 1e-9) {
-			t.Errorf("api-build was told to come from %v to %v, and docs-build from %v to %v, want each to come to %v of its use", api.Used, api.ComeTo, docs.Used, docs.ComeTo, share)
-		}
-		w.checkUntold(web, "it's only half an hour old")
+		w.checkUntold(docsBuild, "others use more")
+		w.checkUntold(web, "it used too little")
 		w.checkUntold("never-seen", "the router doesn't know it")
+		if told, ok := w.told(apiBuild); !ok || !about(told.ComeTo, 0.75*told.Used, 1e-9) || told.Rank != 1 || told.LongRunning != 2 {
+			t.Errorf("api-build was told %+v, %t, want to ease by a quarter, as the most of 2", told, ok)
+		}
+		if paced := w.toldEvents(); len(paced) != 1 || paced[0].Session != apiBuild {
+			t.Errorf("the router tells of the sessions told %+v, want api-build alone", paced)
+		}
 
 		p := w.pace("")
 		untold := make(map[string]status.Untold)
 		for _, s := range p.Sessions {
 			untold[s.ID] = s.Untold
+			if (s.ComeTo > 0) != (s.ID == apiBuild) {
+				t.Errorf("the pace has %s come to %v, want only api-build asked", s.ID, s.ComeTo)
+			}
 		}
-		if want := map[string]status.Untold{apiBuild: "", docsBuild: "", web: status.UntoldNew}; !reflect.DeepEqual(untold, want) {
+		if want := map[string]status.Untold{apiBuild: "", docsBuild: status.UntoldLighter, web: status.UntoldSmall}; !reflect.DeepEqual(untold, want) {
 			t.Errorf("the pace has why each session isn't told as %q, want %q", untold, want)
 		}
 		if p.Sessions[0].Name != "api-build (named)" {
 			t.Errorf("the first session is named %q, want api-build's name", p.Sessions[0].Name)
 		}
 	})
+}
+
+func TestTheConfigSaysWhichPoolsSessionsAreTold(t *testing.T) {
+	tests := []struct {
+		name string
+		pace config.Pace
+		// api-build runs in Default, and docs-build in Acme.
+		wantAPI, wantDocs bool
+	}{
+		{name: "every pool's", pace: config.Pace{Tell: true}, wantAPI: true, wantDocs: true},
+		{name: "none", pace: config.Pace{}},
+		{name: "all but one pool's", pace: config.Pace{Tell: true, ByPool: map[string]bool{acmePool: false}}, wantAPI: true},
+		{name: "one pool's alone", pace: config.Pace{ByPool: map[string]bool{acmePool: true}}, wantDocs: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				w := newPacedWorld(t, pooledAccounts(), testPools)
+				w.stop()
+				w.cfg.Pace = tt.pace
+				w.start(true)
+				w.inAcme[docsBuild] = true
+				w.work(3*time.Hour, asks{mainOf(apiBuild): 2, mainOf(docsBuild): 2})
+
+				var events []string
+				for _, of := range []struct {
+					session, pool string
+					want          bool
+				}{{apiBuild, defaultPool, tt.wantAPI}, {docsBuild, acmePool, tt.wantDocs}} {
+					if told, ok := w.told(of.session); ok != of.want {
+						t.Errorf("%s was told %+v, %t, want it told %t", of.session, told, ok, of.want)
+					}
+					if of.want {
+						events = append(events, of.session)
+					}
+					p := w.pace(of.pool)
+					if saysOff := p.Told != nil && !*p.Told; saysOff == of.want || of.want && p.Told != nil {
+						t.Errorf("the pace of %s has told %v, want false only if its sessions aren't told", of.pool, p.Told)
+					}
+					if len(p.Sessions) != 1 || !about(p.Sessions[0].ComeTo, 0.015, 0.02) {
+						t.Errorf("the pace of %s is %+v, want its session's figures, told or not", of.pool, p)
+					}
+				}
+				var filed []string
+				for _, e := range w.toldEvents() {
+					filed = append(filed, e.Session)
+				}
+				if slices.Sort(filed); !slices.Equal(filed, events) {
+					t.Errorf("the router tells of %q told, want %q", filed, events)
+				}
+			})
+		})
+	}
+}
+
+func TestAChangeToWhoIsToldIsTakenUpWithoutARestart(t *testing.T) {
+	const account = "[[account]]\nid = \"work\"\nplan = \"ultra\"\n"
+	path := filepath.Join(t.TempDir(), "config.toml")
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(account + "[pace]\ntell = false\n")
+	clock := newSleepingClock(t)
+	w := pacedWorldOn(t, clock.read, onlyWork, nil)
+	w.cfg.ConfigFile, w.cfg.Pace = Watch(path), config.Pace{}
+	w.pass = func(d time.Duration) {
+		clock.pass(d)
+		w.pacing.judge()
+	}
+	w.Router = newTestRouterOf(t, w.cfg)
+	w.proxy.transport = w.up
+	w.work(3*time.Hour, asks{mainOf(apiBuild): 2})
+	w.upkeep.look()
+	w.checkUntold(apiBuild, "the config says to tell none")
+
+	write(account)
+	w.upkeep.look()
+	if _, ok := w.told(apiBuild); !ok {
+		t.Error("api-build was told nothing with telling back on, want it told at once, as it never was")
+	}
+
+	write(account + "[pace]\ntell = false\n")
+	w.upkeep.look()
+	w.work(time.Hour, asks{mainOf(apiBuild): 2})
+	w.checkUntold(apiBuild, "the config says to tell none again")
 }
 
 func TestASessionIsToldThatTheresRoom(t *testing.T) {

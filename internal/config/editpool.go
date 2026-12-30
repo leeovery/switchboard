@@ -32,6 +32,10 @@ type NewPool struct {
 	Dirs []string
 }
 
+func (p NewPool) written() filePool {
+	return filePool{ID: p.ID, Label: p.Label, Dirs: p.Dirs}
+}
+
 func (p NewPool) taken() (NewPool, error) {
 	label, labelErr := poolLabelOf(p.ID, p.Label)
 	if err := errors.Join(checkID(poolKind, poolNamed(p.ID), p.ID), labelErr); err != nil {
@@ -76,7 +80,7 @@ func (d *Draft) AddPool(given NewPool) error {
 			return err
 		}
 	}
-	want.Pools = append(slices.Clone(d.file.Pools), filePool(p))
+	want.Pools = append(slices.Clone(d.file.Pools), p.written())
 	return d.take(doc.insert(doc.newPoolAt(), p.lines()), want, change)
 }
 
