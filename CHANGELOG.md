@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-30
+
+When a pool is used too fast, its biggest sessions are now asked to ease off first.
+
+✨ Added
+- Turn off pacing messages to sessions with `tell = false` under `[pace]`, or per pool with `tell_pace` — no restart needed, and `switchboard pace` shows when telling is off.
+
+🔧 Changed
+- Easing off now falls on the biggest long-running sessions first, by a quarter at most each time, while those using less aren't asked and `switchboard pace` shows why.
+- The message asking a session to ease off now says where its use ranks among the long-running sessions.
+- Claude is now guided to check that your computer has spare processor and memory before starting more work when the pool has room.
+
 ## [1.8.0] - 2026-12-30
 
 Long-running sessions are now told when to ease off or when there's room for more, so the pool's week lasts without going to waste.
