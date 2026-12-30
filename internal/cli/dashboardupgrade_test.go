@@ -221,6 +221,9 @@ func TestARestartedDashboardOpensOnWhatTheOneBeforeShowed(t *testing.T) {
 			if !reflect.DeepEqual(cfg.Opened, tt.want) || cfg.View != dashboard.ViewKept(tt.want.Tab) || cfg.Pool.ID != tt.pool {
 				t.Errorf("the dashboard opened on %+v, its tab %s, pool %q; want %+v, and %q", cfg.Opened, cfg.View, cfg.Pool.ID, tt.want, tt.pool)
 			}
+			if restarted := tt.logged == "" || strings.Contains(tt.logged, "is gone"); cfg.AsksTheme == restarted {
+				t.Errorf("it's told to ask for a theme: %v, want it only where it didn't restart itself", cfg.AsksTheme)
+			}
 			if valueIn(environ, shownVariable) != "" || valueIn(asked.env, shownVariable) != "" {
 				t.Errorf("%s was passed on, to the terminal %v, to the binary asked %v; want it taken once", shownVariable, valueIn(environ, shownVariable) != "", valueIn(asked.env, shownVariable) != "")
 			}

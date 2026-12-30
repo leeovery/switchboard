@@ -117,6 +117,10 @@ type Config struct {
 	Pair   theme.Pair
 	// nil draws without colour, as NO_COLOR asks, and leaves t doing nothing.
 	Themes Themes
+	// AsksTheme has the themes open by themselves at the start if none is picked for the terminal
+	// as it is. A dashboard that restarted itself never asks, nor one that can't read what's kept,
+	// which would ask at every start.
+	AsksTheme bool
 	// What the preferences keep. KeepGraphs has the watch write Graphs and its sections
 	// back to them as it opens. Prefs is never called in Update, and nil keeps nothing.
 	View       dashboard.View
@@ -217,7 +221,7 @@ type Model struct {
 	pair     theme.Pair
 	showing  theme.Theme
 	backdrop backdrop.Backdrop
-	picker   picker
+	themes   themesHeld
 
 	view    dashboard.View
 	news    news
@@ -327,6 +331,8 @@ const (
 	logPanelOpen
 	// The Log's card, over a session's page.
 	turnCardOpen
+	// The one card over the page as it stands, live.
+	themesOpen
 )
 
 // Only the size and look of a frozen page follow the terminal's while the card is
@@ -368,6 +374,7 @@ func New(ctx context.Context, cfg Config) Model {
 		traffic: traffic{heard: new(views.Hearing)}, held: views.HoldSessions(cfg.Prices), versionNameCells: views.VersionNameCells(cfg.Prices),
 		plansAtMost: views.PlansAtMost(cfg.Accounts, cfg.Prices),
 		keeping:     keeping{gate: new(prefsGate), shown: cfg.Opened},
+		themes:      themesHeld{asks: cfg.AsksTheme && cfg.Themes != nil && cfg.Prefs != nil},
 	}
 	m.accounts.shown.Accounts = cfg.Accounts
 	if m.after == nil {
@@ -496,7 +503,7 @@ func (m Model) acting() Model {
 }
 
 func (m Model) shownOf(page dashboard.Frame, now time.Time) shown {
-	if m.open != nothingOpen || m.blank() {
+	if m.frozen() || m.blank() {
 		return shown{}
 	}
 	live := m.laidOut(page, now)
@@ -504,9 +511,7 @@ func (m Model) shownOf(page dashboard.Frame, now time.Time) shown {
 }
 
 func (m Model) shownPage() dashboard.Frame {
-	page := *m.shown.page
-	page.KeyLine = m.keyLine(page, m.shown.at)
-	return page
+	return m.dressed(*m.shown.page, m.shown.at)
 }
 
 // render draws the screen only if something on it may be settling, as nothing else
@@ -529,17 +534,17 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		return m.resized(msg)
 	case tea.KeyPressMsg:
-		return m.pressed(msg)
+		return m.busied().pressed(msg)
 	case tea.PasteMsg:
-		return m.pasted(msg.Content), nil
+		return m.busied().pasted(msg.Content), nil
 	case tea.MouseClickMsg:
-		return m.clicked(msg)
+		return m.busied().clicked(msg)
 	case tea.MouseWheelMsg:
 		return m.wheeled(msg), nil
 	case tea.BackgroundColorMsg:
-		return m.settled(m.backdrop.Answered(msg.Color, m.pair)), nil
+		return m.settled(m.backdrop.Answered(msg.Color, m.pair))
 	case backdrop.Unanswered:
-		return m.settled(m.backdrop.NoAnswer()), nil
+		return m.settled(m.backdrop.NoAnswer())
 	case backdrop.SaysDark, backdrop.SaysLight:
 		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
 	case tea.RawMsg:
@@ -548,10 +553,8 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.onBackdrop(m.backdrop.AskMode())
 	case listedMsg:
 		return m.listed(msg)
-	case askMsg:
-		return m.asked(msg), nil
 	case prefsKeptMsg:
-		return m.prefsWritten(msg), nil
+		return m.prefsWritten(msg)
 	case fetchedMsg:
 		return m.fetched(msg)
 	case historyMsg:
@@ -652,9 +655,6 @@ func blankView() tea.View {
 
 // The mouse is on, so selecting text takes the terminal's own modifier key.
 func (m Model) viewOf(lines []string, look dashboard.Look) tea.View {
-	if m.picker.open {
-		lines = m.picker.drawn(m.choice).Over(lines, m.size.Width, look)
-	}
 	v := blankView()
 	v.SetContent(strings.Join(lines, "\n"))
 	v.BackgroundColor = m.backdrop.Background(look)
@@ -676,12 +676,12 @@ func (m Model) pressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.logPanelKey(k)
 	case m.open == turnCardOpen:
 		return m.turnCardKey(k)
+	case m.open == themesOpen:
+		return m.themesKey(k)
 	case m.finding():
 		return m.logFindKey(key)
 	case k == "q":
 		return m, tea.Quit
-	case m.picker.open:
-		return m.pickerKey(k)
 	case k == "p" && !m.pool(m.now()).Empty():
 		return m.openRouting()
 	case k == "?":
@@ -704,7 +704,7 @@ func (m Model) refresh() (Model, tea.Cmd) {
 }
 
 func (m Model) screen(now time.Time) (dashboard.Frame, status.Document, time.Time) {
-	if m.open == nothingOpen {
+	if !m.frozen() {
 		return m.live(now), m.doc, now
 	}
 	f := m.page.frame
@@ -714,9 +714,19 @@ func (m Model) screen(now time.Time) (dashboard.Frame, status.Document, time.Tim
 }
 
 func (m Model) live(now time.Time) dashboard.Frame {
-	f := m.frame(now)
-	f.KeyLine = m.keyLine(f, now)
-	return f
+	return m.dressed(m.frame(now), now)
+}
+
+func (m Model) dressed(page dashboard.Frame, now time.Time) dashboard.Frame {
+	page.KeyLine = m.keyLine(page, now)
+	if m.open == themesOpen {
+		page.Card = m.themesDrawn()
+	}
+	return page
+}
+
+func (m Model) frozen() bool {
+	return m.open != nothingOpen && m.open != themesOpen
 }
 
 func (m Model) card(now time.Time) dashboard.Opened {
@@ -774,9 +784,6 @@ func (m Model) frame(now time.Time) dashboard.Frame {
 	if m.view == dashboard.Accounts {
 		f.Accounts = m.accounts.standing(f)
 	}
-	if m.picker.open {
-		f.Covered = dashboard.PickerWidth(m.size.Width)
-	}
 	f.Eased = m.ease.eased(f, m.doc, now)
 	return f
 }
@@ -785,7 +792,7 @@ func (m Model) resized(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	given := Size{Width: msg.Width, Height: msg.Height}
 	m.size = given.or(m.size)
 	m = m.sessionResized()
-	m, closed := m.fitPicker()
+	m, closed := m.fitThemes()
 	m, asks := m.onBackdrop(m.backdrop.Resized(m.after))
 	if m.size == given {
 		return m, tea.Batch(closed, asks)
@@ -1048,7 +1055,7 @@ func (m Model) framed(msg frameMsg) Model {
 func (m Model) nextFrame(now time.Time) (time.Duration, bool) {
 	var next []time.Duration
 	switch moving := m.shown.moving; {
-	case m.calm(now), m.open != nothingOpen:
+	case m.calm(now), m.frozen():
 		return 0, false
 	case moving.Smooth:
 		return frameEvery, true

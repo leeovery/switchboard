@@ -1,6 +1,7 @@
 package theme_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -51,6 +52,26 @@ func TestThePreferencesAreWrittenWholeAndReadBack(t *testing.T) {
 	}
 }
 
+func TestLoadFailsOnlyOnAFileThatIsThereAndCantBeRead(t *testing.T) {
+	state := t.TempDir()
+	prefs, path := theme.NewPrefsFile(state, clock), filepath.Join(state, "prefs.json")
+	if got, err := prefs.Load(); err != nil || got.Choice != (theme.Choice{}) {
+		t.Errorf("Load() with no file = %+v, %v, want the defaults", got, err)
+	}
+	if err := os.WriteFile(path, []byte(`{"theme": `), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := prefs.Load(); err != nil || got.Choice != (theme.Choice{}) {
+		t.Errorf("Load() of a corrupt file = %+v, %v, want the defaults, the file set aside", got, err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := prefs.Load(); err == nil {
+		t.Errorf("Load() of what can't be read = %+v, want an error", got)
+	}
+}
+
 func TestUpdateKeepsWhatAnotherDashboardWroteSince(t *testing.T) {
 	state := t.TempDir()
 	mine, theirs := theme.NewPrefsFile(state, clock), theme.NewPrefsFile(state, clock)
@@ -62,13 +83,62 @@ func TestUpdateKeepsWhatAnotherDashboardWroteSince(t *testing.T) {
 		if p.Theme != "amber" {
 			t.Errorf("Update() changes %+v, want what the other dashboard wrote", *p)
 		}
-		p.Choice = p.WithHalf(true, "nord")
+		p.Dark = "nord"
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := mine.Read().Choice, (theme.Choice{Dark: "nord"}); got != want {
+	if got, want := mine.Read().Choice, (theme.Choice{Theme: "amber", Dark: "nord"}); got != want {
 		t.Errorf("Read() = %+v, want %+v", got, want)
+	}
+}
+
+// The choice as 1.9.1 declares it.
+type choiceOf191 struct {
+	Theme string `json:"theme,omitempty"`
+	Light string `json:"theme_light,omitempty"`
+	Dark  string `json:"theme_dark,omitempty"`
+}
+
+func TestAThemeFixedOverAPairDecodesAsVersion191DeclaresIt(t *testing.T) {
+	state := t.TempDir()
+	prefs := theme.NewPrefsFile(state, clock)
+	if err := prefs.Update(func(p *theme.Prefs) { p.Choice = theme.Choice{Theme: "nord", Light: "exchange", Dark: "amber"} }); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(state, "prefs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got choiceOf191
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("%s doesn't decode into 1.9.1's choice: %v", data, err)
+	}
+	if want := (choiceOf191{Theme: "nord", Light: "exchange", Dark: "amber"}); got != want {
+		t.Errorf("1.9.1's choice decodes as %+v, want %+v", got, want)
+	}
+}
+
+func TestAChoiceVersion191KeptOpensHere(t *testing.T) {
+	tests := []struct {
+		name, file string
+		want       theme.Choice
+	}{
+		{name: "one theme", file: `{"theme": "amber"}`, want: theme.One("amber")},
+		{name: "a half", file: `{"theme_dark": "terminal"}`, want: theme.Choice{Dark: "terminal"}},
+		{name: "a pair", file: `{"theme_dark": "amber", "theme_light": "amber"}`, want: theme.Choice{Light: "amber", Dark: "amber"}},
+		{name: "one theme over a pair, another preference written since", file: `{"tab": "runway", "theme": "nord", "theme_dark": "amber", "theme_light": "exchange"}`, want: theme.Choice{Theme: "nord", Light: "exchange", Dark: "amber"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := t.TempDir()
+			write(t, filepath.Join(state, "prefs.json"), tt.file)
+
+			if got := theme.NewPrefsFile(state, clock).Read().Choice; got != tt.want {
+				t.Errorf("Read() of %s = %+v, want %+v", tt.file, got, tt.want)
+			}
+		})
 	}
 }
 

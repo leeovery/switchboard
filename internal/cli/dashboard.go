@@ -121,11 +121,12 @@ is. The rest are each page's, as its ? help lists them:
 
 The Overview's sections and b, and Trends' sections, are kept for the next
 dashboard to open with, as is the view each tab shows, its period or columns,
-but a week stepped back to. esc closes the routing card, help or the theme
-picker. A click on a tab shows it; on a key of the key line, does what the key
-does, but p and q; on a view's name shows it, and on -, +, < or > by a period
-does what its key does; and on the Overview and Trends, on a section's heading
-hides it.
+but a week stepped back to. esc closes the routing card, help or the themes.
+A click on a tab shows it; on a key of the key line, does what the key does,
+but p and q; on a view's name shows it, and on -, +, < or > by a period does
+what its key does; and on the Overview and Trends, on a section's heading
+hides it. With the themes open, a click highlights the theme it's on, and
+does nothing elsewhere.
 
 While the router runs, it posts the desktop notifications, --probe or not;
 without it, the dashboard posts its own of an account with room again and a
@@ -137,9 +138,14 @@ it draws motion only as it redraws, about once a second, showing what's
 mid-motion as each redraw finds it. Any input ends it. --no-calm keeps it
 out of calm, for a dashboard kept up on a screen.
 
-The dashboard is drawn in the theme chosen in the picker, or the pair of
-tokyo-night-day for a light terminal and nord for a dark one, which the
-terminal is asked. Themes of your own are <slug>.theme files in
+t lists the themes, each drawn as the highlight reaches it. enter picks the one
+highlighted for a dark terminal, or for a light one, as its own background is,
+and pressed again fixes it whatever the terminal is, or unfixes it. The
+dashboard follows the terminal between the two picked as it turns dark or
+light. With none picked for the terminal as it is, it opens on tokyo-night or
+tokyo-night-day and the list of themes, and esc keeps those two.
+
+Themes of your own are <slug>.theme files in
 $SWITCHBOARD_THEMES_DIR, else $XDG_CONFIG_HOME/switchboard/themes, else
 ~/.config/switchboard/themes. NO_COLOR draws it without colour.`
 
@@ -191,7 +197,10 @@ func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOption
 		notifier = notify.Off{}
 	}
 	t := a.themes()
-	kept := t.kept()
+	kept, unread := t.load()
+	if unread != nil {
+		logger.Warn("can't read what the dashboard keeps; opening as if it kept nothing, asking for no theme", "error", unread)
+	}
 	if restarted {
 		kept = before.Prefs
 	}
@@ -244,6 +253,7 @@ func (a *app) dashboard(ctx context.Context, out io.Writer, opts dashboardOption
 		wc.Choice = kept.Choice
 		wc.Pair = t.library.Pair(wc.Choice)
 		wc.Themes = t
+		wc.AsksTheme = !restarted && unread == nil
 	}
 	err = a.Watch(ctx, wc, out, a.Environ())
 	if errors.Is(err, watch.ErrNotTerminal) {

@@ -157,6 +157,13 @@ func usageOf(t *testing.T, f Fixture, by string, args ...string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	prefs := fmt.Sprintf(`{"theme": %q}`, FramesTheme)
+	if err := os.WriteFile(filepath.Join(state, "prefs.json"), []byte(prefs), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	serveAsRouter(t, router.SocketPath(state), f.router)
 	root := cli.NewRootCommand(deps)
 	var stdout, stderr bytes.Buffer

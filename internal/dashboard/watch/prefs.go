@@ -19,11 +19,11 @@ type Prefs interface {
 var errNowhereToKeep = errors.New("there are no preferences to keep it in")
 
 type prefsChange struct {
-	what    string
-	change  func(*theme.Prefs)
-	attrs   []any
-	pick    pick
-	listing theme.Listing
+	what   string
+	change func(*theme.Prefs)
+	attrs  []any
+	// The themes to draw the choice in, nil unless it changes the choice.
+	themes *theme.Listing
 }
 
 // One write runs at a time, off Update, and takes every change since the last, in
@@ -46,7 +46,7 @@ type prefsGate struct {
 	stopped bool
 }
 
-// choice and pair are set only if a theme was picked among changes.
+// choice and pair are set only if changes changed the choice of themes.
 type prefsKeptMsg struct {
 	changes []prefsChange
 	choice  theme.Choice
@@ -68,19 +68,20 @@ func (m Model) toKeep(c prefsChange) Model {
 	return m
 }
 
-func (m Model) keepPick(p pick, listing theme.Listing) Model {
+func (m Model) keepChoice(change func(theme.Choice) theme.Choice, attrs ...any) (Model, tea.Cmd) {
+	// Its own, not m's field, whose address would keep all of m from being freed.
+	listing := m.themes.card.listing
 	c := prefsChange{
-		what:    "the theme chosen",
-		change:  func(prefs *theme.Prefs) { prefs.Choice = p.of(prefs.Choice) },
-		attrs:   []any{"theme", p.slug, "half", p.half},
-		pick:    p,
-		listing: listing,
+		what:   "the theme chosen",
+		change: func(prefs *theme.Prefs) { prefs.Choice = change(prefs.Choice) },
+		attrs:  attrs,
+		themes: &listing,
 	}
 	if m.cfg.Prefs == nil {
 		prefsKeptMsg{changes: []prefsChange{c}, err: errNowhereToKeep}.noteUnkept()
-		return m.pickNotKept()
+		return m.themeNotKept()
 	}
-	return m.toKeep(c)
+	return m.toKeep(c), nil
 }
 
 func (m Model) keptPrefs() (Model, tea.Cmd) {
@@ -123,32 +124,32 @@ func write(prefs Prefs, changes []prefsChange) prefsKeptMsg {
 		kept = *p
 	})
 	msg := prefsKeptMsg{changes: changes, err: err}
-	if i := lastPick(changes); i >= 0 && err == nil {
-		msg.choice, msg.pair = kept.Choice, changes[i].listing.Pair(kept.Choice)
+	if themes := themesOf(changes); themes != nil && err == nil {
+		msg.choice, msg.pair = kept.Choice, themes.Pair(kept.Choice)
 	}
 	return msg
 }
 
-func lastPick(changes []prefsChange) int {
-	for i, c := range slices.Backward(changes) {
-		if c.pick != (pick{}) {
-			return i
+func themesOf(changes []prefsChange) *theme.Listing {
+	for _, c := range slices.Backward(changes) {
+		if c.themes != nil {
+			return c.themes
 		}
 	}
-	return -1
+	return nil
 }
 
-func (m Model) prefsWritten(msg prefsKeptMsg) Model {
+func (m Model) prefsWritten(msg prefsKeptMsg) (Model, tea.Cmd) {
 	m.keeping.unkept, m.keeping.writing = m.keeping.unkept[len(msg.changes):], 0
 	msg.noteUnkept()
 	switch {
-	case lastPick(msg.changes) < 0:
-		return m
+	case themesOf(msg.changes) == nil:
+		return m, nil
 	case msg.err != nil:
-		return m.pickNotKept()
+		return m.themeNotKept()
 	}
 	logger.Info("theme chosen", "theme", msg.choice.Theme, "light", msg.choice.Light, "dark", msg.choice.Dark)
-	return m.chosen(msg.choice, msg.pair)
+	return m.themeKept(msg.choice, msg.pair), nil
 }
 
 // These include the changes of a write still under way, which stopped then has

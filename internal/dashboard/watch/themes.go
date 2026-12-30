@@ -7,18 +7,21 @@ import (
 
 	"github.com/leeovery/switchboard/internal/dashboard"
 	"github.com/leeovery/switchboard/internal/dashboard/backdrop"
-	"github.com/leeovery/switchboard/internal/prose"
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-// List reads the themes directory. Both are called from commands, never in Update.
+// Both read files, so are called from commands, never in Update.
 type Themes interface {
 	List() theme.Listing
-	// Another dashboard may have changed it since this one read it.
-	Chosen() theme.Choice
+	// Chosen is what's kept now, which another dashboard may have changed. It fails where what's
+	// kept can't be read.
+	Chosen() (theme.Choice, error)
 }
 
-const tooSmall = "the terminal's too small for the theme picker"
+const (
+	tooSmall     = "the terminal's too small for the theme picker"
+	themeNotKept = "couldn't keep the theme: see the log"
+)
 
 // False under NO_COLOR.
 func (m Model) coloured() bool {
@@ -49,13 +52,16 @@ func (m Model) drawIn(t theme.Theme) Model {
 	return m
 }
 
-// A theme the picker is showing stays.
-func (m Model) settled(b backdrop.Backdrop, afresh bool) Model {
+// While the themes are open, the screen stays in the one highlighted.
+func (m Model) settled(b backdrop.Backdrop, afresh bool) (Model, tea.Cmd) {
 	m.backdrop = b
-	if !afresh || m.picker.open {
-		return m
+	switch {
+	case afresh && m.open == themesOpen:
+		m = m.askedAfresh()
+	case afresh:
+		m = m.drawInForce()
 	}
-	return m.drawInForce()
+	return m.askForTheme()
 }
 
 func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
@@ -63,232 +69,270 @@ func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
 	return m, asks
 }
 
-type picker struct {
-	open bool
-	// Set while the themes are being listed.
-	opening bool
+// themesHeld is what the watch holds of the themes, which a turn of the pool keeps.
+type themesHeld struct {
+	// asks until the terminal has said its mode, or the user does anything first.
+	asks    bool
+	listing listingFor
+	card    themesCard
+}
+
+// listingFor is who a listing of the themes under way is for.
+type listingFor int
+
+const (
+	nobody listingFor = iota
+	theUser
+	theAsking
+)
+
+type themesCard struct {
 	listing theme.Listing
 	rows    []theme.Entry
 	cursor  int
-	// The half it asks whether to set, over one theme chosen. Zero while it isn't asking.
-	asking pick
-	note   string
-}
-
-// The zero pick sets nothing. half is "" for the one theme.
-type pick struct {
-	slug string
-	half string
-}
-
-const (
-	darkHalf  = "dark"
-	lightHalf = "light"
-)
-
-func (p pick) of(c theme.Choice) theme.Choice {
-	if p.half == "" {
-		return theme.One(p.slug)
-	}
-	return c.WithHalf(p.half == darkHalf, p.slug)
+	top     int
+	ask     dashboard.ThemesAsk
+	touched bool
+	note    string
 }
 
 type listedMsg struct {
 	listing theme.Listing
-}
-
-// chosen was read afresh, as another dashboard may have changed it.
-type askMsg struct {
-	pick    pick
 	chosen  theme.Choice
-	listing theme.Listing
-	pair    theme.Pair
+	// Set where what's kept couldn't be read, or there's nowhere to keep it.
+	unread bool
 }
 
-func (m Model) openPicker() (Model, tea.Cmd) {
-	switch {
-	case !m.coloured() || !m.backdrop.Settled() || m.picker.opening:
+// The user is doing something, so nothing comes up over it.
+func (m Model) busied() Model {
+	m.themes.asks = false
+	if m.themes.listing == theAsking {
+		m.themes.listing = nobody
+	}
+	return m
+}
+
+func (m Model) askForTheme() (Model, tea.Cmd) {
+	if !m.themes.asks || !m.backdrop.Settled() {
 		return m, nil
-	case !dashboard.PickerFits(m.size.Width, m.size.Height):
+	}
+	m.themes.asks = false
+	if m.choice.Picked(m.backdrop.Dark()) {
+		return m, nil
+	}
+	return m.listThemes(theAsking)
+}
+
+func (m Model) openThemes() (Model, tea.Cmd) {
+	switch {
+	case !m.coloured() || !m.backdrop.Settled() || m.themes.listing != nobody:
+		return m, nil
+	case !m.themesFit(dashboard.ThemesCard{}):
 		return m.noting(tooSmall)
 	}
-	m.picker.opening = true
-	themes := m.cfg.Themes
+	return m.listThemes(theUser)
+}
+
+func (m Model) listThemes(who listingFor) (Model, tea.Cmd) {
+	m.themes.listing = who
+	themes, keeps := m.cfg.Themes, m.cfg.Prefs != nil
 	return m, func() tea.Msg {
-		return listedMsg{listing: themes.List()}
+		msg := listedMsg{listing: themes.List(), unread: !keeps}
+		if keeps {
+			chosen, err := themes.Chosen()
+			if err != nil {
+				logger.Warn("can't read the themes picked; those read before stand", "error", err)
+			}
+			msg.chosen, msg.unread = chosen, err != nil
+		}
+		return msg
 	}
 }
 
-// The terminal may have shrunk, or a card opened, since t was pressed. A card's keys
-// alone act, so the picker stays shut.
+// The terminal may have shrunk, or a card opened, since the themes were asked for.
 func (m Model) listed(msg listedMsg) (Model, tea.Cmd) {
-	m.picker.opening = false
-	switch {
-	case m.open != nothingOpen:
+	who := m.themes.listing
+	m.themes.listing = nobody
+	if who == nobody || m.open != nothingOpen {
 		return m, nil
-	case !dashboard.PickerFits(m.size.Width, m.size.Height):
-		return m.noting(tooSmall)
+	}
+	if !msg.unread {
+		m.choice = msg.chosen
 	}
 	m.pair = msg.listing.Pair(m.choice)
 	m = m.drawInForce()
-	m.picker = picker{open: true, listing: msg.listing, rows: msg.listing.Rows(m.choice)}
-	m.picker.cursor = m.picker.find(m.showing.Slug)
-	return m, nil
+	card := themesCard{listing: msg.listing, rows: dashboard.ThemeRows(msg.listing, m.choice)}
+	card.cursor = card.find(m.showing.Slug)
+	if who == theAsking {
+		card.ask = dashboard.AskFor(m.choice, m.backdrop.Dark())
+	}
+	switch fits := m.themesFit(dashboard.ThemesCard{Ask: card.ask}); {
+	case who == theAsking && (card.ask == dashboard.AskNothing || !fits):
+		return m, nil
+	case !fits:
+		return m.noting(tooSmall)
+	}
+	m.open, m.themes.card = themesOpen, card
+	return m.themesFitted(), nil
+}
+
+// A terminal slow to say its mode was asked for the wrong one, and one that turns is asked no
+// longer true. Once the user has touched the card, it stays as they have it.
+func (m Model) askedAfresh() Model {
+	card := m.themes.card
+	if card.ask == dashboard.AskNothing || card.touched {
+		return m
+	}
+	m = m.drawInForce()
+	card.ask, card.cursor = dashboard.AskFor(m.choice, m.backdrop.Dark()), card.find(m.showing.Slug)
+	if card.ask == dashboard.AskNothing {
+		return m.themesShut()
+	}
+	m.themes.card = card
+	return m.themesFitted()
 }
 
 // A theme that didn't load can't be picked.
-func (p picker) find(slug string) int {
-	if i := slices.IndexFunc(p.rows, func(e theme.Entry) bool { return e.Slug == slug && e.Problem == nil }); i >= 0 {
+func (c themesCard) find(slug string) int {
+	if i := slices.IndexFunc(c.rows, func(e theme.Entry) bool { return e.Slug == slug && e.Problem == nil }); i >= 0 {
 		return i
 	}
-	return max(slices.IndexFunc(p.rows, func(e theme.Entry) bool { return e.Problem == nil }), 0)
+	return max(slices.IndexFunc(c.rows, func(e theme.Entry) bool { return e.Problem == nil }), 0)
 }
 
-func (m Model) pickerKey(key string) (tea.Model, tea.Cmd) {
-	m.picker.note = ""
-	if m.picker.asking != (pick{}) {
-		return m.answer(key)
-	}
+func (m Model) themesKey(key string) (tea.Model, tea.Cmd) {
+	m.themes.card.note, m.themes.card.touched = "", true
 	switch key {
-	case "up":
-		return m.moveCursor(-1), nil
-	case "down":
-		return m.moveCursor(1), nil
+	case "q":
+		return m, tea.Quit
+	case "up", "k":
+		return m.movedThemes(-1), nil
+	case "down", "j":
+		return m.movedThemes(1), nil
 	case "enter":
-		return m.choose("")
-	case "d", "D":
-		return m.choose(darkHalf)
-	case "l", "L":
-		return m.choose(lightHalf)
-	case "esc":
-		return m.closePicker(), nil
+		return m.setTheme()
+	case "esc", "t":
+		return m.closeThemes()
 	}
 	return m, nil
 }
 
-func (m Model) moveCursor(by int) Model {
-	for i := m.picker.cursor + by; 0 <= i && i < len(m.picker.rows); i += by {
-		if m.picker.rows[i].Problem == nil {
-			m.picker.cursor = i
-			return m.drawIn(m.picker.rows[i].Theme)
+func (m Model) movedThemes(by int) Model {
+	card := m.themes.card
+	for i := card.cursor + by; 0 <= i && i < len(card.rows); i += by {
+		if card.rows[i].Problem == nil {
+			return m.highlighted(i)
 		}
 	}
 	return m
 }
 
-func (m Model) cursorTheme() (string, bool) {
-	if m.picker.cursor >= len(m.picker.rows) {
-		return "", false
-	}
-	row := m.picker.rows[m.picker.cursor]
-	return row.Slug, row.Slug != "" && row.Problem == nil
+func (m Model) highlighted(row int) Model {
+	m.themes.card.cursor = row
+	return m.themesFitted().drawIn(m.themes.card.rows[row].Theme)
 }
 
-// Setting a half over one theme clears it, so the picker asks first, going by the
-// choice as it's kept now.
-func (m Model) choose(half string) (Model, tea.Cmd) {
-	slug, ok := m.cursorTheme()
+func (m Model) wheeledThemes(way int) Model {
+	m.themes.card.note, m.themes.card.touched = "", true
+	return m.movedThemes(m.cfg.Scrolling.Fingers(way))
+}
+
+func (m Model) clickedThemes(x, y int) Model {
+	row, ok := m.themesDrawn().At(m.size.Width, m.size.Height, x, y)
 	if !ok {
+		return m
+	}
+	m.themes.card.note, m.themes.card.touched = "", true
+	return m.highlighted(row)
+}
+
+func (c themesCard) theme() (theme.Theme, bool) {
+	if c.cursor >= len(c.rows) || c.rows[c.cursor].Problem != nil {
+		return theme.Theme{}, false
+	}
+	return c.rows[c.cursor].Theme, true
+}
+
+// What enter does is decided on the choice as it's to be, as the card says it, so pressed again
+// before the first is kept it does what the card then says.
+func (m Model) setTheme() (Model, tea.Cmd) {
+	t, ok := m.themes.card.theme()
+	change := m.choiceToBe().ChangeFor(t)
+	if !ok || change == theme.NoChange {
 		return m, nil
 	}
-	p := pick{slug: slug, half: half}
-	if half == "" {
-		return m.keepPick(p, m.picker.listing), nil
-	}
-	themes, listing := m.cfg.Themes, m.picker.listing
-	return m, func() tea.Msg {
-		chosen := themes.Chosen()
-		return askMsg{pick: p, chosen: chosen, listing: listing, pair: listing.Pair(chosen)}
-	}
+	return m.keepChoice(func(c theme.Choice) theme.Choice { return c.With(change, t) }, "theme", t.Slug)
 }
 
-func (m Model) answer(key string) (Model, tea.Cmd) {
-	p := m.picker.asking
-	switch key {
-	case "y", "Y":
-		m.picker.asking = pick{}
-		return m.keepPick(p, m.picker.listing), nil
-	case "n", "N", "esc":
-		m.picker.asking = pick{}
+func (m Model) choiceToBe() theme.Choice {
+	prefs := theme.Prefs{Choice: m.choice}
+	for _, c := range m.keeping.unkept {
+		if c.themes != nil {
+			c.change(&prefs)
+		}
 	}
+	return prefs.Choice
+}
+
+func (m Model) themeKept(choice theme.Choice, pair theme.Pair) Model {
+	m.choice, m.pair = choice, pair
+	if m.open != themesOpen {
+		return m.drawInForce()
+	}
+	t, _ := m.themes.card.theme()
+	m.themes.card.note = ""
+	m.themes.card.rows = dashboard.ThemeRows(m.themes.card.listing, choice)
+	m.themes.card.cursor = m.themes.card.find(t.Slug)
+	return m.themesFitted()
+}
+
+func (m Model) themeNotKept() (Model, tea.Cmd) {
+	if m.open != themesOpen {
+		return m.noting(themeNotKept)
+	}
+	m.themes.card.note = themeNotKept
 	return m, nil
 }
 
-// The answer can come after the picker closed. Nothing is asked then, and the pick is
-// dropped if one theme is chosen.
-func (m Model) asked(msg askMsg) Model {
-	switch {
-	case !msg.chosen.IsOne():
-		return m.keepPick(msg.pick, msg.listing)
-	case !m.picker.open:
-		return m
+// One that asked leaves a whole pair behind it, so nobody is asked twice.
+func (m Model) closeThemes() (Model, tea.Cmd) {
+	asked, next := m.themes.card.ask != dashboard.AskNothing, m.choiceToBe()
+	var said tea.Cmd
+	if asked && next != next.WithStarters() {
+		m, said = m.keepChoice(theme.Choice.WithStarters)
 	}
-	m = m.chosen(msg.chosen, msg.pair)
-	m.picker.asking = msg.pick
-	return m
+	return m.themesShut(), said
 }
 
-func (m Model) pickNotKept() Model {
-	if m.picker.open {
-		m.picker.note = "not kept: see the log"
-	}
-	return m
-}
-
-// While the picker is open, the screen stays in the theme under its cursor.
-func (m Model) chosen(choice theme.Choice, pair theme.Pair) Model {
-	m.choice, m.pair = choice, pair
-	if !m.picker.open {
-		return m.drawInForce()
-	}
-	slug, _ := m.cursorTheme()
-	m.picker.rows = m.picker.listing.Rows(choice)
-	m.picker.cursor = m.picker.find(slug)
-	return m
-}
-
-func (m Model) closePicker() Model {
-	m.picker = picker{}
+func (m Model) themesShut() Model {
+	m.open, m.themes.card = nothingOpen, themesCard{}
 	return m.drawInForce()
 }
 
-func (m Model) fitPicker() (Model, tea.Cmd) {
-	if !m.picker.open || dashboard.PickerFits(m.size.Width, m.size.Height) {
+func (m Model) themesFit(card dashboard.ThemesCard) bool {
+	return card.Fits(m.size.Width, m.size.Height)
+}
+
+func (m Model) fitThemes() (Model, tea.Cmd) {
+	switch {
+	case m.open != themesOpen:
 		return m, nil
+	case !m.themesFit(m.themesDrawn()):
+		return m.themesShut().noting(tooSmall)
 	}
-	return m.closePicker().noting(tooSmall)
+	return m.themesFitted(), nil
 }
 
-func (p picker) drawn(choice theme.Choice) dashboard.Picker {
-	d := dashboard.Picker{Cursor: p.cursor, Note: p.note}
-	if d.Note == "" && p.listing.Problem != nil {
-		d.Note = "can't read the themes directory"
-	}
-	for _, row := range p.rows {
-		r := dashboard.PickerRow{Name: prose.Clean(row.Name)}
-		if row.Slug != "" {
-			r.Badge = choice.Badge(row.Slug)
-		}
-		if row.Problem != nil {
-			r.Problem = row.Problem.Reason
-		}
-		d.Rows = append(d.Rows, r)
-	}
-	if p.asking != (pick{}) {
-		d.Clearing = prose.Clean(choice.Theme)
-	}
-	return d
+func (m Model) themesFitted() Model {
+	m.themes.card.top = m.themesDrawn().Fitted(m.size.Width, m.size.Height).Top
+	return m
 }
 
-func (p picker) keys() []dashboard.Key {
-	if p.asking != (pick{}) {
-		return []dashboard.Key{{Key: "y", Does: "confirm"}, {Key: "n", Does: "cancel"}}
+func (m Model) themesDrawn() dashboard.ThemesCard {
+	card := m.themes.card
+	drawn := dashboard.ThemesCard{Ask: card.ask, Rows: card.rows, Cursor: card.cursor, Top: card.top, Kept: m.choice, Next: m.choiceToBe(), Note: card.note}
+	if drawn.Note == "" && card.listing.Problem != nil {
+		drawn.Note = "can't read the themes directory"
 	}
-	return []dashboard.Key{
-		{Key: "↑↓", Does: "preview"},
-		{Key: "enter", Does: "set theme"},
-		{Key: "d", Does: "set as dark"},
-		{Key: "l", Does: "set as light"},
-		{Key: "esc", Does: "close"},
-	}
+	return drawn
 }

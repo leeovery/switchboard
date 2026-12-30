@@ -1,10 +1,9 @@
-# The README's themes clip: t opens the theme picker over the Overview, and
-# each theme the cursor reaches redraws the dashboard in it, live. It
-# previews tokyo-night-day, terminal on the way past, nord-wave, nord,
-# horizon, gitlab-dark-grey, exchange and amber, and esc puts tokyo-night
-# back. capturetool plays the
-# routing scenario (internal/capture/scenarios.go) behind it: no key pins
-# anything.
+# The README's themes clip: t opens the themes over the Overview, and each
+# theme the highlight reaches redraws the dashboard in it, live. It passes
+# through rose-pine, nord-wave and nord, then back past tokyo-night to the
+# light ones: catppuccin-latte, github-light, gitlab-light on the way past, and
+# gruvbox-light. esc puts tokyo-night back. capturetool plays the routing
+# scenario (internal/capture/scenarios.go) behind it: no key pins anything.
 #
 # Record it, and make art/themes.webp and art/themes.mp4:
 #   demo/record.sh themes
@@ -36,27 +35,30 @@ Sleep 1200ms
 Type "t"
 # tokyo-night, the theme in force.
 Sleep 1000ms
+Up
+# rose-pine, nord-wave, then nord.
+Sleep 1200ms
+Up
+Sleep 1200ms
+Up
+Sleep 1200ms
 Down
-# tokyo-night-day, for a light terminal.
-Sleep 1400ms
-Up
+# Back past nord-wave, rose-pine and tokyo-night.
+Sleep 200ms
+Down
+Sleep 200ms
+Down
+Sleep 200ms
+Down
+# catppuccin-latte, for a light terminal, then github-light.
+Sleep 1300ms
+Down
+Sleep 1200ms
+Down
+# gitlab-light, on the way to gruvbox-light.
 Sleep 250ms
-Up
-# terminal, on the way to nord-wave.
-Sleep 500ms
-Up
+Down
 Sleep 1300ms
-Up
-# nord, horizon, gitlab-dark-grey, exchange, then amber.
-Sleep 1300ms
-Up
-Sleep 1300ms
-Up
-Sleep 1300ms
-Up
-Sleep 1300ms
-Up
-Sleep 1400ms
 Escape
 # tokyo-night again, as it was.
 Sleep 1000ms

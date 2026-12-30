@@ -37,27 +37,27 @@ func TestTheRoutingCardTakesEveryKeyButCtrlC(t *testing.T) {
 		}
 	}
 	if h.model.open != routingOpen || h.model.sections != (dashboard.Sections{}) || h.model.by != dashboard.ByWindow || h.model.scroll != 0 ||
-		h.model.view != dashboard.Overview || len(h.source.orders) > 0 || h.model.fetching || h.model.picker.open {
-		t.Errorf("with the routing card open, keys acted: open %v, sections %v, by %v, scrolled %d, showing %q, orders %q, reading %v, picker open %v; want them all taken by the card",
-			h.model.open, h.model.sections.Names(), h.model.by, h.model.scroll, h.model.view, h.source.orders, h.model.fetching, h.model.picker.open)
+		h.model.view != dashboard.Overview || len(h.source.orders) > 0 || h.model.fetching {
+		t.Errorf("with the routing card open, keys acted: open %v, sections %v, by %v, scrolled %d, showing %q, orders %q, reading %v; want them all taken by the card",
+			h.model.open, h.model.sections.Names(), h.model.by, h.model.scroll, h.model.view, h.source.orders, h.model.fetching)
 	}
 	if !quits(h.press("ctrl+c")) {
 		t.Error("with the routing card open, ctrl+c didn't quit, want it to")
 	}
 }
 
-func TestNoCardOpensOverThePicker(t *testing.T) {
+func TestNoCardOpensOverTheThemes(t *testing.T) {
 	h, _ := settledThemedHarness(t, theme.One("amber"))
 	h.typed("t")
 	for _, key := range []string{"p", "?"} {
 		h.press(key)
-		if h.model.open != nothingOpen || !h.model.picker.open {
-			t.Errorf("with the picker open, %s opened %v, the picker open %v; want the picker alone", key, h.model.open, h.model.picker.open)
+		if !h.themesUp() {
+			t.Errorf("with the themes open, %s opened %v, want them open still", key, h.model.open)
 		}
 	}
 }
 
-func TestThePickerNeverOpensOverACard(t *testing.T) {
+func TestTheThemesNeverOpenOverACard(t *testing.T) {
 	for _, tt := range []struct {
 		key  string
 		card opened
@@ -71,14 +71,14 @@ func TestThePickerNeverOpensOverACard(t *testing.T) {
 			listing := h.press("t")
 			h.press(tt.key)
 			h.deliver(listing...)
-			if h.model.open != tt.card || h.model.picker.open {
-				t.Fatalf("the themes listed once %s opened its card, the card is %v, the picker open %v; want the card alone", tt.key, h.model.open, h.model.picker.open)
+			if h.model.open != tt.card {
+				t.Fatalf("the themes listed once %s opened its card, the card is %v; want the card alone", tt.key, h.model.open)
 			}
 
 			h.update(escKey)
 			h.typed("t")
-			if !h.model.picker.open {
-				t.Error("the card closed, t left the picker shut, want it open")
+			if !h.themesUp() {
+				t.Error("the card closed, t left the themes shut, want them open")
 			}
 		})
 	}

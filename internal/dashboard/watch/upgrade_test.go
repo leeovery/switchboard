@@ -417,7 +417,7 @@ func TestARestartCarriesWhatTheDashboardShowsAndKeepsWhatItHadnt(t *testing.T) {
 }
 
 func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
-	h, _ := settledThemedHarness(t, theme.Choice{})
+	h, _ := settledThemedHarness(t, theme.Choice{Dark: "nord"})
 	opened := theme.Prefs{By: "account", Log: theme.LogPrefs{Columns: []string{"model"}}}
 	h.model.keeping.shown = opened
 	h.model.cfg.Prefs = newCountedPrefs(t)
@@ -425,7 +425,7 @@ func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
 	h.deliver(h.update(tabKey)...)
 
 	want := opened
-	want.Tab, want.Choice = string(dashboard.Accounts), theme.One("nord-wave")
+	want.Tab, want.Choice = string(dashboard.Accounts), theme.Choice{Light: theme.StarterLight, Dark: "nord-wave"}
 	if got := h.model.shownNow().Prefs; !reflect.DeepEqual(got, want) {
 		t.Errorf("shown %+v, want %+v", got, want)
 	}
@@ -437,12 +437,12 @@ func TestARestartCarriesThePreferencesOpenedWithAsChangedSince(t *testing.T) {
 }
 
 func TestARestartCarriesAThemePickedAndNotYetKept(t *testing.T) {
-	h, _ := settledThemedHarness(t, theme.Choice{})
+	h, _ := settledThemedHarness(t, theme.Choice{Dark: "nord"})
 	h.model.cfg.Prefs = newCountedPrefs(t)
 	h.typed("t", "down")
 	holdingBack[prefsKeptMsg](h, h.press("enter")...)
 
-	want := theme.One("nord-wave")
+	want := theme.Choice{Light: theme.StarterLight, Dark: "nord-wave"}
 	if h.model.choice == want {
 		t.Fatalf("the watch draws in %+v, want the pick not yet kept", h.model.choice)
 	}

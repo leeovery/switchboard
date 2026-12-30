@@ -1,0 +1,61 @@
+ SWITCHBOARD                                          Thu 1 Oct  14:42:07
+
+ Overview  Accounts  Projects  Sessions  Runway  Trends  Log
+
+● healthy · auto · 6 sessions · new → ▲ side
+
+USAGE  ──────────────────────────────────────────────────────────────── u
+
+WEEK
+
+ work                  ▉     ┃            ╎  34%  out ~Sat
+
+ personal   ◆                    ┃           66%  out ~Sat
+
+ side       ▲              ┃        ▋        78%  out ~Fri
+─────────────────────────────────────────────────────────────────────────
+ Σ pool                       ┃▎             59%  1.2 of 3 left
+
+5-HOUR
+
+ work                        ┃           ▌╎  95%  at cap · back 17:10
+
+ personal   ◆            ▎       ┃           39%  34%/h till 16:30
+
+ side       ▲    ▊ ┃                         13%  21%/h till 18:50
+─────────────────────────────────────────────────────────────────────────
+ Σ pool                    ┃▎                49%  1.5 of 3 left
+
+┃ even pace: where you would be now, used evenly
+╎ cap: work at 95%    ◆ primary    ▲ new sessions go here
+
+ROUTING   aut╭─ THEMES ───────────────────────────────────╮──────────── r
+             │                                            │
+ work        │  Dark                                      │
+             │    amber                                   │essions  0/min
+             │    catppuccin-mocha                        │
+ personal   ◆│    exchange                                │
+             │    github-dark                             │essions  3/min
+             │    gitlab-dark-grey                        │
+ side       ▲│    gruvbox-dark                            │
+             │    horizon                                 │ssions  11/min
+             │    nord                           ● fixed  │
+COMING UP  ──│    nord-wave                               │──────────── c
+             │    rose-pine                               │
+16:30      pe│    tokyo-night                             │     in 1h 48m
+17:10      wo│                                            │     in 2h 28m
+18:50      si│  Light                                     │     in 4h 08m
+~Fri       si│    catppuccin-latte                        │      in 1d 1h
+~Sat       pe│    github-light                            │     in 1d 15h
+Sun 02:00  pe│    gitlab-light                            │     in 2d 11h
+             │    gruvbox-light                           │
+LATELY  ─────│    nord-light                              │──────────── l
+             │    rose-pine-dawn                          │
+14:41  ▲ mobi│    tokyo-night-day                         │
+14:31  ╎ work│                                            │
+14:12  ▲ api │  Dark and light                            │
+13:50  ◇ side│    terminal                                │
+13:22  ▸ infr│                                            │ressure, its…
+13:04  ◔ pers│      enter dark only   ↑↓ move   esc done  │~13:50
+             ╰────────────────────────────────────────────╯
+tab views   ? keys and toggles   q quit

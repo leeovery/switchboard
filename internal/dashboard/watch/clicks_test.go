@@ -114,7 +114,7 @@ func TestAClickOffEveryTargetDoesNothing(t *testing.T) {
 			off, _ := runEnds(h.targets(), y, was.size.Width)
 			for _, x := range off {
 				if h.click(x, y) || h.model.view != was.view || h.model.open != nothingOpen || h.model.scroll != was.scroll ||
-					h.model.sections != was.sections || h.model.by != was.by || h.model.picker.open || len(h.source.orders) > 0 {
+					h.model.sections != was.sections || h.model.by != was.by || h.themesUp() || len(h.source.orders) > 0 {
 					t.Fatalf("a click at %d,%d, on no target, acted: showing %q, open %v, scrolled %d, sections %v, by %v, orders %q",
 						x, y, h.model.view, h.model.open, h.model.scroll, h.model.sections.Names(), h.model.by, h.source.orders)
 				}
@@ -357,66 +357,71 @@ func TestNoClickActsWhileACardIsOpen(t *testing.T) {
 	}
 }
 
-func TestWhileThePickerIsOpenAClickActsAsItsKeysAlone(t *testing.T) {
-	h, _ := settledThemedHarness(t, theme.One("amber"))
+func TestAClickOnAThemeHighlightsItAndSetsNone(t *testing.T) {
+	h, themes := settledThemedHarness(t, theme.Choice{Light: "nord-light", Dark: "nord"})
 	h.typed("t")
-
-	tab := h.tabTarget(dashboard.Accounts)
-	h.click(tab.X, tab.Y)
-	if h.model.view != dashboard.Overview || !h.model.picker.open {
-		t.Errorf("with the picker open, a click on the Accounts tab showed %q, the picker open %v; want nothing, as tab does nothing then", h.model.view, h.model.picker.open)
-	}
+	card := h.model.themesDrawn()
+	clicked := make(map[string]bool)
 	for y := range h.model.size.Height {
-		for x := h.model.size.Width - dashboard.PickerWidth(h.model.size.Width); x < h.model.size.Width; x++ {
-			if h.click(x, y) || !h.model.picker.open {
-				t.Fatalf("a click at %d,%d, on the picker, closed it or quit", x, y)
+		for _, x := range []int{0, 60, 75, 90, h.model.size.Width - 1} {
+			was := h.drawnIn()
+			row, on := card.At(h.model.size.Width, h.model.size.Height, x, y)
+			if h.click(x, y) || !h.themesUp() {
+				t.Fatalf("a click at %d,%d quit or closed the themes", x, y)
+			}
+			want := was
+			if on {
+				want = card.Rows[row].Slug
+				clicked[want] = true
+			}
+			if got := h.drawnIn(); got != want {
+				t.Fatalf("a click at %d,%d has the page drawn in %s, want %s", x, y, got, want)
 			}
 		}
 	}
-	h.clickOn(keyTarget("esc"))
-	if h.model.picker.open {
-		t.Error("a click on the picker's esc left it open, want it closed, as esc does")
+	if len(clicked) != len(theme.Builtins()) || len(themes.kept) > 0 {
+		t.Errorf("clicks reached %d themes and kept %+v, want each of the %d, none kept", len(clicked), themes.kept, len(theme.Builtins()))
 	}
 }
 
-func pickerOpened(t *testing.T, h *harness, keys string) *fakeThemes {
+func themesOpened(t *testing.T, h *harness, keys string) *fakeThemes {
 	t.Helper()
 	themes := &fakeThemes{listing: listing(), prefs: theme.Prefs{Choice: theme.One("nord")}}
 	h.model.cfg.Themes = themes
 	h.answer(darkBackground)
 	h.keyed(keys + " t down")
-	if !h.model.picker.open {
-		t.Fatalf("t opened no theme picker:\n%s", h.view())
+	if !h.themesUp() {
+		t.Fatalf("t opened no themes:\n%s", h.view())
 	}
 	return themes
 }
 
-func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
+func TestWhileTheThemesAreOpenAClickOnThePageDoesNothing(t *testing.T) {
 	onPage := func(keys string) func(*testing.T) (*harness, *fakeThemes) {
 		return func(t *testing.T) (*harness, *fakeThemes) {
 			lines := slices.Concat(promptedLines(2, start.Add(-30*time.Minute)), turnsOfRequests(start.Add(-20*time.Minute), 0, 0, 3))
 			h, _ := pageHarness(t, lines)
 			h.openPage(idD28C)
-			return h, pickerOpened(t, h, keys)
+			return h, themesOpened(t, h, keys)
 		}
 	}
 	onTheOverview := func(keys string) func(*testing.T) (*harness, *fakeThemes) {
 		return func(t *testing.T) (*harness, *fakeThemes) {
 			h, _ := pageHarness(t, promptedLines(2, start.Add(-30*time.Minute)))
-			return h, pickerOpened(t, h, keys)
+			return h, themesOpened(t, h, keys)
 		}
 	}
 	onAccounts := func(shown dashboard.AccountsShown) func(*testing.T) (*harness, *fakeThemes) {
 		return func(t *testing.T) (*harness, *fakeThemes) {
 			h := accountsHarness(t, shown)
-			return h, pickerOpened(t, h, "")
+			return h, themesOpened(t, h, "")
 		}
 	}
 	onDetail := func(rows int, keys string) func(*testing.T) (*harness, *fakeThemes) {
 		return func(t *testing.T) (*harness, *fakeThemes) {
 			h := accountsHarness(t, dashboard.AccountsShown{Shown: dashboard.AccountsDetail, Chosen: "work"})
 			h.deliver(h.update(tea.WindowSizeMsg{Width: 160, Height: rows})...)
-			return h, pickerOpened(t, h, keys)
+			return h, themesOpened(t, h, keys)
 		}
 	}
 	onTheLogsLines := func(t *testing.T) (*harness, *fakeThemes) {
@@ -425,7 +430,7 @@ func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
 		h := newHarness(t, probedWithoutTheRouter())
 		onTheLog(h, state)
 		h.start()
-		return h, pickerOpened(t, h, "")
+		return h, themesOpened(t, h, "")
 	}
 	onTheLogPaused := func(t *testing.T) (*harness, *fakeThemes) {
 		state := t.TempDir()
@@ -436,13 +441,13 @@ func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
 		h.keys(tea.KeyPressMsg{Code: tea.KeyUp})
 		writeLines(t, state, arrived("0a000003", "work", -3*time.Minute))
 		h.read(probedWithoutTheRouter())
-		return h, pickerOpened(t, h, "")
+		return h, themesOpened(t, h, "")
 	}
 	onGraphs := func(t *testing.T) (*harness, *fakeThemes) {
 		h := routedHarness(t, routerDocument(three()...))
 		h.model.view = dashboard.Graphs
 		h.start()
-		return h, pickerOpened(t, h, "")
+		return h, themesOpened(t, h, "")
 	}
 	is := func(on dashboard.Clicked, as func(dashboard.Target) bool) func(dashboard.Target) bool {
 		return func(t dashboard.Target) bool { return t.On == on && as(t) }
@@ -468,12 +473,12 @@ func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
 		{
 			name:   "a column of Compare's",
 			opened: onAccounts(dashboard.AccountsShown{}),
-			target: is(dashboard.OnColumn, func(t dashboard.Target) bool { return t.Account == "personal" }),
+			target: is(dashboard.OnColumn, func(t dashboard.Target) bool { return t.Account == "side" }),
 		},
 		{
 			name:   "Compare's focused column",
-			opened: onAccounts(dashboard.AccountsShown{Focused: true, Focus: "personal"}),
-			target: is(dashboard.OnColumn, func(t dashboard.Target) bool { return t.Account == "personal" }),
+			opened: onAccounts(dashboard.AccountsShown{Focused: true, Focus: "side"}),
+			target: is(dashboard.OnColumn, func(t dashboard.Target) bool { return t.Account == "side" }),
 		},
 		{
 			name:   "an account of Detail's list",
@@ -494,19 +499,19 @@ func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h, themes := tt.opened(t)
-			h.model.picker.note = "not kept: see the log"
-			i := slices.IndexFunc(h.targets(), func(t dashboard.Target) bool { return tt.target(t) && !h.model.onPicker(t.X) })
+			h.model.themes.card.note = themeNotKept
+			i := slices.IndexFunc(h.targets(), func(t dashboard.Target) bool { return tt.target(t) && h.clearOfThemes(t) < t.X+t.Width })
 			if i < 0 {
-				t.Fatalf("the page gives no such target left of the picker among %+v", h.targets())
+				t.Fatalf("the page gives no such target clear of the themes among %+v", h.targets())
 			}
-			target, screen, cursor, scroll := h.targets()[i], h.model.View().Content, h.model.picker.cursor, h.model.scroll
+			target, screen, cursor, scroll := h.targets()[i], h.model.View().Content, h.model.themes.card.cursor, h.model.scroll
 			page, accounts := h.pageOpen(), h.model.accounts.shown
 
 			for click := range 2 {
-				h.click(target.X, target.Y)
-				if !h.model.picker.open || h.model.picker.cursor != cursor || len(themes.kept) > 0 || h.model.open != nothingOpen || h.model.scroll != scroll {
-					t.Fatalf("click %d on %+v left the picker open %t, its cursor on %d, kept %v, card %d open, scrolled %d; want the picker open on %d, nothing kept, no card, scrolled %d",
-						click+1, target, h.model.picker.open, h.model.picker.cursor, themes.kept, h.model.open, h.model.scroll, cursor, scroll)
+				h.click(h.clearOfThemes(target), target.Y)
+				if !h.themesUp() || h.model.themes.card.cursor != cursor || len(themes.kept) > 0 || h.model.scroll != scroll {
+					t.Fatalf("click %d on %+v left card %d open, the highlight on %d, kept %v, scrolled %d; want the themes open on %d, nothing kept, scrolled %d",
+						click+1, target, h.model.open, h.model.themes.card.cursor, themes.kept, h.model.scroll, cursor, scroll)
 				}
 				if h.pageOpen() != page || !reflect.DeepEqual(h.model.accounts.shown, accounts) {
 					t.Fatalf("click %d on %+v left %q's page open, Accounts showing %+v; want %q's, Accounts showing %+v", click+1, target, h.pageOpen(), h.model.accounts.shown, page, accounts)
@@ -517,6 +522,16 @@ func TestWhileThePickerIsOpenAClickUnderItDoesNothing(t *testing.T) {
 			}
 		})
 	}
+}
+
+// clearOfThemes is the target's first cell the card leaves on show, or the cell past its end.
+func (h *harness) clearOfThemes(target dashboard.Target) int {
+	f, doc, at := h.model.screen(h.clock.now)
+	x := target.X
+	for x < target.X+target.Width && f.Under(doc, at, x, target.Y) == dashboard.UnderCard {
+		x++
+	}
+	return x
 }
 
 func TestShowingTheOverviewAsAnAnswerStreamsDrawsItsFrames(t *testing.T) {
@@ -727,9 +742,6 @@ func TestAClickOnEachKeyOfTheKeyLineActsAsItsKey(t *testing.T) {
 		state{"the Log paused", func(t *testing.T) *harness { return loggedHarness(t, upKey) }},
 		state{"the Log's find open", func(t *testing.T) *harness {
 			return loggedHarness(t, upKey, tea.KeyPressMsg{Code: '/', Text: "/"})
-		}},
-		state{"the theme picker", func(t *testing.T) *harness {
-			return clickedHarness(t, dashboard.Overview, tea.WindowSizeMsg{Width: 160, Height: 40}, "t")
 		}},
 		state{"Runway", func(t *testing.T) *harness { return runwayKeysHarness(t, routerDocument(three()...), 0, "") }},
 		state{"Trends split by account", func(t *testing.T) *harness {

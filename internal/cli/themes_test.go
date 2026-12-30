@@ -59,10 +59,10 @@ func TestDashboardIsDrawnInTheThemesChosen(t *testing.T) {
 		t.Errorf("pair = %s and %s, want lake, from the themes directory, and amber", cfg.Pair.Light.Slug, cfg.Pair.Dark.Slug)
 	}
 	if cfg.Themes == nil {
-		t.Fatal("no themes for the picker, want them")
+		t.Fatal("no themes to pick from, want them")
 	}
 	if !slices.ContainsFunc(cfg.Themes.List().Entries, func(e theme.Entry) bool { return e.Slug == "lake" && e.Problem == nil }) {
-		t.Error("the picker doesn't list lake, from the themes directory")
+		t.Error("the themes don't list lake, from the themes directory")
 	}
 	if cfg.Prefs == nil {
 		t.Fatal("nowhere to keep the theme picked, want the preferences file")
@@ -83,17 +83,43 @@ func TestTheDashboardsThemesKeepAChoiceAsItStandsNow(t *testing.T) {
 	run(t, deps, "dashboard")
 	writePrefs(t, deps, `{"theme_light": "tokyo-night", "view": "accounts"}`)
 
-	if got, want := cfg.Themes.Chosen(), (theme.Choice{Light: "tokyo-night"}); got != want {
-		t.Errorf("Chosen() = %+v, want %+v, as another dashboard kept it since", got, want)
+	if got, err := cfg.Themes.Chosen(); err != nil || got != (theme.Choice{Light: "tokyo-night"}) {
+		t.Errorf("Chosen() = %+v, %v; want tokyo-night for light, as another dashboard kept it since", got, err)
 	}
 	var kept theme.Choice
-	err := cfg.Prefs.Update(func(p *theme.Prefs) { p.Choice = p.WithHalf(true, "amber"); kept = p.Choice })
+	err := cfg.Prefs.Update(func(p *theme.Prefs) { p.Dark = "amber"; kept = p.Choice })
 	if want := (theme.Choice{Light: "tokyo-night", Dark: "amber"}); err != nil || kept != want {
 		t.Errorf("Update() kept %+v, %v; want %+v, the half set beside the one kept since", kept, err, want)
 	}
 	data, err := os.ReadFile(filepath.Join(stateDir(t, deps), "prefs.json"))
 	if err != nil || !strings.Contains(string(data), `"theme_light": "tokyo-night"`) || !strings.Contains(string(data), `"view": "accounts"`) {
 		t.Errorf("prefs.json holds %s, %v; want the choice kept beside the view", data, err)
+	}
+}
+
+func TestTheDashboardAsksForAThemeUnlessItCouldAskTwice(t *testing.T) {
+	asks := func(t *testing.T, env map[string]string, before func(cli.Deps)) bool {
+		t.Helper()
+		deps := statusDeps(t, fakeClaudeAPI(t), env)
+		before(deps)
+		cfg := recordWatch(t, &deps)
+		run(t, deps, "dashboard")
+		return cfg.AsksTheme
+	}
+	nothing := func(cli.Deps) {}
+	unreadable := func(deps cli.Deps) {
+		if err := os.MkdirAll(filepath.Join(stateDir(t, deps), "prefs.json"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !asks(t, nil, nothing) {
+		t.Error("started by somebody, it's told to ask for none, want it to ask")
+	}
+	if asks(t, map[string]string{"NO_COLOR": "1"}, nothing) {
+		t.Error("under NO_COLOR it's told to ask, want it not to")
+	}
+	if asks(t, nil, unreadable) {
+		t.Error("with preferences it can't read it's told to ask, which would be at every start, want it not to")
 	}
 }
 
@@ -386,7 +412,7 @@ func TestACorruptPreferencesFileLeavesTheDefaults(t *testing.T) {
 	cfg := recordWatch(t, &deps)
 	run(t, deps, "dashboard")
 
-	if cfg.Choice != (theme.Choice{}) || cfg.Pair.Dark.Slug != theme.DefaultDark {
+	if cfg.Choice != (theme.Choice{}) || cfg.Pair.Dark.Slug != theme.StarterDark {
 		t.Errorf("choice = %+v, drawn in %s on a dark terminal; want the defaults", cfg.Choice, cfg.Pair.Dark.Slug)
 	}
 	matches, _ := filepath.Glob(filepath.Join(stateDir(t, deps), "prefs.json.corrupt-*"))
@@ -399,23 +425,36 @@ func TestUsageIsPrintedInTheThemeForTheTerminalsBackground(t *testing.T) {
 	tests := []struct {
 		name string
 		// "" for none.
-		prefs        string
-		background   color.Color
-		want, canvas string
+		prefs      string
+		background color.Color
+		want       string
 	}{
-		{name: "a dark terminal: the dark default, nord", background: color.Black, want: "38;2;236;239;244", canvas: "48;2;46;52;64"},
-		{name: "a terminal that doesn't say: nord", want: "38;2;236;239;244", canvas: "48;2;46;52;64"},
-		{name: "a light terminal: the light default, tokyo-night-day", background: color.White, want: "38;2;46;60;100", canvas: "48;2;225;226;231"},
-		{name: "one theme chosen, on a terminal as dark", prefs: `{"theme": "amber"}`, background: color.Black, want: "38;2;255;210;122", canvas: "48;2;14;11;6"},
+		{name: "a dark terminal: the dark starter, tokyo-night", background: color.Black, want: "tokyo-night"},
+		{name: "a terminal that doesn't say: tokyo-night", want: "tokyo-night"},
+		{name: "a light terminal: the light starter, tokyo-night-day", background: color.White, want: "tokyo-night-day"},
+		{name: "one theme fixed, on a terminal as dark", prefs: `{"theme": "amber"}`, background: color.Black, want: "amber"},
 		{
-			name: "one dark theme chosen, on a light terminal: the light default", prefs: `{"theme": "amber"}`, background: color.White,
-			want: "38;2;46;60;100", canvas: "48;2;225;226;231",
+			name: "one dark theme fixed over no pair, on a light terminal: the light starter", prefs: `{"theme": "amber"}`, background: color.White,
+			want: "tokyo-night-day",
 		},
 		{
-			name: "one light theme chosen, on a terminal that doesn't say: the dark default", prefs: `{"theme": "tokyo-night-day"}`,
-			want: "38;2;236;239;244", canvas: "48;2;46;52;64",
+			name: "one light theme fixed over no pair, on a terminal that doesn't say: the dark starter", prefs: `{"theme": "tokyo-night-day"}`,
+			want: "tokyo-night",
 		},
-		{name: "a pair chosen, on a light terminal", prefs: `{"theme_light": "amber"}`, background: color.White, want: "38;2;255;210;122", canvas: "48;2;14;11;6"},
+		{
+			name: "one dark theme fixed over a pair, on a light terminal: the pair's light half", prefs: `{"theme": "amber", "theme_light": "nord"}`, background: color.White,
+			want: "nord",
+		},
+		{
+			name: "one light theme fixed over a pair, on a dark terminal: the pair's dark half", prefs: `{"theme": "tokyo-night-day", "theme_dark": "amber"}`, background: color.Black,
+			want: "amber",
+		},
+		{
+			name: "one theme fixed that doesn't load, over a pair: the pair's half, whatever its own mode", prefs: `{"theme": "gone", "theme_light": "amber"}`, background: color.White,
+			want: "amber",
+		},
+		{name: "one theme fixed that doesn't load, over no pair: the starter", prefs: `{"theme": "gone"}`, background: color.White, want: "tokyo-night-day"},
+		{name: "a pair chosen, on a light terminal", prefs: `{"theme_light": "amber"}`, background: color.White, want: "amber"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -427,10 +466,11 @@ func TestUsageIsPrintedInTheThemeForTheTerminalsBackground(t *testing.T) {
 
 			got := run(t, deps, "usage")
 
-			if got.code != 0 || !strings.Contains(got.stdout, tt.want) {
-				t.Errorf("switchboard usage = %+v, want it in the colour %q", got, tt.want)
+			want, _ := theme.Builtin(tt.want)
+			if text := "38;" + rgbOf(want.Colour(theme.TextPrimary)); got.code != 0 || !strings.Contains(got.stdout, text) {
+				t.Errorf("switchboard usage = %+v, want it in %s, its text %q", got, tt.want, text)
 			}
-			if strings.Contains(got.stdout, tt.canvas) {
+			if strings.Contains(got.stdout, "48;"+rgbOf(want.Colour(theme.Canvas))) {
 				t.Errorf("switchboard usage paints the theme's canvas, want it printed on the terminal's own background")
 			}
 			for i, row := range strings.Split(ansi.Strip(got.stdout), "\n") {
@@ -440,6 +480,56 @@ func TestUsageIsPrintedInTheThemeForTheTerminalsBackground(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUsageIsPrintedInTheTerminalThemeFixedOverAPair(t *testing.T) {
+	for _, background := range []color.Color{color.Black, color.White} {
+		deps := goldenDeps(t, truecolour)
+		writePrefs(t, deps, `{"theme": "terminal", "theme_light": "nord", "theme_dark": "amber"}`)
+		deps.Background = func(io.Writer) color.Color { return background }
+
+		got := run(t, deps, "usage")
+
+		if got.code != 0 || strings.Contains(got.stdout, "38;2;") || !strings.Contains(got.stdout, "\x1b[") {
+			t.Errorf("on a background of %v, switchboard usage = %+v, want it in the terminal's own colours, neither half's", background, got)
+		}
+	}
+}
+
+func TestUsageSaysAThemeDoesntSuitOnlyOfTheOneFixed(t *testing.T) {
+	tests := []struct {
+		name, prefs string
+		// "" for none.
+		want string
+	}{
+		{name: "fixed, and doesn't suit", prefs: `{"theme": "amber", "theme_light": "nord"}`, want: "amber"},
+		{name: "fixed, and doesn't load, the pair's half not suiting either", prefs: `{"theme": "gone", "theme_light": "amber"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			deps := goldenDeps(t, truecolour)
+			deps.Getenv, deps.Environ = withVariable(deps, "SWITCHBOARD_LOG_LEVEL", "debug")
+			writePrefs(t, deps, tt.prefs)
+			deps.Background = func(io.Writer) color.Color { return color.White }
+			run(t, deps, "usage")
+
+			var got string
+			log := readLog(t, deps, "cli.log")
+			if _, after, said := strings.Cut(log, `msg="the fixed theme doesn't suit`); said {
+				_, after, _ = strings.Cut(after, " theme=")
+				got, _, _ = strings.Cut(after, " ")
+			}
+			if got != tt.want {
+				t.Errorf("cli.log says %q doesn't suit, want %q:\n%s", got, tt.want, log)
+			}
+		})
+	}
+}
+
+// As a terminal is told a colour, after 38; for text or 48; for what's behind it.
+func rgbOf(c color.Color) string {
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("2;%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
 func TestUsageUnderNoColourAsksTheTerminalNothing(t *testing.T) {

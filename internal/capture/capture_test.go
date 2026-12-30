@@ -265,7 +265,7 @@ func TestAThemeFileTakingABuiltInsSlugIsListedAsReserved(t *testing.T) {
 		}
 	}
 	if want := []string{"nord nord", "nord.theme "}; !slices.Equal(named, want) {
-		t.Errorf("the picker lists %q of nord, want %q: the built-in, and the file, which can't be picked", named, want)
+		t.Errorf("the themes list %q of nord, want %q: the built-in, and the file, which can't be picked", named, want)
 	}
 }
 

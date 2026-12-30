@@ -79,12 +79,12 @@ func TestATurnLeavesOneThemeChosenAsItIs(t *testing.T) {
 	h.drawnOn("nord")
 }
 
-func TestATurnWithThePickerOpenKeepsTheThemeItShowsTillItCloses(t *testing.T) {
+func TestATurnWithTheThemesOpenKeepsTheOneShownTillTheyClose(t *testing.T) {
 	h := reportingHarness(t, dayAndNord)
 	h.typed("t", "down")
 	shown := h.drawnIn()
 	if shown == "nord" || shown == "tokyo-night-day" {
-		t.Fatalf("the picker shows %s, want a theme of neither half", shown)
+		t.Fatalf("the page shows %s, want a theme of neither half", shown)
 	}
 	h.turned(backdrop.SaysLight{}, lightBackground)
 	h.drawnOn(shown)
@@ -93,7 +93,7 @@ func TestATurnWithThePickerOpenKeepsTheThemeItShowsTillItCloses(t *testing.T) {
 	h.drawnOn("tokyo-night-day")
 }
 
-func TestAQuestionThePickerMovedUnderIsAskedAgain(t *testing.T) {
+func TestAQuestionTheHighlightMovedUnderIsAskedAgain(t *testing.T) {
 	h := reportingHarness(t, dayAndNord)
 	h.typed("t")
 	question := h.update(backdrop.SaysLight{})
@@ -105,7 +105,7 @@ func TestAQuestionThePickerMovedUnderIsAskedAgain(t *testing.T) {
 		again += writes(h.update(msg))
 	}
 	if !strings.HasSuffix(again, want) {
-		t.Errorf("a question written after the picker moved has %q written, want the canvas now shown set again, %q", again, want)
+		t.Errorf("a question written after the highlight moved has %q written, want the canvas now shown set again, %q", again, want)
 	}
 }
 

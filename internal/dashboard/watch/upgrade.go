@@ -162,12 +162,7 @@ func (m Model) noteRestart() {
 func (m Model) shownNow() Shown {
 	prefs := m.keeping.shown
 	if m.coloured() {
-		prefs.Choice = m.choice
-		for _, c := range m.keeping.unkept {
-			if c.pick != (pick{}) {
-				c.change(&prefs)
-			}
-		}
+		prefs.Choice = m.choiceToBe()
 	}
 	return Shown{Prefs: prefs, Pool: m.cfg.Pool.ID}
 }

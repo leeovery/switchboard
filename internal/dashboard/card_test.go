@@ -227,9 +227,6 @@ var widerForms = []struct {
 	{name: "usage's header on one line", wider: func(width int) bool {
 		return strings.HasPrefix(strings.TrimSpace(printed(trio(), width, ByWindow)[2]), "WEEK")
 	}, from: 84},
-	{name: "the theme picker at its widest", wider: func(width int) bool {
-		return PickerWidth(width) == pickerWide
-	}, from: 2 * pickerWide},
 }
 
 func TestEachCardsFormSwitchesOnceAsTheWidthGrows(t *testing.T) {

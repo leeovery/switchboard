@@ -60,6 +60,10 @@ func (b Backdrop) Settled() bool {
 	return b.settled
 }
 
+func (b Backdrop) Dark() bool {
+	return b.dark
+}
+
 // A background that's a canvas the screen paints may be left from an exit it
 // couldn't catch, so it's never set back: OSC 111 resets instead. Only the first
 // answer counts, unless it's been asked again since.

@@ -31,8 +31,7 @@ const (
 	OnSubTab
 	OnStep
 	OnKey
-	// OnPress is something on the page whose click presses Key. Unlike OnKey, it acts
-	// on nothing while the theme picker is open.
+	// OnPress is something on the page, not its key line, whose click presses Key.
 	OnPress
 	OnRow
 	OnSection

@@ -349,8 +349,6 @@ func revealed(at int, s dashboard.Scrolling, shows func(offset int) bool) int {
 	return at
 }
 
-// A click opens a page without going through enter, which the theme picker takes while
-// it's open.
 func (m Model) sessionsClick(t dashboard.Target) (tea.Model, tea.Cmd, bool) {
 	if m.view != dashboard.Sessions || m.session != nil {
 		return m, nil, false

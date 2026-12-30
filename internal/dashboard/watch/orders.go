@@ -104,11 +104,11 @@ func (m Model) cardOpen(card int) bool {
 	return m.open == routingOpen && m.routing.card == card
 }
 
-// While a card covers the page the note is held, and its time starts once the page
+// While a card holds the page still the note is held, and its time starts once the page
 // shows again.
 func (m Model) noting(note string) (Model, tea.Cmd) {
 	m.note = note
-	if m.open != nothingOpen {
+	if m.frozen() {
 		m.noteUntil = time.Time{}
 		return m, nil
 	}
