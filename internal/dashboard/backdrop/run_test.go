@@ -2,6 +2,7 @@ package backdrop_test
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"runtime"
@@ -317,7 +318,10 @@ func TestARunFollowsTheTerminalAndLeavesItReportingNothing(t *testing.T) {
 				}
 			}()
 			screen := turning{back: backdrop.New(), pair: defaultPair(t), turn: term.turn, stop: tt.stop, clock: time.Now}
-			last, err := backdrop.Run(screen, term, func() {}, tea.WithInput(in), tea.WithoutSignals())
+			// Only a screen that never turns takes this long.
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			last, err := backdrop.Run(screen, term, func() {}, tea.WithInput(in), tea.WithoutSignals(), tea.WithContext(ctx))
 
 			if (err != nil) != tt.wantError || last.in.Slug != screen.pair.Light.Slug {
 				t.Fatalf("Run() stops drawn in %q, %v, want %s, an error: %v", last.in.Slug, err, screen.pair.Light.Slug, tt.wantError)

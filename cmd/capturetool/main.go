@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/leeovery/switchboard/internal/capture"
@@ -214,6 +215,9 @@ func fullScreen(m tea.Model, out io.Writer, refusal string) error {
 		return errors.New(refusal)
 	}
 	_, err := tea.NewProgram(m, tea.WithOutput(out)).Run()
+	// A scenario's dashboard has the terminal report its turns between light and dark, and
+	// the next would be typed at the shell.
+	_, _ = io.WriteString(out, ansi.ResetModeLightDark)
 	if err != nil && !errors.Is(err, tea.ErrInterrupted) {
 		return fmt.Errorf("run it full screen: %w", err)
 	}

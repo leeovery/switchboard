@@ -146,21 +146,23 @@ func TestAReportHasTheBackgroundAskedPastTheCanvasAndTheAnswerTurnsTheScreen(t *
 }
 
 func TestAReportThatChangesNothingLeavesTheScreen(t *testing.T) {
-	dark := defaultPair(t).Dark
 	tests := []struct {
-		name   string
+		name string
+		was  color.Color
+		// answer is nil if it couldn't be read.
 		answer color.Color
 	}{
-		{name: "a terminal dark whatever the system is", answer: darkBackground},
-		{name: "an answer that couldn't be read"},
+		{name: "a terminal dark whatever the system is", was: darkBackground, answer: darkBackground},
+		{name: "a light one whose answer can't be read", was: lightBackground},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := reporting(t, darkBackground)
+			f := reporting(t, tt.was)
+			was := inForce(f.b, f.pair)
 			f.reported(backdrop.SaysLight{})
 
-			if f.answered(tt.answer) || inForce(f.b, f.pair) != dark.Slug {
-				t.Errorf("the screen is to be drawn afresh in %s, want it left in %s", inForce(f.b, f.pair), dark.Slug)
+			if f.answered(tt.answer) || inForce(f.b, f.pair) != was {
+				t.Errorf("the screen is to be drawn afresh in %s, want it left in %s", inForce(f.b, f.pair), was)
 			}
 		})
 	}
