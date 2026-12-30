@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-30
+
+Long-running sessions are now told when to ease off or when there's room for more, so the pool's week lasts without going to waste.
+
+✨ Added
+- Pace guidance for long-running Claude sessions — when the pool has been well over or under what it can sustain for half an hour, they're told what to aim for, at most once an hour.
+- `switchboard pace` shows how fast the pool is being used against what it can take, and which sessions are using it, with `--session` for a subagent breakdown and `--since` for a longer span.
+- The router now keeps switchboard's Claude Code hooks up to date as it starts — existing installs get the new pace hooks without rerunning setup, and hooks added this way stay out if you later remove them.
+- The dashboard's Log and `switchboard events` show when a session was told its pool's pace.
+- The JSON from `switchboard status` and `switchboard usage` now includes a `margin` field saying whether the pool will last the week ahead.
+
+🔧 Changed
+- `switchboard setup` and `uninstall` now rewrite only the hooks in Claude Code's settings file, leaving the formatting of everything else as it was.
+
 ## [1.7.0] - 2026-12-25
 
 Claude can now get its guide to using switchboard from switchboard itself.
