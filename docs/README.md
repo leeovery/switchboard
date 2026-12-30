@@ -45,7 +45,7 @@ Find the page for what you want to do. Each line says what the page answers.
   - [On a phone](dashboard/phone.md): how each tab lays itself out on a narrow screen.
   - [Running it](dashboard/running-it.md): a pool at a time, what changes when the config
     does, and what it remembers.
-  - [Themes](dashboard/themes.md): the built-in themes, the picker, and your own.
+  - [Themes](dashboard/themes.md): one theme for dark, one for light, and your own.
 - [Commands](commands.md): every command and flag, and what each prints.
 - [Configuration](configuration.md): every key in the config file, and what it changes.
 - [Reference](reference.md): where switchboard keeps its files, and the JSON its commands print.

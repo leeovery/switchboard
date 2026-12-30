@@ -1,6 +1,6 @@
-# A still for the README's grid: t opens the theme picker over the Overview,
-# in the routing scenario, and the cursor, one down from tokyo-night, on
-# tokyo-night-day, previews it: the dashboard redrawn in a light theme.
+# A still for the README's grid: t opens the themes over the Overview, in the
+# routing scenario, and the highlight, six down from tokyo-night, on
+# rose-pine-dawn, redraws the dashboard in it: a light theme.
 #
 # Record it, and make art/theme-picker.webp:
 #   demo/record.sh theme-picker
@@ -29,8 +29,9 @@ Wait+Screen /SWITCHBOARD/
 Sleep 3s
 Type "t"
 Sleep 300ms
-# tokyo-night-day.
-Down
+# catppuccin-latte, github-light, gitlab-light, gruvbox-light, nord-light, then
+# rose-pine-dawn.
+Down 6
 # Shown once its keycaps have gone, 1.5s after the last.
 Sleep 1700ms
 Show

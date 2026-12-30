@@ -59,8 +59,16 @@ func (s Scenario) play(ctx context.Context, b *base, elapsed func() time.Duratio
 		Scrolling:  swipe.Natural,
 	}
 	cfg.Ledger, cfg.Readings, cfg.Events = t.readers()
-	dressed(&cfg, s.theme, oneFixed, s.colourless)
+	dressed(&cfg, s.theme, pickedFor(s.theme), s.colourless)
 	return live{Model: watch.New(ctx, cfg), now: now, after: after, theme: s.theme, coloured: !s.colourless}
+}
+
+// The terminal is dark, so a pair would never show a theme that isn't.
+func pickedFor(t theme.Theme) picked {
+	if t.Mode() == theme.DarkMode {
+		return aPairWithDay
+	}
+	return oneFixed
 }
 
 func waitFor(ctx context.Context, d time.Duration) bool {

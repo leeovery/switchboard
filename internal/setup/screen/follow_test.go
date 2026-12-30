@@ -16,7 +16,7 @@ import (
 	"github.com/leeovery/switchboard/internal/theme"
 )
 
-func colouredHarness(t *testing.T, pair theme.Pair) *harness {
+func unansweredHarness(t *testing.T, pair theme.Pair) *harness {
 	t.Helper()
 	h := newHarness(t, dashboard.SetupSkill)
 	cfg := h.config(dashboard.SetupSkill)
@@ -24,6 +24,12 @@ func colouredHarness(t *testing.T, pair theme.Pair) *harness {
 	h.model = New(t.Context(), cfg)
 	t.Cleanup(h.model.jobs.wait)
 	h.start()
+	return h
+}
+
+func colouredHarness(t *testing.T, pair theme.Pair) *harness {
+	t.Helper()
+	h := unansweredHarness(t, pair)
 	h.deliver(tea.BackgroundColorMsg{Color: color.RGBA{R: 0x1A, G: 0x1B, B: 0x26, A: 0xff}}, backdrop.SaysDark{})
 	return h
 }
@@ -57,6 +63,21 @@ func TestATurnOfTheTerminalRedrawsTheScreenInTheOtherHalf(t *testing.T) {
 
 	if got, want := h.model.View().BackgroundColor, pair.Light.Colour(theme.Canvas); got != want || h.model.showing.Slug != pair.Light.Slug {
 		t.Errorf("once the terminal turned light, the screen is drawn in %s on %v, want %s on %v", h.model.showing.Slug, got, pair.Light.Slug, want)
+	}
+}
+
+func TestACanvasLeftBehindIsAskedPastWhereTheTerminalSaysTheOtherMode(t *testing.T) {
+	pair := dayAndNord(t)
+	h := unansweredHarness(t, pair)
+	h.deliver(backdrop.SaysLight{})
+	left := tea.BackgroundColorMsg{Color: pair.Dark.Colour(theme.Canvas)}
+	if got, want := writes(h.update(left)), ansi.ResetBackgroundColor+ansi.RequestBackgroundColor; got != want {
+		t.Fatalf("a dark canvas found in a terminal that says it's light has %q written, want it asked past, %q", got, want)
+	}
+	h.deliver(tea.BackgroundColorMsg{Color: color.White})
+
+	if got := h.model.showing.Slug; got != pair.Light.Slug {
+		t.Errorf("once the terminal's own background is known, the screen is drawn in %s, want %s", got, pair.Light.Slug)
 	}
 }
 

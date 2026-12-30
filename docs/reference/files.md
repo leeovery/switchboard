@@ -17,7 +17,7 @@ ledger  logs  prefs.json  state.json  tokens
 | What | Default path | Moved by |
 |---|---|---|
 | The config | `~/.config/switchboard/config.toml` | `$SWITCHBOARD_CONFIG`, then `$XDG_CONFIG_HOME` |
-| Dashboard themes | `~/.config/switchboard/themes/` | `$SWITCHBOARD_THEMES_DIR`, then `$XDG_CONFIG_HOME` |
+| [Theme files](theme-files.md) | `~/.config/switchboard/themes/` | `$SWITCHBOARD_THEMES_DIR`, then `$XDG_CONFIG_HOME` |
 | The state directory | `~/.local/state/switchboard/` | `$XDG_STATE_HOME` |
 | The `claude` link | `~/.local/share/switchboard/bin/claude` | `$XDG_DATA_HOME` |
 | The shell files | `~/.local/share/switchboard/shell/` | `$XDG_DATA_HOME` |
@@ -71,6 +71,7 @@ the file a login bash reads, and terminals on macOS start a login bash.
 | `state.json.corrupt-<time>` | A `state.json` that didn't read, set aside. The newest three are kept. |
 | `control.sock` | The socket of the [control API](control-api.md). |
 | `prefs.json` | What the dashboard remembers. Switchboard's own: its form can change in any release. |
+| `prefs.json.corrupt-<time>` | A `prefs.json` that didn't read, set aside. The newest three are kept. |
 | `tokens/<id>` | Each account's token. See [Tokens](tokens.md). |
 | `tokens/<id>.taken` | When switchboard took each of the account's latest tokens, with a hash of each. See [Tokens](tokens.md). |
 | `accounts.json` | The [accounts record](accounts-record.md): every account and pool this Mac has had, kept for good. |

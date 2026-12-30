@@ -40,4 +40,4 @@ are on the page for [`switchboard dashboard`](commands/dashboard.md).
 - [On a phone](dashboard/phone.md): how each tab lays itself out on a narrow screen.
 - [Running it](dashboard/running-it.md): one pool at a time, what changes when the config does,
   and what the dashboard remembers.
-- [Themes](dashboard/themes.md): the built-in themes, the picker, and your own.
+- [Themes](dashboard/themes.md): one theme for dark, one for light, and your own.

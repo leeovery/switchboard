@@ -161,9 +161,14 @@ func dressed(cfg *watch.Config, t theme.Theme, p picked, colourless bool) {
 		return
 	}
 	listing := listing(t)
-	cfg.Choice, cfg.Pair = p.choice(t), theme.Pair{Light: t, Dark: t}
-	if p != oneFixed {
-		cfg.Pair = listing.Pair(cfg.Choice)
+	cfg.Choice = p.choice(t)
+	cfg.Pair = listing.Pair(cfg.Choice)
+	// A theme's file may have a built-in's slug, which would be listed in its place.
+	switch p {
+	case oneFixed:
+		cfg.Pair = theme.Pair{Light: t, Dark: t}
+	case aPairWithDay:
+		cfg.Pair.Dark = t
 	}
 	themes := &themes{listing: listing, prefs: theme.Prefs{Choice: cfg.Choice}}
 	cfg.Themes, cfg.Prefs, cfg.AsksTheme = themes, themes, true
