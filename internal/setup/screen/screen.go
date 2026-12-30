@@ -141,7 +141,7 @@ func New(ctx context.Context, cfg Config) Model {
 		m.await = func(wait tea.Cmd) tea.Cmd { return wait }
 	}
 	if cfg.Pair != nil {
-		m.coloured, m.pair = true, *cfg.Pair
+		m.coloured, m.pair, m.backdrop = true, *cfg.Pair, backdrop.New()
 	}
 	m.status = m.status.asking()
 	return m
@@ -178,6 +178,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.settled(m.backdrop.Answered(msg.Color, m.pair)), nil
 	case backdrop.Unanswered:
 		return m.settled(m.backdrop.NoAnswer()), nil
+	case backdrop.SaysDark, backdrop.SaysLight:
+		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
+	case tea.RawMsg:
+		return m.onBackdrop(m.backdrop.Written(msg, m.now()))
+	case backdrop.SizeStood:
+		return m.onBackdrop(m.backdrop.SizeStood())
 	case tickMsg:
 		return m, m.armTick()
 	case spinMsg:
@@ -277,14 +283,14 @@ func (m Model) pressed(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m Model) resized(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	given := Size{Width: msg.Width, Height: msg.Height}
 	m.size = given.or(m.size)
-	m = m.chosenInView()
+	m, asks := m.chosenInView().onBackdrop(m.backdrop.Resized(m.after))
 	if m.size == given {
-		return m, nil
+		return m, asks
 	}
 	// Bubble Tea cuts every frame to the size in the last size message it passed on, so the
 	// model passes on the size it draws at.
 	size := tea.WindowSizeMsg{Width: m.size.Width, Height: m.size.Height}
-	return m, func() tea.Msg { return size }
+	return m, tea.Batch(asks, func() tea.Msg { return size })
 }
 
 type tickMsg struct{}
@@ -372,4 +378,9 @@ func (m Model) settled(b backdrop.Backdrop, afresh bool) Model {
 		m.backdrop, m.showing = b.DrawInForce(m.pair)
 	}
 	return m
+}
+
+func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
+	m.backdrop = b
+	return m, asks
 }

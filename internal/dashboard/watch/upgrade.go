@@ -172,10 +172,10 @@ func (m Model) shownNow() Shown {
 	return Shown{Prefs: prefs, Pool: m.cfg.Pool.ID}
 }
 
-func (m Model) restartFailed(msg restartFailedMsg) Model {
+func (m Model) restartFailed(msg restartFailedMsg) (Model, tea.Cmd) {
 	logger.Warn("can't restart onto the upgrade; carrying on as this version until the binary changes again", "version", m.cfg.Upgrade.Version, "error", msg.err)
 	m.upgrade.asking, m.upgrade.restart, m.upgrade.declined = false, nil, msg.binary
-	return m
+	return m.onBackdrop(m.backdrop.TakenBack(m.now()))
 }
 
 // Runs with the terminal given back: puts back its background, throws away what was

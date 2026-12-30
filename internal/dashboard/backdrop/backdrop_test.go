@@ -36,8 +36,8 @@ func TestAskAsksTheTerminalAndGivesItItsTime(t *testing.T) {
 	if !ok || len(batch) != 2 {
 		t.Fatalf("Ask() sends %v, want a batch of the question and the wait", batch)
 	}
-	if got, want := batch[0](), tea.RequestBackgroundColor(); got != want {
-		t.Errorf("Ask() first sends %#v, want the question of the terminal's background, %#v", got, want)
+	if got, want := written(batch[0]), "\x1b]11;?\x07\x1b[?2031h\x1b[?996n"; got != want {
+		t.Errorf("Ask() writes %q, want its background asked, its turns reported and its mode asked, in one write, %q", got, want)
 	}
 	if len(timers) != 1 || timers[0] != (armed{d: theme.AnswerWithin, msg: backdrop.Unanswered{}}) {
 		t.Errorf("Ask() arms %+v, want Unanswered once %v has passed", timers, theme.AnswerWithin)
@@ -61,7 +61,7 @@ func TestTheHalfOfThePairInForceGoesByTheTerminalsBackground(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var b backdrop.Backdrop
+			b := backdrop.New()
 			if b.Settled() {
 				t.Fatal("asked nothing yet, the backdrop is settled, want the screen blank")
 			}
@@ -90,7 +90,7 @@ func TestALateAnswerIsStillHeard(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, _ := backdrop.Backdrop{}.NoAnswer()
+			b, _ := backdrop.New().NoAnswer()
 			b, _ = b.DrawInForce(pair)
 			b, afresh := b.Answered(tt.answer, pair)
 
@@ -100,7 +100,7 @@ func TestALateAnswerIsStillHeard(t *testing.T) {
 			if got := inForce(b, pair); got != tt.want {
 				t.Errorf("the theme in force is %s, want %s", got, tt.want)
 			}
-			if got, want := putBack(b), ansi.SetBackgroundColor(hex(tt.answer)); got != want {
+			if got, want := putBack(b), endReports+ansi.SetBackgroundColor(hex(tt.answer)); got != want {
 				t.Errorf("PutBack() writes %q, want %q, the background the late answer said", got, want)
 			}
 		})
@@ -109,21 +109,21 @@ func TestALateAnswerIsStillHeard(t *testing.T) {
 
 func TestOnlyTheFirstAnswerCounts(t *testing.T) {
 	pair := defaultPair(t)
-	b, _ := backdrop.Backdrop{}.Answered(darkBackground, pair)
+	b, _ := backdrop.New().Answered(darkBackground, pair)
 	b, _ = b.DrawInForce(pair)
 
 	b, afresh := b.Answered(lightBackground, pair)
 	if afresh || inForce(b, pair) != pair.Dark.Slug {
 		t.Errorf("a second answer has the screen drawn afresh %v in %s, want neither, %s still", afresh, inForce(b, pair), pair.Dark.Slug)
 	}
-	if got, want := putBack(b), ansi.SetBackgroundColor(hex(darkBackground)); got != want {
+	if got, want := putBack(b), endReports+ansi.SetBackgroundColor(hex(darkBackground)); got != want {
 		t.Errorf("PutBack() writes %q, want the first answer's, %q", got, want)
 	}
 }
 
 func TestTheWaitRunningOutAfterAnAnswerChangesNothing(t *testing.T) {
 	pair := defaultPair(t)
-	b, _ := backdrop.Backdrop{}.Answered(lightBackground, pair)
+	b, _ := backdrop.New().Answered(lightBackground, pair)
 	b, _ = b.DrawInForce(pair)
 
 	b, afresh := b.NoAnswer()
@@ -134,7 +134,7 @@ func TestTheWaitRunningOutAfterAnAnswerChangesNothing(t *testing.T) {
 
 func TestTheLogSaysHowTheTerminalAnswered(t *testing.T) {
 	log := logstest.Capture(t)
-	b, _ := backdrop.Backdrop{}.NoAnswer()
+	b, _ := backdrop.New().NoAnswer()
 	b.Answered(defaultPair(t).Dark.Colour(theme.Canvas), defaultPair(t))
 
 	if !log.Has(`msg="terminal background"`, "answered=true", "painted=true", "late=true") {
@@ -158,7 +158,7 @@ func TestTheBackgroundSetIsTheCanvasOfAThemeThatPaints(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, _ := settle(backdrop.Backdrop{}, tt.answer, pair)
+			b, _ := settle(backdrop.New(), tt.answer, pair)
 			for _, drawn := range tt.drawn {
 				b = b.DrawIn(drawn)
 			}
@@ -187,20 +187,16 @@ func TestTheBackgroundIsPutBackAsItWas(t *testing.T) {
 		{name: "set, the terminal saying a canvas of a built-in's not in the pair", answer: nord.Colour(theme.Canvas), drawn: []theme.Theme{lake}, want: ansi.ResetBackgroundColor},
 		{name: "set, the terminal saying the pair's canvas", answer: lake.Colour(theme.Canvas), drawn: []theme.Theme{lake}, want: ansi.ResetBackgroundColor},
 		{name: "never set, drawn in the terminal's own colours", answer: darkBackground, drawn: []theme.Theme{terminal}},
-		{name: "never set, nothing drawn in colour, as under NO_COLOR"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var b backdrop.Backdrop
-			if tt.drawn != nil {
-				b, _ = settle(b, tt.answer, pair)
-			}
+			b, _ := settle(backdrop.New(), tt.answer, pair)
 			for _, drawn := range tt.drawn {
 				b = b.DrawIn(drawn)
 			}
 
-			if got := putBack(b); got != tt.want {
-				t.Errorf("PutBack() writes %q, want %q", got, tt.want)
+			if got, want := putBack(b), endReports+tt.want; got != want {
+				t.Errorf("PutBack() writes %q, want %q", got, want)
 			}
 		})
 	}

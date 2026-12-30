@@ -58,6 +58,11 @@ func (m Model) settled(b backdrop.Backdrop, afresh bool) Model {
 	return m.drawInForce()
 }
 
+func (m Model) onBackdrop(b backdrop.Backdrop, asks tea.Cmd) (Model, tea.Cmd) {
+	m.backdrop = b
+	return m, asks
+}
+
 type picker struct {
 	open bool
 	// Set while the themes are being listed.

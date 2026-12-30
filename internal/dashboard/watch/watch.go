@@ -373,6 +373,9 @@ func New(ctx context.Context, cfg Config) Model {
 	if m.after == nil {
 		m.after = after
 	}
+	if m.coloured() {
+		m.backdrop = backdrop.New()
+	}
 	if cfg.KeepGraphs {
 		m = m.keepGraphsShown()
 	}
@@ -537,6 +540,12 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.settled(m.backdrop.Answered(msg.Color, m.pair)), nil
 	case backdrop.Unanswered:
 		return m.settled(m.backdrop.NoAnswer()), nil
+	case backdrop.SaysDark, backdrop.SaysLight:
+		return m.onBackdrop(m.backdrop.Reported(msg, m.now()))
+	case tea.RawMsg:
+		return m.onBackdrop(m.backdrop.Written(msg, m.now()))
+	case backdrop.SizeStood:
+		return m.onBackdrop(m.backdrop.SizeStood())
 	case listedMsg:
 		return m.listed(msg)
 	case askMsg:
@@ -610,7 +619,7 @@ func (m Model) take(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case upgradeAskedMsg:
 		return m.upgradeAsked(msg)
 	case restartFailedMsg:
-		return m.restartFailed(msg), nil
+		return m.restartFailed(msg)
 	}
 	return m, nil
 }
@@ -777,14 +786,15 @@ func (m Model) resized(msg tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
 	m.size = given.or(m.size)
 	m = m.sessionResized()
 	m, closed := m.fitPicker()
+	m, asks := m.onBackdrop(m.backdrop.Resized(m.after))
 	if m.size == given {
-		return m, closed
+		return m, tea.Batch(closed, asks)
 	}
 	// Bubble Tea cuts every frame to the last size message it passed on, so the model
 	// passes on the size it draws at. Proven on a pseudo-terminal giving 0×0: without
 	// this, the screen stayed blank.
 	size := tea.WindowSizeMsg{Width: m.size.Width, Height: m.size.Height}
-	return m, tea.Batch(closed, func() tea.Msg { return size })
+	return m, tea.Batch(closed, asks, func() tea.Msg { return size })
 }
 
 func (m Model) read(r status.Read) (Model, tea.Cmd) {
