@@ -14,7 +14,8 @@ const watchEvery = 3 * time.Second
 
 // upkeep looks at what the router was started from. It takes up the token
 // files, the pools, the folder to export into, which pools' sessions are told
-// of their pace and the accounts record as it runs. The rest of the config, the binary and the time zone take a restart.
+// of their pace and the accounts record as it runs. The rest of the config, the
+// binary and the time zone take a restart.
 type upkeep struct {
 	every    time.Duration
 	tokens   *tokenFiles

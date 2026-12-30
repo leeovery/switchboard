@@ -51,8 +51,8 @@ type PacedSession struct {
 	Worth float64 `json:"worth"`
 	// 0 unless it's asked to come to something, as the pool stands now.
 	ComeTo float64 `json:"come_to,omitzero"`
-	// Why it's told nothing, "" if it's asked something, the pool is on pace or no
-	// use is known.
+	// Why it's told nothing. UntoldLighter is only while the pool is too fast, so a
+	// long-running session has none on pace. "" if no use is known.
 	Untold Untold `json:"untold,omitempty"`
 	// The main conversation's own part.
 	Main      float64         `json:"main"`

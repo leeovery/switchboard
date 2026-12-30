@@ -51,7 +51,7 @@ Every worth is in US dollars, at API prices.
 | `name` | string | The [session name](../glossary.md). Left out if it has none. |
 | `used` and `worth` | number | What it used, and what that was worth. |
 | `come_to` | number | What it's asked to come to. Only with `advice`, on a long-running session that's asked. |
-| `untold` | string | Why it's asked nothing: `new`, `small` or `lighter`. Left out if it's asked, on pace, and with `--since`. |
+| `untold` | string | Why it's asked nothing: `new` or `small` whatever the pace, and `lighter` while the pool is used too fast. Left out on any other session, and with `--since`. |
 | `main` | object | The part of the conversation itself, as `{used, worth}`. |
 | `subagents` | list of objects | The part of each subagent, as `{id, used, worth}`, biggest first. |
 
